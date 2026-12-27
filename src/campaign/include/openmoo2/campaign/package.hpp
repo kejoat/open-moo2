@@ -23,6 +23,9 @@ inline constexpr std::size_t kMaxPackedSize = std::size_t{4} * 1024 * 1024;  // 
 // The files a run needs, by their names inside the package ("campaign.json", "text/en.json"), sorted.
 struct PackageFiles {
     std::vector<std::pair<std::string, std::string>> files{};
+    // Names of files in the folder that look like a part of the campaign and are none ("text/en.json.txt"), for a
+    // warning. They are not read, not packed and not in the check number.
+    std::vector<std::string> passed_over{};
     [[nodiscard]] const std::string* find(std::string_view name) const noexcept;
 };
 

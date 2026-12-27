@@ -118,44 +118,45 @@ TEST_CASE("campaign: every mistake is a sentence with its line and station", "[c
         std::string_view from, to, says;
     };
     const std::vector<Case> cases{
-        {"\"start\": \"first\"", "\"start\": \"nowhere\"", "\"start\" names the station nowhere"},
-        {"\"start\": \"first\",", "\"start\": \"first\", \"start\": \"first\",", "duplicate property"},
+        {"\"start\": \"first\"", "\"start\": \"nowhere\"", "The way leads to \"nowhere\""},
+        {"\"start\": \"first\",", "\"start\": \"first\", \"start\": \"first\",", "for the second time"},
         {"\"start\": \"first\",", "\"start\": \"first\", \"colour\": 1,", "does not know \"colour\""},
         {"\"start\": \"first\"", "\"start\": \"First!\"", "must be an id"},
         {"\"format\": \"openmoo2-campaign\"", "\"format\": \"other\"", "\"format\" must be"},
-        {"\"format_version\": \"1.0\"", "\"format_version\": \"2.0\"", "needs a newer version of OpenMOO2"},
+        {"\"format_version\": \"1.0\"", "\"format_version\": \"2.0\"", "needs another version of the program (2.0)"},
         {"\"format_version\": \"1.0\"", "\"format_version\": 1.0", "\"format_version\" must be like"},
         {"\"race\": 3", "\"race\": 13", "\"race\" is 0 to 12 or \"own\", not 13"},
         {"\"race\": 3", "\"race\": 3.5", "not 3.5"},
         {"\"race\": 3", "\"race\": \"asks\"", "\"race\" is 0 to 12 or \"own\", not \"asks\""},
         {"\"type\": \"flag\"", "\"type\": \"word\"", "must be one of flag, counter"},
         {"\"id\": \"trust\"", "\"id\": \"met\"", "two of the variable met"},
-        {"\"kind\": \"map\"", "\"kind\": \"sequence\"", "a station of the kind \"sequence\" is part of the format"},
-        {"\"seed\": 7", "\"seed\": \"random\"", "cannot name a star as a place"},
-        {"\"seed\": 7", "\"seed\": -1", "from 0 to 4294967295"},
-        {"\"source\": \"generated\"", "\"source\": \"hand_made\"", "a hand-made galaxy is part of the format"},
+        {"\"kind\": \"map\"", "\"kind\": \"sequence\"", "cannot play that yet: a station of the kind \"sequence\""},
+        {"\"seed\": 7", "\"seed\": \"random\"", "A place names a star, but every run has another galaxy"},
+        {"\"seed\": 7", "\"seed\": -1", "from 0 to 4294967295."},
+        {"\"source\": \"generated\"", "\"source\": \"hand_made\"", "cannot play that yet: a hand-made galaxy"},
         {"\"id\": \"third\", \"control\": \"computer\"", "\"id\": \"third\", \"control\": \"human\"", "not 2"},
         {"\"id\": \"third\"", "\"id\": \"rival\"", "two of the empire rival"},
-        {"\"id\": \"third\",", "\"id\": \"third\", \"race\": 3,", "the race 3 of the empire third is on this map"},
-        {"\"id\": \"third\",", "\"id\": \"third\", \"banner\": 2,", "the banner 2 of the empire third is on this map"},
+        {"\"id\": \"third\",", "\"id\": \"third\", \"race\": 3,", "The race of \"third\" is on this map already"},
+        {"\"id\": \"third\",", "\"id\": \"third\", \"banner\": 2,", "The banner of \"third\" is taken"},
         {"{ \"id\": \"gate\", \"star\": 3 }", "{ \"id\": \"gate\", \"star\": 3 }, { \"id\": \"door\", \"star\": 3 }",
-         "the place door is star 3, which is the place gate already"},
+         "\"door\" and \"gate\" are the same star"},
         {"\"control\": \"human\"", "\"control\": \"human\", \"race\": 4", "it stands in \"player\""},
         {"\"is\": \"owns_systems\", \"who\": \"player\"", "\"is\": \"owns_systems\", \"who\": \"nobody\"",
-         "there is no empire nobody"},
+         "There is no empire \"nobody\""},
         {"\"is\": \"owns_systems\"", "\"is\": \"dances\"", "there is no condition \"dances\""},
-        {"\"is\": \"owns_systems\"", "\"is\": \"battle_won\"", "the condition \"battle_won\" is part of the format"},
+        {"\"is\": \"owns_systems\"", "\"is\": \"battle_won\"", "cannot play that yet: the condition \"battle_won\""},
         {"\"count\": 3", "\"turn\": 3", "does not know \"turn\""},
         {"\"at_least\": 500", "\"at_least\": \"many\"", "\"at_least\" must be a whole number"},
-        {"\"place\": \"gate\"", "\"place\": \"door\"", "there is no place door"},
-        {"\"do\": \"message\"", "\"do\": \"spawn_monster\"", "the effect \"spawn_monster\" is part of the format"},
+        {"\"place\": \"gate\"", "\"place\": \"door\"", "There is no place \"door\""},
+        {"\"do\": \"message\"", "\"do\": \"spawn_monster\"", "cannot play that yet: the effect \"spawn_monster\""},
         {"\"do\": \"message\"", "\"do\": \"sing\"", "there is no effect \"sing\""},
         {"\"easy\": 30, ", "", "needs \"easy\""},
         {"{ \"on\": \"won\", \"to\": \"good\" }", "{ \"on\": \"won\", \"to\": \"heaven\" }",
-         "leads to the station heaven"},
-        {"{ \"on\": \"won\", \"to\": \"good\" }", "{ \"on\": \"peace\", \"to\": \"good\" }", "gives the result peace"},
+         "The way leads to \"heaven\""},
+        {"{ \"on\": \"won\", \"to\": \"good\" }", "{ \"on\": \"peace\", \"to\": \"good\" }",
+         "waits for the result \"peace\""},
         {"{ \"on\": \"won\", \"to\": \"good\" }", "{ \"on\": \"won\", \"to\": \"first\" }", "makes a circle"},
-        {"\"need\": \"required\"", "\"need\": \"optional\"", "nothing wins this map"},
+        {"\"need\": \"required\"", "\"need\": \"optional\"", "The map \"first\" cannot be won"},
     };
     for (const Case& c : cases) {
         const std::string all = told(with(small_campaign(), c.from, c.to));
@@ -166,7 +167,8 @@ TEST_CASE("campaign: every mistake is a sentence with its line and station", "[c
     // The line and the station are named.
     const std::string at = told(with(small_campaign(), "\"count\": 3", "\"count\": 0"));
     INFO(at);
-    CHECK(contains(at, "campaign.json, line 13, station first: \"count\" must be a whole number from 1"));
+    CHECK(contains(at,
+                   "campaign.json, line 13, station first: 0 does not fit here (count): it is a whole number from 1"));
 }
 
 TEST_CASE("campaign: a newer minor version is read with warnings", "[campaign]") {
@@ -199,7 +201,7 @@ TEST_CASE("campaign: the number of problems told is limited, and a huge file is 
     const ReadResult r = read_campaign(with(small_campaign(), "\"start\":", keys + "\"start\":"));
     CHECK(r.problems.size() == kMaxProblems);
     CHECK_FALSE(r.campaign);
-    CHECK(contains(told(std::string(2 * 1024 * 1024, ' ')), "at most 1048576"));
+    CHECK(contains(told(std::string(2 * 1024 * 1024, ' ')), "at most 1048576 are possible"));
 }
 
 TEST_CASE("campaign: the design's large example names what cannot be played yet, the small one can be played",
@@ -211,7 +213,7 @@ TEST_CASE("campaign: the design's large example names what cannot be played yet,
     REQUIRE_FALSE(refused);
     for (const Problem& p : refused.error()) {
         INFO(p.sentence());
-        CHECK((p.warning || contains(p.text, "cannot play it yet")));
+        CHECK((p.warning || contains(p.text, "cannot play that yet")));
     }
     const auto small = read_folder(folder / "one-map" / "campaign.json");
     REQUIRE(small);
@@ -230,7 +232,9 @@ TEST_CASE("campaign: missing texts are mistakes in the default language and warn
     if (!package) {
         FAIL(sentences_of(package.error()));
     }
-    CHECK((*package)->warnings.size() == 5);  // the German file is missing
+    REQUIRE((*package)->warnings.size() == 1);  // the German file is missing: one slip, one sentence
+    CHECK((*package)->warnings[0].fault == Fault::language_missing);
+    CHECK(contains(sentences_of((*package)->warnings), "text/de.json: There are no texts in the language de at all"));
     CHECK((*package)->texts.find("title", "de") == "Small");
     CHECK((*package)->texts.find("no.such.key", "de") == "no.such.key");
 
@@ -238,7 +242,8 @@ TEST_CASE("campaign: missing texts are mistakes in the default language and warn
     files.files[1].second = "{ \"title\": \"Small\" }";
     const auto missing = open_package(files);
     REQUIRE_FALSE(missing);
-    CHECK(contains(sentences_of(missing.error()), "text/en.json, station first: the text first.title is missing"));
+    CHECK(contains(sentences_of(missing.error()),
+                   "text/en.json, station first: A text is missing: \"first.title\" (en)"));
     files.files[1].second = "{ \"title\": 5, \"UPPER\": \"x\", \"bell\": \"\\u0007\" }";
     CHECK(contains(sentences_of(open_package(files).error()), "control character"));
     CHECK_FALSE(open_package(PackageFiles{}));
@@ -378,14 +383,15 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
         INFO(text);
         CHECK(contains(text, sentence));
     };
-    wrong(make, "", "there is no design guard");
-    wrong(with(make, "\"who\": \"rival\"", "\"who\": \"player\""), designs, "for ships of a computer player");
+    wrong(make, "", "There is no ship \"guard\"");
+    wrong(with(make, "\"who\": \"rival\"", "\"who\": \"player\""), designs, "Only the ships of a computer player");
     wrong(with(make, "\"group\": \"watch\", ", ""), designs, "\"hold\" needs a \"group\"");
     wrong(with(make, "\"hard\": 3", "\"hard\": 21"), designs, "from 1 to 20");
-    wrong(R"({ "do": "remove_group", "group": "ghosts" })", designs, "makes the group ghosts");
-    wrong(make + R"(, { "do": "order", "group": "watch", "order": "move" })", designs, "part of the format");
+    wrong(R"({ "do": "remove_group", "group": "ghosts" })", designs, "brings the ships \"ghosts\"");
+    wrong(make + R"(, { "do": "order", "group": "watch", "order": "move" })", designs,
+          "cannot play that yet: the order \"move\"");
     wrong(make + R"(, { "do": "order", "group": "watch", "order": "dance" })", designs, "one of stay, free");
-    wrong(R"({ "do": "declare_war", "who": "rival", "whom": "rival" })", "", "are both rival");
+    wrong(R"({ "do": "declare_war", "who": "rival", "whom": "rival" })", "", "\"rival\" stands on both sides");
     wrong(R"({ "do": "lock_treaty", "who": "rival", "whom": "player" })", "", "needs \"turns\"");
     wrong(make, with(designs, "\"hull\": 1", "\"hull\": 6"), "from 0 to 5");
     wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"settlers\", \"hull\": 1"), "does not know \"hull\"");
@@ -439,7 +445,7 @@ TEST_CASE("campaign: the guide of a map is read, and its mistakes are named (#53
         INFO(text);
         CHECK(contains(text, sentence));
     };
-    wrong("\"group\": \"eyes\" }]", "\"group\": \"ears\" }]", "makes the group ears");
+    wrong("\"group\": \"eyes\" }]", "\"group\": \"ears\" }]", "brings the ships \"ears\"");
     wrong("\"mark\": \"star\"", "\"mark\": \"moon\"", "one of none, button, star");
     wrong("\"button\": \"back\"", "\"button\": \"forth\"", "one of research");
     wrong("\"mark\": \"star\", \"place\": \"gate\"", "\"mark\": \"star\"", "needs \"place\"");
@@ -495,7 +501,7 @@ TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaig
         older.files[1].second = with(older.files[1].second, "\"Gate\"", "\"" + name + "\"");
         const auto opened = open_package(older);
         REQUIRE(opened.has_value());
-        CHECK(contains(sentences_of((*opened)->warnings), "has the character"));
+        CHECK(contains(sentences_of((*opened)->warnings), "The star cannot be called"));
     }
     for (const std::string name : {"A | B", "Much too long & more"}) {
         PackageFiles older = files;
@@ -507,8 +513,8 @@ TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaig
     REQUIRE_FALSE(wrong.has_value());
     const std::string text = sentences_of(wrong.error());
     INFO(text);
-    CHECK(contains(text, "text/de.json, line 3, station first: the name \"Das viel zu lange Tor\" of the place gate"));
-    CHECK(contains(text, "21 characters"));
+    CHECK(contains(text, "text/de.json, line 3, station first: The star cannot be called \"Das viel zu lange Tor\""));
+    CHECK(contains(text, "(the place gate)"));
     CHECK_FALSE(contains(text, "text/en.json, line"));
 }
 
@@ -543,19 +549,19 @@ TEST_CASE("campaign: a language without its texts does not hide a missing text",
     files.files[1].second = with(files.files[1].second, "{ \"title\"", "{ " + texts + "\"title\"");
     const auto package = open_package(files);
     REQUIRE_FALSE(package.has_value());
-    CHECK(contains(sentences_of(package.error()), "text/en.json, station first: the text line.59 is missing"));
+    CHECK(contains(sentences_of(package.error()), "text/en.json, station first: A text is missing: \"line.59\" (en)"));
 }
 
 TEST_CASE("campaign: an event may be the only way to win a map", "[campaign]") {
     const std::string optional = with(small_campaign(), "\"need\": \"required\"", "\"need\": \"optional\"");
-    CHECK(contains(told(optional), "nothing wins this map"));
+    CHECK(contains(told(optional), "cannot be won"));
     const std::string event = "{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }";
     const ReadResult won =
         read_campaign(with(optional, event, event + ", { \"do\": \"end_map\", \"outcome\": \"won\" }"));
     INFO(sentences_of(won.problems));
     CHECK(won.campaign);
     CHECK(contains(told(with(optional, event, event + ", { \"do\": \"end_map\", \"outcome\": \"lost\" }")),
-                   "nothing wins this map"));
+                   "cannot be won"));
 }
 
 TEST_CASE("campaign: a building that does not stay is no present", "[campaign]") {
@@ -621,8 +627,12 @@ TEST_CASE("campaign: a text knows the places and empires of its own map, an endi
     REQUIRE(package.has_value());
     const std::string text = sentences_of((*package)->warnings);
     INFO(text);
-    CHECK(contains(text, "station second: the text second.title has the unknown placeholder {place:gate}"));
-    CHECK(contains(text, "station late: the text late.text has the unknown placeholder {empire:rival}"));
+    CHECK(contains(text,
+                   "station second: The text \"second.title\" names something that is not there: the player would see "
+                   "{place:gate}"));
+    CHECK(contains(
+        text,
+        "station late: The text \"late.text\" names something that is not there: the player would see {empire:rival}"));
     CHECK_FALSE(contains(text, "{empire:other}"));
     CHECK_FALSE(contains(text, "station good"));  // the epilogue after the map that has them
     CHECK((*package)->warnings.size() == 2);
@@ -672,8 +682,8 @@ TEST_CASE("campaign: a name that will be cut is told", "[campaign]") {
     CHECK(told_for("12345678901234", "123456789012345").empty());
     const std::string text = told_for("123456789012345", "1234567890123456");
     INFO(text);
-    CHECK(contains(text, "my.ruler has 15 characters, only the first 14"));
-    CHECK(contains(text, "guard.name has 16 characters, only the first 15"));
+    CHECK(contains(text, "\"my.ruler\" is too long: only the first 14"));
+    CHECK(contains(text, "\"guard.name\" is too long: only the first 15"));
 }
 
 TEST_CASE("campaign: what loses a map is written as a fact, not as a task (#1205)", "[campaign]") {
@@ -865,7 +875,9 @@ TEST_CASE("campaign: an ending of two maps knows only what both of them have (#1
     REQUIRE(package.has_value());
     const std::string text = sentences_of((*package)->warnings);
     INFO(text);
-    CHECK(contains(text, "station good: the text end.text has the unknown placeholder {place:gate}"));
+    CHECK(contains(
+        text,
+        "station good: The text \"end.text\" names something that is not there: the player would see {place:gate}"));
     CHECK((*package)->warnings.size() == 1);
 }
 
@@ -902,9 +914,9 @@ TEST_CASE("campaign: a check that came later does not close a saved game", "[cam
         {small_files(with(small_campaign(), event,
                           "{ \"do\": \"give_building\", \"who\": \"rival\", \"place\": \"gate\", \"number\": 11 }")),
          "does not stay"},
-        {long_name, "a star has room for"},
+        {long_name, "The star cannot be called"},
         {small_files(with(small_campaign(), place, place + ", { \"id\": \"door\", \"star\": 3 }")),
-         "which is the place gate already"}};
+         "are the same star"}};
     for (const auto& [files, sentence] : later) {
         INFO(sentence);
         const auto refused = open_package(files);

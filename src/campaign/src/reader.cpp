@@ -12,6 +12,7 @@
 #include "checks.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/json.hpp"
+#include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
@@ -93,6 +94,64 @@ constexpr std::array<std::string_view, 5> kLaterConditions{"fleet_strength", "ba
                                                            "ships_destroyed", "chance"};
 constexpr std::array<std::string_view, 7> kLaterEffects{"scene",      "give_leader", "hand_over_star", "spawn_monster",
                                                         "game_event", "allow",       "forbid"};
+// The names of the effects, for the one that is misspelt.
+constexpr std::array<std::string_view, 19> kEffects{
+    "message",      "show_goal",   "end_goal",        "set_flag",       "add",
+    "end_map",      "give_money",  "reveal_star",     "create_ships",   "remove_group",
+    "remove_ships", "order",       "give_technology", "give_building",  "create_colony",
+    "set_treaty",   "declare_war", "lock_treaty",     "change_relation"};
+// What the sentences are about, in both languages.
+constexpr What kCondition{"a condition", "eine Bedingung"};
+constexpr What kFile{"the file", "die Datei"};
+constexpr What kConditionGroup{"a group of conditions", "eine Gruppe von Bedingungen"};
+constexpr What kNotCondition{"a \"not\" condition", "eine Bedingung mit \"not\""};
+constexpr What kEffect{"an effect", "eine Wirkung"};
+constexpr What kDesign{"a design", "ein Entwurf"};
+constexpr What kWarship{"a warship", "ein Kriegsschiff"};
+constexpr What kOwnDesign{"a design the game makes itself", "ein Entwurf, den das Spiel selbst macht,"};
+constexpr What kWeapon{"a weapon", "eine Waffe"};
+constexpr What kMap{"a map", "eine Karte"};
+constexpr What kEmpire{"an empire", "ein Reich"};
+constexpr What kPlace{"a place", "ein Ort"};
+constexpr What kGuidePage{"a page of the guide", "eine Seite der Anleitung"};
+constexpr What kBriefingPage{"a page of the briefing", "eine Seite der Einleitung"};
+constexpr What kEpilogueText{"a text of the epilogue", "ein Text des Nachworts"};
+constexpr What kGoal{"a goal", "ein Ziel"};
+constexpr What kFailure{"a failure", "ein Eintrag von \"failures\""};
+constexpr What kEvent{"an event", "ein Ereignis"};
+constexpr What kLink{"a link", "ein Weg"};
+constexpr What kGuidePlace{"a place of the guide", "eine Stelle der Anleitung"};
+constexpr What kGuideStep{"a step of the guide", "ein Schritt der Anleitung"};
+constexpr What kEnding{"an ending", "ein Ende"};
+constexpr What kStation{"a station", "eine Station"};
+constexpr What kAuthor{"an author", "ein Autor"};
+constexpr What kStartWay{"a way of \"start\"", "ein Weg von \"start\""};
+constexpr What kVariable{"a variable", "eine Variable"};
+constexpr What kCounter{"a counter", "ein Zähler (\"counter\")"};
+constexpr What kFlag{"a flag", "ein Schalter (\"flag\")"};
+constexpr What kGalaxy{"\"galaxy\"", "\"galaxy\""};
+constexpr What kBriefing{"\"briefing\"", "\"briefing\""};
+constexpr What kGuide{"\"guide\"", "\"guide\""};
+constexpr What kGame{"\"game\"", "\"game\""};
+constexpr What kMedals{"\"medals\"", "\"medals\""};
+constexpr What kPackage{"\"package\"", "\"package\""};
+constexpr What kPlayer{"\"player\"", "\"player\""};
+constexpr What kOwnRaceWords{"\"own_race\"", "\"own_race\""};
+constexpr What kChoices{"\"choices\"", "\"choices\""};
+constexpr What kDifficulty{"\"difficulty\"", "\"difficulty\""};
+constexpr What kRules{"\"rules\"", "\"rules\""};
+constexpr What kUntil{"\"until\"", "\"until\""};
+// "; do you mean ...?" behind a name that is misspelt, else the names there are.
+Said instead_of(std::string_view wrong, std::span<const std::string_view> names, bool list_all = true) {
+    if (const std::string_view near = nearest(wrong, names); !near.empty()) {
+        return {std::format("; do you mean \"{}\"?", near), std::format("; meinst du \"{}\"?", near)};
+    }
+    std::string all;
+    for (const std::string_view name : names) {
+        all += all.empty() ? std::string{name} : std::format(", {}", name);
+    }
+    return list_all ? Said{"; possible are " + all, "; möglich sind " + all} : Said{};
+}
 
 constexpr int kRaces = 13, kBanners = 8, kGameLevels = 5, kSizes = 4, kThree = 3, kMaxStar = 253;
 constexpr int kMaxBuilding = 48, kMaxTechnology = 211, kMaxLeader = 66, kMaxHull = 5;
@@ -126,7 +185,7 @@ public:
           saved_(from == FilesFrom::save),
           start_(
               [this](std::uint32_t line, std::string en, std::string de) { both(line, std::move(en), std::move(de)); },
-              [this](const JsonValue& v, std::string_view what, std::initializer_list<std::string_view> known) {
+              [this](const JsonValue& v, What what, std::initializer_list<std::string_view> known) {
                   only(v, what, known);
               },
               from == FilesFrom::save) {}
@@ -134,62 +193,75 @@ public:
     std::optional<Campaign> read(std::string_view text) {
         const JsonParseResult parsed = parse_json(text);
         if (!parsed.value) {
-            problems_.push_back({.file = std::string{file_}, .line = parsed.error_line, .text = parsed.error});
+            JsonWords words = json_words(parsed);
+            both(words.line, std::move(words.en), std::move(words.de));
             return std::nullopt;
         }
         Campaign out;
-        if (object(*parsed.value, "the file")) {
+        if (object(*parsed.value, kFile)) {
             whole_file(*parsed.value, out);
         }
+        forget_misspelt();
         return out;
     }
 
 private:
     // ---- problems ----
-    void problem(std::uint32_t line, std::string text, bool warning = false) {
+    // A slip in the writing of the file, with its sentence in both languages.
+    void both(std::uint32_t line, std::string en, std::string de, bool warning = false) {
         if (room_for(problems_, warning)) {
             problems_.push_back({.warning = warning,
                                  .file = std::string{file_},
-                                 .line = line,
-                                 .station = station_,
-                                 .text = std::move(text)});
-        }
-    }
-    // One that the author can cause in the editor, too.
-    void problem(std::uint32_t line, std::string text, Fault fault, std::vector<std::string> values,
-                 bool warning = false) {
-        if (room_for(problems_, warning)) {
-            problem(line, std::move(text), warning);
-            problems_.back().fault = fault;
-            problems_.back().values = std::move(values);
-        }
-    }
-    // A mistake with its sentence in both languages.
-    void both(std::uint32_t line, std::string en, std::string de) {
-        if (room_for(problems_, false)) {
-            problems_.push_back({.file = std::string{file_},
                                  .line = line,
                                  .station = station_,
                                  .text = std::move(en),
                                  .text_de = std::move(de)});
         }
     }
-    void later(std::uint32_t line, std::string_view what) {
-        problem(line, std::format("{} is part of the format, but this version of the game cannot play it yet", what),
-                Fault::not_playable_yet, {std::string{what}});
+    // One that the author can cause in the editor, too: the sentence stands in fault_words.cpp.
+    void problem(std::uint32_t line, Fault fault, std::vector<std::string> values, bool warning = false) {
+        if (room_for(problems_, warning)) {
+            problems_.push_back(numbered(fault, std::move(values), std::string{file_}, line, station_, warning));
+        }
     }
-    bool object(const JsonValue& v, std::string_view what) {
+    void later(std::uint32_t line, What what) {
+        problem(line, Fault::not_playable_yet, {std::string{what.en}, std::string{what.de}});
+    }
+    bool object(const JsonValue& v, What what) {
         if (!v.is_object()) {
-            problem(v.line, std::format("{} must be an object {{ }}, not {}", what, json_excerpt(v)));
+            both(v.line, std::format("{} must stand in brackets {{ }}, not {}", what.en, json_excerpt(v)),
+                 std::format("{} muss in Klammern {{ }} stehen, nicht {}", what.de, json_excerpt(v)));
         }
         return v.is_object();
     }
 
     // Reports every member that is not in `known`; a file of a newer minor version may have more.
-    void only(const JsonValue& v, std::string_view what, std::initializer_list<std::string_view> known) {
+    void only(const JsonValue& v, What what, std::initializer_list<std::string_view> known) {
         for (const JsonMember& m : v.members) {
             if (std::ranges::find(known, std::string_view{m.key}) == known.end()) {
-                problem(m.value.line, std::format("{} does not know \"{}\"", what, shown(m.key)), newer_);
+                unknown(v, m, what, {known.begin(), known.size()});
+            }
+        }
+    }
+    void unknown(const JsonValue& v, const JsonMember& m, What what, std::span<const std::string_view> known) {
+        const Said help = instead_of(m.key, known);
+        if (const std::string_view near = nearest(m.key, known); !near.empty() && !newer_) {
+            meant_.emplace(&v, near);
+        }
+        both(m.value.line, std::format("{} does not know \"{}\"{}", what.en, shown(m.key), help.en),
+             std::format("{} kennt \"{}\" nicht{}", what.de, shown(m.key), help.de), newer_);
+    }
+    // Notes that the problem told last is about a member that is not there.
+    void missing(const JsonValue& v, std::string_view key) {
+        if (!problems_.empty()) {
+            missing_.push_back({&v, std::string{key}, problems_.size() - 1});
+        }
+    }
+    // "gaols" is told as a misspelt "goals"; that "goals" is missing is the same slip once more.
+    void forget_misspelt() {
+        for (auto m = missing_.rbegin(); m != missing_.rend(); ++m) {
+            if (meant_.contains({m->in, m->key})) {
+                problems_.erase(problems_.begin() + static_cast<std::ptrdiff_t>(m->problem));
             }
         }
     }
@@ -197,40 +269,48 @@ private:
     static std::string shown(std::string_view s) { return log::untrusted(s, 60); }
 
     // ---- simple values ----
-    const JsonValue* need(const JsonValue& v, std::string_view key, std::string_view what) {
+    const JsonValue* need(const JsonValue& v, std::string_view key, What what) {
         const JsonValue* m = v.find(key);
-        if (m == nullptr) {
-            problem(v.line, std::format("{} needs \"{}\"", what, key));
+        if (m == nullptr && room_for(problems_, false)) {
+            both(v.line, std::format("{} needs \"{}\"", what.en, key), std::format("{} braucht \"{}\"", what.de, key));
+            missing(v, key);
         }
         return m;
     }
     std::string text_of(const JsonValue& v, std::string_view key, std::size_t longest) {
         if (!v.is_string() || v.string.empty() || utf8_length(v.string) > longest) {
-            problem(v.line,
-                    std::format("\"{}\" must be a text of 1 to {} characters, not {}", key, longest, json_excerpt(v)),
-                    Fault::text_length, {std::string{key}, std::to_string(longest)});
+            problem(v.line, Fault::text_length, {std::string{key}, std::to_string(longest)});
             return {};
         }
         return v.string;
     }
     std::string id_of(const JsonValue& v, std::string_view key) {
         if (!v.is_string() || !is_id(v.string)) {
-            problem(v.line,
-                    std::format(
-                        "\"{}\" must be an id (a small letter, then small letters, digits and _, at most {}), not {}",
-                        key, kMaxIdLength, json_excerpt(v)));
+            both(v.line,
+                 std::format("\"{}\" must be an id (a small letter, then small letters, digits and _, at most {}, no "
+                             "blank), not {}",
+                             key, kMaxIdLength, json_excerpt(v)),
+                 std::format("\"{}\" muss eine id sein (ein kleiner Buchstabe, dann kleine Buchstaben, Ziffern und _, "
+                             "höchstens {}, kein Leerzeichen und kein Umlaut), nicht {}",
+                             key, kMaxIdLength, json_excerpt(v)));
             return {};
         }
         return v.string;
     }
-    std::string id_in(const JsonValue& v, std::string_view key, std::string_view what) {
+    std::string id_in(const JsonValue& v, std::string_view key, What what) {
         const JsonValue* m = need(v, key, what);
         return m == nullptr ? std::string{} : id_of(*m, key);
     }
     std::string key_of(const JsonValue& v, std::string_view key) {
         if (!v.is_string() || !is_text_key(v.string)) {
-            problem(v.line, std::format("\"{}\" must be the key of a text (small letters, digits, _ and dots), not {}",
-                                        key, json_excerpt(v)));
+            both(
+                v.line,
+                std::format("\"{}\" must be the name of a text in the folder text (small letters, digits, _ and dots), "
+                            "not {}: the words themselves stand there",
+                            key, json_excerpt(v)),
+                std::format("\"{}\" muss der Name eines Textes im Ordner text sein (kleine Buchstaben, Ziffern, _ und "
+                            "Punkte), nicht {}: Die Worte selbst stehen dort",
+                            key, json_excerpt(v)));
             return {};
         }
         return v.string;
@@ -241,10 +321,16 @@ private:
         return m == nullptr ? std::string{} : key_of(*m, key);
     }
     std::int64_t whole(const JsonValue& v, std::string_view key, std::int64_t low, std::int64_t high) {
+        if (v.is_string()) {
+            both(v.line,
+                 std::format("\"{}\" must be a whole number from {} to {}, without quotation marks, not {}", key, low,
+                             high, json_excerpt(v)),
+                 std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, ohne Anführungszeichen, nicht {}", key,
+                             low, high, json_excerpt(v)));
+            return low;
+        }
         if (!v.is_integer() || v.integer < low || v.integer > high) {
-            problem(v.line,
-                    std::format("\"{}\" must be a whole number from {} to {}, not {}", key, low, high, json_excerpt(v)),
-                    Fault::number_out_of_range,
+            problem(v.line, Fault::number_out_of_range,
                     {std::string{key}, std::to_string(low), std::to_string(high), json_excerpt(v)});
             return low;
         }
@@ -254,13 +340,16 @@ private:
         const JsonValue* m = v.find(key);
         return m == nullptr ? otherwise : static_cast<int>(whole(*m, key, 0, high));
     }
-    int need_whole(const JsonValue& v, std::string_view key, std::string_view what, int low, int high) {
+    int need_whole(const JsonValue& v, std::string_view key, What what, int low, int high) {
         const JsonValue* m = need(v, key, what);
         return m == nullptr ? low : static_cast<int>(whole(*m, key, low, high));
     }
     bool truth(const JsonValue& v, std::string_view key) {
         if (!v.is_bool()) {
-            problem(v.line, std::format("\"{}\" must be true or false, not {}", key, json_excerpt(v)));
+            both(v.line,
+                 std::format("\"{}\" must be true or false, without quotation marks, not {}", key, json_excerpt(v)),
+                 std::format("\"{}\" muss true oder false sein, ohne Anführungszeichen, nicht {}", key,
+                             json_excerpt(v)));
         }
         return v.boolean;
     }
@@ -273,10 +362,11 @@ private:
         if (!v.is_object()) {
             return same_number(whole(v, key, low, high));
         }
-        only(v, std::format("\"{}\"", key), {"easy", "normal", "hard"});
+        const std::string name = std::format("\"{}\"", key);
+        only(v, {name, name}, {"easy", "normal", "hard"});
         Number out;
         for (std::size_t i = 0; i < kLevels; ++i) {
-            if (const JsonValue* m = need(v, to_string(static_cast<Level>(i)), std::format("\"{}\"", key))) {
+            if (const JsonValue* m = need(v, to_string(static_cast<Level>(i)), {name, name})) {
                 out.values[i] = whole(*m, key, low, high);
             }
         }
@@ -296,7 +386,8 @@ private:
             }
             all += all.empty() ? std::string{name} : std::format(", {}", name);
         }
-        problem(v.line, std::format("\"{}\" must be one of {}, not {}", key, all, json_excerpt(v)));
+        both(v.line, std::format("\"{}\" must be one of {}, not {}", key, all, json_excerpt(v)),
+             std::format("\"{}\" kann {} sein, nicht {}", key, all, json_excerpt(v)));
         return names.begin()->second;
     }
     template <class T>
@@ -308,20 +399,20 @@ private:
     std::span<const JsonValue> list(const JsonValue& v, std::string_view key, std::size_t least, std::size_t most) {
         const JsonValue* m = v.find(key);
         if (m == nullptr) {
-            if (least > 0) {
-                problem(v.line, std::format("\"{}\" is missing, it needs at least {}", key, least), Fault::list_length,
-                        {std::string{key}, "0", std::to_string(least), std::to_string(most)});
+            if (least > 0 && room_for(problems_, false)) {
+                both(v.line, std::format("\"{}\" is missing: a list [ ] with {} to {} entries", key, least, most),
+                     std::format("\"{}\" fehlt: eine Liste [ ] mit {} bis {} Einträgen", key, least, most));
+                missing(v, key);
             }
             return {};
         }
         if (!m->is_array()) {
-            problem(m->line, std::format("\"{}\" must be a list [ ], not {}", key, json_excerpt(*m)));
+            both(m->line, std::format("\"{}\" must be a list [ ], not {}", key, json_excerpt(*m)),
+                 std::format("\"{}\" muss eine Liste [ ] sein, nicht {}", key, json_excerpt(*m)));
             return {};
         }
         if (m->items.size() < least || m->items.size() > most) {
-            problem(m->line,
-                    std::format("\"{}\" has {} entries; {} to {} are allowed", key, m->items.size(), least, most),
-                    Fault::list_length,
+            problem(m->line, Fault::list_length,
                     {std::string{key}, std::to_string(m->items.size()), std::to_string(least), std::to_string(most)});
             return {};
         }
@@ -332,22 +423,24 @@ private:
     Condition condition(const JsonValue& v, int level) {
         Condition out;
         out.line = v.line;
-        if (!object(v, "a condition")) {
+        if (!object(v, kCondition)) {
             return out;
         }
         if (++conditions_ > kMaxConditions) {
             if (conditions_ == kMaxConditions + 1) {
-                problem(v.line, std::format("more than {} conditions in one map", kMaxConditions));
+                both(v.line, std::format("more than {} conditions in one map", kMaxConditions),
+                     std::format("mehr als {} Bedingungen auf einer Karte", kMaxConditions));
             }
             return out;
         }
         if (level > sim::kMissionLevels) {
-            problem(v.line, std::format("conditions inside conditions: at most {} levels", sim::kMissionLevels));
+            both(v.line, std::format("conditions inside conditions: at most {} levels", sim::kMissionLevels),
+                 std::format("Bedingungen in Bedingungen: höchstens {} Ebenen", sim::kMissionLevels));
             return out;
         }
         for (const auto& [key, kind] : Names<ConditionKind>{{"all", ConditionKind::all}, {"any", ConditionKind::any}}) {
             if (v.find(key) != nullptr) {
-                only(v, "a group of conditions", {key});
+                only(v, kConditionGroup, {key});
                 out.kind = kind;
                 for (const JsonValue& part : list(v, key, 1, kMaxParts)) {
                     out.parts.push_back(condition(part, level + 1));
@@ -356,7 +449,7 @@ private:
             }
         }
         if (const JsonValue* part = v.find("not")) {
-            only(v, "a \"not\" condition", {"not"});
+            only(v, kNotCondition, {"not"});
             out.kind = ConditionKind::negation;
             out.parts.push_back(condition(*part, level + 1));
             return out;
@@ -366,7 +459,7 @@ private:
     }
 
     void simple_condition(const JsonValue& v, Condition& out) {
-        const JsonValue* is = need(v, "is", "a condition");
+        const JsonValue* is = need(v, "is", kCondition);
         if (is == nullptr) {
             return;
         }
@@ -379,25 +472,37 @@ private:
             kConditions, [&](const ConditionForm& f) { return is->is_string() && is->string == f.name; });
         if (form == kConditions.end()) {
             if (is->is_string() && std::ranges::find(kLaterConditions, is->string) != kLaterConditions.end()) {
-                later(is->line, std::format("the condition \"{}\"", is->string));
+                later(is->line, Said{std::format("the condition \"{}\"", is->string),
+                                     std::format("die Bedingung \"{}\"", is->string)});
             } else {
-                problem(is->line, std::format("there is no condition {}", json_excerpt(*is)));
+                std::vector<std::string_view> names{"chosen", "race_pick"};
+                std::ranges::transform(kConditions, std::back_inserter(names), &ConditionForm::name);
+                const Said help = instead_of(is->string, names, false);
+                both(is->line, std::format("there is no condition {}{}", json_excerpt(*is), help.en),
+                     std::format("es gibt keine Bedingung {}{}", json_excerpt(*is), help.de));
             }
             return;
         }
-        const std::string what = std::format("the condition \"{}\"", form->name);
+        const Said named{std::format("the condition \"{}\"", form->name),
+                         std::format("die Bedingung \"{}\"", form->name)};
+        const What what{named};
         out.kind = form->kind;
         // A field that belongs to another condition is a mistake of the author, not to be passed over.
+        std::vector<std::string_view> known{"is"};
+        for (const auto& [there, name] :
+             {std::pair{form->who, std::string_view{"who"}}, std::pair{form->whom, std::string_view{"whom"}},
+              std::pair{form->place || form->place_optional, std::string_view{"place"}},
+              std::pair{!form->amount.empty(), form->amount}, std::pair{form->number, std::string_view{"number"}},
+              std::pair{form->hull, std::string_view{"hull"}}, std::pair{form->treaty, std::string_view{"treaty"}},
+              std::pair{form->state, std::string_view{"state"}}, std::pair{!form->ref.empty(), form->ref},
+              std::pair{form->kind == ConditionKind::difficulty, std::string_view{"level"}}}) {
+            if (there) {
+                known.push_back(name);
+            }
+        }
         for (const JsonMember& m : v.members) {
-            const std::string_view k = m.key;
-            const bool known = k == "is" || (form->who && k == "who") || (form->whom && k == "whom") ||
-                               ((form->place || form->place_optional) && k == "place") ||
-                               (!form->amount.empty() && k == form->amount) || (form->number && k == "number") ||
-                               (form->hull && k == "hull") || (form->treaty && k == "treaty") ||
-                               (form->state && k == "state") || (!form->ref.empty() && k == form->ref) ||
-                               (form->kind == ConditionKind::difficulty && k == "level");
-            if (!known) {
-                problem(m.value.line, std::format("{} does not know \"{}\"", what, shown(k)), newer_);
+            if (std::ranges::find(known, std::string_view{m.key}) == known.end()) {
+                unknown(v, m, what, known);
             }
         }
         if (form->who) {
@@ -453,7 +558,7 @@ private:
     Level level(const JsonValue& v, std::string_view key) {
         return word<Level>(v, key, {{"easy", Level::easy}, {"normal", Level::normal}, {"hard", Level::hard}});
     }
-    Condition condition_in(const JsonValue& v, std::string_view what) {
+    Condition condition_in(const JsonValue& v, What what) {
         const JsonValue* m = need(v, "when", what);
         return m == nullptr ? Condition{} : condition(*m, 1);
     }
@@ -478,7 +583,8 @@ private:
             return;
         }
         if (c.kind == flag || c.kind == counter) {
-            later(c.line, std::format("a flag or a counter in \"{}\"", key));
+            later(c.line, Said{std::format("a flag or a counter in \"{}\"", key),
+                               std::format("ein Schalter oder ein Zähler in \"{}\"", key)});
             return;
         }
         both(c.line,
@@ -493,7 +599,7 @@ private:
     std::vector<Effect> effects(const JsonValue& v, std::string_view key) {
         std::vector<Effect> out;
         for (const JsonValue& e : list(v, key, 0, kMaxEffects)) {
-            if (object(e, "an effect")) {
+            if (object(e, kEffect)) {
                 effect(e, out);
             }
         }
@@ -501,16 +607,18 @@ private:
     }
 
     void effect(const JsonValue& v, std::vector<Effect>& list_out) {
-        const JsonValue* does = need(v, "do", "an effect");
+        const JsonValue* does = need(v, "do", kEffect);
         if (does == nullptr) {
             return;
         }
         if (!does->is_string()) {
-            problem(does->line, std::format("\"do\" must be the name of an effect, not {}", json_excerpt(*does)));
+            both(does->line, std::format("\"do\" must be the name of an effect, not {}", json_excerpt(*does)),
+                 std::format("\"do\" muss der Name einer Wirkung sein, nicht {}", json_excerpt(*does)));
             return;
         }
         const std::string& name = does->string;
-        const std::string what = std::format("the effect \"{}\"", shown(name));
+        const Said named{std::format("the effect \"{}\"", shown(name)), std::format("die Wirkung \"{}\"", shown(name))};
+        const What what{named};
         Effect out;
         out.line = v.line;
         if (name == "message") {
@@ -568,14 +676,16 @@ private:
             later(does->line, what);
             return;
         } else {
-            problem(does->line, std::format("there is no effect \"{}\"", shown(name)));
+            const Said help = instead_of(name, kEffects, false);
+            both(does->line, std::format("there is no effect \"{}\"{}", shown(name), help.en),
+                 std::format("es gibt keine Wirkung \"{}\"{}", shown(name), help.de));
             return;
         }
         list_out.push_back(std::move(out));
     }
 
     // Ships, presents and treaties; false = none of these effects.
-    bool game_effect(const JsonValue& v, std::string_view name, std::string_view what, Effect& out) {
+    bool game_effect(const JsonValue& v, std::string_view name, What what, Effect& out) {
         const auto who_and_whom = [&](std::initializer_list<std::string_view> known, CampaignOrderKind kind) {
             only(v, what, known);
             out.kind = kind;
@@ -608,7 +718,8 @@ private:
             out.ref = id_in(v, "group", what);
             if (const JsonValue* m = need(v, "order", what)) {
                 if (m->is_string() && (m->string == "move" || m->string == "attack_star")) {
-                    later(m->line, std::format("the order \"{}\"", m->string));
+                    later(m->line, Said{std::format("the order \"{}\"", m->string),
+                                        std::format("der Befehl \"{}\"", m->string)});
                 } else {
                     out.hold = word<bool>(*m, "order", {{"stay", true}, {"free", false}});
                 }
@@ -623,10 +734,13 @@ private:
             out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
             out.number = need_whole(v, "number", what, 1, kMaxBuilding);
             if (!sim::building_stays(out.number)) {
-                problem(v.line,
-                        std::format("the building {} does not stay in a colony: it changes the planet and is used up",
-                                    out.number),
-                        saved_);  // the order refuses it by itself
+                both(v.line,
+                     std::format("the building {} does not stay in a colony: it changes the planet and is used up",
+                                 out.number),
+                     std::format("das Gebäude {} bleibt nicht in einer Kolonie: Es verändert den Planeten und ist "
+                                 "dann verbraucht",
+                                 out.number),
+                     saved_);  // the order refuses it by itself
             }
         } else if (name == "create_colony") {
             who_and_place({"do", "who", "place", "orbit", "count"}, CampaignOrderKind::create_colony);
@@ -665,12 +779,12 @@ private:
     void designs(const JsonValue& v, Map& map) {
         using Kind = sim::CampaignDesign::Kind;
         for (const JsonValue& d : list(v, "designs", 0, kMaxDesigns)) {
-            if (!object(d, "a design")) {
+            if (!object(d, kDesign)) {
                 continue;
             }
             Design out;
             out.line = d.line;
-            out.id = id_in(d, "id", "a design");
+            out.id = id_in(d, "id", kDesign);
             out.name = key_in(d, "name");
             out.parts.kind = word_in<Kind>(d, "kind",
                                            {{"warship", Kind::warship},
@@ -679,18 +793,18 @@ private:
                                             {"transport", Kind::transport}},
                                            Kind::warship);
             if (out.parts.kind == Kind::warship) {
-                only(d, "a warship",
+                only(d, kWarship,
                      {"id", "name", "kind", "hull", "picture", "drive", "armour", "shield", "computer", "weapons",
                       "specials"});
                 warship(d, out.parts);
             } else {
-                only(d, "a design the game makes itself", {"id", "name", "kind"});
+                only(d, kOwnDesign, {"id", "name", "kind"});
             }
             map.designs.push_back(std::move(out));
         }
     }
     void warship(const JsonValue& d, sim::CampaignDesign& parts) {
-        parts.hull = need_whole(d, "hull", "a warship", 0, kMaxHull);
+        parts.hull = need_whole(d, "hull", kWarship, 0, kMaxHull);
         parts.picture = whole_in(d, "picture", kMaxPicture, 0);
         parts.drive = whole_in(d, "drive", kMaxDrive, -1);
         if (const JsonValue* m = d.find("armour")) {
@@ -700,14 +814,14 @@ private:
         parts.computer = whole_in(d, "computer", kMaxComputer, -1);
         std::size_t slot = 0;
         for (const JsonValue& w : list(d, "weapons", 0, parts.weapons.size())) {
-            if (!object(w, "a weapon")) {
+            if (!object(w, kWeapon)) {
                 continue;
             }
-            only(w, "a weapon", {"number", "count", "arc", "mods", "ammo"});
+            only(w, kWeapon, {"number", "count", "arc", "mods", "ammo"});
             constexpr std::int64_t kAllMods = 0x7FFF, kMostAmmo = 20;
             sim::DesignWeaponSpec& out = parts.weapons[slot++];
-            out.weapon = static_cast<std::uint8_t>(need_whole(w, "number", "a weapon", 1, kMaxWeapon));
-            out.count = static_cast<std::uint8_t>(need_whole(w, "count", "a weapon", 1, kMaxStack));
+            out.weapon = static_cast<std::uint8_t>(need_whole(w, "number", kWeapon, 1, kMaxWeapon));
+            out.count = static_cast<std::uint8_t>(need_whole(w, "count", kWeapon, 1, kMaxStack));
             out.arc = static_cast<std::uint8_t>(word_in<int>(
                 w, "arc", {{"front", 1}, {"front_wide", 2}, {"back_wide", 4}, {"back", 8}, {"all", 16}}, 1));
             out.mods = static_cast<std::uint16_t>(whole_in(w, "mods", kAllMods, 0));
@@ -720,28 +834,28 @@ private:
     }
 
     void galaxy(const JsonValue& v, Map& map) {
-        const JsonValue* g = need(v, "galaxy", "a map");
-        if (g == nullptr || !object(*g, "\"galaxy\"")) {
+        const JsonValue* g = need(v, "galaxy", kMap);
+        if (g == nullptr || !object(*g, kGalaxy)) {
             return;
         }
-        const JsonValue* source = need(*g, "source", "\"galaxy\"");
+        const JsonValue* source = need(*g, "source", kGalaxy);
         if (source == nullptr) {
             return;
         }
         if (source->is_string() && source->string == "hand_made") {
-            later(source->line, "a hand-made galaxy");
+            later(source->line, {"a hand-made galaxy", "eine von Hand gemachte Galaxie"});
             return;
         }
         (void)word<int>(*source, "source", {{"generated", 0}});
-        only(*g, "\"galaxy\"", {"source", "seed", "size", "age", "tech_level", "fingerprint"});
-        if (const JsonValue* seed = need(*g, "seed", "\"galaxy\"")) {
+        only(*g, kGalaxy, {"source", "seed", "size", "age", "tech_level", "fingerprint"});
+        if (const JsonValue* seed = need(*g, "seed", kGalaxy)) {
             if (!(seed->is_string() && seed->string == "random")) {
                 constexpr std::int64_t kHighest = 0xFFFFFFFFLL;
                 map.seed = static_cast<std::uint32_t>(whole(*seed, "seed", 0, kHighest));
             }
         }
         if (!as_chosen(*g, StartOption::size, map)) {
-            map.size = need_whole(*g, "size", "\"galaxy\"", 0, kSizes - 1);
+            map.size = need_whole(*g, "size", kGalaxy, 0, kSizes - 1);
         }
         if (!as_chosen(*g, StartOption::age, map)) {
             map.age = whole_in(*g, "age", kThree - 1, map.age);
@@ -751,11 +865,14 @@ private:
         }
         if (const JsonValue* f = g->find("fingerprint")) {
             if (!f->is_string() || !is_fingerprint(f->string)) {
-                problem(
-                    f->line,
-                    std::format("\"fingerprint\" must be 64 digits 0-9 a-f, with \"2-\" or \"3-\" before them or not, "
-                                "not {}",
-                                json_excerpt(*f)));
+                both(f->line,
+                     std::format("\"fingerprint\" must be 64 digits 0-9 a-f, with \"2-\" or \"3-\" before them or not, "
+                                 "not {} (copy it from the log of the program)",
+                                 json_excerpt(*f)),
+                     std::format(
+                         "\"fingerprint\" muss 64 Ziffern 0-9 a-f haben, mit oder ohne \"2-\" oder \"3-\" davor, "
+                         "nicht {} (kopiere es aus dem Protokoll des Programms)",
+                         json_excerpt(*f)));
             } else {
                 map.fingerprint = f->string;
             }
@@ -785,18 +902,19 @@ private:
         // With others beside them the list may hold the player alone.
         const std::size_t least = map.others != 0 ? 1 : sim::kMinPlayers;
         for (const JsonValue& e : list(v, "empires", least, kMaxEmpires)) {
-            if (!object(e, "an empire")) {
+            if (!object(e, kEmpire)) {
                 continue;
             }
             Empire out;
             out.line = e.line;
-            out.id = id_in(e, "id", "an empire");
-            if (const JsonValue* c = need(e, "control", "an empire")) {
+            out.id = id_in(e, "id", kEmpire);
+            if (const JsonValue* c = need(e, "control", kEmpire)) {
                 out.human = word<bool>(*c, "control", {{"computer", false}, {"human", true}});
             }
             for (const std::string_view key : {"race", "instead", "banner", "ruler", "personality"}) {
                 if (const JsonValue* m = e.find(key); m != nullptr && out.human) {
-                    problem(m->line, std::format("\"{}\" of the human's empire: it stands in \"player\"", key));
+                    both(m->line, std::format("\"{}\" of the human's empire: it stands in \"player\"", key),
+                         std::format("\"{}\" des Spielers steht nicht hier, sondern in \"player\"", key));
                 }
             }
             out.race = whole_in(e, "race", kRaces - 1, -1);
@@ -808,19 +926,19 @@ private:
             out.personality = whole_in(e, "personality", kMaxPersonality, -1);
             out.ruler = key_in(e, "ruler");
             if (e.find("home") != nullptr) {
-                later(e.find("home")->line, "\"home\" of an empire");
+                later(e.find("home")->line, {"\"home\" of an empire", "\"home\" eines Reiches"});
             }
-            only(e, "an empire", {"id", "control", "race", "instead", "banner", "ruler", "personality", "home"});
+            only(e, kEmpire, {"id", "control", "race", "instead", "banner", "ruler", "personality", "home"});
             map.empires.push_back(std::move(out));
         }
     }
 
     void places(const JsonValue& v, Map& map) {
         for (const JsonValue& p : list(v, "places", 0, kMaxPlaces)) {
-            if (object(p, "a place")) {
-                only(p, "a place", {"id", "star", "name"});
-                map.places.push_back({.id = id_in(p, "id", "a place"),
-                                      .star = need_whole(p, "star", "a place", 0, kMaxStar),
+            if (object(p, kPlace)) {
+                only(p, kPlace, {"id", "star", "name"});
+                map.places.push_back({.id = id_in(p, "id", kPlace),
+                                      .star = need_whole(p, "star", kPlace, 0, kMaxStar),
                                       .name = key_in(p, "name"),
                                       .line = p.line});
             }
@@ -828,17 +946,18 @@ private:
     }
 
     // A list of pages with a text each; `ways` = a page may be for some races only.
-    std::vector<Page> pages(std::span<const JsonValue> items, std::string_view what, bool ways = true) {
+    std::vector<Page> pages(std::span<const JsonValue> items, What what, bool ways = true) {
         std::vector<Page> out;
         for (const JsonValue& page : items) {
             if (!object(page, what)) {
                 continue;
             }
             if (const JsonValue* m = page.find("picture")) {
-                later(m->line, std::format("\"picture\" of {}", what));
+                later(m->line,
+                      Said{std::format("\"picture\" of {}", what.en), std::format("\"picture\" ({})", what.de)});
             }
             if (const JsonValue* m = page.find("when"); m != nullptr && !ways) {
-                later(m->line, std::format("\"when\" of {}", what));
+                later(m->line, Said{std::format("\"when\" of {}", what.en), std::format("\"when\" ({})", what.de)});
             }
             only(page, what, {"text", "picture", "when"});
             if (const JsonValue* m = need(page, "text", what)) {
@@ -852,21 +971,21 @@ private:
 
     void goals(const JsonValue& v, Map& map) {
         for (const JsonValue& g : list(v, "goals", 1, kMaxGoals)) {
-            if (!object(g, "a goal")) {
+            if (!object(g, kGoal)) {
                 continue;
             }
-            only(g, "a goal",
+            only(g, kGoal,
                  {"id", "need", "hidden", "text", "only_if", "when", "hold_turns", "until_turn", "points", "then"});
             Goal out;
             out.line = g.line;
-            out.id = id_in(g, "id", "a goal");
-            if (const JsonValue* m = need(g, "need", "a goal")) {
+            out.id = id_in(g, "id", kGoal);
+            if (const JsonValue* m = need(g, "need", kGoal)) {
                 out.required = word<bool>(*m, "need", {{"required", true}, {"optional", false}});
             }
             out.hidden = truth_in(g, "hidden", false);
             out.text = key_in(g, "text");
             out.only_if = known_condition(g, "only_if");
-            out.when = condition_in(g, "a goal");
+            out.when = condition_in(g, kGoal);
             out.hold_turns = number_in(g, "hold_turns", 1, kMaxNumber, out.hold_turns);
             out.until_turn = number_in(g, "until_turn", 1, kMaxNumber, out.until_turn);
             out.points = number_in(g, "points", 0, kMaxPoints, out.points);
@@ -877,16 +996,16 @@ private:
 
     void failures(const JsonValue& v, Map& map) {
         for (const JsonValue& f : list(v, "failures", 0, kMaxFailures)) {
-            if (!object(f, "a failure")) {
+            if (!object(f, kFailure)) {
                 continue;
             }
-            only(f, "a failure", {"id", "text", "only_if", "when", "hold_turns"});
+            only(f, kFailure, {"id", "text", "only_if", "when", "hold_turns"});
             Failure out;
             out.line = f.line;
-            out.id = id_in(f, "id", "a failure");
+            out.id = id_in(f, "id", kFailure);
             out.text = key_in(f, "text");
             out.only_if = known_condition(f, "only_if");
-            out.when = condition_in(f, "a failure");
+            out.when = condition_in(f, kFailure);
             out.hold_turns = number_in(f, "hold_turns", 1, kMaxNumber, out.hold_turns);
             map.failures.push_back(std::move(out));
         }
@@ -894,21 +1013,21 @@ private:
 
     void triggers(const JsonValue& v, Map& map) {
         for (const JsonValue& t : list(v, "triggers", 0, kMaxTriggers)) {
-            if (!object(t, "an event")) {
+            if (!object(t, kEvent)) {
                 continue;
             }
-            only(t, "an event", {"id", "note", "only_if", "when", "repeat_every", "then"});
+            only(t, kEvent, {"id", "note", "only_if", "when", "repeat_every", "then"});
             if (const JsonValue* note = t.find("note")) {
                 constexpr std::size_t kLongestNote = 500;
                 (void)text_of(*note, "note", kLongestNote);
             }
             Trigger out;
             out.line = t.line;
-            out.id = id_in(t, "id", "an event");
+            out.id = id_in(t, "id", kEvent);
             out.only_if = known_condition(t, "only_if");
-            out.when = condition_in(t, "an event");
+            out.when = condition_in(t, kEvent);
             out.repeat_every = number_in(t, "repeat_every", 1, kMaxNumber, out.repeat_every);
-            (void)need(t, "then", "an event");
+            (void)need(t, "then", kEvent);
             out.then = effects(t, "then");
             map.triggers.push_back(std::move(out));
         }
@@ -917,13 +1036,13 @@ private:
     std::vector<Link> links(const JsonValue& v) {
         std::vector<Link> out;
         for (const JsonValue& l : list(v, "links", 1, kMaxLinks)) {
-            if (!object(l, "a link")) {
+            if (!object(l, kLink)) {
                 continue;
             }
-            only(l, "a link", {"on", "when", "to"});
-            out.push_back({.on = l.find("on") != nullptr ? id_in(l, "on", "a link") : std::string{},
+            only(l, kLink, {"on", "when", "to"});
+            out.push_back({.on = l.find("on") != nullptr ? id_in(l, "on", kLink) : std::string{},
                            .when = known_condition(l, "when"),
-                           .to = id_in(l, "to", "a link"),
+                           .to = id_in(l, "to", kLink),
                            .line = l.line});
         }
         return out;
@@ -937,12 +1056,15 @@ private:
                               return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
                           });
         if (!good) {
-            problem(v.line, std::format("\"{}\" must be the name of a screen (small letters, digits, -), not {}", key,
-                                        json_excerpt(v)));
+            both(v.line,
+                 std::format("\"{}\" must be the name of a screen (small letters, digits, -), not {}", key,
+                             json_excerpt(v)),
+                 std::format("\"{}\" muss der Name eines Fensters sein (kleine Buchstaben, Ziffern, -), nicht {}", key,
+                             json_excerpt(v)));
         }
         return good ? v.string : std::string{};
     }
-    int job_of(const JsonValue& v, std::string_view what) {
+    int job_of(const JsonValue& v, What what) {
         const JsonValue* m = need(v, "job", what);
         return m == nullptr ? -1 : word<int>(*m, "job", {{"farmer", 0}, {"worker", 1}, {"scientist", 2}});
     }
@@ -969,7 +1091,7 @@ private:
                         {"bombard", B::bombard}});
     }
     // Build codes of ships and special items are negative.
-    int guide_number(const JsonValue& v, std::string_view what) {
+    int guide_number(const JsonValue& v, What what) {
         constexpr std::int64_t kLow = -200, kHigh = 300;
         const JsonValue* m = need(v, "number", what);
         return m == nullptr ? -1 : static_cast<int>(whole(*m, "number", kLow, kHigh));
@@ -978,7 +1100,7 @@ private:
     GuidePlace guide_place(const JsonValue& v) {
         GuidePlace out;
         out.line = v.line;
-        const std::string_view what = "a place of the guide";
+        const What what = kGuidePlace;
         if (const JsonValue* m = need(v, "on", what)) {
             out.screen = screen_of(*m, "on");
         }
@@ -1059,12 +1181,13 @@ private:
 
     // "until": one of the guide's own ends, else a condition as everywhere.
     void guide_end(const JsonValue& v, GuideStep& out) {
-        if (!object(v, "\"until\"")) {
+        if (!object(v, kUntil)) {
             return;
         }
         const JsonValue* is = v.find("is");
         const std::string_view name = is != nullptr && is->is_string() ? std::string_view{is->string} : "";
-        const std::string what = std::format("the end \"{}\"", shown(name));
+        const Said named{std::format("the end \"{}\"", shown(name)), std::format("das Ende \"{}\"", shown(name))};
+        const What what{named};
         const auto takes = [&](GuideEnd end, std::initializer_list<std::string_view> known) {
             only(v, what, known);
             out.end = end;
@@ -1115,29 +1238,29 @@ private:
 
     void guide(const JsonValue& v, Guide& out) {
         const JsonValue* g = v.find("guide");
-        if (g == nullptr || !object(*g, "\"guide\"")) {
+        if (g == nullptr || !object(*g, kGuide)) {
             return;
         }
-        only(*g, "\"guide\"", {"only_marked", "steps"});
+        only(*g, kGuide, {"only_marked", "steps"});
         out.only_marked = truth_in(*g, "only_marked", out.only_marked);
         for (const JsonValue& s : list(*g, "steps", 1, kMaxGuideSteps)) {
-            if (!object(s, "a step of the guide")) {
+            if (!object(s, kGuideStep)) {
                 continue;
             }
-            only(s, "a step of the guide", {"id", "pages", "way", "until", "look_at"});
+            only(s, kGuideStep, {"id", "pages", "way", "until", "look_at"});
             GuideStep step;
             step.line = s.line;
-            step.id = id_in(s, "id", "a step of the guide");
-            for (Page& page : pages(list(s, "pages", 1, kMaxGuidePages), "a page of the guide", false)) {
+            step.id = id_in(s, "id", kGuideStep);
+            for (Page& page : pages(list(s, "pages", 1, kMaxGuidePages), kGuidePage, false)) {
                 step.pages.push_back(std::move(page.text));
             }
             for (const JsonValue& p : list(s, "way", 1, kMaxGuideWay)) {
-                if (object(p, "a place of the guide")) {
+                if (object(p, kGuidePlace)) {
                     step.way.push_back(guide_place(p));
                 }
             }
             if (s.find("look_at") != nullptr) {
-                step.look_at = id_in(s, "look_at", "a step of the guide");
+                step.look_at = id_in(s, "look_at", kGuideStep);
             }
             if (const JsonValue* until = s.find("until")) {
                 guide_end(*until, step);
@@ -1150,19 +1273,19 @@ private:
         conditions_ = 0;
         for (const std::string_view key : {"map_of", "bring"}) {
             if (const JsonValue* m = v.find(key)) {
-                later(m->line, std::format("\"{}\" of a map", key));
+                later(m->line, Said{std::format("\"{}\" of a map", key), std::format("\"{}\" einer Karte", key)});
             }
         }
-        only(v, "a map", {"id",       "kind",   "map_of",        "title",  "at",       "galaxy",   "game",  "empires",
-                          "others",   "places", "designs",       "bring",  "at_start", "briefing", "goals", "failures",
-                          "triggers", "guide",  "usual_victory", "medals", "links"});
+        only(v, kMap, {"id",       "kind",   "map_of",        "title",  "at",       "galaxy",   "game",  "empires",
+                       "others",   "places", "designs",       "bring",  "at_start", "briefing", "goals", "failures",
+                       "triggers", "guide",  "usual_victory", "medals", "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);
             empires(v, map);
         }
-        if (const JsonValue* g = v.find("game"); g != nullptr && object(*g, "\"game\"")) {
-            only(*g, "\"game\"", {"tactical_combat", "random_events", "invaders"});
+        if (const JsonValue* g = v.find("game"); g != nullptr && object(*g, kGame)) {
+            only(*g, kGame, {"tactical_combat", "random_events", "invaders"});
             for (const auto& [option, field] : {std::pair{StartOption::tactical_combat, &map.tactical_combat},
                                                 std::pair{StartOption::random_events, &map.random_events},
                                                 std::pair{StartOption::invaders, &map.invaders}}) {
@@ -1174,17 +1297,17 @@ private:
         places(v, map);
         designs(v, map);
         map.at_start = effects(v, "at_start");
-        if (const JsonValue* b = v.find("briefing"); b != nullptr && object(*b, "\"briefing\"")) {
-            only(*b, "\"briefing\"", {"pages"});
-            map.briefing = pages(list(*b, "pages", 1, kMaxPages), "a page of the briefing");
+        if (const JsonValue* b = v.find("briefing"); b != nullptr && object(*b, kBriefing)) {
+            only(*b, kBriefing, {"pages"});
+            map.briefing = pages(list(*b, "pages", 1, kMaxPages), kBriefingPage);
         }
         goals(v, map);
         failures(v, map);
         triggers(v, map);
         guide(v, map.guide);
         map.usual_victory_wins = word_in<bool>(v, "usual_victory", {{"off", false}, {"wins_map", true}}, false);
-        if (const JsonValue* m = v.find("medals"); m != nullptr && object(*m, "\"medals\"")) {
-            only(*m, "\"medals\"", {"gold_turns", "silver_turns"});
+        if (const JsonValue* m = v.find("medals"); m != nullptr && object(*m, kMedals)) {
+            only(*m, kMedals, {"gold_turns", "silver_turns"});
             map.gold_turns = number_in(*m, "gold_turns", 1, kMaxNumber, map.gold_turns);
             map.silver_turns = number_in(*m, "silver_turns", 1, kMaxNumber, map.silver_turns);
         }
@@ -1194,25 +1317,25 @@ private:
     void ending_station(const JsonValue& v, Ending& ending) {
         conditions_ = 0;
         if (const JsonValue* m = v.find("steps")) {
-            later(m->line, "\"steps\" of an ending");
+            later(m->line, {"\"steps\" of an ending", "\"steps\" eines Endes"});
         }
-        only(v, "an ending", {"id", "kind", "title", "at", "result", "points", "steps", "epilogue"});
-        if (const JsonValue* m = need(v, "result", "an ending")) {
+        only(v, kEnding, {"id", "kind", "title", "at", "result", "points", "steps", "epilogue"});
+        if (const JsonValue* m = need(v, "result", kEnding)) {
             ending.victory = word<bool>(*m, "result", {{"victory", true}, {"defeat", false}});
         }
         ending.points = number_in(v, "points", 0, kMaxPoints, ending.points);
-        ending.epilogue = pages(list(v, "epilogue", 0, kMaxEpilogue), "a text of the epilogue");
+        ending.epilogue = pages(list(v, "epilogue", 0, kMaxEpilogue), kEpilogueText);
     }
 
     void station(const JsonValue& v, Campaign& out) {
-        if (!object(v, "a station")) {
+        if (!object(v, kStation)) {
             return;
         }
         Station s;
         s.line = v.line;
-        s.id = id_in(v, "id", "a station");
+        s.id = id_in(v, "id", kStation);
         station_ = s.id;
-        if (const JsonValue* m = need(v, "title", "a station")) {
+        if (const JsonValue* m = need(v, "title", kStation)) {
             s.title = key_of(*m, "title");
         }
         if (v.find("at") != nullptr) {
@@ -1222,11 +1345,12 @@ private:
                 (void)whole(n, "at", -kFarthest, kFarthest);
             }
         }
-        const JsonValue* kind = need(v, "kind", "a station");
+        const JsonValue* kind = need(v, "kind", kStation);
         if (kind == nullptr) {
             // told already
         } else if (kind->is_string() && (kind->string == "sequence" || kind->string == "choice")) {
-            later(kind->line, std::format("a station of the kind \"{}\"", kind->string));
+            later(kind->line, Said{std::format("a station of the kind \"{}\"", kind->string),
+                                   std::format("eine Station der Art \"{}\"", kind->string)});
         } else {
             s.kind = word<StationKind>(*kind, "kind", {{"map", StationKind::map}, {"ending", StationKind::ending}});
             if (s.kind == StationKind::map) {
@@ -1241,42 +1365,38 @@ private:
 
     // ---- the head of the file ----
     void format(const JsonValue& v) {
-        if (const JsonValue* f = need(v, "format", "the file"); f != nullptr && f->string != kFormatName) {
-            problem(f->line, std::format("\"format\" must be \"{}\", not {}", kFormatName, json_excerpt(*f)));
+        if (const JsonValue* f = need(v, "format", kFile); f != nullptr && f->string != kFormatName) {
+            both(f->line, std::format("\"format\" must be \"{}\", not {}", kFormatName, json_excerpt(*f)),
+                 std::format("\"format\" muss \"{}\" sein, nicht {}", kFormatName, json_excerpt(*f)));
         }
-        const JsonValue* f = need(v, "format_version", "the file");
+        const JsonValue* f = need(v, "format_version", kFile);
         if (f == nullptr) {
             return;
         }
         const auto numbers = format_version(v);
         if (!numbers) {
-            problem(f->line, std::format("\"format_version\" must be like \"{}.{}\", not {}", kFormatMajor,
-                                         kFormatMinor, json_excerpt(*f)));
+            both(f->line,
+                 std::format("\"format_version\" must be like \"{}.{}\", with quotation marks, not {}", kFormatMajor,
+                             kFormatMinor, json_excerpt(*f)),
+                 std::format("\"format_version\" muss wie \"{}.{}\" aussehen, mit Anführungszeichen, nicht {}",
+                             kFormatMajor, kFormatMinor, json_excerpt(*f)));
             return;
         }
         const auto [major, minor] = *numbers;
         if (major != kFormatMajor) {
-            problem(f->line,
-                    std::format("the campaign has the format {}, this version of the game reads {}.x: it needs {} "
-                                "version of OpenMOO2",
-                                f->string, kFormatMajor, major > kFormatMajor ? "a newer" : "an older"),
-                    Fault::other_format, {f->string});
+            problem(f->line, Fault::other_format, {f->string});
         } else if (minor > kFormatMinor) {
             newer_ = true;
-            problem(f->line,
-                    std::format("the campaign has the newer format {}; what this version of the game does not know "
-                                "is left out",
-                                f->string),
-                    Fault::newer_format, {f->string}, true);
+            problem(f->line, Fault::newer_format, {f->string}, true);
         }
     }
 
     void package(const JsonValue& v, Campaign& out) {
-        const JsonValue* p = need(v, "package", "the file");
-        if (p == nullptr || !object(*p, "\"package\"")) {
+        const JsonValue* p = need(v, "package", kFile);
+        if (p == nullptr || !object(*p, kPackage)) {
             return;
         }
-        const std::string_view what = "\"package\"";
+        const What what = kPackage;
         only(*p, what,
              {"id", "version", "title", "summary", "cover", "authors", "based_on", "licence", "languages",
               "default_language", "needs_game", "needs_mods"});
@@ -1288,17 +1408,21 @@ private:
             const bool dots = id.find('.') != std::string::npos && !id.starts_with('.') && !id.ends_with('.') &&
                               id.find("..") == std::string::npos;
             if (!id.empty() && !(letters && dots)) {
-                problem(m->line,
-                        std::format("\"id\" must be like \"name.of-campaign\" (small letters, digits, - and at "
-                                    "least one dot), not {}",
-                                    json_excerpt(*m)));
+                both(m->line,
+                     std::format("\"id\" must be like \"name.of-campaign\" (small letters, digits, - and at "
+                                 "least one dot), not {}",
+                                 json_excerpt(*m)),
+                     std::format("\"id\" muss wie \"name.der-kampagne\" aussehen (kleine Buchstaben, Ziffern, - und "
+                                 "mindestens ein Punkt), nicht {}",
+                                 json_excerpt(*m)));
             } else {
                 out.id = id;
             }
         }
         if (const JsonValue* m = need(*p, "version", what)) {
             if (!m->is_string() || !version_numbers(m->string)) {
-                problem(m->line, std::format("\"version\" must be like \"1.0.0\", not {}", json_excerpt(*m)));
+                both(m->line, std::format("\"version\" must be like \"1.0.0\", not {}", json_excerpt(*m)),
+                     std::format("\"version\" muss wie \"1.0.0\" aussehen, nicht {}", json_excerpt(*m)));
             } else {
                 out.version = m->string;
             }
@@ -1312,10 +1436,10 @@ private:
         }
         constexpr std::size_t kMostAuthors = 50, kMostLanguages = 30, kMostNames = 20, kLongestSource = 200;
         for (const JsonValue& a : list(*p, "authors", 1, kMostAuthors)) {
-            if (object(a, "an author")) {
-                only(a, "an author", {"name", "role"});
+            if (object(a, kAuthor)) {
+                only(a, kAuthor, {"name", "role"});
                 Author author;
-                if (const JsonValue* m = need(a, "name", "an author")) {
+                if (const JsonValue* m = need(a, "name", kAuthor)) {
                     author.name = text_of(*m, "name", kLongestName);
                 }
                 if (const JsonValue* m = a.find("role")) {
@@ -1334,48 +1458,51 @@ private:
             out.default_language = language(*m, "default_language");
             if (!out.default_language.empty() &&
                 std::ranges::find(out.languages, out.default_language) == out.languages.end()) {
-                problem(m->line, std::format("the default language {} is not in \"languages\"", out.default_language),
-                        Fault::no_default_language, {out.default_language});
+                problem(m->line, Fault::no_default_language, {out.default_language});
             }
         }
         if (const JsonValue* m = p->find("cover")) {
-            later(m->line, "\"cover\"");
+            later(m->line, {"\"cover\"", "\"cover\""});
         }
         if (const JsonValue* m = p->find("needs_mods"); m != nullptr && !(m->is_array() && m->items.empty())) {
-            later(m->line, "\"needs_mods\"");
+            later(m->line, {"\"needs_mods\"", "\"needs_mods\""});
         }
         if (const JsonValue* m = p->find("needs_game")) {
             const auto wanted = m->is_string() ? version_numbers(m->string) : std::nullopt;
             const Version own = openmoo2::version();
             if (!wanted) {
-                problem(m->line, std::format("\"needs_game\" must be like \"1.0.0\", not {}", json_excerpt(*m)));
+                both(m->line, std::format("\"needs_game\" must be like \"1.0.0\", not {}", json_excerpt(*m)),
+                     std::format("\"needs_game\" muss wie \"1.0.0\" aussehen, nicht {}", json_excerpt(*m)));
             } else if (*wanted > std::array{own.major, own.minor, own.patch}) {
-                problem(m->line,
-                        std::format("the campaign was made for OpenMOO2 {}, this is {}.{}.{}", m->string, own.major,
-                                    own.minor, own.patch),
-                        true);
+                both(m->line,
+                     std::format("the campaign was made for OpenMOO2 {}, this is {}.{}.{}", m->string, own.major,
+                                 own.minor, own.patch),
+                     std::format("die Kampagne ist für OpenMOO2 {} gemacht, das hier ist {}.{}.{}", m->string,
+                                 own.major, own.minor, own.patch),
+                     true);
             }
         }
     }
     std::string language(const JsonValue& v, std::string_view key) {
         if (!v.is_string() || !is_language(v.string)) {
-            problem(v.line, std::format("\"{}\" must be like \"en\" or \"pt-BR\", not {}", key, json_excerpt(v)));
+            both(v.line, std::format("\"{}\" must be like \"en\" or \"pt-BR\", not {}", key, json_excerpt(v)),
+                 std::format("\"{}\" muss wie \"de\" oder \"pt-BR\" aussehen, nicht {}", key, json_excerpt(v)));
             return {};
         }
         return v.string;
     }
 
     void player(const JsonValue& v, Campaign& out) {
-        const JsonValue* p = need(v, "player", "the file");
-        if (p == nullptr || !object(*p, "\"player\"")) {
+        const JsonValue* p = need(v, "player", kFile);
+        if (p == nullptr || !object(*p, kPlayer)) {
             return;
         }
-        only(*p, "\"player\"", {"race", "own_race", "banner", "ruler", "screens"});
+        only(*p, kPlayer, {"race", "own_race", "banner", "ruler", "screens"});
         out.new_game_screens = word_in<bool>(*p, "screens", {{"none", false}, {"new_game", true}}, false);
-        if (const JsonValue* m = need(*p, "race", "\"player\"")) {
+        if (const JsonValue* m = need(*p, "race", kPlayer)) {
             out.race = begins_with(*m, StartOption::race, out);
         }
-        if (const JsonValue* m = p->find("own_race"); m != nullptr && object(*m, "\"own_race\"")) {
+        if (const JsonValue* m = p->find("own_race"); m != nullptr && object(*m, kOwnRaceWords)) {
             start_.own_race(*m, out.open.own);
             if (out.open.at(StartOption::race).said() && !out.open.at(StartOption::race).allows(kOwnRace)) {
                 both(m->line, "\"own_race\" is only for a campaign whose \"race\" can be \"own\"",
@@ -1402,11 +1529,10 @@ private:
     // "choices": what the maps take with "as_chosen".
     void choices(const JsonValue& v, Campaign& out) {
         const JsonValue* c = v.find("choices");
-        if (c == nullptr || !object(*c, "\"choices\"")) {
+        if (c == nullptr || !object(*c, kChoices)) {
             return;
         }
-        only(*c, "\"choices\"",
-             {"size", "age", "players", "tech_level", "tactical_combat", "random_events", "invaders"});
+        only(*c, kChoices, {"size", "age", "players", "tech_level", "tactical_combat", "random_events", "invaders"});
         for (std::size_t i = static_cast<std::size_t>(StartOption::size); i < kStartOptions; ++i) {
             const auto option = static_cast<StartOption>(i);
             if (const JsonValue* m = c->find(to_string(option))) {
@@ -1417,7 +1543,7 @@ private:
 
     // "start": a station, or ways to several, of which the last has no condition.
     void start(const JsonValue& v, Campaign& out) {
-        const JsonValue* s = need(v, "start", "the file");
+        const JsonValue* s = need(v, "start", kFile);
         if (s == nullptr) {
             return;
         }
@@ -1429,11 +1555,11 @@ private:
         conditions_ = 0;
         const std::span<const JsonValue> ways = list(v, "start", 2, kMaxChoiceValues);
         for (const JsonValue& w : ways) {
-            if (!object(w, "a way of \"start\"")) {
+            if (!object(w, kStartWay)) {
                 continue;
             }
-            only(w, "a way of \"start\"", {"when", "to"});
-            Link way{.when = known_condition(w, "when"), .to = id_in(w, "to", "a way of \"start\""), .line = w.line};
+            only(w, kStartWay, {"when", "to"});
+            Link way{.when = known_condition(w, "when"), .to = id_in(w, "to", kStartWay), .line = w.line};
             const bool last = &w == &ways.back();
             if (last != way.when.empty()) {
                 both(w.line, "the ways of \"start\" need a \"when\" each, only the last one has none",
@@ -1449,10 +1575,10 @@ private:
 
     void difficulty(const JsonValue& v, Campaign& out) {
         const JsonValue* d = v.find("difficulty");
-        if (d == nullptr || !object(*d, "\"difficulty\"")) {
+        if (d == nullptr || !object(*d, kDifficulty)) {
             return;
         }
-        only(*d, "\"difficulty\"", {"levels", "game_levels", "change"});
+        only(*d, kDifficulty, {"levels", "game_levels", "change"});
         const JsonValue* const levels = d->find("levels");
         if (levels != nullptr) {
             start_.levels(*levels, out.open.levels);
@@ -1480,8 +1606,8 @@ private:
         const auto registry = sim::rule_option_registry();
         sim::RulePreset preset = sim::RulePreset::recommended;
         const JsonValue* r = v.find("rules");
-        if (r != nullptr && object(*r, "\"rules\"")) {
-            only(*r, "\"rules\"", {"preset", "options", "open"});
+        if (r != nullptr && object(*r, kRules)) {
+            only(*r, kRules, {"preset", "options", "open"});
             if (const JsonValue* open = r->find("open")) {
                 unsettled_ = true;
                 start_.rules(*open, out.open);
@@ -1501,8 +1627,11 @@ private:
                 }
                 const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
                 if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
-                    problem(o.line, std::format("the rule option {} {}", shown(id),
-                                                def == nullptr ? "does not exist" : "cannot be switched on yet"));
+                    both(o.line,
+                         std::format("the rule option {} {}", shown(id),
+                                     def == nullptr ? "does not exist" : "cannot be switched on yet"),
+                         std::format("die Regel {} {}", shown(id),
+                                     def == nullptr ? "gibt es nicht" : "lässt sich noch nicht einschalten"));
                 } else {
                     (off ? out.options_off : out.options_on).push_back(id);
                 }
@@ -1513,7 +1642,8 @@ private:
         std::vector<std::string> wanted = out.options_on;
         std::erase_if(wanted, [&](const std::string& id) { return std::ranges::count(out.options_off, id) != 0; });
         if (const auto fits = sim::validate_rule_options(registry, sim::RuleMode::remake, wanted); !fits) {
-            problem(r != nullptr ? r->line : 0, fits.error(), true);
+            both(r != nullptr ? r->line : 0, fits.error(),
+                 std::format("diese Regeln passen nicht zusammen ({})", fits.error()), true);
         }
         // "none" means the rules of the original, not its slips in the windows: what the Remake always did stays
         // (#1030).
@@ -1530,28 +1660,32 @@ private:
 
     void variables(const JsonValue& v, Campaign& out) {
         for (const JsonValue& e : list(v, "variables", 0, kMaxVariables)) {
-            if (!object(e, "a variable")) {
+            if (!object(e, kVariable)) {
                 continue;
             }
             Variable var;
             var.line = e.line;
-            var.id = id_in(e, "id", "a variable");
-            if (const JsonValue* m = need(e, "type", "a variable")) {
+            var.id = id_in(e, "id", kVariable);
+            if (const JsonValue* m = need(e, "type", kVariable)) {
                 var.counter = word<bool>(*m, "type", {{"flag", false}, {"counter", true}});
             }
             const JsonValue* start = e.find("start");
             if (var.counter) {
-                only(e, "a counter", {"id", "type", "min", "max", "start"});
+                only(e, kCounter, {"id", "type", "min", "max", "start"});
                 var.min = e.find("min") != nullptr ? whole(*e.find("min"), "min", -kMaxNumber, kMaxNumber) : 0;
                 var.max = e.find("max") != nullptr ? whole(*e.find("max"), "max", -kMaxNumber, kMaxNumber) : kMaxNumber;
                 if (var.min > var.max) {
-                    problem(e.line, std::format("the counter {} has the limits {} to {}", var.id, var.min, var.max));
+                    both(e.line,
+                         std::format("the counter {} goes from {} to {}: \"min\" must be the smaller number", var.id,
+                                     var.min, var.max),
+                         std::format("der Zähler {} geht von {} bis {}: \"min\" muss die kleinere Zahl sein", var.id,
+                                     var.min, var.max));
                     var.max = var.min;
                 }
                 var.start = start != nullptr ? whole(*start, "start", var.min, var.max)
                                              : std::clamp<std::int64_t>(0, var.min, var.max);
             } else {
-                only(e, "a flag", {"id", "type", "start"});
+                only(e, kFlag, {"id", "type", "start"});
                 var.start = start != nullptr && truth(*start, "start") ? 1 : 0;
             }
             out.variables.push_back(std::move(var));
@@ -1560,7 +1694,7 @@ private:
 
     void whole_file(const JsonValue& v, Campaign& out) {
         format(v);
-        only(v, "the file",
+        only(v, kFile,
              {"$schema", "format", "format_version", "package", "start", "saving", "player", "difficulty", "rules",
               "choices", "variables", "nodes"});
         package(v, out);
@@ -1588,6 +1722,14 @@ private:
     bool newer_ = false;          // a newer minor version: unknown members are only warnings
     bool unsettled_ = false;      // Campaign::unsettled
     StartReader start_;
+    // Members that were told as missing, and those that a misspelt name meant.
+    struct Missing {
+        const JsonValue* in;
+        std::string key;
+        std::size_t problem;  // its place in problems_
+    };
+    std::vector<Missing> missing_{};
+    std::set<std::pair<const JsonValue*, std::string>> meant_{};
 };
 
 }  // namespace
@@ -1643,6 +1785,19 @@ std::optional<Level> parse_level(std::string_view name) noexcept {
     return std::nullopt;
 }
 
+Problem numbered(Fault fault, std::vector<std::string> values, std::string file, std::uint32_t line,
+                 std::string station, bool warning) {
+    Said words = fault_words(fault, values, station);
+    return {.warning = warning,
+            .file = std::move(file),
+            .line = line,
+            .station = std::move(station),
+            .text = std::move(words.en),
+            .text_de = std::move(words.de),
+            .fault = fault,
+            .values = std::move(values)};
+}
+
 std::string Problem::sentence(bool german) const {
     const bool de = german && !text_de.empty();
     std::string out = file;
@@ -1663,11 +1818,8 @@ const Station* Campaign::station(std::string_view wanted) const noexcept {
 ReadResult read_campaign(std::string_view json, std::string_view file, FilesFrom from) {
     ReadResult out;
     if (json.size() > kMaxTextFile) {
-        out.problems.push_back(
-            {.file = std::string{file},
-             .text = std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile),
-             .fault = Fault::file_too_large,
-             .values = {std::to_string(json.size()), std::to_string(kMaxTextFile)}});
+        out.problems.push_back(numbered(
+            Fault::file_too_large, {std::to_string(json.size()), std::to_string(kMaxTextFile)}, std::string{file}));
         return out;
     }
     auto campaign = Reader{file, out.problems, from}.read(json);

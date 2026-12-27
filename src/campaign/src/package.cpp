@@ -45,6 +45,20 @@ Expected<std::string, std::string> read_file(const std::filesystem::path& path, 
     return std::move(*text);
 }
 
+// Whether somebody meant a file of texts by this name: "en.json.txt", "english.json", "de.txt".
+bool meant_for_texts(std::string_view file) {
+    return is_language(file.substr(0, file.find('.'))) || file.find(".json") != std::string_view::npos ||
+           file.find(".JSON") != std::string_view::npos;
+}
+
+// Notes a file or folder that is not read.
+void pass_over(PackageFiles& files, const std::string& name) {
+    constexpr std::size_t kMost = 10;
+    if (files.passed_over.size() < kMost) {
+        files.passed_over.push_back(name);
+    }
+}
+
 // Numbers of 32 bits, low byte first, and texts with their length in front.
 void put32(std::vector<std::uint8_t>& out, std::size_t value) {
     for (int k = 0; k < 4; ++k) {
@@ -153,6 +167,9 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
         std::error_code kind;
         const std::string name = std::string{kTextFolder} + listed_name(it->path()).value_or("");
         if (!text_language(name) || it->is_symlink(kind) || !it->is_regular_file(kind)) {
+            if (meant_for_texts(std::string_view{name}.substr(kTextFolder.size()))) {
+                pass_over(out, name);
+            }
             continue;
         }
         if (out.files.size() > kMostTextFiles) {
@@ -169,6 +186,20 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
             std::format("{}: {}", kTextFolder,
                         german ? "der Ordner lässt sich gerade nicht lesen" : "the folder cannot be read now")};
     }
+    // A file of texts that lies beside campaign.json, or in a folder with nearly the right name.
+    ec.clear();
+    for (auto it = std::filesystem::directory_iterator(folder, ec); !ec && it != std::filesystem::directory_iterator();
+         it.increment(ec)) {
+        std::error_code kind;
+        const std::string name = listed_name(it->path()).value_or("");
+        const bool texts_here = it->is_directory(kind) && (name == "texts" || name == "Text" || name == "Texts");
+        const std::size_t dot = name.find('.');
+        const bool of_language = dot != std::string::npos && is_language(std::string_view{name}.substr(0, dot));
+        if (of_language || (texts_here && !std::filesystem::is_directory(folder / "text", kind))) {
+            pass_over(out, name);
+        }
+    }
+    std::ranges::sort(out.passed_over);
     if (std::string fault = fault_of_parts(out, german); !fault.empty()) {
         return Unexpected{std::move(fault)};
     }
@@ -181,7 +212,10 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
     std::vector<Problem> problems;
     const std::string* main = files.find(kMain);
     if (main == nullptr) {
-        problems.push_back({.file = std::string{kMain}, .text = "the file is missing"});
+        problems.push_back({.file = std::string{kMain},
+                            .text = "the file is missing: it must have exactly this name and lie in the folder of the "
+                                    "campaign",
+                            .text_de = "die Datei fehlt: Sie muss genau so heißen und im Ordner der Kampagne liegen"});
         return Unexpected{std::move(problems)};
     }
     ReadResult read = read_campaign(*main, kMain, from);
@@ -195,12 +229,7 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
         // The checks look at the languages of "languages" only, so no other one may be shown.
         if (read.campaign && std::ranges::find(read.campaign->languages, *language) == read.campaign->languages.end()) {
             if (room_for(problems, true)) {
-                problems.push_back(
-                    {.warning = true,
-                     .file = name,
-                     .text = std::format("the language {} is not in \"languages\": the file is not used", *language),
-                     .fault = Fault::not_in_languages,
-                     .values = {std::string{*language}}});
+                problems.push_back(numbered(Fault::not_in_languages, {std::string{*language}}, name, 0, {}, true));
             }
             continue;
         }
@@ -210,6 +239,11 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
         out->campaign = std::move(*read.campaign);
         out->texts.set_default_language(out->campaign.default_language);
         check_texts(out->campaign, out->texts, problems, from);
+    }
+    for (const std::string& name : files.passed_over) {
+        if (room_for(problems, true)) {
+            problems.push_back(numbered(Fault::file_passed_over, {name}, name, 0, {}, true));
+        }
     }
     if (std::ranges::any_of(problems, [](const Problem& p) { return !p.warning; })) {
         return Unexpected{std::move(problems)};

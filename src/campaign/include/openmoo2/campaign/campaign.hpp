@@ -222,13 +222,16 @@ struct Problem {
     std::uint32_t line = 0;  // 0 = the whole file
     std::string station{};
     std::string text{};
-    std::string text_de{};  // empty = there is only the English one
+    std::string text_de{};
     // The same for a program: what an author can cause in the editor, and the values of the sentence.
     Fault fault = Fault::none;
     std::vector<std::string> values{};
     // "campaign.json, line 12, station first: ..."
     [[nodiscard]] std::string sentence(bool german = false) const;
 };
+// One of the numbered mistakes with its sentence in both languages (fault_words.hpp).
+[[nodiscard]] Problem numbered(Fault fault, std::vector<std::string> values, std::string file, std::uint32_t line = 0,
+                               std::string station = {}, bool warning = false);
 struct ReadResult {
     std::optional<Campaign> campaign{};  // empty when there is a mistake
     std::vector<Problem> problems{};
@@ -274,7 +277,7 @@ struct TextUse {
 [[nodiscard]] sim::MissionCondition resolve_condition(const Campaign& campaign, const Map& map, Level level,
                                                       const Condition& condition);
 // The places that lie outside a galaxy of so many stars, as one sentence; empty = all fit.
-[[nodiscard]] std::string check_places(const Map& map, int stars);
+[[nodiscard]] std::string check_places(const Map& map, int stars, bool german = false);
 // The rule options of a map. One with a fixed seed is the galaxy its author saw: "recommended" then has the repairs of
 // the galaxy generator that format 1.0 names, not those that a later program recommends (#1029).
 [[nodiscard]] std::vector<std::string> options_for(const Campaign& campaign, const Map& map);

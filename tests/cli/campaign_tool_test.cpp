@@ -6,11 +6,14 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../campaign/campaign_support.hpp"
+#include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
+#include "openmoo2/content/paths.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -54,7 +57,7 @@ TEST_CASE("campaign format: tidy once, the same the second time, mistakes with t
     CHECK(first.code == 0);
     CHECK(has(first.out, "changed: 2"));
     CHECK(has(first.out, "mistake: campaign.json, line "));
-    CHECK(has(first.out, "from 0 to 253, not 999"));
+    CHECK(has(first.out, "999 does not fit here (star)"));
     const auto tidy = campaign::read_folder(folder);
     REQUIRE(tidy);
     CHECK(tidy->files != before->files);
@@ -91,5 +94,109 @@ TEST_CASE("campaign format: what is no campaign is not touched", "[cli][editor]"
         std::ostringstream now;
         now << in.rdbuf();
         CHECK(now.str() == text);
+    }
+}
+
+TEST_CASE("campaign format: --check names the mistakes, too, and writes nothing (#1748)", "[cli][editor]") {
+    const fs::path folder = test::unique_root("campaign-tool") / "untidy";
+    fs::create_directories(folder / "text");
+    for (const auto& [name, text] :
+         test::small_files(test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"heaven\"")).files) {
+        std::ofstream(folder / name, std::ios::binary) << text;
+    }
+    const auto before = campaign::read_folder(folder);
+    const Run r = run({"campaign", "format", folder.generic_string(), "--check"});
+    INFO(r.err);
+    CHECK(r.code == 1);
+    CHECK(has(r.err, "not in the layout of this command"));
+    CHECK(has(r.err, "mistake: campaign.json, line 18, station first: The way leads to \"heaven\""));
+    CHECK(campaign::read_folder(folder)->files == before->files);
+}
+
+TEST_CASE("campaign check: playable or every mistake, in both languages, and nothing is written (#1748)", "[cli]") {
+    const fs::path folder = test::unique_root("campaign-tool") / "checked";
+    fs::create_directories(folder / "text");
+    const auto write = [&](const campaign::PackageFiles& files) {
+        for (const auto& [name, text] : files.files) {
+            std::ofstream(folder / name, std::ios::binary | std::ios::trunc) << text;
+        }
+    };
+    const std::string name = folder.generic_string();
+    CHECK(run({"campaign", "check"}).code == 2);
+    CHECK(run({"campaign", "check", name, "--language", "fr"}).code == 2);
+    const Run nothing = run({"campaign", "check", name});
+    CHECK(nothing.code == 1);
+    CHECK(has(nothing.err, "campaign.json.txt?"));
+    write(test::small_files());
+    const auto before = campaign::read_folder(folder);
+    const Run good = run({"campaign", "check", name});
+    INFO(good.out << good.err);
+    CHECK(good.code == 0);
+    CHECK(has(good.out, "warning: text/de.json: There are no texts in the language de at all."));
+    CHECK(has(good.out, "The campaign can be played."));
+    const Run german = run({"campaign", "check", name + "/campaign.json", "--language", "de"});
+    CHECK(german.code == 0);
+    CHECK(has(german.out, "Hinweis: text/de.json: In der Sprache de gibt es noch gar keine Texte."));
+    CHECK(has(german.out, "Die Kampagne ist spielbar."));
+    const Run json = run({"--json", "campaign", "check", name});
+    CHECK(has(json.out, "\"id\": \"test.small\""));
+    CHECK(campaign::read_folder(folder)->files == before->files);
+
+    write(test::small_files(test::with(test::small_campaign(), "\"count\": 3", "\"cuont\": 3")));
+    const Run bad = run({"campaign", "check", name});
+    CHECK(bad.code == 1);
+    CHECK(has(bad.err,
+              "mistake: campaign.json, line 13, station first: the condition \"owns_systems\" does not know "
+              "\"cuont\"; do you mean \"count\"?"));
+    CHECK(has(run({"campaign", "check", name, "--language", "de"}).err, "Fehler: campaign.json, Zeile 13"));
+}
+
+TEST_CASE("campaign numbers: the kinds are listed without game data, the names need it (#1750)", "[cli]") {
+    const Run kinds = run({"campaign", "numbers"});
+    CHECK(kinds.code == 0);
+    CHECK(has(kinds.out, "technology     0 to 211"));
+    CHECK(has(run({"--json", "campaign", "numbers"}).out, "\"kind\": \"race\", \"lowest\": 0, \"highest\": 12"));
+    CHECK(run({"campaign", "numbers", "spells"}).code == 2);
+    const fs::path empty = test::unique_root("campaign-tool") / "no-data";
+    fs::create_directories(empty);
+    const Run none = run({"campaign", "numbers", "race", "--data-dir", empty.generic_string()});
+    CHECK(none.code == 3);
+    CHECK(has(none.err, "import run"));
+}
+
+TEST_CASE("campaign stars: the numbers of the stars of a saved game (#1750)", "[cli]") {
+    CHECK(run({"campaign", "stars"}).code == 2);
+    const fs::path folder = test::unique_root("campaign-tool") / "stars";
+    fs::create_directories(folder);
+    CHECK(run({"campaign", "stars", (folder / "none.gam").generic_string()}).code == 1);
+    auto game = save::parse_save(test::loadable_galaxy_save_bytes(7), "s.gam");
+    REQUIRE(game.has_value());
+    REQUIRE(game->star_count > 2);
+    game->header.header_u32_0 = save::kFormatVersion;
+    game->stars[1].name = "Needle Eye";
+    const fs::path file = folder / "SAVE1.GAM";
+    REQUIRE(save::write_original_save_file(file, *game).has_value());
+    const Run all = run({"campaign", "stars", file.generic_string()});
+    INFO(all.out << all.err);
+    CHECK(all.code == 0);
+    CHECK(has(all.out, "stars: " + std::to_string(game->star_count)));
+    CHECK(has(all.out, "   1  Needle Eye"));
+    const Run one = run({"--json", "campaign", "stars", file.generic_string(), "--find", "needle"});
+    CHECK(has(one.out, "\"stars\": [{\"number\": 1, \"name\": \"Needle Eye\""));
+}
+
+TEST_CASE("campaign numbers: every kind has its names in the player's data (#1750)", "[cli][data][campaign-numbers]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const auto& [kind, count] :
+         {std::pair{"race", 13}, std::pair{"technology", 212}, std::pair{"building", 48}, std::pair{"leader", 67},
+          std::pair{"hull", 6}, std::pair{"weapon", 39}, std::pair{"special", 38}, std::pair{"armour", 6},
+          std::pair{"shield", 6}, std::pair{"computer", 6}, std::pair{"drive", 7}}) {
+        const Run r = run({"campaign", "numbers", kind, "--data-dir", data});
+        INFO(kind);  // never the names themselves
+        CHECK(r.code == 0);
+        CHECK(has(r.out, "names: " + std::to_string(count)));
     }
 }

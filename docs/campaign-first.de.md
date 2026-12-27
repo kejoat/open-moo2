@@ -1,0 +1,329 @@
+# Deine erste Kampagne in einer halben Stunde
+
+[English](campaign-first.md)
+
+Eine Geschichte mit zwei Karten, von Hand in einem Texteditor: ein Ziel, ein Nachbar, der redet, ein Weg, der sich teilt, zwei Enden. Du brauchst OpenMOO2, einmal mit deiner
+Kopie des Spiels gestartet, und keine Programmierkenntnisse. (Das Spiel baut mit dir auch auf fünf Seiten eine Kampagne aus einer Karte: **Kampagne**, **Selbst bauen**.)
+
+**Unter Windows lass dir zuerst die Endungen der Dateien zeigen:** im Fenster eines Ordners "Ansicht", "Einblenden", "Dateinamenerweiterungen". Sonst heißt eine Datei
+`campaign.json` in Wahrheit vielleicht `campaign.json.txt`. Im Editor (Notepad) wähle beim Speichern als Typ "Alle Dateien" und als Codierung "UTF-8".
+
+## 1. Eine Karte
+
+Mach einen Ordner `two-roads` und darin einen Ordner `text`:
+
+```
+two-roads
+├── campaign.json
+└── text
+    └── de.json
+```
+
+`campaign.json` sagt, was geschieht. Kopiere es so, wie es ist:
+
+```json
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.two-roads",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "Your Name" }],
+    "licence": "CC0-1.0",
+    "languages": ["de"],
+    "default_language": "de"
+  },
+  "start": "valley",
+  "player": { "race": 5 },
+  "nodes": [
+    {
+      "id": "valley",
+      "kind": "map",
+      "title": "valley.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "briefing": { "pages": [{ "text": "valley.briefing" }] },
+      "goals": [
+        {
+          "id": "settle",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 3 },
+          "until_turn": { "easy": 90, "normal": 70, "hard": 50 }
+        }
+      ],
+      "links": [{ "on": "won", "to": "alone" }]
+    },
+    {
+      "id": "alone",
+      "kind": "ending",
+      "title": "alone.title",
+      "result": "victory",
+      "epilogue": [{ "text": "alone.text" }]
+    }
+  ]
+}
+```
+
+In `text/de.json` stehen die Worte. Wo `campaign.json` einen Text will, nennt es einen von diesen:
+
+```json
+{
+  "title": "Zwei Wege",
+  "summary": "Ein kleines Tal voller Sterne, und ein Nachbar, der reden will.",
+  "valley.title": "Das Tal",
+  "valley.briefing": "Deine Schiffe haben ein stilles Tal voller Sterne gefunden.\nBesiedle es, bevor es ein anderer tut.",
+  "alone.title": "Allein",
+  "alone.text": "Das Tal gehört dir, und es ist sehr still."
+}
+```
+
+So liest du das:
+
+- `nodes` sind die **Stationen** der Geschichte, hier eine Karte und ein Ende. `start` nennt die erste, `links` sagen, wohin es von dort geht. Jede `id` ist ein Name, den du
+  erfindest (kleine Buchstaben, Ziffern, `_`, kein Umlaut), und du nimmst ihn überall, wo du die Sache meinst.
+- `empires` sind die Reiche dieser Karte: du und ein Computerspieler. Ein Volk, das nicht genannt ist, wird ausgelost.
+- `goals`: Du gewinnst, wenn du je nach Schwierigkeitsgrad bis Spielzug 90, 70 oder 50 drei Sternsysteme hältst. Den Satz dazu schreibt das Spiel selbst. Gelingt es nicht,
+  darfst du die Karte noch einmal versuchen.
+- `"seed": "random"` macht jedes Mal eine andere Galaxie.
+
+**Vier Regeln für das Schreiben** (es heißt JSON): Namen und Texte stehen zwischen geraden Anführungszeichen `"`; Zahlen, `true` und `false` haben keine; zwischen zwei
+Einträgen steht ein Komma, hinter dem letzten keines; jede `{` und jede `[` wird wieder geschlossen. Eine neue Zeile mitten im Text heißt `\n`.
+
+## 2. Prüfe sie
+
+Öffne ein Terminal in dem Ordner, in dem `two-roads` **liegt**, nicht darin.
+
+*Windows:* Rechtsklick auf eine leere Stelle im Fenster dieses Ordners, "In Terminal öffnen" (Windows 10: mit gedrückter Umschalttaste, "PowerShell-Fenster hier öffnen"). Dann
+diese zwei Zeilen; hast du beim Einrichten einen anderen Ordner gewählt oder eine tragbare Kopie, nimm deren Ordner (für alle Benutzer installiert ist es
+`C:\Program Files\OpenMOO2`):
+
+```powershell
+Set-Alias openmoo2 "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2.exe"
+Set-Alias openmoo2-tool "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2-tool.exe"
+```
+
+*Linux:* Im AppImage stecken beide Programme. Schreib den Ort und den Namen deiner Datei:
+
+```sh
+alias openmoo2="'$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage'"
+alias openmoo2-tool="'$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage' --tool"
+```
+
+Dann, jetzt und nach jeder Änderung:
+
+```
+openmoo2-tool campaign check two-roads --language de
+```
+
+Es sagt `Die Kampagne ist spielbar`, oder es nennt jeden Fehler mit Datei und Zeile ([die häufigsten](#wenn-etwas-nicht-stimmt)). Es ändert nichts.
+
+## 3. Spiel sie
+
+```
+openmoo2 --campaign two-roads
+```
+
+Oder leg den Ordner `two-roads` in den Ordner `campaigns` neben deinen Spielständen (`%APPDATA%\OpenMOO2\campaigns` unter Windows, `~/.local/share/OpenMOO2/campaigns` unter
+Linux); dann steht sie im Hauptmenü in der Liste **Kampagne**. Die Taste O auf der Karte zeigt die Ziele.
+
+## 4. Der Nachbar redet
+
+Ein **Ereignis** wartet auf etwas und tut dann etwas. Setz das in die Karte, zwischen `goals` und `links`:
+
+```json
+      "triggers": [
+        {
+          "id": "greeting",
+          "when": { "is": "turn_reached", "turn": 2 },
+          "then": [{ "do": "message", "from": "neighbour", "text": "greeting" }]
+        }
+      ],
+```
+
+und diese Zeile in `text/de.json` (denk an das Komma hinter der Zeile davor):
+
+```json
+  "greeting": "In diesem Tal ist Platz für uns beide, {ruler}.\nSchließe einen Pakt mit uns, oder bleib allein."
+```
+
+Im Spielzug 2 redet der Nachbar. Aus `{ruler}` wird der Name des Spielers; mehr solche Namen stehen im [Format](design/campaign.md#11-texts-and-languages) (englisch).
+Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects).
+
+## 5. Der Weg teilt sich
+
+Der Spieler antwortet mit dem, was auf der Karte geschieht. Mit einem Nichtangriffspakt endet sie im Frieden; ohne ihn gewinnt er allein, und der Krieg kommt. Drei Änderungen:
+
+1. Ein zweites Ereignis, `pact`, beendet die Karte mit einem Ergebnis, das du selbst benennst, hier `peace`.
+2. Die `links` der Karte haben für jedes Ergebnis einen Weg. **Der erste, der passt, zählt.** Ein Weg ohne `on` passt zu allem außer einer Niederlage und gehört darum ans Ende.
+3. Zwei Stationen mehr: die zweite Karte `siege` und das Ende `together`.
+
+Das ganze `campaign.json` sieht jetzt so aus:
+
+```json
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.two-roads",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "Your Name" }],
+    "licence": "CC0-1.0",
+    "languages": ["de", "en"],
+    "default_language": "de"
+  },
+  "start": "valley",
+  "player": { "race": 5 },
+  "nodes": [
+    {
+      "id": "valley",
+      "kind": "map",
+      "title": "valley.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "briefing": { "pages": [{ "text": "valley.briefing" }] },
+      "goals": [
+        {
+          "id": "settle",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 3 },
+          "until_turn": { "easy": 90, "normal": 70, "hard": 50 }
+        }
+      ],
+      "triggers": [
+        {
+          "id": "greeting",
+          "when": { "is": "turn_reached", "turn": 2 },
+          "then": [{ "do": "message", "from": "neighbour", "text": "greeting" }]
+        },
+        {
+          "id": "pact",
+          "when": { "is": "treaty", "who": "you", "whom": "neighbour", "treaty": "non_aggression" },
+          "then": [{ "do": "end_map", "outcome": "peace" }]
+        }
+      ],
+      "links": [{ "on": "peace", "to": "together" }, { "on": "won", "to": "siege" }]
+    },
+    {
+      "id": "siege",
+      "kind": "map",
+      "title": "siege.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "at_start": [
+        { "do": "give_money", "who": "you", "amount": { "easy": 300, "normal": 200, "hard": 100 } },
+        { "do": "declare_war", "who": "neighbour", "whom": "you" }
+      ],
+      "briefing": { "pages": [{ "text": "siege.briefing" }] },
+      "goals": [
+        {
+          "id": "hold",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 2 },
+          "hold_turns": 20
+        }
+      ],
+      "links": [{ "on": "won", "to": "alone" }]
+    },
+    {
+      "id": "together",
+      "kind": "ending",
+      "title": "together.title",
+      "result": "victory",
+      "epilogue": [{ "text": "together.text" }]
+    },
+    {
+      "id": "alone",
+      "kind": "ending",
+      "title": "alone.title",
+      "result": "victory",
+      "epilogue": [{ "text": "alone.text" }]
+    }
+  ]
+}
+```
+
+Die neuen Texte in `text/de.json`:
+
+```json
+  "together.title": "Gemeinsam",
+  "together.text": "Ihr habt euch das Tal geteilt, und nie ist ein Schuss gefallen.",
+  "siege.title": "Die Belagerung",
+  "siege.briefing": "Du hast nicht geantwortet. Jetzt führen die {empire:neighbour} Krieg gegen dich.\nHalte zwei Sternsysteme, bis Hilfe kommt."
+```
+
+Neu ist hier: `at_start` geschieht vor dem ersten Spielzug, und bei `hold_turns` muss das Ziel 20 Spielzüge hintereinander stimmen. Ohne einen Weg für `lost` versucht der
+Spieler die Karte nach einer Niederlage noch einmal; mit `{ "on": "lost", "to": ... }` geht die Geschichte stattdessen weiter.
+
+**Um die zweite Karte gleich zu sehen,** schreib eine Weile `"start": "siege"`. Die Prüfung warnt dann, dass zu `valley` und `together` niemand kommt; stell es am Ende zurück.
+
+## 6. Eine andere Sprache
+
+`languages` oben nennt schon Englisch, darum sagt die Prüfung: `In der Sprache en gibt es noch gar keine Texte`. Kopiere `text/de.json` nach `text/en.json` und
+übersetze, was hinter den Doppelpunkten steht, nie die Namen davor. Fehlt dort ein Text, erscheint der in der `default_language`. Das Spiel zeigt Englisch und
+Deutsch; seine Schrift hat die Zeichen dieser beiden Sprachen, und die Prüfung nennt jedes Zeichen, aus dem ein Fragezeichen würde.
+
+Die fertige Kampagne, mit Englisch als Hauptsprache: [`two-roads`](design/campaign-format/two-roads/campaign.json).
+
+## Welche Zahl ist was
+
+Völker, Technologien, Gebäude und Teile von Schiffen stehen als Zahl in der Datei, denn ihre Namen gehören zu deiner Kopie des Spiels. Sie verrät sie dir:
+
+```
+openmoo2-tool campaign numbers race
+openmoo2-tool campaign numbers --find laser
+```
+
+**Die Nummer eines Sterns** brauchst du für ein Ziel an einem bestimmten Ort. Gib der Karte als `seed` eine Zahl, dann ist es jedes Mal dieselbe Galaxie. Starte sie, speichere, und
+lass dir die Sterne des Spielstands zeigen, jeden mit seiner Nummer und seinem Namen (`SPIELSTAND` ist die Datei, etwa `SAVE3.omsave`):
+
+```
+openmoo2-tool campaign stars SPIELSTAND
+```
+
+Dann schreib `"places": [{ "id": "gate", "star": 12 }]` in die Karte und das Ziel `{ "is": "owns_star", "who": "you", "place": "gate" }`. Ein Ort kann auch einen `name` haben.
+
+## Wenn etwas nicht stimmt
+
+Ein Fehler sieht so aus: `campaign.json, Zeile 31, Station valley: ...`. Der Windows-Editor zeigt unten, in welcher Zeile du bist.
+
+| Die Prüfung sagt | Das hilft |
+|---|---|
+| `am Ende dieser Zeile fehlt ein Komma` | setz es hinter das letzte Zeichen dieser Zeile |
+| `das letzte Komma vor } ist zu viel` | der letzte Eintrag hat keines |
+| `die Datei ist zu Ende, aber die Klammer { aus Zeile 20 ist noch offen` | eine Klammer fehlt, meist nicht ganz am Ende, sondern hinter dem Teil, den du zuletzt geändert hast |
+| `Hier gilt nur das gerade Anführungszeichen "` | eine Textverarbeitung macht krumme; nimm einen einfachen Texteditor |
+| `eine Karte kennt "gaols" nicht; meinst du "goals"?` | ein Name des Formats ist verschrieben |
+| `Auf dieser Karte gibt es kein Reich "neighbor".` | die `id` ist dort anders geschrieben |
+| `Ein Text fehlt: "greeting" (de).` | die Zeile steht nicht in `text/de.json`; ist nur ihr Name verschrieben, sagt es die Prüfung |
+| `Die Datei text/de.json.txt wird nicht benutzt.` | die Endung ist versteckt: Lass sie dir zeigen und benenne die Datei um |
+| `ist nicht als UTF-8 gespeichert` | speichere die Datei noch einmal und wähle die Codierung UTF-8 |
+| `Den Weg zu "siege" geht niemand` | ein Weg davor passt schon: Setz ihn ans Ende |
+
+Solange die Kampagne einen Fehler hat, steht sie grau in der Liste des Spiels, und die Liste sagt, welchen. Wovor die Prüfung nur warnt, das ist spielbar; das Spiel schreibt es in
+sein [Protokoll](logging.md).
+
+## Weiter
+
+- Was der Spieler am Anfang wählen darf, und andere Wege für andere Völker: [`campaign-start-guide.md`](campaign-start-guide.md) (englisch).
+- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Szenen, Fragen mit Antworten, Bilder).
+  Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
+  [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
+- Das Werkzeug: [`tools/campaign.md`](tools/campaign.md) (englisch).
+- **Um sie weiterzugeben:** Pack den Ordner `two-roads` als Zip. Wer es bekommt, entpackt es in den Ordner `campaigns`, sodass es dort `campaigns/two-roads/campaign.json` gibt. Eine
+  Kampagne, die schon läuft, behält die Dateien, mit denen sie begonnen hat, auch wenn du deine änderst.

@@ -69,8 +69,8 @@ Each names the file and the line. The most common:
 | `mod.json: the file is missing; here lies "mod.json.txt"` | Windows hides the real ending: let it be shown and take `.txt` away |
 | `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name |
 | `note: ... is left out` | the same in a folder, where it is no mistake; also a link, which is not followed |
-| `the file is saved as UTF-16`, `invalid UTF-8 byte` | save the file as UTF-8, with or without BOM |
-| `this is not valid JSON (line 3, column 5: ...)` | often a comma too many or missing at the end of the line before |
+| `the file is saved as "Unicode" (UTF-16)`, `is not saved as UTF-8` | save the file as UTF-8, with or without BOM |
+| `a comma is missing at the end of this line` | the line named is the one where it is missing. Other slips of the writing (a bracket, a quotation mark) have a sentence that says what to do |
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |

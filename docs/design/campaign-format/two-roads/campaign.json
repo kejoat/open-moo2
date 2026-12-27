@@ -1,0 +1,90 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.two-roads",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "Your Name" }],
+    "licence": "CC0-1.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "valley",
+  "player": { "race": 5 },
+  "nodes": [
+    {
+      "id": "valley",
+      "kind": "map",
+      "title": "valley.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "briefing": { "pages": [{ "text": "valley.briefing" }] },
+      "goals": [
+        {
+          "id": "settle",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 3 },
+          "until_turn": { "easy": 90, "normal": 70, "hard": 50 }
+        }
+      ],
+      "triggers": [
+        {
+          "id": "greeting",
+          "when": { "is": "turn_reached", "turn": 2 },
+          "then": [{ "do": "message", "from": "neighbour", "text": "greeting" }]
+        },
+        {
+          "id": "pact",
+          "when": { "is": "treaty", "who": "you", "whom": "neighbour", "treaty": "non_aggression" },
+          "then": [{ "do": "end_map", "outcome": "peace" }]
+        }
+      ],
+      "links": [{ "on": "peace", "to": "together" }, { "on": "won", "to": "siege" }]
+    },
+    {
+      "id": "siege",
+      "kind": "map",
+      "title": "siege.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "at_start": [
+        { "do": "give_money", "who": "you", "amount": { "easy": 300, "normal": 200, "hard": 100 } },
+        { "do": "declare_war", "who": "neighbour", "whom": "you" }
+      ],
+      "briefing": { "pages": [{ "text": "siege.briefing" }] },
+      "goals": [
+        {
+          "id": "hold",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 2 },
+          "hold_turns": 20
+        }
+      ],
+      "links": [{ "on": "won", "to": "alone" }]
+    },
+    {
+      "id": "together",
+      "kind": "ending",
+      "title": "together.title",
+      "result": "victory",
+      "epilogue": [{ "text": "together.text" }]
+    },
+    {
+      "id": "alone",
+      "kind": "ending",
+      "title": "alone.title",
+      "result": "victory",
+      "epilogue": [{ "text": "alone.text" }]
+    }
+  ]
+}
