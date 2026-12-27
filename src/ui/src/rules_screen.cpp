@@ -1081,7 +1081,7 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
         return tx.locked;
     }
     if (const sim::RuleChoice* choice = sim::rule_choice_of(d.id)) {
-        const auto& way = choice->ways.at(sim::rule_choice_way(*choice, state_.enabled));
+        const auto& way = choice->ways[sim::rule_choice_way(*choice, state_.enabled)];
         return language_ == Language::german ? way.name_de : way.name_en;
     }
     if (has(newer_, d.id)) {

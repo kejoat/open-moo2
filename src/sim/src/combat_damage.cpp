@@ -99,19 +99,32 @@ BeamAim Combat::beam_aim(int a, int t, int weapon, int mods, int at_missile) con
     }
     aim.low = s16(lo);
     aim.high = static_cast<int>(hi);
-    aim.threshold = s16(std::min(40 - to_hit, 95));
+    aim.threshold = beam_threshold(to_hit);
     aim.least_throw = least_throw(aim.diff, to_hit, aim.flags);
     return aim;
 }
 
+// 40 near by, one more for each percent the distance takes, at most 95: the distance never costs more than 55. The
+// weaker steps let two thirds or one third of that count. The hits are spread over the damage of the weapon as before.
+int Combat::beam_threshold(int to_hit) const noexcept {
+    constexpr int kNearBy = 40;
+    const int full = std::min(kNearBy - to_hit, 95);
+    const int thirds = r_.distance == DistanceWeight::very_weak ? 1 : (r_.distance == DistanceWeight::weak ? 2 : 3);
+    return full <= kNearBy ? full : kNearBy + (full - kNearBy) * thirds / 3;
+}
+
 // 1.31 lets the whole advantage over the defence make up for the distance, and its threshold ends at 95: 94 points more
-// hit at every distance. With the rule, what is above a sure hit near by counts half against the distance. The chance
-// is never above the original's, so only throws that hit there become misses here; the others keep their roll, and with
-// it the damage they do in the original.
+// hit at every distance. With the stronger steps, what is above a sure hit near by counts half against the distance,
+// and with the strongest one the distance takes a quarter more. The chance is never above the original's, so only
+// throws that hit there become misses here; the others keep their roll, and with it the damage they do in the original.
 int Combat::least_throw(int diff, int to_hit, int flags) const noexcept {
     constexpr int kAlwaysHits = 0x400;
-    if (!r_.distance_counts_more || (flags & kAlwaysHits) != 0) {
+    const bool most = r_.distance == DistanceWeight::very_strong;
+    if ((!most && r_.distance != DistanceWeight::strong) || (flags & kAlwaysHits) != 0) {
         return 1;
+    }
+    if (most && to_hit < 0) {
+        to_hit = to_hit * 5 / 4;
     }
     const int near_by = 61 + diff;  // percent
     const int chance = std::min(near_by, 100) + std::max(near_by - 100, 0) / 2 + to_hit;

@@ -71,7 +71,7 @@ struct RuleChoice {
     std::string_view name_de;
     std::string_view help_en;
     std::string_view help_de;
-    std::array<Way, 3> ways;  // the original's first
+    std::span<const Way> ways;  // the original's first, then the one whose option stands for the line
 };
 [[nodiscard]] std::span<const RuleChoice> rule_choices() noexcept;
 [[nodiscard]] const RuleChoice* rule_choice_of(std::string_view id) noexcept;  // null: an ordinary switch

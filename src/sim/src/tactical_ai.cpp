@@ -261,7 +261,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
             pct += 50;
         }
         pct = s16(pct);
-        thr = std::min(40 - hit, 95);
+        thr = c_.beam_threshold(hit);
         const int att = S.i16(a, sf::beam_attack);
         if (is_stack != 0) {
             const RecordTable& K = stacks();
