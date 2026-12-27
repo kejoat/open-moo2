@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q121",
+			"when": "later",
+			"issue": 1759,
+			"title": "Ending trade, research or tribute: who is disliked for it?",
+			"asked": "2026-12-27",
+			"about": "You decided today that whoever breaks an alliance is disliked for it (S162). Building it, we found the same slip of the original in two more places. When a computer empire ends its trade, research or tribute treaty with you, it is the one that holds it against you; when you end one, nobody minds. And when a computer empire ends a pact with you, all other empires think less of you, as if you had broken it.",
+			"options": [
+				{ "key": "a", "name": "Repaired, too, with the same switch", "means": "Whoever really ends an agreement is disliked for it, by the partner and by the others. On in the Remake, off in Classic." },
+				{ "key": "b", "name": "Only alliances, pacts and peace", "means": "Trade, research, tribute and the opinion of the others stay as in the original." }
+			],
+			"recommend": "a",
+			"why": "It is the same fault as the one you decided on, and one rule for all agreements is easier to understand."
+		},
+		{
 			"id": "Q120",
 			"when": "later",
 			"issue": 1692,
