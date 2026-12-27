@@ -529,7 +529,9 @@ bool ScreenStack::mark_key(const InputEvent& event) {
         return false;
     }
     if (top.takes_text()) {  // a list under a text field: the arrows are the window's, and light its line
-        by_keys_ = by_keys_ || ((step || pages) && top.mark_fields().chosen);
+        const bool tab = step == MarkStep::next || step == MarkStep::previous;  // may lead into a list first
+        const MarkFields fields = top.mark_fields();
+        by_keys_ = by_keys_ || (fields.places.empty() && (tab || ((step || pages) && fields.chosen)));
         return false;
     }
     const MarkFields fields = top.mark_fields();
@@ -568,6 +570,12 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     }
     if (!by_keys_) {  // the first key only shows the mark
         by_keys_ = true;
+        if (fields.own_light && step) {  // the window has shown it from the start: from there the key moves at once
+            mark_place(fields, fields.first);
+            follow_mark();
+            move_mark(*step);
+            return true;
+        }
         follow_mark();
         if (presses) {
             rest_.pressed(ticks_);

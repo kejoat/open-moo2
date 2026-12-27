@@ -287,6 +287,8 @@ struct MetalPanel {
     // The place of a button of `width` pixels in the strip below the list; `centre_x` counts from the panel's left.
     [[nodiscard]] render::Rect button(std::int32_t centre_x, std::int32_t width) const noexcept;
 };
+// The first column of the bar's picture beside a line: the arrows stand a pixel further right than the track.
+[[nodiscard]] std::int32_t bar_edge(const ListScroller& bar, const render::Rect& line) noexcept;
 // A line of a list in such a panel as it lights up under the mark: from the left edge of the dark field (`column`
 // pixels further right: a switch column) to the scroll bar, or to the right edge while the list has none.
 [[nodiscard]] render::Rect metal_line(const MetalPanel& panel, const render::Rect& line,

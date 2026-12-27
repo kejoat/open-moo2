@@ -602,6 +602,11 @@ TEST_CASE("mark: a window that takes the arrows itself has its line lit in the s
             play.press(Key::down);
             CHECK(play.seen.keys == keys + 1);  // the key is still the window's
             CHECK(now() == (classic ? render::Rect{} : *play.window->fields_.chosen));
+            if (!classic) {  // even up to its corners
+                const auto& lit = surface.pixels();
+                CHECK(lit.at({100, 100}) == lit.at({250, 108}));
+                CHECK(lit.at({399, 116}) == lit.at({250, 108}));
+            }
             play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
             CHECK(now().empty());
             play.press(Key::page_down);
@@ -1044,7 +1049,69 @@ TEST_CASE("mark: a line of a list in the metal look is lit from edge to edge of 
     CHECK(ui::metal_line(panel, line, &scroller).w == field.w);
     scroller.set_total(11);
     CHECK(ui::metal_line(panel, line, &scroller) == render::Rect{field.x, 100, 500 - field.x, ui::kMetalRowPitch});
+    const render::Rect upper{line.x, scroller.arrow(0).y, line.w, ui::kMetalRowPitch};  // the arrows are narrower
+    CHECK(ui::metal_line(panel, upper, &scroller).w == 501 - field.x);
     // Beside the column of the switches.
     CHECK(ui::metal_line(panel, line, &scroller, 24).x == field.x + 24);
     CHECK(ui::metal_line(panel, line, &scroller, 24).w == 500 - field.x - 24);
+}
+
+TEST_CASE("mark: a strong colour of a single place gets paler where it cannot get brighter", "[ui][mark][access]") {
+    formats::Vga6Palette colours = lettering_colours();
+    for (std::size_t i = 0; i < 16; ++i) {  // from full red, yellow and blue towards white
+        const auto v = static_cast<std::uint8_t>(i * 4);
+        colours[192 + i] = {63, v, v};
+        colours[208 + i] = {63, 60, v};
+        colours[224 + i] = {v, v, 63};
+    }
+    for (const std::uint8_t ground : {std::uint8_t{192}, std::uint8_t{208}, std::uint8_t{224}}) {
+        ui::Surface surface;
+        surface.set_palette(colours);
+        surface.fill(ground);
+        ui::draw_field_mark(surface, {100, 100, 60, 60}, ui::MarkLight::metal);
+        const formats::Vga6 lit = colours[surface.pixels().at({130, 130})];
+        CAPTURE(int{ground}, int{lit.r}, int{lit.g}, int{lit.b});
+        CHECK(test::distance(colours[ground], lit, test::Eye::normal) > 15);
+    }
+}
+
+TEST_CASE("mark: of a place with parts only these light up, and a picture in them keeps its colours", "[ui][mark]") {
+    Play play;
+    auto& fields = play.window->fields_;
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {10, 10};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(100, 7);
+    picture->bytes[0] = 0;  // a hole: the ground shows
+    fields.places = {{100, 100, 60, 60}, {300, 100, 60, 60}};
+    fields.parts = {{.place = 0, .area = {100, 100, 60, 20}, .keeps = nullptr},
+                    {.place = 0, .area = {100, 140, 60, 20}, .keeps = nullptr},
+                    {.place = 1, .area = {290, 90, 80, 80}, .keeps = picture, .keeps_at = {320, 120}}};
+    ui::Surface surface;
+    surface.set_palette(lettering_colours());
+    play.stack.draw(surface);
+    const render::Framebuffer8 plain = surface.pixels();
+    play.press(Key::tab);
+    play.stack.draw(surface);
+    CHECK(changed(plain, surface.pixels()).area == fields.places[0]);
+    CHECK(changed(plain, surface.pixels()).count == 2 * 60 * 20);
+    play.press(Key::tab);
+    play.stack.draw(surface);
+    CHECK(changed(plain, surface.pixels()).area == fields.parts[2].area);
+    CHECK(changed(plain, surface.pixels()).count == 80 * 80 - 99);
+    CHECK(plain.at({325, 125}) == surface.pixels().at({325, 125}));
+}
+
+TEST_CASE("mark: Tab that leads out of a text field into a list lights its line at once", "[ui][mark]") {
+    Play play;
+    play.window->text_ = true;
+    play.window->fields_.places.clear();
+    ui::Surface surface;
+    surface.set_palette(lettering_colours());
+    play.stack.draw(surface);
+    const render::Framebuffer8 plain = surface.pixels();
+    play.press(Key::tab);
+    play.window->fields_.chosen = render::Rect{100, 100, 300, 17};  // the window has taken the key
+    play.stack.draw(surface);
+    CHECK(changed(plain, surface.pixels()).area == *play.window->fields_.chosen);
 }
