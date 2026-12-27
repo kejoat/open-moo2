@@ -199,7 +199,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_editor(
     const auto say = [&](std::string_view en, std::string_view de) {
         return Unexpected<std::string>{campaign_words(session, en, de)};
     };
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+    if (session.program_is_classic()) {
         return say("The campaign editor is a part of the Remake; Classic is the original game.",
                    "Der Kampagnen-Editor gehört zum Remake; Classic ist das Originalspiel.");
     }
