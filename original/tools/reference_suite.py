@@ -152,7 +152,8 @@ def references_of(runs: list[dict]) -> dict[str, list[str]]:
     """Every reference under local/refs the runs use, with the ids of those runs."""
     found: dict[str, list[str]] = {}
     for run in runs:
-        for spec in run.get("env", {}).values():
+        recorded = run.get("recorded")
+        for spec in [*run.get("env", {}).values(), *([recorded["series"]] if recorded else [])]:
             for part in spec.split(";"):
                 kind, _, rest = part.partition(":")
                 if kind == "refs" and run["id"] not in found.setdefault(rest, []):
@@ -262,8 +263,40 @@ def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
     return out, assertions
 
 
+def find_game_program(tests: Path) -> Path:
+    """The game program of the same build as the test program: beside it, or in the build folder's src/app."""
+    name = "openmoo2" + tests.suffix
+    for candidate in (tests.with_name(name), tests.parent.parent / "src" / "app" / name):
+        if candidate.is_file():
+            return candidate
+    raise SetupError(f"no game program '{name}' beside {tests} nor in src/app of its build folder")
+
+
+def run_recorded(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout: int) -> RunResult:
+    """A run with "recorded": plays a recorded game of the original with the game program and one of the tools in
+    turncmp ("tool": human_cmp.py or series_cmp.py, "series": where the game lies, "args": more arguments)."""
+    recorded, result = run["recorded"], RunResult(run["id"])
+    tool = Path(__file__).resolve().parent / "turncmp" / recorded["tool"]
+    series = resolve_value(recorded["series"], refs, game, scratch, run["id"])[0]
+    cmd = [sys.executable, "-I", str(tool), str(find_game_program(exe)), str(game), series, str(scratch / f"{run['id']}-out"),
+           "--rules", str(REPO / "data" / "rules"), *recorded.get("args", [])]
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=run.get("timeout", timeout), stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        result.problem, result.exit_code = f"timeout after {run.get('timeout', timeout)} s", -1
+        return result
+    result.seconds, result.exit_code = time.monotonic() - started, proc.returncode
+    said = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-20:])
+    status = "passed" if proc.returncode == 0 else "failed"
+    result.tests = [TestResult(f"recorded game: {run['id']}", status, "" if proc.returncode == 0 else said, run["id"], result.seconds)]
+    return result
+
+
 def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout: int) -> RunResult:
     """Starts the test program for one run of the table, with its environment variables, and reads the report."""
+    if "recorded" in run:
+        return run_recorded(run, exe, refs, game, scratch, timeout)
     run_id = run["id"]
     result = RunResult(run_id)
     env = dict(os.environ)
@@ -387,7 +420,8 @@ def check_references(runs: list[dict], refs: Path, game: Path, scratch: Path) ->
     """Stops before any run when a reference file or folder named in the table is missing."""
     missing = []
     for run in runs:
-        for var, spec in run.get("env", {}).items():
+        recorded = {"recorded": run["recorded"]["series"]} if "recorded" in run else {}
+        for var, spec in {**run.get("env", {}), **recorded}.items():
             _, paths = resolve_value(spec, refs, game, scratch, run["id"])
             missing += [f"{var} ({run['id']}): {p}" for p in paths if not p.exists()]
     if missing:
@@ -415,7 +449,8 @@ def main(argv: list[str] | None = None) -> int:
         table = load_table()
         if args.list:
             for run in table["runs"]:
-                print(f"{run['id']}{' (slow)' if run.get('slow') else ''}: tests {run['tests']}; {run.get('why', '')}")
+                what = f"recorded game {run['recorded']}" if "recorded" in run else f"tests {run['tests']}"
+                print(f"{run['id']}{' (slow)' if run.get('slow') else ''}: {what}; {run.get('why', '')}")
                 for var, spec in run.get("env", {}).items():
                     print(f"    {var} = {spec}")
             for var, why in sorted(table["excluded"].items()):
