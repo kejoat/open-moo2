@@ -228,8 +228,7 @@ struct TurnState {
     // runtime tables of the original and not in a save.
     AiData ai_data{};
     AiNeeds ai_needs{};
-    std::vector<std::uint16_t>
-        ai_strengths{};  // step 5 fills it (u16 per ship and empire, 8 per ship); step 12 reads it
+    WordTable ai_strengths{};  // step 5 fills it (u16 per ship and empire, 8 per ship); step 12 reads it
     // The data pass tables only the fleet planner reads (step 5 fills them, step 14 reads them; #192).
     AiFleetData ai_fleet_data{};
     // The texts the monster design routines copy into a new monster's design (player's data, never in the rules):

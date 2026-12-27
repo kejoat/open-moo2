@@ -857,11 +857,20 @@ void refresh_owner_marks(Ctx& c) {
 
 // The hand-overs and absorptions the council code lists.
 void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
+    // Only an empire of the game gets them; a damaged save names others (#1561). What was only offered never gets here.
+    const auto to_empire = [&c](const CouncilEffect& x) {
+        if (x.v.back() >= 0 && x.v.back() < c.ts.num_players) {
+            return true;
+        }
+        OPENMOO2_LOG_WARN("sim", "turn {}: [{}] would go to {}, there are {} empires; nothing is handed over",
+                          turn_text(c.ts.stardate), joined(x.v), x.v.back(), c.ts.num_players);
+        return false;
+    };
     for (const CouncilEffect& x : fx) {
-        if (x.kind == CouncilEffectKind::star_handover && x.v.size() == 3) {
+        if (x.kind == CouncilEffectKind::star_handover && x.v.size() == 3 && to_empire(x)) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: star hand-over [{}]", turn_text(c.ts.stardate), joined(x.v));
             with_endgame(c, [&x](Endgame& body) { body.star_handover(x.v[0], x.v[1], x.v[2]); });
-        } else if (x.kind == CouncilEffectKind::absorb && x.v.size() == 2 && x.v[0] != x.v[1]) {
+        } else if (x.kind == CouncilEffectKind::absorb && x.v.size() == 2 && x.v[0] != x.v[1] && to_empire(x)) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: absorption of an empire [{}]", turn_text(c.ts.stardate), joined(x.v));
             with_endgame(c, [&x](Endgame& body) { body.absorb_empire(x.v[0], x.v[1]); });
         }

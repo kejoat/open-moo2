@@ -27,7 +27,7 @@ const std::uint8_t* AiData::colony_rec(int c) const {
     if (c < 0 || c >= colony_slots) {
         return zero.data();
     }
-    return colony.data() + static_cast<std::size_t>(c) * kAiColonyInfo;
+    return &colony.values()[static_cast<std::size_t>(c) * kAiColonyInfo];
 }
 
 const std::uint8_t* AiData::counts(int star_id, int player) const {
@@ -35,7 +35,7 @@ const std::uint8_t* AiData::counts(int star_id, int player) const {
     if (star_id < 0 || star_id >= star_slots || player < 0 || player >= rows.slots) {
         return zero.data();
     }
-    return star.data() + rows.counter(star_id, player, 0);
+    return &star.values()[rows.counter(star_id, player, 0)];
 }
 
 // New slot counts clear the tables per star, planet, empire and colony.

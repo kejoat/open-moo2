@@ -1842,6 +1842,7 @@
   "OPENMOO2_RUNNING_RULES_PART": "which part of the open switches the hidden proof for the rules of a running game plays, e.g. 3/8 (tests/app/running_rules_test.cpp, docs/design/rule-options.md)",
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp) and of its repairs (tests/content/galaxy_seeds_test.cpp)",
   "OPENMOO2_DIGEST_FILE": "output of the hidden comparison of the new games of two programs (tests/content/new_game_digest_test.cpp)",
+  "OPENMOO2_DAMAGED_GAMES": "a folder with games of which the hidden test damages every byte of some records (tests/save/damaged_turns_test.cpp)",
   "OPENMOO2_TURN_PERF_SAVE": "the game of the hidden measurement of the turn time (tests/save/large_galaxy_test.cpp)",
   "OPENMOO2_CURVE_DUMP": "a folder for pictures of a curved screen and scene, for looking at them (tests/platform/picture_settings_test.cpp)",
   "OPENMOO2_FILM_LOOK": "look of an old monitor for the hidden measurement of a film's cost per picture (tests/platform/film_window_test.cpp)",

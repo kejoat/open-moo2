@@ -233,7 +233,7 @@ void Ai::planet_worth_pass() {
     }
     const auto& pln = s_.planets;
     const int npl = std::min(s_.num_players, data_.rows.slots);
-    std::vector<std::uint16_t> base(data_.planet_worth.size());
+    WordTable base(data_.planet_worth.size());
     for (int p = npl - 1; p >= 0; --p) {
         for (int k = n - 1; k >= 0; --k) {
             const int star = pln.u8(k, kPlStar);

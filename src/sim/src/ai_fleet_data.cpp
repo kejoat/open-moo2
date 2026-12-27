@@ -86,12 +86,18 @@ private:
 }  // namespace
 
 // Byte table helpers: a u16 read and a u32 add.
-std::uint16_t AiFleets::u16_at(const std::vector<std::uint8_t>& t, std::size_t off) {
-    return static_cast<std::uint16_t>(t[off] | (t[off + 1] << 8));
+std::uint16_t AiFleets::u16_at(const ByteTable& t, std::size_t off) {
+    return static_cast<std::uint16_t>(rd16(t, off));
 }
 
-void AiFleets::add32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_t v) {
-    wr32(t, off, rd32(t, off) + v);
+void AiFleets::add32(ByteTable& t, std::size_t off, std::uint32_t v) {
+    if (std::uint8_t* b = t.run(off, 4); b != nullptr) {
+        const std::uint32_t sum = v + (static_cast<std::uint32_t>(b[0]) | static_cast<std::uint32_t>(b[1]) << 8 |
+                                       static_cast<std::uint32_t>(b[2]) << 16 | static_cast<std::uint32_t>(b[3]) << 24);
+        for (std::size_t k = 0; k < 4; ++k) {
+            b[k] = static_cast<std::uint8_t>(sum >> (8 * k));
+        }
+    }
 }
 
 // ---- 0xFFBD6: travel turns of empire p from star a to star b (-1 none) ----
@@ -148,18 +154,20 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b, int& lane) {
 
 // ---- 0xD3576: best turns directly or with one stop, cached in four bytes per (a, b, p) ----
 int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
-    auto& cache = fd_.stop_cache;
     const auto& table = fd_.turns;
     const auto& rg = ai_.data().range;
     const auto& rx = ai_.data().range_ext;
     const auto& sr = st().stars;
     const auto& pl = st().players;
-    const std::size_t c = fd_.stop_at(a, b, p);
+    std::uint8_t* const cache = fd_.stop_cache.run(fd_.stop_at(a, b, p), 4);
+    if (cache == nullptr) {
+        return 0xFF;  // a star or an empire outside the tables: nobody gets there
+    }
     const auto tb = [&table, stars = fd_.stars, rows = fd_.rows](int x, int y, int e) {
         return static_cast<int>(table[rows.at(x * stars + y, e)]);
     };
     const auto in = [](const auto& mask, int s, int e) { return ((mask[static_cast<std::size_t>(s)] >> e) & 1) != 0; };
-    if (cache[c + 1] == 0xFF) {
+    if (cache[1] == 0xFF) {
         const int speed = pl.u8(p, kPSpeed);
         if (speed != 0 && pl.u8(p, 0x17A) != 3 && pl.u8(p, 0x1C1) != 3) {
             if (sr.i8(a, kSWormhole) == -1 && sr.i8(b, kSWormhole) == -1) {
@@ -170,19 +178,19 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
                     const int t = (speed + pc - 1) / speed;
                     if (direct <= t) {
                         if (in(rg, b, p)) {
-                            cache[c] = static_cast<std::uint8_t>(t);
-                            cache[c + 1] = static_cast<std::uint8_t>(b);
+                            cache[0] = static_cast<std::uint8_t>(t);
+                            cache[1] = static_cast<std::uint8_t>(b);
                         } else {
-                            cache[c + 1] = no_stop();
+                            cache[1] = no_stop();
                         }
-                        cache[c + 2] = static_cast<std::uint8_t>(t);
-                        cache[c + 3] = static_cast<std::uint8_t>(b);
+                        cache[2] = static_cast<std::uint8_t>(t);
+                        cache[3] = static_cast<std::uint8_t>(b);
                     }
                 }
             }
         }
-        if (cache[c + 1] == 0xFF) {
-            for (int k = env_.num_stars - 1; cache[c] > 1 && k >= 0; --k) {
+        if (cache[1] == 0xFF) {
+            for (int k = env_.num_stars - 1; cache[0] > 1 && k >= 0; --k) {
                 if (!in(rx, k, p)) {
                     continue;
                 }
@@ -192,24 +200,24 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
                 }
                 const int u = tb(a, k, p) + tb(k, b, p);
                 const auto hop = static_cast<std::uint8_t>(k == a ? b : k);
-                if (in(rg, k, p) && u < cache[c]) {
-                    cache[c] = static_cast<std::uint8_t>(u);
-                    cache[c + 1] = hop;
+                if (in(rg, k, p) && u < cache[0]) {
+                    cache[0] = static_cast<std::uint8_t>(u);
+                    cache[1] = hop;
                 }
-                if (u < cache[c + 2]) {
-                    cache[c + 2] = static_cast<std::uint8_t>(u);
-                    cache[c + 3] = hop;
+                if (u < cache[2]) {
+                    cache[2] = static_cast<std::uint8_t>(u);
+                    cache[3] = hop;
                 }
             }
         }
-        if (cache[c + 1] == 0xFF) {
-            cache[c + 1] = no_stop();
-            if (cache[c + 3] == 0xFF) {
-                cache[c + 3] = no_stop();
+        if (cache[1] == 0xFF) {
+            cache[1] = no_stop();
+            if (cache[3] == 0xFF) {
+                cache[3] = no_stop();
             }
         }
     }
-    return any_star ? cache[c + 2] : cache[c];
+    return any_star ? cache[2] : cache[0];
 }
 
 // ---- 0xDBE84: the staging stars of empire p ----
@@ -228,9 +236,7 @@ void AiFleets::stage_points(int p) {
     auto& weights = fd_.star_threat;
     const auto& base = fd_.star_value;
     const auto& in_range = ai_.data().range;
-    const auto w = [rows = fd_.rows](const std::vector<std::uint8_t>& t, int s, int e) {
-        return rd32(t, 4 * rows.at(s, e));
-    };
+    const auto w = [rows = fd_.rows](const ByteTable& t, int s, int e) { return rd32(t, 4 * rows.at(s, e)); };
     // Dead empires have none.
     if (pl.u8(p, kPAlive) != 0) {
         return;
@@ -469,8 +475,9 @@ void AiFleets::empire_ratings() {
             }
         }
         at(p, 0x14) = players.u8(p, kPColonyTech) == 3 || s16v(ai_.best_free_planet(p)) != -1 ? 0 : 1;
-        OPENMOO2_LOG_TRACE("sim", "ai fleet data: rating of empire {}: [{}]", p,
-                           joined(std::span(out).subspan(static_cast<std::size_t>(p * kRatingRec), kRatingRec)));
+        OPENMOO2_LOG_TRACE(
+            "sim", "ai fleet data: rating of empire {}: [{}]", p,
+            joined(std::span(out.values()).subspan(static_cast<std::size_t>(p * kRatingRec), kRatingRec)));
     }
 }
 
@@ -602,7 +609,7 @@ void AiFleets::at_star_and_sighting() {
     for (std::size_t k = 0; k < static_cast<std::size_t>(ship_count) * 4 && k < bombs.size(); ++k) {
         wr16(fd_.bomb, 2 * k, bombs[k]);
     }
-    const auto value = [rows](const std::vector<std::uint16_t>& t, int i, int foe) -> std::uint32_t {
+    const auto value = [rows](const WordTable& t, int i, int foe) -> std::uint32_t {
         const std::size_t k = rows.at(i, foe);
         return k < t.size() ? t[k] : 0U;
     };
@@ -643,8 +650,10 @@ void AiFleets::at_star_and_sighting() {
         for (int p = npl - 1; p >= 0; --p) {
             for (int q = npl - 1; q >= 0; --q) {
                 const std::size_t base = 4 * rows.foe_turn(s, p, q, 0);
-                for (std::size_t k = 0; k < 9; ++k) {
-                    add32(fd_.at_star, base + 4 * k + 4, rd32(fd_.at_star, base + 4 * k));
+                std::uint32_t sum = rd32(fd_.at_star, base);
+                for (std::size_t k = 1; k < 10; ++k) {
+                    sum += rd32(fd_.at_star, base + 4 * k);
+                    wr32(fd_.at_star, base + 4 * k, sum);
                 }
             }
         }
