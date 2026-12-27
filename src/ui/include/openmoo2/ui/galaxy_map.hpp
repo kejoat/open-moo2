@@ -400,6 +400,11 @@ public:
     // that shows the new state. Without a handler nothing happens.
     using TurnHandler = std::function<Transition()>;
     void set_turn_handler(TurnHandler handler) { turn_handler_ = std::move(handler); }
+    // The map of a new turn (Remake): for a third of a second its TURN does nothing, so a double click ends one turn
+    // and whoever goes on pressing gets a turn per rest. A window of the turn ends the rest.
+    void rest_turn() noexcept { turn_rests_ = kTurnRestTicks; }
+    static constexpr std::int32_t kTurnRestTicks = 20;
+    [[nodiscard]] bool known_before() const override { return true; }
     // While `run` is set the button shows RUN, and a click runs turns instead of ending one (#1053, Remake).
     void set_run(TurnHandler run) { run_handler_ = art_ && art_->run_button ? std::move(run) : TurnHandler{}; }
     [[nodiscard]] bool shows_run() const noexcept { return static_cast<bool>(run_handler_); }
@@ -586,6 +591,8 @@ private:
     DesignHandler design_handler_{};
     TurnHandler turn_handler_{};
     TurnHandler run_handler_{};
+    std::int32_t turn_rests_ = 0;  // rest_turn(), in ticks
+    [[nodiscard]] bool turn_too_soon() const;
     DoneBanners done_banners_{};
     TurnDemand turn_demand_{};
     sim::GalaxyView view_;
