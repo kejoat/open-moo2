@@ -180,12 +180,14 @@ TEST_CASE("game sound: after a lost device the connection is made anew, though t
 
 TEST_CASE("game sound: music that was wanted without a server comes with it", "[app][audio]") {
     Play p;
-    p.run(1s);
+    p.run(10s);
+    REQUIRE(p.sound.music_level() == 100);
     p.server.plays = p.server.answers = false;
     p.sound.device_gone();
     p.run(3s);
     p.game.follow_screen("tactical");  // another track, which nobody can play now
     CHECK(p.game.current_track() == 0);
+    CHECK(p.sound.music_level() == 0);  // the old one does not fade: the new connection would play it on (#1674)
     p.server.answers = true;
     for (int i = 0; i < 100; ++i) {
         p.server.now += kTick;
@@ -196,6 +198,8 @@ TEST_CASE("game sound: music that was wanted without a server comes with it", "[
     }
     CHECK(p.game.current_track() != 0);
     CHECK(p.music_queue() > 0);
+    CHECK(p.server.sinks.front()->first == 0);  // from its beginning, and it comes up
+    CHECK(p.sound.music_level() == 100);
 }
 
 TEST_CASE("game sound: effects alone notice it, too, and clicking on does not hide it", "[app][audio]") {
