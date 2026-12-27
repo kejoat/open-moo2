@@ -596,7 +596,12 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     if (art.new_colours) {
         add_empire_colours(surface, kColoniesEmpires);
     }
-    if (background != nullptr) {
+    if (state.under != nullptr) {  // the picture of before is the background
+        ColoniesListState before = state;
+        before.under = nullptr;
+        before.hanging = nullptr;
+        draw_colonies_list(surface, art, *state.under, before, overlays, layout, background);
+    } else if (background != nullptr) {
         surface.pixels().blit(*background, {0, 0});
     } else {
         draw_sprite(surface, art.background, {0, 0});
@@ -1327,6 +1332,18 @@ ScreenHelp ColoniesListScreen::help() const {
     return help;
 }
 
+// Where the mouse stands when everything over this screen is gone. Back from another screen it counts in
+// enter_again(); after a box Classic's colonists in hand are at the pointer at once and the line under it is lit.
+void ColoniesListScreen::look_back(render::Point pointer) {
+    if (away_) {
+        pointer_back_ = pointer;
+    } else if (original_ && state_.carried) {
+        state_.pointer = pointer;
+        state_.box = ColoniesListState::Box::none;
+        hover(pointer);
+    }
+}
+
 // Re-enters after a screen opened here, and blinks the colonist under the pointer.
 Transition ColoniesListScreen::tick() {
     if (away_) {
@@ -1368,6 +1385,7 @@ void ColoniesListScreen::draw(Surface& surface) {
         shown.box = ColoniesListState::Box::message;
         if (!departing_->asked && state_.pointer.x >= list_job_field(0, 0, layout_).x) {
             shown.hanging = &departing_->before;  // those put down on a name are gone already
+            shown.under = &departing_->before;
         }
     }
     draw_colonies_list(surface, *art_, view_, shown, overlays_, layout_, wide ? &wide_background_ : nullptr);
