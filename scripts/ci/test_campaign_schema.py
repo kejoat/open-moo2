@@ -114,6 +114,14 @@ class CampaignSchema(unittest.TestCase):
         guide = {"screen", "instead"}
         self.assertEqual(read - names - guide - {"home"}, set())
 
+    def test_the_schema_knows_every_condition_of_the_game(self):
+        reader = (ROOT / "src" / "campaign" / "src" / "reader.cpp").read_text(encoding="utf-8")
+        table = reader[reader.index("constexpr std::array kConditions{"):reader.index("// Known to the format")]
+        read = set(re.findall(r'\.name = "([a-z_]+)"', table))
+        self.assertGreater(len(read), 40)
+        known = set(SCHEMA["$defs"]["simpleCondition"]["properties"]["is"]["enum"])
+        self.assertEqual(read - known, set())
+
 
 if __name__ == "__main__":
     unittest.main()

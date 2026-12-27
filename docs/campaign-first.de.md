@@ -153,7 +153,7 @@ und diese Zeile in `text/de.json` (denk an das Komma hinter der Zeile davor):
 ```
 
 Im Spielzug 2 redet der Nachbar. Aus `{ruler}` wird der Name des Spielers; mehr solche Namen stehen im [Format](design/campaign.md#11-texts-and-languages) (englisch).
-Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects).
+Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects); verlorene Schiffe, Schlachten, Hunger und mehr: [was eine Karte zählt](campaign-start-guide.md#9-what-a-map-counts) (englisch).
 
 ## 5. Der Weg teilt sich
 

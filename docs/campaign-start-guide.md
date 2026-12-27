@@ -2,7 +2,7 @@
 
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
-[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
@@ -174,3 +174,46 @@ the campaign does not have, more empires than the first galaxy holds, an own rac
 | conditions inside conditions | 4 levels |
 
 A flag or a counter cannot be asked for in `start` and `only_if` yet: these are decided when the campaign begins. A goal can ask for one in its `when`.
+
+## 9. What a map counts
+
+A goal, a failure or an event can ask for what has happened **since the start of this map**, or for what is there now. The sample [`the-count`](design/campaign-format/the-count/campaign.json) uses most of it.
+
+| Condition | Fields (in brackets: may be left out) | True when |
+|---|---|---|
+| `battle_won`, `battle_lost`, `battle_fought` | `who`, (`whom`, `place`, `count`) | so many battles, against `whom`, at `place` |
+| `ships_lost`, `ships_destroyed` | `who`, (`whom`, `hull`, `count`) | so many ships; with `hull` only warships of this class or larger |
+| `colonies_lost` | `who`, (`count`) | so many colonies |
+| `thefts` | `who`, (`whom`, `count`) | `who` has stolen so many technologies, from `whom` |
+| `spies_lost`, `spies_caught` | `who`, (`count`) | so many own spies lost, foreign ones caught |
+| `hungry_turns` | `who`, (`count`) | in so many turns a colony lacked food |
+| `technologies` | `who`, `count`, (`"since": "start"`) | so many known; with `since` only those that came on this map |
+| `ships`, `ships_moving` | `who`, (`count`; `ships` also `hull`) | so many ships, anywhere or under way between stars, now |
+| `troops_at` | `who`, (`place`, `count`) | so many units on the ground, now |
+| `self_fed` | `who` | every colony makes the food it eats, now |
+| `guard_gone` | `place` | no monster and no guardian is at the star, now. Where there never was one it is true at once |
+
+`count` left out means 1. It may be one number for each level, as everywhere.
+
+- **Against the start:** `colonies`, `population` and `owns_systems` take `"of_start": 150` instead of their number: per cent of what it was at the start, after `at_start`. `colonies` and `population` also take a `place`.
+- **This building or a better one:** `"number": [7, 8]`.
+- **So many of these:** `{ "some": [ ..., ..., ... ], "count": 2 }`.
+- **"Lose no ship":** `"when": { "not": { "is": "ships_lost", "who": "you" } }` with `"hold_turns": 40`: for the first 40 turns. Without `hold_turns` it is reached after the first turn, for nothing has been
+  lost by then; the check warns. A count never goes back, so such a goal cannot be reached any more once a ship is lost. If it is a **required** one, let the map be lost then: the same condition without `not` in `failures`.
+- **The player sees the numbers:** "Destroy 5 ships (now 2 of 5)" in the goals, and how near a failure is. Of another empire only the sentence is shown.
+
+**What counts, and what does not:**
+
+| | |
+|---|---|
+| battle | the same whether it is fought by hand, by the computer or broken off: its result counts, once. For whoever attacked and whoever was attacked. When both sides are gone or part, nobody has won: only `battle_fought` |
+| no battle | an attack on a colony without ships and without a base, fighters, missiles or beams. Unarmed ships that are lost there are counted all the same |
+| lost ship | shot down, captured, left behind unarmed, without a place to flee to, taken by an event on its way. Colony ships, outpost ships and transports, too |
+| not lost | scrapped, sold for want of money, in the dock for a refit, used up by a settlement or a landing, fled and alive, taken away by your own effects, gone with an empire that ends |
+| destroyed ship | what a battle has taken from the other side: also a captured ship, and one that finds no way home after it. Monsters and invaders count, too, as long as there is no `whom` |
+| lost colony | invaded, taken by mind control or a rising, bombed out, destroyed. Not: given away in a treaty, left by its own people. An outpost is none |
+| theft | the true thief, also when another empire is blamed. A sabotage is none. So a goal about thefts of a rival may tell the player more than the reports do |
+| spies | caught by guards or by a leader; also guards that foreign spies have killed. Not: spies that come home |
+| hungry turn | the turn's report says that a colony starves for want of food. Two hungry colonies are one turn |
+
+Several people at one computer: every empire has its own counts, `who` names it.

@@ -239,6 +239,15 @@ private:
         }
     }
 
+    // "No ship lost" is true from the first turn on: alone it is reached before anything could happen. Only a warning.
+    void true_at_once(const std::string& id, std::uint32_t line, const Condition& when, const Number& hold) {
+        const bool waits = std::ranges::any_of(hold.values, [](std::int64_t turns) { return turns > 1; });
+        if (when.kind == ConditionKind::negation && !waits && when.parts.size() == 1 &&
+            sim::counts_from_start(when.parts.front().kind)) {
+            problem(line, Fault::true_at_once, {id}, true);
+        }
+    }
+
     // Whether the effect ends the map, itself or by a goal it reaches; `seen` = the goals looked at, each once.
     static bool ends_map(const Map& m, const Effect& e, std::set<std::string_view>& seen) {
         if (e.kind != CampaignOrderKind::end_goal) {
@@ -320,10 +329,12 @@ private:
         }
         for (const Goal& g : m.goals) {
             condition(m, g.when);
+            true_at_once(g.id, g.line, g.when, g.hold_turns);
             effects(m, g.then);
         }
         for (const Failure& f : m.failures) {
             condition(m, f.when);
+            true_at_once(f.id, f.line, f.when, f.hold_turns);
         }
         for (const Trigger& t : m.triggers) {
             condition(m, t.when);
@@ -473,7 +484,22 @@ private:
 
 class Resolver {
 public:
-    Resolver(const Campaign& c, const Map& m, Level level) : c_(c), m_(m), level_(level), groups_(ship_groups(m)) {}
+    Resolver(const Campaign& c, const Map& m, Level level) : c_(c), m_(m), level_(level), groups_(ship_groups(m)) {
+        for (const Goal& g : m.goals) {
+            keep_base(g.when);
+        }
+        for (const Failure& f : m.failures) {
+            keep_base(f.when);
+        }
+        for (const Trigger& t : m.triggers) {
+            keep_base(t.when);
+        }
+        for (const GuideStep& s : m.guide.steps) {
+            for (const Condition& when : s.when) {
+                keep_base(when);
+            }
+        }
+    }
 
     sim::Mission mission() const {
         sim::Mission out;
@@ -504,6 +530,7 @@ public:
             out.triggers.push_back(
                 {.when = condition(t.when), .repeat_every = t.repeat_every.at(level_), .then = orders(t.then)});
         }
+        out.bases = bases_;
         return out;
     }
 
@@ -522,6 +549,7 @@ public:
         out.whom = empire_number(m_, c.whom);
         out.star = place_star(m_, c.place);
         out.number = c.number;
+        out.also = c.also;
         out.hull = c.hull;
         out.index = c.kind == ConditionKind::goal ? index_of(m_.goals, c.ref)
                     : c.kind == ConditionKind::group_alive || c.kind == ConditionKind::group_lost ||
@@ -529,6 +557,9 @@ public:
                         ? group(c.ref)
                         : index_of(c_.variables, c.ref);
         out.amount = c.amount.at(level_);
+        out.of_start = c.of_start;
+        out.since_start = c.since_start;
+        out.base = c.of_start || c.since_start ? base_of(out) : -1;
         out.state = c.state;
         out.treaty = c.treaty;
         for (const Condition& part : c.parts) {
@@ -538,6 +569,25 @@ public:
     }
 
 private:
+    // The numbers of the start that conditions of the map ask for, each once.
+    [[nodiscard]] int base_of(const sim::MissionCondition& c) const {
+        const auto found = std::ranges::find_if(bases_, [&c](const sim::MissionCondition& b) {
+            return b.kind == c.kind && b.who == c.who && b.star == c.star;
+        });
+        return found == bases_.end() ? -1 : static_cast<int>(found - bases_.begin());
+    }
+    void keep_base(const Condition& c) {
+        for (const Condition& part : c.parts) {
+            keep_base(part);
+        }
+        if (c.of_start || c.since_start) {
+            const sim::MissionCondition asked = condition(c);
+            if (asked.base < 0) {
+                bases_.push_back({.kind = asked.kind, .who = asked.who, .star = asked.star});
+            }
+        }
+    }
+
     std::vector<sim::CampaignOrder> orders(const std::vector<Effect>& list) const {
         std::vector<sim::CampaignOrder> out;
         for (const Effect& e : list) {
@@ -572,6 +622,7 @@ private:
     const Map& m_;
     Level level_;
     std::vector<std::string> groups_;
+    std::vector<sim::MissionCondition> bases_{};
 };
 
 }  // namespace

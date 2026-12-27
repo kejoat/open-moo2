@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-27: **steps 1, 5, most of 6, and the branches of step 3 are built** (#620, #621, #1778; sections 18 to 21 say what works and
+Status 2026-12-27: **steps 1, 5, most of 6, and the branches of step 3 are built** (#620, #621, #1778, #1814; sections 18 to 22 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -117,7 +117,7 @@ Every number may be one value or one per difficulty: `{"easy": 120, "normal": 10
 If `text` is left out, the game writes the sentence itself in the player's language ("Hold 3 systems for 5 turns, until
 turn 100"). So a goal is never without words, and translations of simple goals are free.
 
-Conditions are combined with `all`, `any` and `not` (four levels at most). `who` is the id of an empire of this map.
+Conditions are combined with `all`, `any`, `not` and `some` with `count` ("at least so many of these"; four levels at most). `who` is the id of an empire of this map.
 
 **What the simulation can answer today.** "Today" = the value is in the state at the end of a turn and existing code
 reads it. "New" = something has to be recorded or built first.
@@ -138,8 +138,8 @@ reads it. "New" = something has to be recorded or built first.
 | `explored` | the empire has seen the place | today |
 | `won_council`, `beat_guardian`, `beat_invaders` | the marks of the final score | today |
 | `flag`, `counter`, `goal`, `difficulty` | state of the campaign itself | new, trivial |
-| `battle_won` | this empire won a battle at a place | new: the result of each battle must reach the mission state (the battle step knows it) |
-| `ships_lost`, `ships_destroyed` | counted over the map | new: the same |
+| `battle_won`, `battle_lost`, `battle_fought`, `ships_lost`, `ships_destroyed`, `colonies_lost`, `thefts`, `spies_lost`, `spies_caught`, `hungry_turns` | counted from the start of the map | built (#1814, section 22) |
+| `technologies`, `ships`, `ships_moving`, `troops_at`, `self_fed`, `guard_gone` | what there is now | built (#1814) |
 | `group_alive`, `group_at` | at least N ships of a named group are left / in orbit of a place (convoys, the flagship) | built (#621) |
 | `group_lost` | the group was there and no ship of it is left. Before the group is made it is false, so "destroy the guard" is not won too early | built (#621) |
 | `chance` | N percent | new: an own generator (section 10) |
@@ -788,3 +788,23 @@ is step 2). A line `choice <station> <option>` of `CAMP` notes each choice; a ru
 
 **Checks of its own:** when every link of a result asks for the story, a last one without `when` must stand behind them; one option at least has no `needs`; an option with `needs` and
 without `needs_text` is a warning (the player reads "Not possible now"); `on` in a sequence, and a condition or an effect that needs a map, are mistakes that say what to do instead.
+
+## 22. What the map counts (#1814, step 6 of [`campaign-next.md`](campaign-next.md))
+
+For authors, with every case that counts or does not: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 9. Sample: [`the-count`](campaign-format/the-count/campaign.json).
+
+**The table** (`sim/map_counts`): rows of kind, who, whom, detail (a star or a hull class) and number, each combination once, in a fixed order. A battle and a lost ship are one row each; the conditions of the
+other side read it the other way round, so "won" and "lost" cannot disagree. Rows are bounded (16,000); a full table still counts every battle, only no longer for its star.
+
+**One place fills it:** `count_turn()`, called by `evaluate_mission()` before events and goals, from `TurnState::effects`. Thefts, spies and hunger come from the reports every turn makes. Battles, ships and colonies
+are reported for it only when `TurnState::counts_for_campaign` is set, which the program does in a campaign: a game without one reports, counts and saves nothing new. The switch changes no table and no
+random number (a test plays the same games with and without it).
+
+**Where a battle is counted:** in the battle step, around the call that fights it (`BattleTally` in `sim/turn.cpp`), by comparing the ships before it with those after its result is in the tables. So the tactical
+battle on the screen, the one with AUTO, the one resolved at once and one that was broken off and then resolved go the same way. Ships that go afterwards for the same reason (unarmed ones, a hyperspace flux, no way
+home) are counted for the side they fought against last.
+
+**The start:** `of_start` and `since` need the numbers of the start. `make_mission()` lists what is asked for (`Mission::bases`), `begin_mission()` takes the numbers after `at_start`.
+
+**The save:** lines `start <n>` and `count <kind> <who> <whom> <detail> <n>` in `MISN`, only when there are any, so older campaigns are written as before and older saves are read as before; a campaign that was saved before
+this counts from the load on, but none of those asks for it. A line out of its order, twice, of an unknown kind, or with a number no table can have is refused as damaged, also a star the galaxy does not have.

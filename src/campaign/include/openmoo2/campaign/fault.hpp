@@ -35,6 +35,7 @@ enum class Fault : std::uint8_t {
     place_without_galaxy,  // -
     ends_at_once,          // -
     hold_of_human,         // -
+    true_at_once,          // goal or failure; "not" of something that is counted from the start of the map on
     // words
     text_missing,             // key, language; in the default language
     text_misspelt,            // key, language, the name in the file that is nearly the same and that nothing uses

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The sentences the game writes for goals and failures without a text of the author, in English and German (texts.hpp).
+#include <algorithm>
+#include <array>
 #include <format>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/campaign/texts.hpp"
@@ -11,6 +14,71 @@ namespace openmoo2::campaign {
 namespace {
 
 using sim::ConditionKind;
+
+// The words of a kind: one and several of the thing, "no" and "one" of it in German, the verb as an order and as
+// what has happened.
+struct Thing {
+    ConditionKind kind;
+    std::string_view one_en, many_en;
+    std::string_view a_de, no_de, one_de, many_de;
+    std::string_view do_en, done_en;  // "win", "won"; empty = "have", as it is now
+    std::string_view do_de, done_de;
+    std::string_view whom_en{}, whom_de{};  // "against", "gegen"
+};
+constexpr std::array<Thing, 13> kThings{{
+    {ConditionKind::battle_won, "battle", "battles", "eine", "keine", "Schlacht", "Schlachten", "win", "won",
+     "gewinnen", "gewonnen", "against", "gegen"},
+    {ConditionKind::battle_lost, "battle", "battles", "eine", "keine", "Schlacht", "Schlachten", "lose", "lost",
+     "verlieren", "verloren", "against", "gegen"},
+    {ConditionKind::battle_fought, "battle", "battles", "eine", "keine", "Schlacht", "Schlachten", "fight", "fought",
+     "schlagen", "geschlagen", "against", "gegen"},
+    {ConditionKind::ships_lost, "ship", "ships", "ein", "kein", "Schiff", "Schiffe", "lose", "lost", "verlieren",
+     "verloren", "to", "gegen"},
+    {ConditionKind::ships_destroyed, "ship", "ships", "ein", "kein", "Schiff", "Schiffe", "destroy", "destroyed",
+     "zerstören", "zerstört", "of", "von"},
+    {ConditionKind::colonies_lost, "colony", "colonies", "eine", "keine", "Kolonie", "Kolonien", "lose", "lost",
+     "verlieren", "verloren"},
+    {ConditionKind::thefts, "technology", "technologies", "eine", "keine", "Technologie", "Technologien", "steal",
+     "stolen", "stehlen", "gestohlen", "from", "von"},
+    {ConditionKind::spies_lost, "spy", "spies", "einen", "keinen", "Spion", "Spione", "lose", "lost", "verlieren",
+     "verloren"},
+    {ConditionKind::spies_caught, "foreign spy", "foreign spies", "einen", "keinen", "fremden Spion", "fremde Spione",
+     "catch", "caught", "fangen", "gefangen"},
+    {ConditionKind::technologies,
+     "technology",
+     "technologies",
+     "eine",
+     "keine",
+     "Technologie",
+     "Technologien",
+     {},
+     {},
+     {},
+     {}},
+    {ConditionKind::ships, "ship", "ships", "ein", "kein", "Schiff", "Schiffe", {}, {}, {}, {}},
+    {ConditionKind::ships_moving,
+     "ship under way",
+     "ships under way",
+     "ein",
+     "kein",
+     "Schiff unterwegs",
+     "Schiffe unterwegs",
+     {},
+     {},
+     {},
+     {}},
+    {ConditionKind::troops_at,
+     "unit of troops",
+     "units of troops",
+     "eine",
+     "keine",
+     "Einheit Bodentruppen",
+     "Einheiten Bodentruppen",
+     {},
+     {},
+     {},
+     {}},
+}};
 
 // Writes the sentences of one map in one language.
 class Sentences {
@@ -31,7 +99,34 @@ public:
             case ConditionKind::any:
                 return joined(c, pick(" or ", " oder "));
             case ConditionKind::negation:
+                if (c.parts.size() == 1 && counts_things(c.parts.front())) {
+                    return things_goal(c.parts.front(), false);
+                }
                 return pick("Not: ", "Nicht: ") + joined(c, " ");
+            case ConditionKind::some:
+                return pick(std::format("At least {} of these: ", n), std::format("Mindestens {} davon: ", n)) +
+                       joined(c, "; ");
+            case ConditionKind::battle_won:
+            case ConditionKind::battle_lost:
+            case ConditionKind::battle_fought:
+            case ConditionKind::ships_lost:
+            case ConditionKind::ships_destroyed:
+            case ConditionKind::colonies_lost:
+            case ConditionKind::thefts:
+            case ConditionKind::spies_lost:
+            case ConditionKind::spies_caught:
+            case ConditionKind::hungry_turns:
+            case ConditionKind::technologies:
+            case ConditionKind::ships:
+            case ConditionKind::ships_moving:
+            case ConditionKind::troops_at:
+                return things_goal(c, true);
+            case ConditionKind::self_fed:
+                return named(who, "Grow the food of every colony on its own ground",
+                             "Jede Kolonie mit eigener Nahrung versorgen");
+            case ConditionKind::guard_gone:
+                return pick(std::format("Free the system {} of its guard", place(c)),
+                            std::format("Das System {} von seinem Wächter befreien", place(c)));
             case ConditionKind::turn_reached: {
                 const std::string date = stardate_text(n, c_.date_separator);
                 return pick(std::format("Last until stardate {}", date),
@@ -43,20 +138,32 @@ public:
                            : pick(std::format("{}: holds the system {}", who, place(c)),
                                   std::format("{}: hält das System {}", who, place(c)));
             case ConditionKind::owns_systems:
+                if (c.of_start) {
+                    return named(who, std::format("Hold {}% of the star systems of the start", n),
+                                 std::format("{} % der Sternsysteme vom Anfang halten", n));
+                }
                 return own ? pick(std::format("Hold {} star system{}", n, one ? "" : "s"),
                                   std::format("{} Sternsystem{} halten", n, one ? "" : "e"))
                            : pick(std::format("{}: holds {} star system{}", who, n, one ? "" : "s"),
                                   std::format("{}: hält {} Sternsystem{}", who, n, one ? "" : "e"));
             case ConditionKind::colonies:
-                return own ? pick(std::format("Have {} colon{}", n, one ? "y" : "ies"),
-                                  std::format("{} Kolonie{} besitzen", n, one ? "" : "n"))
-                           : pick(std::format("{}: has {} colon{}", who, n, one ? "y" : "ies"),
-                                  std::format("{}: besitzt {} Kolonie{}", who, n, one ? "" : "n"));
+                if (c.of_start) {
+                    return named(who, std::format("Have {}% as many colonies as at the start{}", n, in_en(c)),
+                                 std::format("{} % so viele Kolonien wie am Anfang{} besitzen", n, in_de(c)));
+                }
+                return own ? pick(std::format("Have {} colon{}{}", n, one ? "y" : "ies", in_en(c)),
+                                  std::format("{} Kolonie{}{} besitzen", n, one ? "" : "n", in_de(c)))
+                           : pick(std::format("{}: has {} colon{}{}", who, n, one ? "y" : "ies", in_en(c)),
+                                  std::format("{}: besitzt {} Kolonie{}{}", who, n, one ? "" : "n", in_de(c)));
             case ConditionKind::population:
-                return named(who, std::format("Reach a population of {}", n),
-                             std::format("Eine Bevölkerung von {} erreichen", n));
+                if (c.of_start) {
+                    return named(who, std::format("Have {}% of the population of the start{}", n, in_en(c)),
+                                 std::format("{} % der Bevölkerung vom Anfang{} haben", n, in_de(c)));
+                }
+                return named(who, std::format("Reach a population of {}{}", n, in_en(c)),
+                             std::format("Eine Bevölkerung von {}{} erreichen", n, in_de(c)));
             case ConditionKind::building: {
-                const std::string what = data(names().building, c.number);
+                const std::string what = buildings(c);
                 const std::string times = one ? std::string{} : std::format("{} x ", n);
                 const std::string at_en = c.place.empty() ? "" : std::format(" in the system {}", place(c));
                 const std::string at_de = c.place.empty() ? "" : std::format(" im System {}", place(c));
@@ -136,7 +243,39 @@ public:
         const std::string much_de = std::format("{} {}", yes ? "mindestens" : "weniger als", n);
         const std::string_view no = yes ? "" : " nicht";
         const bool one = n == 1;
+        const auto share = [&](std::string_view en, std::string_view de) {
+            return pick(std::format("{} {}% of the {} of the start{}", who.does("have", "has"),
+                                    std::format("{} {}", yes ? "at least" : "less than", n), en, in_en(c)),
+                        std::format("{} {} % {} vom Anfang{}", who.tut("hast", "hat"), much_de, de, in_de(c)));
+        };
         switch (c.kind) {
+            case ConditionKind::some:
+                return pick(std::format("{} {} of these: ", yes ? "At least" : "Fewer than", n),
+                            std::format("{} {} davon: ", yes ? "Mindestens" : "Weniger als", n)) +
+                       facts_of(c);
+            case ConditionKind::battle_won:
+            case ConditionKind::battle_lost:
+            case ConditionKind::battle_fought:
+            case ConditionKind::ships_lost:
+            case ConditionKind::ships_destroyed:
+            case ConditionKind::colonies_lost:
+            case ConditionKind::thefts:
+            case ConditionKind::spies_lost:
+            case ConditionKind::spies_caught:
+            case ConditionKind::hungry_turns:
+            case ConditionKind::technologies:
+            case ConditionKind::ships:
+            case ConditionKind::ships_moving:
+            case ConditionKind::troops_at:
+                return things_fact(c, yes);
+            case ConditionKind::self_fed:
+                return pick(std::format("{}ll colonies {} grow the food they eat", yes ? "A" : "Not a",
+                                        who.you ? "of yours" : std::format("of the empire {}", who.name)),
+                            std::format("{} Kolonien {} versorgen sich selbst mit Nahrung", yes ? "Alle" : "Nicht alle",
+                                        who.whose_de()));
+            case ConditionKind::guard_gone:
+                return pick(std::format("The guard of the system {} is {}", place(c), yes ? "gone" : "still there"),
+                            std::format("Der Wächter des Systems {} ist {}", place(c), yes ? "fort" : "noch da"));
             case ConditionKind::all:
                 return parts(c, yes, yes);
             case ConditionKind::any:
@@ -152,18 +291,28 @@ public:
                 return pick(std::format("{} the system {}", who.does("hold", "holds", yes), place(c)),
                             std::format("{} das System {}{}", who.tut("hältst", "hält"), place(c), no));
             case ConditionKind::owns_systems:
+                if (c.of_start) {
+                    return share("star systems", "der Sternsysteme");
+                }
                 return pick(std::format("{} {} star system{}", who.does("hold", "holds"), pieces_en, one ? "" : "s"),
                             std::format("{} {} Sternsystem{}", who.tut("hältst", "hält"), none ? "kein" : much_de,
                                         one ? "" : "e"));
             case ConditionKind::colonies:
+                if (c.of_start) {
+                    return share("colonies", "der Kolonien");
+                }
                 return pick(
-                    std::format("{} {} colon{}", who.does("have", "has"), pieces_en, one ? "y" : "ies"),
-                    std::format("{} {} Kolonie{}", who.tut("hast", "hat"), none ? "keine" : much_de, one ? "" : "n"));
+                    std::format("{} {} colon{}{}", who.does("have", "has"), pieces_en, one ? "y" : "ies", in_en(c)),
+                    std::format("{} {} Kolonie{}{}", who.tut("hast", "hat"), none ? "keine" : much_de, one ? "" : "n",
+                                in_de(c)));
             case ConditionKind::population:
-                return pick(std::format("{} a population of {}", who.does("have", "has"), less_en),
-                            std::format("{} eine Bevölkerung von {}", who.tut("hast", "hat"), much_de));
+                if (c.of_start) {
+                    return share("population", "der Bevölkerung");
+                }
+                return pick(std::format("{} a population of {}{}", who.does("have", "has"), less_en, in_en(c)),
+                            std::format("{} eine Bevölkerung von {}{}", who.tut("hast", "hat"), much_de, in_de(c)));
             case ConditionKind::building: {
-                const std::string what = data(names().building, c.number);
+                const std::string what = buildings(c);
                 const std::string at_en = c.place.empty() ? "" : std::format(" in the system {}", place(c));
                 const std::string at_de = c.place.empty() ? "" : std::format(" im System {}", place(c));
                 return one ? pick(std::format("{} the building {}{}", who.does("have", "has", yes), what, at_en),
@@ -259,6 +408,114 @@ public:
     }
 
 private:
+    // ---- things that are counted ----
+    static const Thing* thing(ConditionKind kind) {
+        const auto found = std::ranges::find(kThings, kind, &Thing::kind);
+        return found == kThings.end() ? nullptr : &*found;
+    }
+    static bool counts_things(const Condition& c) {
+        return c.asks == Asks::game && (c.kind == ConditionKind::hungry_turns || thing(c.kind) != nullptr);
+    }
+    // " against the empire X in the system Y (class Z or larger)".
+    std::string about(const Condition& c, const Thing& t) const {
+        std::string out = hull(c);
+        if (!c.whom.empty()) {
+            const Side whom = side(c.whom);
+            // "gegen" asks for "dich" and "das Reich", "von" for "dir" and "dem Reich".
+            const std::string de =
+                t.whom_de == "gegen" ? (whom.you ? "dich" : std::format("das Reich {}", whom.name)) : whom.whom_de();
+            out += pick(std::format(" {} {}", t.whom_en, whom.whom_en()), std::format(" {} {}", t.whom_de, de));
+        }
+        return out + pick(in_en(c), in_de(c));
+    }
+    // "3 ships", "a ship"; with `yes` = false "no ship", "fewer than 3 ships". `least` puts "at least" in front.
+    std::string pieces(const Condition& c, const Thing& t, bool yes, bool least) const {
+        const std::int64_t n = c.amount.at(c_.level);
+        const std::string_view fresh_en = c.since_start ? "new " : "", fresh_de = c.since_start ? "neue " : "";
+        if (n == 1) {
+            return pick(std::format("{} {}{}", yes ? "a" : "no", fresh_en, t.one_en),
+                        std::format("{} {}{}", yes ? t.a_de : t.no_de, fresh_de, t.one_de));
+        }
+        const std::string_view head_en = !yes ? "fewer than " : least ? "at least " : "";
+        const std::string_view head_de = !yes ? "weniger als " : least ? "mindestens " : "";
+        return pick(std::format("{}{} {}{}", head_en, n, fresh_en, t.many_en),
+                    std::format("{}{} {}{}", head_de, n, fresh_de, t.many_de));
+    }
+    static std::string capital(std::string text) {
+        if (!text.empty() && text.front() >= 'a' && text.front() <= 'z') {
+            text.front() = static_cast<char>(text.front() - 'a' + 'A');
+        }
+        return text;
+    }
+    // "Lose no ship", "Win 3 battles against the empire X".
+    std::string things_goal(const Condition& c, bool yes) const {
+        const bool own = c_.map == nullptr || empire_number(*c_.map, c.who) == 0;
+        const std::string who = own ? std::string{} : empire(c.who);
+        const std::int64_t n = c.amount.at(c_.level);
+        if (c.kind == ConditionKind::hungry_turns) {
+            if (n == 1) {
+                return named(who, yes ? "Have a hungry colony" : "Let no colony go hungry",
+                             yes ? "Eine hungernde Kolonie haben" : "Keine Kolonie hungern lassen");
+            }
+            return named(who, std::format("Have a hungry colony in {}{} turns", yes ? "" : "fewer than ", n),
+                         std::format("In {}{} Spielzügen eine hungernde Kolonie haben", yes ? "" : "weniger als ", n));
+        }
+        const Thing& t = *thing(c.kind);
+        const std::string what = pieces(c, t, yes, false) + about(c, t);
+        std::string_view do_en = t.do_en, do_de = t.do_de;
+        if (do_en.empty()) {
+            const bool known = c.kind == ConditionKind::technologies;
+            do_en = c.since_start ? "gain" : known ? "know" : "have";
+            do_de = c.since_start ? "erlangen" : known ? "besitzen" : "haben";
+        }
+        return named(who, capital(std::format("{} {}", do_en, what)), capital(std::format("{} {}", what, do_de)));
+    }
+    // "You have lost at least 3 ships", "The empire X has won no battle".
+    std::string things_fact(const Condition& c, bool yes) const {
+        const Side who = side(c.who);
+        const std::int64_t n = c.amount.at(c_.level);
+        if (c.kind == ConditionKind::hungry_turns) {
+            return n == 1 ? pick(std::format("{} had {} hungry colony", who.does("have", "has"), yes ? "a" : "no"),
+                                 std::format("{} {} hungernde Kolonie", who.tut("hattest", "hatte"),
+                                             yes ? "eine" : "keine"))
+                          : pick(std::format("{} had a hungry colony in {} {} turns", who.does("have", "has"),
+                                             yes ? "at least" : "fewer than", n),
+                                 std::format("{} in {} {} Spielzügen eine hungernde Kolonie",
+                                             who.tut("hattest", "hatte"), yes ? "mindestens" : "weniger als", n));
+        }
+        const Thing& t = *thing(c.kind);
+        const std::string what = pieces(c, t, yes, true) + about(c, t);
+        if (!t.done_en.empty() || c.since_start) {
+            return pick(std::format("{} {} {}", who.does("have", "has"), c.since_start ? "gained" : t.done_en, what),
+                        std::format("{} {} {}", who.tut("hast", "hat"), what, c.since_start ? "erlangt" : t.done_de));
+        }
+        const bool known = c.kind == ConditionKind::technologies;
+        return pick(std::format("{} {}", known ? who.does("know", "knows") : who.does("have", "has"), what),
+                    std::format("{} {}", known ? who.tut("besitzt", "besitzt") : who.tut("hast", "hat"), what));
+    }
+    // " in the system X", or nothing without a place.
+    std::string in_en(const Condition& c) const {
+        return c.place.empty() ? std::string{} : std::format(" in the system {}", place(c));
+    }
+    std::string in_de(const Condition& c) const {
+        return c.place.empty() ? std::string{} : std::format(" im System {}", place(c));
+    }
+    // "X or Y": one of the buildings does.
+    std::string buildings(const Condition& c) const {
+        std::string out = data(names().building, c.number);
+        for (const int number : c.also) {
+            out += pick(" or ", " oder ") + data(names().building, number);
+        }
+        return out;
+    }
+    std::string facts_of(const Condition& c) const {
+        std::string out;
+        for (const Condition& part : c.parts) {
+            out += (out.empty() ? "" : "; ") + fact(part);
+        }
+        return out;
+    }
+
     // An empire in a sentence: the player is spoken to, another one is named.
     struct Side {
         bool you = true;
