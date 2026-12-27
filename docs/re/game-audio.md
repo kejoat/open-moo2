@@ -32,7 +32,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 ### How the music fades
 
 *Read* 2026-12-27 (0x24677, 0x2484F, 0x2490D, 0x2496C; the step itself 0x1131F0). The sound routine changes the volume by the step of the running fade. **On the way down the
-step counts on the library's scale 0..127, on the way up in percent.** One pass is **one tick of the 18.2 Hz clock, 55 ms** (*verified* 2026-12-27, volume and clock read in the running game: 39 steps in 38 ticks on the map, 16 in 16 on the colonies list).
+step counts on the library's scale 0..127, on the way up in percent.** One pass is **one tick of the 18.2 Hz clock, 55 ms** (*verified* 2026-12-27, volume and clock read in the running game: 39 steps in 38 ticks on the map, 16 in 16 on the colonies list). Percent x 127 / 100 there, x 100 / 127 back, both rounded down.
 
 | Change | Old track, each pass | New track, each pass |
 |---|---|---|
@@ -41,8 +41,8 @@ step counts on the library's scale 0..127, on the way up in percent.** One pass 
 | music off | 1 down, the game waits | - |
 | a film starts (0x14DF7) | 25 down, not waited for | - |
 
-*Verified* 2026-12-27 for the ship design at volume 50: 63, 33, 3, 0 of 127, then about five ticks of silence while the file is loaded, then 30 and 50 percent: about 0.6 s in all. How fast the passes are where the game waits was not measured
-(#1674).
+*Verified* 2026-12-27 for the ship design at volume 50: 63, 33, 3, 0 of 127 on the way down, then about five ticks of silence while the original loads the file, then 30 and 50 percent: about 0.6 s in all.
+The remake has the same steps in both modes (#1674), without that silence: it is the time of the drive, no step of the game.
 
 ## Which music plays where
 
