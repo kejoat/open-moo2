@@ -78,6 +78,29 @@ struct EditorScreen::FramePicture {
     WideFrame picture{};
 };
 
+// The star field behind the map, which changes only with the map's place.
+struct EditorScreen::Sky {
+    render::Rect area{};
+    render::Framebuffer8 picture{};
+};
+
+void EditorScreen::draw_sky(NativePainter& painter, render::Rect area) {
+    render::Framebuffer8& pixels = painter.surface().pixels();
+    if (sky_ && sky_->area == area) {
+        pixels.blit(sky_->picture, {area.x, area.y});
+        return;
+    }
+    draw_star_sky(painter, art_->stars, area);
+    sky_ = std::make_shared<Sky>();
+    sky_->area = area;
+    sky_->picture.resize({area.w, area.h});
+    for (std::int32_t y = 0; y < area.h; ++y) {
+        const auto from =
+            pixels.row(area.y + y).subspan(static_cast<std::size_t>(area.x), static_cast<std::size_t>(area.w));
+        std::ranges::copy(from, sky_->picture.row(y).begin());
+    }
+}
+
 void EditorScreen::draw_console_frame(Surface& surface, NativePainter& painter, const Places& at) {
     const ConsoleFrameArt& art = *art_->frame;
     std::optional<std::size_t> held;
@@ -112,7 +135,7 @@ void EditorScreen::draw_console_frame(Surface& surface, NativePainter& painter, 
 }
 
 // Each goal in a box of its own; its fields are spots and drawn as such.
-void EditorScreen::draw_goals(NativePainter& painter, const Places& at) {
+void EditorScreen::draw_goals(NativePainter& painter, NativePainter& metal, const Places& at) {
     const Sentences all = sentences(at);
     if (all.bottom - at.sentence_gap > at.sentences.y + at.sentences.h && heard_) {
         heard_("goals", all.bottom, at.sentences.y + at.sentences.h);
@@ -125,7 +148,6 @@ void EditorScreen::draw_goals(NativePainter& painter, const Places& at) {
         const render::Rect box{left, all.tops[i] - 5, width, next - all.tops[i] - at.sentence_gap + 7};
         draw_field_ground(painter, box, chosen ? kChosenGround : kBoxGround, chosen ? kChosenEdge : kEdgeLight);
         // Lit when it must be reached; the sentence says the same.
-        NativePainter metal(painter.surface(), art_->metal->palette, art_->metal->fonts.get());
         metal.lamp(art_->metal->switches[t.must ? 1 : 0], {box.x + 5, all.tops[i] + (at.sentence_pitch - 14) / 2});
     }
     ReadingInk ink(painter, *at.goal_font, kWords);
@@ -189,7 +211,8 @@ void EditorScreen::draw_area(NativePainter& painter, const Places& at) {
     }
     if (all.size() > at.area_lines) {
         const std::string more = std::format("{} / {}", end, all.size());
-        painter.text(kDim, {at.words.x + at.words.w - 8, at.words.y + 9}, more, TextPlace::right);
+        painter.text(kDim, {at.area.x + at.area.w, at.area.y + at.area.h + 4}, more, TextPlace::right);
+        heard(painter, kDim, more, at.area.w);
     }
 }
 
@@ -226,9 +249,8 @@ void EditorScreen::draw_console_status(NativePainter& painter, const Places& at)
     heard(painter, kSaved, lamp, at.saved.x - beside - 6);
 }
 
-void EditorScreen::draw_console_spot(NativePainter& painter, const Places& at, const Spot& s) {
+void EditorScreen::draw_console_spot(NativePainter& painter, NativePainter& metal, const Places& at, const Spot& s) {
     const MetalArt& art = *art_->metal;
-    NativePainter metal(painter.surface(), art.palette, art.fonts.get());
     const bool down = held_ == s.id && inside_;
     switch (s.kind) {
         case Spot::Kind::button:
@@ -266,9 +288,15 @@ void EditorScreen::draw_console_spot(NativePainter& painter, const Places& at, c
             ReadingInk ink(painter, *at.font, kFieldWords);
             const std::string& text = chosen_task()->name;
             const bool typing = place_->focus == s.id;
-            const TextLine whole{0, text.size()};
-            draw_read_part(painter, ink, {s.rect.x + 4, s.rect.y + 2}, text, typing ? place_->edit : TextEdit{}, whole,
-                           typing);
+            // A long name shows the part with the cursor; a click counts by the same part.
+            const TextEdit edit = typing ? place_->edit : TextEdit{};
+            const TextWidth width = at.font->measure();
+            const LineView view = line_view(text, edit.cursor(text), s.rect.w - 8, width);
+            const std::int32_t lead = ink.line({s.rect.x + 4, s.rect.y + 2}, view.lead);
+            draw_read_part(painter, ink, {s.rect.x + 4 + lead, s.rect.y + 2}, text, edit, {view.from, view.to}, typing);
+            if (heard_) {
+                heard_(text, lead + width(std::string_view{text}.substr(view.from, view.to - view.from)), s.rect.w - 8);
+            }
             break;
         }
         case Spot::Kind::key:
@@ -287,6 +315,7 @@ void EditorScreen::draw_console(Surface& surface) {
     surface.set_palette(art_->frame->colours);
     surface.set_pointer_images(art_->frame->pointer_images);
     NativePainter painter(surface, art_->frame->colours, art_->metal->fonts.get());
+    NativePainter metal(surface, art_->metal->palette, art_->metal->fonts.get());
     // Where no map is, the ground of the panel.
     surface.pixels().fill_rect(at.frame.work(), painter.colour(kPanelGround));
     if (at.map.w > 0) {
@@ -305,7 +334,7 @@ void EditorScreen::draw_console(Surface& surface) {
     draw_console_frame(surface, painter, at);
 
     if (at.goals.w > 0) {
-        draw_goals(painter, at);
+        draw_goals(painter, metal, at);
     }
     if (at.open.w > 0) {
         draw_open_field(painter, at);
@@ -331,7 +360,7 @@ void EditorScreen::draw_console(Surface& surface) {
         std::int32_t drawn = 0;
         const ConsoleKey look{s.label, held_ == s.id && inside_, s.enabled, &drawn};
         if (s.kind != Spot::Kind::key) {
-            draw_console_spot(painter, at, s);
+            draw_console_spot(painter, metal, at, s);
         } else if (s.id == kPlay) {
             draw_console_go(painter, *art_->frame, at.frame, look);
             constexpr std::int32_t kGoRoom = 45;

@@ -85,18 +85,23 @@ std::optional<int> star_map_under(const editor::GalaxyFacts& galaxy, render::Rec
     return best;
 }
 
+void draw_star_sky(NativePainter& painter, const StarMapArt& art, render::Rect area) {
+    painter.surface().pixels().fill_rect(area, painter.colour({0, 0, 0}));
+    const render::ClipRect inside{area.x, area.y, area.x + area.w - 1, area.y + area.h - 1};
+    for (const PixelImage& layer : art.sky) {
+        for (std::int32_t y = area.y; layer.size.h > 0 && y < area.y + area.h; y += layer.size.h) {
+            for (std::int32_t x = area.x; layer.size.w > 0 && x < area.x + area.w; x += layer.size.w) {
+                painter.image(layer, {x, y}, &inside);
+            }
+        }
+    }
+}
+
 void draw_star_map(NativePainter& painter, const StarMapArt& art, const editor::GalaxyFacts& galaxy, render::Rect area,
                    const std::vector<StarMapName>& names, StarMapLook look) {
     render::Framebuffer8& pixels = painter.surface().pixels();
-    pixels.fill_rect(area, painter.colour({0, 0, 0}));
-    const render::ClipRect inside{area.x, area.y, area.x + area.w - 1, area.y + area.h - 1};
-    for (std::size_t k = 0; look.sky && k < art.sky.size(); ++k) {
-        const render::Size piece = art.sky[k].size;
-        for (std::int32_t y = area.y; piece.h > 0 && y < area.y + area.h; y += piece.h) {
-            for (std::int32_t x = area.x; piece.w > 0 && x < area.x + area.w; x += piece.w) {
-                painter.image(art.sky[k], {x, y}, &inside);
-            }
-        }
+    if (!look.sky) {
+        pixels.fill_rect(area, painter.colour({0, 0, 0}));
     }
     constexpr std::size_t kMostLarger = 2;
     const std::size_t largest = kMostLarger - std::min(look.larger, kMostLarger);

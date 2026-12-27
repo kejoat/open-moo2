@@ -169,7 +169,7 @@ TEST_CASE("editor, large page: lines are never longer than about ninety letters"
 TEST_CASE("editor, large page: Tab reaches everything once and comes back", "[ui][editor][console]") {
     for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 720}, render::Size{1920, 540}}) {
         Console d(canvas);
-        d.screen->own_size_room(true, false);
+        d.screen->own_size_room(true, false, 0);
         for (int view = 0; view < 3; ++view) {
             const int first = d.screen->focus();
             std::set<int> reached;
@@ -278,7 +278,7 @@ TEST_CASE("editor, large page: it asks for a size of its own, and Zoom changes i
     REQUIRE(d.fields.stack.own_size() == OwnSize{kConsoleLeast, 0});
     // Nothing is left until the app has said so.
     CHECK_FALSE(d.spot(kZoom).enabled);
-    d.fields.stack.own_size_room(true, true);
+    d.fields.stack.own_size_room(true, true, 0);
     d.click(kZoom + 1);
     CHECK(d.fields.stack.own_size()->finer == 1);
     d.fields.ctrl('+');
@@ -286,7 +286,7 @@ TEST_CASE("editor, large page: it asks for a size of its own, and Zoom changes i
     CHECK(d.fields.stack.own_size()->finer == -1);
     d.fields.ctrl('-');
     CHECK(d.fields.stack.own_size()->finer == 0);
-    d.fields.stack.own_size_room(false, true);
+    d.fields.stack.own_size_room(false, true, 0);
     d.fields.ctrl('+');
     CHECK(d.fields.stack.own_size()->finer == 0);
     // The guide has none.
@@ -325,4 +325,186 @@ TEST_CASE("editor, frame of the large page: its parts fill the canvas and grow w
             }
         }
     }
+}
+
+// ---- what the review found
+// -------------------------------------------------------------------------------------------
+
+namespace {
+
+// Another canvas, as after Zoom or when the window gets another size.
+void resize(Console& d, render::Size canvas) {
+    d.fields.stack.set_canvas(canvas, {.now = true});
+}
+
+void press_with(Console& d, char sign, bool ctrl, bool alt) {
+    InputEvent e;
+    e.key = Key::character;
+    e.character = sign;
+    e.ctrl = ctrl;
+    e.alt = alt;
+    d.fields.stack.handle(e);
+}
+
+}  // namespace
+
+TEST_CASE("editor, large page: what the keys are at stays in sight on another canvas", "[ui][editor][console]") {
+    // The words, by Zoom from two columns to one, then by a smaller window.
+    Console words({1720, 720});
+    words.click(kArea);
+    for (const render::Size canvas : {render::Size{1148, 480}, render::Size{854, 480}, render::Size{640, 480}}) {
+        resize(words, canvas);
+        INFO("canvas " << canvas.w);
+        CHECK(words.has(kArea));
+        const std::size_t before = words.plan().begin.size();
+        words.fields.type("Q");
+        CHECK(words.plan().begin.size() == before + 1);
+        CHECK(words.screen->takes_text());
+    }
+    // The map beside the goals, then only one of them.
+    Console map({960, 540});
+    map.click(kCard + 1);
+    map.tab_to(kMap);
+    const int star = map.plan().tasks[1].star;
+    resize(map, {854, 480});
+    CHECK(map.has(kMap));
+    map.fields.key(Key::left);
+    CHECK(map.plan().tasks[1].star == star);  // an arrow only goes round
+}
+
+TEST_CASE("editor, large page: no way to a canvas leaves the keys at a part that is not drawn",
+          "[ui][editor][console]") {
+    constexpr std::array<render::Size, 4> kSizes{{{640, 480}, {960, 540}, {1280, 720}, {1720, 720}}};
+    for (const render::Size from : kSizes) {
+        for (const render::Size to : kSizes) {
+            Console d(from);
+            d.click(kCard + 1);
+            d.screen->own_size_room(true, true, 0);
+            for (int view = 0; view < 3; ++view) {
+                d.fields.key(Key::page_down);
+                const auto all = d.screen->spots();
+                for (const EditorScreen::Spot& s : all) {
+                    if (!s.enabled || !d.has(s.id)) {
+                        continue;
+                    }
+                    const ConsoleView before = d.screen->view();
+                    d.tab_to(s.id);
+                    resize(d, to);
+                    INFO(from.w << " to " << to.w << ", view " << static_cast<int>(before) << ", spot " << s.id
+                                << ", now at " << d.screen->focus());
+                    CHECK(d.has(d.screen->focus()));
+                    resize(d, from);
+                    CHECK(d.has(d.screen->focus()));
+                    while (d.screen->view() != before) {
+                        d.fields.key(Key::page_down);
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("editor: undo that takes away what the keys are at leaves them at something else", "[ui][editor][console]") {
+    const auto check = [](Desk& d) {
+        d.click(kCard + 1);
+        REQUIRE(d.plan().tasks.size() == 2);
+        d.tab_to(kStarName);
+        for (int n = 0; n < 5 && d.plan().tasks.size() == 2; ++n) {
+            d.fields.ctrl('z');
+        }
+        REQUIRE(d.plan().tasks.size() == 1);
+        INFO("the keys are at " << d.screen->focus());
+        CHECK(d.has(d.screen->focus()));
+        CHECK_FALSE(d.screen->takes_text());
+    };
+    Desk guide;
+    while (guide.screen->page() != EditorPage::tasks) {
+        guide.press(kNext);
+    }
+    check(guide);
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 720}}) {
+        Console d(canvas);
+        check(d);
+    }
+}
+
+TEST_CASE("editor, large page: a text with room for all of its lines begins with the first", "[ui][editor][console]") {
+    Desk d;
+    d.fields.stack.set_canvas({1280, 720}, {.now = true});
+    editor::Plan plan = d.plan();
+    plan.begin.clear();
+    for (int line = 0; line < 25; ++line) {
+        plan.begin += line == 0 ? "first" : "\nline";
+    }
+    REQUIRE(d.desk->work->change("long", plan).empty());
+    while (d.screen->page() != EditorPage::words) {
+        d.press(kNext);
+    }
+    d.press(kConsole);
+    d.screen = dynamic_cast<EditorScreen*>(d.fields.stack.top());
+    REQUIRE(d.screen != nullptr);
+    render::Rect area = d.spot(kArea).rect;
+    d.fields.click({area.x + 4, area.y + 6});
+    d.fields.type("A");
+    CHECK(d.plan().begin.starts_with("Afirst"));
+    // A smaller window: the cursor at the end of the text stays in sight, in the last row.
+    d.fields.key(Key::end, false, true);
+    d.fields.stack.set_canvas({854, 480}, {.now = true});
+    area = d.spot(kArea).rect;
+    d.fields.click({area.x + area.w - 4, area.y + area.h - 8});
+    d.fields.type("Z");
+    CHECK(d.plan().begin.ends_with("lineZ"));
+}
+
+TEST_CASE("editor, large page: a goal can be removed only where it is in sight", "[ui][editor][console]") {
+    for (const render::Size canvas : {render::Size{854, 480}, render::Size{1280, 720}}) {
+        Console d(canvas);
+        CHECK(d.spot(kRemoveTask).enabled);
+        d.click(kTab + 2);
+        CHECK_FALSE(d.spot(kRemoveTask).enabled);
+        d.click(kRemoveTask);
+        CHECK(d.plan().tasks.size() == 1);
+    }
+    CHECK(Console({1600, 900}, EditorPage::words).spot(kRemoveTask).enabled);  // both stand side by side
+}
+
+TEST_CASE("editor: a digit, + or - with Ctrl or Alt changes no goal", "[ui][editor][console]") {
+    const auto check = [](auto& d) {
+        d.tab_to(kFieldOfTask + 1);  // how many systems
+        const int count = d.plan().tasks[0].count;
+        for (const char sign : {'5', '+', '-'}) {
+            for (const bool ctrl : {false, true}) {
+                InputEvent e;
+                e.key = Key::character;
+                e.character = sign;
+                e.ctrl = ctrl;
+                e.alt = !ctrl;
+                d.fields.stack.handle(e);
+                INFO((ctrl ? "Ctrl + " : "Alt + ") << sign);
+                CHECK(d.plan().tasks[0].count == count);
+            }
+        }
+        d.fields.type("+");
+        CHECK(d.plan().tasks[0].count == count + 1);
+    };
+    Desk guide;
+    while (guide.screen->page() != EditorPage::tasks) {
+        guide.press(kNext);
+    }
+    check(guide);
+    Console d;
+    check(d);
+}
+
+TEST_CASE("editor, large page: Zoom counts from the size the window really has", "[ui][editor][console]") {
+    Console d({1280, 720});
+    d.fields.stack.own_size_room(true, true, 0);
+    press_with(d, '-', true, false);
+    press_with(d, '-', true, false);
+    REQUIRE(d.fields.stack.own_size()->finer == 2);
+    // A smaller window has none of the two finer steps: the next press makes it larger at once.
+    d.fields.stack.own_size_room(true, false, 0);
+    CHECK(d.fields.stack.own_size()->finer == 0);
+    press_with(d, '+', true, false);
+    CHECK(d.fields.stack.own_size()->finer == -1);
 }

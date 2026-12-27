@@ -109,9 +109,9 @@ std::optional<OwnSize> ScreenStack::own_size() const {
     return screens_.empty() ? std::nullopt : screens_[visible_base()]->own_size();
 }
 
-void ScreenStack::own_size_room(bool larger, bool finer) {
+void ScreenStack::own_size_room(bool larger, bool finer, std::int32_t steps) {
     if (!screens_.empty()) {
-        screens_[visible_base()]->own_size_room(larger, finer);
+        screens_[visible_base()]->own_size_room(larger, finer, steps);
     }
 }
 

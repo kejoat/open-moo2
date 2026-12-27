@@ -517,6 +517,7 @@ bool EditorScreen::move_focus(int right, int down) {
 
 void EditorScreen::text_is_another() {
     place_->edit = TextEdit{};
+    keep_in_sight();  // a goal may be gone, and with it the name that was typed
     if (places().area.w > 0) {
         show_cursor();
     }
@@ -705,7 +706,10 @@ bool EditorScreen::field_key(const InputEvent& e) {
     if (place_->focus < kFieldOfTask || t == nullptr) {
         return false;
     }
-    if (e.key == Key::character && e.character >= '0' && e.character <= '9' && !e.ctrl) {
+    if (e.key == Key::character && (e.ctrl || e.alt)) {
+        return false;  // no key of a goal: Ctrl + Minus is Zoom, and in the guide nothing
+    }
+    if (e.key == Key::character && e.character >= '0' && e.character <= '9') {
         typed_digit(e.character - '0');
         return true;
     }
@@ -868,6 +872,7 @@ Transition EditorScreen::press(int id) {
             return Transition::stay();
         case kTakeIt:
             tell(desk.take_outside());
+            text_is_another();
             return Transition::stay();
         case kRepair:
             if (desk.lamp() == Lamp::outside) {
