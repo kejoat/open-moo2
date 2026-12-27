@@ -173,7 +173,7 @@ Until 2026-12-26 a wide map had the same stars and area, wider and as much lower
 
 **Limits that grow**: the galaxy block accepts widths up to 5400 (the widest is 5220, 32:9 with 254 stars) and whole-map scales up to 107 (104).
 
-**Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape), the planet table five per star slot. Colonies (250), ships
+**Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape, and when a mod gives a map or a scale the original does not have: `sim::fits_original_tables`), the planet table five per star slot. Colonies (250), ships
 (500) and leaders (67) keep the original's tables, unless the rule of step 3 gives the first two more ("More colonies and ships" below); players too up to 8 empires ([`more-empires.md`](more-empires.md) for more).
 
 **Simulation** (all of it behind the slot counts; with 72 slots every value is the original's):

@@ -344,7 +344,7 @@ How it is searched, all with made-up names (`tests/mods/each_number_test.cpp`, `
 | `[.random-late]`, `[.random-mods]`, `[.limit-mods]` | **numbers that harm only together:** one to fifty at random in the late games and in a new one; the same for 60 turns from the start; each table as a whole at its limits |
 | the short ones | run always: a third of the tables, one number each, and 30 games of 6 turns; those that were found, by name |
 
-A whole table at its limits is not enough: with every skill at 0 no leader has a skill, and nothing is divided by it. Found and repaired this way: an armour that leaves no hit points, a race with a government that does not exist, the
+A whole table at its limits is not enough: with every skill at 0 no leader has a skill, and nothing is divided by it. Found and repaired this way: an armour that leaves no hit points, a galaxy whose save nobody can open (a new game is read back before it replaces the running one), a race with a government that does not exist, the
 divisor of a skill, two estimates of a battle divided by 0, and a battle that never ended because a mod had made missiles torpedoes (found by random numbers; the values 2 to 5 are there since). **Still open:**
 battles fought by hand with such numbers, the screens with such numbers (their divisions and places were read, not played), games of hundreds of turns, a council that meets (it does in none of these games), and narrower limits for numbers that are allowed but make
 no sense.

@@ -33,6 +33,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -157,6 +158,19 @@ std::string refuse_tables(Session& session, const std::string& error) {
                         "Diese Galaxie ließ sich nicht erzeugen. Bitte beginne das neue Spiel noch einmal.");
     }
     return error;
+}
+
+// Why a new game could not be opened again from a save; empty = it can.
+std::string unreadable_game(const Session& session, const save::SaveFile& game) {
+    if (const auto read = save::to_game_state(game, "new game"); !read) {
+        return read.error().message;
+    }
+    if (session.game_mode == save::SidecarMode::classic) {
+        if (const auto other = save::check_original_layout(game, "new game")) {
+            return other->message;
+        }
+    }
+    return {};
 }
 
 // The seed of a game without --seed.
@@ -707,6 +721,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             return Unexpected<std::string>{prepared.error()};
         }
         campaign = std::move(*prepared);
+    }
+    // Numbers of a mod or of own tables can make a galaxy that no save holds, or that Classic cannot write. Looked at
+    // while the game of before still stands: this one would be written over its automatic save.
+    if (const std::string why = unreadable_game(session, *built); !why.empty()) {
+        return Unexpected<std::string>{
+            refuse_tables(session, std::format("new game: nobody could open this game again (galaxy.size?): {}", why))};
     }
     session.in_game = true;
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
