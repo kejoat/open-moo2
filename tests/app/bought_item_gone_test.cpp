@@ -174,3 +174,31 @@ TEST_CASE("bought item gone: the map says as many turns for the next item as the
         CHECK(shown.star_colonies()[0].turns == list->rows[0].turns);
     }
 }
+
+// A turn that was given up builds the map anew over the same game. The new map often lies where the old one was, and
+// counted as marked then (#1667).
+TEST_CASE("bought item gone: every new map of the same game gets the marks of the colonies", "[app][overlays]") {
+    app::Session s = loaded_game();
+    const auto view = app::session_galaxy_view(s);
+    REQUIRE(view.has_value());
+    const auto new_map = [&view] {
+        return std::make_unique<ui::GalaxyMapScreen>(*view, ui::MapViewport::whole_galaxy(15, 1),
+                                                     std::shared_ptr<const ui::GalaxyMapArt>{});
+    };
+    ui::ScreenStack stack;
+    stack.push(new_map());  // stays below, so that the stack does not end
+    stack.push(new_map());
+    ComfortSettings settings;
+    settings.overlays.production = true;
+    const app::Options options;
+    app::Comforts comforts(options, s, stack, settings);
+    int without = 0;
+    for (int k = 0; k < 20; ++k) {
+        comforts.tick();
+        const auto& map = dynamic_cast<const ui::GalaxyMapScreen&>(*stack.top());
+        without += map.star_colonies().empty() ? 1 : 0;
+        stack.request(ui::Transition::pop());
+        stack.request(ui::Transition::push(new_map()));
+    }
+    CHECK(without == 0);
+}
