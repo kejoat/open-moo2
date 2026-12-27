@@ -782,6 +782,17 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
 - The event that steals research points can take from what is kept, as from all collected points.
 - Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
 
+**`opt.research.repeat_each_tech`** (#1692; Remake only, off, in no preset): a race without the Free-research pick
+researches a field again until it has all of its technologies. 1.31 gives such a race only the chosen technology and
+marks the field done, so the others are lost ([`../re/research.md`](../re/research.md) 3.2).
+
+- **Who:** persons and computer players, in the same routine (`Research::check_breakthrough`, `ResearchRules::repeat_each_tech`).
+  Races with the Free-research pick and the six always-complete research areas are unchanged: they get every technology at once.
+- **How:** while another technology of the field is still open, a breakthrough gives only the chosen one, the field stays
+  the goal and the choice starts over. Each research costs the full field cost again. The last technology closes the field.
+- **Costs and bonuses** are unchanged; balance checks with agent tests follow in their own issue.
+- Off, nothing changes. Tests: `tests/sim/research_repeat_test.cpp`.
+
 **`opt.research.dearer_late_fields`** (#1016; decision S139 of 2026-12-25: off at first; Remake only, in no preset): every level of a repeatable field
 costs 10,000 points more, the number the original's window shows and does not ask for (`fix.ui.repeat_cost_shown`). Off at first because late games get longer.
 
