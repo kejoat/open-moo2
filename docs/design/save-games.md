@@ -43,7 +43,7 @@ save and the turn's auto-saves elsewhere (for scripted runs).
 
 ### What stands in the way (#556, #1122)
 
-Before the program writes over a file of the table above that holds **another game** than the running one, in the Remake also a **further state of the same
+Before the program writes over a file of the table above that holds **another game** than the running one, with a game of the Remake (whichever program plays it) also a **further state of the same
 game**, it keeps that file as `KEPT1`, `KEPT2` and so on: of each game the end of every way that was played, for up to ten games. The whole rule, what happens when it is not
 possible, where the player finds the files and what becomes of the `.backup` files of older versions: [`kept-games.md`](kept-games.md).
 

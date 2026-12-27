@@ -285,6 +285,13 @@ void restore_waiting_windows(Session& session) {
     session.loaded_windows.erase(own);
     OPENMOO2_LOG_INFO("app", "windows that waited in the save: invaders {}, {} news, {} reports, summary {}",
                       w.invaders.has_value(), w.news.size(), w.reports.size(), w.summary);
+    // Classic, one person left: those whose empire fell stay on the list until the Remake can tell them.
+    if (!w.fallen.empty()) {
+        if (!session.seats) {
+            session.seats = std::make_shared<SeatMemory>();
+        }
+        session.seats->fallen.insert(session.seats->fallen.end(), w.fallen.begin(), w.fallen.end());
+    }
     // A box that only waited for him to sit down (tell_mind_control) leaves the news he has just been given.
     if (w.invaders || !w.news.empty()) {
         session.pending_invaders = w.invaders;

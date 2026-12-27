@@ -75,7 +75,7 @@ private:
 
     const Session& session_;
     SaveWriter who_;
-    bool classic_;
+    bool classic_;  // the game, not the program: a game of the Remake loses no state in Classic either
     GameIdentity running_;
     GameProgress now_;
     std::vector<Superseded> superseded_{};
