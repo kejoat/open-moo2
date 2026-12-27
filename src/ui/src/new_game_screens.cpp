@@ -1150,6 +1150,9 @@ MarkFields NewGameOptionsScreen::mark_fields() const {
         const render::Rect& picture = kOptionPictureField[k];
         const render::Rect& plate = kOptionPlateField[k];
         out.places.push_back({plate.x, picture.y, plate.w, plate.y + plate.h - picture.y});
+        for (const render::Rect& part : {picture, plate}) {  // not the ground between them
+            out.parts.push_back({.place = k, .area = part, .keeps = nullptr});
+        }
     }
     out.places.insert(out.places.end(), kOptionSwitchField.begin(), kOptionSwitchField.end());
     out.steps = out.places;  // a press goes on to the next value
@@ -2120,7 +2123,16 @@ MarkFields BannerScreen::mark_fields() const {
     for (std::size_t c = 0; c < art_->banners.size(); ++c) {
         if (!taken_.at(c)) {
             const render::Point at = banner_at_place(c, art_->banners.size());
-            out.places.push_back({at.x, at.y, art_->banners[c]->size.w, art_->banners[c]->size.h});
+            const render::Size size = art_->banners[c]->size;
+            // The recess lights up and not the banner: another tone would be the colour of another empire.
+            const bool many = art_->banners.size() > sim::kBannerCount;  // with narrower walls between them
+            const std::int32_t across = many ? 7 : 13;
+            const std::int32_t down = many ? 5 : 15;
+            out.parts.push_back({.place = out.places.size(),
+                                 .area = {at.x - across, at.y - down, size.w + 2 * across, size.h + 2 * down},
+                                 .keeps = art_->banners[c],
+                                 .keeps_at = at});
+            out.places.push_back({at.x, at.y, size.w, size.h});
         }
     }
     return out;

@@ -1222,7 +1222,7 @@ MarkFields RulesScreen::mark_fields() const {
         if (const RulesLine* line = line_at(v); line != nullptr && !line->heading && line->row == *state_.cursor) {
             render::Rect r = rules_line_rect(v, place());
             if (rules_line_rect(scroller_.visible() - 1, place()).x == r.x) {  // the last column: up to the scroll bar
-                r.w = scroller_.bar().x - r.x;
+                r.w = bar_edge(scroller_, r) - r.x;
             }
             out.chosen = r;
         }
