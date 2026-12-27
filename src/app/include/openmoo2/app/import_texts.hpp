@@ -77,6 +77,9 @@ enum class Tone : unsigned char { good, caution, bad };
 [[nodiscard]] std::string describe_result(const FlowSnapshot& snapshot, Language language);
 // The failure page: the importer's message names the file and the reason.
 [[nodiscard]] std::string describe_failure(const FlowSnapshot& snapshot, Language language);
+// Instead of the main menu, when files of the imported game are not there that nobody can play without (#1442): on the
+// import screen, or (`here` false) on a screen of its own.
+[[nodiscard]] std::string needed_files_text(const std::vector<std::string>& missing, Language language, bool here);
 // Names of the text sets of a data folder ("en", "de" ...) as words.
 [[nodiscard]] std::string language_names(const std::vector<std::string>& codes, Language language);
 
