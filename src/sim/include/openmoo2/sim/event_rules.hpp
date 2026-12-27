@@ -83,6 +83,8 @@ struct EventRules {
     bool fix_no_research_field = false;      // fix.events.no_research_field: no research, no event about it (#1285)
     bool come_again = false;                 // opt.events.come_again: a kind that is over is free again later (#1284)
     bool fix_order_of_people = false;        // fix.turn.order_of_people: whom any human knows, not the last one (#1460)
+    bool fix_large_empires = false;          // fix.events.large_empires: the lead of a victim counts in full (#1793)
+    bool whole_numbers = false;              // use_whole_numbers: the work at a supernova has more than 16 bits
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<EventRules, std::string> from_rule_file(const RuleFile& file);

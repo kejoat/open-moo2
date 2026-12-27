@@ -123,6 +123,7 @@ public:
     [[nodiscard]] int alive_count() const;
     [[nodiscard]] int humans_alive() const;
     [[nodiscard]] int turn() const { return static_cast<int>(s_.stardate - r_.start_stardate); }
+    [[nodiscard]] int next_meeting(int turn_now) const;
     [[nodiscard]] int votes_of(int player) const;
     [[nodiscard]] int ceil_votes(int population) const;
 

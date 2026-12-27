@@ -395,7 +395,9 @@ bool Research::complete_field(int player, int f, int every_in) {
     }
     OPENMOO2_LOG_DEBUG("sim", "empire {} completes field {}", player, f);
     if (f >= kFirstRepeatField) {
-        set_u8(player, kOffHyper + f, (u8(player, kOffHyper + f) + 1) & 0xFF);
+        // One byte: the original begins again at the first level after 256 (#1794).
+        const int level = u8(player, kOffHyper + f) + 1;
+        set_u8(player, kOffHyper + f, r_.whole_numbers ? std::min(level, 0xFF) : level & 0xFF);
         return true;
     }
     // One technology a breakthrough: gain_app closes the field after the last one and leaves no target, so the empire

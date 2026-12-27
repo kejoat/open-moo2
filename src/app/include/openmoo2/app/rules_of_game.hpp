@@ -37,6 +37,7 @@ struct Session;
 struct PlayRules : sim::TurnRules {
     sim::TacticalOptions battle{};       // the repairs of a tactical battle
     std::vector<std::string> options{};  // the ids they were made with
+    bool remake = false;                 // made for the Remake (sim::use_whole_numbers)
 };
 
 // The same for a game that is being set up, with the tables only its making reads.
@@ -91,7 +92,7 @@ private:
     struct Tables;  // the program's numbers or a game's, their identity and every set with switches made of them
     struct Made;    // the tables of the program and those with the numbers of games
     [[nodiscard]] std::shared_ptr<const PlayRules> with(const RuleChangeLines& changes,
-                                                        std::span<const std::string> options) const;
+                                                        std::span<const std::string> options, bool remake) const;
     std::shared_ptr<Made> made_{};
 };
 
