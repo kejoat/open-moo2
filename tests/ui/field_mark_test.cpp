@@ -89,7 +89,9 @@ public:
     ui::MarkFields fields_{};
     std::function<ui::Transition()> then_{};
     [[nodiscard]] std::int64_t shown_page() const override { return page_; }
+    [[nodiscard]] bool reads_on() const noexcept override { return reads_on_; }
     std::int64_t page_ = 0;
+    bool reads_on_ = false;
     std::string name_ = "window";
     bool opaque_ = true;
     bool text_ = false;
@@ -815,4 +817,83 @@ TEST_CASE("mark: Enter with Shift, Ctrl or Alt is no way round the rest", "[ui][
         play.stack.handle(e);
         CHECK(play.seen.keys == 1);
     }
+}
+
+TEST_CASE("mark: Shift and Enter save no name that is being typed over places before the rest is over (#1420)",
+          "[ui][mark]") {
+    Play play;
+    play.window->then_ = [&] {
+        play.window->text_ = true;  // SAVE: its lines stay places while a name is typed
+        return ui::Transition::stay();
+    };
+    play.press(Key::down);
+    play.wait();
+    play.press(Key::enter);
+    REQUIRE(play.seen.chosen.size() == 1);
+    play.press(Key::enter, true);
+    CHECK(play.seen.keys == 0);
+    play.wait();
+    play.press(Key::enter, true);
+    CHECK(play.seen.keys == 1);
+}
+
+TEST_CASE("mark: steady tapping reads news page after page, but answers no question", "[ui][mark]") {
+    for (const bool reads : {true, false}) {
+        CAPTURE(reads);
+        Play play;
+        play.window->fields_.places.clear();
+        play.window->reads_on_ = reads;
+        play.wait(2 * ui::kMarkRestTicks);  // its places have just gone
+        for (int n = 0; n < 8; ++n) {  // four times a second
+            play.press(Key::enter);
+            play.wait(15);
+        }
+        CHECK(play.seen.keys == (reads ? 4U : 1U));
+        // The same tapping goes on into a question: it waits until the tapping has stopped.
+        Seen question;
+        play.stack.push(std::make_unique<Window>(question, Window::Acts::at_press, 0));
+        for (int n = 0; n < 8; ++n) {
+            play.press(Key::enter);
+            play.wait(15);
+        }
+        CHECK(question.keys == 0);
+        play.wait();
+        play.press(Key::enter);
+        CHECK(question.keys == 1);
+    }
+}
+
+TEST_CASE("mark: after a page or the end of a long list Enter counts at once, as after an arrow (#1441)",
+          "[ui][mark]") {
+    for (const Key way : {Key::down, Key::page_down, Key::end, Key::home}) {
+        ListPlay play;
+        for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+            play.stack.tick();
+        }
+        play.press(way);
+        play.press(Key::enter);
+        CHECK(play.list->pressed.size() == 1);
+    }
+}
+
+TEST_CASE("mark: a press during a fade and right after it does nothing in the new window", "[ui][mark]") {
+    Play play;
+    Seen second;
+    play.window->then_ = [&] {
+        return ui::Transition::push(std::make_unique<Window>(second, Window::Acts::at_press, 0)).fading(true, true);
+    };
+    play.press(Key::down);
+    play.wait();
+    play.press(Key::enter);
+    int ticks = 0;
+    for (; play.stack.fading() && ticks < 200; ++ticks) {
+        play.press(Key::enter);
+        play.wait(1);
+    }
+    REQUIRE(play.stack.size() == 2);
+    play.press(Key::enter);
+    CHECK(second.keys == 0);
+    play.wait();
+    play.press(Key::enter);
+    CHECK(second.keys == 1);
 }

@@ -260,6 +260,9 @@ public:
     // For a window without places: the line that Space or Enter changes step by step. While it stays the same, the same
     // key counts again at once; none (the default) = the window does not say, and every second press has to wait.
     [[nodiscard]] virtual std::optional<std::size_t> stepped_line() const { return std::nullopt; }
+    // Enter only reads on here and decides nothing (news, a notice): whoever taps steadily gets a page per rest time,
+    // where another window waits until the tapping has stopped.
+    [[nodiscard]] virtual bool reads_on() const noexcept { return false; }
     // By the screen stack: the place the mark stood on last; it is there again when a box over this screen has
     // closed.
     [[nodiscard]] std::optional<std::size_t> marked() const noexcept { return marked_; }

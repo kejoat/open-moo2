@@ -149,6 +149,8 @@ public:
                      Store store = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
+    // A refusal lies over the design.
+    [[nodiscard]] std::int64_t shown_page() const override { return warning_.empty() && notice_.empty() ? 0 : 1; }
     [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] ScreenHelp help() const override {
         if (!notice_.empty() || !warning_.empty()) {

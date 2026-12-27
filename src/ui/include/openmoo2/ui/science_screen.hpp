@@ -73,6 +73,7 @@ public:
     ScienceScreen(std::shared_ptr<const ScienceArt> art, bool animations, std::function<Transition()> done = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "science"; }
+    [[nodiscard]] bool reads_on() const noexcept override { return true; }
     // The application shown, and whether its text stands there yet.
     [[nodiscard]] std::int64_t shown_page() const override {
         return static_cast<std::int64_t>(app_) * 8 + static_cast<std::int64_t>(stage_);

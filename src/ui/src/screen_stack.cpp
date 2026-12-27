@@ -215,7 +215,7 @@ void ScreenStack::handle(const InputEvent& event) {
         }
         return;
     }
-    const bool explains = mark_explains(event) && !fields_now().places.empty();
+    const bool explains = mark_explains(event) && !screens_.back()->takes_text() && !fields_now().places.empty();
     const bool types = event.key == Key::space && screens_.back()->takes_text();
     if ((event.key == Key::enter && !explains) || (event.key == Key::space && !types)) {
         press(event);
@@ -225,7 +225,9 @@ void ScreenStack::handle(const InputEvent& event) {
     counts_ = false;
     rest_.moved();
     steps_.reset();
-    moving_ = mark_step(event).has_value();
+    const bool pages =
+        event.key == Key::home || event.key == Key::end || event.key == Key::page_up || event.key == Key::page_down;
+    moving_ = mark_step(event).has_value() || (pages && fields_now().list);  // through a long list the mark goes along
     pass_on(event);
     moving_ = false;
     look_again();
@@ -258,7 +260,7 @@ void ScreenStack::press(const InputEvent& event) {
         return;  // it has its rest already
     }
     if (!after.sight.places) {  // the window does not say what a second press would do
-        rest_.pressed(ticks_);
+        rest_.pressed(ticks_, screens_.back()->reads_on());
         steps_ = after.line && after.line == before.line ? std::optional{event.key} : std::nullopt;
     } else if (after.step && after.step == before.step) {
         return;  // a player steps here as fast as he likes
@@ -311,7 +313,7 @@ void ScreenStack::window_changed() noexcept {
 
 void ScreenStack::begin_rest() noexcept {
     steps_.reset();
-    rest_.begin(ticks_);
+    rest_.begin(ticks_, !screens_.empty() && screens_.back()->reads_on());
 }
 
 void ScreenStack::look_again(bool ask) {
