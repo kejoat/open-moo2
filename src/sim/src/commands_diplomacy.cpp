@@ -1289,12 +1289,34 @@ int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire,
                 }
                 return 0;
             }
+            if (treaty_locked(ts.players, player, empire, ts.stardate)) {
+                return 0;  // a campaign keeps the peace: no words about a war that does not come
+            }
             with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(empire, player); });
             wording = draw_wording(ts.rng);
             return 0xB3;
         }
         default:
             return 0;
+    }
+}
+
+// Whether a yes to the wish changes a treaty that a campaign keeps as it is. Trade and research are never locked.
+bool wish_locked(const TurnState& ts, int player, int empire, int message) {
+    switch (message) {
+        case 0x53:  // peace, also for a price of either side
+        case 0x54:
+        case 0x55:
+        case 0x61:  // a pact, an alliance
+        case 0x62:
+            return treaty_locked(ts.players, player, empire, ts.stardate);
+        case 0x56:  // war against a third empire, the end of the treaty with it
+        case 0x66:
+        case 0x67:
+        case 0x68:
+            return treaty_locked(ts.players, player, ts.players.i8_of(empire, 0x787, player), ts.stardate);
+        default:
+            return false;
     }
 }
 
@@ -1341,6 +1363,17 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     if (!is_proposal_message(message)) {
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} asks empire {} nothing (message {})", empire, h, message));
+    }
+    if (o.accept && wish_locked(ts, h, empire, message)) {
+        // The lock came after the wish: it is void, before anything of its price changes hands.
+        CommandResult out;
+        open_request_scene(ts.rng);
+        ts.players.w8_of(empire, kMessage, h, 0);
+        finish_turn_reports(ts, rules);
+        out.treaty_kept = true;
+        out.message = std::format("the wish of empire {} (message {:#x}) is void: the campaign keeps the treaty",
+                                  empire, message);
+        return out;
     }
     const bool exchange = message == kExchangeRequest && o.accept;
     std::size_t line = 0;
