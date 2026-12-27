@@ -69,7 +69,7 @@ scale: small 20 stars, 5 x 4 cells, 506 x 400, scale 10; medium 36, 6 x 6, 759 x
      parsecs apart; or (no black hole) the pixel distance^2 is at most 800, or |dy| < D and |dx| < label width (D =
      50, 50, 36, 30 by scale), or |dy| < 15 and |dx| < p(60), or the label would pass the right map edge
      (`2 * width / 3 + px > p(extent_x)`; only tested when there is an earlier star).
-   - after 150 rejections: up to 150 tries anywhere (`rnd(393) + 20`, `rnd(341) + 20` pixels); if those fail too the
+   - after 151 rejections: up to 151 tries anywhere (`rnd(393) + 20`, `rnd(341) + 20` pixels); if those fail too the
      whole pass starts over.
 5. **Star contents**, per star: size `rnd(10)`: 1-3 large (0), 4-7 medium (1), 8-10 small (2); picture variant
    `rnd(3) - 1`; then for non-black holes the body count `T[rnd(10) - 1][class]` (table below) and that many body
@@ -87,10 +87,10 @@ scale: small 20 stars, 5 x 4 cells, 506 x 400, scale 10; medium 36, 6 x 6, 759 x
    a livable climate), 8 stranded leader 3 (only while fewer than `size + 3` exist: the original compares with the map
    zoom step, which equals the size class at this time), 10 artifacts 5 (needs a livable planet); planet specials go to
    a weighted (equal) pick among the eligible planets. A wormhole pick only counts (up to `size * 4 + 4`) and stores
-   nothing at the star. Up to 100 picks, else none. Then `rnd(100) - 1` below 5 (Tutor..Average), 8 (Hard), 12
+   nothing at the star. Up to 101 picks, else none (a special found by the 101st is put there, but the routine answers "none"; practically never). Then `rnd(100) - 1` below 5 (Tutor..Average), 8 (Hard), 12
    (Impossible) counts one more **space monster**.
 8. **Black holes in nebulae** (when there are nebulae): a black hole whose 24 x 24 unit square (corners, edge
-   middles) touches a nebula becomes a star (class rolled again until not a black hole, red after 200) with exactly
+   middles) touches a nebula becomes a star (class rolled again until not a black hole, red after 201 rolls) with exactly
    one body attempt. "Touches" = a pixel value above 5 at `((x - nx) / 3, (y - ny) / 3)` of the smallest picture of
    that nebula kind (`STARBG.LBX` 9 + 4k), read as the raw entry from byte 16 on (the first 4 bytes read are the end
    of the frame table: a quirk; so the test looks 4 pixels = 12 units left of the point, also for the "in a nebula" byte, #654; repair: `fix.galaxy.nebula_mark`).
@@ -152,12 +152,12 @@ ultra rich, normal gravity, zone 2.
 - **Monsters** (`fn_place_space_monsters`): up to 20 (the count from the special rolls); each picks a star by a
   weighted pick over eligible stars (not Orion, home, colonised, food world, empty or black hole), again while it is
   closer than `(p(extent_x)^2 + p(extent_y)^2) / (2 x placed)` (squared units against squared pixels, a quirk) to
-  an earlier one, at most 250 times. The star's special is kept aside and replaced by the monster mark.
+  an earlier one, at most 251 times. The star's special is kept aside and replaced by the monster mark.
 - **Monster ships**, stars from last to first: kind `rnd(5) + 9` (10..14), a random body (weighted over its bodies),
   the ship placement draws `rnd(5)`; the special comes back, then the guarded body is upgraded: it becomes a planet,
   size, minerals and (depending on kind) climate are raised by weighted picks, and the star gets a new special when
   it had none on a planet (kinds 12 and 13 exclude some specials). The Orion guardian ship draws `rnd(5)`.
-- **Wormholes:** for each counted wormhole a star `rnd(n - 1)` (up to 200 tries) without special, home, wormhole or
+- **Wormholes:** for each counted wormhole a star `rnd(n - 1)` (up to 201 tries) without special, home, wormhole or
   black hole, not empty; partner candidates: up to 19 stars more than `size + 3` parsecs away with the same
   conditions; they are shuffled with `5 * count / 3` swaps of `rnd(count)` pairs (1-based values used as 0-based
   indices: the first never moves, a quirk) and picked with the same running pick as the home group. Without a partner
@@ -260,7 +260,7 @@ stars and 13 empires: `tests/sim/table_loops_test.cpp` checks that a tenth of th
 | Loop | Ends when | Tables | Limit |
 |---|---|---|---|
 | maps until every home has room (up to 8 empires; from 9 on 50 maps, a refusal of its own) | a group of stars far enough apart | `home_min_distance_sq`, `size` | 1,000 a galaxy |
-| maps until all stars have a place | no star fails 300 times | `size`, `placement`, `star_box` | 1,000 for one map of the homes |
+| maps until all stars have a place | no star fails 302 times | `size`, `placement`, `star_box` | 1,000 for one map of the homes |
 | star places until all are in reach | one connected group | `lane_join_parsecs`, `lane_block_radius`, `star_class_weights` | 1,000 for one map of the homes |
 | column and row of a star | inside the map's edge | `size`, `placement`, `star_box` | 1,000,000 a star |
 | a free orbit | the orbit drawn has no body | `orbit_weights`, `body_count` | 1,000,000 |
@@ -275,7 +275,8 @@ stars and 13 empires: `tests/sim/table_loops_test.cpp` checks that a tenth of th
 Two of them drew **no** number when nothing was left to draw (all specials with weight 0; only black holes together with the switch that forbids them), so the older
 general limit of 50 million draws never stopped them. For all others that limit was there, but
 it is reached only after a long time in which the program stands still. Loops with a limit in the
-original itself (150 places of a star, 100 specials, 200 wormhole ends, 250 monster stars) are not listed.
+original itself (151 places of a star and 151 anywhere, 101 specials, 201 wormhole ends, 251 monster stars) are not listed. (The original counts first and stops when
+the count is **above** 150, 100, 200 and 250: *read* in 0x8D37B, 0x8D3FB, 0x8CB76, 0x8CCC8, 0x7CFD1, 2026-12-27, #1564; until then each number here was one too low.)
 
 The rest of the start of a game: races and banners are drawn until one is free (`newgame.races`, `newgame.banners`; checked before, `player_count_error`); a technology until the
 empire may know it (only when there is one); the research chains (`research.field`; the reader refuses a branch that turns back on itself); all other loops there are bounded by

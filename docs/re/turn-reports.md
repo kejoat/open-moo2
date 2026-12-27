@@ -155,12 +155,12 @@ numbers):
 | 2 comet (3: struck) | 90, 80 | the subject's race word and the colony: equal |
 | 3 virus | 20 | field = a, n1 = target (research points lost) |
 | 4, 5 | 24, 28 | second = target |
-| 6 treasury gift | 32 (*verified* 2026-12-18) | n1 = target (amount) |
+| 6 treasury gift | 32 (*verified* 2026-12-18) | n1 = target (amount), leader_empire = subject (no story uses it) |
 | 7 earthquake | 36 (a >= 1: a million colonists, b buildings), 37 (a < 1: buildings only) | colony = target, n2 = b, n1 = a (variant 37: n1 = b) |
 | 8 ship explosion | 40, 41 (a != -1: an officer died) | leader_record = a (variant 41) |
 | 9 hyperspace flux | 46 (s 5: ended), 47 (s 6: new; *verified* 2026-12-18) | none |
 | 10 industrial accident | 48 | star = star of `planet(target)` |
-| 11 mineral depletion | 52 | star = star of `planet(target)`, n1 = richness of that planet (the new value) |
+| 11 mineral depletion | 52 | star = star of `planet(target)`, n1 = richness of that planet (the new value); 11 also leader_empire = subject (no story uses it) |
 | 12 mineral deposit | 56 | the same |
 | 13 mutiny | (60; never created) | none |
 | 14 pirates | 64 (s 6), 66 (s 5); s 4 shows nothing | star = target (a star number) |
@@ -175,11 +175,14 @@ numbers):
 | 28 wormhole | 120 | n1 = target, star = a |
 | 29 empire destroyed | 124 + `rnd(4) - 1` | none (the subject) |
 | 30 domination tally | 128 + min(a, 3) | n1 = target |
-| 31 ranking roll | 132 + a, a = 0 .. 3, followed by a list of the empires ("The ranking" below) | n1 = 0 |
-| 32 Orion visited | 136 + `rnd(4) - 1` | leader_empire = subject |
+| 31 ranking roll | 132 + a, a = 0 .. 3, followed by a list of the empires ("The ranking" below) | n1 = 0 (no story uses it) |
+| 32 Orion visited | 136 + `rnd(4) - 1` | leader_empire = subject (no story uses it: they name the race, 0x85 or 0x8F + 0x90) |
 | 33 final victory over the invaders of the end game | 140 + `rnd(4) - 1` | none |
 | 34 surrender | 144 + `rnd(4) - 1` | second = target |
 | 35 rebel assimilation | 148 + `rnd(4) - 1` (the archive holds placeholders) | leader_empire = target |
+
+**Values no story uses** (*file*, 2026-12-27, #1564: the codes of all stories in the five languages): no story holds 0x88, and those of kind 31 hold no code at all. So the remake does not hand
+out the values marked above, and no story is missing for it.
 
 The other kinds with a story (the slot's `state` decides) show nothing in the states not listed. The subject of every story is the
 slot's own subject byte; no kind replaces it (the monsters' "destroyed by" and the comet's "struck" texts name the subject, *verified* 2026-12-18 with subject 3).
@@ -202,7 +205,9 @@ A name wider than its column (125) runs into the next one in the original, and o
 **Draws** (*verified (oracle)* 2026-12-24, #920: 4,000 made-up events of all kinds, stories, values and draws as in the table): the builder draws `rnd(4)` for the kinds with a random variant (29, 32 .. 35) **before** the intro
 line's `rnd(4)`; every announcement draws the intro line's `rnd(4)`. They happen after the turn routine and are visible in
 the recordings as "after step 51" ([`turn-sequence.md`](turn-sequence.md) section 3).
-**Side effects:** the builder edits the slots (monster kinds above) and, at the end of the announcements, a routine
+**Side effects:** the builder writes nothing into the slots but the target (+3) of the monster kinds above; the last value (+7) it only reads (kinds 2 and 7; *read* in 0x21371, 2026-12-27, #1564).
+For the kinds 15 and 19 .. 23 that value is -1 (0 in a slot never used) in all 8,139 saves looked at. The marker 1 that `collect_news` turns into 0, and an amount above 16 bits for kind 15, exist
+only with the repairs `fix.events.monster_news` and `fix.events.pirate_loot`. And, at the end of the announcements, a routine
 (0x201F9) clears the slot table every 20 stardates when no slot is free.
 **Sound:** the news have one piece of music of their own (118); it starts when the studio opens and the background music comes back afterwards (*verified* 2026-12-24, [`game-audio.md`](game-audio.md)).
 
@@ -232,7 +237,7 @@ byte 1 priority (always 0 in practice; a full queue gives up its lowest priority
 (2 .. 9; the rest is 0). The text of a record is built by 0xEEC98 from the **R strings** (`RSTRING?`, packed block): the message formats
 are R strings 70 .. 149 in a fixed order (own names: `rmsg_N`, N = the R string number).
 
-**When the list opens by itself** (0xFE0EA; *verified (oracle)* 2026-12-24, #920: 6,000 random records, the main switch, the second switch and the current player varied): when a record qualifies: kinds 4, 5 and 7 always; kind 0 with subtype 4
+**When the list opens by itself** (0xFE0EA; *verified (oracle)* 2026-12-24, #920: 6,000 random records, the main switch, the second switch and the current player varied): when a record qualifies: kinds 4, 5 and 7 always (5 is never sent, see the table; the remake has no rule of its own for it); kind 0 with subtype 4
 (shortage) and 9 (rising) always, the other subtypes only while the switch at settings +0xC (0x191BE8) is 0, subtypes 6 .. 8 never;
 kinds 8 and 16 never; kind 9 when the first word is not -1 and the victim byte is set; kind 17 when the first empire differs from the
 viewer and the switch is 0; the others while the switch is 0. The shown mask (save 0x3283E, one bit per empire) is set when the list
