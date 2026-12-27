@@ -56,7 +56,7 @@ constexpr std::uint8_t kKindBits = 0x0F;
 // What decides how many people a planet holds besides its size and climate (Economy::max_population).
 constexpr std::array<std::size_t, 3> kRoomTraits{0x8AB, 0x8AC, 0x8B6};
 constexpr std::size_t kRoomTech = 3;
-constexpr std::size_t kShipArmour = 0x16, kShipWeapons = 0x1C, kShipWeaponsEnd = 0x5C, kShipDamage = 0x7B;
+constexpr std::size_t kShipArmour = 0x16, kShipWeapons = 0x1C, kShipDamage = 0x7B;
 constexpr std::size_t kShipPrice = 0x5E, kShipOwner = 0x63, kShipMode = 0x64, kShipGoal = 0x65, kShipTurnsLeft = 0x6D;
 constexpr std::size_t kShipSettles = 0x24, kShipSettlesAt = 0x1C;  // a colony ship's order lies over its weapons
 constexpr std::array<std::size_t, 2> kHullDevices{14, 27};         // bits the damage bar counts with

@@ -224,7 +224,7 @@ TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#11
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    constexpr render::Point kPicture{400, 110};
+    static constexpr render::Point kPicture{400, 110};
     constexpr render::Point kAcceptSheet{540, 458};
     constexpr render::Point kBanner{140, 180};
     const std::string typed = "Qxzvk";
