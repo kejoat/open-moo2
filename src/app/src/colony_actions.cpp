@@ -88,6 +88,7 @@ struct Visit {
     // know of them; the screen shows `lifted`, a copy in which they do not work.
     std::optional<std::uint8_t> hand{};
     std::uint32_t in_hand = 0;
+    std::size_t held = 0;  // how many there are
     std::optional<save::SaveFile> lifted{};
 
     [[nodiscard]] const save::SaveFile& game() const { return lifted ? *lifted : *session.save; }
@@ -100,13 +101,28 @@ using VisitPtr = std::shared_ptr<Visit>;
 // Picks up (or with nullopt puts back) the colonists in hand; the screen is rebuilt.
 void hold_colonists(Visit& v, std::optional<std::uint8_t> pop) {
     v.hand = pop;
+    v.held = pop ? save::colonists_like(*v.session.save, v.colony, *pop, v.in_hand) : 0;
     OPENMOO2_LOG_DEBUG("app", "colony {}: colonists in hand from {}", v.colony, pop ? static_cast<int>(*pop) : -1);
     v.stale = true;
 }
 
-// The game with the colonists in hand off their work; nullopt = nobody is in hand (any more).
-std::optional<save::SaveFile> lift(const Visit& v, const save::SaveFile& game, std::optional<std::uint8_t> from) {
-    const auto pop = from ? save::same_colonist_from(game, v.colony, *from, v.in_hand) : std::nullopt;
+// Finds the colonists in hand again after an order changed the list under them: a sale mixes it (#1473).
+void follow_hand(Visit& v) {
+    if (!v.hand) {
+        return;
+    }
+    const auto now = save::last_colonists_like(*v.session.save, v.colony, v.in_hand, v.held);
+    if (now != v.hand) {
+        OPENMOO2_LOG_DEBUG("app", "colony {}: the {} colonists in hand stand at {} now, not at {}", v.colony, v.held,
+                           now ? static_cast<int>(*now) : -1, *v.hand);
+    }
+    v.hand = now;
+    v.held = now ? save::colonists_like(*v.session.save, v.colony, *now, v.in_hand) : 0;
+}
+
+// The game with the last `count` colonists like those in hand off their work; nullopt = nobody is in hand (any more).
+std::optional<save::SaveFile> lift(const Visit& v, const save::SaveFile& game, std::size_t count) {
+    const auto pop = save::last_colonists_like(game, v.colony, v.in_hand, count);
     if (!pop) {
         return std::nullopt;
     }
@@ -122,9 +138,11 @@ std::optional<save::SaveFile> lift(const Visit& v, const save::SaveFile& game, s
 // Loads the screen's view and pictures from the game again; false with the reason in `error`.
 bool load_visit(Visit& v, std::string& error) {
     const Session& s = v.session;
-    v.lifted = lift(v, *s.save, v.hand);
+    follow_hand(v);
+    v.lifted = lift(v, *s.save, v.held);
     if (!v.lifted) {
         v.hand.reset();
+        v.held = 0;
     }
     auto view = save::to_colony_view(v.game(), v.colony, s.viewer);
     if (!view) {
@@ -175,7 +193,7 @@ void show_half_sent(Visit& v, std::uint16_t to, std::uint8_t sent) {
         OPENMOO2_LOG_WARN("app", "colonists on their way: {}", failed->message);
         return;
     }
-    if (auto rest = lift(v, game, v.hand)) {
+    if (auto rest = lift(v, game, v.held - std::min<std::size_t>(v.held, sent))) {
         game = std::move(*rest);
     }
     auto view = save::to_colony_view(game, v.colony, s.viewer);
@@ -289,6 +307,7 @@ ui::ColonyScreen::Actions::Picked pick_up(Visit& v, std::uint8_t pop) {
 // The colonists in hand go to a colony: this one (as `job`) or another one. `chosen` = in the box with the colonies.
 ui::Transition put_down(const VisitPtr& visit, std::uint16_t to, std::int8_t job, bool chosen) {
     Visit& v = *visit;
+    follow_hand(v);
     if (!v.hand) {
         return ui::Transition::stay();
     }

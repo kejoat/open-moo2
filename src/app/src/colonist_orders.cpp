@@ -261,9 +261,13 @@ private:
                 screen_.done(std::nullopt, asked_ != Question::none);
                 return ui::Transition::stay();
             }
+            // The original tells the turns and the blockade of the colonist it tested last. Of a refused one it has
+            // neither: "0 turns". fix.ui.trip_report: those of the last one who left (#1476).
+            const sim::SettleStep& trip =
+                rule_option_on(*session_, "fix.ui.trip_report") ? plan_.steps[at_ - 1] : last_;
             report = boxes_->text(kReport, sent, std::string_view{name}, std::string_view{from}, std::string_view{to},
-                                  std::int32_t{last_.turns});
-            if (last_.target_blockaded) {
+                                  std::int32_t{trip.turns});
+            if (trip.target_blockaded) {
                 append(report, boxes_->text(kTargetBlockaded));
             }
             if (plan_.job_changes) {
@@ -327,6 +331,11 @@ ui::Transition start_sending(Session& session, std::shared_ptr<const Boxes> boxe
     }
     if (!plan->pick_up.ok()) {
         OPENMOO2_LOG_INFO("app", "send colonists: {}", plan->pick_up.message);
+        // A colony of another empire (a planet of the system on the colony screen): the game's own refusal (#1479).
+        if (plan->pick_up.refusal == sim::CommandRefusal::not_owner) {
+            return ui::Transition::push(std::make_unique<ui::TitledBoxScreen>(
+                boxes->notice, boxes->fonts, boxes->text(kRefusalTitle), boxes->text(kOtherOwner)));
+        }
         return ui::Transition::push(boxes->plain(job_refusal_text(plan->pick_up.refusal, *session.save, carried)));
     }
     return std::make_shared<Sending>(session, std::move(boxes), carried, order, std::move(*plan), std::move(screen))

@@ -17,10 +17,11 @@
 //  4  2026-12-26, fix.research.repair_tech_offer also leaves out one draw when a hidden technology shows (#1238), a
 //     demand to an empire whose treaty a campaign keeps (#1225), an exchange for a technology that was demanded a
 //     moment before (#1227), ships on AUTO that leave a battle (#1244, #1246), empty bays (#1245)
+//  5  2026-12-27, natives who would join wait while there is no free colony record (#1474)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 4;
+inline constexpr std::uint32_t kTurnCalculation = 5;
 
 }  // namespace openmoo2::sim

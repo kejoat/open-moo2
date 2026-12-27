@@ -143,7 +143,7 @@ scale that goes with it.
 
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape), the planet table five per star slot. Colonies (250), ships
 (500) and leaders (67) keep the original's tables, players too up to 8 empires ([`more-empires.md`](more-empires.md) for more). With 142 stars or more an empire may therefore meet the end of
-the colony table late in a game (the original's refusal applies: no new colony when no slot is free); step 3 lifts it.
+the colony table late in a game (the original's refusal applies: no new colony when no slot is free; natives who would join wait for one, #1474); step 3 lifts it.
 
 **Simulation** (all of it behind the slot counts; with 72 slots every value is the original's):
 - The slot counts are read from the tables (`RecordTable::count()`), not from constants: turn step 35's claims, the

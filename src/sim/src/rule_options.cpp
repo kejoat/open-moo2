@@ -1046,6 +1046,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "ob "
      "sie es nimmt, stellt ihr eigener Botschafter. Behoben: Es fragt der Botschafter dessen, der es anbietet. Nur das "
      "Bild ändert sich."},
+    {"fix.ui.trip_report", F, true, true, "Report about colonists who left", "Bericht über abgereiste Kolonisten",
+     "1.31: when only some of the colonists you send can leave, the report says 0 turns and does not tell of a "
+     "blockade at the goal. Fix: the report tells both of those who left. Only the display.",
+     "1.31: Kann nur ein Teil der geschickten Kolonisten abreisen, nennt der Bericht 0 Spielzüge und verschweigt eine "
+     "Blockade am Ziel. Behoben: Der Bericht nennt beides für die, die abgereist sind. Nur die Anzeige."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
      "it, and the governor who helps the troops is not named; the garrison box leaves his points out; the box after "
@@ -1055,6 +1060,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Fenster nach einem Überfall fehlt die Stärke der Angreifer. Behoben: Jeder Bonus, der zählt, steht da und ist "
      "mitgezählt.",
      true},
+    {"fix.ui.unexplored_star_name", F, true, true, "Name of an unexplored star", "Name eines unerforschten Sterns",
+     "1.31: a click on an unexplored star of the small map in the planets list opens a message that tells the star's "
+     "name. Fix: the message only says that the star is unexplored. Only the display.",
+     "1.31: Ein Klick auf einen unerforschten Stern der kleinen Karte in der Planetenliste öffnet eine Meldung, die "
+     "seinen Namen verrät. Behoben: Die Meldung sagt nur, dass der Stern unerforscht ist. Nur die Anzeige."},
     {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
      "1.31: with a leader who knows the galaxy, the planets list shows worlds of unvisited stars without their guard. "
      "Fix: the guard is named, and the question before sending a ship tells of him.",

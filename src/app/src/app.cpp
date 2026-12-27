@@ -4139,6 +4139,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     screen->set_original_orders(classic);
     screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
     screen->set_keep_send_choice(rule_option_on(session, "fix.ui.planets_send_choice"));
+    if (rule_option_on(session, "fix.ui.unexplored_star_name")) {
+        screen->set_unexplored_text(render::utf8_to_font_text(
+            session.language == Language::german
+                ? "Dieser Stern ist noch nicht erkundet. Die Liste zeigt keine Planeten von ihm."
+                : "This star has not been explored yet. The list shows no planets of it."));
+    }
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {
         if (seen == session.revision || !session.save || !session.assets || !session.rules) {
