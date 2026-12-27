@@ -99,10 +99,10 @@ struct Compare {
 };
 
 // A little-endian value in a table kept as bytes.
-std::uint32_t word(const std::vector<std::uint8_t>& t, std::size_t at, int bytes) {
+std::uint32_t word(const ByteTable& t, std::size_t at, int bytes) {
     std::uint32_t v = 0;
     for (int k = bytes - 1; k >= 0; --k) {
-        v = (v << 8) | t.at(at + static_cast<std::size_t>(k));
+        v = (v << 8) | t.values().at(at + static_cast<std::size_t>(k));
     }
     return v;
 }
@@ -238,8 +238,8 @@ TEST_CASE("ai tables with 13 empires: eight used rows hold what the tables for e
         compare_tables(same, narrow, wide, kSame, true);
         for (int i = 0; i < c.ships; ++i) {
             for (int e = 0; e < c.players; ++e) {
-                same("strength", i, e, 0, narrow.ai.strengths().at(AiRows{8}.at(i, e)),
-                     wide.ai.strengths().at(AiRows{13}.at(i, e)));
+                same("strength", i, e, 0, narrow.ai.strengths().values().at(AiRows{8}.at(i, e)),
+                     wide.ai.strengths().values().at(AiRows{13}.at(i, e)));
             }
         }
         expect_same(narrow.s, wide.s, kSame, 8, same.tag + " data pass");

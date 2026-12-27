@@ -443,7 +443,7 @@ AiFleets::WarTarget AiFleets::war_target(int empire, int victim, int min_ratio, 
     put16(found, 2, min_ratio);
     put16(found, 4, -1);
     const int planner_empire = std::exchange(p_, empire);
-    const std::vector<std::uint8_t> marks = star_marks_;  // the original gives the search a scratch table
+    const ByteTable marks = star_marks_;  // the original gives the search a scratch table
     attack_from(star, &found, 1, kPopLimit);
     star_marks_ = marks;
     p_ = planner_empire;

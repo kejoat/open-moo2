@@ -211,7 +211,8 @@ std::vector<FleetCase> read_fleet_cases(const std::string& path) {
 }
 
 // Zeroes a table and writes the spans into it.
-void fill(std::vector<std::uint8_t>& t, const std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>>& spans) {
+template <class Table>
+void fill(Table& t, const std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>>& spans) {
     std::fill(t.begin(), t.end(), std::uint8_t{0});
     for (const auto& [off, bytes] : spans) {
         for (std::size_t i = 0; i < bytes.size() && off + i < t.size(); ++i) {
@@ -317,7 +318,7 @@ TEST_CASE("ai fleets: the C++ colony ship and attack parts reproduce the models"
         }
         std::vector<std::uint8_t> want_fleet(w.fd.fleet.size());
         fill(want_fleet, c.after.at("fleet"));
-        if (want_fleet != w.fd.fleet) {
+        if (want_fleet != w.fd.fleet.values()) {
             errs.emplace_back("fleet index");
         }
         std::vector<std::uint8_t> want_marks(720);

@@ -867,9 +867,7 @@ void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int 
     } else if (kind == 4 || kind == 5) {
         ev.w16(kind, 3, other);
     } else if (kind == 6) {
-        ev.w16(kind, 3,
-               static_cast<int>(econ::tdiv(w_.stardate - r_.start_stardate, r_.bonus_step)) * r_.bonus_unit +
-                   r_.bonus_unit);
+        ev.w16(kind, 3, econ::tdiv(w_.stardate - r_.start_stardate, r_.bonus_step) * r_.bonus_unit + r_.bonus_unit);
     } else if (kind == 7) {
         const int c = pick_colony(victim, true);
         ev.w16(kind, 3, c);

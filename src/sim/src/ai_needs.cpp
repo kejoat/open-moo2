@@ -59,7 +59,7 @@ int Ai::war_level(int p) const {
 }
 
 // A ship's strength averaged over the foes it may meet, pulled towards the weakest human.
-int Ai::mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship) const {
+int Ai::mean_ship_strength(const WordTable& strengths, int ship) const {
     const auto& pl = s_.players;
     const int owner = s_.ships.i8(ship, 0x63);
     const auto st = [&strengths, ship, rows = AiRows{layout_of(s_.players).slots}](int k) -> std::int64_t {
@@ -267,7 +267,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
 }
 
 // Counts every empire's ships and spies, then the needs of each.
-AiNeeds Ai::compute_empire_needs(const std::vector<std::uint16_t>& strengths) {
+AiNeeds Ai::compute_empire_needs(const WordTable& strengths) {
     AiNeeds nm;
     const auto& sh = s_.ships;
     const auto& pl = s_.players;

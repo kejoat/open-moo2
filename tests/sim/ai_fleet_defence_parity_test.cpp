@@ -91,7 +91,7 @@ std::vector<DefenceCase> read_cases(const fs::path& path) {
 }
 
 // FNV-1a hash, to compare a table with the hash of the case file.
-std::uint64_t fnv64(const std::vector<std::uint8_t>& b) {
+std::uint64_t fnv64(const ByteTable& b) {
     std::uint64_t h = 0xCBF29CE484222325ULL;
     for (const std::uint8_t x : b) {
         h = (h ^ x) * 0x100000001B3ULL;

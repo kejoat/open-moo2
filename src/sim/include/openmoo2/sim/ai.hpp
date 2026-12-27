@@ -14,6 +14,7 @@
 
 #include "openmoo2/sim/ai_rows.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
+#include "openmoo2/sim/checked_table.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/ship_design.hpp"
@@ -36,18 +37,18 @@ struct AiData {
     int planet_slots = kAiPlanetSlots;
     AiRows rows{};
     std::array<std::uint8_t, kColonySlotCount * kAiColonyInfo> colony{};
-    std::vector<std::uint8_t> star = std::vector<std::uint8_t>(AiRows{}.star(kAiStarSlots));
-    std::vector<std::uint8_t> empire = std::vector<std::uint8_t>(AiRows{}.info(AiRows{}.slots, 0));
-    std::vector<std::uint8_t> enroute = std::vector<std::uint8_t>(AiRows{}.turn(kAiStarSlots, 0, 0));
-    std::vector<std::uint8_t> enroute_human = std::vector<std::uint8_t>(kAiStarSlots * kAiTurns);
-    std::vector<std::uint16_t> range = std::vector<std::uint16_t>(kAiStarSlots);      // bit = empire, inner range
-    std::vector<std::uint16_t> range_ext = std::vector<std::uint16_t>(kAiStarSlots);  // bit = empire, extended range
+    ByteTable star{static_cast<std::size_t>(AiRows{}.star(kAiStarSlots))};
+    ByteTable empire{static_cast<std::size_t>(AiRows{}.info(AiRows{}.slots, 0))};
+    ByteTable enroute{static_cast<std::size_t>(AiRows{}.turn(kAiStarSlots, 0, 0))};
+    ByteTable enroute_human{static_cast<std::size_t>(kAiStarSlots * kAiTurns)};
+    WordTable range{static_cast<std::size_t>(kAiStarSlots)};      // bit = empire, inner range
+    WordTable range_ext{static_cast<std::size_t>(kAiStarSlots)};  // bit = empire, extended range
     // Worth of every planet to every empire after the neighbourhood correction (the table the planners read; u16 per
     // planet, one row of planet_slots per empire; docs/re/ai-colonies.md 6e / 6g). Empty (all 0) when the planet count
     // is unknown.
-    std::vector<std::uint16_t> planet_worth = std::vector<std::uint16_t>(AiRows{}.at(kAiPlanetSlots, 0));
+    WordTable planet_worth{static_cast<std::size_t>(AiRows{}.at(kAiPlanetSlots, 0))};
     // The base worth before that correction (the original's table 0x17B554; the fleet data pass reads it).
-    std::vector<std::uint16_t> planet_base_worth = std::vector<std::uint16_t>(AiRows{}.at(kAiPlanetSlots, 0));
+    WordTable planet_base_worth{static_cast<std::size_t>(AiRows{}.at(kAiPlanetSlots, 0))};
     // Sizes the tables for a game with these slot counts of stars, planets and empires (cleared when they change).
     void size_for(int stars, int planets, int empires);
     [[nodiscard]] const std::uint8_t* colony_rec(int c) const;
@@ -117,7 +118,7 @@ struct AiDesignEnv {
     const std::vector<std::string>* ship_names = nullptr;  // the ship name list the AI's designs are named from
     // The refit lists of the data pass (0xBBA bytes per empire: u16 count, 6-byte entries of ship and gain) the
     // late-game refit works on; null leaves the refit off.
-    std::vector<std::uint8_t>* refit_list = nullptr;
+    ByteTable* refit_list = nullptr;
     int tactical_off = 1;      // Tactical Combat off (1): the strategic equipment update applies
     int speed_flag = 0;        // the global that adds 5 to the combat speed with the speed special
     int no_design_global = 0;  // the global the design class routine compares with -1000
@@ -137,11 +138,11 @@ public:
     [[nodiscard]] const AiRules& rules() const { return r_; }
     [[nodiscard]] AiData& data() { return data_; }
     [[nodiscard]] AiNeeds& needs() { return needs_; }
-    [[nodiscard]] std::vector<std::uint16_t>& strengths() { return strengths_; }
+    [[nodiscard]] WordTable& strengths() { return strengths_; }
     // Filled by strength_pass next to the strength table (the same ships and foes): the strength in a nebula (0x5EF09,
     // u16 [ship][empire]) and the four bomb strengths against planetary shield levels 0..3 (0x5F379, u16 [ship][4]).
-    [[nodiscard]] const std::vector<std::uint16_t>& nebula_strengths() const { return nebula_; }
-    [[nodiscard]] const std::vector<std::uint16_t>& bomb_strengths() const { return bombs_; }
+    [[nodiscard]] const WordTable& nebula_strengths() const { return nebula_; }
+    [[nodiscard]] const WordTable& bomb_strengths() const { return bombs_; }
     void set_design_env(const AiDesignEnv* env) { env_ = env; }
     void set_num_planets(int n) { num_planets_ = n; }
     void set_num_stars(int n) { num_stars_ = n; }
@@ -211,9 +212,9 @@ public:
     void refresh_queued_designs(int p);
 
     // ---- empire needs (6b); `strengths` = u16 per ship and empire (AiRows::at, from the ship design routines)
-    [[nodiscard]] int mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship) const;
+    [[nodiscard]] int mean_ship_strength(const WordTable& strengths, int ship) const;
     void compute_needs(AiNeeds& nm, int p);
-    [[nodiscard]] AiNeeds compute_empire_needs(const std::vector<std::uint16_t>& strengths);
+    [[nodiscard]] AiNeeds compute_empire_needs(const WordTable& strengths);
     [[nodiscard]] int war_level(int p) const;
 
     // ---- colony building choice (6)
@@ -361,9 +362,9 @@ private:
     const AiRules& r_;
     AiData data_{};
     AiNeeds needs_{};
-    std::vector<std::uint16_t> strengths_{};
-    std::vector<std::uint16_t> nebula_{};
-    std::vector<std::uint16_t> bombs_{};
+    WordTable strengths_{};
+    WordTable nebula_{};
+    WordTable bombs_{};
     const AiDesignEnv* env_ = nullptr;
     int num_planets_ = 0;
     int num_stars_ = 0;

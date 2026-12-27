@@ -309,8 +309,8 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
     const std::vector<int> ships = defence_ships(index);
     drop_hopeless(recs, weak);
     const auto star_slots = static_cast<std::size_t>(fd_.stars);
-    std::vector<std::uint8_t> first_cover = defence_stale_;
-    std::vector<std::uint8_t> need(star_slots, 0);
+    ByteTable first_cover = defence_stale_;
+    ByteTable need(star_slots);
     std::vector<int> str_at(star_slots, 0);
     // Until the choice stays: each round may drop the last star.
     bool done = false;

@@ -94,6 +94,11 @@ nothing, and a wrong number for the player at the computer becomes the first hum
 **Measured** on 2026-12-24: none of 6,953 different recorded saves of the original has an impossible number, and none of 326 Remake saves of our tests (10 with more than 8 empires, 7 with more than 72 stars). The original itself checks only the format number when it loads (*static*); what it does
 with such a file was not tried.
 
+**What gets through does no harm (#1561):** the tables of the game (`sim::RecordTable`) and, since 2026-12-27, the working tables of the computer players
+(`sim::CheckedTable`) read 0 for a place outside and drop what is written there. `tests/save/damaged_turns_test.cpp` changes the bytes of the header, of a star,
+planet, colony, ship, leader and empire in use and of what follows the tables, one, two or three at a time, loads the game as the program does and plays on:
+31,000 to 125,000 changes in each of seven games (three made-up ones, one of them with 13 empires, and four saves of the original) ended the program in no case.
+
 ### Games that a fault of ours has damaged (#1183, #1184)
 
 Three of the impossible numbers above could come from play until 2026-12-25, and every save of such a game was refused from then on. They are put right as the

@@ -505,7 +505,7 @@ int AiFleets::land_troops(int c, int ship) {  // 0xED6B7 with a list of one ship
 }
 
 // Where one transport goes: to the fleet that needs it, else back to the staging star or a safe colony.
-void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
+void AiFleets::transport_order(int ship, ByteTable& buf) {
     const int a6_row = fd_.stars;
     const int dst_row = 2 * fd_.stars;
     const int buf_size = 3 * fd_.stars;
@@ -641,7 +641,7 @@ void AiFleets::transports() {
     const int a6_row = fd_.stars;
     const int dst_row = 2 * fd_.stars;
     const int buf_size = 3 * fd_.stars;
-    std::vector<std::uint8_t> buf(static_cast<std::size_t>(buf_size), 0);
+    ByteTable buf(static_cast<std::size_t>(buf_size), 0);
     std::fill(buf.begin() + dst_row, buf.end(), std::uint8_t{0xFF});
     const auto at = [this, buf_size](int base, int star) {
         const int k = base + star;
@@ -749,7 +749,7 @@ void AiFleets::idle_fleets() {
     const auto ev = s.events.u8(kEventSlowFleets, 1);
     // The random event that slows fleets (state 2, 4, 6), unless the empire is immune (+0x8B9).
     const bool slowed = (ev == 2 || ev == 4 || ev == 6) && s.players.u8(p_, 0x8B9) == 0;
-    std::vector<std::uint8_t> index_of(static_cast<std::size_t>(fd_.stars), 0xFF);
+    ByteTable index_of(static_cast<std::size_t>(fd_.stars), 0xFF);
     struct Entry {
         int star = 0;
         std::uint32_t value = 0;
@@ -884,7 +884,7 @@ void AiFleets::gather_fleets() {
     auto& s = st();
     auto& sh = s.ships;
     const auto& d = ai_.data();
-    std::vector<std::uint8_t> occupied(static_cast<std::size_t>(fd_.stars), 0);
+    ByteTable occupied(static_cast<std::size_t>(fd_.stars), 0);
     const auto occ = [&occupied, this](int star) {
         if (star < 0 || star >= fd_.stars) {
             ++misc_faults_;
@@ -953,7 +953,7 @@ void AiFleets::gather_fleets() {
 // ---- 0xDB8D8 --------------------------------------------------------------------------------------------------------
 
 // Where a roaming monster goes next: a near colony star, drawn among the first 7 of the sorted list; -1 none.
-int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) {  // 0xDB6D2
+int AiFleets::monster_target(int ship, const ByteTable& marked) {  // 0xDB6D2
     auto& s = st();
     const auto& pl = s.players;
     const int loc = s.ships.i16(ship, kShLoc);
@@ -1156,8 +1156,8 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
 void AiFleets::monster_moves() {
     auto& s = st();
     auto& sh = s.ships;
-    std::vector<std::uint8_t> seen(static_cast<std::size_t>(fd_.stars), 0);
-    std::vector<std::uint8_t> marked(static_cast<std::size_t>(fd_.stars), 0);
+    ByteTable seen(static_cast<std::size_t>(fd_.stars), 0);
+    ByteTable marked(static_cast<std::size_t>(fd_.stars), 0);
     const auto idx = [this](int v) {
         if (v < 0 || v >= fd_.stars) {
             ++misc_faults_;

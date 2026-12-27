@@ -185,24 +185,31 @@ void AiFleets::governor_left(int leader, int star) {
 }
 
 // Little endian access to the byte tables of AiFleetData; fleet() and ship_at() read them.
-std::uint32_t AiFleets::rd32(const std::vector<std::uint8_t>& t, std::size_t off) {
-    return static_cast<std::uint32_t>(t[off]) | static_cast<std::uint32_t>(t[off + 1]) << 8 |
-           static_cast<std::uint32_t>(t[off + 2]) << 16 | static_cast<std::uint32_t>(t[off + 3]) << 24;
+std::uint32_t AiFleets::rd32(const ByteTable& t, std::size_t off) {
+    const std::uint8_t* b = t.run(off, 4);
+    return b == nullptr ? 0U
+                        : static_cast<std::uint32_t>(b[0]) | static_cast<std::uint32_t>(b[1]) << 8 |
+                              static_cast<std::uint32_t>(b[2]) << 16 | static_cast<std::uint32_t>(b[3]) << 24;
 }
 
-void AiFleets::wr32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_t v) {
-    for (std::size_t k = 0; k < 4; ++k) {
-        t[off + k] = static_cast<std::uint8_t>(v >> (8 * k));
+void AiFleets::wr32(ByteTable& t, std::size_t off, std::uint32_t v) {
+    if (std::uint8_t* b = t.run(off, 4); b != nullptr) {
+        for (std::size_t k = 0; k < 4; ++k) {
+            b[k] = static_cast<std::uint8_t>(v >> (8 * k));
+        }
     }
 }
 
-int AiFleets::rd16(const std::vector<std::uint8_t>& t, std::size_t off) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(t[off] | t[off + 1] << 8));
+int AiFleets::rd16(const ByteTable& t, std::size_t off) {
+    const std::uint8_t* b = t.run(off, 2);
+    return b == nullptr ? 0 : static_cast<std::int16_t>(static_cast<std::uint16_t>(b[0] | b[1] << 8));
 }
 
-void AiFleets::wr16(std::vector<std::uint8_t>& t, std::size_t off, int v) {
-    t[off] = static_cast<std::uint8_t>(v);
-    t[off + 1] = static_cast<std::uint8_t>(v >> 8);
+void AiFleets::wr16(ByteTable& t, std::size_t off, int v) {
+    if (std::uint8_t* b = t.run(off, 2); b != nullptr) {
+        b[0] = static_cast<std::uint8_t>(v);
+        b[1] = static_cast<std::uint8_t>(v >> 8);
+    }
 }
 
 int AiFleets::fleet(int p, int star) const {
