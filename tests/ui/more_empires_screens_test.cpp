@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -691,4 +692,19 @@ TEST_CASE("lost press: windows of several people at one computer (#1507)", "[ui]
             });
         },
         more);
+}
+
+TEST_CASE("race report: Up and Down move the allies and enemies in the Remake only (#1560)", "[ui][classic]") {
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::ReportArt>();
+        art->relations.assign(15, "a name");
+        auto made = std::make_unique<ui::ReportScreen>(sim::ReportView{}, art);
+        const auto& state = made->state();
+        test::KeyWalk walk(std::move(made), classic);
+        walk.press({ui::Key::down});
+        CHECK(state.relation == (classic ? 0 : 1));
+        walk.press({ui::Key::escape});
+        CHECK(walk.stack.finished());
+    }
 }

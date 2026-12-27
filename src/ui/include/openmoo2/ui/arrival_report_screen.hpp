@@ -55,6 +55,8 @@ public:
             first_->press_lost();
         }
     }
+    // No letter does anything (docs/re/input-fields.md "Boxes").
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, ""); }
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;

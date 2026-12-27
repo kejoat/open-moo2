@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "key_walk.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 using namespace openmoo2;
@@ -76,4 +77,14 @@ TEST_CASE("titled box: what follows it may be another box or a new start", "[ui]
     CHECK(first->handle(enter()).kind == ui::Transition::Kind::restart);
     first->set_follow_up([] { return ui::Transition::stay(); });
     CHECK(first->handle(enter()).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("titled box: in Classic no letter closes it (#1560)", "[ui][box][classic]") {
+    for (const bool classic : {true, false}) {
+        test::KeyWalk walk(std::make_unique<ui::TitledBoxScreen>(nullptr, nullptr, "T", "X"), classic);
+        walk.letter('x');
+        CHECK(walk.stack.finished() == !classic);
+        walk.press({ui::Key::escape});
+        CHECK(walk.stack.finished());
+    }
 }

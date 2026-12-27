@@ -60,9 +60,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kTurnSummary); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
-    }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, ""); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // The lines of the page, the arrows that have a page, CLOSE.
     [[nodiscard]] MarkFields mark_fields() const override;

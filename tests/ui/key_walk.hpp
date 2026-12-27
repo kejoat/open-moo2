@@ -58,6 +58,13 @@ struct KeyWalk {
         e.character = c;
         stack.handle(e);
     }
+    // The pointer of somebody with a mouse.
+    void point(render::Point at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = at;
+        stack.handle(e);
+    }
     void wait(int ticks) {
         for (int n = 0; n < ticks; ++n) {
             stack.tick();
