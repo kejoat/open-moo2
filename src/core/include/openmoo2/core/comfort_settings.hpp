@@ -110,9 +110,10 @@ struct ComfortSettings {
     bool language_chosen = false;
     // The language of the original's texts, where the game data have several (#1565); also in Classic.
     DataLanguage data_language = DataLanguage::automatic;
-    // Volumes in percent, 0 (silent) .. 100 (as recorded).
-    int music_volume = 100;
-    int effects_volume = 100;
+    // Volumes in percent, 0 (silent) .. 100 (as recorded). kVolumeAuto = nobody has set one: volume_in_use() says what
+    // counts then (#1677). The settings in use (effective_comfort_settings) always hold a number of percent.
+    int music_volume = -1;
+    int effects_volume = -1;
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
     int fade_speed = 100;
@@ -158,6 +159,12 @@ struct ComfortSettings {
 
 inline constexpr int kVolumeMin = 0;
 inline constexpr int kVolumeMax = 100;
+inline constexpr int kVolumeAuto = -1;
+// The volume that counts for a stored one: as long as the player has set none, the original begins at half
+// (docs/re/game-audio.md) and so does Classic; the Remake plays as recorded.
+[[nodiscard]] constexpr int volume_in_use(int stored, bool classic) noexcept {
+    return stored != kVolumeAuto ? stored : classic ? 50 : kVolumeMax;
+}
 inline constexpr int kFadeSpeedMax = 400;
 inline constexpr int kAnimationSpeedMin = 25;
 inline constexpr int kAnimationSpeedMax = 400;

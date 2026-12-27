@@ -13,6 +13,9 @@ namespace openmoo2::config_detail {
 namespace {
 
 constexpr auto kOldComments = std::to_array<std::string_view>({
+    "# Volumes in percent, 0 = silent.",
+    "# Values: a whole number 0 to 100. Default: 100. Example: music_volume = 40",
+    "# Values: a whole number 0 to 100. Default: 100. Example: effects_volume = 80",
     "# The window and the picture.",
     "# Size of the window in pixels; auto = as large as the screen allows. --window wins.",
     "# Start in full screen (F11 switches in the game). --fullscreen and --windowed win.",
