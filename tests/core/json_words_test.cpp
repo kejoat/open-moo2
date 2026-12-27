@@ -25,7 +25,17 @@ TEST_CASE("json words: every slip says what to do and where", "[core][json]") {
         // The comma belongs to the line before the one at which a reader stops.
         {"{\n\"a\": 1\n\n\"b\": 2 }", JsonFault::comma_missing, 2, "comma is missing", "fehlt ein Komma"},
         {"[\n[1]\n[2] ]", JsonFault::comma_missing, 2, "comma is missing", "fehlt ein Komma"},
-        {"{ \"a\": 1 \"b\": 2 }", JsonFault::comma_missing, 1, "comma is missing", "fehlt ein Komma"},
+        // In the middle of a line the end of the line is the wrong place.
+        {"{ \"a\": 1 \"b\": 2 }", JsonFault::text_after_value, 1, "from sign 10 on", "ab Zeichen 10"},
+        {"[{ \"on\": \"won\" \"to\": \"x\" }]", JsonFault::text_after_value, 1, "from sign 16 on", "ab Zeichen 16"},
+        {"[[1] [2]]", JsonFault::text_after_value, 1, "from sign 6 on", "ab Zeichen 6"},
+        // A bracket was forgotten, the comma behind it was not.
+        {"[\n{ \"a\": 1,\n{ \"a\": 2 }\n]", JsonFault::bracket_open, 3,
+         "the { of line 2 is still open: a } is missing before",
+         "die Klammer { aus Zeile 2 ist noch offen: Davor fehlt }"},
+        {"{\n\"a\": [\n1,\n\"b\": [] }", JsonFault::bracket_open, 4,
+         "the [ of line 2 is still open: a ] is missing before",
+         "die Klammer [ aus Zeile 2 ist noch offen: Davor fehlt ]"},
         {"{\n\"a\": 1,\n}", JsonFault::comma_too_many, 2, "before } is one too many", "vor } ist zu viel"},
         {"[\n1,\n2,\n\n]", JsonFault::comma_too_many, 3, "before ] is one too many", "vor ] ist zu viel"},
         {"{\n\"a\": }", JsonFault::value_missing, 2, "before the } something is missing", "vor dem } fehlt etwas"},
@@ -52,7 +62,7 @@ TEST_CASE("json words: every slip says what to do and where", "[core][json]") {
         {"\"a\tb\"", JsonFault::tab_in_text, 1, "tab", "Tabulator"},
         {"\"C:\\games\"", JsonFault::backslash, 1, "written twice", "doppelt geschrieben"},
         {"{\n\"a\": 1,\n\"a\": 2 }", JsonFault::name_twice, 3, "\"a\" stands here for the second", "zum zweiten Mal"},
-        {"{\n\"a\": 1.e5 }", JsonFault::none, 2, "no valid JSON (column", "kein g\xC3\xBCltiges JSON"},
+        {"{\n\"a\": 1.e5 }", JsonFault::none, 2, "no valid JSON (column", "kein g\xC3\xBCltiges JSON (Zeichen 8)"},
     };
     std::set<JsonFault> seen;
     for (const Slip& s : slips) {

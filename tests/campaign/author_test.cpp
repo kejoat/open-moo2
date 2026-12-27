@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/campaign/src/checks.hpp"
 #include "../test_tmp.hpp"
 #include "campaign_support.hpp"
 #include "openmoo2/campaign/fault_words.hpp"
@@ -79,7 +80,9 @@ TEST_CASE("campaign authors: every mistake has its sentence in English and in Ge
          "exclude each other", "passen nicht zusammen"},
         {"\"format_version\": \"1.0\"", "\"format_version\": 1.0", "with quotation marks",
          "mit Anf\u00FChrungszeichen"},
-        {"\"format_version\": \"1.0\"", "\"format_version\": \"2.0\"", "another version", "andere Version"},
+        {"\"format_version\": \"1.0\"", "\"format_version\": \"2.0\"", "A newer OpenMOO2 may",
+         "Ein neueres OpenMOO2 kann"},
+        {"\"format_version\": \"1.0\"", "\"format_version\": \"1.7\"", "(format 1.7)", "(Format 1.7)"},
         {"\"format\": \"openmoo2-campaign\"", "\"format\": \"mine\"", "must be \"openmoo2", "muss \"openmoo2"},
         {"\"id\": \"test.small\"", "\"id\": \"My Campaign\"", "at least one dot", "mindestens ein Punkt"},
         {"\"version\": \"1.0.0\"", "\"version\": \"1\"", "must be like \"1.0.0\"", "muss wie \"1.0.0\""},
@@ -192,6 +195,36 @@ TEST_CASE("campaign authors: a misspelt name is one mistake, and a text with nea
     CHECK_FALSE(has(sentences_of(told(other)), "\"long\""));
     files.files[1].second = with(files.files[1].second, "\"first.titel\"", "\"first\"");
     CHECK(has(sentences_of(told(files)), "A text is missing: \"first.title\" (en)."));
+}
+
+TEST_CASE("campaign authors: a file with thousands of unknown names is no long work", "[campaign][authors]") {
+    // As many as a file may hold. Counted are the names compared letter by letter, not the time.
+    std::string names, conditions, effects;
+    for (int i = 0; i < 20'000; ++i) {
+        names += std::format("\"word{:05}\": 1, ", i);  // as long as many a real one
+    }
+    for (int i = 0; i < 60; ++i) {
+        effects += std::format("{}{{ \"do\": \"mesage\" }}", i > 0 ? ", " : "");
+    }
+    for (int i = 0; i < 199; ++i) {
+        conditions +=
+            std::format("{{ \"id\": \"c{}\", \"when\": {{ \"is\": \"group_alove\" }}, \"then\": [{}] }}, ", i, effects);
+    }
+    constexpr std::size_t kMost =
+        50 * 2 * 40;  // the mistakes that are told, looked for twice, among all names there are
+    for (const std::string& json : {with(small_campaign(), "\"goals\": [", names + "\"goals\": ["),
+                                    with(small_campaign(), "\"triggers\": [", "\"triggers\": [" + conditions)}) {
+        REQUIRE(json.size() < kMaxTextFile);
+        const std::size_t before = names_compared();
+        const ReadResult read = read_campaign(json);
+        CHECK_FALSE(read.campaign);
+        CHECK(names_compared() - before <= kMost);
+    }
+    // A name that is much longer or shorter is not looked at.
+    const std::size_t before = names_compared();
+    CHECK(nearest("unknown_name_that_is_long", std::vector<std::string_view>{"goals", "links"}).empty());
+    CHECK(names_compared() == before);
+    CHECK(nearest("gaols", std::vector<std::string_view>{"links", "goals"}) == "goals");
 }
 
 TEST_CASE("campaign authors: a line is named once", "[campaign][authors]") {

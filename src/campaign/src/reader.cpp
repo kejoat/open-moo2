@@ -244,6 +244,9 @@ private:
         }
     }
     void unknown(const JsonValue& v, const JsonMember& m, What what, std::span<const std::string_view> known) {
+        if (!room_for(problems_, newer_)) {
+            return;  // it is not told any more, and the search for what was meant takes a while
+        }
         const Said help = instead_of(m.key, known);
         if (const std::string_view near = nearest(m.key, known); !near.empty() && !newer_) {
             meant_.emplace(&v, near);
@@ -475,6 +478,9 @@ private:
                 later(is->line, Said{std::format("the condition \"{}\"", is->string),
                                      std::format("die Bedingung \"{}\"", is->string)});
             } else {
+                if (!room_for(problems_, false)) {
+                    return;
+                }
                 std::vector<std::string_view> names{"chosen", "race_pick"};
                 std::ranges::transform(kConditions, std::back_inserter(names), &ConditionForm::name);
                 const Said help = instead_of(is->string, names, false);
@@ -676,6 +682,9 @@ private:
             later(does->line, what);
             return;
         } else {
+            if (!room_for(problems_, false)) {
+                return;
+            }
             const Said help = instead_of(name, kEffects, false);
             both(does->line, std::format("there is no effect \"{}\"{}", shown(name), help.en),
                  std::format("es gibt keine Wirkung \"{}\"{}", shown(name), help.de));

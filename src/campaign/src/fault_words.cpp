@@ -133,14 +133,19 @@ constexpr std::array kWords{
           "eine Liste [ ], mit Kommas zwischen den Einträgen"},
     Words{Fault::file_too_large, "The campaign has become too large: %1 bytes in one file, at most %2 are possible.",
           "Die Kampagne ist zu groß geworden: %1 Bytes in einer Datei, höchstens %2 sind möglich."},
+    Words{Fault::newer_format,
+          "A newer version of the program made this campaign (format %1). What this one does not know is kept in the "
+          "file and "
+          "does nothing in the game.",
+          "Eine neuere Version des Programms hat diese Kampagne gemacht (Format %1). Was diese nicht kennt, bleibt in "
+          "der Datei "
+          "und tut im Spiel nichts."},
     Words{
-        Fault::newer_format,
-        "A newer version of the program made this campaign (%1). What this one does not know is kept in the file and "
-        "does nothing in the game.",
-        "Eine neuere Version des Programms hat diese Kampagne gemacht (%1). Was diese nicht kennt, bleibt in der Datei "
-        "und tut im Spiel nichts."},
-    Words{Fault::other_format, "This campaign needs another version of the program (%1). It was not touched.",
-          "Diese Kampagne braucht eine andere Version des Programms (%1). Sie wurde nicht angerührt."},
+        Fault::other_format,
+        "This campaign has the format %1, which this version of the program cannot read. A newer OpenMOO2 may be able "
+        "to. It was not touched.",
+        "Diese Kampagne hat das Format %1, das diese Version des Programms nicht lesen kann. Ein neueres OpenMOO2 kann "
+        "es vielleicht. Sie wurde nicht angerührt."},
 };
 
 // A value for a line of the screen; a text comes from a stranger's file.
