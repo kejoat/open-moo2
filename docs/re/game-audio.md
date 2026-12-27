@@ -94,24 +94,27 @@ installs hold the same 68 entries.
 
 ### The fields of the main screens and their sounds
 
-*Verified* 2026-12-26 (one game in the running English 1.31): read from the table of the click fields ([`input-fields.md`](input-fields.md)), whose records hold the key at +0x34 and the sound at +0x35. Several clicks recorded the same day agree.
-"Ours" = what our program plays (`Screen::click_sound`), the same in both modes.
+*Verified* 2026-12-26 (English 1.31, five saves): read from the table of the click fields ([`input-fields.md`](input-fields.md)), whose records hold the key at +0x34 and the sound at +0x35. Many clicks recorded the same
+day agree. Our program plays the same (`Screen::click_sound`), in both modes; `tests/app/clicks_data_test.cpp` compares field by field (#1419, #1422). What only the Remake has sounds like its neighbours.
 
-| Screen | 40 (button) | 41 (field) | none | Ours |
-|---|---|---|---|---|
-| Galaxy map | TURN, both zoom buttons, the six buttons of the bottom bar | GAME, the five value boxes; stars and fleets | the rest of the map | equal, also beside an open star box or fleet panel (#1419) |
-| Colonies list | the scroll arrows, RETURN | the seven sort buttons | every cell of the rows, the scroll bar | 41 everywhere |
-| Planets list | the scroll arrows, RETURN | the three sort buttons, the five filters, the button for a colony ship, the rows, the stars of the small map | the scroll bar | 41 everywhere |
-| Fleets | the arrows of the map, ALL, LEADERS, RETURN | relocation, the filters, ships, stars (SCRAP was not lit) | the rest | has its own `click_sound`, not compared field by field |
-| Leaders | the arrows of the system, RETURN | POOL, DISMISS (HIRE was not lit), the two tabs, the leaders, planets and stars | the rest | 41 everywhere |
-| Races (no empire known yet) | RETURN | - | the rest | 41 everywhere |
-| Information (reference) | RETURN | the five choices at the left | the lines of the lists | 41 everywhere |
-| Colony | RETURN, LEADERS, CHANGE, BUY | the switch of the auto build | colonists, buildings, planets, the lists at the left, the rest | 41 everywhere |
-| Fleet panel | ALL, CLOSE and the button for settling | ships | the title, the rest of the panel | 41 everywhere |
-| Star box (an unexplored system) | CLOSE | one small field low in the box, not identified | the title, the rest of the box | 41 everywhere |
+| Screen | 40 (button) | 41 (field) | none |
+|---|---|---|---|
+| Galaxy map | TURN, both zoom buttons, the six buttons of the bottom bar | GAME, the five value boxes; stars and fleets | the rest of the map |
+| Colonies list | the scroll arrows, RETURN | the seven sort buttons | every cell of the rows (names, colonists, building, BUY), the scroll bar, the small map |
+| Planets list | the scroll arrows, RETURN | the three sort buttons, the five filters, the button for a colony ship, the rows, the stars of the small map | the scroll bar |
+| Fleets | the arrows of the map, ALL, SCRAP, LEADERS, RETURN | RELOCATE, the two filters, ships, stars, fleets | the rest |
+| Leaders | the arrows of the system and of the ships, RETURN | POOL, DISMISS (HIRE was not lit), the two tabs, the leaders, planets, ships and stars | the rest |
+| Races | RETURN, AUDIENCE, DECLARE WAR, REPORT, IGNORE | the three spy modes of each empire | panels, spies, moods; every panel while an empire is chosen |
+| Race report | RETURN, the four tabs, an arrow with another page | - | the lines of the list |
+| Information | RETURN, the four graphs of the history, the four tabs of the technologies, an arrow with another page | the five choices at the left | the lines of the lists |
+| Colony | RETURN, LEADERS, CHANGE, BUY | the switch of the auto build | colonists, buildings, planets, the lists at the left, the rest |
+| Build screen | CANCEL, OK, REFIT, DESIGN, REPEAT | the switch of the auto build, the seven rows of the queue, the lines of both lists | the rest |
+| Fleet panel | ALL, CLOSE and the button for settling | ships | the title, the rest of the panel |
+| Star box | CLOSE | planets and the fleet pictures; in an unexplored system one small field where a planet lies | belts, gates, the title, the rest of the box |
 
 With a star box or the fleet panel open the map keeps its own fields beside the box, with the same sounds: TURN, zoom and the bottom bar 40 (COLONIES also clicked, with both boxes), a star 41 and empty
 space silent (both clicked beside the star box; *verified* 2026-12-26). The sound of a star or a fleet comes from the map's own code (0x82D69, 0x82C9E), since the map is one field without a sound.
+Not read yet: a talk, the main menu, the screens of a new game.
 
 The sound comes when the button is let go (the field counts on release); ours comes when it goes down.
 
@@ -140,6 +143,6 @@ source exists.
   (`app::tick_screens`, `GameAudio::pass_screen`): the window that opens right after a battle, a landing, a talk or the invaders' room has the background music, as in the original. The diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
   field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields); ending a turn plays entry 51 in the Remake only.
-- Classic and Remake alike. Not done yet: the sounds of single fields on the screens without an own `click_sound` (always the default click, table above), the combat effects of
+- Classic and Remake alike. Not done yet: the sounds of single fields on the screens without an own `click_sound` (a talk, the main menu, a new game: always the default click), the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).

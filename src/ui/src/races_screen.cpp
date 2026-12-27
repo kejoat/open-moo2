@@ -794,6 +794,17 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RETURN and the four modes are buttons, the spy modes of the empires fields; panels, spies and moods are silent.
+ClickSound RacesScreen::click_sound(render::Point at) const {
+    for (const HeldButton& b : held_buttons()) {
+        if (b.field.contains(at)) {
+            return b.own ? ClickSound::field : ClickSound::button;
+        }
+    }
+    return ClickSound::none;
+}
+
 // The spy mode buttons of a listed empire's panel (the strip's pictures are the hot rectangles). Unlike every other
 // button they count while they are held: the original keeps the mode also when the button is let go beside them
 // (verified 2026-12-23, the mode is still set after the screen was left).

@@ -266,6 +266,17 @@
    }
   },
   {
+   "id": "clicks",
+   "why": "the sounds of the clicks on the screens of a game are those of the original's fields (#1422), and the panel of a split fleet comes back as there (#1250)",
+   "tests": [
+    "clicks: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "MOO2_SAVE_DIR": "refs:saves"
+   }
+  },
+  {
    "id": "attack-speech",
    "why": "the leader's scene before an attack planned in secret: played, saved, an older save, Classic, a missing file (#870)",
    "tests": [

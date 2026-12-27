@@ -153,6 +153,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return state_.carried.has_value(); }
     void draw(Surface& surface) override;
     void draw_over_held(Surface& surface) override;

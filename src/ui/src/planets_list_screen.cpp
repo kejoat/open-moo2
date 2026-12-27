@@ -1299,16 +1299,54 @@ void PlanetsListScreen::press_send(bool outpost) {
 
 void PlanetsListScreen::hover_at(render::Point at) {
     pointer_ = at;
-    state_.hover_row = -1;
+    state_.hover_row = row_at(at);
+}
+
+// The listed row at a place, -1 = none.
+std::int32_t PlanetsListScreen::row_at(render::Point at) const {
+    std::int32_t row = -1;
     if (at.x < kPlanetFieldLeft || at.x > kPlanetFieldRight + layout_.extra()) {
-        return;
+        return row;
     }
     for (std::size_t r = 0; r < layout_.rows() && state_.first + r < state_.list.order.size(); ++r) {
         const std::int32_t delta = layout_.row_delta(r);
         if (at.y >= kPlanetFieldTop + delta && at.y <= kPlanetFieldBottom + delta + layout_.row_growth(r)) {
-            state_.hover_row = static_cast<std::int32_t>(r);
+            row = static_cast<std::int32_t>(r);
         }
     }
+    return row;
+}
+
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RETURN and the arrows are buttons; the sort choices, the restrictions, SEND, the rows and the stars fields.
+ClickSound PlanetsListScreen::click_sound(render::Point at) const {
+    if (state_.warning_open) {
+        return ClickSound::field;  // any click closes the box
+    }
+    const std::int32_t dx = layout_.extra();
+    const std::int32_t down = layout_.down();
+    const auto on = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {
+        return held_button(s, corner).field.contains(at);
+    };
+    if (on(art_->return_button, placed(kPlanetReturnAt, layout_)) || on(art_->up, moved(kPlanetUpAt, dx)) ||
+        on(art_->down, placed(kPlanetDownAt, layout_))) {
+        return ClickSound::button;
+    }
+    bool field = row_at(at) >= 0 ||
+                 (state_.colony_field && state_.colony_button != 0 &&
+                  on(art_->colony_button[1], placed(kPlanetColonyButtonAt, layout_))) ||
+                 (state_.outpost_field && state_.outpost_button != 0 &&
+                  on(art_->outpost_button[1], placed(kPlanetOutpostButtonAt, layout_)));
+    for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
+        field = field || on(art_->sort_normal[i], {kPlanetSortX[i] + dx, kPlanetSortY + down});
+    }
+    for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
+        field = field || on(art_->filter_off[i], {kPlanetFilterX + dx, kPlanetFilterY[i] + down});
+    }
+    for (std::size_t i = 0; i < view_.stars.size(); ++i) {
+        field = field || map_star_field(view_, i, layout_.map_box()).contains(at);
+    }
+    return field ? ClickSound::field : ClickSound::none;
 }
 
 // One input event: warning box, wheel, keys, scroll bar, row hover, then clicks.

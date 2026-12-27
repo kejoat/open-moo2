@@ -213,6 +213,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     [[nodiscard]] const BuildLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

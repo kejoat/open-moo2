@@ -242,6 +242,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
@@ -305,6 +306,7 @@ private:
     void press_send(bool outpost);  // SEND COLONY SHIP or SEND OUTPOST SHIP
     // The row at a place of the pointer.
     void hover_at(render::Point at);
+    [[nodiscard]] std::int32_t row_at(render::Point at) const;
     // Scans the planet of the row under the pointer, once per row.
     void scan_hovered_row();
     [[nodiscard]] std::optional<Transition> icon_clicked(render::Point at);
