@@ -144,9 +144,11 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
     if (!any) {
         return none("no field is left");
     }
-    auto art = ui::load_research_advisor_art(*session.assets, *view, player_byte(session, session.viewer, kRaceByte));
+    // Remake: without the scientist's picture the choice opens all the same, so that the turns can go on (#1803).
+    auto art = ui::load_research_advisor_art(*session.assets, *view, player_byte(session, session.viewer, kRaceByte),
+                                             session.program_is_remake());
     if (!art) {
-        (void)hold_question(session, art.error());
+        (void)hold_question(session, art.error(), true);
         return none(art.error());
     }
     const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view, rules->research.fix_turns_shown);
@@ -628,11 +630,17 @@ Window idle_colony_window(Session& session) {
         return skip("colony without a project", std::format("the queue of colony {} stays empty", *colony));
     }
     auto screen = open_colony_screen(session, *colony);
-    if (!screen && hold_question(session, screen.error())) {
-        return std::nullopt;  // the player has not seen it: it comes when the file is there again
+    // Classic: the player has not seen it: it comes when the file is there again. In the Remake a colony that builds
+    // nothing does not hold the turn: the box names the file and the game goes on (#1803).
+    if (!screen && !session.program_is_remake() && hold_question(session, screen.error())) {
+        return std::nullopt;
     }
     session.idle_colony_shown = *colony;
     if (!screen) {
+        if (session.program_is_remake()) {
+            tell_lost_window(session, "colony without a project", screen.error());
+            return std::nullopt;
+        }
         return skip("colony without a project", screen.error());
     }
     return ui::Transition::push(std::move(*screen));

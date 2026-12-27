@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 
@@ -53,8 +54,13 @@ void draw_research_scientist(Surface& surface, const ResearchAdvisorArt& art) {
 // The advisor's art plus the research box's.
 Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_advisor_art(Assets& assets,
                                                                                        const sim::ResearchBoxView& view,
-                                                                                       int race) {
+                                                                                       int race,
+                                                                                       bool without_scientist) {
     auto scientist = load_research_scientist(assets, race);
+    if (!scientist && without_scientist) {
+        OPENMOO2_LOG_WARN("ui", "research advisor without the scientist: {}", scientist.error());
+        scientist = std::shared_ptr<const ResearchAdvisorArt>{std::make_shared<ResearchAdvisorArt>()};
+    }
     if (!scientist) {
         return Unexpected<std::string>{scientist.error()};
     }
