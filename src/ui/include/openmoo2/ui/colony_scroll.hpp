@@ -14,14 +14,17 @@ namespace openmoo2::ui {
 struct ColonyScroll {
     std::size_t below = 0;
     std::uint8_t list_sort = 0;  // the order chosen last in the colonies list (ColoniesSort), kept the same way
+    std::size_t top = 0;         // the first row of the window drawn last, of either list
 
     // The first row in a window of `rows` rows; a list that does not fill the window goes back to the end.
     std::size_t first(std::size_t count, std::size_t rows) noexcept {
         below = count < rows ? 0 : std::min(below, count - rows);
-        return count < rows ? 0 : count - rows - below;
+        top = count < rows ? 0 : count - rows - below;
+        return top;
     }
     void keep(std::size_t count, std::size_t rows, std::size_t first) noexcept {
         below = count < rows + first ? 0 : count - rows - first;
+        top = first;
     }
 };
 
