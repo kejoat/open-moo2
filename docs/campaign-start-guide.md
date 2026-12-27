@@ -41,7 +41,7 @@ other choices" instead of "Set by the campaign".
 | `player.banner` | 0 to 7 |
 | `difficulty.levels` | which of `easy`, `normal`, `hard` the list offers |
 | `difficulty.game_levels` | which of the game's five levels each of them is, or `"ask"`: the player takes one of the five himself |
-| `rules.open` | the ids of the rules the player may switch ([`design/rule-options.md`](design/rule-options.md)), or `"ask"` for all. One step of a setting of the galaxy opens its other steps, too |
+| `rules.open` | the ids of the rules the player may switch ([`design/rule-options.md`](design/rule-options.md)), or `"ask"` for all. One step of a setting of the galaxy opens its other steps, too. Half and three quarters of the stars have to be named (`opt.galaxy.half_stars` or `opt.galaxy.three_quarter_stars`), because fewer empires have room then |
 | `choices.size` | 0 small to 3 huge |
 | `choices.age` | 0 rich in minerals, 1 average, 2 rich in life |
 | `choices.players` | 2 to 13, the player included |

@@ -65,7 +65,7 @@ TEST_CASE("galaxy settings: counts over 200 galaxies per step", "[.galaxy-counts
             }
         }
         sim::set_galaxy_setting(least, s, 0);
-        sim::set_galaxy_setting(most, s, 2);
+        sim::set_galaxy_setting(most, s, s.is_switch() ? s.original() : s.count - 1);  // monsters, not none
     }
     runs.push_back({"all first steps", least});
     runs.push_back({"all last steps", most});
