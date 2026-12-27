@@ -226,6 +226,17 @@ std::vector<std::string> needed_files_gone(const Session& session, bool with_gam
     return content::needed_files_missing(*session.files);
 }
 
+// Whether the data folder holds a whole game of version 1.1 or 1.2 without the official patch: nothing can be started
+// or loaded from it (#1799).
+bool outdated_data(const Options& options) {
+    try {
+        return content::older_than_playable(content::DataFiles(data_folder(options)));
+    } catch (const content::ImportError& e) {
+        OPENMOO2_LOG_DEBUG("app", "no data folder to look at: {}", e.what());
+        return false;
+    }
+}
+
 // Instead of the main menu when the data cannot give one, or no game behind it (#1442, #1685): why, in the program's
 // own letters, because the letters of the game may be what is missing. Any click, Enter and Escape end the program.
 class NoMenuScreen final : public ui::Screen {
@@ -5281,6 +5292,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return 1;
         }
         base = std::move(*tactical);
+    } else if (outdated_data(options)) {
+        // Version 1.1 or 1.2: said at once, whatever the start asked for; a run that was to play ends with the error.
+        const std::string text = outdated_data_text(session.language, false);
+        if (options.turns > 0 || !options.orders.empty()) {
+            report_option_error(text);
+            return 1;
+        }
+        OPENMOO2_LOG_WARN("app", "the data are older than version 1.3: no game can be played from them");
+        base = std::make_unique<NoMenuScreen>(text, session.language);
     } else if (!options.campaign.empty()) {
         // --campaign PATH: its first station
         session.save_to = content::from_utf8(options.save_to);
@@ -5312,8 +5332,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (session.files) {  // there are game data, but they have no menu
                 const std::vector<std::string> missing = content::needed_files_missing(*session.files);
                 const bool german = session.language == Language::german;
-                std::string text = german ? std::format("Das Hauptmenü lässt sich nicht zeigen.\n\n{}", menu.error())
-                                          : std::format("The main menu cannot be shown.\n\n{}", menu.error());
+                std::string text =
+                    german ? std::format(
+                                 "Das Hauptmenü lässt sich nicht zeigen.\n\n{}\n\nImportiere dein Spiel noch einmal "
+                                 "aus einer vollständigen Kopie: Starte das Programm mit --import-screen.",
+                                 menu.error())
+                           : std::format(
+                                 "The main menu cannot be shown.\n\n{}\n\nImport your game once more from a "
+                                 "complete copy: start the program with --import-screen.",
+                                 menu.error());
                 if (!missing.empty()) {
                     text = needed_files_text(missing, session.language, false);
                 }

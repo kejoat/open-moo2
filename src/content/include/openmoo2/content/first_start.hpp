@@ -35,7 +35,8 @@ enum class DataState : std::uint8_t {
     usable,      // an import manifest and game archives are there
     no_data,     // the folder does not exist or holds no archives
     unfinished,  // archives but no manifest: an interrupted import
-    incomplete   // imported, but files are not there that nobody can play without (#1442)
+    incomplete,  // imported, but files are not there that nobody can play without (#1442)
+    outdated     // data of version 1.1 or 1.2 without the official patch: no game can be played (#1799)
 };
 // Whether `dir` holds an imported game. A folder without manifest but with the archives of a finished game (the
 // player named an installed game folder) is `usable` only when `require_manifest` is false.
@@ -45,6 +46,8 @@ enum class DataState : std::uint8_t {
 
 // The same for a data folder; empty for one without archives.
 [[nodiscard]] std::vector<std::string> needed_files_missing(const DataFiles& files);
+// The same for a data folder: a whole game of version 1.1 or 1.2 without the patch (older_than_playable).
+[[nodiscard]] bool older_than_playable(const DataFiles& files);
 
 // Discs: the roots of CD and DVD drives with a disc (Windows) or of mounted media (Linux: below /media and
 // /run/media, macOS: /Volumes) that hold game files. Only drives that look like a game are returned.
