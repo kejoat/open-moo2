@@ -5825,7 +5825,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // A test run without a folder of its own saves nothing (#556).
     const bool saves_on_close =
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
-    bool close_asked = false;  // the X was clicked; waits for the end of a fade
+    std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
+    bool close_asked = false;                  // the X was clicked; waits for the end of a fade
     // A folder of the saves that the player has named and that is not there: the Remake says so once at its start.
     std::string lost_folder =
         classic_mode || run_by_machine(options) || (options.save_dir.empty() && comfort.save_dir.empty())
@@ -5873,7 +5874,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
         stack.set_system_pointer(!own_pointer());
         window.take_text(!stack.empty() && stack.top()->takes_text());
-        const std::vector<platform::Event> events = window.poll_events();
+        std::vector<platform::Event> events = std::exchange(kept_events, {});
+        std::ranges::move(window.poll_events(), std::back_inserter(events));
         const auto look = [&] { comforts.look(script_shift || window.shift_held(), guide.locks()); };
         look();
         // What was pressed while a turn was worked out or a game was loaded was meant for the picture before (Remake,
@@ -5885,7 +5887,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return press && (stood_still || session.stood_still) && !stack.original() && !session.run.active &&
                    !stack.empty() && !stack.top()->stops_at_any_press();
         };
-        for (const platform::Event& e : events) {
+        for (std::size_t at = 0; at < events.size(); ++at) {
+            const platform::Event& e = events[at];
+            // The original keeps such presses, and each does what it does in the picture that is there then: Classic
+            // goes on with them after the first tick of the new map, which opens the window of the turn.
+            if (session.stood_still && stack.original()) {
+                kept_events.assign(events.begin() + static_cast<std::ptrdiff_t>(at), events.end());
+                break;
+            }
             if (too_early(e)) {
                 OPENMOO2_LOG_DEBUG("app", "pressed while the program stood still: dropped");
                 if (e.type == platform::EventType::mouse_down) {

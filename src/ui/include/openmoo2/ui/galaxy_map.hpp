@@ -404,6 +404,7 @@ public:
     // and whoever goes on pressing gets a turn per rest. A window of the turn ends the rest.
     void rest_turn() noexcept { turn_rests_ = kTurnRestTicks; }
     static constexpr std::int32_t kTurnRestTicks = 20;
+    [[nodiscard]] bool turn_too_soon() const;  // asked where the player presses TURN, by click or key
     [[nodiscard]] bool known_before() const override { return true; }
     // While `run` is set the button shows RUN, and a click runs turns instead of ending one (#1053, Remake).
     void set_run(TurnHandler run) { run_handler_ = art_ && art_->run_button ? std::move(run) : TurnHandler{}; }
@@ -592,7 +593,6 @@ private:
     TurnHandler turn_handler_{};
     TurnHandler run_handler_{};
     std::int32_t turn_rests_ = 0;  // rest_turn(), in ticks
-    [[nodiscard]] bool turn_too_soon() const;
     DoneBanners done_banners_{};
     TurnDemand turn_demand_{};
     sim::GalaxyView view_;

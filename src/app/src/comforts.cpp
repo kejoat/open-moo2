@@ -392,7 +392,9 @@ void Comforts::run(ui::ComfortAction action) {
             return;
         case ui::ComfortAction::end_turn:
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
-                stack_.request(map->press_turn());
+                if (!map->turn_too_soon()) {
+                    stack_.request(map->press_turn());
+                }
             }
             return;
         case ui::ComfortAction::quick_save:
