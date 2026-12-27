@@ -1281,7 +1281,10 @@ int TacticalBattle::move_ship(int i, int x, int y) {
             }
             for (const int k : arrived) {
                 if (S.u8(i, sf::removed) == 0 && stacks().i16(k, mf::target) == i) {
-                    resolve_stack(k, s16(cx + ox), s16(cy + oy));
+                    // fix.combat.defence_range_at_moment: point defence and the shield side go by where it is now.
+                    in_flight_ = r_.fixes.defence_range_at_moment;
+                    while_at(i, cx, cy, [&] { resolve_stack(k, s16(cx + ox), s16(cy + oy)); });
+                    in_flight_ = false;
                 }
             }
             if (c_.is_dead(i) == 0 && S.u8(i, sf::cloak_state) != 4 && n % 3 == 0) {
@@ -2586,7 +2589,7 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
             const int px = s16(x - ox);
             const int py = s16(y - oy);
             // the sphere weapon only where the ship stands, not at a point of its way
-            if (w != 0xD || (px == S.u8(i, sf::grid_x) * 20 && py == S.u8(i, sf::grid_y) * 20)) {
+            if (w != 0xD || (!in_flight_ && px == S.u8(i, sf::grid_x) * 20 && py == S.u8(i, sf::grid_y) * 20)) {
                 defending_ = true;
                 (void)fire_ship(i, px, py, m, K.i16(m, mf::x), K.i16(m, mf::y), 1);
                 defending_ = false;

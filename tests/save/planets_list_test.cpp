@@ -430,3 +430,25 @@ TEST_CASE("fleet panel: the icon's number is the map's, also when the game hides
         CHECK((*own)->owner == 0);
     }
 }
+
+TEST_CASE("the box of a star shows the guard the planets list names, only with the repair (#1834)", "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[player_at(0) + 0xE75] = 1;  // an officer who knows the galaxy
+    const std::size_t ship = save::kShipOffset;
+    std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(ship), save::kShipSize, std::uint8_t{0});
+    bytes[ship] = 'M';
+    bytes[ship + 0x63] = 14;  // a monster in orbit at star 2, which nobody has visited
+    put16(bytes, ship + 0x65, 2);
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto guards = [&](std::vector<std::string> switches) {
+        sim::StarSystemView box;
+        box.star = 2;
+        box.viewer = 0;
+        save::add_known_guard(box, *file, 0, "crafted", sim::view_options_from(switches));
+        save::add_known_guard(box, *file, 0, "crafted", sim::view_options_from(switches));  // never twice
+        return std::ranges::count_if(box.fleets, [](const sim::SystemFleet& f) { return f.owner == 14; });
+    };
+    CHECK(guards({}) == 0);
+    CHECK(guards({"fix.ui.unseen_guard"}) == 1);
+}

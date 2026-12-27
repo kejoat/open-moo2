@@ -594,6 +594,7 @@ TEST_CASE("battle repairs: the missile warning stops a turn on the spot (#734)",
                 const int paid = 12 - S.i16(cur, sf::moves_left);
                 CHECK(paid == 2 * ((16 - S.u8(cur, 0x23)) % 16));
                 REQUIRE(t.b->order({Kind::ignore_impact, 0, 0}) == TacticalRefusal::none);
+                CHECK(S.u8(cur, 0x23) != 12);  // the click alone turns nothing (#1835)
                 REQUIRE(t.b->order({Kind::turn, x, y + 15}) == TacticalRefusal::none);
                 CHECK(S.u8(cur, 0x23) == 12);
                 CHECK(S.i16(cur, sf::armour) < 5000);

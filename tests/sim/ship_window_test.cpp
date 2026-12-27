@@ -229,3 +229,21 @@ TEST_CASE("ship window: the owner's ship shield protects a planet's defences onl
     rules.combat.fix_ship_numbers = false;
     CHECK(best() == shield);
 }
+
+TEST_CASE("ship window: the scan of a battle names the parsecs of a race with fast ships too (#1833)",
+          "[sim][ship-window]") {
+    TurnRules rules = classic_rules();
+    TacticalState battle;
+    battle.combat = CombatState(2, 1, 8, 1);
+    battle.combat.ships.w8(1, sf::owner, 0);
+    battle.combat.ships.w8(1, sf::drive, 1);
+    battle.combat.players.w8(0, 0x8BC, 1);
+    const int bonus = rules.movement.fast_ships_bonus;
+    const auto parsecs = [&] { return combat_ship_window(battle, rules.combat, rules.design, 1, bonus).drive_parsecs; };
+    const int plain = parsecs();
+    REQUIRE(plain > 0);
+    rules.combat.fix_ship_numbers = true;
+    CHECK(parsecs() == plain + bonus);
+    battle.combat.players.w8(0, 0x8BC, 0);
+    CHECK(parsecs() == plain);
+}
