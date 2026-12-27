@@ -123,7 +123,7 @@ in the viewer's ignore mask (+0xE60); an eliminated empire never shows it.
 and for a listed empire that is not met when the viewer sees everything (then the leader name is printed under the portrait too).
 An eliminated empire that is not met is listed for everybody but shows the text only when the viewer sees everything.
 "Sees everything" is in all of these the lore skill flag +0xE75 **or** the race pick byte +0x8BA: the drawing asks
-`empire_sees_all` (*verified* 2026-12-27, 1.31 English, headless: one empire met, +0xE75 = 0; with +0x8BA = 1 all four stand there with portrait and name; Classic asks for the lore flag only: #1650).
+`empire_sees_all` (*verified* 2026-12-27, 1.31 English, headless: one empire met, +0xE75 = 0; with +0x8BA = 1 all four stand there with portrait and name; the remake asks for both: #1435, #1650).
 
 **Spy values** (*verified*): "label + number + %" in font 3, the treaty text colours, centred at x 466 (SPY) and 567 (AGENT), top
 372. The numbers are the espionage port's attack and defence value of the viewer (`spy_skills`, `espionage.md` section 3): tech
