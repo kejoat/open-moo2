@@ -78,6 +78,12 @@ struct ResearchBoxView {
 [[nodiscard]] bool field_counts(const RecordTable& players, int player, int field,
                                 const std::array<std::int32_t, 4>& apps, bool one_by_one);
 
+// What the next breakthrough of field `field` costs this player: the one place where the half price of a further
+// technology is reckoned (ResearchRules::half_further, #1692), else ResearchRules::cost_of. The first known technology
+// of an open field counts, wherever it came from. An odd price is rounded up.
+[[nodiscard]] std::int64_t next_field_cost(const RecordTable& players, int player, int field,
+                                           const ResearchRules& rules);
+
 // Builds the box's list for player `player` of `state`. `box_mode` true = the box opened from the galaxy map (the
 // current target is listed in its column); false = the advisor dialog (the current target field is skipped, unless it
 // is a repeatable one). In both the completion counters count one higher, as the original bumps them meanwhile. The

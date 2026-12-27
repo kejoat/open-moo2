@@ -10,6 +10,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/research_view.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -38,7 +39,7 @@ int Research::field_cost(int player, int field) const {
     if (f <= 0 || f >= kResearchFields) {
         return 0;
     }
-    return s32(r_.cost_of(f, f >= kFirstRepeatField ? u8(player, 0x1D1 + f) : 0));
+    return s32(next_field_cost(s_.players, player, f, r_));
 }
 
 // Percent above the cost, 1..100 once the cost is passed.
@@ -926,8 +927,10 @@ std::optional<int> Research::ai_choose_target_app(int p) {
                     weights[k] = 0;
                     continue;
                 }
-                std::uint64_t turns =
-                    (static_cast<std::uint64_t>(r_.field_cost[static_cast<std::size_t>(r_.app_field[k])]) / rp) & kMask;
+                const int field = r_.app_field[k];
+                const std::int64_t price = r_.half_further ? next_field_cost(s_.players, p, field, r_)
+                                                           : r_.field_cost[static_cast<std::size_t>(field)];
+                std::uint64_t turns = (static_cast<std::uint64_t>(price) / rp) & kMask;
                 if (turns == 0) {
                     turns = 1;
                 }
