@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <memory>
 #include <set>
 #include <string>
@@ -15,6 +16,7 @@
 #include "../test_tmp.hpp"
 #include "editor_desk.hpp"
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
 
 using namespace openmoo2;
