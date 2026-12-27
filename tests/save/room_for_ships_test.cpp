@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "../new_game_input.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -187,4 +189,57 @@ TEST_CASE("room for ships: the section ROOM and both tables have to belong toget
             CHECK_FALSE(read.has_value());
         }
     }
+}
+
+TEST_CASE("room for ships: a damaged save is refused or read, and what a load would take plays a turn (#1382)",
+          "[limits][save][remake]") {
+    const auto file = save::serialize_remake_save(remake_of(nine_empires()), "room");
+    REQUIRE(file.has_value());
+    const save::Bytes& good = *file;
+    const sim::TurnRules rules = test::turn_rules();
+    std::uint32_t x = 1382;
+    const auto random = [&x](std::size_t n) {
+        x = x * 1664525U + 1013904223U;
+        return static_cast<std::size_t>(x >> 8U) % n;
+    };
+    int refused_files = 0, played = 0;
+    const auto try_all = [&](const save::Bytes& b) {
+        const auto r = save::parse_remake_save(b, "x", save::RemakeReadOptions{.check_integrity = false});
+        if (!r) {
+            ++refused_files;
+            return;
+        }
+        (void)save::to_original_save(*r, "x");
+        const auto s = save::to_game_save(*r, "x");
+        if (!s || save::broken_link(*s)) {
+            ++refused_files;
+            return;
+        }
+        (void)save::to_game_state(*s, "x");
+        if (auto turn = save::to_turn_state(*s, "x"); turn && played < 40) {
+            (void)sim::run_turn(*turn, rules);
+            ++played;
+        }
+    };
+    // Where the sections begin, then their first bytes and bytes anywhere, one to three at once.
+    std::vector<std::size_t> heads;
+    for (std::size_t pos = 20; pos + 8 <= good.size();) {
+        heads.push_back(pos);
+        pos += 8 + static_cast<std::size_t>(good[pos + 4] | good[pos + 5] << 8 | good[pos + 6] << 16);
+    }
+    for (int n = 0; n < 600; ++n) {
+        save::Bytes b = good;
+        for (int k = 0; k <= n % 3; ++k) {
+            const std::size_t at = n % 2 == 0 ? heads[random(heads.size())] + random(40) : random(b.size());
+            if (at < b.size()) {
+                b[at] = static_cast<std::uint8_t>(random(256));
+            }
+        }
+        try_all(b);
+    }
+    for (int n = 0; n < 60; ++n) {
+        try_all(save::Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(random(good.size()))));
+    }
+    CHECK(refused_files > 100);
+    CHECK(played > 10);
 }
