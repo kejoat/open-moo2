@@ -7,7 +7,9 @@
 // No window, no files here (storage.hpp), and no rules of its own: the game's reader is the only judge of a campaign.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -116,6 +118,8 @@ private:
     [[nodiscard]] JsonValue* place(const Path& path, std::size_t steps) noexcept;
     // Writes the files anew that the commands touched; the reason when one could not be read again.
     [[nodiscard]] std::string renew(const std::vector<Command>& commands);
+    // A tree in our layout, with the line ends its file has.
+    [[nodiscard]] std::string written(std::string_view name, const JsonValue& tree) const;
     [[nodiscard]] const FileText* text_of(const std::vector<FileText>& list, std::string_view name) const noexcept;
 
     JsonValue root_{};              // an object with the files as members
@@ -125,6 +129,7 @@ private:
         std::string tidy{};  // the same in our layout: as long as this is so, the author's bytes stay
     };
     std::vector<OfAuthor> of_author_{};
+    std::set<std::string, std::less<>> windows_ends_{};  // the files whose lines end as on Windows; they go on so
     std::vector<Done> done_{}, undone_{};
     std::optional<Path> typing_{};  // the value the last step typed into
 };
