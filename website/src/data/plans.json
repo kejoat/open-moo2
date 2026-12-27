@@ -35,6 +35,7 @@
 {"theme": "comfort", "issues": [538, 539, 540], "en": "New menus: main menu, game menu, and all settings sorted into pages", "de": "Neue Menüs: Hauptmenü, Spielmenü und alle Einstellungen nach Seiten sortiert"},
 {"theme": "comfort", "issues": [463], "en": "Help for colour-blind players in the whole game", "de": "Hilfe für Farbenblinde im ganzen Spiel"},
 {"theme": "comfort", "issues": [297, 501], "en": "Colours and signs for colour-blind players, and larger text", "de": "Farben und Zeichen für Farbenblinde, und größere Schrift"},
+{"theme": "comfort", "issues": [1802], "en": "Loading: choose a playthrough first, then one of its saves", "de": "Laden: erst die Partie wählen, dann einen ihrer Spielstände"},
 {"theme": "comfort", "issues": [1800], "en": "Load saved games from your backups or from any folder", "de": "Spielstände aus deinen Sicherungen oder aus jedem Ordner laden"},
 {"theme": "comfort", "issues": [295], "en": "Build lists that new colonies start with", "de": "Bauvorlagen, mit denen neue Kolonien beginnen"},
 {"theme": "comfort", "issues": [553], "en": "After giving up a turn: keep the battles you have already fought", "de": "Nach einem abgebrochenen Spielzug: bereits geführte Kämpfe behalten"},

@@ -33,11 +33,31 @@ struct SaveFolders {
     std::filesystem::path chosen{};
 };
 
+// What tells a game from the others on the page with the playthroughs (#1802).
+struct GameHead {
+    // A star on the map; `own`: with a colony of the player, never in a game of several people.
+    struct Star {
+        std::uint16_t x = 0, y = 0;
+        std::uint8_t colour = 0;
+        bool own = false;
+    };
+    GameIdentity game{};  // empty = it is no game this program can read
+    std::vector<Star> stars{};
+    std::uint8_t difficulty = 0;
+    int people = 0;  // humans in it, also those who are beaten
+    // Of the only human, else 0: they would tell one player about another (#572).
+    int met = 0, colonies = 0, systems = 0;
+    std::array<std::string, 2> campaign{};  // title of the campaign, by Language, UTF-8
+};
+
 // What is known of a save.
 struct ReadSave {
     SaveSlot slot{};
     SaveListKind kind = SaveListKind::others;
     std::array<std::string, 2> map_words{};  // of a campaign, by Language: "map 2, <title>", UTF-8
+    GameHead head{};
+    std::size_t place = 0;  // in the order of the list (read_shelf)
+    std::filesystem::file_time_type written{};
 };
 
 // What was read since the program started. A file is read again when its size or its time is another one, or those of
@@ -59,7 +79,7 @@ private:
     std::size_t read_ = 0;
 };
 
-// The saves of a place as they are read.
+// The saves of a place as they are read, the newest first.
 struct Shelf {
     enum class Trouble : std::uint8_t { none, unreadable, missing };
     std::vector<ReadSave> saves{};
@@ -68,8 +88,8 @@ struct Shelf {
     Trouble trouble = Trouble::none;
 };
 inline constexpr std::size_t kMostShelfSaves = 1000;
-// current: the slots 1 to 10, the older files of slots with both formats, the others, the newest first. backups: as
-// kept_files. original: its slots. folder: the newest first.
+// The order of the list (ReadSave::place): current: the slots 1 to 10, the older files of slots with both formats, the
+// others, the newest first. backups: as kept_files. original: its slots. folder: the newest first.
 [[nodiscard]] Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<SaveHeads> heads);
 
 // What a folder holds: its folders and its saves by name, nothing else.

@@ -964,16 +964,28 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
                 click_in(p.stack, ui::load_button_rect(1));  // FOLDER
                 REQUIRE(page->page() == ui::LoadPage::places);
                 click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, 1));
-                REQUIRE(page->page() == ui::LoadPage::saves);
-                CHECK(page->saves().title == (language == Language::german ? "Sicherungen" : "Backups"));
+                // Two games, and a campaign with two branches (#1802).
+                REQUIRE(page->page() == ui::LoadPage::games);
+                REQUIRE(page->games().games.size() == 3);
+                const auto open_game = [&](std::size_t game) {
+                    click_in(p.stack, ui::load_row_rect(ui::LoadPage::games, game));
+                    click_in(p.stack, ui::load_button_rect(0));
+                    REQUIRE(page->page() == ui::LoadPage::saves);
+                    CHECK(page->saves().title == (language == Language::german ? "Sicherungen" : "Backups"));
+                };
+                open_game(0);
+                CHECK(load_line(page, "KEPT2") == 0);  // played last
+                p.escape();
+                open_game(1);
+                CHECK(load_line(page, "KEPT1") == 0);
+                p.escape();
+                open_game(2);
                 const auto& lines = page->saves().lines;
-                REQUIRE(lines.size() == 4);
-                CHECK(lines[0].tag == "KEPT2");  // played last
-                CHECK(lines[1].tag == "KEPT1");
+                REQUIRE(lines.size() == 2);
                 const std::string map = language == Language::german ? "Karte" : "map";
-                CHECK(lines[2].tag == "KEPT3");
-                CHECK(lines[2].row.name == map + " 1, First");
-                const std::string& cut = lines[3].row.name;
+                CHECK(lines[0].tag == "KEPT3");
+                CHECK(lines[0].row.name == map + " 1, First");
+                const std::string& cut = lines[1].row.name;
                 CHECK(cut.starts_with(map + " 2, WWW"));
                 render::TextStyle style;
                 style.font = 2;  // of the rows
@@ -981,6 +993,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
                 ui::Surface picture;
                 p.stack.draw(picture);
                 dump(picture, "kept-page" + end);
+                p.escape();
             }
             p.escape();
             REQUIRE(p.top() == "main-menu");
@@ -1408,4 +1421,78 @@ TEST_CASE("menus: after an update the next new game still starts with what was c
     (*list)->handle(press(ui::Key::enter));
     CHECK(kept == Ids{"recommended"});
     CHECK(p.session.last_rules_remake == Ids{"recommended"});
+}
+
+// The page LOAD with the player's data (#1800, #1802): the level's word, room for every line; and Classic, which keeps
+// the original's list whatever lies in the folder.
+TEST_CASE("menus: LOAD shows the playthroughs first in the Remake, Classic keeps the original's list (needs data)",
+          "[app][menus][data][load-page][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-playthroughs");
+    fs::remove_all(dir);
+    fs::create_directories(dir / "elsewhere");
+    for (int n = 1; n <= 4; ++n) {
+        auto game = test::saves::synthetic_game(static_cast<std::uint32_t>(n < 4 ? 7 : 8), 35001);
+        const fs::path file = dir / ("SAVE" + std::to_string(n) + ".GAM");
+        REQUIRE(save::write_original_save_file(file, game).has_value());
+        fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(n));
+    }
+    fs::copy_file(dir / "SAVE4.GAM", dir / "KEPT1.GAM");
+    for (const bool classic : {false, true}) {
+        for (const Language language : {Language::english, Language::german}) {
+            INFO((classic ? "Classic" : "Remake") << ", German: " << (language == Language::german));
+            Program p(data, classic);
+            p.session.language = language;
+            p.session.save_dir = dir;
+            p.session.options.load_folder = content::to_utf8(dir / "elsewhere");
+            auto list = app::open_load_list(p.options, p.session);
+            REQUIRE(list.has_value());
+            p.stack.push(std::move(*list));
+            if (classic) {
+                // As a list made for these saves alone, dot by dot: no button, no line and no word more.
+                const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
+                REQUIRE(menu != nullptr);
+                CHECK(menu->state().page == ui::GameMenuPage::load);
+                REQUIRE(menu->state().lists.size() == 1);
+                const auto art = ui::load_game_menu_art(*p.session.assets, true);
+                REQUIRE(art.has_value());
+                ui::GameMenuState same = menu->state();
+                ui::Surface shown;
+                ui::Surface original;
+                p.stack.draw(shown);
+                ui::draw_game_menu(original, **art, same);
+                CHECK(std::ranges::equal(shown.pixels().pixels(), original.pixels().pixels()));
+                for (const char c : {'f', 'o'}) {
+                    p.key(c);
+                    CHECK(menu->state().page == ui::GameMenuPage::load);
+                    CHECK(p.stack.top() == menu);
+                }
+                continue;
+            }
+            const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
+            REQUIRE(page != nullptr);
+            REQUIRE(page->page() == ui::LoadPage::games);
+            REQUIRE(page->games().games.size() == 2);
+            for (const ui::LoadGame& game : page->games().games) {
+                REQUIRE(game.lines.size() == 5);
+                CHECK(game.lines[2].find('%') == std::string::npos);
+                CHECK(game.lines[2].find(", ") != std::string::npos);  // the level behind the date
+                render::TextStyle style;
+                style.font = 1;
+                for (const std::string& line : game.lines) {
+                    INFO(line);
+                    CHECK(render::text_width(**p.session.assets->fonts(), style, line) <= 168);
+                }
+            }
+            ui::Surface picture;
+            p.stack.draw(picture);
+            dump(picture, language == Language::german ? "playthroughs-de" : "playthroughs-en");
+            click_in(p.stack, ui::load_button_rect(0));
+            CHECK(page->page() == ui::LoadPage::saves);
+            CHECK(page->saves().lines.size() == 3);
+        }
+    }
 }
