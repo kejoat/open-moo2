@@ -255,11 +255,12 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 
 ## Interaction (static + observed)
 
-- A click on a planet icon of an own colony opens the colony screen, RETURN there comes back to the box; the CLOSE button and Escape close the box.
+- A click on a planet icon of an own colony opens the colony screen, RETURN there comes back to the box; on an own **outpost** a notice opens over the box, H 0xD9 with
+  the planet's name (*verified* 2026-12-27, #1648); the CLOSE button and Escape close the box.
   Space and a click on empty space of the map do nothing (verified, #117); a right click on a planet opens its facts (below), elsewhere inside nothing. **The map stays usable (verified 2026-12-19, #242):** other stars, fleets,
   the bottom bar, the pictures of the right panel and the zoom answer while the box is open, see `galaxy-map.md` "With a box open" (the earlier note that the box is modal was wrong).
   A click on a ship icon in the strip at the bottom opens the fleet panel of that empire's ships at the star (verified with an own fleet). Clicks on
-  planets of other empires, outposts and uncolonised planets do nothing visible (*verified* 2026-12-24: a foreign capital, a free planet, a gas giant and a belt clicked; the click handler only treats
+  planets of other empires, their outposts and uncolonised planets do nothing visible (*verified* 2026-12-24: a foreign capital, a free planet, a gas giant and a belt clicked; the click handler only treats
   planets whose colony is the viewer's).
 - **The box can be dragged by its title** (*verified* 2026-12-24, places read from memory; 0x91349), and so can the fleet panel. While the button is held the box follows the pointer. With the **left** button it stays
   whole inside the map window: x 22 to 527 - width, y 22 to 421 - height. With the **right** button the star box may go down until only its title is left: y up to 421 - 43; it

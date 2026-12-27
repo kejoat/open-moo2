@@ -69,6 +69,35 @@ auto mark(Session& session, Change change) {
 
 }  // namespace
 
+// See the header.
+std::optional<ui::Transition> outpost_notice(Session& session, std::uint16_t colony) {
+    if (!session.save || !session.assets || colony >= session.save->colonies.size() ||
+        session.save->colonies[colony].raw[save::kColonyOutpostOffset] == 0) {
+        return std::nullopt;
+    }
+    const std::uint16_t planet = session.save->colonies[colony].planet;
+    if (planet >= session.save->planets.size()) {
+        OPENMOO2_LOG_WARN("app", "outpost notice: colony {} on planet {} of {}", colony, planet,
+                          session.save->planets.size());
+        return ui::Transition::stay();
+    }
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    auto h = session.assets->h_strings();
+    if (!art || !fonts || !h) {
+        OPENMOO2_LOG_WARN("app", "outpost notice: {}", !art ? art.error() : !fonts ? fonts.error() : h.error());
+        return ui::Transition::stay();
+    }
+    OPENMOO2_LOG_DEBUG("app", "outpost notice: colony {}, planet {}", colony, planet);
+    const std::string name = printed_planet_name(session, session.save->planets[planet].star, planet);
+    const auto format = (*h)->at(kHOutpostNotice);
+    return ui::Transition::push(
+        std::make_unique<ui::NoticeBoxScreen>(*art, *fonts,
+                                              format_game_text(format ? std::string_view{*format} : std::string_view{},
+                                                               std::array<FormatArg, 1>{std::string_view{name}}),
+                                              ui::kNoticeTextBase));
+}
+
 // With "auto select colony" on, a click on a star opens a colony there at once; none = show the star.
 std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t star) {
     constexpr std::uint8_t kBlackHole = 6;
@@ -83,22 +112,8 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
         return std::nullopt;
     }
     OPENMOO2_LOG_DEBUG("app", "auto select colony: colony {} at star {}", *colony, star);
-    const save::Colony& record = session.save->colonies[*colony];
-    if (record.raw[save::kColonyOutpostOffset] != 0) {
-        auto art = ui::load_notice_box_art(*session.assets);
-        auto fonts = session.assets->fonts();
-        auto h = session.assets->h_strings();
-        if (!art || !fonts || !h) {
-            OPENMOO2_LOG_WARN("app", "outpost notice: {}", !art ? art.error() : !fonts ? fonts.error() : h.error());
-            return std::nullopt;
-        }
-        const std::string planet = printed_planet_name(session, static_cast<std::uint16_t>(star), record.planet);
-        const auto format = (*h)->at(kHOutpostNotice);
-        return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
-            *art, *fonts,
-            format_game_text(format ? std::string_view{*format} : std::string_view{},
-                             std::array<FormatArg, 1>{std::string_view{planet}}),
-            ui::kNoticeTextBase));
+    if (auto notice = outpost_notice(session, *colony)) {
+        return notice->next ? std::move(notice) : std::nullopt;  // without its pictures: the star
     }
     auto screen = open_colony_screen(session, *colony);
     if (!screen) {

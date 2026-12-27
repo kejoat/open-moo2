@@ -14,6 +14,10 @@
 
 namespace openmoo2::app {
 
+// A click on an own outpost, in the star box or by the switch below: the original's notice that this is one (#1648).
+// nullopt = the colony is none; Transition::stay() = the notice could not be made.
+[[nodiscard]] std::optional<ui::Transition> outpost_notice(Session& session, std::uint16_t colony);
+
 // A click on a star with the switch "open a colony at once" on: the colony screen (or the original's notice for an
 // outpost). nullopt = the star system popup as always.
 [[nodiscard]] std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t star);
