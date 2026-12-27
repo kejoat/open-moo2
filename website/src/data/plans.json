@@ -11,7 +11,7 @@
 {"id": "import", "en": "Installing and importing", "de": "Installation und Import"}
 ],
 "reviewed": 636,
-"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1094, 1105, 1106, 1112, 1158, 1241, 1262, 1664],
+"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1105, 1106, 1112, 1158, 1241, 1262, 1664],
 "plans": [
 {"theme": "campaign", "issues": [287, 620, 621], "en": "Campaigns: linked maps with goals and a final score", "de": "Kampagnen: verbundene Karten mit Zielen und einer Schlusswertung"},
 {"theme": "campaign", "issues": [289], "en": "A first campaign with a story of its own", "de": "Eine erste Kampagne mit eigener Geschichte"},
@@ -63,7 +63,7 @@
 {"theme": "players", "issues": [23, 1460, 1567], "en": "Playing over the network", "de": "Spielen über das Netzwerk"},
 {"theme": "players", "issues": [440], "en": "Battle settings agreed before a network game", "de": "Kampfeinstellungen, die vor einem Netzwerkspiel vereinbart werden"},
 {"theme": "rules", "issues": [1686], "en": "Your own choice of rules is kept when you try a preset", "de": "Deine eigene Regelauswahl bleibt, wenn du eine Vorauswahl ausprobierst"},
-{"theme": "rules", "issues": [1687], "en": "Save up to three rule selections of your own and load them with a click", "de": "Bis zu drei eigene Regelauswahlen speichern und mit einem Klick laden"},
+{"theme": "rules", "issues": [1094], "en": "Change many rules in a running game", "de": "Viele Regeln in einem laufenden Spiel ändern"},
 {"theme": "rules", "issues": [604], "en": "Two more faults of the original in the bug-fix menu", "de": "Zwei weitere Fehler des Originals im Fehlermenü"},
 {"theme": "rules", "issues": [252, 334, 335, 336, 337, 338, 340], "en": "Space battles with all animations, options and sounds", "de": "Raumkämpfe mit allen Animationen, Optionen und Klängen"},
 {"theme": "rules", "issues": [888, 303], "en": "A forecast before you attack that also counts defences and minefields", "de": "Eine Vorhersage, bevor du angreifst, die auch Verteidigung und Minenfelder mitzählt"},
