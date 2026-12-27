@@ -129,9 +129,24 @@ day agree. Our program plays the same (`Screen::click_sound`), in both modes; `t
 
 With a star box or the fleet panel open the map keeps its own fields beside the box, with the same sounds: TURN, zoom and the bottom bar 40 (COLONIES also clicked, with both boxes), a star 41 and empty
 space silent (both clicked beside the star box; *verified* 2026-12-26). The sound of a star or a fleet comes from the map's own code (0x82D69, 0x82C9E), since the map is one field without a sound.
-Not read yet: a talk, the main menu, the screens of a new game.
+The main menu, a new game and a talk (*verified* 2026-12-27, English 1.31, read the same way, #1827):
 
-The sound comes when the button is let go (the field counts on release); ours comes when it goes down.
+| Screen | 40 (button) | 41 (field) | none |
+|---|---|---|---|
+| Main menu | - | the five lines | the rest |
+| Options of a new game | CANCEL, ACCEPT | the three switches | the five pictures and their plates |
+| Choice of the race, choice of a picture | the buttons | - | the rest |
+| Race sheet | clear, ACCEPT | every option; any click on the box that refuses | the name |
+| Name of the ruler, name of a star | ACCEPT | the text field | beside them |
+| Banner | - | the eight banners | the rest |
+| Talk | the lines that can be chosen | - | dim lines, the room, clicks that end a sentence |
+
+**A click sounds when the button is let go**, never at the press (*verified* 2026-12-27, every call of the sound routine recorded, 20 presses held for a second): for what lies under the pointer then. Pressed on COLONIES
+and let go beside it: silent; the other way round: 40. The same for a sort button, RETURN, a fleet, a star, and a ship of the fleet panel, which is marked at the press and still sounds at the release. Moving the
+panel by its title is silent. Classic does the same, the Remake sounds at the press (`app::ClickSounds`).
+
+**A key that presses a field sounds as the field** (*verified* 2026-12-27): N in the main menu 41; on the map G 41 and T, C, P, F, L, R, I, `+`, `-` 40; the letters of the GAME menu and of the race sheet 40. Escape sounds where it is the key
+of a button (RETURN, CLOSE, CANCEL: 40; the banners and the GAME menu's pages: 41) and is silent on the colonies list and in the options and the choice of the race. Enter sounds as the field under the pointer. Ours is silent with every key.
 
 ## Voices
 
@@ -169,6 +184,6 @@ source exists.
   (`app::tick_screens`, `GameAudio::pass_screen`): the window that opens right after a battle, a landing, a talk or the invaders' room has the background music, as in the original. The diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
   field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields); ending a turn plays entry 51 in the Remake only.
-- Classic and Remake alike. Not done yet: the sounds of single fields on the screens without an own `click_sound` (a talk, the main menu, a new game: always the default click), the combat effects of
+- Classic and Remake alike but for the moment of a click (above). Not done yet: the sounds of keys, the sounds of single fields on the screens without an own `click_sound`, the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).
