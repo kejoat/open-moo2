@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/campaign_note.hpp"
@@ -167,6 +168,25 @@ TEST_CASE("campaign windows: a race the campaign does not allow cannot be taken"
     REQUIRE(marks.places.size() == 1);
     const render::Point open = race_button_origin(4);
     CHECK(marks.places[0].contains(render::Point{open.x + 5, open.y + 5}));
+}
+
+TEST_CASE("campaign windows: an open row with a value is marked like an open switch (#1693)", "[ui][campaign][rules]") {
+    const auto registry = sim::rule_option_registry();
+    RulesScreen rules(nullptr, registry, sim::RuleMode::remake, {"opt.galaxy.rare_space_monsters"}, nullptr);
+    const auto monsters = [](std::string_view id) {
+        return id == "opt.galaxy.no_wormholes" ||
+               sim::galaxy_setting_of(id) == sim::galaxy_setting_of("opt.galaxy.more_space_monsters");
+    };
+    const auto remark = [&](std::string_view id) { return rules.remark(*sim::find_rule_option(registry, id)); };
+    const std::string_view row = "opt.galaxy.very_rare_space_monsters", other = "opt.galaxy.very_rare_planets";
+    CHECK(remark(row) == "rare");  // no campaign
+    rules.set_open(monsters);
+    CHECK(remark(row) == "your choice: rare");
+    CHECK(remark("opt.galaxy.no_wormholes") == "your choice");
+    CHECK(remark(other) == "normal");
+    CHECK(remark("opt.combat.black_holes_all_lost") == "original");
+    rules.set_open([](std::string_view) { return true; });  // everything is open: nothing to point out
+    CHECK(remark(row) == "rare");
 }
 
 TEST_CASE("campaign windows: only the open rules can be switched", "[ui][campaign][rules]") {

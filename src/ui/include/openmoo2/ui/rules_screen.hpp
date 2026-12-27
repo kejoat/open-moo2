@@ -239,6 +239,9 @@ public:
     // Before a campaign (#994): which rules the player may switch. The others stand as they are and say who has set
     // them; a preset changes the open ones only. The list begins at the first open one when there are few.
     void set_open(std::function<bool(std::string_view id)> open);
+    // What stands behind a rule in the list. When a campaign leaves few rules open, a row with a value says "your
+    // choice" before it.
+    [[nodiscard]] std::string remark(const sim::RuleOptionDef& def) const;
 
 protected:
     void canvas_changed() override;

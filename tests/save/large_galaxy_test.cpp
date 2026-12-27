@@ -1081,6 +1081,23 @@ TEST_CASE("wide galaxy: turns, the Remake save and its shape, no original save",
     CHECK_FALSE(save::to_original_save(*parsed, "wide").has_value());
 }
 
+TEST_CASE("fewer stars: a size with one star, as a mod may have it, keeps its star (#1693)", "[galaxy][large][mods]") {
+    sim::GalaxyRules own = rules().galaxy;
+    own.size[0][0] = own.size[0][1] = own.size[0][2] = 1;
+    for (const int percent : sim::kStarPercents) {
+        for (const auto shape :
+             {sim::GalaxyShape::original, sim::GalaxyShape::wide_16_9, sim::GalaxyShape::wide_32_9}) {
+            sim::GalaxyOptions on;
+            on.stars_percent = percent;
+            on.shape = shape;
+            const auto d = sim::galaxy_dimensions(own, 0, on);
+            CHECK(d.stars >= 1);
+            CHECK(d.cols >= 1);
+            CHECK(d.rows >= 1);
+        }
+    }
+}
+
 TEST_CASE("more stars: every step of every size fits, keeps the distances and has homes for all (#435)",
           "[galaxy][large]") {
     const auto inputs = synthetic_inputs();
