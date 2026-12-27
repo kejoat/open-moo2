@@ -381,7 +381,7 @@ void CampaignGuide::next_step() {
     }
     OPENMOO2_LOG_INFO("app", "guide: step {} ({}) is done at screen '{}', stardate {}, next {}", index_,
                       was != nullptr ? was->id : "", stack_.empty() ? "" : stack_.top()->name(),
-                      session_.save && session_.in_game ? session_.save->header.stardate_x10 : 0U,
+                      session_.save && session_.in_game ? save::full_stardate(*session_.save) : 0U,
                       index_ < guide_->steps.size() ? guide_->steps[index_].id : "none");
     ended_ = index_ >= guide_->steps.size();
 }

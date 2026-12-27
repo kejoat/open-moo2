@@ -154,9 +154,11 @@ TEST_CASE("colony view: damaged records are errors with the offset and value", "
 }
 
 TEST_CASE("star system view: the orbit slots with their colonies", "[save][colony]") {
-    const save::SaveFile s = parsed(colony_save());
+    save::SaveFile s = parsed(colony_save());
+    save::set_full_stardate(s, 65536);  // the planets go on round their sun after turn 30,535 (#1639)
     auto v = save::to_star_system_view(s, kStar, 0, "test");
     REQUIRE(v);
+    CHECK(v->stardate_x10 == 65536);
     CHECK(v->star == kStar);
     CHECK_FALSE(v->slots[0].present);
     REQUIRE(v->slots[1].present);

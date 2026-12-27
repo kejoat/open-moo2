@@ -138,8 +138,6 @@ struct ViewOptions {
     // with several humans at one computer there are such ships while somebody looks (#1185). One between two stars that
     // still takes orders shows no goal (#1265).
     bool orders_of_others_hidden = false;
-    // Classic: the date as the header's field holds it, 16 bits; the Remake shows all of it (#1464).
-    bool low_date = false;
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 

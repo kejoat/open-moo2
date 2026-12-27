@@ -209,6 +209,16 @@ TEST_CASE("save: apply_game_state after to_game_state changes no byte", "[save][
     CHECK(*out == in);
 }
 
+TEST_CASE("save: apply_game_state writes all 32 bits of the date (#1639)", "[save][galaxy]") {
+    save::SaveFile s = parsed(test::synthetic_galaxy_save_bytes());
+    save::set_full_stardate(s, 65535);
+    auto g = save::to_game_state(s, "test.GAM");
+    REQUIRE(g);
+    g->stardate_x10 = 65536;
+    REQUIRE_FALSE(save::apply_game_state(s, *g, "test.GAM").has_value());
+    CHECK(save::full_stardate(s) == 65536);
+}
+
 TEST_CASE("save: apply_game_state writes the simulation records into the file layout", "[save][galaxy]") {
     const save::Bytes in = test::synthetic_galaxy_save_bytes();
     save::SaveFile s = parsed(in);

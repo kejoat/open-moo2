@@ -968,10 +968,12 @@ TEST_CASE("running rules: after turn 30,535 the map, the list of saves and the l
     REQUIRE_FALSE(s.log.events().empty());
     CHECK(s.log.events().back().turn == static_cast<std::int32_t>(kDate) - 35000);
     CHECK(s.journal.back().starts_with("65536 "));
-    // Classic keeps to the header's field, as before.
+    // Classic as the original, seen in it: 6553.6 on the map and in the list of saves (#1639).
     Game classic = running_game("date-beyond-classic", save::SidecarMode::classic);
     run_over(classic.session);
     view = app::session_galaxy_view(classic.session);
     REQUIRE(view);
-    CHECK(view->stardate_x10 == 0);
+    CHECK(view->stardate_x10 == kDate);
+    REQUIRE(app::save_to_slot(classic.session, 3, "late").empty());
+    CHECK(app::list_saves(classic.session).front().slots[2].stardate_x10 == kDate);
 }
