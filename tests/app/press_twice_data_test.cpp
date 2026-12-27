@@ -12,6 +12,9 @@
 // Needs MOO2_LBX_DIR; OPENMOO2_BATTLE_SAVE_CASES, OPENMOO2_COUNCIL_TURN_CASES and OPENMOO2_TURN_WINDOW_CASES
 // (battle_save_data_test.cpp, council_turn_data_test.cpp, turn_windows_data_test.cpp) name the saves of a running game.
 // Prints the windows it has reached.
+//
+// "mark light" goes through a list of windows with lists in the same program: the marked line lights up from edge
+// to edge and nothing beside it does (S159).
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -37,6 +40,7 @@
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -100,6 +104,7 @@ struct Files {
     std::vector<test::Case> councils;
     std::vector<test::Case> reports;  // one way to each window of the turn, its clicks in `start`
     fs::path folder;
+    bool filled_lists = false;  // the campaigns and mods of the repository stand in their lists
 };
 
 // The program as its main loop runs it, without a window.
@@ -125,6 +130,10 @@ struct World {
         options.headless = true;
         options.data_dir = files.data;
         options.seed = 7;
+        if (files.filled_lists) {
+            options.campaign_dir = OPENMOO2_SOURCE_DIR "/data/campaigns";
+            options.mods_dir = OPENMOO2_SOURCE_DIR "/examples/mods";
+        }
         session.rules = files.rules;
         session.game_mode = save::SidecarMode::modern;
         session.program_mode = save::SidecarMode::modern;
@@ -140,6 +149,13 @@ struct World {
             REQUIRE(menu.has_value());
             return ui::Transition::push(std::move(*menu));
         };
+        if (files.filled_lists) {
+            session.open_mods = [this] {
+                auto mods = app::open_mods(options, session);
+                REQUIRE(mods.has_value());
+                return ui::Transition::push(std::move(*mods));
+            };
+        }
         stack.set_fade_speed(0);
         comforts = std::make_unique<app::Comforts>(options, session, stack, settings);
         begin(files, way);
@@ -692,4 +708,195 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
         CHECK(reached.contains(name));
     }
     CHECK(slow_counted > 0);
+}
+
+namespace {
+
+// A window with a list: how it is reached, which keys show the light, what is open ground.
+struct Listed {
+    std::string_view name;     // of the window
+    Start start = Start::map;  // where the way begins
+    std::string_view way{};    // the letters that lead there; `=` is Enter, `<` Escape
+    std::vector<Key> keys{Key::down, Key::down};
+    bool after_turn = false;   // it has lines only when a turn was played; the way begins behind it
+    bool open_ground = false;  // a list without rails round it: what lies beside it looks as its ground does
+};
+
+std::vector<Step> steps_of(std::string_view way) {
+    std::vector<Step> out;
+    for (const char c : way) {
+        Step step;
+        if (c == '<') {
+            step.key = Key::escape;
+        } else if (c != '=') {
+            step.letter = c;
+        }
+        out.push_back(step);
+    }
+    return out;
+}
+
+// Every window of the Remake with a list that keys go through.
+std::vector<Listed> windows_with_lists() {
+    return {
+        {.name = "game-menu", .way = "<s"},
+        {.name = "game-menu", .way = "<l"},
+        {.name = "colonies-list", .way = "c"},
+        {.name = "planets-list", .way = "p"},
+        {.name = "research-box", .way = "s"},
+        {.name = "leaders", .way = "l"},
+        {.name = "races", .way = "ra"},
+        {.name = "message-log", .way = "m", .after_turn = true},
+        {.name = "turn-summary", .after_turn = true},
+        {.name = "find", .way = "j"},
+        {.name = "encyclopedia", .way = "h"},
+        {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab, Key::down, Key::down}},
+        {.name = "build-list-edit",
+         .way = "cqn",
+         .keys = {Key::tab, Key::space, Key::down, Key::space, Key::tab, Key::down}},
+        {.name = "build-lists", .way = "cqn=", .keys = {Key::down}},
+        {.name = "campaign-list", .start = Start::menu, .way = "a"},
+        {.name = "mods", .start = Start::menu, .way = "d"},
+        {.name = "settings", .start = Start::menu, .way = "og"},
+        {.name = "settings", .start = Start::menu, .way = "ou"},
+        {.name = "settings", .start = Start::menu, .way = "op"},
+        {.name = "settings", .start = Start::menu, .way = "oc"},
+        {.name = "settings", .start = Start::menu, .way = "oi"},
+        {.name = "settings", .start = Start::menu, .way = "oa"},
+        {.name = "rules", .start = Start::menu, .way = "n==", .open_ground = true},
+        {.name = "galaxy-settings", .start = Start::menu, .way = "n==g", .open_ground = true},
+    };
+}
+
+// The program's picture with the mark or without it.
+render::Framebuffer8 picture_of(World& w, bool marked) {
+    w.stack.allow_mark(marked);
+    ui::Surface surface;
+    w.stack.draw(surface);
+    w.stack.allow_mark(true);
+    return surface.pixels();
+}
+
+// Ends the turn and leaves its windows with Escape, until the wanted one is there or can be opened on the map.
+void play_turn(World& w, const Listed& listed) {
+    if (w.stack.finished() || w.stack.top()->name() != "galaxy-map") {
+        return;
+    }
+    w.press(Key::character, 't');
+    for (int n = 0; n < 25 && !w.stack.finished() && w.stack.top()->name() != listed.name; ++n) {
+        w.run(kSettle);
+        if (w.stack.top()->name() == "galaxy-map") {
+            if (n == 0) {
+                continue;  // the turn still runs
+            }
+            for (const Step& step : steps_of(listed.way)) {
+                w.give(step);
+            }
+            return;
+        }
+        w.press(Key::escape);
+    }
+}
+
+// The line the mark stands on now: lit from edge to edge and nothing beside it.
+void check_line(World& w, bool open_ground) {
+    const ui::MarkFields fields = w.stack.top()->mark_fields();
+    const auto place = fields.places.empty() ? fields.chosen : w.stack.marked_place();
+    REQUIRE(place.has_value());
+    const render::Rect row = fields.row_of(*place);
+    INFO("line " << row.x << "," << row.y << " " << row.w << " x " << row.h);
+    for (std::size_t i = 0; i < fields.lit_rows.size(); ++i) {
+        for (std::size_t k = 0; k < i; ++k) {
+            CHECK(render::intersect(fields.lit_rows[i], fields.lit_rows[k]).empty());
+        }
+    }
+    const render::Framebuffer8 plain = picture_of(w, false);
+    const render::Framebuffer8 lit = picture_of(w, true);
+    std::int32_t dark = 0;
+    std::int32_t beside = 0;
+    for (std::int32_t y = 0; y < plain.height(); ++y) {
+        for (std::int32_t x = 0; x < plain.width(); ++x) {
+            const bool changed = plain.at({x, y}) != lit.at({x, y});
+            dark += row.contains({x, y}) && !changed ? 1 : 0;
+            beside += changed && !row.contains({x, y}) ? 1 : 0;
+        }
+    }
+    CHECK(beside == 0);
+    CHECK(dark * 4 <= row.w * row.h);  // only letters and pictures that are bright already
+    if (open_ground) {
+        return;
+    }
+    // The ground of the list does not go on at either side: no dark rest between the light and the rail.
+    const auto goes_on = [&](std::int32_t inside, std::int32_t outside) {
+        std::int32_t same = 0;
+        for (std::int32_t y = row.y; y < row.y + row.h; ++y) {
+            same += plain.at({inside, y}) == plain.at({outside, y}) ? 1 : 0;
+        }
+        return same * 2 > row.h;
+    };
+    CHECK_FALSE(goes_on(row.x, row.x - 1));
+    CHECK_FALSE(goes_on(row.x + row.w - 1, row.x + row.w));
+}
+
+}  // namespace
+
+TEST_CASE("mark light: in every window with a list the whole line lights up, and nothing else (needs MOO2_LBX_DIR)",
+          "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string battles = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || battles.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_BATTLE_SAVE_CASES or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    Files files{.data = dir,
+                .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                .battles = test::read_cases(content::from_utf8(battles)),
+                .councils = {},
+                .reports = {},
+                .folder = test::unique_root("openmoo2-mark-light"),
+                .filled_lists = true};
+    fs::create_directories(files.folder);
+    // The saves with every kind of window after the battles': a list needs a game that has something in it.
+    std::vector<test::Case> more = read_reports(content::from_utf8(reports));
+    files.battles.insert(files.battles.end(), more.begin(), more.end());
+    for (const Listed& listed : windows_with_lists()) {
+        INFO("window " << listed.name << ", way '" << listed.way << "'");
+        bool found = false;
+        const std::size_t tries = listed.start == Start::menu ? 1 : files.battles.size();
+        for (std::size_t n = 0; n < tries && !found; ++n) {
+            World w(files,
+                    Way{.start = listed.start, .number = n, .steps = steps_of(listed.after_turn ? "" : listed.way)});
+            if (listed.after_turn) {
+                play_turn(w, listed);
+            }
+            if (w.stack.finished() || w.stack.top()->name() != listed.name) {
+                continue;
+            }
+            for (const Key key : listed.keys) {
+                w.press(key);
+                w.run(ui::kMarkRestTicks);
+            }
+            ui::MarkFields fields = w.stack.top()->mark_fields();
+            if (fields.places.empty()) {
+                if (fields.chosen) {
+                    found = true;
+                    check_line(w, listed.open_ground);
+                }
+                continue;
+            }
+            // Each place of the first two lines: a name, a building, a button.
+            for (std::size_t i = 0; i < fields.places.size(); ++i) {
+                const render::Rect row = fields.row_of(fields.places[i]);
+                const auto at = std::ranges::find(fields.lit_rows, row);
+                if (at != fields.lit_rows.end() && at - fields.lit_rows.begin() < 2) {
+                    found = true;
+                    w.go_to(i);
+                    check_line(w, listed.open_ground);
+                }
+            }
+        }
+        CHECK(found);
+    }
 }

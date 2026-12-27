@@ -1069,6 +1069,7 @@ ClickSound ColoniesListScreen::click_sound(render::Point at) const {
 
 namespace {
 constexpr std::int64_t kPlacesPerColony = 4;  // MarkFields::names: the colony times this, and 0 name, 1 building, 2 BUY
+constexpr render::Rect kListLine{11, 37, 607, 25};  // the first line between its rails, on 640 columns
 }  // namespace
 
 MarkFields ColoniesListScreen::mark_fields() const {
@@ -1079,6 +1080,8 @@ MarkFields ColoniesListScreen::mark_fields() const {
     for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
         const std::int64_t name = row_at(row)->colony * kPlacesPerColony;
         out.add(list_name_field(row, layout_), name);
+        out.lit_rows.push_back({kListLine.x, kListLine.y + kListRowPitch * static_cast<std::int32_t>(row),
+                                kListLine.w + layout_.extra(), kListLine.h});
         if (open_build_) {
             out.add(list_queue_field(row, layout_), name + 1);
         }

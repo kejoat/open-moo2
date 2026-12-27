@@ -77,6 +77,7 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return scroller_.track().contains(press) || search_field().contains(press);
     }
+    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
 
     void other_opens() override { edit_.end_drag(); }

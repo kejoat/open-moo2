@@ -519,7 +519,11 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     const bool ends = plain && (event.key == Key::home || event.key == Key::end);
     const bool pages = ends || (plain && (event.key == Key::page_up || event.key == Key::page_down));
     const bool back = plain && event.key == Key::escape;
-    if (!(step || presses || explains || pages || back) || !mark_allowed_ || top.takes_text() || holding_ || slide_) {
+    if (!(step || presses || explains || pages || back) || !mark_allowed_ || holding_ || slide_) {
+        return false;
+    }
+    if (top.takes_text()) {  // a list under a text field: the arrows are the window's, and light its line
+        by_keys_ = by_keys_ || ((step || pages) && top.mark_fields().chosen);
         return false;
     }
     const MarkFields fields = top.mark_fields();
@@ -539,7 +543,8 @@ bool ScreenStack::mark_key(const InputEvent& event) {
         return true;
     }
     if (pages) {
-        if (ends) {
+        if (ends || fields.chosen) {
+            by_keys_ = by_keys_ || fields.chosen;
             return false;
         }
         const auto& place = event.key == Key::page_up ? fields.page_up : fields.page_down;
@@ -1001,10 +1006,12 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
             s.draw_over_held(target);
         }
         if (&s == screens_.back().get()) {
-            if (const auto place = marked_place()) {
-                target.clear_clip();
+            if (by_keys_ && mark_allowed_ && !original()) {
                 const MarkFields fields = s.mark_fields();
-                draw_field_mark(target, *place, fields.light, fields.own_light);
+                if (const auto place = fields.places.empty() ? fields.chosen : marked_place()) {
+                    target.clear_clip();
+                    draw_field_mark(target, fields, *place);
+                }
             }
         }
     };

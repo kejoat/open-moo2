@@ -86,6 +86,7 @@ public:
     [[nodiscard]] bool left_by_right_click(render::Point at) const override {
         return !preset_at(at) && !page_at(at) && !row_at(at);  // on one of these: its help box
     }
+    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     // The Remake draws on the whole canvas; Classic at 640 columns in the middle, with the frame around it.

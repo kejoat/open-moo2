@@ -329,6 +329,18 @@ ClickSound KeyPageScreen::click_sound(render::Point at) const {
     return cell_at(at) || (bindings_ == opened_ && !kPanel.rect().contains(at)) ? ClickSound::field : ClickSound::none;
 }
 
+// The line the keys stand on, and the key of the two, for the mark's light.
+MarkFields KeyPageScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (focus_ && focus_->first >= scroller_.first() && focus_->first - scroller_.first() < scroller_.visible()) {
+        const std::size_t seen = focus_->first - scroller_.first();
+        out.lit_rows.push_back(metal_line(kPanel, key_page_line_rect(seen), &scroller_));
+        out.chosen = key_page_cell_rect(seen, focus_->second);
+    }
+    return out;
+}
+
 void KeyPageScreen::draw(Surface& surface) {
     if (!art_) {
         return;

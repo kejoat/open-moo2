@@ -47,12 +47,21 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 
 ## The mark
 
-The place looks as if its lamp were on, and four corners stand round it that fade towards their ends, as the original draws them round the
-planet under the pointer (question Q115, choice B, built before the answer). They have the colour of the window's lettering (`MarkFields::light`:
-green, orange, or pale metal where the buttons are grey) and a shape of their own, so they are found without telling colours apart. Where the
-window lights the pointed place itself (`own_light`: the choice of the race) only the corners are added. It does not blink, so
-"calm pictures" changes nothing. A window's own light for the pointer shows as well, as if the pointer were there. It has the dots of its
-window: twice as large in an enlarged box and on a large screen.
+Light alone (S159): the place looks as if its lamp were on, and nothing is drawn outside of it, no frame, no corners, no shine. The light has
+the colour of the window's lettering (`MarkFields::light`: green, orange, or pale metal where the buttons are grey).
+
+- **In a list the whole line is lit,** from the left to the right edge of its list, up to the scroll bar when there is one, never over a rail
+  or the next line. Is the place only a part of the line (the building of a colony, BUY, one of two keys), that part is lit once more, half as strong.
+- **Seen on every ground:** dark ground gets brighter by 8 of 63 or more, black too, pictures (a face, a planet) by three quarters of their
+  own brightness, a place as small as a star twice as much. When the palette has
+  no such colour near by, a brighter one further off is taken. So it is found by its brightness, without telling colours apart. Letters
+  that are bright already may stay as they are, so that they keep their hue; the ground round them changes.
+- **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia, search, notes, list of keys, tiles
+  of the battle panel, campaigns, mods) have no places, but their line is lit in the same way while the player goes by keys.
+- **The choice of the race** has a light of its own, which stays alone (`own_light`): the dark word of the button becomes a bright
+  one, and more light would swallow it.
+- It does not blink, so "calm pictures" changes nothing. A window's own light for the pointer shows as well, as if the pointer were there. It
+  has the dots of its window: twice as large in an enlarged box and on a large screen.
 
 ## Long lists and maps
 
@@ -76,6 +85,9 @@ window: twice as large in an enlarged box and on a large screen.
 - `Screen::mark_fields()`: a window names its places, in its own coordinates, in the order of Tab, and which is the first. That is all it
   has to do. Only what a click may do now: a line that is done, a page that does not exist, a picture that still moves is not in it.
   `held_buttons()` can be the source where it lists all fields.
+- **What lights up:** `MarkFields::lit_rows` are the lines of the window's lists from edge to edge; a place whose middle lies in one lights all of
+  it (`row_of`). `metal_line` makes such a line in the metal look. A window without places names the line of its keys in
+  `MarkFields::chosen`; its keys stay its own.
 - `ScreenStack`: the mark, its movements and the press (`mark_key`, `press_place`, `follow_mark`), for enlarged boxes and
   larger dots too. `allow_mark(false)` while a guide holds the keys. `InputEvent::rests`: the picture moved, not the hand.
 - `TutorialLayer::key`: the same for the box of a guide, which lies over all windows. It has the keys while a step locks everything but its
@@ -99,7 +111,9 @@ On the fleets screen Enter presses the mark now; it closed the screen before, as
 
 **Tests** for every window: from the first key to the choice with keys alone; every place can be reached; Classic does nothing and draws the
 same picture. `tests/ui/field_mark_test.cpp` has the common way, and all that may follow a press with a second one 0 to 500 ms later.
-`tests/app/press_twice_data_test.cpp` walks through the windows of the running program and does the same in each (needs the game's data).
+`tests/app/press_twice_data_test.cpp` walks through the windows of the running program and does the same in each (needs the game's data);
+its "mark light" goes through a list of all windows with a list: the whole line is lit, nothing beside it, and the ground of the list does not
+go on beside the light. A new window with a list gets its line there.
 
 ## Steps, one batch each
 

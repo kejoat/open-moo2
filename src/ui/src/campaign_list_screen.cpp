@@ -186,6 +186,16 @@ ClickSound CampaignListScreen::click_sound(render::Point at) const {
     return field ? ClickSound::field : ClickSound::none;
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields CampaignListScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (chosen_ && *chosen_ >= scroller_.first() && *chosen_ - scroller_.first() < scroller_.visible()) {
+        out.chosen = metal_line(kCampaignPanel, campaign_row_rect(*chosen_ - scroller_.first()), &scroller_);
+    }
+    return out;
+}
+
 void CampaignListScreen::draw(Surface& surface) {
     if (!art_) {
         return;
