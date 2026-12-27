@@ -1538,8 +1538,10 @@ Transition GalaxyMapScreen::zoom(int direction) {
     if (viewport_.scale < viewport_.whole_scale) {
         const auto before = static_cast<std::int32_t>(viewport_.sprite_step());
         zoom_step_ = std::min<std::int32_t>(zoom_step_ + 1, viewport_.zoom_cap);
-        *zoom_ = zoomed_back(*zoom_, zoom_step_scale(zoom_step_, viewport_.whole_scale), viewport_.whole_scale,
-                             zoom_step_ - before);
+        // The last step is the whole galaxy, also where it lies between the original's scales (sizes of the Remake).
+        const std::uint16_t to = zoom_step_ >= viewport_.zoom_cap ? viewport_.whole_scale
+                                                                  : zoom_step_scale(zoom_step_, viewport_.whole_scale);
+        *zoom_ = zoomed_back(*zoom_, to, viewport_.whole_scale, zoom_step_ - before);
         look();
         OPENMOO2_LOG_DEBUG("ui", "galaxy map: zoomed out to scale {}", viewport_.scale);
     }

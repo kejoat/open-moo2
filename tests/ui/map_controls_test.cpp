@@ -204,6 +204,50 @@ TEST_CASE("galaxy map: the original's zoom choice", "[ui][galaxy][zoom]") {
     CHECK(m.viewport().x == 0);
 }
 
+// Classic can load a game of the Remake, whose galaxies have scales between and beyond the original's (#1547).
+TEST_CASE("galaxy map: the original's zoom comes back to the whole galaxy of every size", "[ui][galaxy][zoom]") {
+    struct Size {
+        std::uint16_t whole;
+        std::int16_t cap;
+    };
+    for (const Size size : {Size{12, 0}, Size{12, 1}, Size{14, 0}, Size{15, 1}, Size{18, 1}, Size{18, 2}, Size{20, 2},
+                            Size{30, 3}, Size{36, 3}, Size{42, 3}, Size{65, 3}, Size{95, 3}}) {
+        INFO("whole galaxy at " << size.whole << ", step " << size.cap);
+        ui::MapZoomView zoom;
+        auto map = std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(size.whole, size.cap),
+                                                         nullptr);
+        ui::GalaxyMapScreen& m = *map;
+        m.set_zoom(&zoom);
+        ui::ScreenStack stack;
+        stack.push(std::move(map));
+        // As close as it gets, one step after the other.
+        for (int n = 0; n < 4 && m.viewport().scale > 10; ++n) {
+            const std::uint16_t before = m.viewport().scale;
+            stack.handle(letter('+'));
+            REQUIRE(stack.top()->name() == "map-zoom");
+            stack.handle(move({100, 100}));
+            click(stack, press({100, 100}));
+            REQUIRE(stack.size() == 1);
+            CHECK(m.viewport().scale < before);
+        }
+        CHECK(m.viewport().scale == 10);
+        for (int n = 0; n < 4; ++n) {
+            stack.handle(letter('-'));
+        }
+        CHECK(m.viewport().scale == size.whole);
+        CHECK(zoom.scale == 0);
+        CHECK(m.viewport().x == 0);
+        CHECK(m.viewport().y == 0);
+    }
+}
+
+TEST_CASE("map zoom: a galaxy lower than the window stays at its top (#1547)", "[ui][galaxy][zoom]") {
+    const ui::MapExtent wide{.width = 2000, .height = 700, .whole_scale = 42};
+    const ui::MapZoomView closer{.scale = 20, .corner = {300, 0}};  // the window shows 800 units of the 700
+    CHECK(ui::recentred(closer, {200, 300}, wide).corner.y == 0);
+    CHECK(ui::centred_at(closer, {900, 600}, wide).corner.y == 0);
+}
+
 TEST_CASE("galaxy map: the zoom buttons and keys move the Remake's camera", "[ui][galaxy][zoom]") {
     ui::MapCamera camera;
     auto map = screen();

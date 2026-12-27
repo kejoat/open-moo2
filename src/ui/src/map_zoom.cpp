@@ -101,7 +101,8 @@ MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapE
     }
     const auto axis = [&](std::int32_t corner, std::int32_t pixel, std::int32_t window, std::int32_t size) {
         const std::int32_t wanted = corner + units(pixel - kFirst, view.scale) - units(window / 2, view.scale);
-        return std::min(std::max(wanted, 0), size - units(window, view.scale));
+        // A wide galaxy of the Remake can be lower than the window: it stays at the top.
+        return std::max(std::min(wanted, size - units(window, view.scale)), 0);
     };
     const render::Point to{axis(view.corner.x, pointer.x, kWindowW, extent.width),
                            axis(view.corner.y, pointer.y, kWindowH, extent.height)};
@@ -137,7 +138,7 @@ MapZoomView centred_at(const MapZoomView& view, render::Point at, const MapExten
         return view;
     }
     const auto axis = [&](std::int32_t middle, std::int32_t window, std::int32_t size) {
-        return std::min(std::max(middle - units(window / 2, view.scale), 0), size - units(window, view.scale));
+        return std::max(std::min(middle - units(window / 2, view.scale), size - units(window, view.scale)), 0);
     };
     MapZoomView out = view;
     out.corner = {axis(at.x, kWindowW, extent.width), axis(at.y, kWindowH, extent.height)};
