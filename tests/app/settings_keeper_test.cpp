@@ -172,6 +172,8 @@ TEST_CASE("settings cancel: every setting of every page comes back, the file sta
                 page->handle(key(ui::Key::space));
                 if (row.key == "open:keys") {
                     page->change([](ComfortSettings& v) { v.keys.keys[0] = {}; });
+                } else if (row.key == "data_language") {  // dimmed: no data folder is open
+                    page->change([](ComfortSettings& v) { v.data_language = DataLanguage::french; });
                 } else if (row.key == "last_rules_remake") {
                     page->change([](ComfortSettings& v) { v.last_rules_remake = std::vector<std::string>{"fix.a.b"}; });
                 } else if (row.kind == ui::SettingKind::action) {

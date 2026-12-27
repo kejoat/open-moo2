@@ -30,7 +30,9 @@ enum class FirstStart : std::uint8_t {
 
 // Opens the import screen if it is wanted (or requested with --import-screen), runs it with its own window and returns
 // what happened. Needs the language the player works in. With `access` (Modern), the last page offers the
-// accessibility switches and writes the choice there.
-[[nodiscard]] FirstStart run_first_start(const Options& options, Language language, AccessSettings* access = nullptr);
+// accessibility switches and writes the choice there. `texts` = the language chosen for the game's texts; the last page
+// lets the player choose another one, also in Classic (#1565).
+[[nodiscard]] FirstStart run_first_start(const Options& options, Language language, AccessSettings* access = nullptr,
+                                         DataLanguage* texts = nullptr);
 
 }  // namespace openmoo2::app

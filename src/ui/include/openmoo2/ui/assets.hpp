@@ -36,7 +36,7 @@ inline constexpr std::string_view kTechNameArchive = "TECHNAME.LBX";
 // Loads and keeps the pictures, palettes, fonts and texts of the imported data.
 class Assets {
 public:
-    explicit Assets(content::DataFiles& files) : files_(&files) {}
+    explicit Assets(content::DataFiles& files);
 
     // The data files the assets are read from (for loaders that need entries of their own, e.g. race tables).
     [[nodiscard]] content::DataFiles& files() const noexcept { return *files_; }
@@ -96,8 +96,8 @@ public:
     // installed language) and of the weapons by weapon id (entry 3; the notes of the design screen's weapon list).
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> special_descriptions();
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> weapon_notes();
-    // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian, found by the E-string archive
-    // of the language (formats::Language).
+    // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian
+    // (content/data_language.hpp says which one of a copy with several).
     [[nodiscard]] unsigned language() const;
     // Help record `record` (docs/re/formats/lbx-text.md "Help records"): a title of which the first byte 0x14 means "no
     // heading", the page's text and the number of the record that continues it (0 = none).

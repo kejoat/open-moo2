@@ -10,9 +10,10 @@
 
 namespace openmoo2::app {
 
-// The notice due now for a game on `data_dir`: Classic in English only, and only while it was never shown. Nothing is
-// marked: the caller does that once the box is up.
+// The notice due now for a game on `data_dir`: Classic with the English texts of the data only (`played`), and only
+// while it was never shown; `words` = the language it speaks. Nothing is marked: the caller does that once the box is
+// up.
 [[nodiscard]] std::optional<std::string> game_start_texts_notice(const std::filesystem::path& data_dir, bool classic,
-                                                                 Language played);
+                                                                 DataLanguage played, Language words);
 
 }  // namespace openmoo2::app

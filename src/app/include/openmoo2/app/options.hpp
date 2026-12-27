@@ -114,6 +114,9 @@ struct Options {
     // SDL's video driver the environment asks for (SDL_VIDEO_DRIVER); main_entry() fills it, empty = SDL chooses.
     std::string video_driver{};
     std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
+    // --data-language: the language of the game's own texts where the data have several (#1565), over the file; run()
+    // puts the choice of the file in here when the command line has none.
+    std::optional<DataLanguage> data_language{};
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
     std::string settings_page{};   // --settings-page NAME: one page of them at the start (ui::kSettingsPages)
     bool tutorial_offer = false;   // --tutorial-offer: headless tests ask about the tutorial as at a first start

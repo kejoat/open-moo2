@@ -309,6 +309,25 @@ Key language_key() {
                 }};
 }
 
+Key data_language_key() {
+    return {
+        .name = "data_language",
+        .meaning =
+            "Language of the game's own texts, where your copy of the game has several; auto = as the "
+            "original of your copy starts. It counts from the next start on, also in Classic. "
+            "--data-language wins. There is no Polish: the original was never translated.",
+        .values = "auto, en, de, fr, es or it",
+        .example = "fr",
+        .read =
+            [](PlayerConfig& c, std::string_view text) {
+                const auto chosen = data_language_of(lower(text));
+                c.comfort.data_language = chosen.value_or(c.comfort.data_language);
+                return chosen.has_value();
+            },
+        .write =
+            [](const PlayerConfig& c) { return Lines{std::string{data_language_word(c.comfort.data_language).code}}; }};
+}
+
 // A size in pixels in a file, auto = {0, 0}.
 bool read_size(std::string_view text, int& width, int& height) {
     if (lower(text) == "auto") {
@@ -616,6 +635,7 @@ void add_program_keys(std::vector<Key>& t) {
                    std::array<std::string_view, 2>{"remake", "classic"}, "classic",
                    [](auto& c) -> auto& { return c.program.mode; }));
     t.push_back(language_key());
+    t.push_back(data_language_key());
     t.push_back(folder_key("data_dir",
                            "The folder with the imported game data; empty = the program's own folder. --data and "
                            "OPENMOO2_DATA_DIR win.",

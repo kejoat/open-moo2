@@ -7,8 +7,8 @@
 namespace openmoo2::ui {
 namespace {
 
-// The letter without its accent for the Latin-1 letters U+00C0 .. U+00FF; 0 = none.
-char base_letter(std::uint32_t cp) noexcept {
+// The letter without its accent for the Latin-1 letters U+00C0 .. U+00FF, always in lower case; 0 = none.
+char lower_base(std::uint32_t cp) noexcept {
     using namespace std::string_view_literals;  // the zeros are part of the table
     constexpr std::string_view kBases = "aaaaaaaceeeeiiiidnooooo\0ouuuuy\0\0aaaaaaaceeeeiiiidnooooo\0ouuuuy\0y"sv;
     return cp >= 0xC0 && cp <= 0xFF && cp - 0xC0 < kBases.size() ? kBases[cp - 0xC0] : '\0';
@@ -26,6 +26,11 @@ void append_utf8(std::string& out, std::uint32_t cp) {
 
 }  // namespace
 
+char base_letter(std::uint32_t cp) noexcept {
+    const char lower = lower_base(cp);
+    return lower != '\0' && cp < 0xE0 ? static_cast<char>(lower - 'a' + 'A') : lower;
+}
+
 // Text lower case without accents; umlauts optionally as two letters.
 std::string fold_for_search(std::string_view utf8, bool two_letters) {
     std::string out;
@@ -40,7 +45,7 @@ std::string fold_for_search(std::string_view utf8, bool two_letters) {
             continue;
         }
         const std::uint32_t cp = ((b & 0x1FU) << 6U) | (static_cast<std::uint8_t>(utf8[++i]) & 0x3FU);
-        const char base = base_letter(cp);
+        const char base = lower_base(cp);
         if (cp == 0xDF) {
             out += "ss";
         } else if (base == '\0') {

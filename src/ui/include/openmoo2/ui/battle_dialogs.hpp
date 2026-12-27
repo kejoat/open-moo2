@@ -184,11 +184,12 @@ struct ColonyPopupArt {
 
     // Texts of the player's own data.
     std::string title{};
-    std::string buildings{};       // "%d"
-    std::string colonists_text{};  // "%d"
-    std::string troops{};          // "%d %s"
-    std::string estimate{};        // "%d": hits before the bombing
-    std::string strikes{};         // "%d": hits left
+    std::string buildings{};           // "%d"
+    std::string colonists_text{};      // "%d"
+    std::string troops{};              // "%d %s"
+    bool defender_name_first = false;  // Italian data: "name: number" for the defenders, as in the original (#1565)
+    std::string estimate{};            // "%d": hits before the bombing
+    std::string strikes{};             // "%d": hits left
     std::string shield_name{};
     std::array<std::string, 4> defender_names{};
     std::string attacker_name{};

@@ -122,6 +122,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"controls", "Own keys", "key_*", "the row 'open:keys' opens their page"},
 
     {"interface", "Language", "language"},
+    {"interface", "Language", "data_language"},
     {"interface", "Language", "natural_names"},
     {"interface", "Language", "open:import"},
 

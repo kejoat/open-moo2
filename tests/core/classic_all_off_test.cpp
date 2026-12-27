@@ -22,6 +22,7 @@ const std::set<std::string>& kept_in_classic() {
                                               "voice_volume",
                                               "skip_intro",
                                               "language",
+                                              "data_language",  // of the data, not of the look
                                               "save_dir",
                                               "last_rules_classic",
                                               "last_rules_remake",

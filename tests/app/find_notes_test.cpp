@@ -87,7 +87,8 @@ TEST_CASE("app: the find window holds the stars whose names the player knows, no
     for (const ui::FindEntry& e : app::find_entries(g.session)) {
         if (e.kind == ui::FindKind::star) {
             found.push_back(e.number);
-            CHECK(e.name == render::font_text_to_utf8(view->stars[static_cast<std::size_t>(e.number)].name, false));
+            CHECK(e.name == render::font_text_to_utf8(view->stars[static_cast<std::size_t>(e.number)].name,
+                                                      openmoo2::DataLanguage::english));
         }
         CHECK(app::event_place_known(g.session, *view, {.place = e.place, .number = e.number}));
     }

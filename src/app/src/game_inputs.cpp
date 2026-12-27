@@ -36,14 +36,6 @@ constexpr std::string_view kExtension = ".LBX";
 // The text files that came with version 1.3: older data have none of them, newer data have all.
 constexpr std::array<std::string_view, 6> kLaterTexts{"ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX",
                                                       "JIMTEXT2.LBX", "RSTRING0.LBX", "BILLTEX2.LBX"};
-// The files of a language: its letters and one text file show that the data have it, the other one decides it.
-struct LanguageFiles {
-    std::string_view fonts, texts, decides;
-};
-constexpr std::array<LanguageFiles, 4> kLanguageFiles{{{"FONTSG.LBX", "HGSTRNGS.LBX", "ESTRGERM.LBX"},
-                                                       {"FONTSF.LBX", "HFSTRNGS.LBX", "ESTRFREN.LBX"},
-                                                       {"FONTSS.LBX", "HSSTRNGS.LBX", "ESTRSPAN.LBX"},
-                                                       {"FONTSI.LBX", "HISTRNGS.LBX", "ESTRITAL.LBX"}}};
 
 bool name_char(char c) {
     return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
@@ -64,14 +56,14 @@ std::string counted(const Session& session, const std::string& error) {
     return error;
 }
 
-// The file that decides the language is gone: the game would go on in another language.
+// The texts of the language that is played are gone. Files of another language do not matter (#1565).
 std::string language_fault(const content::DataFiles& files) {
-    for (const LanguageFiles& l : kLanguageFiles) {
-        if (files.file_path(l.fonts) && files.file_path(l.texts) && !files.file_path(l.decides)) {
-            return std::format("archive '{}' is not in the data folder '{}'", l.decides, content::to_utf8(files.dir()));
-        }
+    const DataLanguage played = files.language();
+    const std::string_view texts = content::language_files(played).e_strings;
+    if (played == DataLanguage::english || files.file_path(texts)) {
+        return {};
     }
-    return {};
+    return std::format("archive '{}' is not in the data folder '{}'", texts, content::to_utf8(files.dir()));
 }
 
 }  // namespace
@@ -246,9 +238,8 @@ std::string check_report_data(const Session& session) {
 
 void look_for_missing_file(Session& session) {
     const std::string file = std::exchange(session.data_missing, {});
-    // A file that decides the language is not taken back while the texts of another one are in use.
-    if (!file.empty() && session.files &&
-        std::ranges::none_of(kLanguageFiles, [&file](const LanguageFiles& l) { return l.decides == file; })) {
+    // The language of an open folder is decided once, so a file of another one changes nothing.
+    if (!file.empty() && session.files) {
         (void)session.files->look_again(file);
     }
 }

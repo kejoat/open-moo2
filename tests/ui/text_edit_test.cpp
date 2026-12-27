@@ -197,7 +197,12 @@ TEST_CASE("text field: which signs are taken", "[ui][text-edit]") {
     CHECK(ui::text_sign(0xFC, TextSigns::german) == "#");
     CHECK(ui::text_sign(0xFC, TextSigns::own_german) == "ü");
     CHECK(ui::text_sign(0xFC, TextSigns::game).empty());
-    CHECK(ui::text_sign(0xE9, TextSigns::own).empty());
+    // An accent the fonts do not have everywhere: its plain letter, so that a search finds the word (#1565).
+    CHECK(ui::text_sign(0xE9, TextSigns::own) == "e");
+    CHECK(ui::text_sign(0xC9, TextSigns::game) == "E");
+    CHECK(ui::text_sign(0xF1, TextSigns::german) == "n");
+    CHECK(ui::text_sign(0xE9, TextSigns::original).empty());
+    CHECK(ui::text_sign(0xD7, TextSigns::own).empty());
     CHECK(ui::text_sign('~', TextSigns::own).empty());
     CHECK(ui::text_sign(0x201E, TextSigns::own) == "\"");  // a curly quote
     CHECK(ui::text_sign(0x2019, TextSigns::game) == "'");
@@ -215,7 +220,7 @@ TEST_CASE("text field: pasted text is cleaned", "[ui][text-edit]") {
               "ber U\xCC\x88") == "über Ü");  // the dots as a character of their own
     CHECK(own("x\xCC\x88") == "x");
     CHECK(own("\xFF\xC3") == "");  // no UTF-8
-    CHECK(own("caf\xC3\xA9 \xF0\x9F\x98\x80!") == "caf !");
+    CHECK(own("caf\xC3\xA9 \xF0\x9F\x98\x80!") == "cafe !");
     CHECK(ui::pasted_text("a\r\nb\rc\n", TextSigns::own, true) == "a\nb\nc\n");
     CHECK(ui::pasted_text("Müßig [1]", TextSigns::german, false) == "M#|ig 1");
     CHECK(ui::pasted_text("u\xCC\x88", TextSigns::german, false) == "#");

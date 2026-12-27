@@ -22,14 +22,16 @@ namespace openmoo2::app {
 // The import screen as a screen of the running program. `window` serves the system dialogs (null = none, tests);
 // `restart` is called when the player chose "Restart the game" after a successful import, then the screen ends the
 // program loop. `config` is what ImportFlow needs (data folder, language). `game_saved`: the running game was saved
-// before, the page after the import says so.
+// before, the page after the import says so. `keep_texts` is told the language chosen for the game's texts there.
 [[nodiscard]] std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Window* window,
-                                                               std::function<void()> restart, bool game_saved = false);
+                                                               std::function<void()> restart, bool game_saved = false,
+                                                               std::function<void(DataLanguage)> keep_texts = {});
 
 // The words of the question (UTF-8): what becomes of the running game.
 [[nodiscard]] std::string reimport_question(const Session& session);
 // The question, the save and then the screen above. `restart` as above.
 [[nodiscard]] ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
-                                          std::function<void()> restart);
+                                          std::function<void()> restart,
+                                          std::function<void(DataLanguage)> keep_texts = {});
 
 }  // namespace openmoo2::app

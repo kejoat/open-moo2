@@ -11,7 +11,8 @@ namespace openmoo2::app {
 
 // A name of the player's data (font codes) as UTF-8.
 std::string data_name(const Session& session, std::string_view codes) {
-    return render::font_text_to_utf8(codes, session.assets && session.assets->language() == 1);
+    return render::font_text_to_utf8(
+        codes, session.assets ? static_cast<DataLanguage>(session.assets->language()) : DataLanguage::english);
 }
 
 // The data's language, else the one of the program.

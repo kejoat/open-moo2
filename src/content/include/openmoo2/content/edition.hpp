@@ -13,10 +13,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "openmoo2/content/data_language.hpp"
 
 namespace openmoo2::content {
 
@@ -101,9 +104,9 @@ inline constexpr std::string_view kFileMissing = "missing";
 // file after the other (docs/design/first-start.md "Needed files", #1442). Names in upper case; not every edition has
 // all of them.
 [[nodiscard]] std::span<const std::string_view> needed_files() noexcept;
-// Those that a set of files lacks (`there`: is this one in it?), and the files of the language its texts are shown in.
-// The files that came with version 1.3 count only when one of them is there.
-[[nodiscard]] std::vector<std::string> needed_files_missing(const std::function<bool(std::string_view)>& there);
+// Those that a set of files lacks (`there`: is this one in it?), with the files of the language its texts are shown in
+// (language_of_data, never `automatic`). The files that came with version 1.3 count only when one of them is there.
+[[nodiscard]] std::vector<std::string> needed_files_missing(const HasFile& there, DataLanguage language);
 
 // Files that only some games need, or needed late: the game starts without them and the player is told what will fail.
 enum class LateUse : std::uint8_t {
@@ -119,7 +122,7 @@ struct LateFile {
 };
 inline constexpr std::size_t kLateFileCount = 25;  // made-up data of a test have none of them
 // Those that a set of files lacks, with the texts of its language.
-[[nodiscard]] std::vector<LateFile> late_files_missing(const std::function<bool(std::string_view)>& there);
+[[nodiscard]] std::vector<LateFile> late_files_missing(const HasFile& there, DataLanguage language);
 
 // How far the source is from one edition.
 struct ProfileScore {
@@ -141,6 +144,9 @@ struct Detection {
     std::string edition_id{};  // best profile ("" if unknown)
     std::string edition_label{};
     std::string language_hint{};
+    // What the original in this folder starts in ("fr"), from its program or its installer (data_language.hpp); "" = no
+    // installed copy, or it does not say.
+    std::string original_language{};
     std::vector<std::string> languages{};  // text sets present, e.g. {"en", "de"}
     std::string community_patch{};         // "1.50" if ORION150.EXE sits next to the data, else ""
     // Community patch evidence (hashes only): the build of ORION150.EXE ("1.51" when its SHA-256 is the known one,
@@ -170,6 +176,13 @@ struct Detection {
     [[nodiscard]] bool is_patch() const noexcept { return edition_id.starts_with("patch-"); }
 };
 
+// What the original of this copy starts in, as far as it is known: its program or its installer say it, else the
+// edition does (the box it was sold in).
+[[nodiscard]] std::optional<DataLanguage> original_language_of(const Detection& detection);
+// False when nobody can tell: an unknown copy, or an older one with official patches, whose program is that of the
+// patch.
+[[nodiscard]] bool original_language_known(const EditionTable& table, const Detection& detection);
+
 // stage ("hash"), files done, files total.
 using ProgressFn = std::function<void(std::string_view stage, std::size_t done, std::size_t total)>;
 
@@ -190,7 +203,8 @@ using FileFn = std::function<void(std::string_view name)>;
 [[nodiscard]] bool is_official_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
 
 // Names the edition a set of files is (issue #584: what an older copy is once the patch's files are in it). Only name,
-// size, hash and damage of `files` are looked at; nothing is read. detect() ends with this.
+// size, hash and damage of `files` are looked at, and the folder is asked for the language of an installed copy.
+// detect() ends with this.
 [[nodiscard]] Detection identify(const std::filesystem::path& data_root, std::vector<SourceFile> files,
                                  const EditionTable& table);
 

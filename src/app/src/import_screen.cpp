@@ -97,6 +97,7 @@ Rect button_rect(ImportButton button) noexcept {
         case ImportButton::remove:
             return {kSideX, 222, kSideButton.w, 24};
         case ImportButton::patch:
+        case ImportButton::texts:
             return {224, 428, kPatchButton.w, kPatchButton.h};
         case ImportButton::quit:
             return {16, 428, kMainButton.w, kMainButton.h};
@@ -141,6 +142,24 @@ void ImportScreen::flip_access(std::size_t line) {
     host_.keep_access(host_.access);
 }
 
+DataLanguage ImportScreen::texts_language() const {
+    const ImportedLanguages& now = view_.languages;
+    return std::ranges::find(now.there, host_.data_language) != now.there.end() ? host_.data_language : now.starts_in;
+}
+
+void ImportScreen::next_texts_language() {
+    const ImportedLanguages& now = view_.languages;
+    if (now.there.empty()) {
+        return;
+    }
+    auto next = std::ranges::find(now.there, texts_language());
+    next = next == now.there.end() || std::next(next) == now.there.end() ? now.there.begin() : std::next(next);
+    // The language it starts in anyway is no choice, unless nobody knows it: then a later import must not change it.
+    host_.data_language = *next == now.starts_in && now.known ? DataLanguage::automatic : *next;
+    OPENMOO2_LOG_INFO("app", "import screen: texts of the game in '{}'", data_language_word(*next).code);
+    host_.keep_data_language(host_.data_language);
+}
+
 ImportScreen::ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host)
     : flow_(flow), language_(language), host_(std::move(host)) {
     view_ = flow_.snapshot();
@@ -176,6 +195,10 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
         case FlowPhase::done:
             if (!reopened()) {  // reopened: the data has changed, the program has to restart
                 add(ImportButton::quit, t.quit);
+            }
+            if (host_.keep_data_language && view_.languages.there.size() > 1) {
+                const DataLanguageWord& word = data_language_word(texts_language());
+                add(ImportButton::texts, language_ == Language::german ? word.german : word.english);
             }
             add(ImportButton::start, reopened() ? t.restart_game : t.start_game);
             break;
@@ -213,7 +236,10 @@ std::string ImportScreen::detail_text() const {
         case FlowPhase::importing:
             return describe_progress(view_, language_);
         case FlowPhase::done:
-            return describe_result(view_, language_) + restart_text();
+            return describe_result(view_, language_,
+                                   host_.keep_data_language ? texts_language() : DataLanguage::automatic,
+                                   host_.data_language == DataLanguage::automatic) +
+                   restart_text();
         case FlowPhase::failed:
             return describe_failure(view_, language_);
     }
@@ -287,6 +313,9 @@ ui::Transition ImportScreen::press(ImportButton button) {
         case ImportButton::cancel:
         case ImportButton::stop_check:
             flow_.cancel();
+            break;
+        case ImportButton::texts:
+            next_texts_language();
             break;
         case ImportButton::back:
             flow_.back_to_list();
@@ -405,6 +434,9 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
             }
             break;
         case FlowPhase::done:
+            if (e.key == ui::Key::character && !e.ctrl && !e.alt && lower_key(e.character) == t.texts_key) {
+                return press_if_enabled(ImportButton::texts);
+            }
             if (offers_access() && e.key == ui::Key::character && e.character >= '0' && !e.ctrl && !e.alt) {
                 flip_access(static_cast<std::size_t>(e.character - '0'));
             }
@@ -580,6 +612,11 @@ void ImportScreen::draw(ui::Surface& surface) {
         const std::int32_t y = b.rect.y + (b.rect.h - 14) / 2 - 2;  // the capitals (rows 1..7 of the font) are centred
         const std::uint8_t colour = b.enabled ? kWhite : kTextOff;
         const Rect clip{b.rect.x + 2, b.rect.y + 2, b.rect.w - 4, b.rect.h - 4};
+        if (b.id == ImportButton::texts) {  // what it chooses in small letters, and its key; the language below
+            text({text_x_centred(b.rect, t.texts, 1), b.rect.y + 5}, t.texts, 1, kAccent, &clip);
+            text({text_x_centred(b.rect, b.label, 2), b.rect.y + 16}, b.label, 2, colour, &clip);
+            continue;
+        }
         text({text_x_centred(b.rect, b.label, 2), y}, b.label, 2, colour, &clip);
         // The hot key letter is underlined.
         if (view_.phase == FlowPhase::choose && b.enabled) {

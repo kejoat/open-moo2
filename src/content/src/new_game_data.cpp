@@ -182,8 +182,15 @@ Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data,
     return list;
 }
 
+std::string_view credits_archive(const DataFiles& data) {
+    constexpr std::array<std::string_view, kDataLanguages> kArchives{"CREDITS.LBX", "GERCRDTS.LBX", "FRECRDTS.LBX",
+                                                                     "SPACRDTS.LBX", "ITACRDTS.LBX"};
+    const std::string_view own = kArchives[static_cast<std::size_t>(data.language())];
+    return data.file_path(own) ? own : kArchives[0];
+}
+
 Expected<std::vector<std::pair<std::string, std::string>>, std::string> load_credit_rows(DataFiles& data) {
-    const auto table = read_table(data, "CREDITS.LBX", 0);
+    const auto table = read_table(data, credits_archive(data), 0);
     if (!table) {
         return Unexpected{table.error()};
     }

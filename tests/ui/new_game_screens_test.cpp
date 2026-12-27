@@ -1020,7 +1020,8 @@ TEST_CASE("main menu: Classic's credits rise to the title and get darker at both
     CHECK(colours_at(170) == Slots{212, 211, 209});
     // Nothing above the window; the first picture is that of step 1.
     bool above = false;
-    for (state.credit_step = 0; state.credit_step < ui::kCreditCycleSteps; ++state.credit_step) {
+    for (state.credit_step = 0; state.credit_step < ui::credit_cycle_steps(art->credit_rows.size(), false);
+         ++state.credit_step) {
         ui::draw_main_menu(shown, *art, state);
         for (std::int32_t x = ui::kCreditClip.x1; x <= ui::kCreditClip.x2; ++x) {
             above = above || shown.pixels().at({x, ui::kCreditClip.y1 - 1}) != 1;
@@ -1046,7 +1047,7 @@ TEST_CASE("main menu: after the last credits the window stays empty until the ro
     for (const bool behind : {false, true}) {
         CAPTURE(behind);
         state.credits_behind = behind;
-        const std::int32_t cycle = ui::credit_cycle_steps(behind);
+        const std::int32_t cycle = ui::credit_cycle_steps(art->credit_rows.size(), behind);
         CHECK_FALSE(empty_at(cycle - 30));  // the last row is under the title
         for (std::int32_t step = cycle - 11; step <= cycle; ++step) {
             CHECK(empty_at(step));
