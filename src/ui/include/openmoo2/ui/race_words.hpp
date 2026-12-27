@@ -6,8 +6,10 @@
 // the metal in our own lettering (lettering.hpp). Nothing of the pictures is stored here; Classic and the other
 // languages keep them as they are.
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -26,6 +28,11 @@ struct RaceWords {
 // The German words: the peoples as the data's lists name them (with the natural names if they are on), the rest is
 // ours.
 [[nodiscard]] Expected<RaceWords, std::string> german_race_words(Assets& assets);
+
+// The width of the letters a word gets on a button (LetterStyle's tiers): ordinary ones where they keep clear of the
+// ends of the metal, else the widest that have room. 0 to kNarrowestName look like the painted ones, more are squeezed.
+inline constexpr std::size_t kNarrowestName = 2;
+[[nodiscard]] std::size_t race_name_tier(std::string_view utf8);
 
 // The metal of each button without its word, from the buttons of the same column: where the lit picture shows another
 // colour, there is the word; under it the others show the bare plate, else the nearest bare pixel of the row counts.
