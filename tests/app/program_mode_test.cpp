@@ -9,8 +9,11 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -151,4 +154,58 @@ TEST_CASE("program mode: a Remake game that Classic saves stays one (#1515)", "[
     CHECK(app::game_save_path(session, p->game.root, "SAVE2").filename() == "SAVE2.omsave");
     REQUIRE(app::write_auto_save(session).empty());
     CHECK(fs::exists(p->game.root / "SAVE10.omsave"));
+}
+
+TEST_CASE("program mode: a main menu that cannot be shown changes nothing in the running game (#1545)",
+          "[app][mode][classic]") {
+    const auto p = load("openmoo2-mode-no-menu", kRemake, kClassic);
+    app::Session& session = p->game.session;
+    REQUIRE(session.in_game);
+    REQUIRE_FALSE(app::open_main_menu(p->game.options, session));  // the made-up data has no pictures for it
+    CHECK(session.in_game);
+    CHECK(session.game_mode == kRemake);
+    CHECK(app::game_save_path(session, p->game.root, "SAVE2").filename() == "SAVE2.omsave");
+}
+
+TEST_CASE("program mode: what a Remake game had put right at loading is put right in Classic as well (#1545)",
+          "[app][mode][classic][sidecar]") {
+    constexpr std::size_t kRecord = 7 * 0x3B, kStatus = kRecord + 0x39, kEmployer = kRecord + 0x3A,
+                          kPost = kRecord + 0x35;
+    // A leader in service whom nobody employs: the original leaves it so, the Remake sets him free (#1386).
+    const auto status_after_loading = [&](save::SidecarMode writer) {
+        test::saves::Game g = test::saves::running_game("openmoo2-mode-links", writer);
+        save::SaveFile odd = *g.session.save;
+        REQUIRE(odd.star_gap.size() > kEmployer);
+        odd.star_gap[kStatus] = 0;
+        odd.star_gap[kEmployer] = 0xFF;
+        odd.star_gap[kPost] = odd.star_gap[kPost + 1] = 0xFF;
+        fs::create_directories(g.root);
+        const fs::path file = app::game_save_path(g.session, g.root, "SAVE1");
+        REQUIRE(app::write_game_save(g.session, odd, file).empty());
+        g.session.program_mode = kClassic;
+        g.options.load = file.string();
+        const auto map = app::open_galaxy_map(g.options, g.session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        return static_cast<int>(g.session.save->star_gap[kStatus]);
+    };
+    CHECK(status_after_loading(kClassic) == 0);
+    CHECK(status_after_loading(kRemake) == 0xFF);
+}
+
+TEST_CASE("program mode: Classic keeps the list of those who are still to be told that they fell (#1545)",
+          "[app][mode][classic][hotseat]") {
+    app::Session session;
+    session.program_mode = kClassic;
+    session.game_mode = kRemake;
+    session.save = std::make_shared<const save::SaveFile>();
+    session.viewer = 1;
+    session.loaded_windows = {app::WaitingWindows{.empire = 1, .reports = {"mine"}, .fallen = {3}}};
+    app::restore_waiting_windows(session);  // he sits down, or he is the last one left
+    CHECK(session.pending_reports == std::vector<std::string>{"mine"});
+    session.pending_reports.clear();
+    session.loaded_windows.clear();  // a turn ends
+    const auto saved = app::parse_waiting_windows(app::waiting_window_lines(session));
+    REQUIRE(saved.size() == 1);
+    CHECK(saved[0].fallen == std::vector<std::uint16_t>{3});
 }

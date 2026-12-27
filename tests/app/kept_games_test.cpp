@@ -393,6 +393,75 @@ TEST_CASE("kept games: a click and the quick save keep a further state, too; Cla
     }
 }
 
+// Classic can load a game of the Remake. What is written over then is a file of the Remake (#1545).
+TEST_CASE("kept games: a game of the Remake loses no state in Classic either (#1545)", "[app][saves][kept][classic]") {
+    Game g = running_game("openmoo2-kept-remake-in-classic", kRemake);
+    g.session.program_mode = kClassic;
+    g.session.comforts = ComfortFeatures::none();
+    const fs::path ten = g.root / "SAVE10.omsave";
+    const fs::path three = g.root / "SAVE3.omsave";
+    SECTION("whoever writes keeps the further state") {
+        for (const int way : {0, 1, 2}) {
+            INFO("way " << way);
+            fs::remove_all(g.root);
+            const auto write = [&] {
+                switch (way) {
+                    case 0:
+                        return app::write_auto_save(g.session);
+                    case 1:
+                        return app::save_to_slot(g.session, 3, "mine");
+                    default:
+                        return app::write_closing_save(g.session);
+                }
+            };
+            load_state(g.session, 35200);
+            REQUIRE(write().empty());
+            load_state(g.session, 35100);
+            REQUIRE(write().empty());
+            CHECK(date_of(way == 1 ? three : ten) == 35100);
+            CHECK(kept_dates(g.root) == Dates{35200});
+        }
+    }
+    SECTION("a second place for the closing of the window keeps it, too") {
+        fs::create_directories(g.root);
+        const fs::path closed = g.root / (std::string{app::kClosedSaveName} + ".omsave");
+        put_state(g.session, closed, 35200, "a");
+        load_state(g.session, 35200, "a100b");
+        REQUIRE(app::write_auto_save(g.session).empty());
+        load_state(g.session, 35100);
+        const test::HeldFile held(ten);
+        REQUIRE(app::write_closing_save(g.session).empty());
+        CHECK(date_of(closed) == 35100);
+        CHECK(kept_dates(g.root) == Dates{35200});
+    }
+    SECTION("a mere look writes nothing") {
+        REQUIRE(app::save_to_slot(g.session, 3, "old").empty());
+        load_state(g.session, 35100);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        const std::string before = bytes_of(ten);
+        REQUIRE(app::load_into_session(g.options, g.session, three).has_value());
+        REQUIRE(g.session.game_mode == kRemake);
+        CHECK(app::nothing_played(g.session));
+        CHECK(app::leave_program(g.options, g.session).kind == ui::Transition::Kind::quit);
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK(bytes_of(ten) == before);
+        CHECK(app::kept_files(g.root).empty());
+    }
+    SECTION("a slot whose game cannot be kept is not written over without a question") {
+        load_state(g.session, 35200);
+        REQUIRE(app::save_to_slot(g.session, 3, "further").empty());
+        const std::string there = bytes_of(three);
+        load_state(g.session, 35100);
+        {
+            // Room for the save itself, none for a kept copy.
+            const DiskFullAfter disk(1000, app::next_kept_file(g.root).filename());
+            CHECK_FALSE(app::save_to_slot(g.session, 3, "mine").empty());
+        }
+        CHECK(bytes_of(three) == there);
+        CHECK_FALSE(app::kept_question(g.session, 3).empty());
+    }
+}
+
 TEST_CASE("kept games: two ways of one game, both can always be found (#1122)", "[app][saves][kept]") {
     Game g = running_game("openmoo2-kept-lines", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
