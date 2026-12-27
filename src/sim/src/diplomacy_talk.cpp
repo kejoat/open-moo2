@@ -1019,7 +1019,9 @@ void Diplomacy::ai_ask_human() {
 // -------------------------------------------------------
 // One of the reasons the empire gives for saying no (some drawn when they apply).
 I Diplomacy::refusal_message(int a, int h) {
-    if (rnd(4) == 1 && u8(a, kV6DF, h) != 0) {
+    // With the repair not for a treaty the empire has ended itself and only names in a statement that waits.
+    const bool own_end = r_.fix_treaty_end_penalty && names_ended_treaty(u8(a, kEvPool, h));
+    if (rnd(4) == 1 && u8(a, kV6DF, h) != 0 && !own_end) {
         return 0x8B;
     }
     if (rnd(4) == 1 && u8(a, kPers) == 4 && u8(a, kV727, h) != 0) {
