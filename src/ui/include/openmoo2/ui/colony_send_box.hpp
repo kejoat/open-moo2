@@ -76,9 +76,7 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
     void press_lost() override { bar_hold_.let_go(); }
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
-    }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return list_key(key); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;

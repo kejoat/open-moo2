@@ -229,15 +229,16 @@ void draw_more_sorts_mark(Surface& surface, std::int32_t down) {
 
 ColonyPeople colony_people(const sim::ColoniesListView& view, const sim::ColoniesListRow& row,
                            const ColoniesListTexts& texts) {
-    // One group per people's name; natives and androids are peoples of their own.
+    // One group per people's name; natives and androids are peoples of their own, whatever a race is called (#1481).
     struct Group {
         ColonyPeople people{};
+        sim::PopKind kind = sim::PopKind::ordinary;
         std::int32_t number = 0;
         std::int32_t count = 0;
     };
     std::vector<Group> groups;
     for (const sim::PopSight& pop : row.view.pops) {
-        Group g{.people = {.own = false}, .number = pop.race, .count = 1};
+        Group g{.people = {.own = false}, .kind = pop.kind, .number = pop.race, .count = 1};
         if (pop.kind == sim::PopKind::native) {
             g.people.name = texts.e_string(kNativeWord);
             g.number = sim::kRaceCount;
@@ -250,7 +251,8 @@ ColonyPeople colony_people(const sim::ColoniesListView& view, const sim::Colonie
                 g.people.name = view.races[pop.empire];
             }
         }
-        const auto same = std::ranges::find_if(groups, [&](const Group& o) { return o.people.name == g.people.name; });
+        const auto same = std::ranges::find_if(
+            groups, [&](const Group& o) { return o.kind == g.kind && o.people.name == g.people.name; });
         if (same == groups.end()) {
             groups.push_back(std::move(g));
         } else {

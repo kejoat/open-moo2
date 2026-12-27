@@ -230,9 +230,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     void press_lost() override { bar_hold_.let_go(); }
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
-    }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return list_key(key); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // Name, building line and BUY of every line in sight, the sort buttons, RETURN.
