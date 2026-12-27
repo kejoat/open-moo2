@@ -33,12 +33,15 @@ Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
     // Every queue row must point into the building, technology and group tables.
     for (std::size_t i = 0; i < kAiQueueRows; ++i) {
         const AiQueueRow& q = r.queue_tech[i];
-        if (q.building < 1 || q.building > 48 || q.tech > 255 || q.pop_term > 2 || q.group > 4 || q.tech < 0 ||
-            q.pop_term < 0 || q.group < 0) {
-            return Unexpected{at(*f.find("ai.queue_tech"), "ai.queue_tech") + " row " + std::to_string(i + 1) +
-                              ": building " + std::to_string(q.building) + ", technology " + std::to_string(q.tech) +
-                              ", term " + std::to_string(q.pop_term) + ", group " + std::to_string(q.group) +
-                              " outside the tables"};
+        struct Index {
+            std::size_t col;
+            std::int32_t value, lowest, highest;
+        };
+        for (const Index& x : {Index{0, q.building, 1, 48}, Index{1, q.tech, 0, 255}, Index{4, q.pop_term, 0, 2},
+                               Index{5, q.group, 0, 4}}) {
+            if (x.value < x.lowest || x.value > x.highest) {
+                return rule_outside(f, "ai.queue_tech", i, x.col, x.value, x.lowest, x.highest);
+            }
         }
     }
     OPENMOO2_LOG_TRACE("sim", "ai rules: read");

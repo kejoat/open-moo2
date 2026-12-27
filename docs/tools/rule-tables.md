@@ -38,9 +38,10 @@ table galaxy.farms 1 5            # a table: name, rows, columns ...
 ## Errors
 
 The loader never guesses. Every problem is an error naming file, line and value, for example
-`galaxy.rules:74: table 'galaxy.food' row 1 has 9 values, expected 10`, `galaxy.size_limits: the last limit must be 10`,
+`galaxy.rules:74: table 'galaxy.food' row 1 has 9 values, expected 10`, `galaxy.rules:102: 'galaxy.size_limits.4': the last limit must be 10`,
 `rule table 'galaxy.zone' is missing`, `overlay changes 'x' which the base set does not define`. Values are also
-range-checked (for example a climate weight column that sums to 0 would make a weighted pick find nothing).
+range-checked (for example a climate weight column that sums to 0 would make a weighted pick find nothing). A single number has the name a mod gives
+it: table, row and column from 0, a table of one row only the column, `N` = every row.
 
 ## Galaxy tables (area `galaxy`)
 

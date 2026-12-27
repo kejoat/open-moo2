@@ -372,5 +372,5 @@ TEST_CASE("research rules: a branch that turns back on itself is refused (#937)"
     fields[3 * second + 1] = static_cast<std::int32_t>(first);
     const auto bad = sim::ResearchRules::from_rule_file(file);
     REQUIRE_FALSE(bad.has_value());
-    CHECK(bad.error().find("the chain of branch 1") != std::string::npos);
+    CHECK(bad.error().find("the chain from 'research.column_chain_start.0'") != std::string::npos);
 }

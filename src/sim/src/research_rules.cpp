@@ -30,11 +30,10 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
     OPENMOO2_TRY(row(f, "research.column_order", r.column_order, 1, kResearchColumns));
     OPENMOO2_TRY(scalar(f, "research.hyper_step", r.hyper_step, 0, 1'000'000));
     // Cross checks: every index a rule table holds must point into a table, or a lookup would leave it.
-    const auto where = [&f](std::string_view name) { return at(*f.find(name), name); };
     for (int i = 0; i < kResearchFields; ++i) {
         if (r.field_next[static_cast<std::size_t>(i)] >= kResearchFields) {
-            return Unexpected{where("research.field") + " row " + std::to_string(i + 1) + ": next field " +
-                              std::to_string(r.field_next[static_cast<std::size_t>(i)]) + " is not a field"};
+            return rule_outside(f, "research.field", static_cast<std::size_t>(i), 1,
+                                r.field_next[static_cast<std::size_t>(i)], 0, kResearchFields - 1);
         }
     }
     // Every branch must come to an end: a chain that turns back on itself would keep who walks it for ever (#937).
@@ -42,19 +41,23 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
         std::int32_t field = r.column_chain_start[c];
         for (int steps = 0; field != 0; ++steps) {
             if (steps > kResearchFields) {
-                return Unexpected{where("research.field") + ": the chain of branch " + std::to_string(c + 1) +
-                                  " (from field " + std::to_string(r.column_chain_start[c]) + ") does not end"};
+                return Unexpected{rule_at(f, "research.field", kAnyPlace, 1) + ": the chain from " +
+                                  rule_number(f, "research.column_chain_start", 0, c) + " (field " +
+                                  std::to_string(r.column_chain_start[c]) + ") does not end"};
             }
             field = r.field_next[static_cast<std::size_t>(field)];
         }
     }
     for (int a = 0; a < kResearchApps; ++a) {
         const auto k = static_cast<std::size_t>(a);
-        if (r.app_field[k] >= kResearchFields || r.app_kind[k] < 0 || r.app_kind[k] >= kResearchKinds ||
-            r.app_flag[k] > 1) {
-            return Unexpected{where("research.app") + " row " + std::to_string(a + 1) + ": field " +
-                              std::to_string(r.app_field[k]) + ", flag " + std::to_string(r.app_flag[k]) + ", kind " +
-                              std::to_string(r.app_kind[k]) + " outside the tables"};
+        if (r.app_field[k] >= kResearchFields) {
+            return rule_outside(f, "research.app", k, 0, r.app_field[k], -1, kResearchFields - 1);
+        }
+        if (r.app_flag[k] > 1) {
+            return rule_outside(f, "research.app", k, 1, r.app_flag[k], 0, 1);
+        }
+        if (r.app_kind[k] < 0 || r.app_kind[k] >= kResearchKinds) {
+            return rule_outside(f, "research.app", k, 2, r.app_kind[k], 0, kResearchKinds - 1);
         }
         if (r.app_field[k] == 0 || r.app_field[k] == kUnreachableField || r.app_field[k] < 0) {
             continue;  // start techs, the unused field and never researchable apps have no slot
@@ -65,8 +68,9 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
             ++free_slot;
         }
         if (free_slot == slots.size()) {
-            return Unexpected{where("research.app") + " row " + std::to_string(a + 1) + ": field " +
-                              std::to_string(r.app_field[k]) + " has more than 4 apps"};
+            // Which of the five is one too many nobody can say: the message names the column.
+            return Unexpected{rule_at(f, "research.app", kAnyPlace, 0) + ": more than 4 technologies have field " +
+                              std::to_string(r.app_field[k])};
         }
         slots[free_slot] = a;
     }
