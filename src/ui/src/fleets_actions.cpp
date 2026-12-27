@@ -640,7 +640,10 @@ Transition FleetsScreen::click_star(std::size_t star) {
         OPENMOO2_LOG_DEBUG("ui", "fleets screen: move to star {} not possible: blocked {}, out of range {}, refused {}",
                            star, plan->blocked, plan->out_of_range, plan->refused);
         if (plan->blocked) {
-            return box(FleetsHooks::Box::warning, std::format("{} to {}", t.h_string(kHLaneBlocked), name));
+            // The original names the goal in any case; the Remake does not tell a name the player does not know.
+            const bool named = hooks_.names_unknown_star || view_.star_facts[star].known;
+            return box(FleetsHooks::Box::warning, named ? std::format("{} to {}", t.h_string(kHLaneBlocked), name)
+                                                        : std::string{t.h_string(kHLaneBlocked)});
         }
         if (plan->out_of_range) {
             return box(FleetsHooks::Box::warning, view_.star_facts[star].explored ? t.format(kHOutOfRange, {name})

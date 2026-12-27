@@ -218,6 +218,39 @@ TEST_CASE("fleets screen: marking, the filters and the arrows", "[ui][fleets]") 
     CHECK(screen.selected_slots() == std::vector<std::uint16_t>{7});
 }
 
+TEST_CASE("fleets screen: a black hole in the way does not tell the name of an unknown star, except in Classic",
+          "[ui][fleets]") {
+    for (const bool classic : {false, true}) {
+        for (const bool known : {false, true}) {
+            std::string told;
+            ui::FleetsHooks hooks;
+            hooks.names_unknown_star = classic;
+            hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) {
+                sim::MovePlan plan;
+                plan.ok = false;
+                plan.blocked = true;
+                return std::optional{plan};
+            };
+            hooks.order = [](const sim::Command&) { return sim::CommandResult{}; };
+            hooks.box = [&told](ui::FleetsHooks::Box, const std::string& text) {
+                told = text;
+                return ui::Transition::stay();
+            };
+            sim::FleetsView view = order_view();
+            for (std::size_t s = 0; s < view.stars.size(); ++s) {
+                view.stars[s].name = "Secret";
+                view.stars[s].black_hole = false;
+                view.star_facts[s].known = known;
+            }
+            ui::FleetsScreen screen(view, screen_art(), hooks);
+            screen.handle(press_at(ui::kFleetsAllAt));
+            REQUIRE_FALSE(screen.selected_slots().empty());
+            static_cast<void>(screen.send_to(0));
+            CHECK(told == (classic || known ? "text to Secret" : "text"));
+        }
+    }
+}
+
 TEST_CASE("fleets screen: scrapping asks, and NO leaves everything", "[ui][fleets]") {
     ui::FleetsHooks hooks;
     std::vector<sim::Command> orders;

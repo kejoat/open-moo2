@@ -197,10 +197,11 @@ struct FleetsHooks {
     std::function<Transition()> leaders{};
     std::function<Transition(std::uint16_t ship)> ship_window{};  // a right click on an own ship
     std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
-    bool fix_scrap_message = true;  // fix.ui.scrap_message: no message without a technology, each named once
-    bool fix_scroll_bar = true;     // fix.ui.fleet_scroll_bar: right after another fleet, too
-    bool original_fields = false;   // Classic: of two stars close together the first of the table takes the pointer
-    bool fix_relocate_all = true;   // fix.ui.relocate_unexplored: F5 refuses what the RELOCATE button refuses
+    bool fix_scrap_message = true;   // fix.ui.scrap_message: no message without a technology, each named once
+    bool fix_scroll_bar = true;      // fix.ui.fleet_scroll_bar: right after another fleet, too
+    bool original_fields = false;    // Classic: of two stars close together the first of the table takes the pointer
+    bool names_unknown_star = true;  // Classic: the box about a black hole names the goal also when nobody knows it
+    bool fix_relocate_all = true;    // fix.ui.relocate_unexplored: F5 refuses what the RELOCATE button refuses
 };
 
 // The fleets screen: scan fleets and stars, mark ships, move, relocate and scrap.
