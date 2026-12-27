@@ -64,6 +64,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "monster-demand"; }
     // What the monster says now.
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(state_); }
+    [[nodiscard]] const Model& model() const noexcept { return model_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
