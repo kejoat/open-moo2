@@ -1,6 +1,20 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q119",
+			"when": "now",
+			"issue": 1578,
+			"title": "Linux: a title bar for the window needs a small part from outside",
+			"asked": "2026-12-27",
+			"about": "On some Linux desktops (GNOME) our window has no title bar: no name, no buttons to close or shrink it, nothing to move it by. Games get one there through a small common helper called libdecor, which the player's system brings along. To be able to use it, our build needs its description file, one header under the MIT licence, fetched from the project's own page with a fixed version and check number. Nothing of it is packed into the game, and without the helper everything works as today. It is a new part from outside, so it is your choice. It is built and tried without a visible window.",
+			"options": [
+				{ "key": "a", "name": "Use it", "means": "GNOME players get a normal title bar. One more line in the list of third parties; the build fetches one more small file." },
+				{ "key": "b", "name": "Without it", "means": "The window stays without a title bar there. It can be closed with the keyboard or from the menu, and full screen looks the same." }
+			],
+			"recommend": "a",
+			"why": "GNOME is the desktop most Linux players have, and a window without a title bar looks broken. The part is small, has a free licence, and nothing of it goes into our package."
+		}
 	],
 	"solved": [
 		{ "id": "S162", "issue": 1568, "date": "2026-12-27", "title": "Ending an alliance lowers your reputation", "decision": "Repaired in the Remake, as a switch: whoever breaks an alliance is disliked for it.", "effect": "On in new games of the Remake, off in Classic, and it can be switched off. Running games keep their course until the switch is set." },
