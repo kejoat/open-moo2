@@ -965,8 +965,11 @@ int AiFleets::monster_target(int ship, const ByteTable& marked) {  // 0xDB6D2
         if (pl.u8(i, 0x24) != 0) {
             continue;
         }
-        const std::int64_t v = aiu::isqrt(aiu::isqrt(pl.u32(i, 0x32))) + pl.i16(i, 0x5EA) + pl.i16(i, 0x5E8) / 4 +
-                               static_cast<std::int64_t>(pl.i16(i, 0x60C)) * 4;
+        // A debt is a very large number for the original, so it draws monsters more than any treasury (#1741).
+        const auto treasury = static_cast<std::int32_t>(pl.u32(i, 0x32));
+        const int rich = aiu::isqrt(aiu::isqrt_of_balance(treasury, ai_.rules().fix_shortage_as_wealth));
+        const std::int64_t v =
+            rich + pl.i16(i, 0x5EA) + pl.i16(i, 0x5E8) / 4 + static_cast<std::int64_t>(pl.i16(i, 0x60C)) * 4;
         val[static_cast<std::size_t>(i)] = v & 0xFFFFFFFF;
         alive[static_cast<std::size_t>(i)] = true;
     }
