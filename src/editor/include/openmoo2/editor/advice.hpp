@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the guide of the campaign editor knows for its author (docs/design/campaign-editor-steps.md section 1, #1638):
+// numbers that fit the galaxy, a judgement of the galaxy, the texts as long as he writes none, the goals as sentences
+// with fields, and what is certain to go wrong, with a repair. Pure functions on the plan and the galaxy.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/editor/galaxy_facts.hpp"
+#include "openmoo2/editor/plan.hpp"
+
+namespace openmoo2::editor {
+
+// ---- numbers that fit ----
+// A new task of a card with numbers from this galaxy; `rival` and the star are chosen, too. Empty = not possible here
+// (no free star to settle, no opponent).
+[[nodiscard]] std::optional<Task> new_task(Card card, const Plan& plan, const GalaxyFacts& galaxy, bool german);
+// `to` as it is after a change from `from`: numbers the author has not touched become those that fit now, on another
+// galaxy the places move to stars that can be settled, and goals about an opponent that is gone go with it.
+[[nodiscard]] Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFacts& now);
+
+// ---- words ----
+// What the author reads about the galaxy: how far, how much room, what that is good for.
+[[nodiscard]] std::string galaxy_words(const GalaxyFacts& galaxy, bool german);
+// What there is at a star: how far, how many good planets, whose home, a guard.
+[[nodiscard]] std::string star_words(const GalaxyFacts& galaxy, int star, bool german);
+// Whether a new campaign may begin with it: neither tight nor empty.
+[[nodiscard]] bool fair_galaxy(const GalaxyFacts& galaxy);
+// The texts the program writes from the plan, in the language of the campaign.
+[[nodiscard]] std::string own_title(std::string_view language);
+[[nodiscard]] std::string own_begin(const Plan& plan);
+[[nodiscard]] std::string own_end(const Plan& plan);
+
+// A goal as a sentence with fields. The order of the fields is that of the language.
+enum class FieldKind : std::uint8_t { none, must, count, hold, until, star, rival, treaty };
+struct Piece {
+    std::string text{};
+    FieldKind field = FieldKind::none;  // none = plain words between the fields
+    friend bool operator==(const Piece&, const Piece&) = default;
+};
+// `rivals` = the names of the opponents, in the order of the plan.
+[[nodiscard]] std::vector<Piece> sentence_of(const Task& task, const Plan& plan, const std::vector<std::string>& rivals,
+                                             bool german);
+// The next or the one before of a field's values; a number moves by one step, or by ten.
+[[nodiscard]] Task stepped(const Task& task, FieldKind field, int by, bool large, const Plan& plan);
+// The number of a field and its limits; empty = the field is no number.
+struct NumberField {
+    int value = 0, least = 0, most = 0;
+};
+[[nodiscard]] std::optional<NumberField> number_of(const Task& task, FieldKind field);
+[[nodiscard]] Task with_number(Task task, FieldKind field, int value);
+
+// ---- what is certain ----
+struct Advice {
+    enum class Kind : std::uint8_t {
+        fine,
+        look,  // the map starts, but this cannot come true
+        stop,  // the map cannot start
+    };
+    Kind kind = Kind::fine;
+    Words text{};
+    std::optional<Plan> repaired{};  // with it a button that does it
+    Words button{};
+    std::string task{};  // the goal it is about
+};
+[[nodiscard]] Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy);
+
+}  // namespace openmoo2::editor

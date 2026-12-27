@@ -1,0 +1,713 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/editor/plan.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <initializer_list>
+#include <iterator>
+#include <optional>
+#include <utility>
+
+#include "openmoo2/core/json_write.hpp"
+
+namespace openmoo2::editor {
+namespace {
+
+constexpr std::string_view kMain = "campaign.json";
+constexpr std::string_view kSettlers = "settlers";  // the design of the second colony ship of a strong opponent
+constexpr std::int64_t kStrongMoney = 300;          // what it has more, in BC
+constexpr std::size_t kNoIndex = static_cast<std::size_t>(-1);
+
+using Member = std::pair<std::string_view, JsonValue>;
+JsonValue object_of(std::vector<Member> members) {
+    JsonValue out;
+    out.type = JsonValue::Type::object;
+    for (Member& m : members) {
+        out.members.push_back({std::string{m.first}, std::move(m.second)});
+    }
+    return out;
+}
+JsonValue empty_list() {
+    JsonValue out;
+    out.type = JsonValue::Type::array;
+    return out;
+}
+
+// ---- looking into a tree ----
+std::string text_in(const JsonValue& v, std::string_view name) {
+    const JsonValue* m = v.find(name);
+    return m != nullptr && m->is_string() ? m->string : std::string{};
+}
+std::optional<std::int64_t> whole_in(const JsonValue& v, std::string_view name) {
+    const JsonValue* m = v.find(name);
+    return m != nullptr && m->is_integer() ? std::optional{m->integer} : std::nullopt;
+}
+const std::vector<JsonValue>& list_in(const JsonValue& v, std::string_view name) {
+    static const std::vector<JsonValue> kNothing;
+    const JsonValue* m = v.find(name);
+    return m != nullptr && m->is_array() ? m->items : kNothing;
+}
+bool only(const JsonValue& v, std::initializer_list<std::string_view> known) {
+    return v.is_object() && std::ranges::all_of(v.members, [&](const JsonMember& m) {
+               return std::ranges::find(known, m.key) != known.end();
+           });
+}
+// The item of a list with this id.
+std::size_t index_of(const std::vector<JsonValue>& list, std::string_view id) {
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (text_in(list[i], "id") == id) {
+            return i;
+        }
+    }
+    return kNoIndex;
+}
+
+// Where the parts of a campaign of the guide stand.
+struct Parts {
+    const JsonValue* file = nullptr;
+    const JsonValue* package = nullptr;
+    const JsonValue* map = nullptr;
+    const JsonValue* ending = nullptr;
+    std::size_t map_at = 0;
+    std::string words_file{};  // "text/en.json"
+    const JsonValue* words = nullptr;
+};
+Parts parts_of(const Document& document) {
+    Parts out;
+    out.file = document.find({std::string{kMain}});
+    if (out.file == nullptr) {
+        return out;
+    }
+    const std::vector<JsonValue>& nodes = list_in(*out.file, "nodes");
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const std::string kind = text_in(nodes[i], "kind");
+        if (kind == "map" && out.map == nullptr) {
+            out.map = &nodes[i];
+            out.map_at = i;
+        } else if (kind == "ending" && out.ending == nullptr) {
+            out.ending = &nodes[i];
+        }
+    }
+    out.package = out.file->find("package");
+    if (out.package != nullptr) {
+        out.words_file = campaign::text_file_name(text_in(*out.package, "default_language"));
+        out.words = out.words_file.empty() ? nullptr : document.find({out.words_file});
+    }
+    return out;
+}
+std::string word_of(const Parts& p, const std::string& name) {
+    return p.words != nullptr && !name.empty() ? text_in(*p.words, name) : std::string{};
+}
+// The name of the text of a list with one page, "" = it is not exactly one with a text alone.
+std::string page_text(const std::vector<JsonValue>& pages) {
+    return pages.size() == 1 && only(pages.front(), {"text"}) ? text_in(pages.front(), "text") : std::string{};
+}
+const std::vector<JsonValue>& briefing_of(const JsonValue& map) {
+    static const std::vector<JsonValue> kNothing;
+    const JsonValue* briefing = map.find("briefing");
+    return briefing != nullptr ? list_in(*briefing, "pages") : kNothing;
+}
+
+std::string home_place(std::string_view rival) {
+    return std::format("home_of_{}", rival);
+}
+
+// ---- the goals ----
+struct TreatyName {
+    sim::TreatyKind kind;
+    std::string_view name;
+};
+constexpr std::array<TreatyName, 4> kTreaties{{{sim::TreatyKind::alliance, "alliance"},
+                                               {sim::TreatyKind::non_aggression, "non_aggression"},
+                                               {sim::TreatyKind::trade, "trade"},
+                                               {sim::TreatyKind::research, "research"}}};
+std::string_view treaty_name(sim::TreatyKind kind) {
+    const auto found = std::ranges::find(kTreaties, kind, &TreatyName::kind);
+    return found != kTreaties.end() ? found->name : kTreaties.front().name;
+}
+
+// The condition of a task; a goal written by hand has none here.
+JsonValue condition_of(const Task& t, std::string_view player) {
+    switch (t.card) {
+        case Card::hold:
+            return object_of(
+                {{"is", text_value("owns_systems")}, {"who", text_value(player)}, {"count", number_value(t.count)}});
+        case Card::settle:
+            return object_of(
+                {{"is", text_value("owns_star")}, {"who", text_value(player)}, {"place", text_value(t.place)}});
+        case Card::destroy:
+            return object_of({{"is", text_value("eliminated")}, {"who", text_value(t.rival)}});
+        case Card::ally:
+            return object_of({{"is", text_value("treaty")},
+                              {"who", text_value(player)},
+                              {"whom", text_value(t.rival)},
+                              {"treaty", text_value(treaty_name(t.treaty))}});
+        case Card::survive:
+            return object_of({{"is", text_value("turn_reached")}, {"turn", number_value(t.count)}});
+        case Card::money:
+            return object_of(
+                {{"is", text_value("treasury")}, {"who", text_value(player)}, {"at_least", number_value(t.count)}});
+        case Card::by_hand:
+            break;
+    }
+    return {};
+}
+
+// A number the page can show and change.
+bool in_range(std::int64_t value, int most) {
+    return value >= 1 && value <= most;
+}
+
+Task task_of(const JsonValue& goal, const Parts& parts, std::string_view player, const std::vector<Rival>& rivals) {
+    Task t;
+    t.id = text_in(goal, "id");
+    t.card = Card::by_hand;
+    t.must = text_in(goal, "need") != "optional";
+    const JsonValue* when = goal.find("when");
+    if (when == nullptr || !only(goal, {"id", "need", "when", "hold_turns", "until_turn", "points"})) {
+        return t;
+    }
+    Task known = t;
+    // False when there is a number the page cannot show, one for each level for example.
+    const auto turns = [&](std::string_view name, int& to) {
+        if (goal.find(name) == nullptr) {
+            return true;
+        }
+        const auto value = whole_in(goal, name);
+        to = value && in_range(*value, kMostTurns) ? static_cast<int>(*value) : to;
+        return value && in_range(*value, kMostTurns);
+    };
+    if (!turns("hold_turns", known.hold) || !turns("until_turn", known.until)) {
+        return t;
+    }
+    const auto amount = [&](std::string_view name, int most) {
+        const auto value = whole_in(*when, name);
+        known.count = value && in_range(*value, most) ? static_cast<int>(*value) : 0;
+        return known.count > 0;
+    };
+    const auto opponent = [&](std::string_view name) {
+        known.rival = text_in(*when, name);
+        return std::ranges::find(rivals, known.rival, &Rival::id) != rivals.end();
+    };
+    const std::string is = text_in(*when, "is");
+    bool ours = false;
+    if (is == "owns_systems") {
+        known.card = Card::hold;
+        ours = amount("count", kMostSystems);
+    } else if (is == "owns_star") {
+        known.card = Card::settle;
+        known.place = text_in(*when, "place");
+        const std::vector<JsonValue>& places = list_in(*parts.map, "places");
+        if (const std::size_t at = index_of(places, known.place);
+            at != kNoIndex && !text_in(places[at], "name").empty()) {
+            known.star = static_cast<int>(whole_in(places[at], "star").value_or(-1));
+            known.name = word_of(parts, text_in(places[at], "name"));
+            ours = true;
+        }
+    } else if (is == "eliminated") {
+        known.card = Card::destroy;
+        ours = opponent("who");
+    } else if (is == "treaty") {
+        known.card = Card::ally;
+        const auto treaty = std::ranges::find(kTreaties, text_in(*when, "treaty"), &TreatyName::name);
+        ours = opponent("whom") && treaty != kTreaties.end();
+        known.treaty = treaty != kTreaties.end() ? treaty->kind : known.treaty;
+    } else if (is == "turn_reached") {
+        known.card = Card::survive;
+        ours = amount("turn", kMostTurns);
+    } else if (is == "treasury") {
+        known.card = Card::money;
+        ours = amount("at_least", kMostMoney);
+    }
+    // Only a condition the guide would write in the same way: anything more would be lost.
+    return ours && same_json(condition_of(known, player), *when) ? known : t;
+}
+
+// ---- the opponents ----
+// What a strength does at the start of the map.
+std::vector<JsonValue> effects_of(const Rival& r) {
+    std::vector<JsonValue> out;
+    if (r.strength == Strength::weak) {
+        out.push_back(object_of({{"do", text_value("remove_ships")}, {"who", text_value(r.id)}}));
+    } else if (r.strength == Strength::strong) {
+        out.push_back(object_of(
+            {{"do", text_value("give_money")}, {"who", text_value(r.id)}, {"amount", number_value(kStrongMoney)}}));
+        out.push_back(object_of({{"do", text_value("create_ships")},
+                                 {"who", text_value(r.id)},
+                                 {"place", text_value(home_place(r.id))},
+                                 {"design", text_value(kSettlers)}}));
+    }
+    return out;
+}
+
+// What a star of the map is needed for.
+struct Site {
+    std::string id{};
+    int star = -1;
+    std::optional<std::string> name{};
+};
+std::vector<Site> sites_of(const Plan& plan) {
+    std::vector<Site> out;
+    for (const Rival& r : plan.rivals) {
+        if (r.strength == Strength::strong) {
+            out.push_back({.id = home_place(r.id), .star = r.home});
+        }
+    }
+    for (const Task& t : plan.tasks) {
+        if (t.card == Card::settle) {
+            out.push_back({.id = t.place, .star = t.star, .name = t.name});
+        }
+    }
+    return out;
+}
+
+Words more_than_the_guide() {
+    return {"This campaign has more in it than the guide can show. It can be played; it is changed in its files.",
+            "In dieser Kampagne steckt mehr, als der Assistent zeigen kann. Spielen geht; geändert wird sie in ihren "
+            "Dateien."};
+}
+
+// The file before anything is chosen.
+constexpr std::string_view kSkeleton = R"({
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "%ID%",
+    "version": "1.0.0",
+    "title": "title",
+    "authors": [{ "name": "%AUTHOR%", "role": "author" }],
+    "licence": "%LICENCE%",
+    "languages": ["%LANGUAGE%"],
+    "default_language": "%LANGUAGE%"
+  },
+  "start": "map",
+  "player": { "race": 0 },
+  "rules": { "preset": "recommended" },
+  "nodes": [
+    {
+      "id": "map",
+      "kind": "map",
+      "title": "title",
+      "galaxy": { "source": "generated", "seed": 0, "size": 0, "age": 1, "tech_level": 1 },
+      "empires": [{ "id": "player", "control": "human" }],
+      "places": [],
+      "designs": [],
+      "at_start": [],
+      "briefing": { "pages": [{ "text": "map.briefing" }] },
+      "goals": [],
+      "links": [{ "on": "won", "to": "end" }]
+    },
+    {
+      "id": "end",
+      "kind": "ending",
+      "title": "end.title",
+      "result": "victory",
+      "epilogue": [{ "text": "end.text" }]
+    }
+  ]
+})";
+
+std::string replaced(std::string text, std::string_view what, std::string_view with) {
+    for (std::size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + with.size())) {
+        text.replace(at, what.size(), with);
+    }
+    return text;
+}
+
+// Collects the commands that lead from one plan to another. Each is looked at after those before it.
+class Changes {
+public:
+    Changes(const Parts& parts, const Plan& from, const Plan& to)
+        : parts_(parts),
+          from_(from),
+          to_(to),
+          player_(text_in(list_in(*parts.map, "empires").front(), "id")),
+          map_{std::string{kMain}, std::string{"nodes"}, parts.map_at} {}
+
+    std::vector<Command> all() {
+        if (from_.title != to_.title) {
+            put_word(text_in(*parts_.package, "title"), to_.title);
+        }
+        if (from_.begin != to_.begin) {
+            put_word(page_text(briefing_of(*parts_.map)), to_.begin);
+        }
+        if (from_.end != to_.end) {
+            put_word(page_text(list_in(*parts_.ending, "epilogue")), to_.end);
+        }
+        if (from_.race != to_.race) {
+            out_.push_back(
+                set_value({std::string{kMain}, std::string{"player"}, std::string{"race"}}, number_value(to_.race)));
+        }
+        galaxy();
+        tasks();
+        empires();
+        strengths();
+        sites();
+        return std::move(out_);
+    }
+
+private:
+    [[nodiscard]] Path in_map(std::initializer_list<Step> more) const {
+        Path out = map_;
+        out.insert(out.end(), more.begin(), more.end());
+        return out;
+    }
+    void put_word(const std::string& name, const std::string& text) {
+        out_.push_back(set_value({parts_.words_file, name}, text_value(text)));
+    }
+    // A list that a file written by hand may lack.
+    void need_list(const std::string& name) {
+        if (parts_.map->find(name) == nullptr && std::ranges::find(made_, name) == made_.end()) {
+            out_.push_back(set_value(in_map({name}), empty_list()));
+            made_.push_back(name);
+        }
+    }
+
+    void galaxy() {
+        const auto set = [&](const std::string& name, JsonValue value) {
+            out_.push_back(set_value(in_map({std::string{"galaxy"}, name}), std::move(value)));
+        };
+        if (from_.seed != to_.seed) {
+            set("seed", number_value(to_.seed));
+        }
+        if (from_.size != to_.size) {
+            set("size", number_value(to_.size));
+        }
+        if (from_.fingerprint == to_.fingerprint) {
+            return;
+        }
+        if (to_.fingerprint.empty()) {
+            out_.push_back(erase_value(in_map({std::string{"galaxy"}, std::string{"fingerprint"}})));
+        } else {
+            set("fingerprint", text_value(to_.fingerprint));
+        }
+    }
+
+    void tasks() {
+        need_list("goals");
+        std::size_t left = from_.tasks.size();
+        for (std::size_t i = from_.tasks.size(); i-- > 0;) {
+            if (std::ranges::find(to_.tasks, from_.tasks[i].id, &Task::id) == to_.tasks.end()) {
+                out_.push_back(erase_value(in_map({std::string{"goals"}, i})));
+                --left;
+            }
+        }
+        // Those that stay keep their order, so the number among them is the place in the file.
+        std::size_t at = 0;
+        for (const Task& before : from_.tasks) {
+            const auto now = std::ranges::find(to_.tasks, before.id, &Task::id);
+            if (now != to_.tasks.end()) {
+                change_task(at++, before, *now);
+            }
+        }
+        for (const Task& t : to_.tasks) {
+            if (std::ranges::find(from_.tasks, t.id, &Task::id) != from_.tasks.end()) {
+                continue;
+            }
+            std::vector<Member> goal{{"id", text_value(t.id)},
+                                     {"need", text_value(t.must ? "required" : "optional")},
+                                     {"when", condition_of(t, player_)}};
+            if (t.hold > 1) {
+                goal.emplace_back("hold_turns", number_value(t.hold));
+            }
+            if (t.until > 0) {
+                goal.emplace_back("until_turn", number_value(t.until));
+            }
+            out_.push_back(insert_value(in_map({std::string{"goals"}, left++}), object_of(std::move(goal))));
+        }
+    }
+    void change_task(std::size_t at, const Task& before, const Task& now) {
+        const auto place = [&](const std::string& name) { return in_map({std::string{"goals"}, at, name}); };
+        if (before.must != now.must) {
+            out_.push_back(set_value(place("need"), text_value(now.must ? "required" : "optional")));
+        }
+        if (now.card == Card::by_hand) {
+            return;
+        }
+        if (JsonValue when = condition_of(now, player_); !same_json(when, condition_of(before, player_))) {
+            out_.push_back(set_value(place("when"), std::move(when)));
+        }
+        const std::vector<JsonValue>& goals = list_in(*parts_.map, "goals");
+        const JsonValue& goal = goals[index_of(goals, before.id)];
+        // A number that says nothing (one turn, no limit) is left out.
+        const auto number = [&](const std::string& name, int was, int is, int nothing) {
+            if (was == is) {
+                return;
+            }
+            if (is > nothing) {
+                out_.push_back(set_value(place(name), number_value(is)));
+            } else if (goal.find(name) != nullptr) {
+                out_.push_back(erase_value(place(name)));
+            }
+        };
+        number("hold_turns", before.hold, now.hold, 1);
+        number("until_turn", before.until, now.until, 0);
+    }
+
+    void empires() {
+        std::size_t left = from_.rivals.size() + 1;  // the first one is the player
+        for (std::size_t i = from_.rivals.size(); i-- > 0;) {
+            if (std::ranges::find(to_.rivals, from_.rivals[i].id, &Rival::id) == to_.rivals.end()) {
+                out_.push_back(erase_value(in_map({std::string{"empires"}, i + 1})));
+                --left;
+            }
+        }
+        std::size_t at = 1;
+        for (const Rival& before : from_.rivals) {
+            const auto now = std::ranges::find(to_.rivals, before.id, &Rival::id);
+            if (now == to_.rivals.end()) {
+                continue;
+            }
+            if (now->race != before.race) {
+                out_.push_back(
+                    set_value(in_map({std::string{"empires"}, at, std::string{"race"}}), number_value(now->race)));
+            }
+            ++at;
+        }
+        for (const Rival& r : to_.rivals) {
+            if (std::ranges::find(from_.rivals, r.id, &Rival::id) == from_.rivals.end()) {
+                out_.push_back(insert_value(in_map({std::string{"empires"}, left++}),
+                                            object_of({{"id", text_value(r.id)},
+                                                       {"control", text_value("computer")},
+                                                       {"race", number_value(r.race)}})));
+            }
+        }
+    }
+
+    // What the opponents have at the start: the effects of one whose strength changes go, and the new ones come.
+    void strengths() {
+        const auto same = [](const std::vector<Rival>& list, const Rival& r) {
+            const auto found = std::ranges::find(list, r.id, &Rival::id);
+            return found != list.end() && found->strength == r.strength;
+        };
+        const std::vector<JsonValue>& effects = list_in(*parts_.map, "at_start");
+        std::size_t left = effects.size();
+        for (std::size_t i = effects.size(); i-- > 0;) {
+            const auto whose = std::ranges::find(from_.rivals, text_in(effects[i], "who"), &Rival::id);
+            if (whose != from_.rivals.end() && !same(to_.rivals, *whose)) {
+                out_.push_back(erase_value(in_map({std::string{"at_start"}, i})));
+                --left;
+            }
+        }
+        const auto strong = [](const Plan& p) {
+            return std::ranges::find(p.rivals, Strength::strong, &Rival::strength) != p.rivals.end();
+        };
+        const std::vector<JsonValue>& designs = list_in(*parts_.map, "designs");
+        const std::size_t design = index_of(designs, kSettlers);
+        if (strong(to_) && design == kNoIndex) {
+            need_list("designs");
+            out_.push_back(
+                insert_value(in_map({std::string{"designs"}, designs.size()}),
+                             object_of({{"id", text_value(kSettlers)}, {"kind", text_value("colony_ship")}})));
+        } else if (!strong(to_) && strong(from_) && design != kNoIndex) {
+            out_.push_back(erase_value(in_map({std::string{"designs"}, design})));
+        }
+        for (const Rival& r : to_.rivals) {
+            if (same(from_.rivals, r)) {
+                continue;
+            }
+            for (JsonValue& effect : effects_of(r)) {
+                need_list("at_start");
+                out_.push_back(insert_value(in_map({std::string{"at_start"}, left++}), std::move(effect)));
+            }
+        }
+    }
+
+    // The stars the goals and the opponents need, with their names.
+    void sites() {
+        const std::vector<Site> before = sites_of(from_), now = sites_of(to_);
+        const std::vector<JsonValue>& places = list_in(*parts_.map, "places");
+        std::vector<std::string> order;  // the ids as they stand after the commands so far
+        for (const JsonValue& p : places) {
+            order.push_back(text_in(p, "id"));
+        }
+        for (std::size_t i = places.size(); i-- > 0;) {
+            if (std::ranges::find(before, order[i], &Site::id) == before.end() ||
+                std::ranges::find(now, order[i], &Site::id) != now.end()) {
+                continue;
+            }
+            out_.push_back(erase_value(in_map({std::string{"places"}, i})));
+            order.erase(order.begin() + static_cast<std::ptrdiff_t>(i));
+            if (const std::string name = text_in(places[i], "name");
+                !name.empty() && parts_.words->find(name) != nullptr) {
+                out_.push_back(erase_value({parts_.words_file, name}));
+            }
+        }
+        for (const Site& s : now) {
+            const auto at = static_cast<std::size_t>(std::ranges::find(order, s.id) - order.begin());
+            if (at == order.size()) {
+                need_list("places");
+                std::vector<Member> place{{"id", text_value(s.id)}, {"star", number_value(std::max(s.star, 0))}};
+                if (s.name) {
+                    const std::string name = std::format("place.{}", s.id);
+                    place.emplace_back("name", text_value(name));
+                    put_word(name, *s.name);
+                }
+                out_.push_back(insert_value(in_map({std::string{"places"}, at}), object_of(std::move(place))));
+                order.push_back(s.id);
+                continue;
+            }
+            const auto was = std::ranges::find(before, s.id, &Site::id);
+            if (was == before.end() || was->star != s.star) {
+                out_.push_back(set_value(in_map({std::string{"places"}, at, std::string{"star"}}),
+                                         number_value(std::max(s.star, 0))));
+            }
+            if (was != before.end() && s.name && was->name != s.name) {
+                put_word(text_in(places[index_of(places, s.id)], "name"), *s.name);
+            }
+        }
+    }
+
+    const Parts& parts_;
+    const Plan& from_;
+    const Plan& to_;
+    std::string player_;
+    Path map_;
+    std::vector<Command> out_{};
+    std::vector<std::string> made_{};
+};
+
+}  // namespace
+
+std::string free_id(std::string_view base, const std::vector<std::string>& taken) {
+    std::string id{base};
+    for (int n = 2; std::ranges::find(taken, id) != taken.end(); ++n) {
+        id = std::format("{}_{}", base, n);
+    }
+    return id;
+}
+
+Expected<Document, std::string> new_document(const Plan& plan, std::string_view id) {
+    const bool german = plan.language == "de";
+    std::string file = replaced(std::string{kSkeleton}, "%LANGUAGE%", plan.language);
+    file = replaced(std::move(file), "%ID%", id);
+    file = replaced(std::move(file), "%AUTHOR%", german ? "Autor" : "Author");
+    file = replaced(std::move(file), "%LICENCE%", german ? "noch nicht gewählt" : "not chosen yet");
+    campaign::PackageFiles files;
+    files.files.emplace_back(std::string{kMain}, std::move(file));
+    files.files.emplace_back(campaign::text_file_name(plan.language),
+                             std::format(R"({{"title": "", "map.briefing": "", "end.title": {}, "end.text": ""}})",
+                                         json_string(german ? "Das Ende" : "The end")));
+    auto document = Document::open(files);
+    if (!document) {
+        return Unexpected<std::string>{campaign::sentences_of(document.error())};
+    }
+    if (const auto changed = change_plan(*document, "new", plan); !changed) {
+        return Unexpected<std::string>{changed.error()};
+    }
+    auto fresh = Document::open(document->files());  // without the step
+    if (!fresh) {
+        return Unexpected<std::string>{campaign::sentences_of(fresh.error())};
+    }
+    return std::move(*fresh);
+}
+
+Expected<Plan, Words> read_plan(const Document& document) {
+    const Parts p = parts_of(document);
+    const auto refuse = [] { return Unexpected<Words>{more_than_the_guide()}; };
+    if (p.file == nullptr || p.package == nullptr || p.map == nullptr || p.ending == nullptr || p.words == nullptr ||
+        list_in(*p.file, "nodes").size() != 2) {
+        return refuse();
+    }
+    const JsonValue* galaxy = p.map->find("galaxy");
+    const JsonValue* player = p.file->find("player");
+    const std::vector<JsonValue>& empires = list_in(*p.map, "empires");
+    if (galaxy == nullptr || player == nullptr || !whole_in(*player, "race") || empires.empty() ||
+        empires.size() > kMostRivals + 1 || text_in(empires.front(), "control") != "human") {
+        return refuse();
+    }
+    if (!only(*p.map, {"id", "kind", "title", "at", "galaxy", "empires", "places", "designs", "at_start", "briefing",
+                       "goals", "links"}) ||
+        !only(*galaxy, {"source", "seed", "size", "age", "tech_level", "fingerprint"}) ||
+        text_in(*galaxy, "source") != "generated" || whole_in(*galaxy, "age") != 1 ||
+        whole_in(*galaxy, "tech_level") != 1 || text_in(*p.ending, "result") != "victory" ||
+        page_text(briefing_of(*p.map)).empty() || page_text(list_in(*p.ending, "epilogue")).empty()) {
+        return refuse();
+    }
+    const auto seed = whole_in(*galaxy, "seed"), size = whole_in(*galaxy, "size");
+    if (!seed || *seed < 0 || *seed > std::int64_t{0xFFFFFFFF} || !size || *size < 0 || *size > 3) {
+        return refuse();
+    }
+    Plan out;
+    out.language = text_in(*p.package, "default_language");
+    out.title = word_of(p, text_in(*p.package, "title"));
+    out.begin = word_of(p, page_text(briefing_of(*p.map)));
+    out.end = word_of(p, page_text(list_in(*p.ending, "epilogue")));
+    out.race = static_cast<int>(*whole_in(*player, "race"));
+    out.size = static_cast<int>(*size);
+    out.seed = static_cast<std::uint32_t>(*seed);
+    out.fingerprint = text_in(*galaxy, "fingerprint");
+    // The opponents, and what they have at the start: only what one of the three strengths does.
+    const std::vector<JsonValue>& effects = list_in(*p.map, "at_start");
+    const std::vector<JsonValue>& places = list_in(*p.map, "places");
+    std::size_t known = 0;
+    for (std::size_t i = 1; i < empires.size(); ++i) {
+        Rival r{.id = text_in(empires[i], "id"), .race = static_cast<int>(whole_in(empires[i], "race").value_or(-1))};
+        std::vector<JsonValue> own;
+        std::ranges::copy_if(effects, std::back_inserter(own),
+                             [&](const JsonValue& e) { return text_in(e, "who") == r.id; });
+        bool found = false;
+        for (const Strength strength : {Strength::weak, Strength::equal, Strength::strong}) {
+            r.strength = strength;
+            found = std::ranges::equal(own, effects_of(r), same_json);
+            if (found) {
+                break;
+            }
+        }
+        if (!found) {
+            return refuse();
+        }
+        known += own.size();
+        if (const std::size_t at = index_of(places, home_place(r.id));
+            r.strength == Strength::strong && at != kNoIndex) {
+            r.home = static_cast<int>(whole_in(places[at], "star").value_or(-1));
+        }
+        out.rivals.push_back(std::move(r));
+    }
+    if (known != effects.size()) {
+        return refuse();
+    }
+    for (const JsonValue& goal : list_in(*p.map, "goals")) {
+        out.tasks.push_back(task_of(goal, p, text_in(empires.front(), "id"), out.rivals));
+    }
+    return out;
+}
+
+ChangeResult change_plan(Document& document, std::string step, const Plan& to) {
+    const auto from = read_plan(document);
+    if (!from) {
+        return Unexpected<std::string>{from.error().en};
+    }
+    const Parts parts = parts_of(document);
+    std::vector<Command> commands = Changes{parts, *from, to}.all();
+    if (commands.empty()) {
+        return std::monostate{};
+    }
+    return document.change(std::move(step), std::move(commands));
+}
+
+Path title_path(const Document& document) {
+    const Parts p = parts_of(document);
+    return p.package != nullptr ? Path{p.words_file, text_in(*p.package, "title")} : Path{};
+}
+Path begin_path(const Document& document) {
+    const Parts p = parts_of(document);
+    return p.map != nullptr ? Path{p.words_file, page_text(briefing_of(*p.map))} : Path{};
+}
+Path end_path(const Document& document) {
+    const Parts p = parts_of(document);
+    return p.ending != nullptr ? Path{p.words_file, page_text(list_in(*p.ending, "epilogue"))} : Path{};
+}
+Path name_path(const Document& document, std::string_view place) {
+    const Parts p = parts_of(document);
+    if (p.map == nullptr) {
+        return {};
+    }
+    const std::vector<JsonValue>& places = list_in(*p.map, "places");
+    const std::size_t at = index_of(places, place);
+    return at != kNoIndex ? Path{p.words_file, text_in(places[at], "name")} : Path{};
+}
+
+}  // namespace openmoo2::editor
