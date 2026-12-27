@@ -127,6 +127,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.events.pirate_loot", [](const TurnRules& r) { return r.events.fix_pirate_loot; }},
         {"fix.events.large_empires",
          [](const TurnRules& r) { return r.events.fix_large_empires && r.small.invaders.fix_large_empires; }},
+        {"fix.invaders.counts_less", [](const TurnRules& r) { return r.small.invaders.fix_counts_less; }},
         {"fix.events.supernova_no_research", [](const TurnRules& r) { return r.events.fix_supernova_no_research; }},
         {"fix.events.finished_stays_finished", [](const TurnRules& r) { return r.events.fix_finished_events; }},
         {"fix.events.flux_test", [](const TurnRules& r) { return r.events.fix_flux_test; }},

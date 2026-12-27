@@ -42,6 +42,7 @@ struct InvaderRules {
     std::array<std::int32_t, 5> human_weight_pct{};  // victim pick: percent of a human's population, by difficulty
     std::int32_t lucky_divisor = 1;                  // victim pick: divisor of an empire with the event luck pick
     bool fix_large_empires = false;                  // fix.events.large_empires (set per game, #1793)
+    bool fix_counts_less = false;                    // fix.invaders.counts_less (likewise, #1797)
 
     // Reads them from turn.rules.
     [[nodiscard]] static Expected<InvaderRules, std::string> from_rule_file(const RuleFile& file);
