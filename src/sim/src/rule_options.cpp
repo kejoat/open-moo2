@@ -1512,16 +1512,30 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "count for the next field, for every empire. Still at most one breakthrough a turn.",
      "1.31: Ein Durchbruch verbraucht alle gesammelten Forschungspunkte, auch die über den Kosten des Gebiets. Option: "
      "Diese zählen für das nächste Gebiet, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
-    {"opt.research.repeat_each_tech", O, false, true, "Every technology of a field", "Alle Technologien eines Gebiets",
+    {"opt.research.repeat_each_tech", O, false, true, "Every technology of a field: full price",
+     "Alle Technologien: voller Preis",
      "1.31: a race gets one technology of a field and can no longer research the others. Option: the field stays open "
-     "until the race has all of them. Every breakthrough gives one and costs as much as the whole field again; then "
-     "you "
-     "choose anew. A race that cannot choose gets the next one by lot. Races that get everything at once and the six "
-     "start fields stay as they are.",
+     "until the race has all of them. Every breakthrough gives one, then you choose anew. Each costs as much as the "
+     "whole field. "
+     "A race that cannot choose gets the next one by lot. Races that get everything at once and the six start fields "
+     "stay as they are.",
      "1.31: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Option: Das "
-     "Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine und kostet wieder so viel wie das ganze "
-     "Gebiet, danach wählst du neu. Ein Volk, das nicht wählen kann, bekommt die nächste durch das Los. Völker, die "
-     "alles auf einmal bekommen, und die sechs Startgebiete bleiben, wie sie sind."},
+     "Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. Jede kostet so "
+     "viel wie das ganze Gebiet. "
+     "Ein Volk, das nicht wählen kann, bekommt die nächste durch das Los. Völker, die alles auf einmal bekommen, und "
+     "die sechs Startgebiete bleiben, wie sie sind."},
+    {"opt.research.repeat_each_tech_half", O, false, true, "Every technology of a field: half price",
+     "Alle Technologien: halber Preis",
+     "1.31: a race gets one technology of a field and can no longer research the others. Option: the field stays open "
+     "until the race has all of them. Every breakthrough gives one, then you choose anew. The first costs as much as "
+     "the whole field, every further one half of it. "
+     "A race that cannot choose gets the next one by lot. Races that get everything at once and the six start fields "
+     "stay as they are.",
+     "1.31: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Option: Das "
+     "Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. Die erste kostet "
+     "so viel wie das ganze Gebiet, jede weitere die Hälfte. "
+     "Ein Volk, das nicht wählen kann, bekommt die nächste durch das Los. Völker, die alles auf einmal bekommen, und "
+     "die sechs Startgebiete bleiben, wie sie sind."},
     {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
      "1.31: with ship initiative on, a cloak wears off (and comes back) only for the first player. Option: for every "
@@ -1567,7 +1581,11 @@ constexpr std::array<RuleChoice::Way, 5> kDistanceWays{
      {"opt.combat.distance_counts_much_more", "very strong", "sehr stark"},
      {"opt.combat.distance_counts_much_less", "very weak", "sehr schwach"},
      {"opt.combat.distance_counts_less", "weak", "schwach"}}};
-constexpr std::array<RuleChoice, 2> kChoices{{
+constexpr std::array<RuleChoice::Way, 3> kEachTechWays{
+    {{"", "off", "aus"},
+     {"opt.research.repeat_each_tech", "full price", "voller Preis"},
+     {"opt.research.repeat_each_tech_half", "half price", "halber Preis"}}};
+constexpr std::array<RuleChoice, 3> kChoices{{
     {"Two ships in each other's black hole", "Zwei Schiffe im schwarzen Loch des anderen",
      "Two ships hold each other in black holes, and both are due in the same round. Original: the attacker's ship is "
      "lost and the defender's is free (at the invaders' home the other way round). Both: both are lost. Defender: his "
@@ -1590,6 +1608,19 @@ constexpr std::array<RuleChoice, 2> kChoices{{
      "Nähe bleibt alles gleich, 5 von 100 Schüssen treffen immer. Berechnete Kämpfe kennen keine Entfernung, dort "
      "wirkt es nicht. Ein Klick wählt die nächste Stufe.",
      kDistanceWays},
+    {"Every technology of a field", "Alle Technologien eines Gebiets",
+     "Original: a race gets one technology of a field and can no longer research the others. Full price or half price: "
+     "the field stays open until the race has all of them. Every breakthrough gives one, then you choose anew. The "
+     "first "
+     "costs as much as the whole field, every further one the same or half of it. A race that cannot choose gets the "
+     "next one by lot. Races that get everything at once stay as they are. Click for the next way.",
+     "Original: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Voller "
+     "oder "
+     "halber Preis: Das Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. "
+     "Die erste kostet so viel wie das ganze Gebiet, jede weitere gleich viel oder die Hälfte. Ein Volk, das nicht "
+     "wählen kann, bekommt die nächste durch das Los. Völker, die alles auf einmal bekommen, bleiben, wie sie sind. "
+     "Ein Klick wählt die nächste Möglichkeit.",
+     kEachTechWays},
 }};
 
 // The ids a preset switches on, sorted.

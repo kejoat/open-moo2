@@ -9,6 +9,17 @@
 
 namespace openmoo2::sim {
 
+namespace {
+
+// Every technology of a field (#1692), at the full or at half the price for the further ones.
+bool one_by_one_on(std::span<const std::string> enabled) noexcept {
+    return std::ranges::any_of(enabled, [](const std::string& id) {
+        return id == "opt.research.repeat_each_tech" || id == "opt.research.repeat_each_tech_half";
+    });
+}
+
+}  // namespace
+
 void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_damage_quirks = on("fix.combat.damage_quirks");
@@ -47,7 +58,7 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     rules.fix_fighter_space = on("fix.ai.fighter_space");
     rules.fix_largest_class_simple = on("fix.design.largest_class_simple");
     rules.fix_own_prices = on("fix.design.own_prices");
-    rules.one_by_one = on("opt.research.repeat_each_tech");
+    rules.one_by_one = one_by_one_on(enabled);
 }
 
 void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled) noexcept {
@@ -60,7 +71,8 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
     rules.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
     rules.fix_turns_shown = on("fix.ui.research_turns");
     rules.keep_surplus = on("opt.research.keep_surplus");
-    rules.repeat_each_tech = on("opt.research.repeat_each_tech");
+    rules.repeat_each_tech = one_by_one_on(enabled);
+    rules.half_further = on("opt.research.repeat_each_tech_half");
     rules.dearer_late_fields = on("opt.research.dearer_late_fields");
 }
 
@@ -152,7 +164,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_traveller_survives = on("fix.leaders.traveller_survives");
     rules.events.fix_monster_news = on("fix.events.monster_news");
     // With the second rule every breakthrough leaves an empire without a field until it chooses again (#1692).
-    rules.events.fix_no_research_field = on("fix.events.no_research_field") || on("opt.research.repeat_each_tech");
+    rules.events.fix_no_research_field = on("fix.events.no_research_field") || one_by_one_on(enabled);
     rules.events.come_again = on("opt.events.come_again");
     rules.events.fix_order_of_people = on("fix.turn.order_of_people");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");

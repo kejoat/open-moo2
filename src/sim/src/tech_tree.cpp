@@ -49,6 +49,9 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
             } else {
                 step.finished = byte(kOffFieldState + field) == kFieldDone;
             }
+            if (own && !step.repeatable) {
+                step.cost = static_cast<std::int32_t>(next_field_cost(state->players, player, field, rules));
+            }
             step.target = own && field == target_field;
             for (const int app : rules.field_apps[f]) {
                 if (app <= 0 || app >= kResearchApps) {

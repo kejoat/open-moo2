@@ -18,6 +18,7 @@
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/tech_tree.hpp"
 #include "research_support.hpp"
 
 using namespace openmoo2;
@@ -225,10 +226,12 @@ TEST_CASE("research: with the rule computer players get every technology they ma
     };
     for (const Race race : {Race{"chooses", 2, 0, 0, 0}, Race{"cannot choose", 2, 1, 0, 0},
                             Race{"cannot choose, needs no food and no cleaning", 6, 1, 1, 1}}) {
-        for (const bool repeat : {false, true}) {
-            CAPTURE(race.name, repeat);
+        for (const int way : {0, 1, 2}) {  // off, full price, half price
+            const bool repeat = way != 0;
+            CAPTURE(race.name, way);
             ResearchRules r = game->research;
             r.repeat_each_tech = repeat;
+            r.half_further = way == 2;
             ResearchState s;
             s.num_players = 1;
             s.rng.set_seed(1692);
@@ -308,6 +311,107 @@ TEST_CASE("research: the rule draws nothing for a race that chooses, and works w
     CHECK(s.players.u32(0, kPoints) == static_cast<std::uint32_t>(2 * cost));
 }
 
+// S164: the first technology of a field costs the whole price, every further one half of it. Everything that names or
+// uses a price says the same number.
+TEST_CASE("research: with the half price every further technology of a field costs half (#1692)", "[research]") {
+    ResearchRules r = rules(true);
+    r.half_further = true;
+    const int field = 13;  // 2000 points, three technologies
+    const std::vector<int> apps = apps_of(r, field);
+    REQUIRE(apps.size() == 3);
+    const auto k = static_cast<std::size_t>(field);
+    for (const int whole : {2000, 2001}) {  // an odd price, as a mod may have one, is rounded up
+        r.field_cost[k] = whole;
+        ResearchState s = researching(r, field, false);
+        s.players.w16(0, kResearchPoints, 100);
+        s.players.w8(0, kFieldState, kDone);
+        // The fields before it are closed, as in a game: the tree and the lists walk the branch.
+        int column = 0;
+        for (std::size_t c = 0; c < r.column_chain_start.size(); ++c) {
+            int f = r.column_chain_start[c];
+            std::vector<int> before;
+            while (f != field && f != 0 && before.size() < 83) {
+                before.push_back(f);
+                f = r.field_next[static_cast<std::size_t>(f)];
+            }
+            if (f == field) {
+                column = static_cast<int>(c) + 1;
+                for (const int b : before) {
+                    s.players.w8(0, kFieldState + b, kDone);
+                }
+            }
+        }
+        REQUIRE(column > 0);
+        for (std::size_t i = 0; i < apps.size(); ++i) {
+            const int price = i == 0 ? whole : 1000 + (whole - 2000);
+            CAPTURE(whole, i, price);
+            s.players.w8(0, kTarget, field);
+            s.players.w8(0, kTargetApp, apps[i]);
+            s.players.w32(0, kPoints, 500);
+            CHECK(Research(s, r).field_cost(0, field) == price);
+            CHECK(Research(s, r).turns_until(0) ==
+                  Research::expected_turns(500, price, 100, r.fix_turns_shown, 1'000'000));
+            const auto view = research_box_view(s, 0, r);
+            REQUIRE(view.has_value());
+            const auto slot = std::ranges::find(view->slots, field, &ResearchSlot::field);
+            REQUIRE(slot != view->slots.end());
+            CHECK(slot->cost == price);
+            CHECK(slot->next_cost == price);
+            CHECK(slot->remaining == price - 500);
+            const auto list = research_field_list(s, 0, r, column, field);
+            REQUIRE(list.has_value());
+            const auto group = std::ranges::find(*list, field, &ResearchListGroup::field);
+            REQUIRE(group != list->end());
+            CHECK(group->cost == price);
+            int shown = 0;
+            for (const auto& steps : tech_tree(r, &s, 0)) {
+                for (const TreeStep& step : steps) {
+                    shown = step.field == field ? step.cost : shown;
+                }
+            }
+            CHECK(shown == price);
+            // The points left over are those beyond the real price.
+            r.keep_surplus = true;
+            s.players.w32(0, kPoints, 3 * whole);
+            REQUIRE(Research(s, r).check_breakthrough(0) == true);
+            CHECK(s.players.u32(0, kPoints) == static_cast<std::uint32_t>(3 * whole + 100 - price));
+        }
+        CHECK(Research(s, r).field_cost(0, field) == whole);  // closed: as the lists of the book have it
+    }
+    // A race that gets everything at once pays the whole price, whatever it knows of the field.
+    ResearchState s = researching(r, field, true);
+    s.players.w8(0, kAppState + apps[0], kKnown);
+    CHECK(Research(s, r).field_cost(0, field) == r.field_cost[k]);
+}
+
+// A computer player wants what it can have within 15 turns: at half the price that is more.
+TEST_CASE("research: computer players reckon with the half price (#1692)", "[research]") {
+    const int cheap = 4;  // 80 points
+    const int dear = 13;  // 2000 points: 20 turns, at half the price 10
+    for (const bool half : {false, true}) {
+        CAPTURE(half);
+        ResearchRules r = rules(true);
+        r.half_further = half;
+        int wanted = 0;
+        for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+            ResearchState s = researching(r, dear, false);
+            s.rng.set_seed(seed);
+            s.players.w8(0, 0x28, 1);
+            s.players.w16(0, kResearchPoints, 100);
+            for (const int f : {22, 23, 28, 29, 55, 57}) {
+                s.players.w8(0, kFieldState + f, kDone);
+            }
+            s.players.w8(0, kAppState + apps_of(r, dear)[0], kKnown);
+            s.players.w8(0, kFieldState + cheap, kOpen);
+            s.players.w8(0, kAppState + apps_of(r, cheap)[0], 1);
+            const auto app = Research(s, r).ai_choose_target_app(0);
+            REQUIRE(app.has_value());
+            wanted += *app > 0 && r.app_field[static_cast<std::size_t>(*app)] == dear ? 1 : 0;
+        }
+        CHECK((wanted > 0) == half);
+    }
+}
+
 // Where the original asks for a closed field, one with its first technology counts (weapons, talks).
 TEST_CASE("research: one breakthrough makes weapons smaller with and without the rule (#1692)", "[research][design]") {
     auto game = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
@@ -324,6 +428,8 @@ TEST_CASE("research: one breakthrough makes weapons smaller with and without the
             d.one_by_one = repeat;
             ResearchState s = researching(r, behind, everything);
             s.players.w8(0, kFieldState + 31, kDone);
+            const int next = r.field_next[static_cast<std::size_t>(behind)];
+            s.players.w8(0, kAppState + r.field_apps[static_cast<std::size_t>(next)][0], 1);
             const auto level = [&] {
                 DesignState ds;
                 ds.num_players = 1;
@@ -419,6 +525,17 @@ TEST_CASE("research: Classic refuses the repeat option (#1692)", "[research][cla
     const std::vector<std::string> on{kOption};
     apply_rule_fixes(turn, on);
     CHECK(turn.research.repeat_each_tech);
+    CHECK_FALSE(turn.research.half_further);
+    // The other way of the same rule: never both, never in Classic.
+    const std::vector<std::string> half{std::string{kOption} + "_half"};
+    CHECK_FALSE(validate_rule_options(registry, RuleMode::classic, half));
+    CHECK(validate_rule_options(registry, RuleMode::remake, half));
+    CHECK_FALSE(validate_rule_options(registry, RuleMode::remake, {kOption, half.front()}));
+    apply_rule_fixes(turn, half);
+    CHECK(turn.research.repeat_each_tech);
+    CHECK(turn.research.half_further);
+    CHECK(turn.design.one_by_one);
+    CHECK(turn.events.fix_no_research_field);
     for (const auto& [mode, preset] :
          {std::pair{RuleMode::classic, RulePreset::none}, std::pair{RuleMode::classic, RulePreset::all},
           std::pair{RuleMode::classic, RulePreset::recommended}, std::pair{RuleMode::remake, RulePreset::none},
@@ -426,5 +543,6 @@ TEST_CASE("research: Classic refuses the repeat option (#1692)", "[research][cla
         const auto ids = preset_options(registry, mode, preset);
         apply_rule_fixes(turn, ids);
         CHECK_FALSE(turn.research.repeat_each_tech);
+        CHECK_FALSE(turn.research.half_further);
     }
 }
