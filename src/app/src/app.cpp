@@ -216,9 +216,11 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "no-menu"; }
     [[nodiscard]] ui::ClickSound click_sound(render::Point /*at*/) const override { return ui::ClickSound::none; }
     ui::Transition handle(const ui::InputEvent& e) override {
-        const bool ends =
-            e.type == ui::InputEvent::Type::mouse_up ||
-            (e.type == ui::InputEvent::Type::key_down && (e.key == ui::Key::escape || e.key == ui::Key::enter));
+        // A click of its own only, not the end of the one that skipped the film before.
+        const bool click = e.type == ui::InputEvent::Type::mouse_up && pressed_;
+        pressed_ = e.type == ui::InputEvent::Type::mouse_down || (pressed_ && !click);
+        const bool ends = click || (e.type == ui::InputEvent::Type::key_down &&
+                                    (e.key == ui::Key::escape || e.key == ui::Key::enter));
         return ends ? ui::Transition::quit() : ui::Transition::stay();
     }
     void draw(ui::Surface& surface) override {
@@ -244,6 +246,7 @@ public:
 private:
     std::string text_;
     Language language_;
+    bool pressed_ = false;
 };
 
 // SDL button numbers 1-3; other buttons are ignored.
@@ -5259,6 +5262,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     stack.set_original_keys(
         [&session] { return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic; });
     // Order on the stack: base, end of game, research, colony or list, rule choice, start videos.
+    if (session.files && base->name() != "no-menu") {
+        // A game that goes, but not everywhere: said once at every start, until a complete copy is imported (#1442).
+        const auto late = content::late_files_missing(
+            [&session](std::string_view name) { return session.files->file_path(name).has_value(); });
+        if (!late.empty() && (late.size() < content::kLateFileCount || !run_by_machine(options))) {
+            session.data_notice = render::utf8_to_font_text(late_files_text(late, session.language));
+        }
+    }
     stack.push(std::move(base));
     if (session.game_end) {
         // A scripted run (--turns) that ended the game: the end screens come up at once.

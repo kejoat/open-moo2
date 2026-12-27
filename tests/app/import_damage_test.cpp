@@ -362,6 +362,41 @@ TEST_CASE("missing: a copy without a file nobody can play without is refused, a 
     CHECK(app::needed_files_text({needed}, Language::german, true).find(needed) != std::string::npos);
 }
 
+TEST_CASE("missing: a game imported before starts without a file that is read late or by one race only (#1442)",
+          "[content][app][damage]") {
+    const fs::path data = fx::scratch("missing-late") / "data";
+    std::vector<std::string> all{c::needed_files().begin(), c::needed_files().end()};
+    for (const char* late : {"SR_R5_SC.LBX", "COUNCIL.LBX", "DIPLOMSE.LBX", "COMBAT.LBX", "DESIGN.LBX"}) {
+        all.emplace_back(late);
+    }
+    for (const std::string& name : all) {
+        fx::write_file(data / name, kHeader);
+    }
+    REQUIRE(c::data_state(data, false) == c::DataState::usable);
+    for (const char* late : {"SR_R5_SC.LBX", "COUNCIL.LBX", "DIPLOMSE.LBX", "COMBAT.LBX", "DESIGN.LBX"}) {
+        INFO(late);
+        fs::remove(data / late);
+        CHECK(c::data_state(data, false) == c::DataState::usable);
+        fx::write_file(data / late, kHeader);
+    }
+    fs::remove(data / "MAINMENU.LBX");
+    CHECK(c::data_state(data, false) == c::DataState::incomplete);
+    // What the player reads instead.
+    const auto told = [](const std::set<std::string_view>& gone, Language language) {
+        return app::late_files_text(c::late_files_missing([&gone](std::string_view n) { return !gone.contains(n); }),
+                                    language);
+    };
+    CHECK(told({}, Language::english).empty());
+    CHECK(told({"MAINMENU.LBX"}, Language::english).empty());
+    // The files of other languages are "there" in this set, so it is German data.
+    CHECK(told({"COUNCIL.LBX"}, Language::english) ==
+          "The game works, but files are missing: COUNCIL.LBX. This will not work: the council (the turn in which it "
+          "meets does not go on).");
+    CHECK(told({"SR_R5_SC.LBX", "DIPLOMSG.LBX"}, Language::german) ==
+          "Das Spiel geht, aber es fehlen Dateien: SR_R5_SC.LBX, DIPLOMSG.LBX. Das wird nicht gehen: bei manchen "
+          "Völkern die Wahl eines Forschungsfelds; Gespräche mit anderen Reichen.");
+}
+
 TEST_CASE("missing: which files are needed depends on the version and the language of the copy (#1442)",
           "[content][damage]") {
     std::set<std::string, std::less<>> have;
@@ -376,7 +411,7 @@ TEST_CASE("missing: which files are needed depends on the version and the langua
     have.erase("EVENTMSE.LBX");
     CHECK(missing() == Names{"EVENTMSE.LBX"});
     // German: its own files instead.
-    for (const char* name : {"ESTRGERM.LBX", "HGSTRNGS.LBX", "RSTRING1.LBX", "HERODATG.LBX", "DIPLOMSG.LBX"}) {
+    for (const char* name : {"ESTRGERM.LBX", "HGSTRNGS.LBX", "RSTRING1.LBX", "HERODATG.LBX"}) {
         have.emplace(name);
     }
     CHECK(missing() == Names{"EVENTMSG.LBX"});
