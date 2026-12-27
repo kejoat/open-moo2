@@ -6,17 +6,22 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "../platform/made_up_monitors.hpp"
+#include "../test_tmp.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/setting_places.hpp"
@@ -96,7 +101,8 @@ TEST_CASE("settings pages: a row writes the line of the file that bears its name
     };
     std::size_t checked = 0;
     for (const ui::SettingRow& row : pages.all()) {
-        const bool own_store = row.key == "start_as" || row.key == "monitor" || row.key == "resolution" || row.standard;
+        const bool own_store = row.key == "start_as" || row.key == "monitor" || row.key == "resolution" ||
+                               row.key == "data_language" || row.standard;  // the languages: the test below
         // One percent of the old monitor sets the look to "own" too; the five are tested in settings_screen_test.cpp.
         const bool monitor_part = row.topic == "monitor" && row.kind == ui::SettingKind::volume;
         if (row.kind == ui::SettingKind::action || own_store || monitor_part) {
@@ -155,6 +161,35 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
     pages.session.turn = std::make_shared<app::TurnRecord>();
     CHECK(app::setting_lock(pages.session, pages.row("battle_grid")));
     CHECK_FALSE(app::setting_lock(pages.session, pages.row("battle_numbers")));
+}
+
+TEST_CASE("settings pages: the language of the game's texts offers what the data have (#1565)", "[app][settings]") {
+    Pages pages;
+    CHECK(app::setting_lock(pages.session, pages.row("data_language")));  // nothing to choose
+    const auto dir = test::unique_root("settings-data-language");
+    std::filesystem::create_directories(dir);
+    for (const DataLanguage language : {DataLanguage::english, DataLanguage::french, DataLanguage::italian}) {
+        const content::LanguageFiles& f = content::language_files(language);
+        for (const std::string_view name : {f.e_strings, f.fonts, f.h_strings, f.others[0], f.others[1], f.others[2]}) {
+            std::ofstream(dir / name) << "x";
+        }
+    }
+    std::ofstream(dir / "LANGUAGE.INI") << "2";
+    pages.session.files = std::make_unique<content::DataFiles>(dir);
+    pages.session.files->choose_language(DataLanguage::italian);  // the choice of this run
+    const ui::SettingRow row = pages.row("data_language");
+    CHECK_FALSE(app::setting_lock(pages.session, row));
+    ComfortSettings v;
+    CHECK(ui::setting_choice_label(v, row).en == "Automatic (French)");
+    std::vector<DataLanguage> seen;
+    for (int k = 0; k < 4; ++k) {
+        CHECK(ui::step_setting(v, row, 0));
+        seen.push_back(v.data_language);
+    }
+    CHECK(seen == std::vector<DataLanguage>{DataLanguage::english, DataLanguage::french, DataLanguage::italian,
+                                            DataLanguage::automatic});
+    v.data_language = DataLanguage::spanish;  // chosen for another copy: automatic counts
+    CHECK(ui::setting_choice_label(v, row).de == "Automatisch (Französisch)");
 }
 
 TEST_CASE("settings pages: waiting for the screen and the pointer belong to the program (#540)", "[app][settings]") {

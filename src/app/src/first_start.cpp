@@ -140,7 +140,8 @@ std::filesystem::path first_start_data_dir(const Options& o) {
 }
 
 // Runs the import screen until the player imports or leaves.
-FirstStart run_first_start(const Options& options, Language language, AccessSettings* access) {
+FirstStart run_first_start(const Options& options, Language language, AccessSettings* access, DataLanguage* texts) {
+    const DataLanguage chosen_texts = texts != nullptr ? *texts : DataLanguage::automatic;
     std::filesystem::path data_dir;
     try {
         data_dir = first_start_data_dir(options);
@@ -158,7 +159,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     } catch (const std::exception& e) {
         OPENMOO2_LOG_WARN("app", "the broken off import stays undone: {}", log::untrusted(e.what()));
     }
-    const content::DataState state = content::data_state(data_dir, options.data_dir.empty());
+    const content::DataState state = content::data_state(data_dir, options.data_dir.empty(), chosen_texts);
     if (!first_start_wanted(options, state, !content::environment_variable("OPENMOO2_DATA_DIR").empty())) {
         return FirstStart::not_needed;
     }
@@ -185,6 +186,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     FlowConfig config;
     config.data_dir = data_dir;
     config.language = language;
+    config.data_language = chosen_texts;
     if (!options.import_sources.empty()) {
         // Named on the command line: no search of its own, and no drives.
         std::vector<content::Candidate> given;
@@ -223,12 +225,18 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         host.warning = settings_unread_import_text(content::from_utf8(options.settings_file), language);
     }
     if (state == content::DataState::incomplete) {
+        content::DataFiles files(data_dir);
+        files.choose_language(chosen_texts);
         host.warning += (host.warning.empty() ? "" : "\n") +
-                        needed_files_text(content::needed_files_missing(content::DataFiles(data_dir)), language, true);
+                        needed_files_text(content::needed_files_missing(files), language, true);
     }
     if (access != nullptr) {
         host.access = *access;
         host.keep_access = [access](const AccessSettings& chosen) { *access = chosen; };
+    }
+    if (texts != nullptr) {
+        host.data_language = chosen_texts;
+        host.keep_data_language = [texts](DataLanguage chosen) { *texts = chosen; };
     }
     ImportScreen screen(flow, language, std::move(host));
 

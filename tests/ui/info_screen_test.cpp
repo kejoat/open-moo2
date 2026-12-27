@@ -309,7 +309,8 @@ TEST_CASE("turn summary: lost settlers have a sentence of the program", "[ui][in
     const auto told = [](int part, std::int32_t count, bool german) {
         const sim::SummaryPart p{part, {{.kind = sim::SummaryValue::Kind::number, .value = count}, {}}};
         const std::array<FormatArg, 2> args{count, std::string_view{"Test II"}};
-        return render::font_text_to_utf8(format_game_text(ui::own_summary_format(p, german), args), german);
+        return render::font_text_to_utf8(format_game_text(ui::own_summary_format(p, german), args),
+                                         german ? DataLanguage::german : DataLanguage::english);
     };
     CHECK(told(sim::kOwnSettlersStarClosed, 3, false) ==
           "3 settlers were lost on the way to Test II: a space anomaly closes the system.");

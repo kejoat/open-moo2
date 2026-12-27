@@ -301,6 +301,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony),
                           .race = shown_race(session, game, q.attacker)};
     facts.whole_strength = whole;
+    facts.name_first = session.assets->language() == static_cast<unsigned>(DataLanguage::italian);
     std::array<ui::GroundSideArt, 2> sides{};
     for (int side = 0; side < 2; ++side) {
         const auto s = static_cast<std::size_t>(side);
@@ -412,7 +413,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& sess
     std::string attacker;
     if (layout.empire(q.attacker)) {
         const std::string race = shown_race(session, game, q.attacker);
-        attacker = format_game_text(table_text(**e, kEFleetOf), std::array<FormatArg, 1>{std::string_view{race}});
+        // Italian data: the original names the race alone, without the words for its fleet (#1565).
+        const bool alone = session.assets->language() == static_cast<unsigned>(DataLanguage::italian);
+        attacker = alone
+                       ? race
+                       : format_game_text(table_text(**e, kEFleetOf), std::array<FormatArg, 1>{std::string_view{race}});
     } else {
         const auto k = static_cast<std::size_t>(layout.special_index(q.attacker));
         attacker = table_text(

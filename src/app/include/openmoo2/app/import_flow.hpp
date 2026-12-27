@@ -58,12 +58,21 @@ struct EntryUpgrade {
     std::vector<std::string> open{};   // would help too, but not in the list yet
 };
 
+// The languages of an imported game (#1565).
+struct ImportedLanguages {
+    std::vector<DataLanguage> there{};               // the player can choose among them
+    DataLanguage starts_in = DataLanguage::english;  // without a choice of the player's
+    bool known = true;    // false: nobody can tell what the original of this copy starts in, so the player is asked
+    bool polish = false;  // a computer in Polish and a copy with a Polish file, which holds English sentences
+};
+
 // What the flow is given; the functions are hooks for tests.
 struct FlowConfig {
     std::filesystem::path data_dir{};     // where the import goes
     std::filesystem::path scratch_dir{};  // disc images are extracted here (empty = the importer's default)
     Language language = Language::english;
-    const content::EditionTable* table = nullptr;  // null = the table of the program
+    DataLanguage data_language = DataLanguage::automatic;  // chosen before for the texts of the game
+    const content::EditionTable* table = nullptr;          // null = the table of the program
     // The copies the program finds by itself; null = the importer's own detection of GOG, Steam, Heroic, Lutris, Wine
     // prefixes and the discs in drives. Tests give their own list.
     std::function<std::vector<content::Candidate>()> finder{};
@@ -91,6 +100,7 @@ struct FlowSnapshot {
     std::vector<EntryUpgrade> upgrade{};            // per entry (a snapshot fills it)
     bool earlier_whole = false;                     // stopped or failed: the game imported earlier is still complete
     std::optional<content::ImportResult> result{};  // phase done
+    ImportedLanguages languages{};                  // phase done
     std::string classic_warning{};     // phase done: the one-time text about 1.30 English texts, else empty
     std::string error_code{};          // phase failed
     std::string error{};               // phase failed: the importer's message (names the file and the reason)

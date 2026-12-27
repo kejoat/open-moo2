@@ -275,7 +275,8 @@ std::uint32_t Texts::line(std::string_view key, std::string_view language) const
 }
 
 std::string star_name_fault(std::string_view name) {
-    constexpr std::string_view kUmlautSigns = "][{}$#|";
+    // Letters of a language stand on these in its fonts (render::font_letters).
+    constexpr std::string_view kLetterSigns = "][{}$#|&<=>`";
     constexpr std::array<std::string_view, 7> kUmlauts{"\u00C4", "\u00D6", "\u00DC", "\u00E4",
                                                        "\u00F6", "\u00FC", "\u00DF"};
     if (name.empty() || name.front() == ' ' || name.back() == ' ') {
@@ -285,7 +286,7 @@ std::string star_name_fault(std::string_view name) {
     for (std::size_t i = 0; i < name.size(); ++letters) {
         const char c = name[i];
         if (c >= 0x20 && c < 0x7F) {
-            if (kUmlautSigns.find(c) != std::string_view::npos) {
+            if (kLetterSigns.find(c) != std::string_view::npos) {
                 return std::format("has the character {}, which the game's fonts do not have in every language", c);
             }
             ++i;

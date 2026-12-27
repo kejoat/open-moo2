@@ -46,8 +46,10 @@ inline constexpr std::size_t kShipNamesPerRace = 48;
 // The pick name list of the custom race screen (RACESTUF.LBX entry `language`): 64 strings: group headings with their
 // three options (0..35), "governments" (36) and the four governments (37..40), "special abilities" (41) and the 22
 // abilities (42..63).
-// The rows of the credit roll (CREDITS.LBX entry 0): a table of records of the roll's text; record 0 only counts the
-// rows, the others are the left and right text of each row in turn. Empty texts are blank.
+// The archive of the credit roll in the language of the data, the English one when the data lack it.
+[[nodiscard]] std::string_view credits_archive(const DataFiles& data);
+// The rows of the credit roll (entry 0 of that archive): a table of records of the roll's text; record 0 only counts
+// the rows, the others are the left and right text of each row in turn. Empty texts are blank.
 [[nodiscard]] Expected<std::vector<std::pair<std::string, std::string>>, std::string> load_credit_rows(DataFiles& data);
 
 // The leader pool of a new game: the 67 records of 59 bytes of the leader file (names, titles, kinds, experience, skill

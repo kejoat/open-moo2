@@ -844,6 +844,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: auto, en or de. Default: auto. Example: language = de
 #language = auto
 
+## Language of the game's own texts, where your copy of the game has several; auto = as the original of your
+## copy starts. It counts from the next start on, also in Classic. --data-language wins. There is no Polish:
+## the original was never translated.
+## Values: auto, en, de, fr, es or it. Default: auto. Example: data_language = fr
+#data_language = auto
+
 ## With German game data: three races have more natural German names on every screen. Saved games do not
 ## change.
 ## Values: true or false. Default: true. Example: natural_names = false

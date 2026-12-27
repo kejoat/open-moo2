@@ -20,6 +20,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.skip_intro = stored.skip_intro;
     s.language = stored.language;
     s.language_chosen = stored.language_chosen;
+    s.data_language = stored.data_language;
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
     s.build_lists = stored.build_lists;  // kept, not used: the switch is off

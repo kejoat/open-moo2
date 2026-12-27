@@ -176,6 +176,7 @@ struct TacticalBeamArt;
 struct TacticalEffectArt;
 struct TacticalDeviceArt;
 struct TacticalArt {
+    unsigned language = 0;           // Assets::language()
     formats::Vga6Palette palette{};  // FONTS.LBX palette 3 with the combat palette on top, the ship colours applied
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::shared_ptr<const render::FontSet> fonts{};

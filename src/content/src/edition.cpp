@@ -14,6 +14,7 @@
 #include <set>
 #include <unordered_map>
 
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -373,6 +374,9 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
 Detection identify(const std::filesystem::path& data_root, std::vector<SourceFile> files, const EditionTable& table) {
     Detection d;
     d.data_root = data_root;
+    if (const auto starts_in = language_of_installed_copy(data_root)) {
+        d.original_language = data_language_word(*starts_in).code;
+    }
     d.files = std::move(files);
     std::ranges::sort(d.files, [](const SourceFile& a, const SourceFile& b) { return a.name < b.name; });
     // Per name the union of the profile masks, per name and hash the profiles that hold exactly this file.
@@ -465,12 +469,15 @@ Detection identify(const std::filesystem::path& data_root, std::vector<SourceFil
             d.damaged.push_back({f.name, f.damage_code, f.damage, f.size});
         }
     }
-    // Files nobody can play without; a patch or an incomplete copy is no game anyway.
+    // Files nobody can play without; a patch or an incomplete copy is no game anyway. The language is the one the game
+    // will start in; another one that lacks something is not offered (languages_to_choose).
     if (d.match == Match::close && !d.is_patch()) {
         const auto there = [&d](std::string_view name) {
             return std::ranges::find(d.files, name, &SourceFile::name) != d.files.end();
         };
-        for (const std::string& name : needed_files_missing(there)) {
+        const DataLanguage language =
+            language_of_data(there, DataLanguage::automatic, original_language_of(d), computer_language()).language;
+        for (const std::string& name : needed_files_missing(there, language)) {
             if (edition_has(table, d.edition_id, name)) {
                 d.damaged.push_back({name, std::string{kFileMissing}, std::format("{} is missing", name), 0});
             }
@@ -491,28 +498,13 @@ std::span<const std::string_view> needed_files() noexcept {
 
 namespace {
 
-// The files of each language; the first one in this order whose deciding file is there is the language of the data
-// (ui::Assets::language). English and German were tried, the others are the same files of their languages.
-struct OfLanguage {
-    std::string_view decides, fonts, audience;
-    std::array<std::string_view, 4> needed;
-};
+// The files that another language has in place of (language_files() names its own).
 constexpr std::array<std::string_view, 6> kEnglish{"ESTRINGS.LBX", "HESTRNGS.LBX", "RSTRING0.LBX",
                                                    "HELP.LBX",     "HERODATA.LBX", "EVENTMSE.LBX"};
-constexpr std::array<OfLanguage, 4> kLanguages{
-    {{"ESTRGERM.LBX", "FONTSG.LBX", "DIPLOMSG.LBX", {"HGSTRNGS.LBX", "RSTRING1.LBX", "HERODATG.LBX", "EVENTMSG.LBX"}},
-     {"ESTRFREN.LBX", "FONTSF.LBX", "DIPLOMSF.LBX", {"HFSTRNGS.LBX", "RSTRING2.LBX", "HERODATF.LBX", "EVENTMSF.LBX"}},
-     {"ESTRSPAN.LBX", "FONTSS.LBX", "DIPLOMSS.LBX", {"HSSTRNGS.LBX", "RSTRING3.LBX", "HERODATS.LBX", "EVENTMSS.LBX"}},
-     {"ESTRITAL.LBX", "FONTSI.LBX", "DIPLOMSI.LBX", {"HISTRNGS.LBX", "RSTRING4.LBX", "HERODATI.LBX", "EVENTMSI.LBX"}}}};
-
-// The language of the data, kLanguages.end() = English.
-auto language_of(const std::function<bool(std::string_view)>& there) {
-    return std::ranges::find_if(kLanguages, [&there](const OfLanguage& l) { return there(l.decides); });
-}
 
 }  // namespace
 
-std::vector<std::string> needed_files_missing(const std::function<bool(std::string_view)>& there) {
+std::vector<std::string> needed_files_missing(const HasFile& there, DataLanguage language) {
     // The files that came with version 1.3: an older game has none of them.
     constexpr std::array<std::string_view, 7> kLater{"ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX", "JIMTEXT2.LBX",
                                                      "RSTRING0.LBX", "BILLTEX2.LBX", "PATCH13.LBX"};
@@ -520,38 +512,45 @@ std::vector<std::string> needed_files_missing(const std::function<bool(std::stri
         return std::ranges::find(names, name) != names.end();
     };
     const bool later = std::ranges::any_of(kLater, there);
-    const auto language = language_of(there);
+    const bool english = language == DataLanguage::english;
     std::vector<std::string> out;
     for (const std::string_view name : needed_files()) {
-        const bool expected =
-            (later || !holds(kLater, name)) && (language == kLanguages.end() || !holds(kEnglish, name));
+        const bool expected = (later || !holds(kLater, name)) && (english || !holds(kEnglish, name));
         if (expected && !there(name)) {
             out.emplace_back(name);
         }
     }
-    if (language != kLanguages.end()) {
-        for (const std::string_view name : language->needed) {
+    if (!english) {
+        const LanguageFiles& own = language_files(language);
+        for (const std::string_view name :
+             {own.h_strings, own.others[0], own.others[1], own.others[2], own.e_strings}) {
             if (!there(name)) {
                 out.emplace_back(name);
             }
         }
     }
-    // Without it the game would go on in another language; it is missed where the letters and texts are there.
-    for (const OfLanguage& l : kLanguages) {
-        if (!there(l.decides) && there(l.fonts) && there(l.needed.front())) {
-            out.emplace_back(l.decides);
-        }
-    }
     return out;
+}
+
+std::optional<DataLanguage> original_language_of(const Detection& detection) {
+    if (const auto own = data_language_of(detection.original_language)) {
+        return own;
+    }
+    return detection.importable() ? data_language_of(detection.language_hint) : std::nullopt;
+}
+
+bool original_language_known(const EditionTable& table, const Detection& detection) {
+    const auto p = profile_index(table, detection.edition_id);
+    return data_language_of(detection.original_language) ||
+           (original_language_of(detection) && p && table.profiles[*p].patched_from.empty());
 }
 
 static_assert(kLateFiles.size() + 1 == kLateFileCount);
 
-std::vector<LateFile> late_files_missing(const std::function<bool(std::string_view)>& there) {
+std::vector<LateFile> late_files_missing(const HasFile& there, DataLanguage language) {
     std::vector<LateFile> out;
     std::ranges::copy_if(kLateFiles, std::back_inserter(out), [&there](const LateFile& f) { return !there(f.name); });
-    const auto language = language_of(there);
-    const std::string_view talk = language != kLanguages.end() ? language->audience : "DIPLOMSE.LBX";
+    const std::string_view talk = language_files(language).audience;
     if (!there(talk)) {
         out.push_back({talk, LateUse::audience});
     }

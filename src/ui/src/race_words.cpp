@@ -129,7 +129,7 @@ Expected<RaceWords, std::string> german_race_words(Assets& assets) {
     RaceWords out;
     for (std::size_t r = 0; r + 1 < kRaceButtons; ++r) {
         if (const auto name = (*strings)->at(kFirstRaceName + r)) {
-            out.buttons[r] = render::font_text_to_utf8(*name, true);
+            out.buttons[r] = render::font_text_to_utf8(*name, DataLanguage::german);
         }
     }
     out.buttons.back() = "Eigenes Volk";

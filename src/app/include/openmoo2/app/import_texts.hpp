@@ -23,6 +23,7 @@ struct ImportLabels {
     std::string_view add_image;
     std::string_view add_drive;
     std::string_view add_patch;  // shown while a copy older than 1.31 is selected
+    std::string_view texts;      // after the import, over the name of a language
     std::string_view remove;
     std::string_view import_now;
     std::string_view quit;
@@ -40,6 +41,7 @@ struct ImportLabels {
     char image_key;
     char drive_key;
     char patch_key;
+    char texts_key;
     std::string_view empty_searching;  // the list while the program looks for installed copies
     std::string_view empty_none;       // nothing found and nothing added yet
     std::string_view hint_keys;        // one line of keys at the bottom
@@ -73,8 +75,10 @@ enum class Tone : unsigned char { good, caution, bad };
 [[nodiscard]] std::string describe_notice(FlowNotice notice, Language language, bool earlier_whole = false);
 // The importing page: what happens right now.
 [[nodiscard]] std::string describe_progress(const FlowSnapshot& snapshot, Language language);
-// The success page.
-[[nodiscard]] std::string describe_result(const FlowSnapshot& snapshot, Language language);
+// The success page. `texts` = the language of the game's texts where the player can choose one with the button (else
+// `automatic`), and whether it is still the one the program has found.
+[[nodiscard]] std::string describe_result(const FlowSnapshot& snapshot, Language language,
+                                          DataLanguage texts = DataLanguage::automatic, bool untouched = true);
 // The failure page: the importer's message names the file and the reason.
 [[nodiscard]] std::string describe_failure(const FlowSnapshot& snapshot, Language language);
 // Instead of the main menu, when files of the imported game are not there that nobody can play without (#1442): on the

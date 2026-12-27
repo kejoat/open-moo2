@@ -430,7 +430,8 @@ struct Session {
     // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered. All three hold
     // the words of sim/remembered_rules.hpp, never a plain list of what is on: read them with remembered_choice().
     Language language = Language::english;
-    bool language_chosen = false;  // else open_assets() takes the language of the data
+    bool language_chosen = false;                          // else open_assets() takes the language of the data
+    DataLanguage data_language = DataLanguage::automatic;  // the player's choice for the texts of the data (#1565)
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
     int moved_settings = 0;  // the player's ComfortSettings::moved_settings (moved_settings.hpp)
@@ -500,6 +501,9 @@ struct Session {
 // the colonies without a project; docs/re/turn-reports.md section 1). Does nothing for other screens or when nothing
 // waits.
 void arm_research_prompt(Session& session, ui::Screen& map);
+// Lists the data folder and says which language of its texts the player wants. Look at error() of the result.
+[[nodiscard]] std::unique_ptr<content::DataFiles> open_data_files(const Session& session,
+                                                                  const std::filesystem::path& dir);
 // Opens the pictures and texts of `session.files`; a session whose player chose no language then speaks the data's
 // (German data: German, any other: English).
 void open_assets(Session& session);

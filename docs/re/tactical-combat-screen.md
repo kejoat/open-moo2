@@ -269,8 +269,8 @@ drawn over the finished screen). Everything below is *verified* in the English 1
   are fixed offsets from the middle: (+-2000, +-2000) at the facings 0, 4, 8, 12; (+-9239, -+3827) and (+-3827, +-9239) (and the
   mirrored set) at the odd ones; the axes at 2, 6, 10, 14. The line is clipped to the map first and then drawn by the library's
   run-length line, the one of the galaxy map's movement lines.
-- **Letters of the arcs:** beside the ship each arc has its letter (front, right, back, left; another set in one other language,
-  *static*), font 0, colours 0x81 / 0x89, at 15, 22, 25, 30, 33, 33 pixels from its middle for the hull classes 0 to 5 (at the
+- **Letters of the arcs:** beside the ship each arc has its letter (F, R, B, L for front, right, back, left; A, D, I, S in Italian,
+  *static* 2026-12-27), font 0, colours 0x81 / 0x89, at 15, 22, 25, 30, 33, 33 pixels from its middle for the hull classes 0 to 5 (at the
   facings 2, 6, ... as far on both axes; at the odd ones 23/25 and 19/50 of it), 2 pixels further left and 3 up.
 - Lines and letters turn with the ship step by step while it turns, and are gone during a flight. *Verified* at all 16 facings'
   kinds and for the hull classes 0, 2, 3 and 5 (20 pictures of turns, every pixel).

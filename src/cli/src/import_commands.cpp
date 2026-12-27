@@ -142,6 +142,7 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     f.emplace_back(prefix + "match", std::string(c::to_string(d.match)));
     f.emplace_back(prefix + "languages", join(d.languages));
     f.emplace_back(prefix + "language_hint", d.language_hint);
+    f.emplace_back(prefix + "original_language", d.original_language);
     f.emplace_back(prefix + "community_patch", d.community_patch);
     f.emplace_back(prefix + "community_patch_build", d.community_patch_build);
     f.emplace_back(prefix + "community_patch_folder", d.community_patch_folder ? "yes" : "no");

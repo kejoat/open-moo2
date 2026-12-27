@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/text_input.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -143,6 +144,9 @@ std::string text_sign(std::uint32_t character, TextSigns signs) {
         }
         return out;
     }
+    if (const char base = signs == TextSigns::original ? '\0' : base_letter(c); base != '\0') {
+        return std::string(1, base);  // a letter with an accent the fonts do not have everywhere (#1565)
+    }
     const std::uint32_t last = signs == TextSigns::original ? 0x7E : 0x7D;
     if (c < ' ' || c > last || (c == '_' && !is_utf8_text(signs)) || (c == '|' && signs == TextSigns::game) ||
         (german && std::ranges::find(kLetters, static_cast<char>(c), &Letter::symbol) != kLetters.end())) {
@@ -195,7 +199,7 @@ std::string copied_text(std::string_view stored, TextSigns signs) {
     if (is_utf8_text(signs)) {
         return std::string{stored};
     }
-    return render::font_text_to_utf8(stored, signs == TextSigns::german);
+    return render::font_text_to_utf8(stored, signs == TextSigns::german ? DataLanguage::german : DataLanguage::english);
 }
 
 TextRule own_text_rule(const TextTools* tools, std::size_t most, bool lines) {

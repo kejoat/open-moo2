@@ -74,6 +74,7 @@ struct LeadersTexts {
     std::shared_ptr<const formats::StringTable> h{};
     std::shared_ptr<const std::vector<std::string>> tech_names{};  // may be missing: then nothing names a technology
     std::string money_unit{"BC"};                                  // by the language of the data
+    unsigned language = 0;                                         // Assets::language()
 
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string h_string(std::size_t number) const;

@@ -7,6 +7,8 @@
 #include <iterator>
 #include <utility>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/warnings.hpp"
@@ -87,6 +89,22 @@ EntryUpgrade upgrade_for(const std::vector<content::SourceCheck>& entries, std::
             std::ranges::any_of(entries, [&](const content::SourceCheck& c) { return c.has_patch(language); });
         (given ? out.given : out.open).push_back(language);
     }
+    return out;
+}
+
+// Which languages the imported game has, and whether it is known in which one the original starts.
+ImportedLanguages languages_of(const content::DataFiles& files, const content::EditionTable& table,
+                               const content::Detection& detection) {
+    ImportedLanguages out;
+    out.there = files.languages();
+    out.starts_in = files.language();
+    out.known = out.there.size() < 2 || (files.language_reason() == content::LanguageReason::original &&
+                                         content::original_language_known(table, detection));
+    out.polish =
+        out.there.size() > 1 && content::computer_language() == "pl" &&
+        content::has_polish_file([&files](std::string_view name) { return files.file_path(name).has_value(); });
+    OPENMOO2_LOG_DEBUG("app", "import: {} languages, the game starts in '{}', known {}", out.there.size(),
+                       data_language_word(out.starts_in).code, out.known);
     return out;
 }
 
@@ -440,12 +458,17 @@ void ImportFlow::run_import() {
         content::ImportResult result = content::import_data(io, *config_.table);
         const content::UiLanguage lang =
             config_.language == Language::german ? content::UiLanguage::de : content::UiLanguage::en;
-        std::string warning = content::take_classic_texts_warning(result.data_dir, lang).value_or(std::string{});
+        content::DataFiles files(result.data_dir);
+        ImportedLanguages languages = languages_of(files, *config_.table, result.detection);
+        files.choose_language(config_.data_language);
+        std::string warning =
+            content::take_classic_texts_warning(result.data_dir, lang, files.language()).value_or(std::string{});
         OPENMOO2_LOG_INFO("app", "import finished: {} files copied, {} already there, data folder '{}'", result.copied,
                           result.skipped, log::path_str(result.data_dir));
         const std::scoped_lock lock(mutex_);
         state_.result = std::move(result);
         state_.classic_warning = std::move(warning);
+        state_.languages = std::move(languages);
         state_.phase = FlowPhase::done;
         for (content::SourceCheck& entry : state_.entries) {
             entry.prepared.reset();  // the extracted disc images are not needed any more

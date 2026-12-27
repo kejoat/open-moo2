@@ -14,7 +14,9 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/lbx.hpp"
 
@@ -37,6 +39,14 @@ public:
     // The file "NAME.LBX" (any letter case) as a path, for files that are not LBX archives in the strict sense (the
     // video clips are Smacker streams with the extension .LBX); nullopt when it is not in the folder.
     [[nodiscard]] std::optional<std::filesystem::path> file_path(std::string_view name) const;
+    // The language the texts are shown in (never `automatic`; data_language.hpp has the rule), and why. The answer is
+    // found once and stays: files that come or go while the game runs do not change it.
+    [[nodiscard]] DataLanguage language() const;
+    [[nodiscard]] LanguageReason language_reason() const;
+    // The player's choice; before the first text is read. A language the data do not have counts as `automatic`.
+    void choose_language(DataLanguage chosen);
+    // Those the player can choose among.
+    [[nodiscard]] std::vector<DataLanguage> languages() const;
     // Looks for an archive that was missing when the folder was opened; true = it is known now.
     bool look_again(std::string_view name);
     // Bytes of one entry; valid as long as this object lives.
@@ -44,6 +54,10 @@ public:
                                                                              std::size_t index);
 
 private:
+    [[nodiscard]] const LanguageAnswer& language_answer() const;
+    [[nodiscard]] HasFile has_file() const;
+    DataLanguage chosen_language_ = DataLanguage::automatic;
+    mutable std::optional<LanguageAnswer> language_;
     [[nodiscard]] bool may_wait(const std::string& name);  // whether a second try may pause now
     std::filesystem::path dir_;
     std::string error_;

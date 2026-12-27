@@ -7,10 +7,14 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
+#include <memory>
 #include <utility>
 
 #include "game_inputs.hpp"
 #include "openmoo2/app/running_rules.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/data_language.hpp"
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -102,6 +106,62 @@ void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
     rows.back().value = [&session](Language l) {
         return count_words(shown_rules(session), sim::RuleOptionKind::opt, l);
     };
+}
+
+// The language of the original's texts (#1565): what the open game data have, and first the automatic choice with the
+// language it finds. The numbers: 0 = automatic, else 1 + the language.
+constexpr std::string_view kTextsKey = "data_language";
+constexpr std::array<ui::Bilingual, kDataLanguages> kAutomaticTexts{
+    {{"Automatic (English)", "Automatisch (Englisch)"},
+     {"Automatic (German)", "Automatisch (Deutsch)"},
+     {"Automatic (French)", "Automatisch (Französisch)"},
+     {"Automatic (Spanish)", "Automatisch (Spanisch)"},
+     {"Automatic (Italian)", "Automatisch (Italienisch)"}}};
+
+// Whether the player reads Polish, and the copy has the file with that name: its sentences are English.
+bool wants_polish(const Session& session) {
+    return session.files && content::computer_language() == "pl" &&
+           content::has_polish_file([&](std::string_view name) { return session.files->file_path(name).has_value(); });
+}
+
+ui::SettingRow data_language_row(const Session& session) {
+    // The choices live as long as the row: get() and set() hold them.
+    const auto choices = std::make_shared<std::vector<ui::SettingChoice>>();
+    DataLanguage automatic = DataLanguage::english;
+    if (session.files) {
+        content::DataFiles without_choice = *session.files;
+        without_choice.choose_language(DataLanguage::automatic);
+        automatic = without_choice.language();
+    }
+    choices->push_back({0, kAutomaticTexts[static_cast<std::size_t>(automatic)]});
+    for (const DataLanguage l : session.files ? session.files->languages() : std::vector<DataLanguage>{}) {
+        const DataLanguageWord& word = data_language_word(l);
+        choices->push_back({1 + static_cast<int>(l), {word.english, word.german}});
+    }
+    const bool polish = wants_polish(session);
+    ui::SettingRow row{
+        kTextsKey,
+        ui::SettingKind::choice,
+        {"Texts of the game", "Texte des Spiels"},
+        polish
+            ? ui::Bilingual{"The original was never translated into Polish; English is there. Counts from the next "
+                            "start of the program on.",
+                            "Das Original gab es nie auf Polnisch; Englisch ist da. Gilt ab dem nächsten Start des "
+                            "Programms."}
+            : ui::Bilingual{"Counts from the next start of the program on. Saves stay good, names in them keep their "
+                            "language; recorded turns only play in the language they were played in.",
+                            "Gilt ab dem nächsten Start des Programms. Spielstände bleiben gut, Namen darin behalten "
+                            "ihre Sprache; Aufzeichnungen laufen nur in der Sprache, in der gespielt wurde."},
+        [choices](const ComfortSettings& v) {
+            const int number = v.data_language == DataLanguage::automatic ? 0 : 1 + static_cast<int>(v.data_language);
+            return std::ranges::find(*choices, number, &ui::SettingChoice::value) != choices->end() ? number : 0;
+        },
+        [choices](ComfortSettings& v, int number) {
+            v.data_language = number <= 0 ? DataLanguage::automatic : static_cast<DataLanguage>(number - 1);
+        },
+        *choices};
+    row.reset = std::function<void(ComfortSettings&)>{};  // "Defaults" leaves it, as the language above it
+    return row;
 }
 
 // Settings of the program itself that the player can change while it runs.
@@ -299,6 +359,7 @@ std::vector<ui::SettingRow> all_setting_rows(const Session& session, const Setti
     if (host.picture != nullptr) {
         rows.push_back(host.picture->row());
     }
+    rows.push_back(data_language_row(session));
     add_program_rows(rows, host);
     add_rules_rows(rows, session);
     return rows;
@@ -319,6 +380,10 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
 std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row, bool over_map) {
     if (session.in_game && is_rules_row(row)) {
         return rules_fixed_now(session, over_map);
+    }
+    if (row.key == kTextsKey && (!session.files || session.files->languages().size() < 2)) {
+        return ui::Bilingual{"Your copy of the game has its texts in this language only.",
+                             "Deine Kopie des Spiels hat ihre Texte nur in dieser Sprache."};
     }
     if (row.key == kReplayKey && !session.in_game && !session.replay.finished()) {
         return ui::Bilingual{"There is no game to watch: load one first.",

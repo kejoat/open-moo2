@@ -246,3 +246,11 @@ TEST_CASE("ground screen: a draw never moves anything, the picture follows the s
                                               make_fight(5, 12, 4), [] { return Transition::pop(); });
     });
 }
+
+TEST_CASE("ground screen: Italian data write the name of the troops before their number (#1565)", "[ui][ground]") {
+    ui::GroundTexts texts;
+    texts.count_format = "%d %s";
+    CHECK(ui::troop_count_text(texts, 3, "Troops") == "3 Troops");
+    texts.name_first = true;
+    CHECK(ui::troop_count_text(texts, 3, "Troops") == "Troops: 3");
+}

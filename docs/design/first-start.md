@@ -89,6 +89,8 @@ picture and rules, and before the import there is none; the Classic flag only de
   Cancel/Esc pops back with nothing changed, the page after a successful import says that the running
   game was saved only when it was (`ImportScreenHost::game_saved`, #1303) and has only "Restart the game", which ends `run_once`; `run()` starts it again with the new data (and without `--import-screen`). The importer replaces
   files of the data folder while the old game is still on the screen, so the game does not go on after an import.
+- **The language of the game's texts** (#1588): a copy with several languages gets a button for it on the page after the import, on the first start and from the settings, in Classic too. What it does and
+  which language is taken: [`data-language.md`](data-language.md). Only the files of that language are needed; `ImportedLanguages` in the snapshot holds what the page says.
 - **The player's copy is only read** (the importer opens sources read-only; the tests compare hashes before and after).
 
 ## Tests

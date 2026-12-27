@@ -232,7 +232,7 @@ codes: `source-not-found`, `no-source-found` (3), `no-manifest` (3), `bad-manife
 `disc-image-unsupported`, `disc-image-invalid`, `archive-invalid`, `archive-unsupported`, `io-error`.
 
 The *edition fields* of a source: `edition` (id or "unknown"), `edition_label`, `match` ("exact" | "close" |
-"incomplete" | "unknown"), `languages`, `language_hint`, `community_patch`, `community_patch_build`,
+"incomplete" | "unknown"), `languages`, `language_hint`, `original_language`, `community_patch`, `community_patch_build`,
 `community_patch_folder`, `community_patch_overlay_lbx`, `files`, `known_files`, `bytes`, `edition_english_texts`,
 `pre_1_31`, `differs_from_1_31` and `missing_for_1_31` (only when `pre_1_31` is "yes"), `closest`, `damaged_files`,
 `damaged`, `importable`.

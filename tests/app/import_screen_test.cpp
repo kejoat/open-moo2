@@ -657,3 +657,95 @@ TEST_CASE("import screen: the first start offers the accessibility switches on i
         picture(screen, "6-access", language);
     }
 }
+
+TEST_CASE("import screen: a copy with several languages has a button for the texts of the game (#1565)",
+          "[app][first-start][language]") {
+    const fs::path root = fx::scratch("screen-texts");
+    const c::EditionTable table = fx::fake_table();
+    for (const Language language : kLanguages) {
+        app::ImportFlow flow(config_for(root, table, {}, language));
+        std::vector<openmoo2::DataLanguage> kept;
+        app::ImportScreenHost host;
+        host.keep_access = [](const openmoo2::AccessSettings&) {};
+        host.keep_data_language = [&kept](openmoo2::DataLanguage chosen) { kept.push_back(chosen); };
+        using openmoo2::DataLanguage;
+        app::FlowSnapshot state;
+        state.phase = app::FlowPhase::done;
+        state.searching = false;
+        state.result.emplace();
+        state.result->detection.edition_label = "Retail CD content 1.31 (French box, all text sets)";
+        state.result->detection.languages = {"en", "de", "fr", "it", "es"};
+        state.result->files = 418;
+        state.result->copied = 418;
+        state.result->data_dir = root / "data";
+        state.languages.there = {DataLanguage::english, DataLanguage::german, DataLanguage::french,
+                                 DataLanguage::spanish, DataLanguage::italian};
+        state.languages.starts_in = DataLanguage::french;
+        const auto text = [](const app::ImportScreen& screen) {
+            std::string all;
+            for (const std::string& line : screen.detail_lines()) {
+                all += line + " ";
+            }
+            return all;
+        };
+        flow.set_state_for_test(state);
+        {
+            app::ImportScreen screen(flow, language, host);
+            REQUIRE(has_button(screen, app::ImportButton::texts));
+            CHECK(screen.texts_language() == DataLanguage::french);
+            CHECK(text(screen).find(language == Language::german ? "auf Französisch" : "in French") !=
+                  std::string::npos);
+            CHECK(screen.detail_lines().size() <= 14);  // over the accessibility switches
+            app::FlowSnapshot english = state;  // the longest page: English is played, and its texts are older ones
+            english.languages.starts_in = DataLanguage::english;
+            english.classic_warning = c::classic_texts_warning_text(
+                language == Language::german ? c::UiLanguage::de : c::UiLanguage::en, "1.30");
+            flow.set_state_for_test(english);
+            CHECK(app::ImportScreen(flow, language, host).detail_lines().size() <= 14);
+            flow.set_state_for_test(state);
+            picture(screen, "9-texts-known", language);
+            // Every label fits the button.
+            std::vector<DataLanguage> seen;
+            for (std::size_t k = 0; k < 5; ++k) {
+                for (const auto& b : screen.buttons()) {
+                    if (b.id == app::ImportButton::texts) {
+                        CHECK(render::plain_text_width(b.label, 2) <= b.rect.w - 2 * app::import_layout::kButtonPad);
+                    }
+                }
+                (void)screen.handle(key(ui::Key::character, 't'));
+                seen.push_back(screen.texts_language());
+            }
+            CHECK(seen == std::vector<DataLanguage>{DataLanguage::spanish, DataLanguage::italian, DataLanguage::english,
+                                                    DataLanguage::german, DataLanguage::french});
+            CHECK(kept.back() == DataLanguage::automatic);  // what the original does is no choice of its own
+        }
+        // Nobody knows what the copy starts in: the page asks, and any answer is kept as a choice.
+        state.languages.known = false;
+        flow.set_state_for_test(state);
+        {
+            app::ImportScreen screen(flow, language, host);
+            CHECK(text(screen).find(language == Language::german ? "nicht zu erkennen" : "Nobody can tell") !=
+                  std::string::npos);
+            picture(screen, "9-texts-asked", language);
+            for (int k = 0; k < 5; ++k) {
+                (void)screen.handle(click(centre(app::import_layout::button_rect(app::ImportButton::texts))));
+            }
+            CHECK(kept.back() == DataLanguage::french);
+        }
+        // A Polish player is told, and gets the same button.
+        state.languages.known = true;
+        state.languages.polish = true;
+        flow.set_state_for_test(state);
+        {
+            app::ImportScreen screen(flow, language, host);
+            CHECK(text(screen).find(language == Language::german ? "Polnisch" : "Polish") != std::string::npos);
+            CHECK(has_button(screen, app::ImportButton::texts));
+            picture(screen, "9-texts-polish", language);
+        }
+        // One language only: nothing to choose.
+        state.languages = {.there = {DataLanguage::english}};
+        flow.set_state_for_test(state);
+        const app::ImportScreen screen(flow, language, host);
+        CHECK_FALSE(has_button(screen, app::ImportButton::texts));
+    }
+}

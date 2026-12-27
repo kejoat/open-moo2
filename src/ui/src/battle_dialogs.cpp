@@ -259,6 +259,7 @@ Expected<std::shared_ptr<const ColonyPopupArt>, std::string> load_colony_popup_a
     art->buildings = text(kEBuildings);
     art->colonists_text = text(kEColonists);
     art->troops = text(kETroops);
+    art->defender_name_first = assets.language() == 4;
     art->estimate = text(kEEstimate);
     art->strikes = text(kEStrikes);
     if (view.shield >= 0) {
@@ -352,7 +353,10 @@ void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::C
     }
     for (std::size_t k = 2; k-- > 0;) {
         if (view.defender.counts.at(k) > 0) {
-            left(art.defenders.at(k), count_text(art.troops, view.defender.counts.at(k), art.defender_names.at(k)));
+            const int count = view.defender.counts.at(k);
+            const std::string& name = art.defender_names.at(k);
+            left(art.defenders.at(k),
+                 art.defender_name_first ? std::format("{}: {}", name, count) : count_text(art.troops, count, name));
         }
     }
     // The attacker on the right.

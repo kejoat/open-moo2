@@ -789,7 +789,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
         } catch (const content::ImportError& e) {
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }
-        session.files = std::make_unique<content::DataFiles>(dir);
+        session.files = open_data_files(session, dir);
         if (!session.files->error().empty()) {
             auto error = session.files->error();
             session.files.reset();

@@ -98,6 +98,7 @@ std::string manifest_text(const Manifest& m) {
     t += std::format("  \"edition_label\": {},\n", jstr(m.edition_label));
     t += std::format("  \"match\": {},\n", jstr(m.match));
     t += std::format("  \"community_patch\": {},\n", jstr(m.community_patch));
+    t += std::format("  \"original_language\": {},\n", jstr(m.original_language));
     t += std::format("  \"english_texts\": {},\n", jstr(m.english_texts));
     t += std::format("  \"text_source\": {},\n", jstr(m.text_source));
     t += std::format("  \"patched_from\": {},\n", jstr(m.patched_from));
@@ -291,6 +292,8 @@ Manifest read_manifest(const fs::path& data_dir) {
             m.match = field(line, "match");
         } else if (line.find("\"community_patch\"") != std::string::npos) {
             m.community_patch = field(line, "community_patch");
+        } else if (line.find("\"original_language\"") != std::string::npos) {
+            m.original_language = field(line, "original_language");
         } else if (line.find("\"english_texts\"") != std::string::npos) {
             m.english_texts = field(line, "english_texts");
         } else if (line.find("\"text_source\"") != std::string::npos) {
@@ -1160,6 +1163,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     m.match = std::string(to_string(r.detection.match));
     m.community_patch = earlier ? earlier->community_patch : d.community_patch;
     m.languages = r.detection.languages;
+    m.original_language = earlier ? earlier->original_language : d.original_language;
     m.english_texts = r.english_texts;
     m.text_source = r.text_source;
     m.patched_from = r.patched_from.empty() ? "" : d.edition_id;

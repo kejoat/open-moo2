@@ -48,12 +48,12 @@ std::string gift_sign(const GiftWords& gifts) {
     return fresh == 0 ? std::string{} : fresh == 1 ? std::string{"+ Tech"} : std::format("+ {} Tech", fresh);
 }
 
-std::string gift_tooltip(const GiftWords& gifts, bool german_data) {
+std::string gift_tooltip(const GiftWords& gifts, DataLanguage data) {
     std::string out;
     for (const GiftWord& word : gifts.words) {
         out += (out.empty() ? gifts.label + " " : ", ") + word.text;
     }
-    return render::font_text_to_utf8(out, german_data);
+    return render::font_text_to_utf8(out, data);
 }
 
 GiftPlaces place_gifts(const render::FontSet& fonts, const GiftWords& gifts, std::int32_t width, std::int32_t room,

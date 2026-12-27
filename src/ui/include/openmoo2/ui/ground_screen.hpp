@@ -51,6 +51,7 @@ struct GroundTexts {
     std::array<std::string, 2> heading{};  // attack, defence
     std::string combat_format{}, count_format{}, hit_one_format{}, hit_many_format{};  // "%+d ...", "%d %s", "%d ..."
     std::array<std::array<std::string, 4>, 2> class_names{};                           // side, troop class
+    bool name_first = false;                                                           // GroundFacts
     // fix.ui.troop_numbers: the strength the fight uses. The original leaves the computer's bonus of the level out.
     bool whole_strength = false;
 };
@@ -63,7 +64,12 @@ struct GroundFacts {
     std::array<bool, 2> alt_armour_name{};
     std::array<bool, 2> alt_infantry_name{};
     bool whole_strength = false;  // GroundTexts
+    // Italian data: the troops of a column are written "name: number", in a format of the original's program (#1565).
+    bool name_first = false;
 };
+
+// The line of a troop column: how many of which class.
+[[nodiscard]] std::string troop_count_text(const GroundTexts& texts, int count, std::string_view name);
 
 // The ground combat screen's texts for one fight.
 [[nodiscard]] GroundTexts ground_texts(const formats::StringTable& e_strings, const GroundFacts& facts);

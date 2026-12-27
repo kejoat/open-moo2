@@ -41,12 +41,14 @@ fs::path portable_root() {
 
 std::vector<std::string> needed_files_missing(const DataFiles& files) {
     return files.error().empty()
-               ? needed_files_missing([&files](std::string_view name) { return files.file_path(name).has_value(); })
+               ? needed_files_missing([&files](std::string_view name) { return files.file_path(name).has_value(); },
+                                      files.language())
                : std::vector<std::string>{};
 }
 
-DataState data_state(const fs::path& dir, bool require_manifest) {
-    const DataFiles files(dir);
+DataState data_state(const fs::path& dir, bool require_manifest, DataLanguage chosen) {
+    DataFiles files(dir);
+    files.choose_language(chosen);
     if (!files.error().empty()) {
         return DataState::no_data;
     }

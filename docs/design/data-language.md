@@ -1,0 +1,51 @@
+# The language of the game's texts (#1565)
+
+One copy of the original can hold its texts in up to five languages: English, German, French, Spanish, Italian. The original's program is built for one of them
+([`../re/setup.md`](../re/setup.md) "Language"); OpenMOO2 reads all of them and shows one. Until #1565 it was always the first one there in the order German, French,
+Spanish, Italian, so nobody with a box CD could play in another language than German.
+
+This is a choice about the **data**, not about the look, so Classic has it too. The language of our own windows is another setting (`language`): German with German
+texts, English with all others, unless the player has chosen one.
+
+## Which one is taken
+
+`content/data_language.*`, asked through `DataFiles::language()` (once per open folder, the answer stays while it is open):
+
+1. **the player's choice** (`data_language` in the configuration file, `--data-language` over it), when the data have it;
+2. **what the original of this copy starts in**: an installed copy says it itself, `language_of_installed_copy()`: the number in the code of `ORION2.EXE`, else the
+   digit in `LANGUAGE.INI`, which the installer writes after its own question. The importer notes it in the manifest (`original_language`). A CD or a manifest without
+   it: the edition says it (`language_hint` of the edition table: the French box starts in French);
+3. **the language of the computer**, when the data have it;
+4. the old order: German, French, Spanish, Italian, English.
+
+A language that lacks a file every game needs is not offered (`languages_to_choose`). Chosen all the same, or found by rule 2, the program names the missing file and does not
+go on in another language. Files of a language that is not played do not matter.
+
+## Where the player meets it
+
+- **After an import** a button **Texts of the game** (key T) goes round the languages of the copy; a sentence says which one it is and why. Only when nobody can tell (an unknown
+  copy; an older one with an official patch, whose program is that of the patch) the sentence asks. The answer goes into the configuration file.
+- **Settings, page Interface, "Texts of the game"** (Remake): automatic with the language it finds, and those of the data. With one language the row is dimmed and says so.
+- **Classic** has no page of ours: the import screen (`--import-screen`) and the configuration file, as the original has its installer.
+
+It counts **from the next start on**: names, pictures and fonts are read once.
+
+## What it does to games
+
+- **Saves** can be loaded in every language. Names written into them (empires, rulers, ships, designs, stars) stay as they are; leaders' titles are taken anew at loading.
+- **Recordings** carry the language of every part. Turns calculated in another language are not played, the player is told (`ReplayPlayer::foreign`,
+  [`replay.md`](replay.md)); a game that goes on in another language begins a new part.
+
+## Polish
+
+The data have a file for Polish, but its sentences are English: the original was never translated. A player whose computer speaks Polish is told so after the import
+and on the settings page, and chooses another language there. `--data-language pl` says the same.
+
+## Letters
+
+The fonts of each language show its letters in the place of ASCII signs ([`../re/formats/lbx-text.md`](../re/formats/lbx-text.md) "Letters beyond ASCII").
+`render::font_letters()` is the one table; searching, sorting and our own sentences turn names into UTF-8 with it. The French, Spanish and Italian fonts have no picture for
+`& < = >` and others any more, which our own windows write: `render::with_own_signs()` brings them back from the English fonts on free codes, and `utf8_to_font_text()` takes
+those while such data are open. A letter with an accent typed into a field of the Remake becomes its plain letter; searching finds it either way.
+
+Tests: `tests/content/data_language_test.cpp`, `tests/app/import_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/render/text_test.cpp`.

@@ -13,6 +13,7 @@
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/fleets_panel.hpp"
+#include "openmoo2/ui/leader_titles.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
@@ -155,7 +156,6 @@ constexpr std::size_t kHMoving = 0x10C;
 constexpr std::size_t kHForHire = 0x10D;
 constexpr std::size_t kHPrice = 0x121;  // HIRE mode: cost and upkeep of the leader under the pointer
 constexpr std::size_t kHPriceNoUpkeep = 0x129;
-constexpr std::size_t kHTitleJoiner = 0x110;
 constexpr std::size_t kHEta = 0x12F;
 constexpr std::size_t kHStarLeaderEta1 = 0x92;
 constexpr std::size_t kHStarLeaderEta = 0x93;
@@ -333,7 +333,13 @@ std::string leader_rank_name(const LeadersTexts& texts, const sim::LeaderRow& ro
 
 std::string leader_full_name(const LeadersTexts& texts, const sim::LeaderRow& row, std::size_t kind) {
     std::string name = leader_rank_name(texts, row, kind);
-    return row.title.empty() ? name : name + texts.h_string(kHTitleJoiner) + row.title;
+    if (row.title.empty()) {
+        return name;
+    }
+    return name +
+           leader_title_joiner([&texts](std::size_t number) { return texts.h_string(number); }, row.record, row.title,
+                               texts.language) +
+           row.title;
 }
 
 std::string leader_skill_value(const sim::LeaderRules& rules, std::size_t skill, std::int32_t value) {
@@ -546,6 +552,7 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     if (auto e = assets.e_strings()) {
         art->texts.e = *e;
         art->texts.money_unit = money_unit(assets.language());
+        art->texts.language = assets.language();
     } else {
         fail(e.error());
     }
@@ -811,7 +818,7 @@ std::string LeadersScreen::tooltip(render::Point at) const {
     const auto& rows = view_.rows[page()];
     for (std::size_t s = 0; s < rows.size(); ++s) {
         if (layout_.portrait_field(s).contains(at)) {
-            return gift_tooltip(gift_words(art_->texts, rows[s].gifts, extras_.language), extras_.german_data);
+            return gift_tooltip(gift_words(art_->texts, rows[s].gifts, extras_.language), extras_.data_language);
         }
     }
     return {};

@@ -1267,7 +1267,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // Loading from inside a game keeps the open data: the music and sounds play from the same files.
     if (!session.files || session.files->dir() != dir || !session.files->error().empty()) {
         session.assets.reset();
-        session.files = std::make_unique<content::DataFiles>(dir);
+        session.files = open_data_files(session, dir);
         if (!session.files->error().empty()) {
             return Unexpected<std::string>{session.files->error()};
         }
@@ -2961,7 +2961,8 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
                            .richness = p.richness,
                            .gravity = p.gravity,
                            .special = p.special,
-                           .max_population = 0};
+                           .max_population = 0,
+                           .comma = session.assets->language() == static_cast<unsigned>(DataLanguage::italian)};
     if (session.rules) {
         if (auto list = save::to_colonies_list_view(*session.save, c.owner, play_rules(session)->economy,
                                                     session.save_name, session_view_options(session))) {
@@ -3070,6 +3071,12 @@ void set_own_help(Session& session) {
 }
 
 }  // namespace
+
+std::unique_ptr<content::DataFiles> open_data_files(const Session& session, const std::filesystem::path& dir) {
+    auto files = std::make_unique<content::DataFiles>(dir);
+    files->choose_language(session.data_language);
+    return files;
+}
 
 // The ui assets of the open data folder; the language follows the data unless --lang chose one.
 void open_assets(Session& session) {
@@ -3525,7 +3532,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
                                  .keys = session.comforts.screen_keys && session.remember_comforts != nullptr,
                                  .gifts = session.comforts.leader_gifts,
                                  .language = session.language,
-                                 .german_data = session.assets->language() == 1};
+                                 .data_language = static_cast<DataLanguage>(session.assets->language())};
     };
     host.keep_extras = [&session](const ui::LeadersExtras& extras) {
         ComfortFeatures comforts = session.comforts;
@@ -3939,7 +3946,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Op
         } catch (const content::ImportError& e) {
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }
-        session.files = std::make_unique<content::DataFiles>(dir);
+        session.files = open_data_files(session, dir);
         if (!session.files->error().empty()) {
             auto error = session.files->error();
             session.files.reset();
@@ -4886,8 +4893,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             : content::ui_language_from_environment() == content::UiLanguage::de ? Language::german
                                                                                  : Language::english);
         const AccessSettings before = stored.access;
-        const FirstStart started = run_first_start(options, language, classic_mode ? nullptr : &stored.access);
-        if (!(stored.access == before)) {  // chosen on the first start (#297)
+        // The command line decides for this run only; what the import screen is told goes into the file.
+        options.data_language = options.data_language.value_or(comfort.data_language);
+        DataLanguage texts = *options.data_language;
+        const FirstStart started = run_first_start(options, language, classic_mode ? nullptr : &stored.access, &texts);
+        const bool other_texts = texts != *options.data_language;
+        if (other_texts) {
+            options.data_language = stored.data_language = texts;
+        }
+        if (!(stored.access == before) || other_texts) {  // chosen on the first start (#297, #1565)
             comfort = effective_comfort_settings(stored, classic_mode);
             if (const std::string err = settings.save(stored); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "{}", err);
@@ -4998,6 +5012,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.language = options.language.value_or(comfort.language);
     ui::set_access_look(comfort.access, session.language);
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
+    session.data_language = options.data_language.value_or(DataLanguage::automatic);
     if (!settings_unread.empty()) {
         session.file_notices.add(FileNotice::Kind::settings_unread, settings_unread);
     }
@@ -5347,7 +5362,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (session.files && base->name() != "no-menu") {
         // A game that goes, but not everywhere: said once at every start, until a complete copy is imported (#1442).
         const auto late = content::late_files_missing(
-            [&session](std::string_view name) { return session.files->file_path(name).has_value(); });
+            [&session](std::string_view name) { return session.files->file_path(name).has_value(); },
+            session.files->language());
         if (!late.empty() && (late.size() < content::kLateFileCount || !run_by_machine(options))) {
             session.data_notice = render::utf8_to_font_text(late_files_text(late, session.language));
         }
@@ -5393,7 +5409,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         if (!dir.empty() && !options.skip_intro) {
             if (!session.files) {
-                session.files = std::make_unique<content::DataFiles>(dir);
+                session.files = open_data_files(session, dir);
             }
             if (session.files->error().empty()) {
                 stack.push(open_startup_videos(options, *session.files, *sink, session.video_fit));
@@ -5483,7 +5499,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (action != "import") {
             return ui::Transition::stay();
         }
-        return ask_reimport(session, options, window, [&restart_after_import] { restart_after_import = true; });
+        return ask_reimport(
+            session, options, window, [&restart_after_import] { restart_after_import = true; },
+            [&](DataLanguage chosen) {
+                stored.data_language = comfort.data_language = chosen;
+                store_settings();
+            });
     };
     // Monitor, resolution and full screen chosen there count at the next start too, also where openmoo2.ini names them.
     const bool start_is_set = options.fullscreen_given && !options.fullscreen_from_config;
@@ -5846,7 +5867,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (!run_by_machine(options) && session.assets) {
         try {
             const std::filesystem::path dir = data_folder(options);
-            if (game_start_texts_notice(dir, session.program_mode == save::SidecarMode::classic, session.language)) {
+            if (game_start_texts_notice(dir, session.program_mode == save::SidecarMode::classic,
+                                        session.files->language(), session.language)) {
                 texts_notice_dir = dir;
             }
         } catch (const content::ImportError& e) {
@@ -6082,10 +6104,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // The notice about older English texts waits for the start videos.
         if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::filesystem::path dir = std::exchange(texts_notice_dir, {});
-            if (auto text = game_start_texts_notice(dir, true, session.language)) {
+            if (auto text = game_start_texts_notice(dir, true, session.files->language(), session.language)) {
                 if (auto box = note_box(session, render::utf8_to_font_text(*text)); box.next) {
                     stack.push(std::move(box.next));
-                    (void)content::take_classic_texts_warning(dir, content::UiLanguage::en);  // shown: never again
+                    (void)content::take_classic_texts_warning(dir, content::UiLanguage::en,
+                                                              DataLanguage::english);  // shown: never again
                 }
             }
         }

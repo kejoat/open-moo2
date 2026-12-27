@@ -478,6 +478,7 @@ TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaig
     CHECK(contains(star_name_fault(""), "empty"));
     CHECK(contains(star_name_fault("Gate "), "blank at an end"));
     CHECK(contains(star_name_fault("G{ruler}"), "has the character {"));
+    CHECK(contains(star_name_fault("A > B"), "has the character >"));  // an accented letter in French fonts
     CHECK(contains(star_name_fault("Caf\xC3\xA9"), "fonts do not have"));
     CHECK_FALSE(star_name_fault("Two\nlines").empty());
     CHECK_FALSE(star_name_fault("Half\xC3").empty());

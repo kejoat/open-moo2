@@ -58,6 +58,15 @@ Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(s
     return shared;
 }
 
+// The languages whose fonts show letters in the place of signs that our own windows write (#1565).
+static bool lacks_signs(DataLanguage language) {
+    return language == DataLanguage::french || language == DataLanguage::spanish || language == DataLanguage::italian;
+}
+
+Assets::Assets(content::DataFiles& files) : files_(&files) {
+    render::use_own_signs(lacks_signs(files.language()));
+}
+
 // One frame of a picture as runs to draw, made once.
 Expected<std::shared_ptr<const render::Sprite>, std::string> Assets::sprite(std::string_view archive, std::size_t entry,
                                                                             std::size_t frame) {
@@ -139,6 +148,14 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (!set) {
         return Unexpected<std::string>{set.error().message};
     }
+    if (lacks_signs(files_->language()) && archive != kFontArchive) {
+        const auto english = files_->entry(kFontArchive, 0);
+        const auto plain = english ? formats::parse_font_file(*english, std::string{kFontArchive})
+                                   : Expected<formats::FontFile, formats::GfxError>{file};
+        if (const auto signs = plain ? render::make_font_set(*plain, kFontArchive) : set; signs) {
+            set = render::with_own_signs(std::move(*set), *signs);
+        }
+    }
     fonts_ = std::make_shared<const render::FontSet>(
         render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX"));
     return fonts_;
@@ -158,19 +175,6 @@ Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string
     }
     return file->blends;
 }
-
-namespace {
-// The text language is compiled into the original's EXE; the data shows it by the E-string archive of its language
-// (docs/re/setup.md "Language"): ESTRGERM / ESTRFREN / ESTRSPAN / ESTRITAL, none for English (#116).
-struct LanguageArchives {
-    std::string_view e;
-    std::string_view h;
-};
-constexpr LanguageArchives kLanguages[] = {{"ESTRGERM.LBX", "HGSTRNGS.LBX"},
-                                           {"ESTRFREN.LBX", "HFSTRNGS.LBX"},
-                                           {"ESTRSPAN.LBX", "HSSTRNGS.LBX"},
-                                           {"ESTRITAL.LBX", "HISTRNGS.LBX"}};
-}  // namespace
 
 // The names of the technology applications in the data's language.
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::tech_names() {
@@ -234,16 +238,9 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::w
     return weapon_notes_;
 }
 
-// The data's language: 0 English, else the number of the found E-string archive (1..4).
+// The language the texts of the data are shown in: 0 English .. 4 Italian (content/data_language.hpp).
 unsigned Assets::language() const {
-    unsigned n = 1;
-    for (const LanguageArchives& l : kLanguages) {
-        if (files_->file_path(l.e)) {
-            return n;
-        }
-        ++n;
-    }
-    return 0;
+    return static_cast<unsigned>(files_->language());
 }
 
 // An entry of the language's help archive; English when the language has none.
@@ -344,13 +341,8 @@ Expected<std::string, std::string> Assets::language_message(std::string_view arc
 
 // The H or E string table of the data's language.
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
-    std::string_view archive = h ? kHStringArchive : kEnglishEStrings;
-    for (const LanguageArchives& l : kLanguages) {
-        if (files_->file_path(l.e)) {  // asked first: the file of another language is not missing
-            archive = h ? l.h : l.e;
-            break;
-        }
-    }
+    const content::LanguageFiles& own = content::language_files(files_->language());
+    const std::string_view archive = h ? own.h_strings : own.e_strings;
     auto bytes = files_->entry(archive, 0);
     if (!bytes) {
         OPENMOO2_LOG_WARN("ui", "no strings table from {}: {}", archive, bytes.error());

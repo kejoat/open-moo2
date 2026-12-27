@@ -22,6 +22,7 @@ constexpr ImportLabels kEnglish{
     .add_image = "Disc image...",
     .add_drive = "Disc drive",
     .add_patch = "Patch 1.31...",
+    .texts = "Texts of the game (T)",
     .remove = "Remove",
     .import_now = "Import",
     .quit = "Quit",
@@ -38,6 +39,7 @@ constexpr ImportLabels kEnglish{
     .image_key = 'i',
     .drive_key = 'd',
     .patch_key = 'p',
+    .texts_key = 't',
     .empty_searching = "Looking for installed copies...",
     .empty_none = "No installed copy was found. Add the folder of your installed game, a disc image or the disc.",
     .hint_keys = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / quit",
@@ -59,6 +61,7 @@ constexpr ImportLabels kGerman{
     .add_image = "Abbild...",
     .add_drive = "Laufwerk",
     .add_patch = "Patch 1.31...",
+    .texts = "Texte des Spiels (T)",
     .remove = "Entfernen",
     .import_now = "Importieren",
     .quit = "Beenden",
@@ -75,6 +78,7 @@ constexpr ImportLabels kGerman{
     .image_key = 'a',
     .drive_key = 'l',
     .patch_key = 'p',
+    .texts_key = 't',
     .empty_searching = "Suche nach installierten Kopien...",
     .empty_none =
         "Es wurde keine installierte Kopie gefunden. Füge den Ordner deines installierten Spiels, ein "
@@ -539,9 +543,14 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
         out += describe_upgrade(d, upgrade, check.source.kind == content::SourceKind::imported, l);
     }
     if (d.match == content::Match::close) {
-        const auto late = content::late_files_missing([&d](std::string_view name) {
+        const auto there = [&d](std::string_view name) {
             return std::ranges::find(d.files, name, &content::SourceFile::name) != d.files.end();
-        });
+        };
+        const DataLanguage texts =
+            content::language_of_data(there, DataLanguage::automatic, content::original_language_of(d),
+                                      content::computer_language())
+                .language;
+        const auto late = content::late_files_missing(there, texts);
         if (const std::string text = late_files_text(late, l); !text.empty() && late.size() < content::kLateFileCount) {
             out += " " + text;
         }
@@ -634,8 +643,37 @@ std::string describe_checking(const FlowSnapshot& s, Language l) {
     return out + "\n" + step;
 }
 
+namespace {
+
+// About the language of a game that has several (#1565): one sentence, the button under it changes it.
+std::string texts_sentence(const ImportedLanguages& languages, DataLanguage texts, bool untouched, Language l) {
+    if (languages.polish && untouched) {
+        return de(l) ? "Das Original gab es nie auf Polnisch. Wähle eine andere Sprache mit dem Knopf unten."
+                     : "The original was never translated into Polish. Choose another language with the button below.";
+    }
+    if (!languages.known && untouched) {
+        return de(l) ? "In welcher Sprache deine Kopie startet, ist nicht zu erkennen. Wähle sie mit dem Knopf unten."
+                     : "Nobody can tell in which language your copy starts. Choose it with the button below.";
+    }
+    const DataLanguageWord& word = data_language_word(texts);
+    if (texts == languages.starts_in && untouched) {
+        return de(l) ? std::format(
+                           "Wie das Original deiner Kopie zeigt das Spiel seine Texte auf {}; der Knopf unten "
+                           "ändert das.",
+                           word.german)
+                     : std::format(
+                           "Like the original of your copy, the game shows its texts in {}; the button below "
+                           "changes that.",
+                           word.english);
+    }
+    return de(l) ? std::format("Das Spiel zeigt seine Texte auf {}.", word.german)
+                 : std::format("The game shows its texts in {}.", word.english);
+}
+
+}  // namespace
+
 // The text after a finished import.
-std::string describe_result(const FlowSnapshot& s, Language l) {
+std::string describe_result(const FlowSnapshot& s, Language l, DataLanguage texts, bool untouched) {
     if (!s.result) {
         return {};
     }
@@ -647,6 +685,9 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
               : std::format("Imported: {} ({} files, {} newly copied, {} already there). Languages of the texts: {}.",
                             r.detection.edition_label, r.files, r.copied, r.skipped,
                             language_names(r.detection.languages, l));
+    if (texts != DataLanguage::automatic && s.languages.there.size() > 1) {
+        out += "\n" + texts_sentence(s.languages, texts, untouched, l);
+    }
     for (const content::Message& note : r.note_messages) {
         out += "\n" + say(note, l);
     }

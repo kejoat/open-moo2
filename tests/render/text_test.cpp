@@ -212,10 +212,52 @@ TEST_CASE("text: a text too wide loses blank width, then spacing, then font size
 }
 
 TEST_CASE("text: a name of the data becomes UTF-8, with the German fonts' own letters", "[render][text]") {
-    CHECK(render::font_text_to_utf8("M\xFCller \xC4\xD6\xDC\xDF", false) == "Müller ÄÖÜß");
-    CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", true) == "Güntär ÄÖÜöß");
-    CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", false) == "G#nt[r ]{$}|");  // the English fonts show symbols
-    CHECK(render::font_text_to_utf8("a\x08\x80\xC3", false) == "a ??");
-    const std::string once = render::font_text_to_utf8("B\xE4r", true);
-    CHECK(render::font_text_to_utf8(once, true) == once);
+    CHECK(render::font_text_to_utf8("M\xFCller \xC4\xD6\xDC\xDF", DataLanguage::english) == "Müller ÄÖÜß");
+    CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", DataLanguage::german) == "Güntär ÄÖÜöß");
+    CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", DataLanguage::english) ==
+          "G#nt[r ]{$}|");  // the English fonts show symbols
+    CHECK(render::font_text_to_utf8("a\x08\x80\xC3", DataLanguage::english) == "a ??");
+    const std::string once = render::font_text_to_utf8("B\xE4r", DataLanguage::german);
+    CHECK(render::font_text_to_utf8(once, DataLanguage::german) == once);
+}
+
+TEST_CASE("text: French, Spanish and Italian letters come back from the signs of their fonts (#1565)",
+          "[render][text]") {
+    CHECK(render::font_text_to_utf8("d#g$ts & re<u =tre syst>me", DataLanguage::french) ==
+          "dégâts à reçu être système");
+    CHECK(render::font_text_to_utf8("Andro[de bo]te contr{le co|t o}", DataLanguage::french) ==
+          "Androïde boîte contrôle coût où");
+    CHECK(render::font_text_to_utf8("$Qu] m<s da|os n`mero energ{a bot}n#", DataLanguage::spanish) ==
+          "¿Qué más daños número energía botón¡");
+    CHECK(render::font_text_to_utf8("unit& perch# > cos{ pu| pi}", DataLanguage::italian) ==
+          "unità perché è così può più");
+    const std::string once = render::font_text_to_utf8("$Qu]", DataLanguage::spanish);
+    CHECK(render::font_text_to_utf8(once, DataLanguage::spanish) == once);
+}
+
+TEST_CASE("text: our own signs keep their picture in fonts that show letters there (#1565)", "[render][text]") {
+    render::FontSet french;
+    render::FontSet english;
+    for (std::size_t f = 0; f < french.faces.size(); ++f) {
+        for (const char sign : std::string_view{"#$&<=>[]`{|}"}) {
+            const auto code = static_cast<std::uint8_t>(sign);
+            french.faces[f].glyphs[code] = {{0, 0, 1}};
+            french.faces[f].advance[code] = 9;
+            english.faces[f].glyphs[code] = {{1, 1, 2}};
+            english.faces[f].advance[code] = 4;
+        }
+    }
+    const render::FontSet fonts = render::with_own_signs(french, english);
+    CHECK(render::utf8_to_font_text("a < b = c") == "a < b = c");  // English and German data
+    render::use_own_signs(true);
+    const std::string own = render::utf8_to_font_text("#$&<=>[]`{|} ä");
+    render::use_own_signs(false);
+    REQUIRE(own.size() == 14);
+    for (std::size_t k = 0; k < 12; ++k) {
+        const auto code = static_cast<std::uint8_t>(own[k]);
+        CHECK(fonts.faces[2].advance[code] == 4);
+        CHECK(fonts.faces[2].glyphs[code].size() == 1);
+    }
+    CHECK(fonts.faces[2].advance['<'] == 9);  // the letter of the data stays
+    CHECK(render::font_text_to_utf8(own, DataLanguage::french) == "#$&<=>[]`{|} ä");
 }

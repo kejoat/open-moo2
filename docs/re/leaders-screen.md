@@ -314,8 +314,10 @@ in any order. Question H 0x119 (leader, place) when he arrives at once, H 0x118 
 4 the leader comes before the turns. When the post is taken a **second question** names the leader who loses it: H 0x11B, or H 0x11A when
 he is still on his way. He becomes idle. Support ships take no officers: warning H 0x12C. *Verified*, except the language order (static).
 
-**Names in the texts:** rank word + name; in H 0x11A, 0x11B, 0x122, 0x123, 0x126 and on the hire popup followed by the joiner H 0x110 and
-the record's title (+0x0F) when it has one.
+**Names in the texts:** rank word + name; in H 0x11A, 0x11B, 0x122, 0x123, 0x126 and on the hire popup followed by the joiner and
+the record's title (+0x0F) when it has one. **The joiner** (0x97588, *static* 2026-12-27, the same in the German program): H 0x182, the feminine one, for the leaders 10, 22, 34, 37, 39
+and 60, H 0x110 for all others. In French and Italian H 0x186 before a title that begins with a vowel (0x8F8DC; in French the signs that show a letter with an accent count too); in
+Italian the leaders 26, 43 and 52 have a third article, a fixed text of the program (#1565).
 
 **Leaving** (RETURN, Escape): leaders "on the move" become idle, then the empire is recalculated, also when no order was given: the economy numbers of the player record
 change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, +0xB4, +0xC2 after a hire).

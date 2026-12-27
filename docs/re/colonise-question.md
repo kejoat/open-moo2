@@ -165,7 +165,7 @@ target planet edited to four climate / scenery / size / gravity / mineral / spec
   18.2 a second: 24 frames in 24 ticks measured), so the landers settle after about four seconds; then the last frame stays.
 * **Facts** (`landing_planet_facts_print` 0xb953e), drawn from the pass whose following frame number is at least frame count - 2,
   i.e. with the frames 70, 71 and 72: at x 20, y 40 + 20 k, same style: E 0x28 (planet name, owner race), E 0x2D (size word,
-  climate word; the original takes a fixed two-word format for language 4), E 0x1F (the owner's maximum population of the
+  climate word; the original takes a fixed format for language 4, with a comma between the two words), E 0x1F (the owner's maximum population of the
   planet, the economy routine 0xe0b4f), E 0x176 (mineral word), the gravity word, and for a planet special E 0x46 with the
   special's word (y 140). The word numbers are those of `ui/planet_words.hpp`.
   A capture of the running original can show two frames at once (one had rows of frame 17 above and the shadow of frame 18 below): the frame
