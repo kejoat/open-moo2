@@ -15,6 +15,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -28,6 +29,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
@@ -45,6 +47,7 @@
 #include "openmoo2/sim/info_view.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "wide_game.hpp"
 
@@ -1020,6 +1023,361 @@ TEST_CASE("player copy: the spies another person sends in this turn are not told
     };
     CHECK(told({}) == 5);
     CHECK(told(journal) == 3);
+}
+
+namespace {
+
+// One value of a message: its place, its bytes, and two values to tell apart.
+struct Part {
+    std::size_t at = 0, size = 1;
+    int value = 0, other = 0;
+};
+// A kind of message of the turn summary as the reader gets it: what its sentence says, and what the record holds beside
+// that. Empire 0 reads; -1 = nobody.
+struct Sentence {
+    const char* what = "";
+    int kind = 0;
+    std::vector<Part> says{}, hides{};
+};
+constexpr std::uint8_t kSpare = 0xEE;  // stands in every byte a row does not name, as rests do in the original's queue
+
+std::vector<Sentence> sentences(int stars) {
+    const Part planet{2, 1, 5, 9}, star{2, 1, 3, 4};
+    const auto note = [&](const char* what, int number, std::vector<Part> says, std::vector<Part> hides = {}) {
+        says.push_back(planet);
+        says.push_back({3, 1, number, 200});
+        return Sentence{what, 0, std::move(says), std::move(hides)};
+    };
+    return {
+        note("a building sold", 0, {{4, 2, 7, 8}, {6, 2, 30, 31}}),
+        note("built, nothing next", 1, {{4, 2, 7, 8}, {6, 2, -1, 9}}, {{8, 1, 0, 1}, {9, 1, 0, 1}}),
+        note("built, the next one named", 1, {{4, 2, 7, 8}, {6, 2, 9, 10}, {9, 1, 0, 1}}, {{8, 1, 0, 1}}),
+        note("a ship built", 1, {{4, 2, -103, -104}, {6, 2, -1, 9}, {8, 1, 0, 1}}),
+        note("people killed", 2, {{4, 1, 1, 2}}),
+        note("people became citizens", 3, {{4, 1, 1, 2}}),
+        note("short of food and production", 4, {{4, 1, 3, 4}, {5, 1, 5, 6}}),
+        note("settlers arrived", 5, {{4, 1, 3, 4}, {5, 1, 2, 3}, {6, 1, 0, 1}, {7, 1, 0, 1}}),
+        note("settlers before a blockade", 5, {{4, 1, 3, 4}, {6, 1, 1, 0}}, {{5, 1, 2, 3}, {7, 1, 1, 0}}),
+        note("settlers found no colony", 5, {{4, 1, 3, 4}, {6, 1, 0, 1}, {7, 1, 1, 2}}, {{5, 1, 2, 3}}),
+        note("a plague", 6, {}, {{4, 1, 1, 2}}),
+        note("a boom", 7, {}, {{4, 1, 1, 2}}),
+        note("a comet", 8, {}, {{4, 1, 1, 2}}),
+        note("own rebels won", 9, {{4, 1, 0, 1}, {5, 1, 6, 7}, {6, 1, 2, 3}}),
+        note("own rebels died", 9, {{4, 1, 0, 1}, {5, 1, 6, 7}}, {{6, 1, 8, 9}}),
+        note("foreign rebels won", 9, {{4, 1, 1, 2}, {5, 1, 6, 7}, {6, 1, 2, 3}}),
+        note("foreign rebels died", 9, {{4, 1, 1, 2}, {5, 1, 6, 7}}, {{6, 1, 8, 9}}),
+        note("no room for an android", 10, {}, {{4, 1, 1, 2}}),
+        note("an android took a place", 11, {{4, 1, 1, 2}}),
+        {"an alliance", 1, {{2, 2, 1, 2}, {4, 2, 3, 4}}},
+        {"a war", 2, {{2, 2, 1, 2}, {4, 2, 3, 4}}},
+        {"nothing is printed", 3, {}, {{2, 2, 1, 2}}},
+        {"little money", 4, {{2, 2, 40, 41}, {4, 2, -5, -6}}},
+        {"a ship out of range", 5, {{2, 2, 3, 4}, {4, 2, 2, 3}, {6, 1, -1, 4}}, {{7, 1, 0, 1}}},
+        {"a ship out of range, its officer", 5, {{2, 2, 3, 4}, {4, 2, 2, 3}, {6, 1, 4, 5}, {7, 1, 0, 1}}},
+        {"a ship scrapped", 6, {{2, 2, 3, 4}, {4, 2, 20, 21}, {6, 2, 2, 3}}},
+        {"a ship scrapped in flight", 6, {{2, 2, stars, 3}, {6, 2, 2, 3}}, {{4, 2, 20, 21}}},
+        {"a colony lost", 7, {{2, 2, 5, 9}, {4, 2, 1, 2}, {6, 2, -1, 4}, {8, 1, 0, 1}}},
+        {"a colony and its leader lost", 7, {{2, 2, 5, 9}, {4, 2, 1, 2}, {6, 2, 4, 5}, {8, 1, 0, 1}}},
+        {"the flux", 8, {}, {{2, 2, 1, 2}}},
+        {"the beast lurks", 9, {{2, 2, -1, 2}}, {{4, 1, 3, 4}, {5, 1, 4, 5}, {6, 1, 0, 1}, {7, 1, 0, 1}}},
+        {"the beast took his ship", 9, {{2, 2, 2, 3}, {4, 1, 3, 4}, {5, 1, 4, 5}, {6, 1, 0, 1}, {7, 1, 1, 0}}},
+        // Only the race of its owner; the number of the ship stays, as all numbers do.
+        {"the beast took a stranger's ship",
+         9,
+         {{2, 2, 2, 3}, {7, 1, 0, 1}},
+         {{4, 1, 3, 4}, {5, 1, 4, 5}, {6, 1, 0, 1}}},
+        {"a spy lost", 10, {{2, 2, 1, 2}}, {{4, 1, 1, 2}}},
+        {"spies at home lost", 11, {{2, 2, 1, 2}}, {{4, 1, 1, 2}}},
+        {"mines", 12, {star}, {{3, 1, 4, 5}}},
+        {"mines, an officer", 13, {star, {3, 1, 4, 5}, {4, 1, 0, 1}}},
+        {"losses of a retreat", 14, {star, {3, 1, 0, 1}, {4, 2, 3, 4}, {6, 1, 1, 2}}},
+        {"his officer killed a spy", 15, {{2, 1, 1, 2}, {3, 1, 3, 4}, {4, 1, 4, 5}, {5, 1, 0, 1}}},
+        {"a spy murdered, nobody knows by whom", 15, {{3, 1, 3, 4}}, {{2, 1, 1, 2}, {4, 1, 4, 5}, {5, 1, 1, 2}}},
+        {"an anomaly", 16, {star}, {{3, 1, 4, 5}}},
+        {"a treaty", 17, {{2, 1, 1, 2}, {3, 1, 1, 2}, {4, 1, 3, 4}}},
+        {"a monster born", 18, {star}, {{3, 1, 4, 5}}},
+        {"a monster gone", 19, {star}, {{3, 1, 4, 5}}},
+        {"old technologies", 20, {star, {3, 1, 7, 8}, {4, 1, 9, 10}}},
+        {"a joke", 21, {}, {{2, 1, 4, 5}}},
+        {"a leader dismissed", 22, {{2, 1, 4, 5}}, {{3, 1, 4, 5}}},
+    };
+}
+
+void put(sim::MessageRecord& record, const Part& part, int value) {
+    for (std::size_t b = 0; b < part.size; ++b) {
+        record[part.at + b] = static_cast<std::uint8_t>(static_cast<unsigned>(value) >> (8 * b));
+    }
+}
+sim::MessageRecord record_of(const Sentence& s) {
+    sim::MessageRecord out;
+    out.fill(kSpare);
+    out[0] = static_cast<std::uint8_t>(s.kind);
+    for (const auto* parts : {&s.says, &s.hides}) {
+        for (const Part& p : *parts) {
+            put(out, p, p.value);
+        }
+    }
+    return out;
+}
+
+// A game in which every star, leader and ship has a name of its own, and the ships belong to different empires.
+sim::TurnState with_names() {
+    sim::TurnState s = state_of(games().at("ships and colonies of strangers"));
+    const auto name = [](sim::RecordTable& table, int record, const std::string& text) {
+        for (int k = 0; k < 15; ++k) {
+            table.w8(record, k, k < static_cast<int>(text.size()) ? text[static_cast<std::size_t>(k)] : 0);
+        }
+    };
+    for (int i = 0; i < s.num_stars; ++i) {
+        name(s.stars, i, std::format("Star {}", i));
+    }
+    for (int i = 0; i < s.leaders.count(); ++i) {
+        name(s.leaders, i, std::format("Leader {}", i));
+    }
+    for (int i = 0; i < s.num_ships; ++i) {
+        name(s.ships, i, std::format("Ship {}", i));
+        s.ships.w8(i, kShipOwner, 1 + i % 4);
+    }
+    return s;
+}
+
+}  // namespace
+
+// The table of all kinds: a copy holds what the sentence says, and the sentence is the same.
+TEST_CASE("player copy: a message of the turn summary holds no more than its sentence says", "[save][copy]") {
+    const sim::TurnState state = with_names();
+    std::set<int> kinds, notes;
+    const auto sentence = [&](const sim::MessageRecord& r) { return sim::summary_message(state, 0, r); };
+    for (const Sentence& row : sentences(state.num_stars)) {
+        INFO(row.what);
+        kinds.insert(row.kind);
+        const sim::MessageRecord record = record_of(row);
+        if (row.kind == 0) {
+            notes.insert(record[3]);
+        }
+        const sim::MessageRecord told = sim::summary_records(state, 0, record).told;
+        CHECK(sentence(told) == sentence(record));
+        CHECK(sim::summary_records(state, 0, told).told == told);
+        CHECK(std::ranges::find(told, kSpare) == told.end());
+        for (const Part& p : row.says) {
+            INFO("says byte " << p.at);
+            sim::MessageRecord other = record;
+            put(other, p, p.other);
+            CHECK_FALSE(sentence(other) == sentence(record));
+        }
+        for (const Part& p : row.hides) {
+            INFO("hides byte " << p.at);
+            sim::MessageRecord other = record;
+            put(other, p, p.other);
+            CHECK(sentence(other) == sentence(record));
+            CHECK(sim::summary_records(state, 0, other).told == told);
+        }
+    }
+    CHECK(kinds.size() == 23);  // 0 to 22: a new kind needs its row
+    CHECK(*kinds.rbegin() == static_cast<int>(sim::MessageKind::leader_dismissed));
+    CHECK(notes.size() == 12);
+    // A defender murdered at home: nobody is named, not even whose he was.
+    sim::MessageRecord defender = record_of({"", 15, {}, {{2, 1, 1, 1}, {3, 1, 1, 1}, {5, 1, 2, 2}}});
+    const auto told = sim::summary_records(state, 0, defender).told;
+    defender[2] = defender[3] = 3;
+    CHECK(sim::summary_records(state, 0, defender).told == told);
+    CHECK(sentence(told) == sentence(defender));
+}
+
+TEST_CASE("player copy: the ship of a stranger that the beast took has a race and nothing else", "[save][copy]") {
+    save::SaveFile game = games().at("ships and colonies of strangers");
+    const save::SaveFile before = copy_of(game, 0);
+    std::size_t ship = 0;  // one of an empire, which he does not see
+    while (ship < game.ship_count &&
+           (!game.ships[ship].used() || game.ships[ship].owner == 0 || game.ships[ship].owner > 4 ||
+            (ship < before.ship_count && before.ships[ship].used()))) {
+        ++ship;
+    }
+    REQUIRE(ship < game.ship_count);
+    game.ships[ship].mode = game.ships[ship].raw[kShipMode] = save::kShipFreeMode;
+    const auto with = [&](std::uint8_t star, std::uint8_t officer, std::uint8_t fate) {
+        save::SaveFile out = game;
+        const std::size_t shares = save::kMessageFirstOffset - save::kTailOffset;
+        out.tail[shares] = 0;       // empire 0: the first record,
+        out.tail[shares + 8] = 20;  // room for 20
+        out.tail[shares + 16] = 1;  // and one message
+        const std::array<std::uint8_t, 8> message{
+            9,    0, static_cast<std::uint8_t>(ship & 0xFFU), static_cast<std::uint8_t>(ship >> 8U), star, officer,
+            fate, 0};
+        std::ranges::copy(
+            message, out.tail.begin() + static_cast<std::ptrdiff_t>(save::kMessageQueueOffset - save::kTailOffset));
+        return out;
+    };
+    const save::SaveFile lost = with(3, 4, 0);
+    const save::SaveFile copy = copy_of(lost, 0);
+    const sim::InfoView screen = info_of(copy, 0);
+    CHECK(info_of(lost, 0) == screen);
+    REQUIRE(screen.messages.size() == 1);
+    CHECK_FALSE(screen.messages.front().parts.front().values.front().name.empty());
+    CHECK(copy.ships[ship].name.empty());
+    CHECK(copy.ships[ship].raw[0x10] == 0);
+    CHECK(copy.ships[ship].raw[0x5E] == 0);
+    CHECK(differences(game, bytes_of(copy), bytes_of(copy_of(with(7, 9, 1), 0))) == "");
+}
+
+TEST_CASE("player copy: a report of the spies to the victim names one empire", "[save][copy]") {
+    save::SaveFile game = games().at("ships and colonies of strangers");
+    const std::size_t at = save::kSpyReportsOffset - save::kTailOffset;
+    game.tail[save::kSpyReportCountOffset - save::kTailOffset] = 1;
+    // Told to empire 0: a theft, by empire 3. The last bytes are rests of the turn.
+    const std::array<std::uint8_t, 12> report{2, 0, 0, 0, 3, 0, 9, 0, 77, 78, 79, 80};
+    std::ranges::copy(report, game.tail.begin() + static_cast<std::ptrdiff_t>(at));
+    const save::SaveFile copy = copy_of(game, 0);
+    CHECK_FALSE(copy.players[3].race.empty());
+    for (std::size_t b = 0; b < report.size(); ++b) {
+        INFO("byte " << b);
+        CHECK(copy.tail[at + b] == (b < 8 ? report[b] : 0));
+    }
+}
+
+TEST_CASE("player copy: who has fallen gets nothing of the one who plays on", "[save][copy]") {
+    save::SaveFile game = games().at("twelve turns");
+    game.players[1].raw[save::kSeatEliminatedOffset] = 1;
+    save::Sidecar all;
+    all.message_log = {"1 colony none 0 mine"};
+    all.map_notes = {"4 attack here"};
+    CHECK(save::copy_sidecar_for(all, game, 0).map_notes == all.map_notes);
+    CHECK(save::copy_sidecar_for(all, game, 0).message_log == all.message_log);
+    for (const sim::PlayerId other : {sim::PlayerId{1}, sim::PlayerId{2}}) {  // the fallen one, a computer player
+        CHECK(save::copy_sidecar_for(all, game, other).map_notes.empty());
+        CHECK(save::copy_sidecar_for(all, game, other).message_log.empty());
+    }
+}
+
+// A rule can cover many fields. When somebody finds out what a byte inside such a range means and names it in the field
+// tables (fields.hpp), this test turns red: decide whether the rule still holds for it, part the range if not, and only
+// then write the new number.
+TEST_CASE("player copy: a new field inside the range of a rule needs a decision", "[save][copy]") {
+    struct Covered {
+        const char* record;
+        std::size_t at;
+        int fields;
+    };
+    // The rules that cover more than one named field.
+    const std::vector<Covered> known{
+        {"header", 0x29, 2},     // stardate
+        {"header", 0x101, 7},    // how the game was set up
+        {"colony", 0x7, 2},      // morale, pollution
+        {"colony", 0xC, 42},     // colonists
+        {"colony", 0xB4, 20},    // growth by kind of people
+        {"colony", 0xDC, 5},     // age, yields
+        {"colony", 0xE3, 19},    // food, industry, research, money
+        {"colony", 0x104, 17},   // use of food and industry by empire
+        {"colony", 0x115, 8},    // build list, last item
+        {"colony", 0x125, 10},   // progress, bought, conquered people, troops
+        {"colony", 0x136, 49},   // buildings
+        {"planet", 0x2, 2},      // star, orbit
+        {"planet", 0x4, 8},      // kind, size, gravity, climate, minerals, food
+        {"planet", 0xD, 3},      // size value, made by hand, special
+        {"star", 0xF, 3},        // place, size
+        {"star", 0x15, 2},       // picture, class
+        {"star", 0x42, 8},       // colony leader
+        {"star", 0x4A, 5},       // planets
+        {"star", 0x54, 8},       // goal of new ships
+        {"leader", 0x0, 11},     // name, title, kind, experience, skills, gifts
+        {"leader", 0x37, 2},     // turns to go, new level
+        {"leader", 0x39, 2},     // status, employer
+        {"empire", 0x1, 2},      // ruler, name of the race
+        {"empire", 0x25, 2},     // race, colour
+        {"empire", 0x30, 38},    // taxes, treasury, freighters, sums of the empire
+        {"empire", 0xB0, 9},     // food, money, upkeep
+        {"empire", 0xC4, 83},    // research fields
+        {"empire", 0x117, 212},  // technologies
+        {"empire", 0x1EB, 4},    // research points, deeds
+        {"empire", 0x202, 20},   // sums, choices of its own
+        {"empire", 0x321, 4},    // research target, range
+        {"empire", 0x326, 414},  // ship designs, numbers of ship names
+        {"empire", 0x584, 8},    // met
+        {"empire", 0x5A4, 8},    // trade brings
+        {"empire", 0x5B4, 8},    // trade will bring
+        {"empire", 0x5E6, 2},    // fields researched, size of the fleet
+        {"empire", 0x5EC, 8},    // strength measured against each
+        {"empire", 0x60F, 8},    // wars it declared
+        {"empire", 0x617, 8},    // attitude
+        {"empire", 0x627, 8},    // treaty
+        {"empire", 0x62F, 8},    // trade treaty
+        {"empire", 0x637, 8},    // research treaty
+        {"empire", 0x68F, 8},    // feelings, first part
+        {"empire", 0x69F, 8},    // feelings, second part
+        {"empire", 0x6AF, 8},    // feelings, third part
+        {"empire", 0x6BF, 8},    // fear
+        {"empire", 0x6D7, 8},    // reputation
+        {"empire", 0x72F, 8},    // bond of a treaty
+        {"empire", 0x897, 5},    // declared for the end of the turn
+        {"empire", 0x89F, 31},   // government, traits
+        {"empire", 0x8DF, 4},    // history
+        {"empire", 0xE57, 8},    // spies
+        {"empire", 0xE75, 2},    // sees all by an officer, tribute, rest
+        {"ship", 0x0, 3},        // name, hull, kind
+        {"ship", 0x12, 2},       // fuel, drive
+        {"ship", 0x1C, 56},      // weapons
+        {"ship", 0x5C, 2},       // picture, builder
+        {"ship", 0x5E, 3},       // price, speed, date
+        {"ship", 0x67, 2},       // place
+        {"ship", 0x6B, 2},       // navigator, turns of the trip
+        {"ship", 0x6E, 5},       // damaged systems, crew
+        {"ship", 0x7B, 2},       // damage
+        {"tail", 0x0, 5},        // open boxes of the map
+        {"tail", 0x98, 19},      // size of the galaxy, nebulae
+        {"tail", 0xB8, 6},       // scale of the history
+        {"tail", 0x47D, 8},      // something happened
+        {"tail", 0x485, 9},      // stars that ask nothing more
+        {"tail", 0x48E, 6},      // events
+        {"tail", 0x5D2, 2},      // messages
+        {"tail", 0xCDA, 24},     // shares of the messages
+        {"tail", 0xCF2, 2},      // messages and news were shown
+        {"tail", 0xCF6, 3},      // next council, strength of the invaders
+        {"tail", 0xCFE, 2},      // last event, delay
+        {"tail", 0xD04, 33},     // invaders
+        {"tail", 0xD46, 3},      // part of the map in sight
+    };
+    // The list a table of fields belongs to, and where the table starts in its record; "" = only a count.
+    const auto place = [](const save::RegionDef& r) -> std::pair<std::string_view, std::size_t> {
+        if (r.start >= save::kTailOffset) {
+            return {"tail", r.start - save::kTailOffset};
+        }
+        if (r.name == "player") {
+            return {"empire", 0};
+        }
+        return {r.name.ends_with("_count") ? std::string_view{} : r.name, 0};
+    };
+    std::string now;
+    std::set<std::string_view> used;
+    for (const save::copy_rules::List& list : save::copy_rules::kLists) {
+        for (const save::copy_rules::Field& rule : list.fields) {
+            int found = 0;
+            const std::size_t end = std::size_t{rule.at} + rule.size;
+            for (const save::RegionDef& region : save::regions()) {
+                const auto [record, start] = place(region);
+                if (record != list.record) {
+                    continue;
+                }
+                used.insert(record);
+                for (const save::FieldDef& f : region.fields) {
+                    const std::size_t at = start + f.offset;
+                    if (at + f.size <= rule.at || at >= end) {
+                        continue;
+                    }
+                    ++found;
+                    INFO(region.name << "." << f.name << " lies in two rules");
+                    CHECK((at >= rule.at && at + f.size <= end));
+                }
+            }
+            const auto it = std::ranges::find_if(
+                known, [&](const Covered& c) { return std::string_view{c.record} == list.record && c.at == rule.at; });
+            if (found != (it != known.end() ? it->fields : std::min(found, 1))) {
+                now += std::format("\n        {{\"{}\", 0x{:X}, {}}},  // {}", list.record, rule.at, found, rule.name);
+            }
+        }
+    }
+    CHECK(used.size() == save::copy_rules::kLists.size());
+    INFO("other numbers of fields:" << now);
+    CHECK(now.empty());
 }
 
 TEST_CASE("player copy: the number for the wordings tells nothing about the luck", "[save][copy]") {

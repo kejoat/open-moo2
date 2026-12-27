@@ -81,6 +81,7 @@ constexpr int kStarOrbits = 0x4A;
 constexpr int kShipClass = 0x10;
 constexpr int kShipCost = 0x5E;
 constexpr int kShipOwner = 0x63;
+constexpr int kNobody = 0xFF;  // no empire
 constexpr int kShipStatus = 0x64;
 constexpr int kStatusRefit = 4;
 
@@ -103,14 +104,23 @@ std::string text_at(const RecordTable& table, int record, int offset, int length
 // The fields of a record and the values made from them.
 class Reader {
 public:
-    // `records` (when given) gets the number of every record that is read.
+    // `records` (when given) gets the number of every record and every byte of the message that is read.
     Reader(const TurnState& state, const MessageRecord& record, SummaryRecords* records)
         : state_(&state), record_(&record), records_(records) {}
 
-    [[nodiscard]] int u8(std::size_t at) const { return (*record_)[at]; }
-    [[nodiscard]] int s8(std::size_t at) const { return static_cast<std::int8_t>((*record_)[at]); }
-    [[nodiscard]] int s16(std::size_t at) const {
-        return static_cast<std::int16_t>((*record_)[at] | ((*record_)[at + 1] << 8U));
+    [[nodiscard]] int u8(std::size_t at) const {
+        if (records_ != nullptr) {
+            records_->told[at] = (*record_)[at];
+        }
+        return (*record_)[at];
+    }
+    [[nodiscard]] int s8(std::size_t at) const { return static_cast<std::int8_t>(u8(at)); }
+    [[nodiscard]] int s16(std::size_t at) const { return static_cast<std::int16_t>(u8(at) | (u8(at + 1) << 8)); }
+    // A byte was read, but the sentence does not tell all of it: the message told has `value` there.
+    void tell(std::size_t at, int value) const {
+        if (records_ != nullptr) {
+            records_->told[at] = static_cast<std::uint8_t>(value);
+        }
     }
 
     // The kinds of values a format takes.
@@ -147,10 +157,13 @@ public:
     }
     // Ship fields, 0 for a number outside the table.
     [[nodiscard]] int ship_field(int n, int offset) const {
-        note(&SummaryRecords::ships, n);
+        if (offset != kShipStatus) {  // the state only decides about the words, and the ship is the reader's
+            note(offset == kShipOwner ? &SummaryRecords::ship_owners : &SummaryRecords::ship_classes, n);
+        }
         return n >= 0 && n < state_->ships.count() ? state_->ships.u8(n, offset) : 0;
     }
     [[nodiscard]] int ship_cost(int n) const {
+        note(&SummaryRecords::ship_prices, n);
         return n >= 0 && n < state_->ships.count() ? state_->ships.i16(n, kShipCost) : 0;
     }
     [[nodiscard]] SummaryValue ship_class(int n) const {
@@ -246,6 +259,9 @@ void rising(const Reader& r, const SummaryValue& place, int viewer, std::vector<
     } else {
         out.push_back({kRisingLost + several, {r.number(rebels), r.race(r.u8(4)), place}});
     }
+    if (!won) {
+        r.tell(6, rebels);  // they died: the sentence has no other number
+    }
 }
 
 // Messages about one colony, by subtype (+3).
@@ -284,6 +300,7 @@ void colony_message(const Reader& r, int viewer, std::vector<SummaryPart>& out) 
             out.push_back({r.u8(4) == 1 ? kSettlers : kSettlers + 1, {r.number(r.u8(4)), place}});
             if (r.u8(6) != 0) {
                 out.push_back({kSettlersBlockaded, {}});
+                r.tell(7, 0);
             } else if (r.u8(5) != 0) {
                 out.push_back({r.u8(5) == 1 ? kSettlersOverLimit : kSettlersOverLimit + 1, {r.number(r.u8(5))}});
             }
@@ -410,6 +427,11 @@ SummaryMessage read_message(const TurnState& state, int viewer, const MessageRec
         case 15: {
             const SummaryValue spy = r.u8(2) == r.u8(3) ? r.word(kDefenderWord) : r.word(kAgentWord, r.ruler(r.u8(3)));
             if (r.u8(5) != viewer) {
+                r.tell(5, kNobody);
+                if (r.u8(2) == r.u8(3)) {
+                    r.tell(3, kNobody);  // whose defender he was
+                }
+                r.tell(2, kNobody);  // where he was
                 add(kSpyMurdered, {spy});
                 break;
             }
@@ -426,6 +448,7 @@ SummaryMessage read_message(const TurnState& state, int viewer, const MessageRec
             break;
         case 17:
             add(kTreatyChange + std::min(r.u8(2), 4), {r.race(r.u8(3)), r.race(r.u8(4))});
+            r.tell(2, std::min(r.u8(2), 4));
             break;
         case 18:
         case 19:
@@ -454,6 +477,7 @@ SummaryMessage summary_message(const TurnState& state, int viewer, const Message
 
 SummaryRecords summary_records(const TurnState& state, int viewer, const MessageRecord& record) {
     SummaryRecords out;
+    out.told[0] = record[0];
     (void)read_message(state, viewer, record, false, &out);
     return out;
 }
