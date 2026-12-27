@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
@@ -54,6 +55,17 @@ void tell_after_turn(Session& session, std::string_view error);
 // A window that only tells something cannot be shown. It counts as read and the next one follows; the player hears once
 // per turn and file which file of the data it needed.
 void tell_lost_window(Session& session, std::string_view what, std::string_view error);
+// A window inside a turn that was left out because it could not be shown: whom it spoke to (-1 = everybody) and why.
+struct LeftOut {
+    int empire = -1;
+    std::string error{};
+};
+// The same for them, once the turn has happened. With several people each hears only of his own and of what was for
+// everybody, when he sits down.
+void tell_left_out(Session& session, const std::vector<LeftOut>& windows);
+// The map after a turn cannot be shown. `ran`: the turn has happened (else it is the map of the unchanged game).
+// `turn_button`: the map before still stands there and TURN tries again, else closing the notice does.
+void tell_no_map(Session& session, std::string_view error, bool ran, bool turn_button);
 // A question of the game that cannot be shown stays open: the player is told, and TURN asks again.
 // False = not because of a file of the data.
 bool hold_question(Session& session, std::string_view error);

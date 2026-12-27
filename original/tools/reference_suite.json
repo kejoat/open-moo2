@@ -260,7 +260,9 @@
     "open windows: the landing*",
     "open windows: settlers without*",
     "open windows: the whole program closed*",
-    "window chain: any file of the data missing*"
+    "window chain: any file of the data missing*",
+    "window chain: settlers without a place*",
+    "window chain: the film of a wave*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

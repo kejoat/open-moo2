@@ -1597,17 +1597,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             session.data_notice.clear();
             session.idle_colony_shown.reset();  // an answer that was not carried out is asked for again
             look_for_missing_file(session);
-            if (const auto now = session_galaxy_view(session); now && now->stardate_x10 != self->view().stardate_x10) {
-                // This is still the map of the turn before, because the new one could not be shown.
+            if (session.map_owed) {
+                // This is still the map of the turn before, because the new one could not be shown. It may have taken
+                // over the new game meanwhile, so its date tells nothing.
                 auto fresh = build_galaxy_map(session, name);
                 auto* galaxy = fresh ? dynamic_cast<ui::GalaxyMapScreen*>(fresh->get()) : nullptr;
                 if (galaxy == nullptr) {
-                    (void)hold_question(session, fresh ? std::string{} : fresh.error());
+                    tell_no_map(session, fresh ? "no map" : fresh.error(), true, true);
                     session.windows_held = true;
                     return ui::Transition::stay();
                 }
+                session.map_owed = false;
                 arm_turn_windows(session, *galaxy);
-                arm_campaign_end(session, *galaxy);
+                arm_campaign_end(session, *galaxy);  // the map of a campaign has ended: its result comes first
                 session.window_rests = session.turn_rests = true;  // as after the turn itself (#1504)
                 return ui::Transition::replace(std::move(*fresh));
             }
@@ -2284,6 +2286,23 @@ void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map) {
     map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
 }
 
+// The rules refused what the player answered to the settlers at `star`, and not for want of a place in the Remake
+// (tell_no_room). They wait, their star does not ask again after this turn, and the other windows follow. The Remake
+// says so; Classic says nothing, as the original has no such moment: it looks for a place beyond the end of its table
+// (docs/re/colonise-question.md).
+void settlers_refused(Session& session, ui::GalaxyMapScreen& map, std::uint8_t star) {
+    if (windows_stop(session)) {
+        return;  // a file is missing: they ask again when it is there
+    }
+    session.settlers_wait.insert(star);
+    if (session.game_mode == save::SidecarMode::modern) {
+        session.pending_reports.push_back(render::utf8_to_font_text(
+            session.language == Language::german ? "Dort lässt sich jetzt nichts gründen. Die Siedler warten."
+                                                 : "Nothing can be founded there now. The settlers wait."));
+    }
+    arm_turn_windows(session, map);
+}
+
 // The next window after a turn (or a colonise answer) over the map; when none is left, the turn box.
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     session.open_window.reset();  // the one before is closed: read
@@ -2355,6 +2374,10 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
+        constexpr int kStarController = 0x37;
+        for (const int star : session.settlers_wait) {  // only in this copy: who controls nothing is not asked
+            state->stars.w8(star, kStarController, 0xFF);
+        }
         if (const auto question = sim::next_colonise_question(
                 *state, session.viewer, rule_option_on(session, "fix.fleets.settlers_together"))) {
             OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
@@ -2628,7 +2651,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
             tell_no_room(session, q.star, base);
             arm_turn_windows(session, map);
         } else {
-            (void)windows_stop(session);
+            settlers_refused(session, map, q.star);
         }
         return ui::Transition::pop();
     };
@@ -2685,7 +2708,7 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
             return;
         }
         if (!r.ok()) {
-            (void)windows_stop(session);
+            settlers_refused(session, map, q.star);
             return;
         }
         // A colony YES shows the landing scene, the star name prompt and the colony screen first (a report of the
@@ -3300,6 +3323,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     session.open_window.reset();
     session.loaded_windows.clear();
     session.lost_told.clear();
+    session.settlers_wait.clear();
     session.new_ships_unread = {};
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto state = std::move(prepared->state);
@@ -4820,7 +4844,7 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
         const auto path = files.file_path(std::format("{}.LBX", clip));
         if (!path) {
             return Unexpected<std::string>{
-                std::format("clip '{}' is not in the data folder '{}'", clip, content::to_utf8(files.dir()))};
+                std::format("archive '{}.LBX' is not in the data folder '{}'", clip, content::to_utf8(files.dir()))};
         }
         std::ifstream in(*path, std::ios::binary | std::ios::ate);
         if (!in) {
@@ -4833,7 +4857,11 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
         if (!in) {
             return Unexpected<std::string>{std::format("cannot read '{}'", content::to_utf8(*path))};
         }
-        return ui::VideoPlayer::open(std::move(bytes), std::string{clip}, sink);
+        auto player = ui::VideoPlayer::open(std::move(bytes), std::string{clip}, sink);
+        if (!player) {
+            return Unexpected<std::string>{std::format("{}.LBX: {}", clip, player.error())};
+        }
+        return std::move(*player);
     };
 }
 

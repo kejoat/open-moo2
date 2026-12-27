@@ -32,6 +32,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -199,6 +200,51 @@ TEST_CASE("campaign game: the end of a map belongs to the campaign, not to the g
     end.over = true;
     end.ending = ui::EndingCase::council_won_by_other;
     CHECK(app::campaign_turn(g.session, *state, end, *rules)->after->state.result == "lost");
+}
+
+TEST_CASE("campaign game: the end of a map comes although the new map could not be shown at first (#1534)",
+          "[app][campaign][turn]") {
+    Game g = running_game("campaign-end-no-map", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(
+        g.session,
+        test::with(patient(), "\"is\": \"owns_systems\", \"who\": \"player\", \"count\": 3 }, \"hold_turns\": 2",
+                   "\"is\": \"turn_reached\", \"turn\": 1 }"));
+    int entered = 0;
+    g.session.enter_station = [&entered](const auto&, const auto&) -> Expected<ui::Transition, std::string> {
+        ++entered;
+        return ui::Transition::stay();
+    };
+    auto built = app::build_galaxy_map(g.session, "end");
+    REQUIRE(built.has_value());
+    ui::ScreenStack stack;
+    stack.push(std::move(*built));
+    const auto map = [&stack]() -> ui::GalaxyMapScreen& {
+        auto* top = dynamic_cast<ui::GalaxyMapScreen*>(stack.top());
+        REQUIRE(top != nullptr);
+        return *top;
+    };
+    const fs::path data = g.options.data_dir, file = data / "STARBG.LBX", away = data / "STARBG.away";
+    fs::rename(file, away);
+    g.session.assets.reset();
+    g.session.files = std::make_unique<content::DataFiles>(data);
+    app::open_assets(g.session);
+    CHECK(map().press_turn().kind == ui::Transition::Kind::stay);
+    REQUIRE(app::campaign_map_ended(g.session));
+    for (int n = 0; n < 3; ++n) {
+        stack.tick();  // the old map takes over the new game while the notice is read
+    }
+    CHECK(entered == 0);
+    g.session.data_notice.clear();
+    fs::rename(away, file);
+    ui::Transition next = map().press_turn();
+    REQUIRE(next.next);
+    stack.request(std::move(next));
+    for (int n = 0; n < 60 && entered == 0; ++n) {
+        stack.tick();
+    }
+    CHECK(entered == 1);  // the result, and from there the next station: no other turn
+    CHECK(g.session.save->header.stardate_x10 == 35001);
 }
 
 TEST_CASE("campaign game: a save made at a message of the last turn brings it again (#1541)",

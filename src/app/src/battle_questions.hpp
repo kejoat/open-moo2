@@ -83,9 +83,10 @@ using ConfirmedAttacks = std::set<std::pair<int, int>>;
                                                                                            int reader = -1);
 
 // The screen of the question; `reply` is called exactly once, before the screen closes. `confirmed` outlives it.
+// `lost`: gets the reason when a part of the window is left out.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
-    std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply);
+    std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply, std::string* lost = nullptr);
 
 // The monster's dialog (monster_demand_window.cpp, #262).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(
