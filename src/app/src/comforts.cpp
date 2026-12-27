@@ -774,14 +774,14 @@ void Comforts::refresh_star_marks() {
     const bool seen =
         wanted && !stack_.empty() && (stack_.top()->name() == kMapScreen || stack_.top()->name() == "settings");
     auto* map = seen ? dynamic_cast<ui::GalaxyMapScreen*>(stack_.find(kMapScreen)) : nullptr;
-    if (map == nullptr || (map == marked_map_ && marked_save_ == session_.save)) {
+    // The map itself knows whether it was told: a new one can lie where the last one was.
+    if (map == nullptr || (map->has_star_colonies() && marked_save_ == session_.save)) {
         return;
     }
-    marked_map_ = map;
     marked_save_ = session_.save;
-    if (const auto* view = colonies()) {
-        map->set_star_colonies(sim::star_colonies(*view, map->view().stars.size()));
-    }
+    const auto* view = colonies();
+    map->set_star_colonies(view != nullptr ? sim::star_colonies(*view, map->view().stars.size())
+                                           : std::vector<sim::StarColonies>{});
 }
 
 std::string Comforts::key_line(std::string_view action, std::string_view english, std::string_view german) const {

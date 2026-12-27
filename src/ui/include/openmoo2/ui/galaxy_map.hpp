@@ -343,7 +343,11 @@ public:
     // The settings' switch for the relocation lines, read at every drawing like the overlays. Null = on.
     void set_relocation_lines(const bool* lines) { relocation_lines_ = lines; }
     // New figures after an order changed a colony (the growth and production marks).
-    void set_star_colonies(std::vector<sim::StarColonies> colonies) { overlays_.data.colonies = std::move(colonies); }
+    void set_star_colonies(std::vector<sim::StarColonies> colonies) {
+        overlays_.data.colonies = std::move(colonies);
+        has_star_colonies_ = true;
+    }
+    [[nodiscard]] bool has_star_colonies() const noexcept { return has_star_colonies_; }  // was told, also of none
     [[nodiscard]] const std::vector<sim::StarColonies>& star_colonies() const noexcept {
         return overlays_.data.colonies;
     }
@@ -576,6 +580,7 @@ private:
     ColoniesHandler colonies_handler_{};
     std::function<Transition()> game_handler_{};
     bool escape_opens_game_ = false;
+    bool has_star_colonies_ = false;
     ResearchHandler research_handler_{};
     ValueBoxHandler value_box_handler_{};
     formats::Vga6Palette screen_palette_{};
