@@ -653,6 +653,9 @@ Transition FleetsScreen::click_star(std::size_t star) {
     OPENMOO2_LOG_DEBUG("ui", "fleets screen: move of {} ships to star {}: ok {}: {}", ships.size(), star, result.ok(),
                        result.message);
     if (!result.ok()) {
+        if (result.refusal == sim::CommandRefusal::unsupported) {
+            return Transition::stay();  // no order was possible at all, which the program tells itself
+        }
         // Ships on their way take no new orders.
         const sim::FleetsShip* ship = ship_of(view_.ships[static_cast<std::size_t>(state_.icon)], ships.front());
         return box(FleetsHooks::Box::notice,
