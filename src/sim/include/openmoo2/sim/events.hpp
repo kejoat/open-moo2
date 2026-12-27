@@ -65,6 +65,22 @@ enum class EventEffectKind : std::uint8_t {
     return high < 0 ? static_cast<std::int16_t>(low) : (high << 16) | (low & 0xFFFF);
 }
 
+// What the supernova (kind 24) still needs, from the slot's two values: the original has a signed word and what it
+// began with behind it, which nobody reads. In the Remake more than 32,767 stands in both: the second one is then 0x80
+// above the third byte (#1791). A save with such a slot has the section WIDE (docs/design/remake-save.md).
+inline constexpr int kSupernova = 24;
+[[nodiscard]] constexpr bool long_work(int second) noexcept {
+    return (second & 0xFF00) == 0x8000;
+}
+[[nodiscard]] constexpr int work_left(int first, int second) noexcept {
+    return long_work(second) ? ((second & 0xFF) << 16) | (first & 0xFFFF) : static_cast<std::int16_t>(first);
+}
+
+// The weight of an empire in the draw of a victim, for events and invaders: the square of its lead over the one that is
+// spared. The original keeps 16 bits of it, so a lead of 256 weighs nothing; `whole`: fix.events.large_empires (#1793).
+// Who counts less than the spared one (a person on an easy level, for the invaders) weighs what the original gives him.
+[[nodiscard]] int lead_weight(int lead, bool whole) noexcept;
+
 struct EventEffect {
     EventEffectKind kind{};
     std::vector<std::int32_t> v{};
@@ -183,6 +199,7 @@ private:
     void fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                    const std::array<int, 3>& fleet);
     void effect_of(int k);
+    void set_work_left(int k, int left, int second);
     void free_slot(int k);
     void count_waiting(const std::array<bool, kEventKinds>& told);
     [[nodiscard]] bool monster_about(int k) const;

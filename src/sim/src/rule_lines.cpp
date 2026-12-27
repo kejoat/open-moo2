@@ -201,6 +201,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Ein zerstörter Komet oder eine geheilte Seuche geht nicht weiter."},
     {"fix.events.flux_test", "Comets come from turn 200 on, but not while hyperspace is disturbed.",
      "Kometen kommen ab Spielzug 200, aber nicht, während der Hyperraum gestört ist."},
+    {"fix.events.large_empires", "Disasters and invaders really hit the largest empires most often.",
+     "Unglücke und Invasoren treffen die größten Reiche wirklich am häufigsten."},
     {"fix.events.monster_end_told", "The news tell when the hydra was destroyed or has left.",
      "Die Nachrichten melden, wenn die Hydra vernichtet wurde oder abgezogen ist."},
     {"fix.events.monster_leaves_once", "Three kinds of wandering monsters stay longer and fly on: more danger.",

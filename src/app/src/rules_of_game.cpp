@@ -18,7 +18,7 @@ namespace openmoo2::app {
 namespace {
 
 // The tables of a turn with the switches `options`; none = the original 1.31 rules.
-void fill(PlayRules& r, const content::GameRules& g, std::span<const std::string> options) {
+void fill(PlayRules& r, const content::GameRules& g, std::span<const std::string> options, bool remake) {
     r.economy = g.economy;
     r.research = g.research;
     r.diplomacy = g.diplomacy;
@@ -38,15 +38,20 @@ void fill(PlayRules& r, const content::GameRules& g, std::span<const std::string
     r.small = g.turn_small;
     r.endgame = g.endgame;
     sim::apply_rule_fixes(r, options);
+    if (remake) {
+        sim::use_whole_numbers(r);
+    }
+    r.remake = remake;
     r.options.assign(options.begin(), options.end());
     r.battle = sim::tactical_options_from(r.options);
 }
 
-// The set that was made with these ids; null when there is none yet.
+// The set that was made with these ids for this mode; null when there is none yet.
 template <class Set>
 std::shared_ptr<const Set> made_with(const std::vector<std::shared_ptr<const Set>>& sets,
-                                     std::span<const std::string> options) {
-    const auto it = std::ranges::find_if(sets, [&](const auto& s) { return std::ranges::equal(s->options, options); });
+                                     std::span<const std::string> options, bool remake) {
+    const auto it = std::ranges::find_if(
+        sets, [&](const auto& s) { return s->remake == remake && std::ranges::equal(s->options, options); });
     return it == sets.end() ? nullptr : *it;
 }
 
@@ -160,29 +165,29 @@ const sim::RuleLimits& RulesOfGame::limits() const {
 }
 
 // On the heap: the tables are about 27 KiB (issue #232), too much for a 1 MiB stack, also on the turn's thread.
-std::shared_ptr<const PlayRules> RulesOfGame::with(const RuleChangeLines& changes,
-                                                   std::span<const std::string> options) const {
+std::shared_ptr<const PlayRules> RulesOfGame::with(const RuleChangeLines& changes, std::span<const std::string> options,
+                                                   bool remake) const {
     if (!made_) {
         return nullptr;
     }
     const std::scoped_lock guard(made_->lock);
     Tables& t = made_->tables_or_base(changes);
-    if (auto known = made_with(t.games, options)) {
+    if (auto known = made_with(t.games, options, remake)) {
         return known;
     }
     auto fresh = std::make_shared<PlayRules>();
-    fill(*fresh, *t.raw, options);
+    fill(*fresh, *t.raw, options, remake);
     t.games.push_back(fresh);
     return fresh;
 }
 
 std::shared_ptr<const PlayRules> play_rules(const Session& session) {
-    return session.rules.with(active_rule_changes(session), active_rule_options(session));
+    return session.rules.with(active_rule_changes(session), active_rule_options(session), session.program_is_remake());
 }
 
 std::shared_ptr<const PlayRules> rules_of_file(const Session& session, std::span<const std::string> switches,
                                                const RuleChangeLines& changes) {
-    return session.rules.with(changes, switches);
+    return session.rules.with(changes, switches, session.program_is_remake());
 }
 
 const sim::RaceRules& race_rules(const Session& session) {
@@ -205,14 +210,15 @@ std::shared_ptr<const NewGameSet> new_game_rules(const Session& session) {
     }
     RulesOfGame::Made& made = *session.rules.made_;
     const std::vector<std::string>& options = session.new_game_rule_options;
+    const bool remake = session.program_is_remake();
     const std::scoped_lock guard(made.lock);
     RulesOfGame::Tables& numbers = made.tables_or_base(session.new_game_mods.changes);
     const content::GameRules& tables = *numbers.raw;
-    if (auto known = made_with(numbers.new_games, options)) {
+    if (auto known = made_with(numbers.new_games, options, remake)) {
         return known;
     }
     auto out = std::make_shared<NewGameSet>();
-    fill(*out, tables, options);
+    fill(*out, tables, options, remake);
     out->new_game = tables.new_game;
     sim::apply_rule_fixes(out->new_game, options);
     out->galaxy = tables.galaxy;

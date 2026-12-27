@@ -135,7 +135,7 @@ StoryArgs story_args(int kind, int state, int subject, int timer, int target, in
 
 // The events with news, in slot order; the draws pick the story variant and the broadcast's intro.
 std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng, bool broadcast,
-                                   bool every_end) {
+                                   bool every_end, bool whole_numbers) {
     std::vector<NewsItem> items;
     for (int k = 0; k < events.count(); ++k) {
         const int state = events.u8(k, kSlotState);
@@ -151,6 +151,9 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
         it.target = events.u16(k, kSlotTarget);
         it.a = events.i16(k, kSlotA);
         it.b = events.i16(k, kSlotB);
+        if (k == kSupernova && whole_numbers) {
+            it.a = work_left(it.a, it.b);
+        }
         if (k >= 19 && k <= 23 && state == ev_run_news && it.target == 0xFFFF) {
             continue;  // a running monster that has no star to attack says nothing
         }

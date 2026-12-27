@@ -58,13 +58,24 @@ int Council::votes_of(int p) const {
     return ceil_votes(s_.players.i16(p, oPop));
 }
 
+// The turn of the next meeting. The game keeps its low 16 bits, which the original reads with a sign: from turn 32,743
+// on the date is below zero and the council meets every turn. It never lies farther ahead than the interval, so the
+// whole number is the last one with these bits that does not (#1795).
+int Council::next_meeting(int turn_now) const {
+    if (!r_.whole_numbers) {
+        return s16(s_.next_turn);
+    }
+    const int latest = turn_now + r_.interval;
+    return latest - ((latest - s_.next_turn) & 0xFFFF);
+}
+
 // A meeting when the interval is over (or none has been held), enough empires live and enough stars are settled.
 bool Council::trigger() {
     const int t = turn();
     if (t < r_.first_turn) {
         return false;
     }
-    if (!(t >= s16(s_.next_turn) || s_.session == council_none)) {
+    if (!(t >= next_meeting(t) || s_.session == council_none)) {
         return false;
     }
     if (!(alive_count() > r_.min_empires - 1)) {

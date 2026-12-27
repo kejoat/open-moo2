@@ -169,20 +169,21 @@ bool invader_attack_due(InvaderState& s, const InvaderRules& r, Rng& rng) {
 int invader_victim(TurnState& ts, const InvaderRules& r) {
     const RecordTable& pl = ts.players;
     std::vector<int> empires;
-    std::vector<std::uint16_t> weights;
+    std::vector<int> weights;
     for (int p = 0; p < ts.num_players; ++p) {
         if (pl.u8(p, kPlEliminated) != 0) {
             continue;
         }
         std::int16_t w = s16(pl.i16(p, kPlPopulation));
         if (pl.u8(p, kPlControl) == kHuman) {
-            w = s16(w * r.human_weight_pct[ix(std::clamp(ts.difficulty, 0, 4))] / 100);
+            const int counts = w * r.human_weight_pct[ix(std::clamp(ts.difficulty, 0, 4))] / 100;
+            w = r.fix_large_empires ? s16(std::min(counts, 0x7FFF)) : s16(counts);
         }
         if (pl.u8(p, kPlPickLuck) == 1) {
             w = s16(w / r.lucky_divisor);
         }
         empires.push_back(p);
-        weights.push_back(static_cast<std::uint16_t>(w));
+        weights.push_back(w);
     }
     if (empires.empty()) {
         return -1;
@@ -204,23 +205,21 @@ int invader_victim(TurnState& ts, const InvaderRules& r) {
     } else {
         weights.clear();
     }
-    for (std::uint16_t& w : weights) {
-        const std::uint32_t d =
-            static_cast<std::uint16_t>(static_cast<std::uint32_t>(w) - static_cast<std::uint32_t>(least));
-        w = static_cast<std::uint16_t>(d * d);
+    for (int& w : weights) {
+        w = lead_weight(w - least, r.fix_large_empires);
     }
     // 0x586D4: the weights are halved until their sum is below 0x200
     std::uint32_t total = 0;
     for (;;) {
         total = 0;
-        for (const std::uint16_t w : weights) {
-            total += w;
+        for (const int w : weights) {
+            total += static_cast<std::uint32_t>(w);
         }
         if (total < 0x200) {
             break;
         }
-        for (std::uint16_t& w : weights) {
-            w = static_cast<std::uint16_t>(w / 2);
+        for (int& w : weights) {
+            w /= 2;
         }
     }
     if (total == 0) {
