@@ -6076,6 +6076,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (comforts.key(meant)) {
             return;
         }
+        play_click(stack.key_sound(meant));
         stack.handle(meant);
         session.undo.observe(session);
     };
