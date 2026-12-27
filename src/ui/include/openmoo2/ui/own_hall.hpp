@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -45,7 +46,9 @@ inline constexpr std::int32_t kHallWider = 5;
 inline constexpr std::size_t kFewestHallSeats = 6;
 
 // The picture for a window of this shape: the narrowest one that covers it, else the widest. None without pictures.
-[[nodiscard]] std::optional<std::size_t> choose_hall(const OwnHalls& halls, render::Size window);
+// `not_these` = pictures that turned out to be of no use when read: the next best one is chosen.
+[[nodiscard]] std::optional<std::size_t> choose_hall(const OwnHalls& halls, render::Size window,
+                                                     std::span<const std::size_t> not_these = {});
 
 // Where the pixel (0, 0) of a hall's picture lies on the painted area, and how large its pixels are there.
 struct HallPlace {

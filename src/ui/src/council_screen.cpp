@@ -849,28 +849,39 @@ Transition CouncilScreen::handle(const InputEvent& event) {
 // Chooses the picture for the window and makes its painter; without one the original's hall is drawn.
 void CouncilScreen::open_own_hall(const SceneFrame& frame) {
     hall_painter_.reset();
-    const auto chosen =
-        own_halls_ && frame.area.w > 0 && frame.area.h > 0 ? choose_hall(*own_halls_, frame.area) : std::nullopt;
-    if (!chosen) {
+    if (!own_halls_ || frame.area.w <= 0 || frame.area.h <= 0) {
         return;
+    }
+    // A picture that cannot be read makes room for the next best one of the folder.
+    std::vector<std::size_t> unusable;
+    std::optional<std::size_t> chosen;
+    HallPlace place;
+    std::vector<render::PictureWindow> windows;
+    for (;;) {
+        chosen = choose_hall(*own_halls_, frame.area, unusable);
+        if (!chosen) {
+            return;
+        }
+        const OwnHalls::Hall& hall = own_halls_->halls[*chosen];
+        place = place_hall(hall.size, frame.area);
+        windows = seen_windows(hall.windows, place, frame.area);
+        if (windows.size() < kFewestHallSeats) {
+            OPENMOO2_LOG_INFO("ui", "council: picture {} shows {} of its {} windows in {}x{}, needs {}: the usual hall",
+                              log::untrusted(hall.name), windows.size(), hall.windows.size(), frame.area.w,
+                              frame.area.h, kFewestHallSeats);
+            return;
+        }
+        if (hall_ != chosen) {
+            hall_picture_ = own_halls_->open ? own_halls_->open(*chosen) : nullptr;
+            hall_ = chosen;
+        }
+        if (hall_picture_ && static_cast<std::int32_t>(hall_picture_->width) == hall.size.w &&
+            static_cast<std::int32_t>(hall_picture_->height) == hall.size.h) {
+            break;
+        }
+        unusable.push_back(*chosen);  // whoever opens it has logged why
     }
     const OwnHalls::Hall& hall = own_halls_->halls[*chosen];
-    const HallPlace place = place_hall(hall.size, frame.area);
-    std::vector<render::PictureWindow> windows = seen_windows(hall.windows, place, frame.area);
-    if (windows.size() < kFewestHallSeats) {
-        OPENMOO2_LOG_INFO("ui", "council: picture {} shows {} of its {} windows in {}x{}, needs {}: the usual hall",
-                          log::untrusted(hall.name), windows.size(), hall.windows.size(), frame.area.w, frame.area.h,
-                          kFewestHallSeats);
-        return;
-    }
-    if (hall_ != chosen) {
-        hall_picture_ = own_halls_->open ? own_halls_->open(*chosen) : nullptr;
-        hall_ = chosen;
-    }
-    if (!hall_picture_ || static_cast<std::int32_t>(hall_picture_->width) != hall.size.w ||
-        static_cast<std::int32_t>(hall_picture_->height) != hall.size.h) {
-        return;  // whoever opens it has logged why
-    }
     // The original's hall and its colours: the figures are painted over it.
     Surface old;
     if (art_->palette) {

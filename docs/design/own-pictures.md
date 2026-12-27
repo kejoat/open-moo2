@@ -127,7 +127,7 @@ A picture may come from anywhere. Before it is used:
 | text file | every number is whole and fits the picture, at most 32 windows of at most a third of its width and height, the size line equals the picture's size |
 | folder | 16 pictures among the first 1000 entries, PNG files first |
 
-What fails gives the usual painting and **one line in the small log** (`logs/openmoo2.log`, always kept) with the file and the reason. It also says how many pictures of a folder can be used. A picture that changed between the look at the folder and the
+What fails makes room for the next best picture of the folder, or the usual painting, with **one line in the small log** (`logs/openmoo2.log`, always kept) with the file and the reason. It also says how many pictures of a folder can be used. A picture that changed between the look at the folder and the
 meeting is checked again.
 
 A picture is read once: it stays in memory until the program ends (as many bytes as it has pixels, times 3; at most 64 MB for all of them, the oldest goes first), so only the

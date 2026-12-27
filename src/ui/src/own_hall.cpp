@@ -210,7 +210,8 @@ std::uint8_t to_byte(double v) {
 
 }  // namespace
 
-std::optional<std::size_t> choose_hall(const OwnHalls& halls, render::Size window) {
+std::optional<std::size_t> choose_hall(const OwnHalls& halls, render::Size window,
+                                       std::span<const std::size_t> not_these) {
     std::optional<std::size_t> covering;
     std::optional<std::size_t> widest;
     const auto narrower = [&](std::size_t a, std::size_t b) {
@@ -220,7 +221,7 @@ std::optional<std::size_t> choose_hall(const OwnHalls& halls, render::Size windo
     };
     for (std::size_t i = 0; i < halls.halls.size(); ++i) {
         const render::Size size = halls.halls[i].size;
-        if (size.w <= 0 || size.h <= 0) {
+        if (size.w <= 0 || size.h <= 0 || std::ranges::find(not_these, i) != not_these.end()) {
             continue;
         }
         const bool covers =
