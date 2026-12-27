@@ -74,6 +74,7 @@ public:
     }
     void draw(Surface& surface) override;
 
+    void other_opens() override { edit_.end_drag(); }
     [[nodiscard]] const std::string& query() const noexcept { return query_; }
     [[nodiscard]] const std::vector<std::size_t>& shown() const noexcept { return shown_; }
     [[nodiscard]] const std::vector<FindEntry>& entries() const noexcept { return entries_; }

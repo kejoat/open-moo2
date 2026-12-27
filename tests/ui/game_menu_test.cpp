@@ -673,3 +673,20 @@ TEST_CASE("game menu: Backspace as the first key empties the name in the Remake 
     f.key(ui::Key::enter);
     CHECK(log.last() == "save 0 'ab'");
 }
+
+TEST_CASE("game menu: marking letters of a name ends when another window opens", "[ui][game-menu][text-edit]") {
+    Log log;
+    auto art = std::make_shared<ui::GameMenuArt>(*blank_art(false));
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[2].advance.fill(8);
+    art->fonts = fonts;
+    test::FieldStack f(false);
+    auto& menu = f.open<ui::GameMenuScreen>(art, still(), actions(log));
+    f.type("s");
+    f.click(row_at(0));
+    REQUIRE(menu.state().edit);
+    const render::Point in = row_at(0);
+    f.lose_release(in, {in.x - 60, in.y});
+    f.type("x");
+    CHECK(menu.state().edit->text.size() == 6);  // "first" and the x: no letter was replaced
+}

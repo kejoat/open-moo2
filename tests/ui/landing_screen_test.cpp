@@ -192,3 +192,27 @@ TEST_CASE("landing scene: the name of the star is typed as in every other box (#
     f.key(ui::Key::enter);
     CHECK(named == "Sol");
 }
+
+TEST_CASE("landing scene: marking letters of the star's name ends when another window opens",
+          "[ui][landing][text-edit]") {
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(8);
+    auto box = std::make_shared<ui::HomePromptArt>();
+    box->fonts = fonts;
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {98, 28};
+    box->accept = picture;
+    test::FieldStack f(false);
+    auto& scene = f.open<LandingScreen>(art_with_frames(73), ui::LandingTexts{}, [&] {
+        return Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+            box, "Sol", [](const std::string&) { return Transition::stay(); }, ui::kLandingPromptPlace));
+    });
+    f.click({10, 10});
+    const auto* prompt = dynamic_cast<const ui::HomeStarPromptScreen*>(scene.overlay());
+    REQUIRE(prompt != nullptr);
+    const render::Point left{ui::kLandingPromptPlace.at.x + ui::kHomePromptNameAt.x - ui::kHomePromptAt.x,
+                             ui::kLandingPromptPlace.at.y + ui::kHomePromptNameAt.y - ui::kHomePromptAt.y + 5};
+    f.lose_release(left, {left.x + 24, left.y});
+    f.type("x");
+    CHECK(prompt->state().name == "xSol");
+}

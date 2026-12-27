@@ -120,19 +120,6 @@ TEST_CASE("which characters of the keyboard a text field takes (#874)", "[app][i
         ui::TextEdit().key(note, *app::typed_event(c, FieldText::own), ui::own_text_rule(nullptr, 20), nullptr);
     }
     CHECK(note == "\xC3\x9C\xC3\xB6\xC3\x9F_*");
-    // What belongs to an open field alone, and what does not (#1459).
-    const auto pressed = [](std::uint32_t code, std::uint8_t mods = 0) {
-        return app::is_field_key(app::key_event(code, mods));
-    };
-    CHECK(pressed('j'));
-    CHECK(pressed('s', platform::kModCtrl));
-    CHECK(pressed(platform::keys::del));
-    CHECK(pressed(platform::keys::left, platform::kModShift));
-    CHECK(pressed(0xFC));
-    CHECK_FALSE(pressed(platform::keys::escape));
-    CHECK_FALSE(pressed(platform::keys::enter));
-    CHECK_FALSE(pressed(platform::keys::f1));
-    CHECK_FALSE(pressed(0x4000007F));
     // A field that closed in the meantime: the press is a key again.
     const auto key = app::as_key(*app::typed_event('T', FieldText::game));
     CHECK(key.character == 't');
@@ -404,4 +391,42 @@ TEST_CASE("the report and the audience take every empire of a game of thirteen (
     CHECK(parse({"--load", "a.GAM", "--audience", "12"}).options.audience == 12);
     CHECK(parse({"--load", "a.GAM", "--report", "13"}).error.find("0..12, got '13'") != std::string::npos);
     CHECK(parse({"--load", "a.GAM", "--audience", "13"}).error.find("0..12, got '13'") != std::string::npos);
+}
+
+TEST_CASE("keys while somebody types: the field's, but for the list of keys and the quick save (#1459)",
+          "[app][input][text-edit]") {
+    using app::TypingKey;
+    ComfortSettings comfort;
+    const auto whose = [&comfort](std::uint32_t code, std::uint8_t mods = 0) {
+        return app::key_while_typing("note-edit", app::key_event(code, mods), comfort);
+    };
+    const auto f = [](int number) { return platform::keys::f1 + static_cast<std::uint32_t>(number - 1); };
+    // Puts an action on other keys.
+    const auto bind = [&comfort](std::string_view action, KeyChord first) {
+        for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
+            if (kKeyActions[i].id == action) {
+                comfort.keys.keys[i] = {first, KeyChord{}};
+                return;
+            }
+        }
+        FAIL("no action " << action);
+    };
+    for (const std::uint32_t code : {std::uint32_t{'j'}, platform::keys::del, platform::keys::left, platform::keys::tab,
+                                     platform::keys::escape, platform::keys::enter, platform::keys::page_down}) {
+        CAPTURE(code);
+        CHECK(whose(code) == TypingKey::field);
+        CHECK(whose(code, platform::kModCtrl) == TypingKey::field);
+    }
+    CHECK(whose(f(1)) == TypingKey::program);
+    CHECK(whose(f(5)) == TypingKey::program);  // saves at once; the text stays in its field
+    CHECK(whose(f(9)) == TypingKey::nobody);   // loading would lose it
+    CHECK(whose(f(2)) == TypingKey::nobody);
+    CHECK(whose(f(4), platform::kModAlt) == TypingKey::nobody);
+    // The player's own keys.
+    bind("help", key_f(2));
+    CHECK(whose(f(2)) == TypingKey::program);
+    CHECK(whose(f(1)) == TypingKey::nobody);
+    bind("quick_save", kTabKey);
+    CHECK(whose(platform::keys::tab) == TypingKey::field);
+    CHECK(whose(f(5)) == TypingKey::nobody);
 }

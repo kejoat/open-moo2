@@ -431,6 +431,9 @@ inline constexpr std::int32_t kRulerCursorY = 196;
 inline constexpr std::int32_t kRulerCursorWidth = 8;
 // A character is accepted while the text width before it is below this many pixels (verified: 102 accepts, 103 not).
 inline constexpr std::int32_t kRulerNameWidthLimit = 103;
+// Remake: the letters the save keeps of a ruler's name. Narrow ones could pass the width with more; the original's box
+// asks for the width alone, and so does Classic.
+inline constexpr std::size_t kRulerNameMaxChars = 19;
 inline constexpr std::int32_t kRulerCursorBlinkTicks = 30;  // hypothesis: half a second on, half a second off
 
 // The text field of the two name boxes (docs/re/new-game.md "Ruler name dialog"), in Classic as the original has it
@@ -510,6 +513,7 @@ public:
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+    void other_opens() override { state_.edit.end_drag(); }
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
@@ -592,6 +596,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
+    void other_opens() override { state_.edit.end_drag(); }
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
@@ -796,6 +801,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     // The name plate stays on the upper rail, the buttons on the lower one.
     [[nodiscard]] FrameRows frame_rows() const noexcept override { return kNamePlateRows; }
+    void other_opens() override { state_.edit.end_drag(); }
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
 private:

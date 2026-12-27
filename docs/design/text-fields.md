@@ -10,7 +10,7 @@ Every place, looked up in the code on 2026-12-27:
 | Place | Screen | Stored | Limit |
 |---|---|---|---|
 | Name of a save | `GameMenuScreen` | save | 30 signs, 200 pixels |
-| Name of the ruler | `RulerNameScreen` (new game, several people, campaign) | save | the text so far below 103 pixels |
+| Name of the ruler | `RulerNameScreen` (new game, several people, campaign) | save | 19 signs (what the save keeps), the text so far below 103 pixels |
 | Name of a star: home star, first colony there | `HomeStarPromptScreen`, over the map or inside `LandingScreen` | save | 14 signs, the text so far at most 112 pixels |
 | Name of an own race | `CustomRaceScreen` | save and the file of the last race | 14 signs, 152 pixels |
 | Name of a ship design | `ShipDesignScreen` | save | 14 signs, the text so far at most 134 pixels |
@@ -23,7 +23,7 @@ Every place, looked up in the code on 2026-12-27:
 A colony has no name of its own: it has that of its star. The page for own keys takes one key press, no text. The import screen chooses folders
 with the system's window. The viewer has no text field.
 
-The limits of the first six are the original's ([`../re/new-game.md`](../re/new-game.md), [`../re/ship-window.md`](../re/ship-window.md),
+The limits of the first six are the original's, but for the 19 signs of the ruler's name: Classic asks for the width alone, and the save cuts the name ([`../re/new-game.md`](../re/new-game.md), [`../re/ship-window.md`](../re/ship-window.md),
 [`../re/ship-design-screen.md`](../re/ship-design-screen.md)), so every name still fits into its save file.
 
 ## Which signs
@@ -60,8 +60,10 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
   letters. In an empty text it removes the note, but not while it is held down after the last letter. Four lines are seen, the text scrolls with the cursor.
 - **Own race:** Enter ends the typing, Escape too and brings the name from before back.
 
-**The program's own keys are silent** while a field is open in the Remake: letters, also with Ctrl or Alt, cursor keys, Backspace and Delete go to
-the field alone (`app::is_field_key`), whatever the player bound them to. Of F1 to F12 only F1, F10 and F11 work. So F5 does not save in the encyclopedia or the find window.
+**The program's own keys are silent** while a field is open in the Remake: every key but F1 to F12 goes to the screen with the field alone, whatever
+the player bound it to (`app::key_while_typing`). Of the function keys the settings (F10), full screen (F11), the list of keys (F1, or the player's
+own function key for it) and the quick save (F5, or the player's own) work; what is typed stays in the field and is not in the save yet. Quick load
+and all others wait, because they would throw the text away.
 
 ## Pasting
 
@@ -76,7 +78,9 @@ when nothing can be used, the text and its marking stay. In a run without a wind
 - The screen stack gives the top screen `TextTools` (signs of the data, clipboard) before each input, in Classic none. A screen without tools types as the original:
   the two ways stand side by side in the six screens of the game.
 - `text_edit_draw` draws: what is marked on dark blue, the cursor as the line under its place, as the original's list of saves has it.
-- A note keeps its line breaks as `\n` in its line of the save. An older program shows these two signs and cuts the text at 60 bytes when it saves.
+- A note keeps its line breaks as U+2028 in its line of the save, a sign no earlier note can hold. An older program shows a `?` there and cuts the text at 60 bytes when it saves.
+- When another window opens while letters are being marked, the marking ends (`Screen::other_opens`): that window gets the release of the button.
+- Up and Down do not repeat while they are held, so holding one does not fill the history of the encyclopedia or race through the signs of a note.
 
 ## Not there
 

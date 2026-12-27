@@ -1443,7 +1443,9 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
     }
     if (text_tools() != nullptr &&
         edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(kRulerNameField, kRulerDialogAt), kRulerNameAt.x,
-                      [this](const std::string& name) { return ruler_name_has_room(*art_, name); })) {
+                      [this](const std::string& name) {
+                          return name.size() < kRulerNameMaxChars && ruler_name_has_room(*art_, name);
+                      })) {
         ticks_ = kRulerCursorBlinkTicks;  // the cursor is seen where it goes
         state_.cursor_on = true;
         return Transition::stay();
