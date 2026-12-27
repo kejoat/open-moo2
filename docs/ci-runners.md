@@ -48,7 +48,7 @@ start **no run at all** (`paths-ignore`, owner rule 2026-12-16 as in a4 #381; ru
 locally before such a push); `changes` (docs-only change sets inside a dispatched run skip the tests and builds), `guard` (rejects
 game files, the owner's original media folders, `local/`, AI/workflow files, provenance words and, in every commit up to the pushed one, files whose names say passwords or keys (the first part of `.gitignore`);
 `scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check
-`scripts/ci/check_layers.py`), `linux` (build + ctest of `linux-gcc-debug`, `linux-gcc-release` (the build of the packages) and the ASan/UBSan preset
+`scripts/ci/check_layers.py` and the other rule checks in `scripts/ci`), `format` (clang-format 21), `linux` (build + ctest of `linux-gcc-debug`, `linux-gcc-release` (the build of the packages) and the ASan/UBSan preset
 `linux-clang-sanitize`; the longest first, because two runners share the three jobs), `windows` (`windows-debug`, then
 `openmoo2_reader_tests` alone from `windows-checked`: core, the readers of files and pictures with the optimiser on,
 #1401), and the single required check **`gate (required jobs)`**: it

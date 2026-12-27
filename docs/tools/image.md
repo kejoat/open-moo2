@@ -20,7 +20,7 @@ usage: openmoo2-tool [--json] image export FILE ENTRY --out DIR [--frame N | --f
 
 - **info**: header of every entry that looks like a picture (or of `ENTRY`): size, frame count, loop frame, key-frame
   interval, flags, frame coding (`rle`, `raw`), complete-frames and translucent marks and the palette part
-  (`start+count`) if there is one. An entry that is not a picture is an error when named, skipped in the listing.
+  (`start+count`) if there is one. An entry that is not a picture is an error when named. The listing leaves out entries of other types and shows one that looks like a picture but cannot be read as `not a picture (...)`.
 - **export**: writes frame `N` (default 0), or every frame with `--frames`, as `DIR/<NAME>_<entry:04>_<frame:03>.png`
   (8-bit RGBA, transparent pixels have alpha 0). Delta animations are composed as the game shows them (from the last key
   frame; complete-frame pictures stand alone). An existing file is an error (`output-exists`) unless `--force`;
