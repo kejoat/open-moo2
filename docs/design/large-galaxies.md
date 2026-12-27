@@ -277,6 +277,7 @@ Other programs ran on the PC at the same time, so these times only serve to comp
 | the bombing record (`openmoo2/sim/bomb_record.hpp`) | the original keeps the colony in one byte; a byte of ours behind its 0x49 holds the rest of a number above 255 |
 | the journey of an officer (`Leaders::ship_travel`) | in a longer table a post is a ship number as it stands; the original takes one from 500 on for a star |
 | text of the orders, `--colony` | allows the most there can be (`kMostShipSlots` 2000, `kMostColonySlots` 1275); the order asks the game. A text has at most 16384 characters: a move of 2000 ships has 10,000. In the journal of a save it goes on in further lines (`save::journal_lines`, #1332) |
+| money for scrapped ships (`scrap_facts`) | the original keeps 16 bits of the sum, enough for its fleets; in a longer table the whole sum is paid |
 | `SaveLayout` | `colony_slots`, `ship_slots`; every offset behind the two tables moves |
 | the Remake's save | the section `ROOM` ([`remake-save.md`](remake-save.md)): a program from before the rule refuses the file with "was saved by a newer version of OpenMOO2" (tried with one) |
 | recordings | the mark `RPL3` with both numbers ([`replay.md`](replay.md)) |

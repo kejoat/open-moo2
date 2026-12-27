@@ -8,6 +8,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -186,6 +187,32 @@ TEST_CASE("fleet orders: scrapping pays a quarter of the cost at an own colony a
     CHECK(s.ships.u8(2, 0x64) == 0);
     CHECK(s.leaders.u8(0, 0x39) == 0);
     CHECK(s.leaders.u16(0, 0x35) == 0xFFFF);
+
+    // The original cuts the sum to 16 bits; a table with room for more ships pays all of it (#1382).
+    for (const int slots : {kShipSlotCount, kMostShipSlots}) {
+        INFO(slots << " ship slots");
+        TurnState rich = fleet_state();
+        RecordTable more(kShipRecord, slots);
+        std::vector<std::uint16_t> all;
+        for (int i = 0; i < 40; ++i) {
+            for (int at = 0; at < kShipRecord; ++at) {
+                more.w8(i, at, rich.ships.u8(1, at));
+            }
+            more.w16(i, kShipCost, 4000);
+            all.push_back(static_cast<std::uint16_t>(i));
+        }
+        for (int i = 40; i < slots; ++i) {
+            more.w8(i, 0x63, 0xFF);
+            more.w8(i, 0x64, 5);
+            more.w16(i, 0x74, 0xFFFF);
+        }
+        rich.ships = more;
+        rich.num_ships = 40;
+        const bool whole = slots > kShipSlotCount;
+        CHECK(scrap_facts(rich, 0, all).value == (whole ? 40000 : 40000 - 65536));
+        REQUIRE(apply_command(rich, rules, order(ScrapShips{all})).ok());
+        CHECK(rich.players.u32(0, kTreasury) == (whole ? 41000U : 1000U));
+    }
 
     // Away from the colonies the ships are worth nothing.
     TurnState away = fleet_state();
