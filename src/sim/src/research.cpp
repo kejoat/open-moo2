@@ -162,7 +162,8 @@ namespace {
 // Offsets in the player record.
 constexpr int kOffPending = 0x30, kOffFieldState = 0xC4, kOffAppState = 0x117, kOffHyper = 0x1D1, kOffAcc = 0x1EB,
               kOffTarget = 0x321, kOffTargetApp = 0x322, kOffGainFlag = 0x323, kOffGovernment = 0x89F,
-              kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5, kOffSelfRepair = 0x8B0;
+              kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5, kOffSelfRepair = 0x8B0, kOffNoFood = 0x8B1,
+              kOffPollutionProof = 0x8B6;
 constexpr int kRepairApp = 4;  // does what the pick +0x8B0 does
 
 }  // namespace
@@ -170,6 +171,23 @@ constexpr int kRepairApp = 4;  // does what the pick +0x8B0 does
 // The six fields that give all their technologies.
 bool Research::is_special_field(int f) const {
     return f == 0x16 || f == 0x17 || f == 0x1C || f == 0x1D || f == 0x37 || f == 0x39;
+}
+
+// opt.research.repeat_each_tech (#1692): the ordinary fields of every race that does not get all their technologies.
+bool Research::gives_one_by_one(int player, int f) const {
+    return r_.repeat_each_tech && u8(player, kOffFreeResearch) == 0 && f > 0 && f < kUnreachableField &&
+           !is_special_field(f);
+}
+
+// The rows of newgame.excluded_apps: what the start of a game never offers this empire.
+bool Research::race_excludes(int player, int a) const {
+    const auto listed = [&](std::size_t row) {
+        const auto& ids = r_.excluded_apps[row];
+        return std::find(ids.begin(), ids.end(), a) != ids.end();
+    };
+    constexpr int kUnited = 3;  // governments 6 and 7
+    return (u8(player, kOffGovernment) / 2 == kUnited && listed(0)) ||
+           (u8(player, kOffPollutionProof) != 0 && listed(1)) || (u8(player, kOffNoFood) != 0 && listed(2));
 }
 
 bool Research::advance_chain(int player, int field, int keep) {
@@ -215,10 +233,15 @@ void Research::reveal_app(int player, int f) {
     int cand = 0;
     for (int slot = 3; slot >= 0; --slot) {
         const int a = r_.field_apps[static_cast<std::size_t>(f)][static_cast<std::size_t>(slot)];
-        if (a <= 0 || (no_repair && a == kRepairApp && app_state(player, a) == 0)) {
+        if (a <= 0) {
             continue;
         }
         const int state = app_state(player, a);
+        // Hidden and of no use to the race. 1.31 reveals it all the same; whoever gets every technology of a field one
+        // by one would have to pay for it.
+        if (state == 0 && ((no_repair && a == kRepairApp) || (r_.repeat_each_tech && race_excludes(player, a)))) {
+            continue;
+        }
         if (state == 1) {
             ++avail;
         } else if (state == 0 && (s_.options.invader_attacks != 0 || a != 0x34) && f != 6 &&
@@ -311,6 +334,10 @@ bool Research::gain_app(int player, int a) {
             }
         }
         if (found) {
+            // The field stays open while something of it is left; a race that cannot choose gets the next one by lot.
+            if (gives_one_by_one(player, tf) && u8(player, kOffRandomResearch) != 0) {
+                reveal_app(player, tf);
+            }
             if (!advance_chain(player, tf, 1)) {
                 return false;
             }
@@ -334,6 +361,13 @@ bool Research::complete_field(int player, int f, int every_in) {
     if (f >= kFirstRepeatField) {
         set_u8(player, kOffHyper + f, (u8(player, kOffHyper + f) + 1) & 0xFF);
         return true;
+    }
+    // One technology a breakthrough: gain_app closes the field after the last one and leaves no target, so the empire
+    // chooses again. An event that gives the whole field does so for a race that chooses; one that cannot has only one
+    // technology on offer.
+    if (gives_one_by_one(player, f) && f == u8(player, kOffTarget) && field_state(player, f) == 2 &&
+        (every_in == 0 || u8(player, kOffRandomResearch) != 0)) {
+        return gain_app(player, u8(player, kOffTargetApp));
     }
     if (!advance_chain(player, f, 0)) {
         return false;
@@ -367,6 +401,9 @@ std::optional<bool> Research::check_breakthrough(int player) {
             s_.players.w32(player, kOffAcc,
                            s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player)));
         }
+        if (r_.repeat_each_tech) {  // a breakthrough leaves no target here, and its report is one turn old now
+            set_u8(player, kOffPending, 0);
+        }
         OPENMOO2_LOG_TRACE("sim", "empire {}: no research target, {} points", player, accumulated(player));
         return false;
     }
@@ -380,22 +417,7 @@ std::optional<bool> Research::check_breakthrough(int player) {
     if (static_cast<int>(s_.rng.rnd(100)) <= chance) {
         set_u8(player, kOffPending, 1);
         s_.players.w32(player, kOffAcc, 0);
-        // opt.research.repeat_each_tech (#1692): while other technologies of the field stay open, a race without the
-        // Free-research pick gets only the chosen one and keeps the field as its goal.
-        const int chosen_app = u8(player, kOffTargetApp);
-        bool other_open = false;
-        for (int slot = 0; slot < 4; ++slot) {
-            const int a = r_.field_apps[static_cast<std::size_t>(tgt)][static_cast<std::size_t>(slot)];
-            other_open = other_open || (a > 0 && a != chosen_app && app_state(player, a) == 1);
-        }
-        const bool repeat = r_.repeat_each_tech && u8(player, kOffFreeResearch) == 0 && tgt < kFirstRepeatField &&
-                            !is_special_field(tgt) && other_open;
-        if (repeat) {
-            OPENMOO2_LOG_DEBUG("sim", "empire {}: field {} stays the goal, app {} is gained", player, tgt, chosen_app);
-            if (!gain_app(player, chosen_app)) {
-                return std::nullopt;
-            }
-        } else if (!complete_field(player, tgt, 0)) {
+        if (!complete_field(player, tgt, 0)) {
             return std::nullopt;
         }
         if (r_.keep_surplus) {  // opt.research.keep_surplus: waits for the next target (at most one breakthrough a

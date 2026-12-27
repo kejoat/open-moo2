@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/research_view.hpp"
 #include "pop_words.hpp"
 #include "turn_leaders.hpp"
 
@@ -20,7 +21,7 @@ namespace {
 // Offsets in the player, star, leader and colony records.
 constexpr int kEliminated = 0x24;
 constexpr int kBreakthrough = 0x30;
-constexpr int kFieldTarget = 0x321;
+constexpr int kFieldTarget = 0x321, kAppTarget = 0x322, kFreeResearch = 0x8B5;
 constexpr int kAppState = 0x117;
 constexpr int kAppKnown = 3;
 constexpr int kMessage = 0x657;  // + viewer, in the record of the empire that talks
@@ -98,6 +99,17 @@ std::optional<Breakthrough> next_breakthrough(const TurnState& ts, const Researc
         return std::nullopt;
     }
     Breakthrough out{.field = static_cast<std::uint8_t>(ts.players.u8(player, kFieldTarget))};
+    // opt.research.repeat_each_tech (#1692): such a breakthrough leaves no target, only the number of what was gained.
+    if (const int app = ts.players.u8(player, kAppTarget);
+        rules.repeat_each_tech && out.field == 0 && ts.players.u8(player, kFreeResearch) == 0 && app > 0 &&
+        app < kResearchApps && ts.players.u8(player, kAppState + app) == kAppKnown) {
+        const int field = rules.app_field[static_cast<std::size_t>(app)];
+        if (field > 0 && field < kUnreachableField && !is_special_research_field(field)) {
+            return Breakthrough{.field = static_cast<std::uint8_t>(field),
+                                .apps = {static_cast<std::uint16_t>(app)},
+                                .one_by_one = true};
+        }
+    }
     if (out.field != 0 && out.field < rules.field_apps.size()) {
         for (const std::int32_t app : rules.field_apps[out.field]) {
             if (app > 0 && ts.players.u8(player, kAppState + app) == kAppKnown) {
