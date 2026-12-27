@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <atomic>
+#include <csignal>
 #include <format>
 #include <string>
 #include <string_view>
@@ -78,6 +79,24 @@ std::string list_video_drivers() {
     return list;
 }
 
+// A terminal that is closed ends the programs started in it with SIGHUP. SDL makes a quit event of SIGTERM only, so
+// that one is passed on, and the game is saved (#1581). Who ignores the signal (nohup) goes on without the terminal.
+void end_with_the_terminal() {
+#if !defined(_WIN32)
+    struct sigaction now{};
+    if (sigaction(SIGHUP, nullptr, &now) != 0 || now.sa_handler != SIG_DFL) {  // NOLINT(*-union-access)
+        return;
+    }
+    struct sigaction pass_on{};
+    pass_on.sa_handler = [](int) { static_cast<void>(std::raise(SIGTERM)); };  // NOLINT(*-union-access)
+    pass_on.sa_flags = SA_RESTART;
+    sigemptyset(&pass_on.sa_mask);
+    if (sigaction(SIGHUP, &pass_on, nullptr) != 0) {
+        OPENMOO2_LOG_WARN("platform", "SIGHUP cannot be handled: a closed terminal ends the game without a save");
+    }
+#endif
+}
+
 }  // namespace
 
 // Starts SDL (video and events); headless takes dummy drivers and the software renderer.
@@ -122,6 +141,8 @@ Platform::Platform(const InitOptions& options) : headless_(options.headless) {
             "SDL_Init", std::format("flags=VIDEO|EVENTS headless={} available video drivers={} SDL_VIDEO_DRIVER={}",
                                     options.headless, drivers, text_or(SDL_getenv("SDL_VIDEO_DRIVER"), "(unset)")));
     }
+
+    end_with_the_terminal();
 
     info_.sdl_compiled = version_text(SDL_VERSION);
     info_.sdl_linked = version_text(SDL_GetVersion());
