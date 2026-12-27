@@ -553,6 +553,11 @@ void Comforts::open_help() {
 ui::Screen* Comforts::back_to_map() {
     ui::InputEvent escape;
     escape.key = ui::Key::escape;
+    const auto carries = [this] {
+        const auto* colony = dynamic_cast<const ui::ColonyScreen*>(stack_.top());
+        const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(stack_.top());
+        return (colony != nullptr && colony->carrying()) || (list != nullptr && list->state().carried);
+    };
     for (int n = 0; n < kMostScreens && !stack_.finished(); ++n) {
         ui::Screen* top = stack_.top();
         if (top->name() == kMapScreen) {
@@ -562,9 +567,13 @@ ui::Screen* Comforts::back_to_map() {
         if (!ui::is_main_screen(top->name()) || depth < 2) {
             return nullptr;
         }
+        const bool carried = carries();
         stack_.handle(escape);
         if (stack_.size() >= depth) {
-            return nullptr;  // the screen wants something first (a picked-up colonist, a question)
+            if (carried && !carries()) {
+                continue;  // the colonists are back at their work, the next Escape leaves
+            }
+            return nullptr;  // the screen wants something first (a question)
         }
     }
     return nullptr;
