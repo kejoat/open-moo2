@@ -213,7 +213,10 @@
           {
             "id": "found",
             "pages": [{"text": "step.found.1"}],
-            "way": [{"on": "confirm-box", "mark": "button", "button": "yes"}, {"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "way": [
+              { "on": "confirm-box", "mark": "button", "button": "yes" },
+              { "on": "galaxy-map", "mark": "button", "button": "turn" }
+            ],
             "until": { "is": "colonies", "who": "player", "count": 2 }
           },
           {
@@ -283,7 +286,10 @@
           {
             "id": "target",
             "pages": [{"text": "step.target.1"}],
-            "way": [{"on": "battle-target", "mark": "planet", "place": "target", "orbit": 1}, {"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "way": [
+              { "on": "battle-target", "mark": "planet", "place": "target", "orbit": 1 },
+              { "on": "galaxy-map", "mark": "button", "button": "turn", "text": "note.still" }
+            ],
             "until": { "is": "screen", "screen": "tactical" }
           },
           { "id": "battle", "pages": [{"text": "step.battle.1"}, {"text": "step.battle.2"}], "way": [{"on": "tactical", "mark": "current"}] },
@@ -328,8 +334,8 @@
             "pages": [{"text": "step.choice.1"}, {"text": "step.choice.2"}],
             "way": [
               { "on": "colony-popup", "mark": "button", "button": ["invade", "bombard"] },
-              { "on": "battle-target", "mark": "planet", "place": "target", "orbit": 1 },
-              { "on": "galaxy-map", "mark": "button", "button": "turn" }
+              { "on": "battle-target", "mark": "planet", "place": "target", "orbit": 1, "text": "note.again_2" },
+              { "on": "galaxy-map", "mark": "button", "button": "turn", "text": "note.still" }
             ],
             "until": { "is": "chosen" }
           },
