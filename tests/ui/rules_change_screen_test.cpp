@@ -113,7 +113,7 @@ TEST_CASE("rules screen: the Remake has one line at the bottom, Classic its expl
     ui::InputEvent over = mouse(ui::InputEvent::Type::mouse_move, ui::rules_preset_rect(2, RuleMode::remake));
     screen->handle(over);
     CHECK(screen->bottom_line().find("we recommend") != std::string::npos);
-    over = mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(1));
+    over = mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(1, RuleMode::remake));
     screen->handle(over);
     CHECK(screen->bottom_line().find("the original never had") != std::string::npos);
     // In a running game a locked one says why instead.
@@ -170,7 +170,7 @@ TEST_CASE("rules screen: the answer to a click goes when something else is point
     click_none();
     CHECK(point(recommended) == about);
     click_none();
-    CHECK(point(ui::rules_page_rect(1)) != answer);
+    CHECK(point(ui::rules_page_rect(1, RuleMode::remake)) != answer);
     click_none();
     CHECK(point(ui::rules_line_rect(1)) != answer);  // the rule that was marked before
     click_none();
@@ -347,9 +347,41 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
             one_line(rules.bottom_line());
         }
         for (const std::size_t page : {0U, 1U}) {
-            rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(page)));
+            rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(page, RuleMode::remake)));
             one_line(rules.bottom_line());
         }
+        // The player's own places, empty and filled, with the mouse and with the keys, and what a click answers
+        // (#1687).
+        for (const bool filled : {false, true}) {
+            rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_place_rect(2)));
+            one_line(rules.bottom_line());
+            rules.handle(press(ui::Key::left));
+            for (int n = 0; rules.state().at_place != 2U && n < 9; ++n) {
+                rules.handle(press(ui::Key::down));
+            }
+            one_line(rules.bottom_line());
+            if (filled) {
+                rules.empty_place(2);
+            } else {
+                rules.use_place(2);
+            }
+            one_line(rules.bottom_line());
+        }
+        rules.set_preset(RulePreset::custom);  // there is none
+        one_line(rules.bottom_line());
+        rules.toggle(*rules.page_rows().front());
+        rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_preset_rect(3, RuleMode::remake)));
+        one_line(rules.bottom_line());
+        for (const bool offered : {false, true}) {
+            if (offered) {
+                rules.offer_galaxy_settings();
+            }
+            for (const ui::RulesButton button : {ui::kRulesOriginal, ui::kRulesGalaxy}) {
+                rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_button_rect(button)));
+                one_line(rules.bottom_line());
+            }
+        }
+        one_line(ui::kGalaxyMade.in(language));
         rules.set_running({});
         rules.set_preset(RulePreset::none);
         rules.set_preset(RulePreset::recommended);
@@ -371,7 +403,7 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
         for (const ui::RulesScreen* const with_notes : {&reading, &first}) {
             const std::vector<std::string> notes = with_notes->side_notes();
             CHECK(notes.size() == 3);
-            std::int32_t y = 232;
+            std::int32_t y = ui::rules_notes_top();
             for (const std::string& note : notes) {
                 for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
                     CHECK(painter.width(text, part) <= kNotesWidth);

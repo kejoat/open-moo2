@@ -39,6 +39,7 @@ void SettingsKeeper::take(const ComfortSettings& values, bool accepted) {
     session.language_chosen = session.language_chosen || picked;
     session.language = values.language;
     session.last_rules_remake = stored.last_rules_remake;
+    session.own_rules = stored.own_rules;
     p_.comfort = p_.in_force ? p_.in_force() : stored;
     call(p_.act);
     waiting_ = true;
@@ -69,35 +70,37 @@ SettingsKeeper::Undo SettingsKeeper::remember() {
     released_.clear();
     lines_.clear();
     waiting_ = false;
-    return [this, stored = p_.stored, comfort = p_.comfort, language = p_.session.language,
-            chosen = p_.session.language_chosen, rules = p_.session.last_rules_remake, vsync = p_.options.vsync,
-            pointer = p_.options.pointer, pointer_from_config = p_.options.pointer_from_config,
-            monitor_look = p_.options.monitor_look, window = p_.window ? p_.window() : Undo{}] {
-        OPENMOO2_LOG_INFO("app", "settings cancelled: everything as it was when the page opened");
-        // What the program itself has written down meanwhile is no change of the player's: it stays.
-        p_.stored = settings_of_page(stored, p_.stored);
-        p_.comfort = settings_of_page(comfort, p_.comfort);
-        p_.session.language = language;
-        p_.session.language_chosen = chosen;
-        p_.session.last_rules_remake = rules;
-        p_.options.vsync = vsync;
-        p_.options.pointer = pointer;
-        p_.options.pointer_from_config = pointer_from_config;
-        p_.options.monitor_look = monitor_look;
-        call(p_.act);
-        call(p_.act_on_program);
-        if (window_changed_) {
-            call(window);
-        }
-        lines_.clear();
-        released_.clear();
-        waiting_ = false;
-        window_changed_ = false;
-        // The program wrote the file meanwhile (a save made before an import, #292), with the changes in it.
-        if (p_.file.misses(p_.stored)) {
-            write();
-        }
-    };
+    return
+        [this, stored = p_.stored, comfort = p_.comfort, language = p_.session.language,
+         chosen = p_.session.language_chosen, rules = p_.session.last_rules_remake, own_rules = p_.session.own_rules,
+         vsync = p_.options.vsync, pointer = p_.options.pointer, pointer_from_config = p_.options.pointer_from_config,
+         monitor_look = p_.options.monitor_look, window = p_.window ? p_.window() : Undo{}] {
+            OPENMOO2_LOG_INFO("app", "settings cancelled: everything as it was when the page opened");
+            // What the program itself has written down meanwhile is no change of the player's: it stays.
+            p_.stored = settings_of_page(stored, p_.stored);
+            p_.comfort = settings_of_page(comfort, p_.comfort);
+            p_.session.language = language;
+            p_.session.language_chosen = chosen;
+            p_.session.last_rules_remake = rules;
+            p_.session.own_rules = own_rules;
+            p_.options.vsync = vsync;
+            p_.options.pointer = pointer;
+            p_.options.pointer_from_config = pointer_from_config;
+            p_.options.monitor_look = monitor_look;
+            call(p_.act);
+            call(p_.act_on_program);
+            if (window_changed_) {
+                call(window);
+            }
+            lines_.clear();
+            released_.clear();
+            waiting_ = false;
+            window_changed_ = false;
+            // The program wrote the file meanwhile (a save made before an import, #292), with the changes in it.
+            if (p_.file.misses(p_.stored)) {
+                write();
+            }
+        };
 }
 
 void SettingsKeeper::finish() {

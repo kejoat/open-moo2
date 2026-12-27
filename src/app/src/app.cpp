@@ -1751,6 +1751,7 @@ void apply_settings(Session& session, const ComfortSettings& effective) {
     session.comforts = effective.comforts;
     session.last_rules_classic = effective.last_rules_classic;
     session.last_rules_remake = effective.last_rules_remake;
+    session.own_rules = effective.own_rules;
     session.moved_settings = effective.moved_settings;
     session.mods = effective.mods;
     session.build_lists = effective.build_lists;
@@ -5227,6 +5228,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (const std::string err = settings.save(stored); !err.empty()) {
             settings_not_saved(err);
         }
+    };
+    session.remember_own_rules = [&](const OwnRuleSets& sets) {
+        stored.own_rules = comfort.own_rules = session.own_rules = sets;
+        store_settings();
     };
     session.remember_build_lists = [&](const std::vector<BuildList>& lists) {
         stored.build_lists = lists;

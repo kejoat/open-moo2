@@ -526,6 +526,31 @@ Key rules_key(std::string_view name, std::string_view mode,
         .optional = true};
 }
 
+// The player's own selections of the Rules window (#1686, #1687).
+Key own_rules_key(std::string name, std::string meaning,
+                  std::function<std::optional<std::vector<std::string>>&(OwnRuleSets&)> of) {
+    return {.name = std::move(name),
+            .meaning = std::move(meaning),
+            .values = "empty = none, else as last_rules_remake",
+            .example = "-fix.ui.panel_place, recommended",
+            .read =
+                [of](PlayerConfig& c, std::string_view text) {
+                    std::vector<std::string> ids = rule_ids(text);
+                    auto& set = of(c.comfort.own_rules);
+                    set.reset();
+                    if (!ids.empty()) {
+                        set = std::move(ids);
+                    }
+                    return true;
+                },
+            .write =
+                [of](const PlayerConfig& c) {
+                    OwnRuleSets sets = c.comfort.own_rules;
+                    const auto& set = of(sets);
+                    return Lines{set ? joined(*set) : std::string{}};
+                }};
+}
+
 // The list of the window Mods; the order counts, so it is not sorted as the rules are.
 Key mods_key() {
     constexpr std::size_t kMost = 200, kLongest = 100;
@@ -957,6 +982,16 @@ void add_other_keys(std::vector<Key>& t) {
     }
     t.push_back(rules_key("last_rules_classic", "Classic", &ComfortSettings::last_rules_classic));
     t.push_back(rules_key("last_rules_remake", "Remake", &ComfortSettings::last_rules_remake));
+    t.push_back(own_rules_key("custom_rules",
+                              "Your last own choice in the rules window of the Remake; \"Custom\" brings it back after "
+                              "another preset was picked.",
+                              [](OwnRuleSets& s) -> auto& { return s.custom; }));
+    for (std::size_t n = 0; n < kOwnRulePlaces; ++n) {
+        t.push_back(own_rules_key(
+            std::format("own_rules_{}", n + 1),
+            std::format("What you have stored as \"Preset {}\" in the rules window of the Remake.", n + 1),
+            [n](OwnRuleSets& s) -> auto& { return s.places.at(n); }));
+    }
     t.push_back(number_key("moved_settings",
                            "How many of the settings that became rules of a Remake game (1 = ship_initiative) the line "
                            "last_rules_remake speaks for; the others are offered once with the rules of a new game.",

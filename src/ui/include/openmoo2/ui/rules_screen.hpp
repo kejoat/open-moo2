@@ -7,9 +7,12 @@
 // (S150); the whole explanation is a help box (right click or E). The window looks the same before a game and in one.
 // It uses the whole width of the canvas (#1448): the presets at the left edge, the list up to the right one, in two
 // columns where both have room.
+// Remake: it and the Galaxy window are two views of one choice (#1690): one takes the place of the other and hands the
+// working copy over; Accept and Cancel count for both.
 // Classic keeps the shorter list with the explanation below it. Rules are chosen here before a game starts; in a
 // running game of the Remake those that do no harm can be changed here, too (#1094). The original has no such screen;
 // it is drawn like the custom race screen, which belongs to the same steps (#233, ui/native_look.hpp).
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -24,6 +27,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
@@ -43,8 +47,20 @@ struct RulesState {
     RulesPage page = RulesPage::fixes;
     std::optional<std::size_t> cursor{};         // row (index into the page's options) that is explained
     std::optional<sim::RulePreset> at_preset{};  // the preset under the pointer, explained instead
+    std::optional<std::size_t> at_place{};       // the same for a place of the player's own (#1687)
     std::optional<RulesPage> at_page{};          // the same for a page
+    std::optional<std::size_t> at_button{};      // the same for a button in the middle (RulesButton)
+    bool in_choices = false;                     // the keys are at the left: on a preset, a place or a page
     std::string note{};                          // why a click did nothing
+
+    // Nothing at the left and no button is pointed at any more.
+    void leave_choices() noexcept {
+        in_choices = false;
+        at_preset.reset();
+        at_place.reset();
+        at_page.reset();
+        at_button.reset();
+    }
 };
 
 // A line of the list: the heading of a group or an option (index into page_rows()).
@@ -63,17 +79,72 @@ enum class RulesUse : std::uint8_t { new_game, settings, running, reading };
 // What the grey line of a switch says that cannot change in a running game.
 [[nodiscard]] Bilingual running_mark_text(sim::RunningMark mark) noexcept;
 
-// The rules window before a new game: presets, bug fixes and rule changes.
-class RulesScreen final : public Screen {
-public:
+// The buttons by number: two at the edges, and in the Remake two in the middle.
+enum RulesButton : std::uint8_t { kRulesLeave, kRulesAccept, kRulesGalaxy, kRulesOriginal };
+// What the left and the right button say, in the Rules window and in the Galaxy window.
+[[nodiscard]] Bilingual rules_leave_word(RulesUse use) noexcept;
+
+// Why nothing leads to the Galaxy window from a running game.
+inline constexpr Bilingual kGalaxyMade{
+    "This game has its galaxy already. It can be chosen only before a game.",
+    "Dieses Spiel hat seine Galaxie schon. Wählen kannst du sie nur vor einem Spiel."};
+
+// What the Rules window and the Galaxy window work on: it goes from the one to the other and back.
+struct RulesWindowParts {
     using Accept = std::function<Transition(const std::vector<std::string>&)>;
+    // A selection of the player's own: what it means today, and its words for the settings file.
+    struct OwnSet {
+        sim::RememberedRules rules{};
+        std::vector<std::string> words{};
+    };
+
+    std::shared_ptr<const ConsoleArt> art_{};
+    std::span<const sim::RuleOptionDef> registry_{};
+    Accept accept_{};
+    LiveLanguage language_{};  // unless language_now_ says it
+    std::function<Language()> language_now_{};
+    sim::DimensionsOf dimensions_{};
+    bool council_ = true;
+    RulesState state_{};
+    std::size_t first_line_ = 0;  // of the list, while the Galaxy window is shown
+    std::vector<std::string> newer_{};
+    std::string mods_{};
+    bool galaxy_offered_ = false;
+    std::function<bool(std::string_view)> open_{};  // unset = every rule
+    bool few_open_ = false;                         // most are set by a campaign: the open ones have a remark
+    RulesUse use_ = RulesUse::new_game;
+    sim::MarkOf mark_ = sim::running_mark;
+    std::function<bool()> done_{};
+    Bilingual why_reading_{};
+    std::shared_ptr<sim::EmpireRoom> room_{};  // a new game of the Remake only
+    std::uint8_t size_ = 0;
+    std::optional<OwnSet> custom_{};  // the last own choice (#1686)
+    std::array<std::optional<OwnSet>, kOwnRulePlaces> places_{};
+    OwnRuleSets own_before_{};  // the words when the window opened
+    bool keeps_custom_ = false;
+    std::function<void(const OwnRuleSets&)> keep_own_{};
+
+    // The player has switched something: from now on "Custom" is this.
+    void own_choice_changed();
+    // Back from the Galaxy window, with everything that is on now.
+    void galaxy_chosen(const std::vector<std::string>& enabled);
+    // ACCEPT of either window.
+    Transition accepted();
+};
+
+// The rules window before a new game: presets, bug fixes and rule changes.
+class RulesScreen final : public Screen, private RulesWindowParts {
+public:
+    using Accept = RulesWindowParts::Accept;
     // `registry` must outlive the screen (the built-in one is static). `initial` is validated by the caller. Without
     // `art` (no game data) the screen works but draws nothing.
     RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const sim::RuleOptionDef> registry, sim::RuleMode mode,
                 std::vector<std::string> initial, Accept accept, Language language = Language::english);
     [[nodiscard]] std::string_view name() const noexcept override { return "rules"; }
     // The line Space changes.
-    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return state_.cursor; }
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override {
+        return state_.in_choices ? std::nullopt : state_.cursor;
+    }
     Transition handle(const InputEvent& event) override;
     void press_lost() override {
         scroller_.let_go();
@@ -84,7 +155,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
     [[nodiscard]] bool left_by_right_click(render::Point at) const override {
-        return !preset_at(at) && !page_at(at) && !row_at(at);  // on one of these: its help box
+        return !preset_at(at) && !place_at(at) && !page_at(at) && !row_at(at);  // on one of these: its help box
     }
     [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
@@ -106,10 +177,23 @@ public:
     // place stays empty.
     [[nodiscard]] const RulesLine* line_at(std::size_t visible_line) const noexcept;
     void set_preset(sim::RulePreset preset);
+    // Remake (#1687): a click on a place stores what is set now, or takes what it holds; empty_place() empties it.
+    void use_place(std::size_t place);
+    void empty_place(std::size_t place);
+    // Remake: the player's own selections as the settings have them. ACCEPT gives them to `keep` when they are others
+    // now. `keeps_custom` = "Custom" of this window is remembered, too (not that of a running game or a campaign).
+    void offer_own_sets(const OwnRuleSets& sets, bool keeps_custom, std::function<void(const OwnRuleSets&)> keep);
+    [[nodiscard]] const std::optional<OwnSet>& custom() const noexcept { return custom_; }
+    [[nodiscard]] const std::optional<OwnSet>& own_place(std::size_t place) const { return places_.at(place); }
+    // What is lit at the left: exactly what is set now.
+    [[nodiscard]] bool preset_lit(sim::RulePreset preset) const;
+    [[nodiscard]] bool place_lit(std::size_t place) const;
     void toggle(const sim::RuleOptionDef& def);
     void show_page(RulesPage page);
-    // Remake, new game only: a third button (key G) opens the window of the generator's stepped settings (#169).
+    // Remake, before a game only: the button Galaxy (key G) leads to the window of the generator's settings (#169).
     void offer_galaxy_settings();
+    // That window with everything of this one, to be opened in its place; null when it is not offered.
+    [[nodiscard]] std::unique_ptr<Screen> as_galaxy() const;
     // Opened from the settings: another word on the button, or nothing can be switched and only Back is there.
     void set_use(RulesUse use);
     // A running game (#1094): what `mark` calls open can be switched both ways, the rest is grey and says why. `done`
@@ -130,7 +214,7 @@ public:
     void offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size);
     // The recommended options that came after the player's own choice (#1027): marked in the list, and a line says how
     // to get them until they are all on.
-    void set_newer(std::vector<std::string> ids) { newer_ = std::move(ids); }
+    void set_newer(std::vector<std::string> ids);
     [[nodiscard]] std::string newer_note() const;
     // The mods whose numbers the new game begins with (#158): a note at the left names them; empty = none.
     void set_mods(std::string names) { mods_ = std::move(names); }
@@ -148,12 +232,23 @@ protected:
     void canvas_changed() override;
 
 private:
+    explicit RulesScreen(RulesWindowParts parts);  // back from the Galaxy window
+    void enable_buttons();
+    void list_page();
+    void take(std::vector<std::string> wanted);  // a preset or a set of the player's own
+    void take_own(const OwnSet& own);
+    [[nodiscard]] std::vector<std::string> with_fixed_ones(std::vector<std::string> wanted) const;
     Transition click(render::Point p);
+    Transition right_click(render::Point p);
     Transition key(const InputEvent& event);
-    Transition help_at(render::Point p) const;
     Transition open_help() const;  // about what is pointed at
-    Transition accept() const;
+    Transition accept();
     Transition open_galaxy_settings();
+    Transition middle_button(std::size_t button);
+    bool choice_key(const InputEvent& event);  // while the keys are at the left
+    void enter_choices();
+    void mark_choice(std::size_t choice);
+    [[nodiscard]] std::size_t marked_choice() const noexcept;
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
     void cursor_in_sight();
@@ -176,13 +271,20 @@ private:
             language_ = language_now_();
         }
     }
-    // What the pointer was on last: a preset, a page or a rule.
-    using Pointed = std::tuple<std::optional<sim::RulePreset>, std::optional<RulesPage>, std::optional<std::size_t>>;
+    // What the pointer was on last: a preset, a place, a page, a button or a rule.
+    using Pointed = std::tuple<std::optional<sim::RulePreset>, std::optional<std::size_t>, std::optional<RulesPage>,
+                               std::optional<std::size_t>, std::optional<std::size_t>>;
     Pointed pointed_{};
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> place_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<RulesPage> page_at(render::Point p) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> middle_button_at(render::Point p) const noexcept;
+    [[nodiscard]] bool at_choice() const noexcept {  // something else than a rule is explained
+        return state_.at_preset || state_.at_place || state_.at_page || state_.at_button;
+    }
+    [[nodiscard]] Bilingual galaxy_note() const noexcept;
     // A line with the text that explains it.
     struct Explained {
         std::string_view title{};
@@ -204,30 +306,11 @@ private:
     void draw_explanation(NativePainter& painter) const;  // Classic
     void draw_bottom_line(NativePainter& painter) const;  // Remake, with the notes at the left
 
-    std::shared_ptr<const ConsoleArt> art_;
-    std::span<const sim::RuleOptionDef> registry_;
-    Accept accept_;
-    LiveLanguage language_{};  // unless language_now_ says it
-    std::function<Language()> language_now_{};
-    sim::DimensionsOf dimensions_{};
-    bool council_ = true;
-    RulesState state_{};
-    std::vector<std::string> newer_{};
-    std::string mods_{};
     std::vector<const sim::RuleOptionDef*> rows_{};
     std::vector<RulesLine> lines_{};
     ListScroller scroller_;
     ButtonRow buttons_;
     FrameSides sides_;
-    bool galaxy_offered_ = false;
-    std::function<bool(std::string_view)> open_{};  // unset = every rule
-    bool few_open_ = false;                         // most are set by a campaign: the open ones have a remark
-    RulesUse use_ = RulesUse::new_game;
-    sim::MarkOf mark_ = sim::running_mark;
-    std::function<bool()> done_{};
-    Bilingual why_reading_{};
-    std::shared_ptr<sim::EmpireRoom> room_{};  // a new game of the Remake only
-    std::uint8_t size_ = 0;
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
@@ -242,18 +325,20 @@ inline constexpr std::int32_t kRulesLinePitch = 16;
 // `columns` = those of the canvas; Classic always has 640.
 [[nodiscard]] render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode,
                                              std::int32_t columns = kScreenSize.w) noexcept;
+// The places of the player's own below them, Remake only (#1687).
+[[nodiscard]] render::Rect rules_place_rect(std::size_t place, std::int32_t columns = kScreenSize.w) noexcept;
 // 0 bug fixes, 1 rule changes
-[[nodiscard]] render::Rect rules_page_rect(std::size_t index, std::int32_t columns = kScreenSize.w) noexcept;
+[[nodiscard]] render::Rect rules_page_rect(std::size_t index, sim::RuleMode mode,
+                                           std::int32_t columns = kScreenSize.w) noexcept;
+[[nodiscard]] std::int32_t rules_notes_top() noexcept;  // of the Remake's notes below the pages
 // How many columns of entries stand beside each other: two from kRulesTwoColumns on.
 inline constexpr std::int32_t kRulesTwoColumns = 942;
 [[nodiscard]] std::size_t rules_list_columns(std::int32_t columns) noexcept;
 [[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line, render::Size canvas = kScreenSize) noexcept;
-// 0 back, 1 accept
+// By RulesButton. All stand in the middle 640 columns, where the Galaxy window has them, too (#1690).
 [[nodiscard]] render::Rect rules_button_rect(std::size_t index, render::Size canvas = kScreenSize) noexcept;
 // the bar with its arrows
 [[nodiscard]] render::Rect rules_scroll_rect(render::Size canvas, sim::RuleMode mode) noexcept;
-// the button of the galaxy settings
-[[nodiscard]] render::Rect rules_galaxy_rect(render::Size canvas = kScreenSize) noexcept;
 
 // The text looks of the console windows (the greens of the custom race screen).
 [[nodiscard]] TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed);

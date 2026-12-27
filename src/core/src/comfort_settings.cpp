@@ -26,6 +26,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.data_language_told = stored.data_language_told;
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
+    s.own_rules = stored.own_rules;      // kept, not used: Classic's window has no places
     s.build_lists = stored.build_lists;  // kept, not used: the switch is off
     s.widescreen = Widescreen::off;
     s.video_letterbox = false;
