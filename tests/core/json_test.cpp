@@ -67,3 +67,22 @@ TEST_CASE("json: excerpts are short and never cut a letter", "[core][json]") {
     CHECK(json_excerpt(*r.value, 4) == "\"\xC3\xA4...");
     CHECK(utf8_length(r.value->string) == 4);
 }
+
+TEST_CASE("json: the mark some Windows editors write in front does no harm (#1661)", "[core][json]") {
+    const std::string mark = "\xEF\xBB\xBF";
+    const auto r = parse_json(mark + "{\n\"a\": 1}");
+    REQUIRE(r.value);
+    CHECK(r.value->find("a")->line == 2);
+    // The columns are those the editor shows.
+    CHECK(parse_json(mark + "{x").error == parse_json("{x").error);
+    CHECK_FALSE(parse_json(mark + mark + "1").value);
+    CHECK_FALSE(parse_json("[" + mark + "1]").value);
+    CHECK_FALSE(parse_json(mark).value);
+    // A file saved as "Unicode" gets a sentence that helps.
+    for (const char* start : {"\xFF\xFE", "\xFE\xFF"}) {
+        const auto wide = parse_json(std::string{start} + "{}");
+        CHECK_FALSE(wide.value);
+        CHECK(wide.error_line == 1);
+        CHECK(wide.error.find("save it as UTF-8") != std::string::npos);
+    }
+}
