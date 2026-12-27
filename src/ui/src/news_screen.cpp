@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/news_screen.hpp"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <utility>
@@ -129,8 +130,83 @@ Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& asse
     return std::shared_ptr<const NewsArt>{std::move(art)};
 }
 
+namespace {
+
+// The text of a page, laid out: a story's intro, or the story.
+struct PageText {
+    RankedText text{};
+    render::ParagraphLayout layout{};
+    render::TextStyle style{};
+    std::int32_t top = 0;
+    std::int32_t right = 0;  // the last column its letters and their outline reach
+};
+
+[[nodiscard]] PageText page_text(const NewsArt& art, std::size_t page) {
+    render::ParagraphStyle style;
+    style.font = kFont;
+    style.colours.fill(kColours);
+    style.outline_style = 0;
+    PageText out;
+    const NewsStory& story = art.stories[page / 2];
+    out.text = ranked_text(page % 2 == 1 ? story.text : story.intro);
+    out.layout = render::layout_paragraph(*art.fonts, style, out.text.headline, kTextWidth);
+    out.style.font = kFont;
+    out.style.colours = kColours;
+    out.style.outline_style = kOutline;
+    out.style.outline_colour = 0;
+    out.top = text_top(out.layout.pitch * static_cast<std::int32_t>(out.layout.lines.size() + out.text.rows.size()));
+    for (const render::ParagraphLine& line : out.layout.lines) {
+        for (const render::ParagraphRun& run : line.runs) {
+            const std::int32_t w = render::text_width(*art.fonts, out.style, run.text);
+            out.right = std::max(out.right, kTextCentre - w / 2 + w);
+        }
+    }
+    for (const std::vector<std::string>& row : out.text.rows) {
+        for (std::size_t i = 0; i < row.size(); ++i) {
+            out.right = std::max(out.right, kRankingLeft + kRankingStep * static_cast<std::int32_t>(i) +
+                                                render::text_width(*art.fonts, out.style, row[i]));
+        }
+    }
+    return out;
+}
+
+// The headline of a page, line by line; the row below it is given back.
+std::int32_t draw_headline(Surface& surface, const NewsArt& art, const PageText& page, const render::ClipRect* clip) {
+    std::int32_t y = page.top;
+    for (const render::ParagraphLine& line : page.layout.lines) {
+        for (const render::ParagraphRun& run : line.runs) {
+            render::draw_text(surface.pixels(), *art.fonts, page.style,
+                              {kTextCentre - render::text_width(*art.fonts, page.style, run.text) / 2, y}, run.text,
+                              clip);
+        }
+        y += page.layout.pitch;
+    }
+    return y;
+}
+
+}  // namespace
+
+// See the header.
+void draw_news_rest(Surface& surface, const NewsArt& art, std::size_t pages) {
+    if (!art.fonts || art.stories.empty()) {
+        return;
+    }
+    const PageText first = page_text(art, 0);
+    const std::int32_t row = first.top - 1;
+    std::int32_t from = 0;  // the first column that no later page has drawn over
+    for (std::size_t page = 1; page < std::min(pages, 2 * art.stories.size()); ++page) {
+        if (const PageText later = page_text(art, page); later.top <= row) {
+            from = std::max(from, later.right + 1);
+        }
+    }
+    const render::ClipRect clip{from, row, surface.width() - 1, row};
+    if (from < surface.width()) {
+        (void)draw_headline(surface, art, first, &clip);
+    }
+}
+
 // One page: a story's intro, or its picture and text.
-void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool cut_names) {
+void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool cut_names, bool whole_outline) {
     const std::size_t n = page / 2;
     if (n >= art.stories.size()) {
         return;
@@ -145,26 +221,11 @@ void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool
     if (!art.fonts) {
         return;
     }
-    render::ParagraphStyle style;
-    style.font = kFont;
-    style.colours.fill(kColours);
-    style.outline_style = 0;
-    const RankedText text = ranked_text(story ? art.stories[n].text : art.stories[n].intro);
-    const render::ParagraphLayout layout = render::layout_paragraph(*art.fonts, style, text.headline, kTextWidth);
-    render::TextStyle ts;
-    ts.font = kFont;
-    ts.colours = kColours;
-    ts.outline_style = kOutline;
-    ts.outline_colour = 0;
-    std::int32_t y = text_top(layout.pitch * static_cast<std::int32_t>(layout.lines.size() + text.rows.size()));
-    for (const render::ParagraphLine& line : layout.lines) {
-        for (const render::ParagraphRun& run : line.runs) {
-            render::draw_text(surface.pixels(), *art.fonts, ts,
-                              {kTextCentre - render::text_width(*art.fonts, ts, run.text) / 2, y}, run.text, nullptr);
-        }
-        y += layout.pitch;
-    }
-    draw_ranking(surface.pixels(), *art.fonts, ts, {kRankingLeft, y}, layout.pitch, text, cut_names);
+    const PageText text = page_text(art, page);
+    // The original draws nothing above the text's own first row after the first page.
+    const render::ClipRect below{0, text.top, surface.width() - 1, surface.height() - 1};
+    const std::int32_t y = draw_headline(surface, art, text, whole_outline || page == 0 ? nullptr : &below);
+    draw_ranking(surface.pixels(), *art.fonts, text.style, {kRankingLeft, y}, text.layout.pitch, text.text, cut_names);
 }
 
 // The news broadcast, one intro and one text page per story.
@@ -267,8 +328,11 @@ void NewsScreen::draw(Surface& surface) {
     if (art_->palette) {
         surface.apply(*art_->palette);
     }
+    if (original_clicks_ && state_.page > 0) {
+        draw_news_rest(surface, *art_, state_.page + (state_.bare ? 0 : 1));
+    }
     if (!state_.bare) {
-        draw_news_page(surface, *art_, state_.page, !original_clicks_);
+        draw_news_page(surface, *art_, state_.page, !original_clicks_, !original_clicks_);
     }
 }
 
