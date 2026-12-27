@@ -34,3 +34,5 @@ crop of it, WebP. From the build of batch 151 (2026-12-27): rules-window; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q124-1.webp | The map with the light and without it: A: an arrow has taken the light to a star (B and C: after Tab), for question Q124 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-27 |
+| decisions/q124-2.webp | The map with the light and without it: Today, and B and C before Tab is pressed, for question Q124 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-27 |

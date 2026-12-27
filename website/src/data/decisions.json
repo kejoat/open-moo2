@@ -1,6 +1,27 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q124",
+			"when": "now",
+			"issue": 1801,
+			"title": "What shall the arrow keys do on the galaxy map?",
+			"asked": "2026-12-27",
+			"about": "Nearly every window of the Remake can be used without a mouse now: the arrow keys take a light from place to place, and Enter presses what it stands on. The galaxy map is still missing. There the arrow keys already have a job: they move the map when it is enlarged; when the whole galaxy is in sight they do nothing. A controller will use the same way later: its stick does what the arrow keys do. Classic keeps the original's keys in any case.",
+			"pictures": [
+				{ "title": "The map with the light and without it", "note": "The left picture is a drawing made on a picture of the running program: nothing of it is built. The looks would be the same in all three choices; the question is only which key moves the light.", "images": [
+					{ "file": "q124-1.webp", "label": "A: an arrow has taken the light to a star (B and C: after Tab)", "alt": "Galaxy map of the running program with a light square drawn round one star in the middle", "width": 1060, "height": 820 },
+					{ "file": "q124-2.webp", "label": "Today, and B and C before Tab is pressed", "alt": "The same galaxy map without a light", "width": 1060, "height": 820 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "The arrows go from star to star", "means": "An arrow takes the light to the next star or fleet that way, as in all other windows. The map moves along by itself when the light comes near its edge. To move the map alone you hold Shift with the arrow, use the mouse, or the window's edge. Who moves the enlarged map with the arrows today has to get used to Shift." },
+				{ "key": "B", "name": "The arrows move the map, Tab goes to the next star", "means": "Nothing that exists changes. The light goes from star to star with Tab, one after the other, so a star at the other side of the map can take many presses. A controller would need another way." },
+				{ "key": "C", "name": "Tab switches between the two", "means": "The arrows move the map until you press Tab. Then they move the light, until Escape or the mouse takes it away. Nothing that exists changes, but the same key does two things and you have to know which one is on." }
+			],
+			"recommend": "A",
+			"why": "It is the same as in every other window, it takes the fewest presses, and it is what a controller needs. Moving the map stays possible, with Shift."
+		}
 	],
 	"solved": [
 		{ "id": "S167", "issue": 1737, "date": "2026-12-27", "title": "Computer players and the warships they have ordered", "decision": "The computer players go on ordering warships as in the original; counting the ordered ones stays a switch that is off at first.", "effect": "The switch is in the rules (Remake only), off in new games." },
