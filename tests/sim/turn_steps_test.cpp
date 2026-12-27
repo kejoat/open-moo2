@@ -331,8 +331,19 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         ts.ship_name_format_short = "%s%d";
         std::vector<int> wrong;
         TurnHooks hooks;
-        // As the reference run: abstains, refuses a ruling.
-        hooks.council_vote = [](const CouncilState&, const CouncilRules&) { return kCouncilNobody; };
+        // As the reference run: its "council_vote ROW" and "council_answer ROW", else abstains and refuses a ruling.
+        CouncilPlan plan = kCouncilNobody;
+        for (const auto& [number, step] : ref.steps) {
+            for (const auto& call : step.calls) {
+                std::istringstream ls(call);
+                std::string word;
+                int row = 0;
+                if (ls >> word >> row && word.starts_with("council_")) {
+                    (word == "council_vote" ? plan.vote : plan.answer) = row;
+                }
+            }
+        }
+        hooks.council_vote = [&plan](const CouncilState&, const CouncilRules&) { return plan; };
         // The leader's scene before a planned attack: "sneak_attack_popup WORDINGS ATTACKER MESSAGE"; older references
         // have only its name, the original drew nothing there.
         std::deque<std::array<int, 3>> speeches;
