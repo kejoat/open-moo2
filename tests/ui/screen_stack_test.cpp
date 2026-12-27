@@ -1156,9 +1156,9 @@ TEST_CASE("screen stack: what the player opens on the map right after a turn tak
 
 namespace {
 // Opens a question with the press of a click, or with its release when `held`.
-class Opener final : public ui::Screen {
+class AskingOpener final : public ui::Screen {
 public:
-    explicit Opener(bool held, int& yes) : held_(held), yes_(yes) {}
+    explicit AskingOpener(bool held, int& yes) : held_(held), yes_(yes) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "opener"; }
     ui::Transition handle(const ui::InputEvent& e) override {
         if (e.type != ui::InputEvent::Type::mouse_down) {
@@ -1200,7 +1200,7 @@ TEST_CASE("screen stack: the second half of a double click answers no question i
     int yes = 0;
     ui::ScreenStack stack;
     stack.set_original_keys([original] { return original; });
-    stack.push(std::make_unique<Opener>(held, yes));
+    stack.push(std::make_unique<AskingOpener>(held, yes));
     const render::Point on_yes{ui::kConfirmYesField.x + 4, ui::kConfirmYesField.y + 4};
     click_as(stack, on_yes, 1);
     REQUIRE(stack.size() == 2);
@@ -1221,7 +1221,7 @@ TEST_CASE("screen stack: the second half of a double click answers no question i
 TEST_CASE("screen stack: a double click on an answer that was already there answers", "[ui][screens]") {
     int yes = 0;
     ui::ScreenStack stack;
-    stack.push(std::make_unique<Opener>(false, yes));
+    stack.push(std::make_unique<AskingOpener>(false, yes));
     stack.push(std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "?", [&yes](bool y) { yes += y ? 1 : 0; }));
     // The first click is beside YES and NO, the second on YES: the question was there all the time.
     click_as(stack, {5, 5}, 1);
