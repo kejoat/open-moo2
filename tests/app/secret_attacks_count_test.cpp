@@ -7,13 +7,15 @@
 // Every arm of a game appends its lines to FILE. The people are played by the planners of the computer players before
 // each turn, with a computer player's bonus; they accept offers, refuse demands and attack only whom they are at war
 // with. Nobody plays the planners' empires differently in the arms: "off" and "on" differ only in the switch, "dice" is
-// "off" with one more random number at the start, which tells how much chance alone changes.
+// "off" with one more random number from turn 2 on until its colonies or ships differ from those of "off", which tells
+// how much chance alone changes. One drawn in turn 1 changes nothing: the generator falls into step again (#1782).
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -297,6 +299,18 @@ void look_at_empires(Arm& arm, const TurnState& ts) {
     }
 }
 
+// The colonies and ships of a save as one text: two games that have gone different ways differ in it.
+std::string board_of(const save::SaveFile& save) {
+    std::string out;
+    for (const save::Colony& c : save.colonies) {
+        out.append(c.raw.begin(), c.raw.end());
+    }
+    for (const save::Ship& s : save.ships) {
+        out.append(s.raw.begin(), s.raw.end());
+    }
+    return out;
+}
+
 }  // namespace
 
 TEST_CASE("secret attacks: whole games of several people with and without the repair (#985)", "[.secret-attacks]") {
@@ -335,6 +349,7 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
     }
     const auto recommended = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
                                                  sim::default_preset(sim::RuleMode::remake));
+    std::vector<std::size_t> off_boards;  // of "off", turn by turn
     for (const std::string arm_name : {"off", "on", "dice"}) {
         INFO("arm " << arm_name << ", seed " << seed);
         Game g;
@@ -368,10 +383,11 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
         const auto turn_rules = app::play_rules(g.session);
         REQUIRE(turn_rules->diplomacy.fix_secret_attacks == (arm_name == "on"));
         std::string stopped;
+        int changed_in = 0;  // "dice": the first turn whose board differs from that of "off"
         for (int t = 1; t <= turns && stopped.empty(); ++t) {
             arm.turn = t;
             sim::TurnHooks hooks = hooks_for(arm, *turn_rules, humans);
-            if (t == 1 && arm_name == "dice") {
+            if (t > 1 && changed_in == 0 && arm_name == "dice") {
                 hooks.before_step = [inner = hooks.before_step](TurnState& ts, int step) {
                     if (step == 1) {
                         (void)ts.rng.rnd(100);
@@ -389,6 +405,15 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
             g.session.pending_effects.clear();
             g.session.pending_invaders.reset();
             g.session.game_end.reset();
+            const std::size_t board = std::hash<std::string>{}(board_of(*g.session.save));
+            const auto turn = static_cast<std::size_t>(t - 1);
+            if (arm_name == "off") {
+                off_boards.push_back(board);
+            } else if (arm_name == "dice" && changed_in == 0 &&
+                       (turn >= off_boards.size() || off_boards[turn] != board)) {
+                changed_in = t;
+                arm.line("changed");
+            }
             const auto state = save::to_turn_state(*g.session.save, "count");
             REQUIRE(state.has_value());
             look_at_empires(arm, *state);
@@ -400,6 +425,10 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
             if (left == 0 || others == 0) {
                 stopped = left == 0 ? "nobody" : "alone";
             }
+        }
+        if (arm_name == "dice") {
+            INFO("the extra random numbers changed no colony and no ship: this game measures no chance");
+            CHECK(changed_in != 0);
         }
         arm.line("end", stopped.empty() ? "turns" : stopped);
         out.flush();
