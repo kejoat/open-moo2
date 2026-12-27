@@ -666,7 +666,7 @@ TEST_CASE("app: a game with a 43rd colonist goes on without him, and the player 
         CHECK(app::surplus_text(session).empty());
         // The recording of the game goes on from the mended game.
         if (session.replay.recording()) {
-            app::ReplayBytes image(session.replay.record()->image_size, 0);
+            app::ReplayBytes image(session.replay.record()->tables.image_size, 0);
             REQUIRE(app::apply_replay_patch(image, session.replay.record()->start));
             CHECK(image[save::kColonyOffset + own * game.colonies[own].raw.size() + 0x0A] == 42);
         } else {

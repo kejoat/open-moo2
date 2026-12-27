@@ -115,7 +115,7 @@ technologies up to 250 research points, 5 of them only with Tactical Combat on, 
 other two levels.
 
 **`opt.newgame.room_for_ships`** (Remake only, on in "Recommended"; decision S152, #1382): a new game that no save of the
-original can hold (72 stars or more, another shape, more than eight empires) gets 2000 ship records and a colony record
+original can hold (72 stars or more, more than 256 planets, another shape, more than eight empires) gets 2000 ship records and a colony record
 for every planet record, and the last free ship records go round all living empires. The switch is read once, when the
 tables are made (`NewGameStateInput::room_for_ships`); after that the size of the tables says it, so it means nothing in a
 running game. Why only in these games: [`large-galaxies.md`](large-galaxies.md).
@@ -514,7 +514,7 @@ its beginning. `OPENMOO2_RUNNING_RULES_PART=3/8` plays the third of eight parts,
 ## Numbers without a switch (#1777)
 
 Some numbers of the original have 8 or 16 bits and begin again at 0, or below it, in a game that is long or large enough. In the Remake they do not: `sim::use_whole_numbers` sets a mark in the
-rules, `app::RulesOfGame` calls it for every game of the Remake and never for Classic. There is no switch, because nobody would want the other way and an ordinary game never comes there.
+rules, `app::RulesOfGame` calls it for every game of the Remake, also when Classic has loaded it ([`modes.md`](modes.md)), and never for a game of Classic. There is no switch, because nobody would want the other way and an ordinary game never comes there.
 
 | Number | Classic, as the original | Remake |
 |---|---|---|

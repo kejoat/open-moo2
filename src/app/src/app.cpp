@@ -985,7 +985,8 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
             options = loaded.sidecar->options;
         }
         const auto rules =
-            rules_of_file(session, options, loaded.sidecar ? loaded.sidecar->rule_changes : RuleChangeLines{});
+            rules_of_file(session, options, loaded.sidecar ? loaded.sidecar->rule_changes : RuleChangeLines{},
+                          loaded.mode() == save::SidecarMode::modern);
         std::set<int> owners(mended.begin(), mended.end());
         for (const save::CrowdedColony& c : crowded) {
             owners.insert(c.owner);
@@ -1160,6 +1161,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     bool offer_rules = false;
     if (import_run) {
+        save::drop_false_wide_marks(save_read->save);
         // The sidecar of an original save (Classic options or an export of a Remake game) carries over; without one
         // the game keeps the 1.31 rules and the rule choice is offered once (A6).
         if (!save_read->sidecar) {
@@ -1213,7 +1215,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     // Settlers find the planets above number 255 (#1789). A turn that waits runs again in the tables it began with; the
     // next load gives them.
-    if (remake_run && !(save_read->sidecar && !save_read->sidecar->turn.empty())) {
+    if (save_read->mode() == save::SidecarMode::modern && save_read->sidecar->turn.empty()) {
         (void)save::give_planets_room(*save);
     }
     // A game of the Remake that began with a zoomed save of the original may still have that view.
@@ -3998,7 +4000,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = std::move(file->state);
     run->pictures = file->pictures;
-    const auto rules = rules_of_file(session, switches, {});  // kept by on_end below
+    const auto rules = rules_of_file(session, switches, {}, session.program_is_remake());  // kept by on_end below
     run->combat = &rules->combat;
     run->options = rules->battle;
     if (std::ranges::find(switches, sim::kShipInitiativeRule) != switches.end()) {

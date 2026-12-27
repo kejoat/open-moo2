@@ -1761,6 +1761,13 @@ std::optional<std::uint32_t> supernova_work(const SaveFile& save) {
 
 }  // namespace
 
+void drop_false_wide_marks(SaveFile& save) {
+    if (supernova_work(save)) {
+        OPENMOO2_LOG_DEBUG("save", "the supernova of an original save looks like one with a large number: it is none");
+        put16(save.tail, kSupernovaSlot + kSlotSecond, 0);
+    }
+}
+
 Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const std::optional<Sidecar>& settings,
                                                      std::string_view origin, std::string_view origin_sha256,
                                                      std::string_view name) {

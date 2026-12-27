@@ -4,7 +4,7 @@
 recordings in the form of docs/design/replay.md and a few broken variants. Run: py -3 -I tests/fuzz/make_replay_seeds.py"""
 from pathlib import Path
 
-ORDER, TURN, TAKEN, CHANGE = range(4)
+ORDER, TURN, TAKEN, CHANGE, JOBS, PROGRAM = range(6)
 
 
 def number(value):
@@ -42,12 +42,19 @@ def record(entries, image=64, slots=(360, 72)):
     return out + number(len(entries)) + b"".join(entries) + bytes(32)
 
 
+def part(tables):
+    """Where the recorded game got longer tables: the program, no rules, the game, the six numbers of the tables."""
+    out = text(b"0.1.0 turns 1") + text(b"a" * 64) + number(1) + text(b"") + text(patch(0, bytes(range(32)))) + number(0)
+    return out + b"".join(number(n) for n in tables)
+
+
 SEEDS = {
     "empty-game.seed": record([]),
     "turns.seed": record([entry(ORDER, b"research 0 41 96"), entry(TURN, b"", True),
                           entry(TAKEN, patch(3, b"ab"), True), entry(CHANGE, patch(60, b"cd"))]),
     "orders.seed": record([entry(ORDER, b"buy 0 2"), entry(ORDER, b"agreed propose 0 1 7 0"),
                            entry(ORDER, b"agreed declined buy 0 2"), entry(ORDER, b"move 0 12 -1 7 8")]),
+    "longer-tables.seed": record([entry(PROGRAM, part((365, 73, 0, 250, 500, 80))), entry(TURN, b"", True)]),
     "field-too-large.seed": record([entry(TURN, b"", True, winner=(1 << 63) - 1)]),
     "patch-too-far.seed": record([entry(CHANGE, patch(1000, b"x"))]),
     "huge-image.seed": record([], image=1 << 40),

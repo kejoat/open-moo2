@@ -208,6 +208,10 @@ struct RemakeReadOptions {
 // Import (docs/design/remake-save.md "Import"): a parsed original save (any 1.31-layout file long enough for the event
 // table) and the settings of its trusted sidecar (none: base rule set, no options). `origin_sha256` is the SHA-256 of
 // the file read (empty for a game that never was a file, e.g. a new game: origin new-game).
+// For a save in the original's format that the Remake takes over, before anything else reads it: the original writes a
+// number of its own where the Remake marks the work at a supernova as a large one (sim::long_work, #1791). Nobody reads
+// that number, so it goes.
+void drop_false_wide_marks(SaveFile& save);
 [[nodiscard]] Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save,
                                                                    const std::optional<Sidecar>& settings,
                                                                    std::string_view origin,

@@ -75,11 +75,12 @@ private:
         ReplayProgram by{};
         Foreign foreign = Foreign::no;
         std::vector<std::string> options{};  // the rules it was played with (#1094)
+        ReplayTables tables{};               // and the tables of the game in it (#1789)
     };
 
     ReplayPlayer() = default;
     // Puts an image into the shadow session; fail() notes a difference.
-    [[nodiscard]] bool load(const ReplayBytes& image);
+    [[nodiscard]] bool load(const ReplayBytes& image, const ReplayTables& tables);
     [[nodiscard]] bool take(const Kept& kept);
     [[nodiscard]] bool play(const ReplayEntry& entry);
     bool fail(const ReplayEntry& entry, std::uint32_t got, const Sha256Digest& expected);

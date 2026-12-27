@@ -401,7 +401,7 @@ TEST_CASE("running rules: sums that were stored under the old rules are worked o
         const auto after = save::to_turn_state(*s->save, "game");
         REQUIRE(after.has_value());
         const bool counts = id.starts_with("fix.economy.");
-        const auto new_rules = app::rules_of_file(*s, rules, {});
+        const auto new_rules = app::rules_of_file(*s, rules, {}, true);
         for (int p = 0; p < after->num_players; ++p) {
             sim::recalculate_empire(*wrong, *new_rules, p);
             CHECK((after->players.i16(p, kNetIncome) == kWrong) == !counts);
