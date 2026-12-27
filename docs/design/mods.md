@@ -54,9 +54,8 @@ The campaigns still have their own reader of the head and read folders only; the
 
 Points 1 to 3 are solved (#936, #158); 4 in part (step 3); 5 to 8 still hold.
 
-1. **A save does not insist on its rules.** `rules-hash` is compared only when a replay is opened. A save with other rules, an overlay or a mod loads without a
-   word, plays with the program's rules, and its `mod` lines are gone after the next save. Harmless today, because no such file exists. It must change
-   **before the first public version**, or that version would silently spoil saves made with mods later (step 0).
+1. **A save insists on its rules** (built, #936): an overlay, a mod or another rule set is refused; other tables of the player
+   and unknown switches are said ([`remake-save.md`](remake-save.md) "Other rules").
 2. **The rules are read once, at the start of the program**, for all games. A mod needs rules **per game** (step 2). All uses go through `play_rules(session)`
    and `new_game_rules(session)` ([`rule-options.md`](rule-options.md) "One way to the rules"), so this is one place, not a hundred.
 3. **An overlay replaces a whole table.** Two mods that change two different weapons would shut each other out. So a mod changes **single numbers** (section 5).

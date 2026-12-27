@@ -31,9 +31,9 @@ stays with its status updated.
 | [0013](0013-scope-and-phases.md) | Scope of 1.0, later versions, milestones alongside the RE phases | accepted (owner, 2026-12-15; map generator options, QoL overlays, larger galaxies and network play in 1.0; binary `openmoo2`) |
 | [0014](0014-campaigns.md) | Single-player campaigns: a chart of stations as data evaluated by the simulation, shared package format, editor inside the game | proposed (issues #287, #288) |
 
-ADRs 0003-0013 are drafts from the remake planning research (issue #12,
-[`../design/remake-planning.md`](../design/remake-planning.md)); they become *accepted (owner)* only by the owner's
-decision. Owner decisions of 2026-12-13 are recorded in the affected ADRs and summarised at the top of the planning
+ADRs 0003-0013 started as drafts from the remake planning research (issue #12,
+[`../design/remake-planning.md`](../design/remake-planning.md)); only the owner's decision makes one *accepted (owner)*,
+and the table says which are. Owner decisions of 2026-12-13 are recorded in the affected ADRs and summarised at the top of the planning
 document. Decided since: ADR 0003 = C++20 (Rust was accepted first and replaced the same day); rule values come from the project's own published rule tables, never read
 from the player's executable at import (owner, 2026-12-13; recorded in ADR 0006 and the ADR 0001 amendment). The
 points still open in all ADRs, with options and recommendations, are collected in

@@ -89,18 +89,18 @@ the same seed without it: that is intended and not a parity matter.
 | `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws. With `fix.galaxy.neighbour_promise` the improved planet is one that can be settled (below) |
 | `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 1, the home planet); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
 
-The first six are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
+The six `opt.galaxy.no_*` switches are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
 monster switch of the community map generator list) re-derived from our own generator model; the last two are
 modelled on its "stronger neighbour planets" and "home planets 2-5" switches in a simplified form (one option each;
 values other than "4 planets" and the four separate strength switches are not offered). The star steps are
 step 1 of larger galaxies (#163, [`large-galaxies.md`](large-galaxies.md)); its sizes are code constants next to the
-option, so the vanilla rule set stays unchanged. **Further steps (#163):** the player count is not a boolean option and
-will be a new-game setting next to galaxy size, handled in `NewGameSettings`, not here.
+option, so the vanilla rule set stays unchanged. The number of empires is not a boolean option:
+it is a new-game setting ([`more-empires.md`](more-empires.md), section 4.6).
 Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per option on synthetic seeds, each also
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
 for the star steps and `wide` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
-**Stepped settings** (#169, [`map-generator-options.md`](map-generator-options.md)): ten settings with two to four
+**Stepped settings** (#169, [`map-generator-options.md`](map-generator-options.md)): ten settings with two to five
 steps each (planets per star, planet size, minerals, climates, special finds, space monsters, home systems, home distance,
 number of stars, shape).
 Every step other than "Original" is an `opt.galaxy.*` id of the registry; the steps of one setting exclude each other
