@@ -1189,7 +1189,14 @@ std::string further_state_question(const Session& session, const FurtherState& f
 
 void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game,
                        GameProgress progress) {
-    session.own_files->files.insert_or_assign(file, OwnFile{std::move(content), std::move(game), progress});
+    OwnFiles& own = *session.own_files;
+    own.files.insert_or_assign(file, OwnFile{std::move(content), std::move(game), progress});
+    // The loaded file has another state now: whoever takes the order back has a game that is in no file (#1451).
+    if (file == own.loaded_from && own.loaded_game && own.loaded_settings &&
+        (game_to_save(session) != own.loaded_game ||
+         make_sidecar(session, own.loaded_game.get()) != *own.loaded_settings)) {
+        own.loaded_game.reset();
+    }
 }
 
 // The files of the save of every turn: 1 = AUTOSAVE, 2 = AUTOSAVE2 and so on. 0 = the new one until it has its place.
