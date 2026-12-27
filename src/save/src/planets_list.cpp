@@ -70,12 +70,10 @@ bool near_colony_of(const Context& c, std::size_t s, std::size_t empire) {
         if (!sim::empire_mask_has(other.raw, kStarColonizedOffset, empire)) {
             continue;
         }
-        if (star_lane_blocked(c.save, t, s)) {
-            continue;
-        }
         const std::int64_t dx = static_cast<std::int64_t>(from.x) - other.x;
         const std::int64_t dy = static_cast<std::int64_t>(from.y) - other.y;
-        if (dx * dx + dy * dy <= c.range_sq) {
+        // The distance first: from star 72 on the lane test asks every star of the galaxy (#1516).
+        if (dx * dx + dy * dy <= c.range_sq && !star_lane_blocked(c.save, t, s)) {
             return true;
         }
     }

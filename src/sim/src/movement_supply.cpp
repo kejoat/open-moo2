@@ -47,12 +47,11 @@ bool Movement::near_supply(int star, int player, int range) const {
             0) {
             continue;
         }
-        if (lane_blocked(s_.stars, s_.num_stars, s, star, r_.black_hole_radius) != 0) {
-            continue;
-        }
         const std::int64_t dx = s16(s_.stars.u16(star, kStX)) - s16(s_.stars.u16(s, kStX));
         const std::int64_t dy = s16(s_.stars.u16(star, kStY)) - s16(s_.stars.u16(s, kStY));
-        if (s32(dx * dx + dy * dy) <= limit) {
+        // The distance first: from star 72 on the lane test asks every star of the galaxy (#1516).
+        if (s32(dx * dx + dy * dy) <= limit &&
+            lane_blocked(s_.stars, s_.num_stars, s, star, r_.black_hole_radius) == 0) {
             return true;
         }
     }
@@ -125,15 +124,12 @@ int Movement::nearest_colony_star(int player, int dest) const {
         if (star == dest || star == best) {
             continue;
         }
-        if (lane_blocked(s_.stars, s_.num_stars, dest, star, r_.black_hole_radius) != 0) {
-            continue;
-        }
         const int dx = s_.stars.u16(star, kStX) - s_.stars.u16(dest, kStX);
         const int dy = s_.stars.u16(star, kStY) - s_.stars.u16(dest, kStY);
         const std::int64_t d2 =
             (static_cast<std::int64_t>(s16(dy)) * s16(dy) + static_cast<std::int64_t>(s16(dx)) * s16(dx)) &
             0xFFFFFFFFLL;
-        if (d2 < best_d) {
+        if (d2 < best_d && lane_blocked(s_.stars, s_.num_stars, dest, star, r_.black_hole_radius) == 0) {
             best_d = d2;
             best = star;
         }
