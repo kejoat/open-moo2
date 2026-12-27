@@ -100,6 +100,6 @@ private:
                                                                                 const sim::TacticalState& state,
                                                                                 const sim::CombatRules& combat,
                                                                                 const sim::DesignRules& design,
-                                                                                int index);
+                                                                                int index, int fast_ships_bonus = 0);
 
 }  // namespace openmoo2::ui
