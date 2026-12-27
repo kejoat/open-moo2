@@ -49,6 +49,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -453,37 +454,42 @@ TEST_CASE("same game: it does not matter who of the humans ends the turn last (#
 
 namespace {
 
-// A wave of the invaders sets out for the home of the first human in the third of five turns, so that the next look at
-// the news tells of it, and is gone before it arrives. The notice draws as often as the wave concerns who looks.
-void send_wave(app::Session& s, int turn, int& slot) {
-    constexpr int kShipTurns = 0x6D, kFlies = 1, kFree = 5, kStarBase = 500;
-    if (turn % 5 != 2 && slot < 0) {
-        return;
-    }
+// What makes the luck of a turn depend on people, before every turn: the game is late enough for random events and one
+// is due, the first and the third human each miss one empire the others know, and in the third of five turns a wave of
+// the invaders sets out for the home of the first human. The next news tell of it, and it is gone before it arrives.
+void tempt_luck(app::Session& s, int turn, int& wave) {
+    constexpr int kShipTurns = 0x6D, kFlies = 1, kFree = 5, kStarBase = 500, kLate = 35200;
     auto next = std::make_shared<save::SaveFile>(*s.save);
     auto state = save::to_turn_state(*next, "same game");
     REQUIRE(state.has_value());
+    if (turn == 0) {
+        state->stardate = kLate;
+    }
+    state->event_world.last_event = 35000;
+    state->event_world.delay = 100;
+    state->players.w8(0, static_cast<int>(kContact) + 3, 0);
+    state->players.w8(2, static_cast<int>(kContact) + 4, 0);
     sim::RecordTable& ships = state->ships;
-    if (slot >= 0) {
-        ships.w8(slot, kShipMode, kFree);
-        slot = -1;
-    } else {
+    if (wave >= 0) {
+        ships.w8(wave, kShipMode, kFree);
+        wave = -1;
+    } else if (turn % 5 == 2 && state->num_ships < ships.count()) {
         int home = -1;
         for (int c = 0; c < state->num_colonies && home < 0; ++c) {
             home = state->colonies.i8(c, 0) == 0 ? state->planets.u8(state->colonies.i16(c, 2), 2) : -1;
         }
-        for (int i = 0; i < state->num_ships && slot < 0; ++i) {
-            slot = ships.u8(i, kShipMode) == kFree ? i : -1;
+        if (home >= 0) {
+            wave = state->num_ships++;
+            for (int at = 0; at < static_cast<int>(ships.record(wave).size()); ++at) {
+                ships.w8(wave, at, ships.u8(0, at));  // any ship; only what follows matters
+            }
+            ships.w8(wave, kShipOwner, sim::layout_of(state->players).code(sim::SpecialOwner::invaders));
+            ships.w8(wave, kShipMode, kFlies);
+            ships.w16(wave, kShipStar, kStarBase + home);
+            ships.w16(wave, kShipOfficer, 0xFFFF);
+            ships.w8(wave, kShipTurns, 9);
+            state->invaders.last_attack = static_cast<std::uint32_t>(state->stardate);
         }
-        if (home < 0 || slot < 0) {
-            slot = -1;
-            return;
-        }
-        ships.w8(slot, kShipOwner, sim::layout_of(state->players).code(sim::SpecialOwner::invaders));
-        ships.w8(slot, kShipMode, kFlies);
-        ships.w16(slot, kShipStar, kStarBase + home);
-        ships.w8(slot, kShipTurns, 9);
-        state->invaders.last_attack = static_cast<std::uint32_t>(state->stardate);
     }
     REQUIRE_FALSE(save::apply_turn_state(*next, *state, "same game").has_value());
     s.save = std::move(next);
@@ -500,7 +506,7 @@ struct Sitting {
 struct Evening {
     std::vector<std::uint32_t> luck{};
     std::vector<std::uint8_t> game{};
-    int battles = 0;
+    int battles = 0, waves = 0, events = 0;
 };
 
 Evening play_evening(const fs::path& data, const std::vector<std::string>& rules, const Sitting& how) {
@@ -517,7 +523,7 @@ Evening play_evening(const fs::path& data, const std::vector<std::string>& rules
     int wave = -1;
     for (int turn = 0; turn < kTurns && !p.s.game_end; ++turn) {
         stir_up(p.s, turn, fleet);  // with news, whose opening lines are drawn by lot
-        send_wave(p.s, turn, wave);
+        tempt_luck(p.s, turn, wave);
         for (const std::uint16_t empire : how.order(turn)) {
             const auto living = save::living_seats(*p.s.save);
             if (std::ranges::find(living, empire, &save::Seat::empire) == living.end()) {
@@ -531,6 +537,15 @@ Evening play_evening(const fs::path& data, const std::vector<std::string>& rules
         }
         p.end_turn();
         out.luck.push_back(p.s.save->header.rng_seed);
+        const auto after = save::to_turn_state(*p.s.save, "same game");
+        REQUIRE(after.has_value());
+        sim::Rng luck = after->rng;  // whether the first human is warned when he is the first to look
+        const auto notice = sim::invader_notice(sim::layout_of(after->players), after->ships, after->num_ships,
+                                                after->stars, after->stardate, after->invaders.last_attack, 0, luck);
+        out.waves += notice && notice->room ? 1 : 0;
+        for (const int kind : {14, 15, 19, 20, 21, 22, 23, 25}) {  // those that look for a star
+            out.events += after->events.u8(kind, 1) != sim::ev_free ? 1 : 0;
+        }
     }
     // Who sits there now is no part of the question.
     for (const std::uint16_t empire : std::array<std::uint16_t, 4>{0, 1, 2, 0}) {
@@ -556,9 +571,12 @@ TEST_CASE("same game: three people sit down in any order, each with his own sett
     std::array<std::uint16_t, 3> order{0, 1, 2};
     const auto always = [](const std::array<std::uint16_t, 3>& o) { return [o](int) { return o; }; };
     const Evening as = play_evening(data, rules, {.order = always(order)});
-    INFO(as.battles << " battles in " << as.luck.size() << " turns");
+    INFO(as.battles << " battles, " << as.waves << " waves and " << as.events << " turns with an event at a star in "
+                    << as.luck.size() << " turns");
     REQUIRE(as.luck.size() >= 20);
     REQUIRE(as.battles >= 5);
+    REQUIRE(as.waves > 0);
+    REQUIRE(as.events > 0);
     const auto same = [&as](const Evening& now) {
         CHECK(parts_after(as, now) == -1);
         CHECK(now.game == as.game);
