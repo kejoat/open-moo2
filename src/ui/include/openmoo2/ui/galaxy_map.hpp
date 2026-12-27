@@ -383,8 +383,11 @@ public:
     using PlanetsHandler = std::function<Transition()>;
     void set_planets_handler(PlanetsHandler handler) { planets_handler_ = std::move(handler); }
     // The star of the box that lies over the map.
-    // Classic, behind the windows of a turn's battles: the fleets under way stand there without line and "eta" (#1763).
+    // Classic, behind the windows of a turn: the fleets under way stand there without line and "eta", during the
+    // battles (#1763) and after the turn until no window is left (#1780).
     void hide_movement() noexcept { viewport_.movement = false; }
+    void show_movement() noexcept { viewport_.movement = true; }
+    [[nodiscard]] bool movement_shown() const noexcept { return viewport_.movement; }
     [[nodiscard]] std::optional<std::size_t> box_star() const { return box_above() ? box_above()->star : std::nullopt; }
     // The same for the LEADERS button (the app pushes the leaders screen).
     using LeadersHandler = std::function<Transition()>;

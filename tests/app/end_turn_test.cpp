@@ -16,6 +16,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -324,4 +325,29 @@ TEST_CASE("app: the end screens refuse a game that is not over", "[app][turn][en
     auto flow = app::open_end_of_game(session, {});
     REQUIRE_FALSE(flow.has_value());
     CHECK(flow.error().find("not over") != std::string::npos);
+}
+
+TEST_CASE("app: behind the windows after a turn Classic draws no line of a fleet under way, the Remake does (#1780)",
+          "[app][turn][classic]") {
+    for (const bool classic : {true, false}) {
+        INFO("classic " << classic);
+        Game g;
+        setup(g, classic ? "openmoo2-lines-classic" : "openmoo2-lines-remake");
+        if (!classic) {
+            g.session.game_mode = save::SidecarMode::modern;
+        }
+        auto map = app::open_galaxy_map(g.options, g.session);
+        REQUIRE(map);
+        ui::Transition turned = (*map)->handle(
+            {.type = ui::InputEvent::Type::mouse_down, .pos = {580, 450}, .button = ui::MouseButton::left});
+        REQUIRE(turned.next);
+        ui::ScreenStack stack;
+        stack.push(std::move(turned.next));
+        const auto* shown = dynamic_cast<const ui::GalaxyMapScreen*>(stack.top());
+        REQUIRE(shown != nullptr);
+        // A window of this made-up turn waits: the map behind it has no line in Classic. That the lines come back
+        // when the last window is closed is seen in the recorded games (the map after the turn).
+        CHECK(shown->has_start_prompt());
+        CHECK(shown->movement_shown() == !classic);
+    }
 }

@@ -233,9 +233,10 @@ with an edited save whose bits were 0 at the viewer's colonies: no line, no text
 every save the game wrote itself; the outpost may belong to an empire the viewer has not met, at a star he has never seen, and the Remake then draws no line (`ViewOptions::unmet_hidden`, #1615);
 or it is the **selected fleet**: the fleet whose panel is open (*verified* 2026-12-18, #222, below).
 
-**None during the battles of a turn** (*verified* 2026-12-27, #1763, in the running game and in recorded ones): behind the windows that open while a turn's battles run ("attacks", the
-report "Combat at") a fleet under way stands without line and without "eta". The reason in the code was not found. Behind the windows after the turn both are there. Classic does the
-same (`GalaxyMapScreen::hide_movement`); the Remake shows them there, too.
+**None behind the windows of a turn** (*verified* 2026-12-27, #1763 and #1780, in the running game and in recorded ones): behind the windows of the battles ("attacks", the report
+"Combat at") and behind the turn summary after them a fleet under way stands without line and without "eta"; on the free map both are there. The windows lie on the map as
+0x84e9d draws it (background and the layers of the measuring map, 0x8440e: no movement lines; *static*). Classic does the same until no window of the turn is left
+(`GalaxyMapScreen::hide_movement` / `show_movement`); the Remake shows them there, too.
 
 **Line.** From the icon's centre to the destination star's centre. Icon centre = icon top-left + (w/2, h/2) of picture
 BUFFER0 entry 205 + (3 - step) (the colour-0 icon of the current step; the original uses +4, +4 on other screens).

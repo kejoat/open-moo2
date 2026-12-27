@@ -717,6 +717,12 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     // Start prompts of the new map: research, the next turn's prompt, the turn box.
     if (err.empty()) {
         arm_research_prompt(session, **next);
+        // Behind the windows of the turn Classic draws no line of a fleet under way, as the original: only when
+        // windows wait, since it is their prompt that brings the lines back (turn_prompt).
+        if (auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(next->get());
+            session.program_is_classic() && shown != nullptr && shown->has_start_prompt()) {
+            shown->hide_movement();
+        }
         arm_next_turn(session, **next);
         arm_turn_box(session, **next);
         if (running) {
