@@ -255,3 +255,13 @@ TEST_CASE("ship window: the name is a text field in the Remake, in Classic as be
         CHECK((renamed == "Olds") == !classic);
     }
 }
+
+TEST_CASE("ship window: marking letters of the name ends when another window opens", "[ui][ship-window][text-edit]") {
+    test::FieldStack f(false);
+    auto& window = f.open<ui::ShipWindowScreen>(ship("Olde"), art_with(5), [](const std::string&) {});
+    f.click(kOnName);
+    REQUIRE(window.typing());
+    f.lose_release({272, kOnName.y}, {272 + 15, kOnName.y});
+    f.type("x");
+    CHECK(*window.typing() == "xOlde");
+}

@@ -196,6 +196,11 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    void other_opens() override {
+        if (state_.edit && state_.edit->field) {
+            state_.edit->field->end_drag();
+        }
+    }
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
     // Whether the first page has the buttons of the settings.
     [[nodiscard]] bool has_pages() const noexcept { return art_->remake != nullptr; }

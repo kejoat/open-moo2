@@ -53,33 +53,27 @@ std::string tidy(std::string_view text) {
     return out.substr(first, out.find_last_not_of(" \n") - first + 1);
 }
 
-// A text as a line of the save: a line break is written "\n", and a backslash that would be read as one is doubled.
+// A line break in a line of the save: U+2028, which no field takes, so no note of an earlier version holds it.
+constexpr std::string_view kSavedBreak = "\xE2\x80\xA8";
+
 std::string on_one_line(std::string_view text) {
     std::string out;
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const char next = i + 1 < text.size() ? text[i + 1] : ' ';
-        if (text[i] == '\n') {
-            out += "\\n";
-        } else if (text[i] == '\\' && (next == 'n' || next == '\\' || next == '\n')) {
-            out += "\\\\";
+    for (const char c : text) {
+        if (c == '\n') {
+            out += kSavedBreak;
         } else {
-            out += text[i];
+            out += c;
         }
     }
     return out;
 }
 
-// The way back; other backslashes stay what they are.
 std::string from_one_line(std::string_view line) {
     std::string out;
-    for (std::size_t i = 0; i < line.size(); ++i) {
-        const char next = i + 1 < line.size() ? line[i + 1] : ' ';
-        if (line[i] == '\\' && (next == 'n' || next == '\\')) {
-            out += next == 'n' ? '\n' : '\\';
-            ++i;
-        } else {
-            out += line[i];
-        }
+    for (std::size_t i = 0; i < line.size();) {
+        const bool ends = line.substr(i).starts_with(kSavedBreak);
+        out += ends ? '\n' : line[i];
+        i += ends ? kSavedBreak.size() : 1;
     }
     return out;
 }

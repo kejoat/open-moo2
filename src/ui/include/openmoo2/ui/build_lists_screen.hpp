@@ -114,6 +114,7 @@ public:
     }
     void draw(Surface& surface) override;
 
+    void other_opens() override { edit_.end_drag(); }
     [[nodiscard]] const BuildList& list() const noexcept { return list_; }
     [[nodiscard]] const std::vector<std::int16_t>& all() const noexcept { return all_; }
 

@@ -202,8 +202,8 @@ public:
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
     // True while keys write text (a name, a search): the log then tells no character of them (#442).
     [[nodiscard]] virtual bool takes_text() const noexcept { return false; }
-    // Its text is the Remake's own (UTF-8, type_into), so umlauts go in as they are; else it is a name of the game in
-    // the codes of its fonts.
+    // Its text is the Remake's own (UTF-8, text_edit.hpp), so umlauts go in as they are; else it is a name of the game
+    // in the codes of its fonts.
     [[nodiscard]] virtual bool takes_umlauts() const noexcept { return false; }
     // By the screen stack before each input: what the fields of the Remake work with (text_edit.hpp); null in Classic,
     // where names are typed as in the original.
