@@ -137,7 +137,8 @@ leader on a worse ship moves to a better one.
 A star with special 8 gets a **marooned hero** (status 5, `assigned` = star) at galaxy creation ([`galaxy-generator.md`](galaxy-generator.md)).
 When the star's special becomes 0x50 + an empire (a ship of that empire arrived), the empire's turn takes it (0x97F8D): with fewer
 than 4 leaders of that kind it is **hired at once, for free, with its gift technologies**, then idle; with 4 or more it is
-released into the pool instead. Until then he names **no** empire (employer 0xFF, from the player's leader file): *verified* 2026-12-26 in saves the original wrote: 61 new games (84 such records) and 136 saves of played games (355 records).
+released into the pool instead. Nothing asks whether that empire is still in the game: found in the turn in which the empire falls, he serves the beaten one, idle, for the rest
+of the game (*verified (oracle)* 2026-12-26 for the taking, 400 states; the order of finds and falls from [`turn-sequence.md`](turn-sequence.md); `fix.leaders.no_offers_to_fallen`, #1438). Until then he names **no** empire (employer 0xFF, from the player's leader file): *verified* 2026-12-26 in saves the original wrote: 61 new games (84 such records) and 136 saves of played games (355 records).
 Saves with another number there are prepared ones. So he takes no place from the first empire, does not fall with it, and no debt reaches him.
 
 With the start option at 0x191CB5 = 2 (the technology level of the new game: 0 pre-warp, 1 average, 2 advanced, [`advanced-start.md`](advanced-start.md)) the game offers leaders at the start (0x98489): two shuffles of the 67 records (10 and 25 random

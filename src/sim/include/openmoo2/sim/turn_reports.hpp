@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "openmoo2/sim/empire_layout.hpp"
@@ -134,6 +135,20 @@ template <typename Draw>
 // `every_end`: as in news_variant.
 [[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng,
                                                  bool broadcast = true, bool every_end = false);
+
+// An empire that left the game in a turn: beaten, or handed over to the one it gave itself up to.
+struct EmpireEnd {
+    int empire = 0;
+    int master = -1;  // -1: beaten
+    friend bool operator==(const EmpireEnd&, const EmpireEnd&) = default;
+};
+// Those of the turn just played, read from its effects, in the order in which they left.
+[[nodiscard]] std::vector<EmpireEnd> empires_ended(const TurnState& state);
+// Remake (#1437): the event table has one slot for beaten empires (29) and one for those that gave themselves up (34),
+// so of several in one turn the original tells the last one only. This adds a story for each of the others, behind the
+// one of the slot. Without a random number: the wording follows from the slot's story, so the game stays the same.
+// `broadcast`: as in collect_news.
+void add_empire_ends(std::vector<NewsItem>& items, std::span<const EmpireEnd> ended, bool broadcast);
 
 // The ranking that follows the headline of kind 31 (0x21B6D): the numbers of the living empires, the best first, at
 // most six; of equals the lower number first. Everybody is listed, also empires the viewer has not met. `by` = the

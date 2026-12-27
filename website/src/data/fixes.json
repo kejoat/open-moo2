@@ -11369,8 +11369,8 @@
 				"de": "Keine Angebote an besiegte Reiche"
 			},
 			"sees": {
-				"en": "In long games fewer and fewer leaders offer themselves.",
-				"de": "In langen Spielen bieten sich immer weniger Anführer an."
+				"en": "In long games fewer and fewer leaders offer themselves. Very rarely a hero who waits at a star vanishes.",
+				"de": "In langen Spielen bieten sich immer weniger Anführer an. Ganz selten verschwindet ein Held, der an einem Stern wartet."
 			},
 			"when": {
 				"en": "One or more empires are beaten. The effect is larger when a person played the beaten empire.",
@@ -11382,8 +11382,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Leaders offer themselves only to empires in the game; those who wait for a beaten person are free again.",
-				"de": "Anführer bieten sich nur Reichen im Spiel an; wer auf einen besiegten Mitspieler wartet, ist wieder frei."
+				"en": "Leaders offer themselves only to empires in the game; whoever waits for a beaten one is free again and does not die with it.",
+				"de": "Anführer bieten sich nur Reichen im Spiel an; wer auf ein besiegtes wartet, ist wieder frei und stirbt nicht mit ihm."
 			},
 			"play": "only_then",
 			"default": {
@@ -11414,6 +11414,28 @@
 					"date": "2026-12-26",
 					"event": "built",
 					"issue": 1425,
+					"commit": null
+				},
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1438
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1438,
+					"commit": null
+				},
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1447
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1447,
 					"commit": null
 				}
 			]

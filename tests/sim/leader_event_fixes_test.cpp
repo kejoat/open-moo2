@@ -84,7 +84,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
          [](const TurnRules& r) {
              return r.leaders.fix_gone_stays_gone && r.economy.fix_gone_stays_gone && r.endgame.fix_gone_stays_gone;
          }},
-        {"fix.leaders.no_offers_to_fallen", [](const TurnRules& r) { return r.leaders.fix_no_offers_to_fallen; }},
+        {"fix.leaders.no_offers_to_fallen",
+         [](const TurnRules& r) { return r.leaders.fix_no_offers_to_fallen && r.endgame.fix_no_offers_to_fallen; }},
         {"fix.leaders.only_serving",
          [](const TurnRules& r) { return r.leaders.fix_only_serving && r.economy.fix_only_serving; }},
         {"fix.leaders.traveller_survives",

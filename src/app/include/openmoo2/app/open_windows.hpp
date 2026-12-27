@@ -33,8 +33,10 @@ struct WaitingWindows {
     // Several humans at one computer: whom the turn cost the empire and who has not been told yet (#599), of any
     // empire.
     std::vector<std::uint16_t> fallen{};
+    // Several humans at one computer: the empires that left the game in the turn whose news he has not heard (#1437).
+    std::vector<sim::EmpireEnd> ended{};
     [[nodiscard]] bool empty() const noexcept {
-        return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty();
+        return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty() && ended.empty();
     }
 };
 
