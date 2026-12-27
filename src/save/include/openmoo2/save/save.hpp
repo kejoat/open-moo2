@@ -280,6 +280,14 @@ struct SaveFile {
         std::uint32_t{save.header.raw[kHighAt]} | (std::uint32_t{save.header.raw[kHighAt + 1]} << 8U);
     return (high << 16U) | save.header.stardate_x10;
 }
+// Writes the whole date: into the record, which some readers ask, and its low half into the header's field.
+inline void set_full_stardate(SaveFile& save, std::uint32_t stardate_x10) noexcept {
+    constexpr std::size_t kLowAt = 0x29;
+    save.header.stardate_x10 = static_cast<std::uint16_t>(stardate_x10 & 0xFFFFU);
+    for (std::size_t i = 0; i < 4; ++i) {
+        save.header.raw[kLowAt + i] = static_cast<std::uint8_t>((stardate_x10 >> (8 * i)) & 0xFFU);
+    }
+}
 
 // One named field of a record, for dumps: a number (all integers, signed ones as such) or a text.
 struct FieldValue {

@@ -379,7 +379,7 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
         return short_message(std::move(err), file);
     }
     OPENMOO2_LOG_INFO("app", "game saved to slot {}: {} (stardate {}, {} letters of name)", number, log::path_str(file),
-                      copy.header.stardate_x10, copy.header.description.size());
+                      save::full_stardate(copy), copy.header.description.size());
     return {};
 }
 
@@ -1338,7 +1338,8 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     copy.header.description = session.language == Language::german ? "Schnellspeicherstand" : "Quick save";
     std::string err = write_over_file(session, copy, path, SaveWriter::automatic);
     if (err.empty()) {
-        OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path), copy.header.stardate_x10);
+        OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path),
+                          save::full_stardate(copy));
     } else {
         OPENMOO2_LOG_ERROR("app", "quick save not written to {}: {}", log::path_str(path), err);
     }
@@ -1394,7 +1395,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
     session.auto_save_dir = content::from_utf8(options.auto_save_dir);
     ++session.revision;
     OPENMOO2_LOG_INFO("app", "game loaded: {} (stardate {})", log::path_str(path),
-                      session.save ? session.save->header.stardate_x10 : 0);
+                      session.save ? save::full_stardate(*session.save) : 0U);
     return map;
 }
 
