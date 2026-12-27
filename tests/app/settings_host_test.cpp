@@ -129,14 +129,25 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
     pages.session.last_rules_remake = std::vector<std::string>{};
     CHECK(pages.row("last_rules_remake").value(Language::german) == "Keine");
     CHECK(pages.row("open:changes").value(Language::german).starts_with("0 von "));
-    // As many as the rules window has lines: a rule with several ways is one (#756), and the wide galaxies of before
-    // are none (#1430).
-    const auto lines = std::ranges::count_if(sim::rule_option_registry(), [](const sim::RuleOptionDef& def) {
-        const sim::RuleChoice* const choice = sim::rule_choice_of(def.id);
-        return def.kind == sim::RuleOptionKind::opt && (choice == nullptr || choice->ways[1].id == def.id) &&
-               !def.id.starts_with("opt.galaxy.wide");
-    });
+    // As many as the rules window has lines: a rule with several ways is one (#756), a setting of the galaxy, too
+    // (#1693).
+    const auto lines = std::ranges::count_if(sim::rule_option_registry(),
+                                             [](const sim::RuleOptionDef& def) {
+                                                 const sim::RuleChoice* const choice = sim::rule_choice_of(def.id);
+                                                 return def.kind == sim::RuleOptionKind::opt &&
+                                                        (choice == nullptr || choice->ways[1].id == def.id) &&
+                                                        sim::galaxy_setting_of(def.id) == nullptr;
+                                             }) +
+                       static_cast<std::ptrdiff_t>(sim::galaxy_settings().size());
     CHECK(pages.row("open:changes").value(Language::english) == std::format("0 of {}", lines));
+    // A number of monsters that only waits does not count (#1697).
+    const auto changes = [&](std::vector<std::string> on) {
+        pages.session.last_rules_remake = std::move(on);
+        return pages.row("open:changes").value(Language::english);
+    };
+    const std::string none = changes({"opt.galaxy.no_space_monsters"});
+    CHECK(changes({"opt.galaxy.no_space_monsters", "opt.galaxy.rare_space_monsters"}) == none);
+    CHECK(changes({"opt.galaxy.no_wormholes", "opt.galaxy.rare_space_monsters"}) != none);
     // The word of a preset, and a list that was "Recommended" in the first version that remembered one (#1027).
     pages.session.last_rules_remake = std::vector<std::string>{"none"};
     CHECK(pages.row("last_rules_remake").value(Language::english) == "None");

@@ -76,7 +76,8 @@ the same seed without it: that is intended and not a parity matter.
 
 | Id | Effect (1.31 behaviour first) | How |
 |---|---|---|
-| `opt.galaxy.half_more_stars`, `opt.galaxy.double_stars`, `opt.galaxy.triple_stars` | 20, 36, 54 or 71 stars on maps up to 1518 x 1200; 1.5, 2 or 3 times the stars on maps 1.2, 1.4 or 1.8 times as wide and high, the map shown whole at a smaller scale (#163, #435); one of the three at most | `galaxy_dimensions` (`GalaxyOptions::star_step`): the size row's stars, extents, whole-map scale and planet limit times the step, a wider grid, placement at the row's scale; more star and planet slots, so the game is Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
+| `opt.galaxy.half_stars`, `opt.galaxy.three_quarter_stars` | 20, 36, 54 or 71 stars; half or three quarters of them on the same map, for fewer empires (#1693) | `galaxy_dimensions` (`GalaxyOptions::stars_percent`), a smaller grid; ways longer than the original's 8 parsecs are allowed only after 100 maps in vain; a save of the original can hold the galaxy |
+| `opt.galaxy.quarter_more_stars`, `opt.galaxy.half_more_stars`, `opt.galaxy.three_quarters_more_stars`, `opt.galaxy.double_stars`, `opt.galaxy.triple_stars` | the same on maps up to 1518 x 1200; 1.25, 1.5, 1.75, 2 or 3 times the stars on maps 1.1, 1.2, 1.3, 1.4 or 1.8 times as wide and high, the map shown whole at a smaller scale (#163, #435, #1693); one number of stars at most | `galaxy_dimensions`: the size row's stars, extents, whole-map scale and planet limit times the step, a wider grid, placement at the row's scale; more star and planet slots, so the game is Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
 | `opt.galaxy.shape_16_9`, `opt.galaxy.shape_21_9`, `opt.galaxy.shape_32_9` | the map is about as wide as high (1.27 : 1); 1.44, 1.96 or 3.06 times the stars and the room, at most 254 stars (#1430), in the form of the window (#1683); one of the three at most | `galaxy_dimensions` (`widen`, `fit_window`), after all other options; more star slots than the original's table, so Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
 | `opt.galaxy.wide`, `opt.galaxy.wide_21_9`, `opt.galaxy.wide_32_9` | the wide shapes until 2026-12-26 (#432, #1083): the original's number of stars on a map 6/5, 7/5 or 7/4 as wide and as much lower | no longer offered (`sim::earlier_shape`, `GalaxyOptions::shape_same_stars`); games and campaigns that name them keep them |
 | `opt.galaxy.no_black_holes` | black hole stars appear in every galaxy; none | the class weight of the black hole is 0 for every class pick (also the home re-rolls) |
@@ -100,12 +101,12 @@ Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per op
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
 for the star steps and `wide` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
-**Stepped settings** (#169, [`map-generator-options.md`](map-generator-options.md)): ten settings with two to five
-steps each (planets per star, planet size, minerals, climates, special finds, space monsters, home systems, home distance,
-number of stars, shape).
-Every step other than "Original" is an `opt.galaxy.*` id of the registry; the steps of one setting exclude each other
-(`validate_rule_options` rejects two, the Rules window switches the other off). They have their own window behind the
-Rules window's "Galaxy" button; `opt.galaxy.no_space_monsters` and `richer_home_systems` above are two of the steps.
+**Stepped settings** (#169, #1693 to #1698, [`map-generator-options.md`](map-generator-options.md)): eleven settings with two to eight
+steps each (planets, planet size, minerals, climates, special finds, no space monsters, space monsters, home systems, home distance, number of stars, shape).
+Every step other than the original's is an `opt.galaxy.*` id of the registry; the steps of one setting exclude each other
+(`validate_rule_options` rejects two). **A setting is one row** with the chosen step at the right, in the Rules window and in the window behind its "Galaxy" button
+(`has_rule_line` is true for its first id only, so every count of rules counts it once); a click takes the next step. `opt.galaxy.no_space_monsters` is a setting with only on and off, an
+ordinary switch in the Rules window; while it is on, the row of the monsters is dimmed and keeps its step.
 
 **`opt.newgame.post_warp_start`** (Remake only, in no preset): at an *average* start every empire also knows the
 technologies up to 250 research points, 5 of them only with Tactical Combat on, and four research fields get the state

@@ -281,11 +281,14 @@ TEST_CASE("galaxy generator: the shipped tables stay far below the limits of the
         s.age = static_cast<std::uint8_t>(i % 3);
         s.races = picky(static_cast<std::uint8_t>(i % 2 == 0 ? 8 : 2 + i % 7));
         // Every fifth map larger, every fifth narrower, some for 13 empires; every shape with every size.
-        s.options.star_step = static_cast<std::uint8_t>(i % 5 == 0 ? 1 + i % 3 : 0);
+        s.options.stars_percent = i % 5 == 0 ? sim::kStarPercents.at(i % 8) : 100;
         s.options.star_cluster = i % 5 == 1;
         s.options.shape = static_cast<sim::GalaxyShape>(i / 4 % 4);
-        if (s.options.star_step == 3 && s.size > 1) {
+        if (s.options.stars_percent == 300 && s.size > 1) {
             s.races = picky(13);
+        }
+        if (const int most = sim::most_empires(s.size, s.options); s.races.size() > static_cast<std::size_t>(most)) {
+            s.races = picky(static_cast<std::uint8_t>(most));  // fewer stars hold fewer
         }
         s.players = static_cast<std::uint8_t>(s.races.size());
         const auto g = sim::generate_galaxy(*rules, inputs, s);

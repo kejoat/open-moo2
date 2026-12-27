@@ -140,7 +140,7 @@ TEST_CASE("new game: the number of empires follows the room of the galaxy (#647)
         CHECK(room.wanted == 13);  // the wish stays
     }
     sim::GalaxyOptions stars;
-    stars.star_step = 1;
+    stars.stars_percent = 150;
     room.fit(0, stars);
     CHECK(room.players() == 13);
     sim::GalaxyOptions cluster;

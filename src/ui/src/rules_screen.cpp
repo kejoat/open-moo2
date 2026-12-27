@@ -203,6 +203,20 @@ TextLook heading_look(const formats::Vga6Palette& p) {
             .shade_outline = formats::Vga6{}};
 }
 
+// The setting of the galaxy a line stands for, null for every other line. One with only on and off is an ordinary
+// switch.
+const sim::GalaxySetting* setting_of(const sim::RuleOptionDef& d) noexcept {
+    const sim::GalaxySetting* const setting = sim::galaxy_setting_of(d.id);
+    return setting != nullptr && !setting->is_switch() ? setting : nullptr;
+}
+
+// The place of an option in its group: the settings of the galaxy as in their own window, then the rest.
+std::ptrdiff_t place_in_group(const sim::RuleOptionDef& d) noexcept {
+    const auto all = sim::galaxy_settings();
+    const sim::GalaxySetting* const setting = sim::galaxy_setting_of(d.id);
+    return setting != nullptr ? setting - all.data() : static_cast<std::ptrdiff_t>(all.size());
+}
+
 // Whether the id is among the chosen ones.
 bool has(const std::vector<std::string>& v, std::string_view id) {
     return std::find(v.begin(), v.end(), id) != v.end();
@@ -372,6 +386,9 @@ render::Rect rules_button_rect(std::size_t index, render::Size canvas) noexcept 
 TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed) {
     return option_look(palette, taken ? Look::taken : Look::free, pointed);
 }
+TextLook rules_dark_look(const formats::Vga6Palette& palette) {
+    return option_look(palette, Look::unavailable, false);
+}
 TextLook rules_heading_look(const formats::Vga6Palette& palette) {
     return heading_look(palette);
 }
@@ -477,7 +494,7 @@ void RulesScreen::list_page() {
         }
     }
     std::stable_sort(rows_.begin(), rows_.end(), [](const sim::RuleOptionDef* a, const sim::RuleOptionDef* b) {
-        return rules_group(a->id) < rules_group(b->id);
+        return std::pair{rules_group(a->id), place_in_group(*a)} < std::pair{rules_group(b->id), place_in_group(*b)};
     });
     lines_.clear();
     for (std::size_t i = 0; i < rows_.size(); ++i) {
@@ -855,7 +872,7 @@ void RulesScreen::set_open(std::function<bool(std::string_view id)> open) {
         return sim::selectable_in(d, state_.mode) && listed(d);
     };
     const auto all = std::ranges::count_if(registry_, offered);
-    const auto free = std::ranges::count_if(registry_, [&](const auto& d) { return offered(d) && is_open(d.id); });
+    const auto free = std::ranges::count_if(registry_, [&](const auto& d) { return offered(d) && row_is_open(d); });
     few_open_ = free * 2 < all;
     if (!few_open_ || free == 0) {
         return;
@@ -863,7 +880,7 @@ void RulesScreen::set_open(std::function<bool(std::string_view id)> open) {
     for (const RulesPage page : {RulesPage::changes, RulesPage::fixes}) {
         show_page(page);
         const auto first = std::ranges::find_if(
-            lines_, [&](const RulesLine& line) { return !line.heading && is_open(rows_[line.row]->id); });
+            lines_, [&](const RulesLine& line) { return !line.heading && row_is_open(*rows_[line.row]); });
         if (first != lines_.end()) {
             const auto at = static_cast<std::size_t>(first - lines_.begin());
             scroller_.show(std::min(at + scroller_.visible() / 2, lines_.size() - 1));
@@ -874,7 +891,7 @@ void RulesScreen::set_open(std::function<bool(std::string_view id)> open) {
     }
 }
 
-// Switches one option; the steps of a galaxy setting exclude each other. A rule with several ways goes to the next one.
+// Switches one option. A rule with several ways and a setting of the galaxy go to the next one.
 void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (use_ == RulesUse::reading) {
         state_.note = reading_note();
@@ -889,11 +906,15 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} cannot be selected", def.id);
         return;
     }
-    if (!is_open(def.id)) {
+    if (!row_is_open(def)) {
         state_.note = std::string{kSetByCampaign.in(language_)};
         return;
     }
     state_.note.clear();
+    if (idle(def)) {  // the line at the bottom says why
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} is idle", def.id);
+        return;
+    }
     if (const sim::RuleChoice* choice = sim::rule_choice_of(def.id)) {
         const std::size_t next = (sim::rule_choice_way(*choice, state_.enabled) + 1) % choice->ways.size();
         sim::set_rule_choice(state_.enabled, *choice, next);
@@ -902,12 +923,11 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         return;
     }
     auto it = std::find(state_.enabled.begin(), state_.enabled.end(), def.id);
-    if (it != state_.enabled.end()) {
+    if (const sim::GalaxySetting* setting = setting_of(def)) {
+        sim::set_galaxy_setting(state_.enabled, *setting,
+                                sim::next_galaxy_step(*setting, state_.enabled, 1, true, open_));
+    } else if (it != state_.enabled.end()) {
         state_.enabled.erase(it);
-    } else if (const sim::GalaxySetting* setting = sim::galaxy_setting_of(def.id)) {
-        std::erase_if(state_.enabled, [&](const std::string& id) { return sim::galaxy_setting_of(id) == setting; });
-        state_.enabled.emplace_back(def.id);  // the setting's other steps are off
-        std::sort(state_.enabled.begin(), state_.enabled.end());
     } else {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
@@ -971,6 +991,7 @@ std::unique_ptr<Screen> RulesScreen::as_galaxy() const {
     if (!council_) {
         window->no_council();
     }
+    window->set_open(open_);
     return window;
 }
 
@@ -1317,6 +1338,10 @@ RulesScreen::Explained RulesScreen::explained() const {
             return language_ == Language::german ? Explained{c->name_de, c->help_de}
                                                  : Explained{c->name_en, c->help_en};
         }
+        if (const sim::GalaxySetting* setting = setting_of(d)) {
+            return language_ == Language::german ? Explained{setting->name_de, setting->help_de}
+                                                 : Explained{setting->name_en, setting->help_en};
+        }
         return language_ == Language::german ? Explained{d.name_de, d.help_de} : Explained{d.name_en, d.help_en};
     }
     return {{}, whole_height() ? tx.point_at_remake : tx.point_at};
@@ -1324,16 +1349,26 @@ RulesScreen::Explained RulesScreen::explained() const {
 
 std::string RulesScreen::explained_text() const {
     const Explained e = explained();
+    std::string text{e.text};
     if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
-        if (locked(d)) {
-            return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), e.text);
+        // A setting of the galaxy: what the chosen step does stands behind it.
+        const sim::GalaxySetting* const setting = setting_of(d);
+        const sim::RuleOptionDef* const step = setting != nullptr && !idle(d) ? chosen_step(*setting) : nullptr;
+        if (step != nullptr) {
+            text += std::format(" {}", language_ == Language::german ? step->help_de : step->help_en);
         }
-        if (whole_height() && !is_open(d.id)) {
-            return std::format("{} {}", kSetByCampaignHelp.in(language_), e.text);
+        if (locked(d)) {
+            return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), text);
+        }
+        if (whole_height() && !row_is_open(d)) {
+            return std::format("{} {}", kSetByCampaignHelp.in(language_), text);
+        }
+        if (idle(d)) {
+            return std::format("{} {}", kGalaxyIdle.in(language_), text);
         }
     }
-    return std::string{e.text};
+    return text;
 }
 
 // The explanation of what is pointed at or marked, in a help box.
@@ -1355,10 +1390,18 @@ std::string RulesScreen::bottom_line() const {
         if (locked(d)) {
             return std::string{running_mark_text(mark_(d.id)).in(language_)};
         }
-        if (!is_open(d.id)) {
+        if (!row_is_open(d)) {
             return std::string{kSetByCampaignHelp.in(language_)};
         }
-        if (const sim::RuleLine* line = sim::rule_line(d.id)) {
+        if (idle(d)) {
+            return std::string{kGalaxyIdle.in(language_)};
+        }
+        const sim::GalaxySetting* const setting = setting_of(d);
+        const sim::RuleOptionDef* const step = setting != nullptr ? chosen_step(*setting) : &d;
+        if (step == nullptr) {
+            return std::string{language_ == Language::german ? setting->line_de : setting->line_en};
+        }
+        if (const sim::RuleLine* line = sim::rule_line(step->id)) {
             return std::string{language_ == Language::german ? line->de : line->en};
         }
     }
@@ -1431,6 +1474,9 @@ ClickSound RulesScreen::click_sound(render::Point at) const {
         return ClickSound::button;
     }
     const bool scrolls = scroller_.scrolls() && scroller_.bar().contains(at);
+    if (const auto row = row_at(at); row && idle(*rows_[*row])) {
+        return ClickSound::none;
+    }
     return scrolls || preset_at(at) || place_at(at) || page_at(at) || row_at(at) ? ClickSound::field : ClickSound::none;
 }
 
@@ -1479,13 +1525,35 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
     }
 }
 
-bool RulesScreen::listed(const sim::RuleOptionDef& d) const {
-    return sim::has_rule_line(d) ||
-           (sim::earlier_shape(d.id) && std::ranges::find(state_.enabled, d.id) != state_.enabled.end());
+bool RulesScreen::listed(const sim::RuleOptionDef& d) {
+    return sim::has_rule_line(d);
 }
 
-// On, or for a rule with several ways: another one than the original's.
+bool RulesScreen::idle(const sim::RuleOptionDef& d) const noexcept {
+    const sim::GalaxySetting* const setting = sim::galaxy_setting_of(d.id);
+    return setting != nullptr && sim::galaxy_setting_idle(*setting, state_.enabled);
+}
+
+// A setting of the galaxy is open when one of its steps is: the first one, which stands for the row, may be closed.
+bool RulesScreen::row_is_open(const sim::RuleOptionDef& d) const {
+    const sim::GalaxySetting* const setting = setting_of(d);
+    return setting == nullptr ? is_open(d.id)
+                              : std::ranges::any_of(setting->steps, [this](const sim::GalaxySettingStep& step) {
+                                    return !step.id.empty() && is_open(step.id);
+                                });
+}
+
+const sim::RuleOptionDef* RulesScreen::chosen_step(const sim::GalaxySetting& setting) const noexcept {
+    const auto on = std::ranges::find_if(
+        state_.enabled, [&setting](const std::string& id) { return sim::galaxy_setting_of(id) == &setting; });
+    return on != state_.enabled.end() ? sim::find_rule_option(registry_, *on) : nullptr;
+}
+
+// On, or for a rule with several ways and a setting of the galaxy: another one than the original's.
 bool RulesScreen::switched_on(const sim::RuleOptionDef& d) const {
+    if (const sim::GalaxySetting* const setting = sim::galaxy_setting_of(d.id)) {
+        return sim::galaxy_setting_shown(*setting, state_.enabled) != setting->original();
+    }
     const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
     return choice != nullptr ? sim::rule_choice_way(*choice, state_.enabled) != 0 : has(state_.enabled, d.id);
 }
@@ -1495,6 +1563,10 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     const Texts& tx = texts_of(language_);
     if (!sim::selectable_in(d, state_.mode)) {
         return tx.planned;
+    }
+    if (const sim::GalaxySetting* const setting = setting_of(d)) {  // also of a running game, where it is grey
+        const sim::GalaxySettingStep& step = setting->steps[sim::galaxy_setting_shown(*setting, state_.enabled)];
+        return language_ == Language::german ? step.name_de : step.name_en;
     }
     if (locked(d)) {
         return tx.locked;
@@ -1506,7 +1578,7 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     if (has(newer_, d.id)) {
         return tx.is_new;
     }
-    if (open_ && few_open_ && is_open(d.id)) {
+    if (open_ && few_open_ && row_is_open(d)) {
         return kYourChoice.in(language_);
     }
     return state_.mode == sim::RuleMode::classic && !d.recommended ? tx.changes_gameplay : std::string_view{};
@@ -1560,10 +1632,14 @@ void RulesScreen::draw_list(NativePainter& painter) const {
         }
         const sim::RuleOptionDef& d = *rows_[line->row];
         const bool selectable = sim::selectable_in(d, state_.mode);
-        const Look look = !selectable ? Look::unavailable : (switched_on(d) ? Look::taken : Look::free);
+        const bool dark = !selectable || idle(d);
+        const Look look = dark ? Look::unavailable : (switched_on(d) ? Look::taken : Look::free);
         const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
-        const std::string_view name = language_ == Language::german ? (choice != nullptr ? choice->name_de : d.name_de)
-                                                                    : (choice != nullptr ? choice->name_en : d.name_en);
+        const sim::GalaxySetting* const setting = setting_of(d);
+        const bool de = language_ == Language::german;
+        const std::string_view name = setting != nullptr  ? (de ? setting->name_de : setting->name_en)
+                                      : choice != nullptr ? (de ? choice->name_de : choice->name_en)
+                                                          : (de ? d.name_de : d.name_en);
         const bool pointed = state_.cursor == line->row && !at_choice();
         const std::string_view tag = tag_of(d);
         std::string shown{name};
@@ -1591,7 +1667,7 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     std::string remark = state_.note;
     if (remark.empty() && state_.cursor && !state_.at_preset && !state_.at_page) {
         const sim::RuleOptionDef& at = *rows_[*state_.cursor];
-        const std::string_view tag = is_open(at.id) ? tag_of(at) : kSetByCampaign.in(language_);
+        const std::string_view tag = row_is_open(at) ? tag_of(at) : kSetByCampaign.in(language_);
         remark = tag.empty() ? std::string{} : std::format("({})", tag);
     }
     painter.text(text, {x + w + 12, y + 2}, remark);

@@ -33,6 +33,28 @@ ui::InputEvent key(ui::Key k, char c = 0) {
     return e;
 }
 
+// The row of the setting that has this option as a step.
+std::size_t row_of(std::string_view id) {
+    const sim::GalaxySetting* const setting = sim::galaxy_setting_of(id);
+    REQUIRE(setting != nullptr);
+    return static_cast<std::size_t>(setting - sim::galaxy_settings().data());
+}
+constexpr std::string_view kStars = "opt.galaxy.double_stars", kShape = "opt.galaxy.shape_16_9",
+                           kPlanets = "opt.galaxy.more_planets", kMonsters = "opt.galaxy.more_space_monsters",
+                           kNoMonsters = "opt.galaxy.no_space_monsters";
+
+// Clicks an arrow of a row: 0 back, 1 on.
+render::Rect arrow(std::string_view id, std::size_t direction) {
+    return ui::galaxy_row_arrow_rect(row_of(id), direction);
+}
+
+// The wheel over a row.
+ui::InputEvent wheel(std::string_view id, int rows) {
+    ui::InputEvent e = click(ui::galaxy_row_rect(row_of(id)), ui::InputEvent::Type::mouse_wheel);
+    e.wheel = rows;
+    return e;
+}
+
 // The screen and what it reported.
 struct Fixture {
     std::vector<std::string> accepted{};
@@ -52,15 +74,16 @@ struct Fixture {
 
 }  // namespace
 
-TEST_CASE("galaxy settings screen: clicks choose one step per setting", "[ui][rules]") {
+TEST_CASE("galaxy settings screen: the arrows step, a click on the row takes the next step", "[ui][rules]") {
     Fixture f({"fix.ui.score_icons"});
-    f.screen.handle(click(ui::galaxy_step_rect(0, 2)));
-    f.screen.handle(click(ui::galaxy_step_rect(6, 2)));
+    f.screen.handle(click(arrow(kPlanets, 1)));
+    f.screen.handle(click(ui::galaxy_value_rect(row_of("opt.galaxy.five_planet_homes"))));
     CHECK(f.screen.enabled() ==
-          std::vector<std::string>{"fix.ui.score_icons", "opt.galaxy.five_planet_homes", "opt.galaxy.more_planets"});
-    f.screen.handle(click(ui::galaxy_step_rect(0, 0)));
+          std::vector<std::string>{"fix.ui.score_icons", "opt.galaxy.more_planets", "opt.galaxy.richer_home_systems"});
+    f.screen.handle(click(arrow(kPlanets, 0)));
+    f.screen.handle(click(arrow(kPlanets, 0)));
     CHECK(f.screen.enabled() ==
-          std::vector<std::string>{"fix.ui.score_icons", "opt.galaxy.fewer_planets", "opt.galaxy.five_planet_homes"});
+          std::vector<std::string>{"fix.ui.score_icons", "opt.galaxy.fewer_planets", "opt.galaxy.richer_home_systems"});
     f.press(1);  // Original: every setting back, other options stay
     CHECK(f.screen.enabled() == std::vector<std::string>{"fix.ui.score_icons"});
     CHECK_FALSE(f.done);
@@ -68,25 +91,101 @@ TEST_CASE("galaxy settings screen: clicks choose one step per setting", "[ui][ru
     CHECK(f.done);
 }
 
-TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape too (#435, #1430)", "[ui][rules]") {
+TEST_CASE("galaxy settings screen: eight numbers of stars, the wheel and a full round (#1693)", "[ui][rules]") {
     Fixture f({"opt.galaxy.double_stars"});  // chosen when it was the only step
-    CHECK(sim::galaxy_setting_step(sim::galaxy_settings()[8], f.screen.enabled()) == 2);
-    f.screen.handle(click(ui::galaxy_step_rect(8, 3)));
+    const std::size_t stars = row_of(kStars);
+    CHECK(sim::galaxy_setting_step(sim::galaxy_settings()[stars], f.screen.enabled()) == 6);
+    f.screen.handle(wheel(kStars, 1));
     CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.triple_stars"});
-    f.screen.handle(click(ui::galaxy_step_rect(8, 1)));
-    f.screen.handle(click(ui::galaxy_step_rect(9, 1)));
-    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.shape_16_9"});
-    f.screen.handle(click(ui::galaxy_step_rect(9, 3)));
-    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"});
-    CHECK(sim::galaxy_settings()[9].count == 4);  // "Window" is gone
-    // No step reaches into the next one or out of the frame, and the rows end above the help text.
-    for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
-        for (std::size_t k = 0; k + 1 < sim::galaxy_settings()[s].count; ++k) {
-            const render::Rect a = ui::galaxy_step_rect(s, k);
-            CHECK(a.x + a.w < ui::galaxy_step_rect(s, k + 1).x);
-        }
-        CHECK(ui::galaxy_row_rect(s).y + ui::galaxy_row_rect(s).h < 343);
+    f.screen.handle(wheel(kStars, 1));  // the end
+    f.screen.handle(click(arrow(kStars, 1)));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.triple_stars"});
+    CHECK(f.screen.click_sound(click(arrow(kStars, 1)).pos) == ui::ClickSound::none);
+    CHECK(f.screen.click_sound(click(arrow(kStars, 0)).pos) == ui::ClickSound::field);
+    // A click on the name goes round.
+    std::vector<std::string_view> seen;
+    for (std::size_t i = 0; i < 8; ++i) {
+        f.screen.handle(click({ui::galaxy_row_rect(stars).x, ui::galaxy_row_rect(stars).y, 40, 18}));
+        const sim::GalaxySetting& s = sim::galaxy_settings()[stars];
+        seen.push_back(s.steps.at(sim::galaxy_setting_shown(s, f.screen.enabled())).name_en);
     }
+    CHECK(seen == std::vector<std::string_view>{"0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "3"});
+    f.screen.handle(wheel(kStars, -1));
+    f.screen.handle(click(arrow(kShape, 1)));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.double_stars", "opt.galaxy.shape_16_9"});
+    f.screen.handle(wheel(kShape, 1));
+    f.screen.handle(wheel(kShape, 1));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.double_stars", "opt.galaxy.shape_32_9"});
+    // No row reaches into the next one, and the rows end above the help text.
+    for (std::size_t row = 0; row <= sim::galaxy_settings().size(); ++row) {
+        const render::Rect at = ui::galaxy_row_rect(row), value = ui::galaxy_value_rect(row);
+        CHECK(at.y + at.h < ui::galaxy_row_rect(row + 1).y);
+        CHECK(at.y + at.h < 343);
+        CHECK(ui::galaxy_row_arrow_rect(row, 0).x + ui::galaxy_row_arrow_rect(row, 0).w <= value.x);
+        CHECK(value.x + value.w <= ui::galaxy_row_arrow_rect(row, 1).x);
+        CHECK(render::intersect(at, ui::galaxy_row_arrow_rect(row, 1)) == ui::galaxy_row_arrow_rect(row, 1));
+    }
+}
+
+TEST_CASE("galaxy settings screen: without space monsters their row does nothing and keeps its step (#1697)",
+          "[ui][rules]") {
+    Fixture f({"opt.galaxy.rare_space_monsters"});
+    const std::size_t row = row_of(kMonsters);
+    const sim::GalaxySetting& setting = sim::galaxy_settings()[row];
+    const auto shown = [&] { return setting.steps.at(sim::galaxy_setting_shown(setting, f.screen.enabled())).name_en; };
+    CHECK(row == row_of(kNoMonsters) + 1);  // the switch stands right above it
+    CHECK(shown() == "rare");
+    f.screen.handle(click(ui::galaxy_value_rect(row_of(kNoMonsters))));
+    const std::vector<std::string> both{"opt.galaxy.no_space_monsters", "opt.galaxy.rare_space_monsters"};
+    CHECK(f.screen.enabled() == both);
+    CHECK(shown() == "normal");
+    for (const render::Rect& at : {arrow(kMonsters, 0), arrow(kMonsters, 1), ui::galaxy_value_rect(row)}) {
+        CHECK(f.screen.click_sound(click(at).pos) == ui::ClickSound::none);
+        f.screen.handle(click(at));
+    }
+    f.screen.handle(wheel(kMonsters, 1));
+    CHECK(f.screen.cursor() == row);
+    for (const ui::Key pressed : {ui::Key::left, ui::Key::right, ui::Key::space}) {
+        f.screen.handle(key(pressed));
+    }
+    f.screen.set_step(row, 6);
+    CHECK(f.screen.enabled() == both);
+    f.screen.handle(click(ui::galaxy_value_rect(row_of(kNoMonsters))));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.rare_space_monsters"});
+    CHECK(shown() == "rare");
+    f.screen.handle(wheel(kMonsters, 1));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.fewer_space_monsters"});
+}
+
+TEST_CASE("galaxy settings screen: steps a campaign does not open are left out (#1693)", "[ui][rules]") {
+    Fixture f;
+    f.screen.set_open(
+        [](std::string_view id) { return id != "opt.galaxy.half_stars" && id != "opt.galaxy.three_quarter_stars"; });
+    CHECK(f.screen.click_sound(click(arrow(kStars, 0)).pos) == ui::ClickSound::none);
+    f.screen.handle(click(arrow(kStars, 0)));
+    CHECK(f.screen.enabled().empty());
+    for (int i = 0; i < 6; ++i) {
+        f.screen.handle(click(ui::galaxy_value_rect(row_of(kStars))));
+        CHECK(f.screen.enabled().size() == (i < 5 ? 1U : 0U));
+    }
+    // The same row of the Rules window, although the option that stands for it is closed.
+    ui::RulesScreen rules(nullptr, sim::rule_option_registry(), sim::RuleMode::remake, {},
+                          [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+    rules.set_open([](std::string_view id) {
+        return id != "opt.galaxy.half_stars" && id != "opt.galaxy.three_quarter_stars" &&
+               sim::galaxy_setting_of(id) != sim::galaxy_setting_of("opt.galaxy.larger_planets");
+    });
+    rules.show_page(ui::RulesPage::changes);
+    const auto toggle = [&rules](std::size_t row) { rules.toggle(*rules.page_rows()[row]); };
+    for (const std::string id :
+         {"quarter_more_stars", "half_more_stars", "three_quarters_more_stars", "double_stars"}) {
+        toggle(row_of(kStars));
+        CHECK(rules.state().enabled == std::vector<std::string>{"opt.galaxy." + id});
+        CHECK(rules.state().note.empty());
+    }
+    toggle(row_of("opt.galaxy.larger_planets"));  // no step of it is open
+    CHECK(rules.state().enabled == std::vector<std::string>{"opt.galaxy.double_stars"});
+    CHECK_FALSE(rules.state().note.empty());
 }
 
 TEST_CASE("galaxy settings screen: keys", "[ui][rules]") {
@@ -97,6 +196,11 @@ TEST_CASE("galaxy settings screen: keys", "[ui][rules]") {
     CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.larger_planets"});
     f.screen.handle(key(ui::Key::left));
     f.screen.handle(key(ui::Key::left));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.smaller_planets"});
+    f.screen.handle(key(ui::Key::space));
+    f.screen.handle(key(ui::Key::space));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.larger_planets"});
+    f.screen.handle(key(ui::Key::space));  // after the last step the first
     CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.smaller_planets"});
     f.screen.handle(key(ui::Key::home));
     CHECK(f.screen.enabled().empty());
@@ -118,13 +222,58 @@ TEST_CASE("rules screen: the galaxy button is offered to a new Remake game only"
     CHECK(classic.handle(key(ui::Key::character, 'g')).kind == ui::Transition::stay().kind);
 }
 
-TEST_CASE("rules screen: the steps of one setting exclude each other", "[ui][rules]") {
+TEST_CASE("rules screen: a setting of the galaxy is one row, a click takes the next step (#1693 to #1698)",
+          "[ui][rules]") {
     const auto reg = sim::rule_option_registry();
     ui::RulesScreen screen(nullptr, reg, sim::RuleMode::remake, {},
                            [](const std::vector<std::string>&) { return ui::Transition::stay(); });
-    screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.fewer_planets"));
-    screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.more_planets"));
+    screen.show_page(ui::RulesPage::changes);
+    // One row for each setting, in the order of the Galaxy window, before the other rules of the galaxy.
+    const auto& rows = screen.page_rows();
+    REQUIRE(rows.size() > sim::galaxy_settings().size());
+    for (std::size_t i = 0; i < sim::galaxy_settings().size(); ++i) {
+        CHECK(sim::galaxy_setting_of(rows[i]->id) == &sim::galaxy_settings()[i]);
+    }
+    CHECK(std::ranges::count_if(rows, [](const auto* d) { return sim::galaxy_setting_of(d->id) != nullptr; }) == 11);
+    const auto toggle = [&](std::string_view id) { screen.toggle(*rows[row_of(id)]); };
+    toggle(kPlanets);
     CHECK(screen.state().enabled == std::vector<std::string>{"opt.galaxy.more_planets"});
+    for (const std::string id : {"lots_of", "abundant", "very_rare", "rare", "fewer"}) {
+        toggle(kPlanets);
+        CHECK(screen.state().enabled == std::vector<std::string>{"opt.galaxy." + id + "_planets"});
+    }
+    toggle(kPlanets);
+    CHECK(screen.state().enabled.empty());
+    // The line at the bottom tells what the chosen step does.
+    screen.handle(key(ui::Key::down));
+    CHECK(screen.bottom_line() == "How many planets the stars have. A click takes the next step.");
+    screen.handle(key(ui::Key::space));
+    CHECK(screen.bottom_line() == "Stars have about a third more planets.");
+    // No space monsters: the row below it stays as it is and says why (#1697).
+    toggle(kMonsters);
+    toggle(kNoMonsters);
+    const std::vector<std::string> both{"opt.galaxy.more_planets", "opt.galaxy.more_space_monsters",
+                                        "opt.galaxy.no_space_monsters"};
+    CHECK(screen.state().enabled == both);
+    toggle(kMonsters);
+    CHECK(screen.state().enabled == both);
+    for (std::size_t n = 0; n < row_of(kMonsters); ++n) {
+        screen.handle(key(ui::Key::down));
+    }
+    screen.handle(key(ui::Key::space));
+    CHECK(screen.state().enabled == both);
+    CHECK(screen.bottom_line().find("\"No space monsters\" is on") == 0);
+    CHECK(screen.click_sound(click(ui::rules_line_rect(row_of(kMonsters) + 1)).pos) == ui::ClickSound::none);
+    CHECK(screen.click_sound(click(ui::rules_line_rect(row_of(kNoMonsters) + 1)).pos) == ui::ClickSound::field);
+    toggle(kNoMonsters);
+    toggle(kMonsters);
+    CHECK(screen.state().enabled ==
+          std::vector<std::string>{"opt.galaxy.lots_of_space_monsters", "opt.galaxy.more_planets"});
+    // Classic has none of the rows.
+    ui::RulesScreen classic(nullptr, reg, sim::RuleMode::classic, {},
+                            [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+    CHECK(std::ranges::none_of(classic.page_rows(),
+                               [](const auto* d) { return sim::galaxy_setting_of(d->id) != nullptr; }));
     CHECK_FALSE(sim::validate_rule_options(reg, sim::RuleMode::remake,
                                            {"opt.galaxy.fewer_planets", "opt.galaxy.more_planets"}));
     CHECK(sim::sanitize_rule_options(reg, sim::RuleMode::remake,
@@ -149,7 +298,7 @@ TEST_CASE("galaxy settings screen: the number of empires and its end (#647)", "[
     REQUIRE(f.screen.empires());
     CHECK(f.screen.empires()->players() == 8);  // the smallest galaxy
     CHECK(f.screen.empires()->lowered());
-    f.screen.handle(click(ui::galaxy_step_rect(8, 1)));  // 1.5 times the stars: the wish has room at once
+    f.screen.set_step(row_of(kStars), 4);  // 1.5 times the stars: the wish has room at once
     CHECK(f.screen.empires()->players() == 13);
     press(1);  // no more than 13
     CHECK(f.screen.empires()->players() == 13);
@@ -159,7 +308,10 @@ TEST_CASE("galaxy settings screen: the number of empires and its end (#647)", "[
     f.press(1);  // Original: the stars go back, the number with them
     CHECK(f.screen.empires()->players() == 8);
     CHECK(f.screen.empires()->wanted == 12);
-    f.screen.handle(click(ui::galaxy_step_rect(8, 3)));
+    f.screen.handle(wheel(kStars, -1));
+    f.screen.handle(wheel(kStars, -1));  // half the stars: three empires have room (#1693)
+    CHECK(f.screen.empires()->players() == 3);
+    f.screen.set_step(row_of(kStars), 7);
     // Keys on the row
     for (int i = 0; i < 20; ++i) {
         f.screen.handle(key(ui::Key::down));
@@ -218,10 +370,11 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
                            });
     screen.offer_galaxy_settings(room, 0);
     CHECK(room->players() == 13);
-    screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.half_more_stars"));
-    CHECK(room->players() == 8);
-    screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.double_stars"));
-    CHECK(room->players() == 13);
+    const sim::RuleOptionDef& stars = *sim::find_rule_option(reg, "opt.galaxy.half_stars");  // stands for its row
+    for (const int most : {13, 13, 13, 3, 6, 8, 10, 13}) {                                   // 1.75, 2, 3, 0.5 ... 1.5
+        screen.toggle(stars);
+        CHECK(room->players() == most);
+    }
     screen.set_preset(sim::RulePreset::none);
     CHECK(room->players() == 8);
     CHECK(room->wanted == 13);
@@ -230,7 +383,7 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
         auto opened = screen.handle(key(ui::Key::character, 'g'));
         REQUIRE(opened.kind == ui::Transition::Kind::replace);
         auto& window = dynamic_cast<ui::GalaxySettingsScreen&>(*opened.next);
-        window.handle(click(ui::galaxy_step_rect(8, 1)));
+        window.set_step(row_of(kStars), 4);
         for (int i = 0; i < 3; ++i) {
             window.handle(click(ui::galaxy_arrow_rect(0)));
             window.handle(click(ui::galaxy_arrow_rect(0), ui::InputEvent::Type::mouse_up));
@@ -271,16 +424,16 @@ TEST_CASE("galaxy settings screen: the number of stars is the one of the galaxy 
     CHECK(f.screen.full_note().empty());
     f.screen.offer_empires(sim::EmpireRoom{}, 3, [](const sim::EmpireRoom&) {});
     CHECK(f.screen.stars_words() == "217 stars");
-    f.screen.set_step(9, 0);
+    f.screen.set_step(row_of(kShape), 0);
     CHECK(f.screen.stars_words() == "71 stars");
-    f.screen.set_step(9, 1);
+    f.screen.set_step(row_of(kShape), 1);
     CHECK(f.screen.stars_words() == "102 stars");
-    f.screen.set_step(9, 2);
+    f.screen.set_step(row_of(kShape), 2);
     CHECK(f.screen.stars_words() == "139 stars");
-    f.screen.set_step(8, 1);
+    f.screen.set_step(row_of(kStars), 4);
     CHECK(f.screen.stars_words() == "208 stars");
     CHECK(f.screen.full_note().empty());
-    f.screen.set_step(8, 2);
+    f.screen.set_step(row_of(kStars), 6);
     CHECK(f.screen.stars_words() == "254 of 278 stars");
     CHECK(f.screen.full_note() ==
           "A galaxy holds at most 254 stars. So this one has 254 instead of 278 and is smaller; the distances stay.");
@@ -318,27 +471,23 @@ TEST_CASE("galaxy settings screen: says how many settled stars the council waits
 TEST_CASE("galaxy settings screen: says what 32:9 is like (#1083)", "[ui][rules]") {
     Fixture f({"opt.galaxy.shape_21_9"});
     CHECK(f.screen.shape_note().empty());
-    f.screen.set_step(9, 3);
+    f.screen.set_step(row_of(kShape), 3);
     CHECK(f.screen.shape_note().starts_with("32:9 is a long galaxy"));
 }
 
-TEST_CASE("rules screen: the wide galaxy of before stands only in a game that has it (#1430)", "[ui][rules]") {
-    const auto reg = sim::rule_option_registry();
-    for (const bool has : {false, true}) {
-        std::vector<std::string> enabled;
-        if (has) {
-            enabled.emplace_back("opt.galaxy.wide_32_9");
-        }
-        ui::RulesScreen screen(nullptr, reg, sim::RuleMode::remake, enabled,
-                               [](const std::vector<std::string>&) { return ui::Transition::stay(); });
-        screen.show_page(ui::RulesPage::changes);
-        const auto listed = [&screen](std::string_view id) {
-            return std::ranges::count(screen.page_rows(), id, [](const sim::RuleOptionDef* d) { return d->id; });
-        };
-        CHECK(listed("opt.galaxy.wide_32_9") == (has ? 1 : 0));
-        CHECK(listed("opt.galaxy.wide") == 0);
-        CHECK(listed("opt.galaxy.shape_32_9") == 1);
+TEST_CASE("rules screen: a game with a wide galaxy of before shows its ratio and explains it (#1430, #1698)",
+          "[ui][rules]") {
+    ui::RulesScreen screen(nullptr, sim::rule_option_registry(), sim::RuleMode::remake, {"opt.galaxy.wide_32_9"},
+                           [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+    screen.set_running({});
+    screen.show_page(ui::RulesPage::changes);
+    CHECK(sim::galaxy_setting_shown(sim::galaxy_settings()[row_of(kShape)], screen.state().enabled) == 3);
+    for (std::size_t n = 0; n <= row_of(kShape); ++n) {
+        screen.handle(key(ui::Key::down));
     }
+    CHECK(screen.explained_text().find("the wide galaxy of earlier versions") != std::string::npos);
+    screen.handle(key(ui::Key::space));  // made is made
+    CHECK(screen.state().enabled == std::vector<std::string>{"opt.galaxy.wide_32_9"});
 }
 
 TEST_CASE("lost press: settings of the galaxy (#1507)", "[ui][lost-press]") {

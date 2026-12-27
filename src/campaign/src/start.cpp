@@ -435,16 +435,34 @@ bool has_fixed_stars(const Campaign& campaign) noexcept {
     return std::ranges::any_of(campaign.stations, [](const Station& s) { return s.map.seed.has_value(); });
 }
 
+namespace {
+// Half or three quarters of the stars (#1693) leave room for fewer empires. The authors of the campaigns before
+// 2026-12-27 could not count with that, so an open number of stars does not mean them: the campaign has to name one.
+bool fewer_stars(std::string_view id) noexcept {
+    return id == "opt.galaxy.half_stars" || id == "opt.galaxy.three_quarter_stars";
+}
+}  // namespace
+
 bool rule_is_open(const Campaign& campaign, std::string_view id) noexcept {
+    if (fewer_stars(id) && std::ranges::none_of(campaign.open.open_rules, fewer_stars) &&
+        std::ranges::none_of(campaign.rule_options, fewer_stars)) {
+        return false;
+    }
     if (campaign.open.open_rules_all) {
         return !(has_fixed_stars(campaign) && changes_galaxy(id));
     }
-    // The ways of one rule, or the steps of one setting of the galaxy, belong together.
+    // The ways of one rule, or the steps of one setting of the galaxy, belong together; so do "No space monsters" and
+    // how many there are, which were one setting until 2026-12-27 (#1697).
     const sim::RuleChoice* const choice = sim::rule_choice_of(id);
+    const auto monsters = [](const sim::GalaxySetting* s) {
+        return s == sim::galaxy_setting_of("opt.galaxy.no_space_monsters") ||
+               s == sim::galaxy_setting_of("opt.galaxy.more_space_monsters");
+    };
     const sim::GalaxySetting* const setting = sim::galaxy_setting_of(id);
     return std::ranges::any_of(campaign.open.open_rules, [&](const std::string& open) {
         return open == id || (choice != nullptr && sim::rule_choice_of(open) == choice) ||
-               (setting != nullptr && sim::galaxy_setting_of(open) == setting);
+               (setting != nullptr && (sim::galaxy_setting_of(open) == setting ||
+                                       (monsters(setting) && monsters(sim::galaxy_setting_of(open)))));
     });
 }
 

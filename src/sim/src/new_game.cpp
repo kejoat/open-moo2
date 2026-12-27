@@ -66,8 +66,8 @@ void cycle_option(NewGameSettings& s, OptionKind kind, std::uint8_t most_players
 // The number of empires against the room of a galaxy.
 void EmpireRoom::fit(std::uint8_t galaxy_size, const GalaxyOptions& options) noexcept {
     most = static_cast<std::uint8_t>(most_empires(galaxy_size, options));
-    OPENMOO2_LOG_DEBUG("sim", "new game: galaxy size {}, star step {}, cluster {}: {} empires wanted, room for {}",
-                       galaxy_size, options.star_step, options.star_cluster, wanted, most);
+    OPENMOO2_LOG_DEBUG("sim", "new game: galaxy size {}, stars {} %, cluster {}: {} empires wanted, room for {}",
+                       galaxy_size, options.stars_percent, options.star_cluster, wanted, most);
 }
 
 void EmpireRoom::step(int by) noexcept {
@@ -137,6 +137,7 @@ GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<
     g.difficulty = s.drawn_difficulty();
     g.rich_neighbour_any = s.drawn_for.has_value();
     g.shape_as_high = s.drawn_for.has_value();
+    g.more_monsters_apart = s.drawn_for.has_value();
     g.tech = s.tech_level;
     g.races = traits;
     g.races.resize(s.players);

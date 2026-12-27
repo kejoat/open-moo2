@@ -84,7 +84,7 @@ sim::GalaxySettings galaxy_settings(std::uint8_t size, std::uint8_t players, std
     gs.seed = seed;
     gs.size = size;
     gs.players = players;
-    gs.options.star_step = doubled ? 2 : 0;
+    gs.options.stars_percent = doubled ? 200 : 100;
     return gs;
 }
 
@@ -332,10 +332,11 @@ TEST_CASE("large galaxy: the option is registered as a Remake rule change in no 
     CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
     CHECK(def->implemented);
     CHECK_FALSE(def->recommended);
-    CHECK(sim::galaxy_options_from({"opt.galaxy.double_stars"}).star_step == 2);  // older settings and saves keep it
-    CHECK(sim::galaxy_options_from({"opt.galaxy.half_more_stars"}).star_step == 1);
-    CHECK(sim::galaxy_options_from({"opt.galaxy.triple_stars"}).star_step == 3);
-    CHECK(sim::galaxy_options_from({}).star_step == 0);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.double_stars"}).stars_percent ==
+          200);  // older settings and saves keep it
+    CHECK(sim::galaxy_options_from({"opt.galaxy.half_more_stars"}).stars_percent == 150);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.triple_stars"}).stars_percent == 300);
+    CHECK(sim::galaxy_options_from({}).stars_percent == 100);
 }
 
 TEST_CASE("large galaxy: without the option the dimensions are the size table's", "[galaxy][large]") {
@@ -364,7 +365,7 @@ TEST_CASE("large galaxy: twice the stars on 1.4 times the extent, every size", "
     for (std::uint8_t size = 0; size < 4; ++size) {
         INFO("size " << int{size});
         sim::GalaxyOptions on;
-        on.star_step = 2;
+        on.stars_percent = 200;
         const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
         CHECK(d.stars == kStars[size]);
         CHECK(d.whole_scale == kWholeScale[size]);
@@ -709,7 +710,7 @@ TEST_CASE("wide galaxy: Remake rule changes in no preset, never in Classic, off 
             CHECK(sim::validate_rule_options(registry, sim::RuleMode::remake, {id}).has_value());
             CHECK(def->implemented);
             CHECK_FALSE(def->recommended);
-            CHECK(sim::has_rule_line(*def) == (id == now));  // the one of before is offered no more
+            CHECK(sim::has_rule_line(*def) == (id == "opt.galaxy.shape_16_9"));  // one row for all shapes (#1698)
             CHECK(sim::galaxy_options_from({id}).shape == shape);
             CHECK(sim::galaxy_options_from({id}).shape_same_stars == (id == before));
         }
@@ -725,10 +726,10 @@ TEST_CASE("wide galaxy: the shapes of before, the same stars and area, every siz
     const Shape shape = GENERATE(Shape::wide_16_9, Shape::wide_21_9, Shape::wide_32_9);
     INFO("shape " << sim::shape_name(shape));
     for (std::uint8_t size = 0; size < 4; ++size) {
-        for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
-            INFO("size " << int{size} << " star step " << int{step});
+        for (const int percent : sim::kStarPercents) {
+            INFO("size " << int{size} << " stars " << percent);
             sim::GalaxyOptions plain;
-            plain.star_step = step;
+            plain.stars_percent = percent;
             sim::GalaxyOptions on = plain;
             on.shape = shape;
             on.shape_same_stars = true;
@@ -748,7 +749,8 @@ TEST_CASE("wide galaxy: the shapes of before, the same stars and area, every siz
             CHECK(d.extent_y * 10 / d.whole_scale <= 400);
             CHECK(d.star_slots > sim::kOriginalStarSlots);
             for (const std::uint32_t seed : {0x1234U, 0xBADF00DU, 77U}) {
-                auto gs = galaxy_settings(size, 8, seed, false);
+                auto gs = galaxy_settings(size, static_cast<std::uint8_t>(std::min(sim::most_empires(size, on), 8)),
+                                          seed, false);
                 gs.options = on;
                 const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
                 if (!g) {
@@ -765,7 +767,7 @@ TEST_CASE("wide galaxy: the shapes of before, the same stars and area, every siz
                     spots.emplace(st.x, st.y);
                 }
                 CHECK(spots.size() == g->stars.size());
-                CHECK(right > 0);  // the added width is used
+                CHECK((percent < 100 || right > 0));  // the added width is used, by a few stars not in every galaxy
                 CHECK(std::ranges::count(g->home_planets, -1) == 0);
             }
         }
@@ -783,16 +785,16 @@ TEST_CASE("wide galaxy: the form of its window, with as many more stars as room,
     int full = 0;
     for (const auto& [shape, count] : stars) {
         for (std::uint8_t size = 0; size < 4; ++size) {
-            for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
-                INFO(sim::shape_name(shape) << ", size " << int{size} << ", star step " << int{step});
+            for (const int percent : sim::kStarPercents) {
+                INFO(sim::shape_name(shape) << ", size " << int{size} << ", stars " << percent);
                 sim::GalaxyOptions plain;
-                plain.star_step = step;
+                plain.stars_percent = percent;
                 sim::GalaxyOptions on = plain;
                 on.shape = shape;
                 const auto p = sim::galaxy_dimensions(rules().galaxy, size, plain);
                 const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
                 const auto high = sim::galaxy_dimensions(rules().galaxy, size, on, true);  // as made until 2026-12-27
-                CHECK((step > 0 || d.stars == count[size]));
+                CHECK((percent != 100 || d.stars == count[size]));
                 CHECK(high.stars == d.stars);
                 CHECK(high.stars_wanted == d.stars_wanted);
                 CHECK(high.planet_limit == d.planet_limit);
@@ -805,14 +807,15 @@ TEST_CASE("wide galaxy: the form of its window, with as many more stars as room,
                 // The room of a star is that of the original's shape, also when the galaxy cannot hold them all.
                 const double room = static_cast<double>(high.extent_x) * high.extent_y / d.stars;
                 const double before = static_cast<double>(p.extent_x) * p.extent_y / p.stars;
-                CHECK(std::abs(room / before - 1.0) < 0.02);
+                CHECK(std::abs(room / before - 1.0) < (percent < 100 ? 0.04 : 0.02));  // whole stars
                 const double form = static_cast<double>(high.extent_x) / high.extent_y;
                 const double form_before = static_cast<double>(p.extent_x) / p.extent_y;
                 CHECK(std::abs(form / form_before / wider.at(shape) - 1.0) < 0.01);
                 CHECK((d.stars < d.stars_wanted || high.extent_y == p.extent_y));
                 // Now the same room lies inside the edge, with the 25 pixels around it that the original's map has.
                 const double around = 5.0 * d.scale - 2.0 * d.edge;
-                CHECK(std::abs((d.extent_x + around) * (d.extent_y + around) / d.stars / before - 1.0) < 0.02);
+                CHECK(std::abs((d.extent_x + around) * (d.extent_y + around) / d.stars / before - 1.0) <
+                      (percent < 100 ? 0.04 : 0.02));
                 // The map fills the window it is made for, at a whole scale.
                 const auto k = static_cast<std::size_t>(shape);
                 const int scale = (d.extent_y * 10 + sim::kShapeLines - 1) / sim::kShapeLines;
@@ -830,7 +833,7 @@ TEST_CASE("wide galaxy: the form of its window, with as many more stars as room,
             }
         }
     }
-    CHECK(full == 10);  // docs/design/large-galaxies.md names them
+    CHECK(full == 13);  // docs/design/large-galaxies.md names them
 }
 
 // What the player sees: the free space between the frame and the outermost stars, in pixels of the whole map.
@@ -841,12 +844,13 @@ TEST_CASE("wide galaxy: the outermost stars are as far from the frame on all fou
          {sim::GalaxyShape::wide_16_9, sim::GalaxyShape::wide_21_9, sim::GalaxyShape::wide_32_9}) {
         const int columns = sim::kShapeColumns[static_cast<std::size_t>(shape)];
         for (std::uint8_t size = 0; size < 4; ++size) {
-            for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
+            for (const int percent : sim::kStarPercents) {
                 for (std::uint32_t i = 0; i < 4; ++i) {
-                    auto gs =
-                        galaxy_settings(size, static_cast<std::uint8_t>(2 + 2 * i), (i + 1U) * 2654435761U, false);
+                    auto gs = galaxy_settings(size, 2, (i + 1U) * 2654435761U, false);
                     gs.options.shape = shape;
-                    gs.options.star_step = step;
+                    gs.options.stars_percent = percent;
+                    gs.players = static_cast<std::uint8_t>(
+                        std::min(sim::most_empires(size, gs.options), static_cast<int>(2 + 2 * i)));
                     gs.options.fix_neighbour_promise = i % 2 == 1;  // it moves stars, too
                     const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
                     INFO((g ? std::string{} : g.error()));
@@ -861,12 +865,13 @@ TEST_CASE("wide galaxy: the outermost stars are as far from the frame on all fou
                         ((sim::kShapeLines * scale / 10.0 - g->height) / 2 + top.y) * 10 / scale,
                         ((sim::kShapeLines * scale / 10.0 + g->height) / 2 - bottom.y) * 10 / scale};
                     INFO(sim::shape_name(shape)
-                         << ", size " << int{size} << ", star step " << int{step} << ", seed " << gs.seed << ": left "
+                         << ", size " << int{size} << ", stars " << percent << ", seed " << gs.seed << ": left "
                          << free[0] << ", right " << free[1] << ", top " << free[2] << ", bottom " << free[3]);
                     const auto [least, most] = std::ranges::minmax(free);
-                    CHECK(most - least < 6.0);  // equal but for rounding; a star may then move closer to a home
+                    // Equal but for rounding. Of few stars one at the edge moves closer to a home now and then.
+                    CHECK(most - least < (percent < 100 ? 40.0 : 6.0));
                     CHECK(least > 18.0);
-                    CHECK(most < 42.0);
+                    CHECK(most < (percent < 100 ? 70.0 : 42.0));
                 }
             }
         }
@@ -1079,28 +1084,43 @@ TEST_CASE("wide galaxy: turns, the Remake save and its shape, no original save",
 TEST_CASE("more stars: every step of every size fits, keeps the distances and has homes for all (#435)",
           "[galaxy][large]") {
     const auto inputs = synthetic_inputs();
-    constexpr std::array<std::array<int, 4>, sim::kStarSteps> kStars{
-        {{20, 36, 54, 71}, {30, 54, 81, 106}, {40, 72, 108, 142}, {60, 108, 162, 213}}};
-    constexpr std::array<int, sim::kStarSteps> kSides{10, 12, 14, 18};
-    for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
+    constexpr std::array<std::array<int, 4>, sim::kStarPercents.size()> kStars{{{10, 18, 27, 35},
+                                                                                {15, 27, 40, 53},
+                                                                                {20, 36, 54, 71},
+                                                                                {25, 45, 67, 88},
+                                                                                {30, 54, 81, 106},
+                                                                                {35, 63, 94, 124},
+                                                                                {40, 72, 108, 142},
+                                                                                {60, 108, 162, 213}}};
+    constexpr std::array<int, sim::kStarPercents.size()> kSides{10, 10, 10, 11, 12, 13, 14, 18};
+    for (std::size_t step = 0; step < sim::kStarPercents.size(); ++step) {
+        const int percent = sim::kStarPercents.at(step);
         for (std::uint8_t size = 0; size < 4; ++size) {
-            INFO("size " << int{size} << " star step " << int{step});
+            INFO("size " << int{size} << " stars " << percent);
             const auto& row = rules().galaxy.size[size];
             sim::GalaxyOptions on;
-            on.star_step = step;
+            on.stars_percent = percent;
             const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
             CHECK(d.stars == kStars[step][size]);
             CHECK(d.stars <= sim::kMostStars);
             CHECK(d.extent_x == row[3] * kSides[step] / 10);
             CHECK(d.extent_y == row[4] * kSides[step] / 10);
-            CHECK(d.whole_scale * 10 == row[5] * kSides[step]);
+            CHECK(d.whole_scale == (row[5] * kSides[step] + 9) / 10);
+            CHECK(d.planet_limit == rules().galaxy.planet_limit * std::max(percent, 100) / 100);
             CHECK(d.extent_x * 10 / d.whole_scale <= 506);
             CHECK(d.cols * d.rows >= d.stars);
             const double room = static_cast<double>(d.extent_x) * d.extent_y / d.stars;
             const double before = static_cast<double>(row[3]) * row[4] / row[0];
-            CHECK(room / before > 0.95);
-            CHECK(room / before < 1.09);
-            auto gs = galaxy_settings(size, 8, 0x51F15EU + size, false);
+            if (percent >= 100) {
+                CHECK(room / before > 0.95);
+                CHECK(room / before < 1.09);
+            } else {  // fewer stars stand on the map of the original (#1693)
+                CHECK(std::pair{d.extent_x, d.extent_y} == std::pair{int{row[3]}, int{row[4]}});
+                CHECK(std::pair{d.map_width, d.map_height} == std::pair{506, 400});
+                CHECK(d.star_slots == 72);  // a save of the original can hold it
+            }
+            auto gs = galaxy_settings(size, static_cast<std::uint8_t>(std::min(sim::most_empires(size, on), 8)),
+                                      0x51F15EU + size, false);
             gs.options = on;
             const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
             if (!g) {
@@ -1349,7 +1369,13 @@ TEST_CASE("wide game: the same game in the original's records and in those for 1
 TEST_CASE("more stars: every size, step and shape can be opened, played and loaded again (#496)",
           "[galaxy][large][wide][save]") {
     const sim::TurnRules tr = turn_rules();
-    const std::vector<std::string> steps{"", "opt.galaxy.half_more_stars", "opt.galaxy.double_stars",
+    const std::vector<std::string> steps{"",
+                                         "opt.galaxy.half_stars",
+                                         "opt.galaxy.three_quarter_stars",
+                                         "opt.galaxy.quarter_more_stars",
+                                         "opt.galaxy.half_more_stars",
+                                         "opt.galaxy.three_quarters_more_stars",
+                                         "opt.galaxy.double_stars",
                                          "opt.galaxy.triple_stars"};
     for (std::uint8_t size = 0; size < 4; ++size) {
         for (const std::string& step : steps) {
