@@ -148,6 +148,10 @@ void draw_by_lot(const Campaign& campaign, Choices& choices, Level level, std::u
 // is, the same object.
 [[nodiscard]] std::shared_ptr<const Package> settled(const std::shared_ptr<const Package>& package, const Run& run);
 
+// The first map a settled campaign can come to that nobody can win: a goal it needs can never come true, or nothing is
+// left that wins it. Empty = there is none.
+[[nodiscard]] std::string lost_map(const Campaign& settled, Level level);
+
 // ---- the answers as text: the save ("chosen size 2") and --campaign-choices ("size=2") ----
 // One line each: "<name> <value>".
 [[nodiscard]] std::vector<std::string> choice_lines(const Choices& choices);

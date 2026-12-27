@@ -34,6 +34,10 @@ struct RaceLimits {
     friend bool operator==(const RaceLimits&, const RaceLimits&) = default;
 };
 
+// Whether any race keeps to these limits: a government that is not closed, paid by the picks and by weak sides within
+// `give_back`.
+[[nodiscard]] bool any_race_fits(const RaceRules& rules, const RaceLimits& limits);
+
 // How an option of the custom race screen looks and acts: a box that is empty (not affordable), filled (free to take)
 // or bright (taken).
 enum class PickLook : std::uint8_t { available, selected, disabled };

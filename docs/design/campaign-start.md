@@ -258,7 +258,7 @@ So for a map with a seed of its own:
 1. `size`, `age`, `players`, `tech_level` and `others` must be values. `"as_chosen"` is refused: *"the map first_map has fixed stars (seed 4711), so its size cannot be chosen: write a number, or \"seed\": \"random\""*.
    Rules that change the galaxy cannot be opened while such a map exists.
 2. **The seed has to fit every race that can come to the map.** The start compares the galaxy with the fingerprint in the file, for the race that was chosen. A map on which the race can be chosen needs the fingerprint
-   that begins with **`3-`**: it leaves out the home planets. All maps with a seed that the run can still reach are made once before the first one and compared, so nobody hears of it after a victory. The program writes it into its log for every map it starts; the older kinds are a mistake there. When the galaxy is another one the player is told that it may be the race.
+   that begins with **`3-`**: it leaves out the home planets. All maps with a seed that the run can still reach are made once before the first one and compared, so nobody hears of it after a victory. Measured: 0.005 seconds a small map, 0.03 the largest one; more than five are made step by step under a box that counts them. The program writes it into its log for every map it starts; the older kinds are a mistake there. When the galaxy is another one the player is told that it may be the race.
    An author tries every race with `--campaign-choices "race=5"`. A tool that does so by itself, and one that finds seeds that fit, belong to step 10 of [`campaign-next.md`](campaign-next.md).
 3. *Not built:* **`"home": "place"`** of an empire, also of the player: it sits at this place, which must be one of the home stars of the galaxy. Without it the generator says who sits where, and the player always gets the first home. With it, two files of a
    series, or two maps of one file, show the same stars from different homes. *Hypothesis:* the galaxy stays the same, because the homes are made star by star and not empire by empire; rule 2 finds out if it does not.
@@ -293,7 +293,7 @@ All of them before the first start, by the reader, with file, line and value, in
 | **every race has a way to an ending** | *race 9 can be chosen (line 6), but from the station first_a (line 40) no link leads on for it* |
 | every race can win every map it can reach: a required goal that is there, an order that ends the map, or the usual victory | *the race 4 has no required goal here* |
 | a required goal that is there but can never come true for a race, also by way of another goal | *the race 3 can never reach the goal hold*; a warning when something else wins the map |
-| what wins a map hangs on picks or another answer | warning: *whether the race 3 can win here hangs on its picks or on another choice* |
+| what wins a map hangs on picks, the difficulty or another answer | warning: *whether the race 3 can win here hangs on its picks or on another choice*. When everything is answered `lost_map` looks at every map the run can still come to; a box leads back to the race |
 | the campaign's own rules exclude each other, and `open` is there | *the player may change the rules ("open"), so they must fit together: ...* |
 | an empire has the race the player may take, without `instead`; or `instead` is the race of another empire of the map | *line 28: the player may be race 9 himself; write what the rival is then: "instead"* |
 | a condition asks for a race nobody can choose | warning: *line 44: race 11 cannot be chosen, this is never true* |

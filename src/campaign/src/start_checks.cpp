@@ -18,6 +18,132 @@
 namespace openmoo2::campaign {
 namespace {
 
+// What can win a map: all required goals that are there, the usual victory, or an order that ends it. "No" = whatever
+// the player does, "unknown" = it hangs on picks or on another answer. What the game decides counts as possible.
+class WaysToWin {
+public:
+    WaysToWin(const Campaign& c, const Map& map, const KnownAnswers& known) : c_(c), map_(map), known_(known) {
+        for (const Goal& g : map.goals) {
+            if (there(g) == Truth::no) {
+                gone_.insert(g.id);
+            }
+        }
+        never_ = gone_;
+        for (bool more = true; more;) {  // a goal may ask for another one
+            const std::size_t before = never_.size();
+            for (const Goal& g : map.goals) {
+                if (reached(g) == Truth::no) {
+                    never_.insert(g.id);
+                }
+            }
+            more = never_.size() != before;
+        }
+        if (map.usual_victory_wins || ends_well(map.at_start)) {
+            order = Truth::yes;
+        }
+        for (const Goal& g : map.goals) {
+            const Truth is = there(g), t = reached(g);
+            if (is == Truth::no) {
+                continue;
+            }
+            if (ends_well(g.then)) {
+                or_else(is, t);
+            }
+            if (g.required) {
+                required = required || is == Truth::yes;
+                perhaps = perhaps || (is == Truth::unknown && t != Truth::no);
+                sure = sure && t == Truth::yes;
+                closed = is == Truth::yes && t == Truth::no && closed == nullptr ? &g : closed;
+            }
+        }
+        for (const Trigger& t : map.triggers) {
+            if (ends_well(t.then)) {
+                or_else(there(t), can(t.when));
+            }
+        }
+    }
+
+    bool required = false;         // a required goal is there
+    bool perhaps = false;          // or may be, with other answers
+    bool sure = true;              // all of them can be reached
+    const Goal* closed = nullptr;  // the first one that is there and cannot
+    Truth order = Truth::no;       // something else wins
+
+    [[nodiscard]] bool lost() const noexcept {
+        return order == Truth::no && (closed != nullptr || (!required && !perhaps));
+    }
+
+private:
+    template <class T>
+    [[nodiscard]] Truth there(const T& e) const {
+        return truth_of(c_, e.only_if, known_);
+    }
+    // One more way: it is there, and it can come true.
+    void or_else(Truth is, Truth can_be) {
+        const Truth both = is == Truth::no || can_be == Truth::no             ? Truth::no
+                           : is == Truth::unknown || can_be == Truth::unknown ? Truth::unknown
+                                                                              : Truth::yes;
+        order = order == Truth::no || both == Truth::yes ? both : order;
+    }
+    [[nodiscard]] Truth can(const Condition& c, bool negated = false) const {
+        const auto turned = [&](bool yes) { return yes != negated ? Truth::yes : Truth::no; };
+        if (c.asks != Asks::game || c.kind == sim::ConditionKind::difficulty) {
+            const Truth t = truth_of(c_, c, known_);
+            return t == Truth::unknown ? t : turned(t == Truth::yes);
+        }
+        if (c.kind == sim::ConditionKind::negation) {
+            return c.parts.empty() ? Truth::no : can(c.parts.front(), !negated);
+        }
+        if (c.kind == sim::ConditionKind::goal &&
+            (c.state == sim::GoalState::reached ? never_ : gone_).contains(c.ref)) {
+            return turned(false);
+        }
+        if (c.kind != sim::ConditionKind::all && c.kind != sim::ConditionKind::any) {
+            return Truth::yes;
+        }
+        if (c.parts.empty()) {
+            return turned(false);
+        }
+        // "Not all" is "one of them not", and the other way round.
+        const bool any = (c.kind == sim::ConditionKind::any) != negated;
+        const Truth decides = any ? Truth::yes : Truth::no;
+        Truth out = any ? Truth::no : Truth::yes;
+        for (const Condition& part : c.parts) {
+            const Truth t = can(part, negated);
+            if (t == decides) {
+                return decides;
+            }
+            out = t == Truth::unknown ? t : out;
+        }
+        return out;
+    }
+    // Whether an order of the map gives the goal as reached.
+    [[nodiscard]] bool given(const std::string& goal) const {
+        const auto gives = [&](const std::vector<Effect>& list) {
+            return std::ranges::any_of(list, [&](const Effect& e) {
+                return e.kind == sim::CampaignOrderKind::end_goal && e.state == sim::GoalState::reached &&
+                       e.ref == goal;
+            });
+        };
+        const auto then = [&](const auto& e) { return gives(e.then); };
+        return gives(map_.at_start) || std::ranges::any_of(map_.goals, then) ||
+               std::ranges::any_of(map_.triggers, then);
+    }
+    static bool ends_well(const std::vector<Effect>& list) {
+        return std::ranges::any_of(list, [](const Effect& e) {
+            return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
+        });
+    }
+    [[nodiscard]] Truth reached(const Goal& g) const {
+        return never_.contains(g.id) ? Truth::no : given(g.id) ? Truth::yes : can(g.when);
+    }
+
+    const Campaign& c_;
+    const Map& map_;
+    KnownAnswers known_;
+    std::set<std::string> gone_{}, never_{};  // goals that are not there; those and the ones that cannot be reached
+};
+
 class StartChecker {
 public:
     StartChecker(const Campaign& c, std::string_view file, std::vector<Problem>& problems, FilesFrom from)
@@ -263,6 +389,20 @@ private:
                 }
                 rules = std::move(fewest);
             }
+            // Those that are no step of a setting (the dense cluster of stars), on or off.
+            for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
+                const std::string id{d.id};
+                if (sim::galaxy_setting_of(id) != nullptr || !changes_galaxy(id) || !rule_is_open(c_, id)) {
+                    continue;
+                }
+                std::vector<std::string> other = rules;
+                if (std::erase(other, id) == 0) {
+                    other.push_back(id);
+                }
+                if (holds(other) < holds(rules)) {
+                    rules = std::move(other);
+                }
+            }
             room_ = sim::galaxy_options_from(rules);
         }
         return sim::most_empires(size, *room_);
@@ -364,7 +504,7 @@ private:
         }
         for (const std::string& id : start_.open_rules) {
             if (changes_galaxy(id)) {
-                tell(0,
+                tell(start_.rules_line,
                      std::format(
                          "the rule option {} changes the galaxy, but the map {} has fixed stars: it cannot be open", id,
                          fixed->id),
@@ -376,116 +516,16 @@ private:
         }
     }
 
-    // ---- whether a race can win a map ----
-    // "No" = whatever the player does, "unknown" = it hangs on picks or on another answer. What the game decides counts
-    // as possible. `gone` has the goals that are not there for the race, `never` those and the ones it cannot reach.
-    struct Ways {
-        const Map& map;
-        KnownAnswers known{};
-        std::set<std::string> gone{}, never{};
-    };
-    [[nodiscard]] Truth can(const Ways& w, const Condition& c, bool negated = false) const {
-        const auto turned = [&](bool yes) { return yes != negated ? Truth::yes : Truth::no; };
-        if (c.asks != Asks::game) {
-            const Truth t = truth_of(c_, c, w.known);
-            return t == Truth::unknown ? t : turned(t == Truth::yes);
-        }
-        if (c.kind == sim::ConditionKind::negation) {
-            return c.parts.empty() ? Truth::no : can(w, c.parts.front(), !negated);
-        }
-        if (c.kind == sim::ConditionKind::goal &&
-            (c.state == sim::GoalState::reached ? w.never : w.gone).contains(c.ref)) {
-            return turned(false);
-        }
-        if (c.kind != sim::ConditionKind::all && c.kind != sim::ConditionKind::any) {
-            return Truth::yes;
-        }
-        if (c.parts.empty()) {
-            return turned(false);
-        }
-        // "Not all" is "one of them not", and the other way round.
-        const bool any = (c.kind == sim::ConditionKind::any) != negated;
-        const Truth decides = any ? Truth::yes : Truth::no;
-        Truth out = any ? Truth::no : Truth::yes;
-        for (const Condition& part : c.parts) {
-            const Truth t = can(w, part, negated);
-            if (t == decides) {
-                return decides;
-            }
-            out = t == Truth::unknown ? t : out;
-        }
-        return out;
-    }
-    // Whether an order of the map gives the goal as reached.
-    static bool given(const Map& m, const std::string& goal) {
-        const auto gives = [&](const std::vector<Effect>& list) {
-            return std::ranges::any_of(list, [&](const Effect& e) {
-                return e.kind == sim::CampaignOrderKind::end_goal && e.state == sim::GoalState::reached &&
-                       e.ref == goal;
-            });
-        };
-        const auto then = [&](const auto& e) { return gives(e.then); };
-        return gives(m.at_start) || std::ranges::any_of(m.goals, then) || std::ranges::any_of(m.triggers, then);
-    }
-    static bool ends_well(const std::vector<Effect>& list) {
-        return std::ranges::any_of(list, [](const Effect& e) {
-            return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
-        });
-    }
-    [[nodiscard]] Truth reached(const Ways& w, const Goal& g) const {
-        return w.never.contains(g.id) ? Truth::no : given(w.map, g.id) ? Truth::yes : can(w, g.when);
-    }
-
-    // What wins a map: all required goals that are there, the usual victory, or an order that ends it.
     void winnable(const Station& s, int race, const KnownAnswers& known) {
-        Ways w{.map = s.map, .known = known};
-        for (const Goal& g : s.map.goals) {
-            if (truth_of(c_, g.only_if, known) == Truth::no) {
-                w.gone.insert(g.id);
-            }
-        }
-        w.never = w.gone;
-        for (bool more = true; more;) {  // a goal may ask for another one
-            const std::size_t before = w.never.size();
-            for (const Goal& g : s.map.goals) {
-                if (reached(w, g) == Truth::no) {
-                    w.never.insert(g.id);
-                }
-            }
-            more = w.never.size() != before;
-        }
-        const auto there = [&](const auto& e) { return truth_of(c_, e.only_if, known) == Truth::yes; };
-        Truth order = s.map.usual_victory_wins || ends_well(s.map.at_start) ? Truth::yes : Truth::no;
-        const auto or_else = [&](Truth t) { order = order == Truth::no || t == Truth::yes ? t : order; };
-        bool required = false, sure = true;
-        const Goal* closed = nullptr;
-        for (const Goal& g : s.map.goals) {
-            if (!there(g)) {
-                continue;
-            }
-            const Truth t = reached(w, g);
-            if (ends_well(g.then)) {
-                or_else(t);
-            }
-            if (g.required) {
-                required = true;
-                sure = sure && t == Truth::yes;
-                closed = t == Truth::no && closed == nullptr ? &g : closed;
-            }
-        }
-        for (const Trigger& t : s.map.triggers) {
-            if (there(t) && ends_well(t.then)) {
-                or_else(can(w, t.when));
-            }
-        }
+        const WaysToWin ways(c_, s.map, known);
         const std::string en = race_name(race, false), de = race_name(race, true);
-        if (closed != nullptr) {
-            tell(closed->line, std::format("{} can never reach the goal {}", en, closed->id),
-                 std::format("{} kann das Ziel {} nie erreichen", de, closed->id), order != Truth::no);
-        } else if (!required && order == Truth::no) {
+        if (ways.closed != nullptr) {
+            tell(ways.closed->line, std::format("{} can never reach the goal {}", en, ways.closed->id),
+                 std::format("{} kann das Ziel {} nie erreichen", de, ways.closed->id), !ways.lost());
+        } else if (ways.lost()) {
             tell(s.line, std::format("{} has no required goal here", en),
                  std::format("{} hat hier kein Ziel, das den Sieg bringt", de));
-        } else if (!(required && sure) && order != Truth::yes) {
+        } else if (!(ways.required && ways.sure) && ways.order != Truth::yes) {
             tell(s.line, std::format("whether {} can win here hangs on its picks or on another choice", en),
                  std::format("ob {} hier siegen kann, hängt von den Eigenschaften oder einer anderen Wahl ab", de),
                  true);
@@ -543,6 +583,27 @@ private:
 };
 
 }  // namespace
+
+std::string lost_map(const Campaign& settled, Level level) {
+    std::set<std::string> seen;
+    std::vector<std::string> open{settled.start};
+    while (!open.empty()) {
+        const Station* const s = settled.station(open.back());
+        open.pop_back();
+        if (s == nullptr || s->kind != StationKind::map || !seen.insert(s->id).second) {
+            continue;
+        }
+        // The difficulty may be another one on a later map.
+        const bool same_level = s->id == settled.start || !settled.level_changes;
+        if (WaysToWin(settled, s->map, {.level = same_level ? std::optional{level} : std::nullopt}).lost()) {
+            return s->id;
+        }
+        for (const Link& l : s->map.links) {
+            open.push_back(l.to);
+        }
+    }
+    return {};
+}
 
 void check_start(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from) {
     StartChecker{campaign, file, problems, from}.run();
