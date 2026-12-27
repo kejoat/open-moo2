@@ -4,9 +4,12 @@
 // comparison with DOSBox captures of the original (owner's PC only). The latter runs when MOO2_LBX_DIR names the data
 // folder and OPENMOO2_NEWS_CASES a local text file with one case per line:
 //
-//   <capture.png> kind=<k> page=<0|1> frame=<n|any> text=<words joined with '_'> [names=a,b,...] [ignore=x,y,w,h]...
+//   <capture.png> kind=<k> page=<0|1> frame=<n|any> text=<words joined with '_'> [names=a,b,...] [before=text|text|...]
+//   [ignore=x,y,w,h]...
 //
 // `names`: the ranking behind the headline (kind 31), the best first.
+// `before`: the texts of all pages shown before this one: the picture is then Classic's, with what is left of the first
+// page (#1653), and `page` does not count.
 // `frame=any` tries every picture of the studio and takes the best one (the capture's instant is not known). The texts
 // are the player's data and stay in the local case file.
 #include "openmoo2/ui/news_screen.hpp"
@@ -180,6 +183,98 @@ TEST_CASE("news: the Remake cuts a name that would run into the next column", "[
     CHECK(ui::ranking_cell(fonts, style, "1. Aa") == "1. Aa");
 }
 
+TEST_CASE("news: Classic draws the outline above the text on the first page alone, the Remake on every one (#1653)",
+          "[ui][news]") {
+    // Letters that are filled boxes in a font of the original's height.
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 13;
+        face.hspace = 1;
+        face.vspace = 4;
+        face.advance.fill(7);
+        for (std::int16_t y = 0; y < 13; ++y) {
+            for (std::int16_t x = 0; x < 7; ++x) {
+                face.glyphs['W'].push_back({x, y, 1});
+            }
+        }
+    }
+    auto art = std::make_shared<ui::NewsArt>();
+    art->fonts = fonts;
+    constexpr std::uint8_t kStudio = 9;
+    render::Sprite studio;
+    studio.size = ui::kScreenSize;
+    studio.coding = render::Sprite::Coding::raw;
+    studio.bytes.assign(std::size_t{640} * 480, kStudio);
+    art->frames = {std::make_shared<const render::Sprite>(std::move(studio))};
+    art->stories = {{6, "WWWWWWWWWW", "WWWW"}, {9, "WW", "WWWWWW\nWWWWWW\nWWWWWW"}};
+    constexpr std::int32_t kOneRow = 436;     // the row above a text of one line
+    constexpr std::int32_t kThreeRows = 421;  // ... and of three
+    const auto marks = [&](std::size_t page, bool classic, std::int32_t row) {
+        ui::Surface surface;
+        surface.fill(kStudio);
+        if (classic) {
+            ui::draw_news_rest(surface, *art, page + 1);
+        }
+        ui::draw_news_page(surface, *art, page, false, !classic);
+        std::vector<std::int32_t> out;
+        for (std::int32_t x = 0; x < surface.width(); ++x) {
+            if (surface.pixels().at({x, row}) != kStudio) {
+                out.push_back(x);
+            }
+        }
+        return out;
+    };
+    const auto first = marks(0, false, kOneRow);
+    REQUIRE_FALSE(first.empty());
+    CHECK(marks(0, true, kOneRow) == first);
+    for (const std::size_t page : {1U, 2U}) {
+        CAPTURE(page);
+        CHECK(marks(page, true, kOneRow) == first);  // the row of the first page stays
+        const auto own = marks(page, false, kOneRow);
+        CHECK_FALSE(own.empty());
+        CHECK(own.size() < first.size());
+    }
+    // A longer text covers the old row as far as it reaches; above it nothing is drawn.
+    CHECK_FALSE(marks(3, false, kThreeRows).empty());
+    CHECK(marks(3, true, kThreeRows).empty());
+    const auto beside = marks(3, true, kOneRow);
+    const auto own = marks(3, false, kOneRow);
+    REQUIRE_FALSE(beside.empty());
+    CHECK(beside.back() == first.back());
+    CHECK((own.empty() || own.back() < first.back()));
+
+    // The screen itself, one page further, in both modes.
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        ui::NewsScreen screen(art, false);
+        screen.set_original_clicks(classic);
+        ui::InputEvent press = click();
+        (void)screen.handle(press);
+        for (int n = 0; classic && n < 8; ++n) {
+            (void)screen.tick();
+        }
+        press.type = ui::InputEvent::Type::mouse_up;
+        (void)screen.handle(press);
+        REQUIRE(screen.state().page == 1);
+        ui::Surface surface;
+        const auto row = [&] {
+            screen.draw(surface);
+            std::size_t n = 0;
+            for (std::int32_t x = 0; x < surface.width(); ++x) {
+                n += surface.pixels().at({x, kOneRow}) != kStudio ? 1U : 0U;
+            }
+            return n;
+        };
+        REQUIRE(screen.state().bare);
+        CHECK(row() == (classic ? first.size() : 0U));  // before the text comes
+        for (int n = 0; n < 8; ++n) {
+            (void)screen.tick();
+        }
+        REQUIRE_FALSE(screen.state().bare);
+        CHECK(row() == marks(1, classic, kOneRow).size());
+    }
+}
+
 TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_LBX_DIR)", "[ui][news][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     const std::string cases_file = content::environment_variable("OPENMOO2_NEWS_CASES");
@@ -224,7 +319,20 @@ TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_L
             names.push_back(name);
         }
         text = ui::with_ranking(text, names);
-        const auto art = ui::load_news_art(assets, {{std::stoi(opt["kind"]), text, text}});
+        std::vector<std::string> pages;
+        std::stringstream earlier(opt["before"]);
+        for (std::string page; std::getline(earlier, page, '|');) {
+            std::ranges::replace(page, '_', ' ');
+            pages.push_back(page);
+        }
+        const bool classic = !pages.empty();
+        const std::size_t shown = classic ? pages.size() : static_cast<std::size_t>(std::stoi(opt["page"]));
+        pages.insert(pages.end(), 2, text);  // a story has two pages: the last one is filled up
+        std::vector<ui::NewsStory> stories;
+        for (std::size_t k = 0; k + 1 < pages.size(); k += 2) {
+            stories.push_back({std::stoi(opt["kind"]), pages[k], pages[k + 1]});
+        }
+        const auto art = ui::load_news_art(assets, stories);
         if (!art) {
             WARN(art.error());
         }
@@ -245,7 +353,10 @@ TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_L
             for (std::size_t k = 0; k <= f; ++k) {  // every picture over the one before
                 render::draw_sprite(surface.pixels(), *(*art)->frames[k], {0, 0}, nullptr);
             }
-            ui::draw_news_page(surface, **art, static_cast<std::size_t>(std::stoi(opt["page"])));
+            if (classic) {
+                ui::draw_news_rest(surface, **art, shown + 1);
+            }
+            ui::draw_news_page(surface, **art, shown, false, !classic);
             const formats::Palette pal = surface.rgb_palette();
             std::vector<std::uint8_t> ours;
             int differ = 0;
