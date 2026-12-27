@@ -81,7 +81,8 @@ struct PlayedMoves {
     std::string problem{};  // the moves do not belong to this battle
 };
 // Plays the moves on a battle that has just been set up. `played` holds the two screen switches at its start.
-// `before_last` is called before the very last move, so that a screen can listen to what that one brings.
+// `before_last` is called before the last step or order, so that a screen can listen to what that one brings; switches
+// may follow it.
 [[nodiscard]] PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int max_rounds,
                                      PlayedMoves played, const std::function<void()>& before_last = {});
 // One of the switches kept in the battle state (missile_warning, speed, shields, super_fast).

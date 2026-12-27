@@ -69,4 +69,8 @@ struct TurnRecord {
 // Reads them; the error names the line.
 [[nodiscard]] Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string> lines);
 
+// The checksum of a battle in the line `check`. `older`: as programs before #1636 wrote it, without the values of the
+// empires after the eighth and without half-filled hangars; where there are none, both are the same.
+[[nodiscard]] std::string battle_check(const sim::TacticalState& state, bool older = false);
+
 }  // namespace openmoo2::app
