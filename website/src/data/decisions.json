@@ -14,24 +14,10 @@
 			],
 			"recommend": "a",
 			"why": "It is the same fault as the one you decided on, and one rule for all agreements is easier to understand."
-		},
-		{
-			"id": "Q120",
-			"when": "later",
-			"issue": 1692,
-			"title": "Every technology of a field: what do the second and third one cost?",
-			"asked": "2026-12-27",
-			"about": "Your new rule keeps a research field open until a race has all its technologies. Now every breakthrough costs the full price of the field again. In six counted games of 300 turns races that choose then knew 55 technologies instead of 51, and creative races 86 either way. So the rule gives more choice, but hardly more technologies, and late fields come later (14 instead of 20 finished fields at turn 200). It is off at first, so nothing hurries: play it once before you decide.",
-			"options": [
-				{ "key": "a", "name": "Full price, as now", "means": "More choice, little more knowledge. Creative races stay as strong as they are." },
-				{ "key": "b", "name": "Half the price for every further one", "means": "Races without the creative pick catch up clearly; the creative pick is worth less." },
-				{ "key": "c", "name": "To choose in the rules window", "means": "One row with the price of further technologies: full, three quarters, half, a quarter. Full at first." }
-			],
-			"recommend": "c",
-			"why": "It fits the other rules with several steps that you wished for today, and you can find the right price by playing."
 		}
 	],
 	"solved": [
+		{ "id": "S164", "issue": 1692, "date": "2026-12-27", "title": "Every technology of a field: two settings for the price", "decision": "Two settings: the full price for every further technology of a field, or half the price for every further one.", "effect": "One row in the rules window: off, full price, half price. Off at first, Remake only. With half the price the first technology of a field costs the whole price and every further one half of it." },
 		{ "id": "S163", "issue": 1578, "date": "2026-12-27", "title": "Linux: a title bar for the window through libdecor", "decision": "Use it: the build fetches the header of libdecor (MIT licence, fixed version and check number), so that the window gets a title bar on GNOME.", "effect": "Nothing of it goes into our package; the player's own system brings the helper. Without it everything works as before. One more line in the list of third parties." },
 		{ "id": "S162", "issue": 1568, "date": "2026-12-27", "title": "Ending an alliance lowers your reputation", "decision": "Repaired in the Remake, as a switch: whoever breaks an alliance is disliked for it.", "effect": "On in new games of the Remake, off in Classic, and it can be switched off. Running games keep their course until the switch is set." },
 		{ "id": "S161", "issue": 1499, "date": "2026-12-27", "title": "The weapon that destroys planets, in the hands of the computer: a setting, off at first", "decision": "An optional setting: the computer's weapon destroys the planet, too, and you see what happened. It is off at first, in the Remake as well.", "effect": "A rule change that is in no recommended set. Without it everything stays as in the original: the colony is gone, the planet stays and can be settled again." },
