@@ -738,7 +738,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     if (state.summary && selected != nullptr && art.fonts && art.texts.e) {
         const auto note = [&](Surface& to) {
             draw_planet_note(to, art.summary, *art.fonts, list_style(1, false), *selected,
-                             planet_note_text(*art.texts.e, *selected, view.race_name));
+                             planet_note_text(*art.texts.e, *selected, view.race_name, view.half_food));
         };
         draw_over(surface, state.boxes, [&](Surface& on) { in_middle(on, note); });
     }

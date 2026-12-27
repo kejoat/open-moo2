@@ -594,7 +594,7 @@
 			},
 			"when": {
 				"en": "Rarely, when a conquered colony without fields rises for its old empire and is blockaded there: the computer player looks for one more farmer for ever.",
-				"de": "Selten, wenn eine eroberte Kolonie ohne Felder sich für ihr altes Reich erhebt und dort blockiert wird: Der Computergegner sucht endlos nach einem weiteren Bauern."
+				"de": "Selten, wenn eine eroberte Kolonie ohne Felder sich für ihr altes Reich erhebt und dort blockiert wird: Der Computergegner sucht endlos nach einem weiteren Farmer."
 			},
 			"right": {
 				"en": "Where no field is left, nobody can farm; the people work.",
@@ -1560,15 +1560,15 @@
 			"group": "colonies",
 			"title": {
 				"en": "Settlers farm where there are fields",
-				"de": "Siedler werden Bauern, wo es Felder gibt"
+				"de": "Siedler werden Farmer, wo es Felder gibt"
 			},
 			"sees": {
 				"en": "In the list of colonies you put colonists on the farmers of another colony and are told that nothing grows there, although it has fields.",
-				"de": "In der Kolonieliste setzt du Kolonisten auf die Bauern einer anderen Kolonie und bekommst gesagt, dass dort nichts wächst, obwohl sie Felder hat."
+				"de": "In der Kolonieliste setzt du Kolonisten auf die Farmer einer anderen Kolonie und bekommst gesagt, dass dort nichts wächst, obwohl sie Felder hat."
 			},
 			"when": {
 				"en": "When the colony they leave has no fields. The other way round farmers are sent to a world without fields.",
-				"de": "Wenn die Kolonie, die sie verlassen, keine Felder hat. Umgekehrt werden Bauern auf eine Welt ohne Felder geschickt."
+				"de": "Wenn die Kolonie, die sie verlassen, keine Felder hat. Umgekehrt werden Farmer auf eine Welt ohne Felder geschickt."
 			},
 			"right": {
 				"en": "The fields of the colony they go to count.",
@@ -7170,6 +7170,15 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 850
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1705,
+					"note": {
+						"en": "The note of a planet in the colonies list shows half a unit of food, too.",
+						"de": "Auch die Notiz eines Planeten in der Kolonieliste zeigt eine halbe Einheit Nahrung."
+					}
 				}
 			]
 		},
@@ -8719,7 +8728,7 @@
 			},
 			"when": {
 				"en": "On planets whose farmers make a half more.",
-				"de": "Auf Planeten, deren Bauern eine halbe Einheit mehr erzeugen."
+				"de": "Auf Planeten, deren Farmer eine halbe Einheit mehr erzeugen."
 			},
 			"right": {
 				"en": ".5, because half a unit is meant.",

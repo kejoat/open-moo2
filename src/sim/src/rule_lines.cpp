@@ -38,7 +38,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "The repeat of an item you have just bought cannot be cancelled in that turn.",
      "Wer einen Auftrag kauft, kann seine Wiederholung im selben Spielzug nicht abbrechen."},
     {"fix.colony.settler_job_check", "Colonists you send become farmers when their new colony has fields.",
-     "Verschickte Kolonisten werden Bauern, wenn ihre neue Kolonie Felder hat."},
+     "Verschickte Kolonisten werden Farmer, wenn ihre neue Kolonie Felder hat."},
     {"fix.colony.spy_without_room", "A spy without a free place brings as much as trade goods, and nothing is lost.",
      "Ein Spion ohne freien Platz bringt so viel wie Handelswaren, und nichts geht verloren."},
     {"fix.combat.battle_signs", "Signs, sounds and missiles of a battle show what really happens.",

@@ -153,6 +153,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         out.races.push_back(p.race);
     }
     out.government = player.raw[kPlayerGovernmentOffset];
+    out.half_food = options.planet_numbers;
     if (auto game = to_game_state(save, name)) {
         const sim::GalaxyView map = sim::galaxy_view(*game, viewer, options);
         MapShift shift;

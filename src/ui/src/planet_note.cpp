@@ -61,7 +61,7 @@ Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets, const 
 
 // The note's text about one colony's planet.
 std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
-                             const std::string& race_name) {
+                             const std::string& race_name, bool half_food) {
     const auto e = [&](std::size_t number) {
         auto s = strings.at(number);
         return s ? std::string{*s} : std::string{};
@@ -83,6 +83,12 @@ std::string planet_note_text(const formats::StringTable& strings, const sim::Col
         out += format_game_text(e(format), std::array<FormatArg, 3>{kLeft, kRight, number});
     };
     value(kFmtFood, row.summary.food_x2 / 2);
+    // The original cuts the half off, as in the facts box of a planet (#847, #1705).
+    if (half_food && row.summary.food_x2 % 2 != 0) {
+        if (const std::size_t digit = out.find_last_of("0123456789"); digit != std::string::npos) {
+            out.insert(digit + 1, ".5");
+        }
+    }
     value(kFmtIndustry, row.summary.industry);
     value(kFmtResearch, row.summary.research);
     value(kFmtMorale, row.morale * 5);

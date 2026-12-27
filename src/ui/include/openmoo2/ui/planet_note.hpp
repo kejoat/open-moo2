@@ -35,7 +35,7 @@ struct PlanetNoteArt {
 
 // The text of a colony of the viewer, with the E strings `strings` formats and words.
 [[nodiscard]] std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
-                                           const std::string& race_name);
+                                           const std::string& race_name, bool half_food = false);
 
 void draw_planet_note(Surface& surface, const PlanetNoteArt& art, const render::FontSet& fonts,
                       const render::ParagraphStyle& style, const sim::ColoniesListRow& row, const std::string& text);
