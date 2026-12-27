@@ -488,6 +488,20 @@ TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaig
     files.files[1].second =
         with(files.files[1].second, "\"title\": \"Small\"", "\"title\": \"Small\", \"gate.name\": \"Gate\"");
     CHECK(open_package(files).has_value());
+    // Signs that only other languages lack: older campaigns with them still open, the maker is warned (#1592).
+    for (const std::string name : {"A & B", "X=1", "<Gate>", "A `B"}) {
+        INFO(name);
+        PackageFiles older = files;
+        older.files[1].second = with(older.files[1].second, "\"Gate\"", "\"" + name + "\"");
+        const auto opened = open_package(older);
+        REQUIRE(opened.has_value());
+        CHECK(contains(sentences_of((*opened)->warnings), "has the character"));
+    }
+    for (const std::string name : {"A | B", "Much too long & more"}) {
+        PackageFiles older = files;
+        older.files[1].second = with(older.files[1].second, "\"Gate\"", "\"" + name + "\"");
+        CHECK_FALSE(open_package(older).has_value());
+    }
     files.files.emplace_back("text/de.json", "{\n\"title\": \"Klein\",\n\"gate.name\": \"Das viel zu lange Tor\"\n}");
     const auto wrong = open_package(files);
     REQUIRE_FALSE(wrong.has_value());
