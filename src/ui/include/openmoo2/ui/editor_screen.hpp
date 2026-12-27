@@ -5,6 +5,9 @@
 // pages from a name to a map that can be played, in the look of the original's dialogs. The pages hold nothing of the
 // campaign themselves: they show and change editor::Work.
 //
+// One more page is no part of the guide but the first of the editor's large ones (section 3.12, #1726): all of the map
+// at once in the frame of the main screen, on a canvas of any size and with a size of its own.
+//
 // Every page is a list of spots (what can be clicked or reached with Tab), made anew whenever it is asked for. So the
 // mouse, the keys, the drawing and the tests all use the same places, and no page can forget the keyboard.
 #include <array>
@@ -19,6 +22,8 @@
 
 #include "openmoo2/editor/work.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/console_frame.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -28,10 +33,22 @@
 
 namespace openmoo2::ui {
 
+namespace editor_places {
+struct Places;
+}
+
 inline constexpr std::size_t kEditorRaces = 13;
+
+// The page "console": from so many columns on the map stands beside the panel, and the panel has two columns.
+inline constexpr std::int32_t kConsoleMiddle = 960, kConsoleWide = 1600;
+inline constexpr render::Size kConsoleLeast{960, 540};  // the canvas it asks for where the window has it
+inline constexpr render::Size kConsoleLargest{4096, 4096};
+// What is shown where the canvas has room for one thing, or beside the map.
+enum class ConsoleView : std::uint8_t { map, goals, words };
 
 // Pictures of the pages, all from the player's data.
 struct EditorArt {
+    std::shared_ptr<const ConsoleFrameArt> frame{};  // of the page "console"
     std::shared_ptr<const MetalArt> metal{};
     std::shared_ptr<const TutorialMarkArt> marks{};  // the brackets round a star of the map
     std::shared_ptr<const NoticeBoxArt> box{};       // the box the player of the campaign will see
@@ -48,12 +65,15 @@ struct EditorNames {
     std::string money = "BC";                       // the unit of the data's language
 };
 
-enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words };
-inline constexpr std::size_t kEditorPages = 5;
+enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console };
+inline constexpr std::size_t kEditorPages = 5;  // of the guide
 
 // Where the author is. It outlives the screen, so a test game comes back to the same page and the same letter.
 struct EditorPlace {
     EditorPage page = EditorPage::name;
+    EditorPage guide = EditorPage::tasks;  // page "console": the page of the guide it was opened from
+    ConsoleView view = ConsoleView::goals;
+    int finer = 0;                                      // and so many steps finer (below 0: larger) than it begins with
     int focus = 0;                                      // the spot the keys are at
     std::size_t seat = 0;                               // page "who": 0 the player, then the opponents
     std::string task{};                                 // page "tasks": the goal ...
@@ -92,6 +112,7 @@ public:
             text,   // one line that is typed
             area,   // several lines
             map,
+            key,  // of the frame of the page "console"
         };
         int id = 0;
         Kind kind = Kind::button;
@@ -104,8 +125,14 @@ public:
     EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<const EditorNames> names,
                  std::shared_ptr<EditorDesk> desk, Language language, Host host);
 
-    [[nodiscard]] std::string_view name() const noexcept override { return "campaign-editor"; }
-    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] std::string_view name() const noexcept override { return kEditorName; }
+    [[nodiscard]] bool opaque() const noexcept override { return console_; }
+    // The page "console" uses any canvas and asks for dots of its own size.
+    [[nodiscard]] bool wide() const noexcept override { return console_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kConsoleLargest; }
+    [[nodiscard]] bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const override { return console_; }
+    [[nodiscard]] std::optional<OwnSize> own_size() const override;
+    void own_size_room(bool larger, bool finer) override { size_room_ = {larger, finer}; }
     [[nodiscard]] bool takes_text() const noexcept override;
     [[nodiscard]] bool takes_umlauts() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
@@ -116,7 +143,9 @@ public:
     void press_lost() override { other_opens(); }
     // The spot the keys are at, as light (#1420). In a text the cursor shows it, on the map the star.
     [[nodiscard]] MarkFields mark_fields() const override;
-    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(place_->page); }
+    [[nodiscard]] std::int64_t shown_page() const override {
+        return static_cast<std::int64_t>(place_->page) * 8 + (console_ ? static_cast<std::int64_t>(place_->view) : 0);
+    }
     // What is pressed several times in a row: a number, a value of a sentence, undo, another galaxy.
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override;
     void draw(Surface& surface) override;
@@ -128,6 +157,7 @@ public:
     [[nodiscard]] EditorPage page() const noexcept { return place_->page; }
     [[nodiscard]] std::string status() const;
     [[nodiscard]] const editor::Work& work() const noexcept { return *desk_->work; }
+    [[nodiscard]] ConsoleView view() const noexcept { return place_->view; }
     // Every text the page draws outside of its spots, with the room it has; `tell` hears them.
     using Heard = std::function<void(std::string_view text, std::int32_t width, std::int32_t room)>;
     void set_heard(Heard heard) { heard_ = std::move(heard); }
@@ -151,6 +181,7 @@ private:
         std::vector<Field> fields{};
         std::vector<HandGoal> by_hand{};
         std::vector<SentencePart> words{};
+        std::vector<std::int32_t> tops{};  // of each goal
         std::int32_t bottom = 0;
     };
 
@@ -164,8 +195,21 @@ private:
     void galaxy_spots(std::vector<Spot>& out) const;
     void task_spots(std::vector<Spot>& out) const;
     void words_spots(std::vector<Spot>& out) const;
+    void goal_spots(std::vector<Spot>& out, const editor_places::Places& places) const;
+    void card_spots(std::vector<Spot>& out, const editor_places::Places& places) const;
     void status_spots(std::vector<Spot>& out) const;
-    [[nodiscard]] Sentences sentences() const;
+    // The page "console" (editor_console.cpp).
+    void console_spots(std::vector<Spot>& out) const;
+    [[nodiscard]] editor_places::Places console_places() const;
+    Transition press_console(int id);
+    void show_view(ConsoleView view);
+    void next_view(int by);
+    void to_the_map();  // where the canvas shows one thing at a time: a star is asked for
+    [[nodiscard]] Transition change_screen(EditorPage page);  // between the guide and the page "console"
+    // Where the parts of the page are that both have.
+    [[nodiscard]] editor_places::Places places() const;
+    [[nodiscard]] Sentences sentences(const editor_places::Places& at) const;
+    [[nodiscard]] TextWidth area_width(const editor_places::Places& at) const;
     [[nodiscard]] const editor::Task* chosen_task() const;
     [[nodiscard]] std::vector<std::string> rival_names() const;
     [[nodiscard]] std::string race_name(int race) const;
@@ -212,6 +256,16 @@ private:
     void draw_status(NativePainter& painter);
     void draw_spot(NativePainter& painter, const Spot& spot);
     void draw_map(NativePainter& painter, render::Rect area, bool places);
+    // Of the page "console" (editor_console_draw.cpp).
+    void draw_console(Surface& surface);
+    void draw_goals(NativePainter& painter, const editor_places::Places& at);
+    void draw_open_field(NativePainter& painter, const editor_places::Places& at);
+    void draw_area(NativePainter& painter, const editor_places::Places& at);
+    void draw_console_status(NativePainter& painter, const editor_places::Places& at);
+    void draw_console_spot(NativePainter& painter, const editor_places::Places& at, const Spot& spot);
+    void draw_console_frame(Surface& surface, NativePainter& painter, const editor_places::Places& at);
+    [[nodiscard]] std::string field_words() const;  // what the open field asks, or the star under the pointer
+    [[nodiscard]] std::string lamp_words() const;   // whether everything is saved
     void heard(const NativePainter& painter, const TextLook& look, std::string_view text, std::int32_t room) const;
     std::int32_t lines(NativePainter& painter, const TextLook& look, render::Point at, std::string_view text,
                        std::int32_t width, std::size_t most) const;
@@ -222,8 +276,12 @@ private:
     EditorPlace* place_;
     LiveLanguage language_;
     Host host_;
+    bool console_ = false;             // this screen shows the page "console", for as long as it is open
+    std::array<bool, 2> size_room_{};  // a larger and a finer size are left
+    struct FramePicture;               // the frame as it was put together last
+    std::shared_ptr<FramePicture> picture_{};
     Heard heard_{};
-    bool keys_ = false;          // the last input was a key: the map shows the star it is at
+    bool keys_ = false;          // the last input was a key: the map shows its star, a goal its field
     std::optional<int> held_{};  // the button that is held down
     bool inside_ = false;        // and the pointer is on it
     bool leave_anyway_ = false;  // Escape was pressed though nothing could be saved
@@ -239,13 +297,14 @@ private:
 
 // The numbers of the spots, for the program's own tests.
 namespace editor_spot {
-inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kTakeIt = 6;
+inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kTakeIt = 6, kConsole = 7;
 inline constexpr int kTitle = 10, kSeat = 20, kRemoveRival = 30, kRace = 40, kStrength = 60;
 inline constexpr int kSize = 80, kNewGalaxy = 90, kGalaxyBefore = 91;
 inline constexpr int kMap = 100, kLess = 101, kMore = 102, kStarName = 103, kRemoveTask = 104, kCard = 110;
 inline constexpr int kHandGoal = 160;     // + the goal's number: one written by hand
 inline constexpr int kFieldOfTask = 200;  // + 10 * the goal's number + the number of the field in its sentence
 inline constexpr int kWhich = 120, kArea = 122, kShow = 123;
+inline constexpr int kTab = 130, kZoom = 134, kRedo = 136, kHelp = 137;  // page "console"
 }  // namespace editor_spot
 
 // The place of the text on the page "words", and how many lines of it are seen at once.

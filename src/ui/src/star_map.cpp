@@ -15,7 +15,9 @@ namespace {
 // The star pictures of the galaxy map: six sizes for each class, then the frames of the black hole by step.
 constexpr std::string_view kArchive = "BUFFER0.LBX";
 constexpr std::size_t kFirstStar = 148, kSizesInArchive = 6, kBlackHole = 184, kBlackHoleSteps = 4;
-constexpr std::size_t kSmallest = 3;      // the picture of a large star on this map; the others are smaller
+constexpr std::size_t kFirstSize = 1;  // the largest picture that is used
+constexpr std::string_view kSkyArchive = "STARBG.LBX";
+constexpr std::size_t kSkyLayers = 3;
 constexpr std::int32_t kEdge = 12;        // room for the pictures at the border
 constexpr std::int32_t kClickReach = 14;  // pixels round a star
 constexpr TextLook kNameLook{.font = 2, .shade = {8, 8, 9}, .outline = 4};
@@ -33,14 +35,21 @@ Expected<StarMapArt, std::string> load_star_map_art(Assets& assets) {
         for (std::size_t s = 0; s < StarMapArt::kSizes; ++s) {
             const bool hole = c + 1 == StarMapArt::kClasses;
             const std::size_t entry =
-                hole ? kBlackHole + kBlackHoleSteps - 1
-                     : kFirstStar + kSizesInArchive * c + std::min(kSmallest + s, kSizesInArchive - 1);
+                hole ? kBlackHole + std::min(kFirstSize + s, kBlackHoleSteps - 1)
+                     : kFirstStar + kSizesInArchive * c + std::min(kFirstSize + s, kSizesInArchive - 1);
             auto sprite = assets.sprite(kArchive, entry);
             if (!sprite) {
                 return Unexpected<std::string>{std::format("star map: {}", sprite.error())};
             }
             art.stars[c][s] = to_pixels(**sprite);
         }
+    }
+    for (std::size_t k = 0; k < kSkyLayers; ++k) {
+        auto layer = assets.sprite(kSkyArchive, k);
+        if (!layer) {
+            return Unexpected<std::string>{std::format("star map: {}", layer.error())};
+        }
+        art.sky.push_back(to_pixels(**layer));
     }
     return art;
 }
@@ -77,13 +86,24 @@ std::optional<int> star_map_under(const editor::GalaxyFacts& galaxy, render::Rec
 }
 
 void draw_star_map(NativePainter& painter, const StarMapArt& art, const editor::GalaxyFacts& galaxy, render::Rect area,
-                   const std::vector<StarMapName>& names) {
+                   const std::vector<StarMapName>& names, StarMapLook look) {
     render::Framebuffer8& pixels = painter.surface().pixels();
     pixels.fill_rect(area, painter.colour({0, 0, 0}));
+    const render::ClipRect inside{area.x, area.y, area.x + area.w - 1, area.y + area.h - 1};
+    for (std::size_t k = 0; look.sky && k < art.sky.size(); ++k) {
+        const render::Size piece = art.sky[k].size;
+        for (std::int32_t y = area.y; piece.h > 0 && y < area.y + area.h; y += piece.h) {
+            for (std::int32_t x = area.x; piece.w > 0 && x < area.x + area.w; x += piece.w) {
+                painter.image(art.sky[k], {x, y}, &inside);
+            }
+        }
+    }
+    constexpr std::size_t kMostLarger = 2;
+    const std::size_t largest = kMostLarger - std::min(look.larger, kMostLarger);
     for (int i = 0; i < static_cast<int>(galaxy.stars.size()); ++i) {
         const editor::StarFact& s = galaxy.stars[static_cast<std::size_t>(i)];
         const auto c = std::min(static_cast<std::size_t>(s.spectral), StarMapArt::kClasses - 1);
-        const PixelImage& picture = art.stars[c][std::min<std::size_t>(s.size, StarMapArt::kSizes - 1)];
+        const PixelImage& picture = art.stars[c][std::min(largest + s.size, StarMapArt::kSizes - 1)];
         const render::Point p = star_map_at(galaxy, area, i);
         painter.image(picture, {p.x - picture.size.w / 2, p.y - picture.size.h / 2});
     }
@@ -104,22 +124,24 @@ void draw_star_map(NativePainter& painter, const StarMapArt& art, const editor::
             }
         }
         // The name under the star, above it at the lower edge, and never over a border.
-        TextLook look = kNameLook;
-        look.body = name.colour;
-        const std::int32_t width = painter.width(look, name.text);
+        TextLook letters = kNameLook;
+        letters.body = name.colour;
+        letters.font = largest == 0 ? 3 : letters.font;
+        const std::int32_t rows = largest == 0 ? 15 : 12;
+        const std::int32_t width = painter.width(letters, name.text);
         const std::int32_t x =
             std::clamp(p.x - width / 2, area.x + 2, std::max(area.x + 2, area.x + area.w - width - 2));
         // Above it when there is no room below, or another name.
         const auto free = [&](std::int32_t top) {
             return std::ranges::none_of(written, [&](const render::Rect& r) {
-                return x < r.x + r.w && r.x < x + width && top < r.y + r.h && r.y < top + 12;
+                return x < r.x + r.w && r.x < x + width && top < r.y + r.h && r.y < top + rows;
             });
         };
-        const std::int32_t below = p.y + 11, above = p.y - 20;
-        const bool room = below + 13 <= area.y + area.h;
+        const std::int32_t below = p.y + 11, above = p.y - 8 - rows;
+        const bool room = below + rows + 1 <= area.y + area.h;
         const std::int32_t y = room && (free(below) || !free(above) || above < area.y) ? below : above;
-        written.push_back({x, y, width, 12});
-        painter.text(look, {x, y}, name.text);
+        written.push_back({x, y, width, rows});
+        painter.text(letters, {x, y}, name.text);
     }
 }
 

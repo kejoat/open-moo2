@@ -3,7 +3,9 @@
 #include "wide_stage.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -113,6 +115,36 @@ int picture_step(render::Size area, const Options& options, Widescreen setting, 
         than = p.logical;
     }
     return out;
+}
+
+OwnStep own_step(render::Size area, const Options& options, Widescreen setting, int chosen, const ui::OwnSize& wanted) {
+    if (!uses_wide_stage(options, setting) || options.canvas_width > 0) {
+        return {};
+    }
+    const auto at = [&](int step) {
+        return render::compute_presentation(area, run_scaling(options, setting, false, step));
+    };
+    // All sizes of this window, the largest dots first; "fill" is no whole step and comes before them all.
+    std::vector<int> sizes;
+    if (at(0).scale == 0) {
+        sizes.push_back(0);
+    }
+    const render::PictureSteps steps = render::picture_steps(area);
+    for (int step = steps.largest; step >= steps.smallest && step > 0; --step) {
+        sizes.push_back(step);
+    }
+    if (sizes.empty()) {
+        return {};
+    }
+    const auto fits = [&](int step) {
+        const render::Size canvas = at(step).logical;
+        return step > 0 && (chosen > 0 ? step <= chosen : canvas.w >= wanted.least.w && canvas.h >= wanted.least.h);
+    };
+    const auto found = std::ranges::find_if(sizes, fits);
+    // Too small for it: as large as everything else. Finer than there is: the finest.
+    const std::ptrdiff_t first = found != sizes.end() ? found - sizes.begin() : chosen > 0 ? std::ssize(sizes) - 1 : 0;
+    const std::ptrdiff_t place = std::clamp<std::ptrdiff_t>(first + wanted.finer, 0, std::ssize(sizes) - 1);
+    return {sizes[static_cast<std::size_t>(place)], place > 0, place + 1 < std::ssize(sizes)};
 }
 
 std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting, int picture_size) noexcept {

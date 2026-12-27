@@ -1,0 +1,3 @@
+openmoo2-inter provides one font file, input of a tool of the build:
+
+  find_file(OPENMOO2_INTER_FONT "openmoo2-inter/InterVariable.ttf" REQUIRED)

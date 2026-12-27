@@ -18,9 +18,10 @@ namespace openmoo2::ui {
 // Pictures by class (blue to brown, then the black hole) and size, in the colours of the galaxy map.
 struct StarMapArt {
     static constexpr std::size_t kClasses = 7;
-    static constexpr std::size_t kSizes = 3;
+    static constexpr std::size_t kSizes = 5;  // the largest first; a star has one of three sizes
     formats::Vga6Palette colours{};
     std::array<std::array<PixelImage, kSizes>, kClasses> stars{};
+    std::vector<PixelImage> sky{};  // the star field behind the galaxy map, far to near
 };
 [[nodiscard]] Expected<StarMapArt, std::string> load_star_map_art(Assets& assets);
 
@@ -37,7 +38,12 @@ struct StarMapName {
     formats::Vga6 colour{};
     bool ring = false;  // somebody's home
 };
+// A map with more room.
+struct StarMapLook {
+    std::size_t larger = 0;  // so many steps larger pictures, at most 2, and larger names with the last one
+    bool sky = false;        // the star field in place of black ground
+};
 void draw_star_map(NativePainter& painter, const StarMapArt& art, const editor::GalaxyFacts& galaxy, render::Rect area,
-                   const std::vector<StarMapName>& names);
+                   const std::vector<StarMapName>& names, StarMapLook look = {});
 
 }  // namespace openmoo2::ui

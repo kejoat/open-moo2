@@ -155,6 +155,10 @@ openmoo2_add_module(ui
         src/mods_screen.cpp
         src/editor_draw.cpp
         src/editor_screen.cpp
+        src/console_frame.cpp
+        src/editor_console.cpp
+        src/editor_console_draw.cpp
+        src/reading_font.cpp
         src/star_map.cpp
         src/message_log_screen.cpp
         src/run_status_screen.cpp
@@ -187,3 +191,20 @@ openmoo2_add_module(ui
         src/wide_scenes.cpp
         src/wide_tactical.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::editor openmoo2::render openmoo2::audio)
+
+# The letters for long texts (#1726, docs/design/reading-font.md): a tool of ours makes pictures of the font Inter, which
+# comes unchanged through cmake/vcpkg-ports. The tool refuses every other file than the one with this SHA-256.
+set(inter_sha256 4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf)
+find_file(OPENMOO2_INTER_FONT "openmoo2-inter/InterVariable.ttf" REQUIRED)
+add_executable(openmoo2_make_reading_letters tools/make_reading_letters.cpp)
+openmoo2_configure_target(openmoo2_make_reading_letters)
+target_link_libraries(openmoo2_make_reading_letters PRIVATE openmoo2::core)
+set(reading_letters "${CMAKE_CURRENT_BINARY_DIR}/made/reading_letters.inc")
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/made")
+add_custom_command(OUTPUT "${reading_letters}"
+    COMMAND openmoo2_make_reading_letters "${OPENMOO2_INTER_FONT}" ${inter_sha256} "${reading_letters}"
+    DEPENDS openmoo2_make_reading_letters "${OPENMOO2_INTER_FONT}"
+    COMMENT "Pictures of the letters for long texts"
+    VERBATIM)
+target_sources(openmoo2_ui PRIVATE "${reading_letters}")
+target_include_directories(openmoo2_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/made")

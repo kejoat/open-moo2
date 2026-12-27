@@ -126,6 +126,14 @@ struct TrueScene {
     std::array<std::uint8_t, 2> holes{};
 };
 
+// A screen that wants dots of a size of its own (Remake, the campaign editor's console, #1726): the smallest canvas it
+// likes, and how many steps finer (or, below 0, larger) than that the player has asked for on it.
+struct OwnSize {
+    render::Size least{};
+    std::int32_t finer = 0;
+    friend bool operator==(const OwnSize&, const OwnSize&) = default;
+};
+
 // The sound of a left click (docs/re/game-audio.md): the original plays one sound for a plain field and another one for
 // a button, and none where nothing can be clicked.
 enum class ClickSound : std::uint8_t { none, field, button };
@@ -423,6 +431,10 @@ public:
     // battle as long as its field is not in sight, a list with more entries than lines. The answer must not change
     // while the player works with the screen. docs/design/tall-screens.md has the list of all screens.
     [[nodiscard]] virtual bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const { return false; }
+    // The size of its dots this screen asks for; none = the one of all screens. The app then gives it the whole window
+    // at the largest whole step with such a canvas, and says whether another step is left on either side.
+    [[nodiscard]] virtual std::optional<OwnSize> own_size() const { return std::nullopt; }
+    virtual void own_size_room(bool /*larger*/, bool /*finer*/) {}
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }
