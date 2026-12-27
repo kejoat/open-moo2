@@ -1056,8 +1056,9 @@ private:
         }
         std::string lost;  // a part of the window that is left out
         auto screen =
-            snapshot ? battle_question_screen(session_, q, *snapshot, worker_->confirmed(),
-                                              [w = worker_](BattleAnswer a) { w->reply(a); }, &lost)
+            snapshot ? battle_question_screen(
+                           session_, q, *snapshot, worker_->confirmed(), [w = worker_](BattleAnswer a) { w->reply(a); },
+                           &lost)
                      : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
         if (!lost.empty()) {
             left_out_.push_back({human_of(q), std::move(lost)});
