@@ -153,3 +153,45 @@ TEST_CASE("refused orders: transports that the barracks cannot take are named in
         }
     }
 }
+
+TEST_CASE("refused orders: no second reason when no order is possible at all (#1503)", "[app][orders][data]") {
+    const seat_test::Given given;
+    const auto t = given.open(given.made([](save::SaveFile&) {}));
+    t->sit(0);
+    app::Session& s = t->session;
+    // A save from the middle of a turn that waits for a file of the data: every order is refused and says why.
+    s.turn = std::make_shared<app::TurnRecord>();
+    s.turn->kept = true;
+    const std::size_t planet = capital(*s.save);
+    const std::uint16_t colony = s.save->planets[planet].colony;
+
+    // The colonists of a colony put down on another job of their own.
+    const auto handlers = app::colonist_handlers(s);
+    const ui::Transition dropped =
+        handlers.drop({.colony = colony, .pop = 0}, colony, 1, [](std::optional<ui::CarriedColonists>) {});
+    CHECK(dropped.next == nullptr);
+    CHECK_FALSE(s.data_notice.empty());
+
+    // A colonise order taken back on the planets list, answered with YES.
+    s.data_notice.clear();
+    sim::PlanetsListShip ship;
+    ship.eta.assign(s.save->stars.size(), 1);
+    ship.star = static_cast<std::int16_t>(s.save->planets[planet].star);
+    sim::PlanetsListPlanet goal;
+    goal.name = "X";
+    ui::Transition asked = app::undo_send_flow(s, ship, goal);
+    REQUIRE(asked.next != nullptr);
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    stack.push(std::move(asked.next));
+    ui::InputEvent yes;
+    yes.type = ui::InputEvent::Type::key_down;
+    yes.key = ui::Key::character;
+    yes.character = 'y';
+    stack.handle(yes);
+    for (int n = 0; n < seat_test::kScreenTicks; ++n) {
+        stack.tick();
+    }
+    CHECK_FALSE(s.data_notice.empty());  // the order was tried
+    CHECK(stack.empty());
+}
