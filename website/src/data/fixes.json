@@ -183,8 +183,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Corrects all three.",
-				"de": "Behebt alle drei."
+				"en": "Corrects all three. The monsters are as many as in the original for the size and the difficulty, and stand as far apart as the map allows.",
+				"de": "Behebt alle drei. Es gibt so viele Monster wie im Original bei dieser Größe und Schwierigkeit, und sie stehen so weit auseinander, wie die Karte es zulässt."
 			},
 			"play": "yes",
 			"default": {
@@ -220,6 +220,15 @@
 					"event": "built",
 					"issue": 239,
 					"commit": "fdd4a855"
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1760,
+					"note": {
+						"en": "The number of the monsters is set first and is the original's again. Before, the larger distance left room for one or two of them only. Only new galaxies change.",
+						"de": "Die Zahl der Monster steht zuerst fest und ist wieder die des Originals. Vorher ließ der größere Abstand nur Platz für eines oder zwei. Nur neue Galaxien ändern sich."
+					}
 				}
 			]
 		},

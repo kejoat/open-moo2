@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -837,8 +838,10 @@ TEST_CASE("galaxy options: the stronger neighbour planet can be settled with the
     CHECK(sum == 0xb9deb4abc299b961ULL);  // from the program before the repair
     sim::NewGameSettings campaign;
     CHECK_FALSE(sim::make_galaxy_settings(campaign, {}, 1).rich_neighbour_any);
+    CHECK_FALSE(sim::make_galaxy_settings(campaign, {}, 1).monsters_as_before);
     campaign.drawn_for = std::uint8_t{1};
     CHECK(sim::make_galaxy_settings(campaign, {}, 1).rich_neighbour_any);
+    CHECK(sim::make_galaxy_settings(campaign, {}, 1).monsters_as_before);
     // One of the two alone makes the galaxy it always made.
     for (std::uint32_t seed = 1; seed <= 40; ++seed) {
         for (const bool rich : {false, true}) {
@@ -1045,22 +1048,124 @@ TEST_CASE("galaxy settings: the steps that may be chosen (#1693)", "[galaxy][opt
     CHECK(sim::next_galaxy_step(stars, most, 1, true, more) == 2);
 }
 
-TEST_CASE("galaxy settings: more space monsters in the maps of campaigns that exist (#1696)", "[galaxy][options]") {
-    // The step's numbers changed on 2026-12-27; a map with a fixed seed asks for those of before.
-    auto s = settings(11, 3, 8);
-    s.difficulty = 4;
-    s.options = sim::galaxy_options_from({"opt.galaxy.more_space_monsters", "fix.galaxy.generator_quirks"});
-    const auto in = synthetic_inputs();
-    int today = 0, before = 0;
-    for (std::uint32_t seed = 1; seed <= 10; ++seed) {
-        s.seed = seed;
-        s.more_monsters_apart = false;
-        today += sim::generate_galaxy(classic_rules(), in, s)->monster_ships;
-        s.more_monsters_apart = true;
-        before += sim::generate_galaxy(classic_rules(), in, s)->monster_ships;
+namespace {
+
+// Space monsters of `count` galaxies without the guardians of Orion, and how far each stands from the next one.
+struct Monsters {
+    int number = 0;
+    double apart = 0;
+};
+Monsters monsters_in(const std::vector<std::string>& enabled, std::uint8_t size, std::uint8_t difficulty,
+                     std::uint32_t count, bool as_before = false) {
+    static const auto rules = classic_rules();
+    static const auto in = synthetic_inputs();
+    Monsters out;
+    double sum = 0;
+    int pairs = 0;
+    for (std::uint32_t seed = 1; seed <= count; ++seed) {
+        auto s = settings(seed * 7919, size, 3);
+        s.age = static_cast<std::uint8_t>(seed % 3);
+        s.difficulty = difficulty;
+        s.options = sim::galaxy_options_from(enabled);
+        s.monsters_as_before = as_before;
+        const auto g = sim::generate_galaxy(rules, in, s);
+        REQUIRE(g.has_value());
+        out.number += g->monster_ships - 1;
+        for (const auto& [star, who] : g->monster_list) {
+            double nearest = 0;
+            for (const auto& [other, its] : g->monster_list) {
+                const auto &a = g->stars[static_cast<std::size_t>(star)],
+                           &b = g->stars[static_cast<std::size_t>(other)];
+                const double away = std::hypot(a.x - b.x, a.y - b.y);
+                if (star != 0 && other != 0 && star != other && (nearest == 0 || away < nearest)) {
+                    nearest = away;
+                }
+            }
+            sum += nearest;
+            pairs += nearest > 0 ? 1 : 0;
+        }
     }
-    CHECK(before < 50);
-    CHECK(today > 2 * before);
+    out.apart = sum / std::max(pairs, 1);
+    return out;
+}
+const std::string kRepair = "fix.galaxy.generator_quirks";
+
+}  // namespace
+
+TEST_CASE("space monsters: with the repair as many as in the original, and farther apart (#1760)",
+          "[galaxy][options]") {
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (const std::uint8_t difficulty : {std::uint8_t{0}, std::uint8_t{4}}) {
+            const std::uint32_t count = size == 0 ? 400 : 120;
+            const Monsters original = monsters_in({}, size, difficulty, count);
+            const Monsters repaired = monsters_in({kRepair}, size, difficulty, count);
+            INFO("size " << int{size} << ", difficulty " << int{difficulty} << ": " << original.number << " monsters, "
+                         << original.apart << " units apart, repaired " << repaired.number << ", " << repaired.apart);
+            CHECK(std::abs(repaired.number - original.number) * 100 <= original.number * 12);
+            CHECK((size == 0 || repaired.apart > original.apart));
+        }
+    }
+}
+
+TEST_CASE("space monsters: more stars have more of them, fewer stars fewer (#1760)", "[galaxy][options]") {
+    for (const std::uint8_t size : {std::uint8_t{0}, std::uint8_t{2}}) {
+        const std::uint32_t count = size == 0 ? 400 : 100;
+        const auto with = [&](const std::string& id) { return monsters_in({kRepair, id}, size, 4, count).number; };
+        const int usual = monsters_in({kRepair}, size, 4, count).number;
+        INFO("size " << int{size} << ", usually " << usual);
+        CHECK(with("opt.galaxy.half_stars") < usual * 0.75);
+        CHECK(with("opt.galaxy.double_stars") > usual * 1.7);
+        CHECK(with("opt.galaxy.triple_stars") > usual * 2.4);
+        CHECK(with("opt.galaxy.shape_16_9") > usual * 1.2);
+        CHECK(with("opt.galaxy.shape_32_9") > usual * 2.4);
+    }
+}
+
+TEST_CASE("space monsters: every step is felt in every size and on every difficulty (#1760)", "[galaxy][options]") {
+    const sim::GalaxySetting& setting = setting_with("opt.galaxy.more_space_monsters");
+    for (const bool fixed : {false, true}) {
+        for (std::uint8_t size = 0; size < 4; size += 3) {
+            for (const std::uint8_t difficulty : {std::uint8_t{0}, std::uint8_t{4}}) {
+                int before = 0;
+                for (std::size_t step = 0; step < setting.count; ++step) {
+                    std::vector<std::string> enabled;
+                    sim::set_galaxy_setting(enabled, setting, step);
+                    if (fixed) {
+                        enabled.push_back(kRepair);
+                    }
+                    const int now = monsters_in(enabled, size, difficulty, size == 0 ? 500 : 60).number;
+                    INFO("repair " << fixed << ", size " << int{size} << ", difficulty " << int{difficulty} << ", step "
+                                   << step << ": " << now << " after " << before);
+                    CHECK(now * 100 > before * 115);
+                    before = now;
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("space monsters: the original's way and the maps of campaigns that exist stay as they are (#1760)",
+          "[galaxy][options]") {
+    // Without the repair the flag means nothing: the original places them.
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+        auto s = settings(seed, static_cast<std::uint8_t>(seed % 4), 6);
+        s.difficulty = 4;
+        const auto a = sim::generate_galaxy(rules, in, s);
+        s.monsters_as_before = true;
+        const auto b = sim::generate_galaxy(rules, in, s);
+        REQUIRE(a.has_value());
+        REQUIRE(b.has_value());
+        CHECK(a->monster_list == b->monster_list);
+        CHECK(a->rng_after == b->rng_after);
+    }
+    // A map with a fixed seed has the few of before, with "more" hardly more.
+    const Monsters few = monsters_in({kRepair}, 3, 4, 60, true);
+    const Monsters more = monsters_in({kRepair, "opt.galaxy.more_space_monsters"}, 3, 4, 60, true);
+    CHECK(few.number < 60 * 3);
+    CHECK(more.number < 60 * 3);
+    CHECK(monsters_in({kRepair}, 3, 4, 60).number > 60 * 5);
 }
 
 TEST_CASE("galaxy settings: the scarce steps keep what a home is promised, whatever repairs are on (#1693)",

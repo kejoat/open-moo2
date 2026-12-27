@@ -90,7 +90,8 @@ struct GalaxyOptions {
     // fix.galaxy.nebula_kind_repeat: a nebula kind already drawn is drawn again, so that no two nebulae look the same.
     bool distinct_nebula_kinds = false;
     // fix.galaxy.generator_quirks: the food world of a home is searched with a list of its own, the planet limit looks
-    // at the body it removes, the monsters keep their distance in galaxy units.
+    // at the body it removes, the number of the monsters is the original's and their distance is worked out in galaxy
+    // units.
     bool fix_generator_quirks = false;
     // fix.newgame.advanced_start_lists: the planet lists of the advanced start per empire, without stale records, and
     // an unfinished round is taken back completely.
@@ -202,9 +203,10 @@ struct GalaxySettings {
     // A wide galaxy as high as the original's and only wider, as made from 2026-12-26 to 27 (#1430). A campaign's map
     // with a fixed seed asks for it, too (#1683).
     bool shape_as_high = false;
-    // "More" space monsters (GalaxyOptions::space_monsters 1) as in all games until 2026-12-27: three times the chance,
-    // but as far apart as usual, so hardly more of them (#1696). Asked for by the same maps.
-    bool more_monsters_apart = false;
+    // Space monsters as in all games until 2026-12-27 (#1760): with fix_generator_quirks a distance between them that
+    // leaves room for one or two, and for "more" (GalaxyOptions::space_monsters 1) three times the chance. Asked for by
+    // the same maps.
+    bool monsters_as_before = false;
 };
 
 // One star of a new galaxy.
