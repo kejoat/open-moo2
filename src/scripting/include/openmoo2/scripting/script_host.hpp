@@ -11,6 +11,7 @@
 //   if (host.state().stop) { ... tell the player once ... }
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -37,8 +38,15 @@ inline constexpr std::uint64_t kEventCost = 20'000;
 // With fewer instructions left the turn counts as used up: no script could do anything with them.
 inline constexpr std::uint64_t kLeastInstructions = 5'000;
 
-enum class Fault : std::uint8_t { none, error, instructions, memory };
+// `machine`: not the script but this PC is the reason (no memory left, a C library that calculates differently). On
+// another PC the same script would go on, so whoever plays must not go on without it.
+enum class Fault : std::uint8_t { none, error, instructions, memory, machine };
 [[nodiscard]] std::string_view to_string(Fault fault) noexcept;
+
+// What an engine throws when the PC cannot run scripts, now or at all.
+struct MachineFault : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 
 struct EngineResult {
     Fault fault = Fault::none;
@@ -128,6 +136,13 @@ public:
     }
 
     [[nodiscard]] const ScriptState& state() const noexcept { return state_; }
+    // After a start() that failed: whose fault it was.
+    [[nodiscard]] Fault start_fault() const noexcept { return start_fault_; }
+    // Whether the events of this turn have used more than half of its instructions. Whoever tells about many moments
+    // (the battles of a turn) stops there, so that an honest script always has enough left for the end of the turn.
+    [[nodiscard]] bool half_used(std::int64_t turn) const noexcept {
+        return state_.turn == turn && state_.instructions > limits_.instructions_per_turn / 2;
+    }
     // What went wrong last, in the words of the script or of Lua (clean_text). For authors, never for the player's box
     // and not in the save.
     [[nodiscard]] const std::string& detail() const noexcept { return detail_; }
@@ -144,6 +159,7 @@ private:
     Limits limits_;
     ScriptState state_;
     std::string detail_;
+    Fault start_fault_ = Fault::none;
     std::uint32_t printed_ = 0;  // lines in this turn; only the log depends on it, so it is not in the save
 };
 

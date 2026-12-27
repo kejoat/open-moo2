@@ -33,6 +33,9 @@ namespace openmoo2::test {
 
 namespace fs = std::filesystem;
 
+// The scripts of campaigns the player of these games has allowed before (Session::options); empty = none.
+inline std::string scripts_allowed_in_tests{};
+
 struct Case {
     fs::path save;
     std::vector<render::Point> start{{578, 453}};
@@ -134,6 +137,7 @@ inline std::unique_ptr<Game> open(const fs::path& save, const std::string& data,
     g->session.comforts = mode == save::SidecarMode::classic ? ComfortFeatures::none() : ComfortFeatures{};
     g->session.comforts.turn_warning = false;
     g->session.save_dir = folder;
+    g->session.options.allowed_scripts = scripts_allowed_in_tests;
     auto map = app::open_galaxy_map(g->options, g->session);
     INFO((map ? std::string{} : map.error()));
     REQUIRE(map);

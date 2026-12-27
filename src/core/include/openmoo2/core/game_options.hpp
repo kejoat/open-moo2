@@ -80,6 +80,7 @@ struct GameOptions {
     LastNewGame new_game{};         // nor these: the page before a new game writes them
     std::string declined_states{};  // nor this: the further states "Continue" is not to offer again (#1122)
     std::string load_folder{};      // the folder chosen last on the page LOAD, UTF-8 (#1800, Remake)
+    std::string allowed_scripts{};  // nor this: the scripts of campaigns the player has said yes to (#159)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

@@ -14,6 +14,7 @@
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/sim/map_counts.hpp"
@@ -233,6 +234,20 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (const auto marks = campaign::parse_marks(lines, 3)) {
         const auto again = campaign::parse_marks(campaign::mark_lines(*marks), 3);
         if (!again || !(*again == *marks)) {
+            __builtin_trap();
+        }
+    }
+    // The state of a script: what is read comes back, whether the script goes on or has ended.
+    static const campaign::Package scripted = [] {
+        campaign::Package out;
+        out.campaign.script = campaign::kScriptFile;
+        out.files.files.emplace_back(campaign::kScriptFile, "");  // SHA-256 of nothing is in the seed
+        return out;
+    }();
+    if (auto script = campaign::parse_script(lines, scripted)) {
+        script->ended_now = false;  // not in a save
+        const auto again = campaign::parse_script(campaign::script_lines(*script), scripted);
+        if (!again || !(*again == *script)) {
             __builtin_trap();
         }
     }

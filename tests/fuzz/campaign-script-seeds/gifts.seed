@@ -1,0 +1,9 @@
+on('turn_end', function(e)
+  act.give_money('player', 10 * e.turn - 15)
+  act.give_technology('rival', 100 + e.turn)
+  act.give_building('player', 'gate', 35)
+  act.give_leader('player', 5 + e.turn)
+  act.reveal_star('third', 'far')
+  if e.turn == 2 then act.message('hello') end
+end)
+on('goal_reached', function(e) act.add('trust', #e.goal) end)

@@ -1,0 +1,8 @@
+on('battle_start', function(e)
+  act.add('trust', 1)
+  if e.attacker and not game.at_war(e.attacker, e.defender) then act.declare_war(e.attacker, e.defender) end
+  act.give_money(e.defender, 50)
+end)
+on('battle_round', function(e)
+  if e.round == 3 then act.set_flag('met', game.ships_at('player', 'gate') > 0) end
+end)

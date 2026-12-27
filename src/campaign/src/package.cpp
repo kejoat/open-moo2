@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "checks.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -19,6 +20,12 @@ namespace {
 
 constexpr std::string_view kMain = "campaign.json", kTextFolder = "text/", kTextEnding = ".json";
 constexpr std::size_t kMostTextFiles = 30;
+constexpr std::size_t kMostFiles = kMostTextFiles + 2;  // campaign.json and the script
+
+// The largest size of a file.
+std::size_t most_bytes(std::string_view name) {
+    return name == kScriptFile ? scripting::kMaxScriptBytes : kMaxTextFile;
+}
 
 // The language of "text/en.json", nothing for any other name.
 std::optional<std::string_view> text_language(std::string_view name) {
@@ -36,9 +43,9 @@ std::string not_read(std::string_view name, const ReadError& error, bool german)
     return std::format("{}: {}", name, german ? error.text_de() : error.text());
 }
 
-// A whole file, at most kMaxTextFile bytes; `name` is what the message calls it.
+// A whole file, not larger than it may be; `name` is what the message calls it.
 Expected<std::string, std::string> read_file(const std::filesystem::path& path, std::string_view name, bool german) {
-    auto text = openmoo2::read_file_text(path, kMaxTextFile, kPatience);
+    auto text = openmoo2::read_file_text(path, most_bytes(name), kPatience);
     if (!text) {
         return Unexpected{not_read(name, text.error(), german)};
     }
@@ -56,6 +63,34 @@ void pass_over(PackageFiles& files, const std::string& name) {
     constexpr std::size_t kMost = 10;
     if (files.passed_over.size() < kMost) {
         files.passed_over.push_back(name);
+    }
+}
+
+// The script as a text: nothing of it runs here, for the player has not said yes to it yet. A saved game goes on
+// without a script that this program does not take (parse_script), so for it this is only a warning.
+void check_script(const Campaign& campaign, const PackageFiles& files, std::vector<Problem>& problems, FilesFrom from) {
+    const std::string* text = files.find(kScriptFile);
+    if (campaign.script.empty()) {
+        if (text != nullptr && room_for(problems, true)) {
+            problems.push_back(
+                {.warning = true,
+                 .file = std::string{kScriptFile},
+                 .text =
+                     std::format("campaign.json does not name it (\"script\": \"{}\"): it is not used", kScriptFile),
+                 .text_de = std::format("campaign.json nennt es nicht (\"script\": \"{}\"): Es wird nicht benutzt",
+                                        kScriptFile)});
+        }
+        return;
+    }
+    if (!room_for(problems, false)) {
+        return;
+    }
+    if (text == nullptr) {
+        problems.push_back({.file = std::string{kScriptFile},
+                            .text = "campaign.json names it, but the file is missing",
+                            .text_de = "campaign.json nennt es, aber die Datei fehlt"});
+    } else if (const std::string why = scripting::check_script_text(*text); !why.empty()) {
+        problems.push_back(script_problem(why, from == FilesFrom::save));
     }
 }
 
@@ -116,17 +151,18 @@ std::string too_many_texts(bool german) {
 std::string fault_of_parts(const PackageFiles& files, bool german) {
     std::size_t total = 0;
     for (const auto& [name, text] : files.files) {
-        if (name != kMain && !text_language(name)) {
+        if (name != kMain && name != kScriptFile && !text_language(name)) {
             return german ? std::format("{} ist keine Datei einer Kampagne", log::untrusted(name, 60))
                           : std::format("{} is no file of a campaign", log::untrusted(name, 60));
         }
-        if (text.size() > kMaxTextFile) {
-            return german ? std::format("{} hat {} Bytes, erlaubt sind höchstens {}", name, text.size(), kMaxTextFile)
-                          : std::format("{} has {} bytes, at most {} are allowed", name, text.size(), kMaxTextFile);
+        if (text.size() > most_bytes(name)) {
+            return german
+                       ? std::format("{} hat {} Bytes, erlaubt sind höchstens {}", name, text.size(), most_bytes(name))
+                       : std::format("{} has {} bytes, at most {} are allowed", name, text.size(), most_bytes(name));
         }
         total += text.size();
     }
-    if (files.files.size() > kMostTextFiles + 1) {
+    if (files.files.size() > kMostFiles) {
         return too_many_texts(german);
     }
     if (total <= kMaxPackedSize) {
@@ -199,6 +235,23 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
             pass_over(out, name);
         }
     }
+    // The script, a file of its own beside the texts; a link is not followed, as there.
+    const std::filesystem::path scripts = folder / "script";
+    std::error_code kind;
+    if (!std::filesystem::is_symlink(scripts, kind) && !std::filesystem::is_symlink(scripts / "main.lua", kind) &&
+        std::filesystem::is_regular_file(scripts / "main.lua", kind)) {
+        auto text = read_file(scripts / "main.lua", kScriptFile, german);
+        if (!text) {
+            return Unexpected{text.error()};
+        }
+        out.files.emplace_back(kScriptFile, std::move(*text));
+    } else {
+        for (const char* near : {"main.lua", "scripts/main.lua", "script/main.lua.txt"}) {
+            if (std::filesystem::is_regular_file(folder / near, kind)) {
+                pass_over(out, near);
+            }
+        }
+    }
     std::ranges::sort(out.passed_over);
     if (std::string fault = fault_of_parts(out, german); !fault.empty()) {
         return Unexpected{std::move(fault)};
@@ -239,6 +292,7 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
         out->campaign = std::move(*read.campaign);
         out->texts.set_default_language(out->campaign.default_language);
         check_texts(out->campaign, out->texts, problems, from);
+        check_script(out->campaign, files, problems, from);
     }
     for (const std::string& name : files.passed_over) {
         if (room_for(problems, true)) {
@@ -271,13 +325,13 @@ Expected<PackageFiles, std::string> unpack_files(std::span<const std::uint8_t> b
     constexpr std::size_t kRoomForNames = 4096;
     std::size_t count = 0;
     PackageFiles out;
-    if (bytes.size() > kMaxPackedSize + kRoomForNames || !take32(bytes, count) || count > kMostTextFiles + 1) {
+    if (bytes.size() > kMaxPackedSize + kRoomForNames || !take32(bytes, count) || count > kMostFiles) {
         return Unexpected{std::format("the campaign in the save is damaged ({} bytes, {} files)", bytes.size(), count)};
     }
     for (std::size_t i = 0; i < count; ++i) {
         std::string name, text;
-        if (!take_text(bytes, name) || !take_text(bytes, text) || (name != kMain && !text_language(name)) ||
-            out.find(name) != nullptr) {
+        if (!take_text(bytes, name) || !take_text(bytes, text) ||
+            (name != kMain && name != kScriptFile && !text_language(name)) || out.find(name) != nullptr) {
             return Unexpected{std::format("the campaign in the save is damaged at file {} of {}", i + 1, count)};
         }
         out.files.emplace_back(std::move(name), std::move(text));

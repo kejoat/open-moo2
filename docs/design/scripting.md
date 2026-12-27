@@ -1,18 +1,18 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: first stage, 2026-12-26. Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: second stage, 2026-12-27: the game calls the room. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
-**What works:** the list of functions, the check of every call, the host that starts and stops a script, and the closed
-room with Lua 5.5.1. The build fetches Lua's source from www.lua.org with a fixed checksum (S84).
+**What works:** the list of functions, the check of every call, the host that starts and stops a script, the closed
+room with Lua 5.5.1, and the campaign that calls it (sections 7 and 9). The build fetches Lua's source from www.lua.org with a fixed checksum (S84).
 
-**Nothing in the game calls the host yet**, so no script can run in the game. The campaign (#287) will do that, but only
-after everything in section 9 is done.
+**Before scripts of strangers are offered in a release,** somebody who did not write it has to look at the second stage as an attacker would (section 9).
 
 ## 1. Idea
 
-- A script is one text of a campaign. It names functions for moments of the game; the game calls them.
+- A script is one text of a campaign, `script/main.lua`, which `campaign.json` names with `"script": "script/main.lua"`. It names functions for moments
+  of the game; the game calls them. All maps share it, `game.map()` says which one is played.
 - It can only **ask** questions and give **orders** from one short list. Every order becomes a command of the campaign
   and goes through the same checks as the campaign's own effects.
 - **Every event starts from nothing:** a new room is made, the text runs, the function runs, the room goes away. No
@@ -42,11 +42,23 @@ missing.
 
 | Event | When | Fields |
 |---|---|---|
-| `turn_start` | before the orders of a turn | `turn` |
+| `turn_start` | before the orders of a turn; for turn 1 behind `at_start` | `turn` |
 | `turn_end` | after the turn, when the campaign has checked its goals | `turn` |
-| `battle_start` | before a battle | `turn`, `place`, `attacker`, `defender` |
-| `battle_round` | at the start of every round | the same and `round` |
-| `goal_reached` | a goal was reached | `turn`, `goal` |
+| `battle_start` | before every battle of the turn, also between two computer players | `turn`, `place`, `attacker`, `defender` |
+| `battle_round` | for each round, at most 30 of a battle, told one after the other when the battle is over | the same and `round` |
+| `goal_reached` | a goal was reached, before `turn_end` | `turn`, `goal` |
+
+`place`, `attacker` and `defender` are missing when the author has no name for them (monsters, the invaders, nameless empires, a star that is no place).
+
+**Orders during a battle.** The tables of the game are lent to the battles then. So only `act.set_flag` and `act.add` take effect behind the function; every
+other order is kept and carried out when the turn is over, before the campaign's own events and goals. No order can change a battle, a draw of the
+turn or the check number of a turn that waits for its player (`TurnRecord`).
+
+**Why the rounds are told afterwards.** A battle is fought on a screen, by AUTO or without tactical combat, and a loaded turn plays it again at once. The only thing that is
+the same in all of these is the number of rounds at its end. Since an order cannot reach the battle anyway, a script loses nothing by it.
+
+**Many battles.** The moments of battles are told until they have used half of the turn's instructions (`ScriptHost::half_used`). So a turn with a hundred
+battles does not stop an honest script: `goal_reached`, `turn_end` and `turn_start` always have the other half.
 
 An event that is caused by an order of the script itself is not reported back at once (it could go round in circles); it
 is dropped with a line in the log.
@@ -55,14 +67,20 @@ is dropped with a line in the log.
 
 `API_VERSION` holds the version. Names of empires, places, goals and variables are the ids that the author gave them in
 the campaign; `who` and `whom` are empires. A question about something that does not exist is an error of the script. An
-order gives `true`, or `false` and the reason when the game would refuse it now or the turn has had too many of them.
+order gives `true`, or `false` and the reason when the game would refuse it now (also for a name the campaign does not have) or the turn has had too many of them.
 The script gets fixed words for that; what the game itself says about it stands in the log, once per event.
 `act.end_map` is the last order of an event: every order after it gives `false`.
 Orders take effect after the function has ended, so a question after an order still gives the old value.
+Before the end of turn 1 no order ends the map, neither by itself nor through a goal, as with the campaign's own events (#1215). After the orders of an event the campaign
+looks whether the last required goal is reached or one has failed; then the map ends with this turn.
+`game.fleet_strength` counts what the history graph of the fleets counts. The strengths the computer players work with exist only in the middle of a turn
+and in no save, so a loaded game would give another answer.
+`game.treaty` gives the first of alliance, non_aggression, trade and research that the two have.
 
 | Question | Arguments | Answer |
 |---|---|---|
 | `game.turn()` |  | number of the turn, from 1: a whole number from 0 to 1000000000 |
+| `game.map()` |  | the station of the map that is played: an id (a-z, 0-9, _, at most 40 characters) |
 | `game.difficulty()` |  | difficulty of the run: one of easy, normal, hard |
 | `game.flag(variable)` |  | a flag of the campaign: true or false |
 | `game.counter(variable)` |  | a counter of the campaign: a whole number from -1000000000 to 1000000000 |
@@ -100,7 +118,7 @@ Orders take effect after the function has ended, so a question after an order st
 | `act.set_treaty(who, whom, treaty)` | treaty: one of none, non_aggression, alliance, trade, research | sets the treaty of two empires |
 | `act.lock_treaty(who, whom, turns)` | turns: a whole number from 1 to 1000 | nobody can end treaty or war for some turns |
 | `act.declare_war(who, whom)` |  | starts a war |
-| `act.change_relation(who, whom, amount)` | amount: a whole number from -100 to 100 | changes what `who` thinks of `whom` |
+| `act.change_relation(who, whom, amount)` | amount: a whole number from -100 to 100 | changes what the two think of each other |
 
 This table comes from the program (`functions_markdown()`); a test compares the two.
 
@@ -129,6 +147,8 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 | A question or an order | costs 200 instructions |
 | Lines of `print` | 32 of 200 bytes per event, 128 per turn |
 | Faults until the script is stopped | 1 |
+| Rounds of one battle that are told | 30 |
+| Work of a turn after which no more battles are told | half of it |
 
 **Characters of the script.** Comments may be written in every language and with emoji. The host refuses, with the line and what helps:
 
@@ -188,6 +208,9 @@ best of three runs; Linux inside of WSL). The goal was at most 0.5 s for an even
 | Deepest stack of the test program after all attacks | 180 KB of 1 MB | not measured |
 | Deepest stack of a script on a thread of its own (2026-12-25) | 228 KB; 656 KB in a debug build | not measured |
 
+With the game behind it, measured on 2026-12-27 (checked build, small galaxy, one turn): 128 orders of one kind (treaties, technologies, buildings, wars) took
+less than 0.1 s, 16,000 questions about the stars and people of an empire 0.35 s.
+
 Before the repairs of #657 to #660, eight attacks did not end within 10 seconds (some of them never), and about twenty
 more took 1 to 17 seconds per event.
 
@@ -229,16 +252,29 @@ byte of a save can change.
 
 ## 7. The seam to the campaign
 
-`CampaignAccess` (`src/scripting/include/openmoo2/scripting/campaign_api.hpp`) has three functions: `ask`, `refusal` and
-`apply`. The campaign fills them with its conditions and effects, calls `ScriptHost::notify` at the five moments, puts
-`ScriptHost::state()` into the save (turn, what the turn has used of the limits, why the script was stopped) and shows
-`state().stop` once, in its own words and never with `ScriptHost::detail()`. `restore()` brings values of a changed save
-into the limits. `start()` and `restore()` do nothing while `notify()` runs: a campaign that goes to the next map because
-of `end_map` starts the next script afterwards.
+| Part | Where |
+|---|---|
+| what a script may say, the host, the room | `src/scripting` (below `campaign` in the order of the layers, knows no game) |
+| answers, orders, the five moments, the lines in a save, the trial for authors | `src/campaign`: `script.hpp`, `script.cpp`, `script_names.cpp`, `script_trial.cpp` |
+| the orders themselves | `src/sim`: `mission.hpp`, `apply_campaign_order()`; the battles call `TurnHooks::battle_begins` and `battle_fought` |
+| the question to the player, one turn, the words when a script has ended | `src/app/src/campaign_script.cpp` |
+
+`CampaignAccess` has three functions: `ask`, `refusal` and `apply`. `MapScript` fills them. It is made for one turn from plain values (`ScriptRun`,
+`MissionState`), starts the text, and is thrown away behind the turn. `ScriptRun` stands in `CampaignGame` beside the state of the map, and both change only when a
+turn is stored. So a turn that is dropped, run again or loaded needs nothing of its own.
+
+**One order is whole or nothing.** `carry_out_order()` keeps the game as it was before the order; a refusal in the middle of one of the game's routines, or an exception,
+puts it back. No order draws from the random stream of the game.
+
+**Its own stack.** The engine runs every event on a thread with 2 MB (`core/run_on_stack.hpp`) and waits for it, whatever thread the game is on.
 
 A host is neither copied nor moved: the game keeps, copies and saves its state only. What the campaign throws while it
 answers a question, checks an order or carries one out goes past the script, which can neither catch nor read it. A
 `std::exception` stops the script; any other one, as the program uses it to leave a turn, comes out of `notify()`.
+
+**Lines in the save** (section `MISN`): `script <SHA-256 of the text> <number of the rules> runs|ended <turn> <instructions> <messages> <orders>`,
+`script_stop <fault> <event> <turn>`, and `script_text <key>` for what it showed before turn 1, which a save from there shows again with the briefing. The text itself is in `CDEF`
+with the other files of the campaign. A program that does not know these lines refuses the save instead of playing on without the script.
 
 ## 8. What the room does not protect against
 
@@ -252,9 +288,8 @@ answers a question, checks an order or carries one out goes past the script, whi
 - **Slow turns.** Each turn may use up to 10 million instructions. With the slowest attacks above that is about
   one second per turn, every turn, and more on a slower PC. The script is not stopped for being slow as long as it
   stays below the limit.
-- **Too many events for an honest script.** Every event compiles the text anew. A script of 2 KB can answer about 280
-  events in a turn, one of 19 KB about 80. A turn with many long battles can pass that when the script listens to
-  `battle_round`; the script is then stopped like a bad one. The campaign step should look at this with real scripts.
+- **Battles that are not told.** Every event compiles the text anew. A script of 2 KB hears of about 140 moments of battles in a turn, one of 19 KB of about 40;
+  what comes behind that is left out (section 2). The game writes that into the log, the script is not told.
 - **Faults in Lua itself** (a C library) or in the C++ compiler. There is no second wall, such as an own process: who
   finds a fault in the memory handling of Lua could leave the room. Compiled code, the usual way in, is refused twice.
 - **Faults in the game's commands.** The list checks the kind and the range of a value; whether an order is sensible now
@@ -272,48 +307,34 @@ answers a question, checks an order or carries one out goes past the script, whi
 - **The limit of memory** counts bytes of Lua's objects. If they differ between two builds, a script that reaches this
   limit can stop on one PC and not on the other. Honest scripts are far away from it.
 
-## 9. Before the campaign (#287) may call the host
+## 9. What had to be done before the campaign called the host
 
-Everything in this list, and then a security review of that step by somebody who did not write it. Until then the host
-stays without a caller. Without points 1 to 8 the same game can go on differently on another PC or after loading.
+| | How it is solved |
+|---|---|
+| 1. The state goes with the game | `ScriptRun` in the save; a turn from a save, a dropped turn and a failed one begin with the values from before the turn |
+| 2. The save knows script and rules | SHA-256 of the text and `kScriptRules`. **Whoever changes a price, a limit, a moment or what a function answers counts that number up.** With another number or text the game goes on without the script and says so once |
+| 3. An exception of the game | one that leaves the turn takes the script's state with it; a `std::exception` stops the script for the rest of the map; no half order (section 7) |
+| 4. A stop that the PC caused | `Fault::machine`: the turn does not count, the player is told and can end it again, here or on another PC. The script is not stopped for it |
+| 5. The same answers everywhere | they read `TurnState` and `MissionState` only; numbers are cut to the limits of section 3 |
+| 6. Moments from the rules | the hooks stand in the battle search of the turn; a forecast fights elsewhere and never comes there |
+| 7. No moment twice | all moments of a turn run inside its end, `turn_start` of the next one, too. So no save lies between two of them |
+| 8. The recording | a turn in which a script changed the game is recorded as it was, like every turn a campaign changed |
+| 9. `apply()` trusts nothing | every name is looked up, every number checked against its table, then the order's own check |
+| 10. The stack | section 7 |
+| 11. The next script | a `MapScript` belongs to one map; the next map is entered by the screens after the turn |
+| 12. The player decides | below |
+| 13. Classic | starts, lists and loads no campaign; the host refuses besides. Tests hold it |
 
-1. **The state of the script goes with the game.** `ScriptHost::state()` is in the save, `restore()` is called when a game
-   is loaded, when a turn is taken back, and when a turn is **run again**: a game saved in the middle of a battle
-   computes its turn anew from the start when it is loaded (`TurnWorker` in `src/app/src/turn_run.cpp`), and a player can
-   drop a turn there. Else orders, messages and limits count twice.
-2. **The save knows the script and the rules it ran with:** a mark of its text, and a number for the prices and limits of
-   section 4. With another text or another number the script does not go on; in a game of several players nobody joins.
-3. **An exception of the game ends the event.** After one that leaves the turn, `restore()` puts back the state from
-   before the turn. After a `std::exception` the script is stopped for the rest of the map, also when the fault was the
-   game's: in a game of several players that has to be told to the others. When `apply()` throws, the orders before that
-   one stay carried out; so it checks first and changes the game only when nothing can fail any more.
-4. **A stop that the PC caused** (no memory, another C library) has a mark of its own. In a game of several players that
-   PC would go on without the script and the others with it, so the common game ends there.
-5. **Answers are the same on every PC.** `ask()` and `refusal()` read only the state of the game: nothing of the language,
-   the settings, the clock or the screen. They never wait for a window and answer within about 10 microseconds, because
-   10,000 of them fit into an event. **A number above the limit of section 3 is cut to it** (BC in store can be more than
-   1,000,000,000): the room takes a larger one for a mistake of the game, and an honest script would be stopped.
-6. **Moments come from the rules, not from the screen.** A battle is fought on the screen, by the rules alone, or without
-   tactical combat (`hooks.tactical_play` in `src/sim/src/turn.cpp`), and a forecast fights on a copy of the game
-   (`src/sim/src/battle_forecast.cpp`). `battle_start` and `battle_round` come equally often on every PC, whichever way
-   its player sees the battle, and never out of a forecast.
-7. **No moment is told twice.** A game that is saved after `turn_start` does not tell it again when it is loaded.
-   `ScriptState` does not know which moments of a turn were told; the campaign keeps that in the save.
-8. **The recording.** Its player does not know the campaign (campaign.md, "Replay"), so it runs no script either. A turn
-   in which a script gave orders is recorded as it was, like every turn that the campaign changed.
-9. **`apply()` trusts nothing.** The room checks the kind and the range of each value, not the sum of a turn: the campaign
-   keeps to the largest numbers of the game and asks its own check for numbers of technologies, leaders and buildings,
-   which go to 999 here and less far in the game. Every id can be one that the script made up.
-10. **The thread that runs scripts gets a stated size of its stack:** 228 KB for the script (656 KB in debug builds, both
-    measured on Windows) and on top what the turn uses, which nobody has measured yet; 2 MB leaves it more than 1 MB. On
-    macOS a new thread has only 512 KB when nobody states a size, and a debug build does not fit into that.
-11. **The next script starts after `notify()`.** Two maps that end each other in their first event would else call each
-    other for ever.
-12. **The player decides.** A question before the first start of a campaign with a script. Texts of `act.message` are
-    marked as words of the campaign, `state().stop` is shown in the game's own words, `detail()` never. It is shown once:
-    the save has a mark for that, or the box comes again after every loading.
-13. **Classic:** a test that a campaign with a script starts none there, and that a game without a script draws the same
-    numbers and writes the same save as before.
+**The player's yes.** Nothing of a script runs before the player has said yes to it, not even its text: the list and the reader only look at its characters. The question comes when a
+campaign is started and when a save is loaded whose script is not known here. A yes is remembered by the first 32 digits of the SHA-256 of the text (`campaign_scripts_allowed`, 40 at
+most), so a changed script asks again. Whoever names the folder on the command line (`--campaign`) has decided; mostly that is its author. `prepare_campaign_map()` and
+`end_turn()` look once more, so a door that forgets to ask leads to a sentence and not to a script.
+
+**Words of the campaign.** Before every text of `act.message` the program writes "Campaign" and the title. A stop is told in the program's own words.
+
+**Several people.** A map of a campaign has exactly one human, and there is no campaign in a network game. When that changes, points 4 and the knowledge of section 8 have to be decided anew.
+
+**Still to be done: a security review of this step by somebody who did not write it,** before a release offers scripts of others.
 
 ## 10. Known faults of Lua 5.5.1
 
@@ -339,8 +360,9 @@ offered, with every new version of Lua, and whenever the room gets a new functio
 
 ## 11. Open besides
 
-1. Pages for authors in English and German.
-2. macOS: the reference script has not been compared there (no build for it yet).
+1. The review named in section 9.
+2. The campaign editor carries a script along, letter by letter, and tells its mistakes; it has no page for it yet.
+3. macOS: the reference script has not been compared there (no build for it yet).
 
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
 (2026-12-25), and on 2026-12-26 one reading while everything was put together and three of the result. What they

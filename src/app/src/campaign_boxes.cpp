@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "campaign_script.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -305,8 +306,13 @@ std::string usual_defeat(const Session& session, const CampaignGame& game) {
     return {};
 }
 
-// A message of the map: who speaks and the author's text.
-std::string message_text(const Words& words, const sim::MissionNews& news) {
+// A message of the map: who speaks and the author's text. One of a script has the program's own words before it, so
+// that nobody takes it for a message of the program.
+std::string message_text(const Session& session, const Words& words, const sim::MissionNews& news) {
+    if (news.script) {
+        return std::format("{} \"{}\": {}", campaign_words(session, "Campaign", "Kampagne"),
+                           words.say(words.context.campaign->title), words.say(news.text));
+    }
     const std::string who = news.who >= 0 && words.names.empire ? words.names.empire(news.who) : std::string{};
     return who.empty() ? words.say(news.text) : std::format("{}: {}", who, words.say(news.text));
 }
@@ -432,7 +438,9 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
     }
     for (const sim::MissionNews& n : news) {
         if (n.kind == sim::MissionNews::Kind::message) {
-            out.push_back({words.say(game.station().title), message_text(words, n)});
+            out.push_back({words.say(game.station().title), message_text(session, words, n)});
+        } else if (n.kind == sim::MissionNews::Kind::script_stopped) {
+            out.push_back({campaign_words(session, "Campaign", "Kampagne"), script_stopped_text(session, game.script)});
         }
     }
     return out;
@@ -603,7 +611,11 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
     for (const sim::MissionNews& n : news) {
         using Kind = sim::MissionNews::Kind;
         if (n.kind == Kind::message) {
-            texts.push_back(message_text(words, n));
+            texts.push_back(message_text(session, words, n));
+            continue;
+        }
+        if (n.kind == Kind::script_stopped) {
+            texts.push_back(script_stopped_text(session, game.script));
             continue;
         }
         if (game.map_ended() || n.index < 0 || static_cast<std::size_t>(n.index) >= map.goals.size() ||

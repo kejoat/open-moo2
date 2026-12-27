@@ -15,6 +15,7 @@
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
@@ -26,15 +27,17 @@ namespace openmoo2::app {
 
 struct Session;
 struct GameEnd;
+class ScriptedTurn;
 
 // The campaign of the running game. It changes only at the end of a turn, as a whole (a new object).
 struct CampaignGame {
     std::shared_ptr<const campaign::Package> package{};
     campaign::Run run{};
-    sim::Mission mission{};     // the rules of the map, from the package and the level
-    sim::MissionState state{};  // where the goals and events of the map stand
-    int guide_step = 0;         // where the guide of the map stands (campaign_guide.hpp); saved with the map
-    bool guide_to_end = false;  // its last step ended together with the map
+    sim::Mission mission{};        // the rules of the map, from the package and the level
+    sim::MissionState state{};     // where the goals and events of the map stand
+    campaign::ScriptRun script{};  // where the script of the map stands (#159); empty without one
+    int guide_step = 0;            // where the guide of the map stands (campaign_guide.hpp); saved with the map
+    bool guide_to_end = false;     // its last step ended together with the map
     [[nodiscard]] const campaign::Station& station() const { return *package->campaign.station(run.station); }
     [[nodiscard]] bool map_ended() const noexcept { return !state.result.empty(); }
 };
@@ -92,13 +95,14 @@ void install_campaigns(const Options& options, Session& session);
 // ---- playing ----
 
 // The end of a turn, on the state after it and before anything of it is stored: `end` is what the game's own end check
-// found and is taken back, for the campaign decides. Null without a campaign or after the end of the map.
+// found and is taken back, for the campaign decides. Null without a campaign or after the end of the map. `script` =
+// the script of the map, which has heard of the battles of this turn (campaign_script.hpp); null without one.
 struct CampaignTurn {
     std::shared_ptr<const CampaignGame> after{};
     sim::MissionStep step{};
 };
 [[nodiscard]] std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end,
-                                                        const sim::TurnRules& rules);
+                                                        const sim::TurnRules& rules, ScriptedTurn* script = nullptr);
 // Takes over the result once the turn is stored: the news go into the boxes after the turn, the orders into the
 // journal.
 void store_campaign_turn(Session& session, CampaignTurn turn);

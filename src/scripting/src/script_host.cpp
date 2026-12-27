@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <new>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -17,6 +18,19 @@ namespace {
 constexpr std::uint32_t kAllEvents = (1U << kEventCount) - 1U;
 constexpr std::size_t kMaxDetailBytes = 500;
 constexpr std::size_t kMaxTracebackBytes = 2000;
+
+// What an exception that left the engine means. Called inside of a catch block.
+EngineResult of_exception() {
+    try {
+        throw;
+    } catch (const MachineFault& error) {
+        return {.fault = Fault::machine, .message = error.what()};
+    } catch (const std::bad_alloc&) {
+        return {.fault = Fault::machine, .message = "this PC has no memory left"};
+    } catch (const std::exception& error) {
+        return {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
+    }
+}
 
 }  // namespace
 
@@ -30,6 +44,8 @@ std::string_view to_string(Fault fault) noexcept {
             return "too much work";
         case Fault::memory:
             return "too much memory";
+        case Fault::machine:
+            return "this PC cannot run it";
     }
     return "?";
 }
@@ -56,22 +72,25 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     limits_ = {};
     state_ = {};
     detail_.clear();
+    start_fault_ = Fault::none;
     printed_ = 0;
     if (mode == GameMode::classic) {
         return "Classic runs no scripts";
     }
     if (std::string why = check_script_text(text); !why.empty()) {
         OPENMOO2_LOG_ERROR("scripting", "script not started: {}", why);
+        start_fault_ = Fault::error;
         return why;
     }
     EngineResult result;
     try {
         result = engine.load(text, limits);
-    } catch (const std::exception& error) {
-        result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
+    } catch (const std::exception&) {
+        result = of_exception();
     }
     if (result.fault != Fault::none) {
         detail_ = clean_text(result.message, kMaxDetailBytes);
+        start_fault_ = result.fault;
         OPENMOO2_LOG_ERROR("scripting", "script not started: {}: {}; {}", to_string(result.fault), detail_,
                            clean_text(result.traceback, kMaxTracebackBytes));
         return std::format("the script cannot be used: {}", to_string(result.fault));
@@ -98,7 +117,7 @@ void ScriptHost::restore(ScriptState state) {
     state_.commands = std::min(state_.commands, limits_.commands_per_turn);
     events_ = state_.stop ? 0 : own_events_;  // a stop that came after this state is taken back, too
     if (state_.stop) {
-        if (state_.stop->fault == Fault::none || state_.stop->fault > Fault::memory) {
+        if (state_.stop->fault == Fault::none || state_.stop->fault > Fault::machine) {
             state_.stop->fault = Fault::error;
         }
         if (static_cast<std::size_t>(state_.stop->event) >= kEventCount) {
@@ -152,8 +171,8 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     EngineResult result;
     try {
         result = engine_->run(text_, event, session, limits);
-    } catch (const std::exception& error) {
-        result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
+    } catch (const std::exception&) {
+        result = of_exception();
     }
     if (gone) {
         return;

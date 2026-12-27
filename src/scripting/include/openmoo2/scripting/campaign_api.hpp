@@ -42,6 +42,7 @@ struct EventInfo {
 // Every function of the list. Questions first, then commands (from message on).
 enum class Function : std::uint8_t {
     turn,
+    map,
     difficulty,
     flag,
     counter,
@@ -78,7 +79,7 @@ enum class Function : std::uint8_t {
     declare_war,
     change_relation,
 };
-inline constexpr std::size_t kFunctionCount = 36;
+inline constexpr std::size_t kFunctionCount = 37;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -118,7 +119,7 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 
-// The seam to the campaign (#287, task 620 fills it). It must be able to answer with every id a script invents.
+// The seam to the campaign (campaign/script.hpp fills it). It must be able to answer with every id a script invents.
 class CampaignAccess {
 public:
     CampaignAccess() = default;

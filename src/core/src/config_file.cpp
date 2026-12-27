@@ -299,6 +299,27 @@ Key declined_states_key() {
         .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.declined_states}; }};
 }
 
+// The scripts the player has said yes to (app/campaign_script.hpp): letters of SHA-256.
+Key allowed_scripts_key() {
+    return {
+        .name = "campaign_scripts_allowed",
+        .meaning =
+            "The scripts of campaigns that you have allowed to run, by the check number of their text; every other one "
+            "asks first.",
+        .values = "written by the program, or empty",
+        .example = "0123456789abcdef0123456789abcdef",
+        .read =
+            [](PlayerConfig& c, std::string_view text) {
+                constexpr std::size_t kMost = 2000;
+                if (text.size() > kMost || text.find_first_not_of("0123456789abcdef ") != std::string_view::npos) {
+                    return false;
+                }
+                c.comfort.game.allowed_scripts = std::string{text};
+                return true;
+            },
+        .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.allowed_scripts}; }};
+}
+
 // The keys that need their own reading.
 Key language_key() {
     return {.name = "language",
@@ -972,6 +993,7 @@ void add_other_keys(std::vector<Key>& t) {
     t.push_back(folder_key("game_load_folder",
                            "The folder the page Load was led to last, to look for saved games there; empty = none.",
                            [](auto& c) -> auto& { return c.comfort.game.load_folder; }));
+    t.push_back(allowed_scripts_key());
     add_new_game_keys(t);
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{
