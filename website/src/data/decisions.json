@@ -1,22 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q118",
-			"when": "later",
-			"issue": 1568,
-			"title": "Ending an alliance: a better reputation instead of a worse one",
-			"asked": "2026-12-27",
-			"about": "In the original, whoever ends an alliance is afterwards liked better by the ally they left, not worse. Ending a pact lowers your reputation as one expects; ending an alliance raises it. The routine takes away a number that is negative already, so it is most likely a slip of the sign. We compared the routine with ours in 1,000 cases; Classic does the same.",
-			"options": [
-				{ "key": "a", "name": "Repaired in the Remake, as a switch", "means": "Whoever breaks an alliance is disliked for it. On in new Remake games, off in Classic, and it can be switched off." },
-				{ "key": "b", "name": "As in the original", "means": "Ending an alliance makes friends. It is noted in the list of the original's faults, nothing more." }
-			],
-			"recommend": "a",
-			"why": "It is what every player expects, and today one can end and make alliances again and again to become popular."
-		}
 	],
 	"solved": [
+		{ "id": "S162", "issue": 1568, "date": "2026-12-27", "title": "Ending an alliance lowers your reputation", "decision": "Repaired in the Remake, as a switch: whoever breaks an alliance is disliked for it.", "effect": "On in new games of the Remake, off in Classic, and it can be switched off. Running games keep their course until the switch is set." },
 		{ "id": "S161", "issue": 1499, "date": "2026-12-27", "title": "The weapon that destroys planets, in the hands of the computer: a setting, off at first", "decision": "An optional setting: the computer's weapon destroys the planet, too, and you see what happened. It is off at first, in the Remake as well.", "effect": "A rule change that is in no recommended set. Without it everything stays as in the original: the colony is gone, the planet stays and can be settled again." },
 		{ "id": "S160", "issue": 1430, "date": "2026-12-27", "title": "Galactic Council in galaxies with more stars: a rule to choose", "decision": "A switch in the rules window: the council meets as early as in the original's galaxy of the same size, or when half of all stars are settled.", "effect": "The switch is part of the recommended set of the Remake, so new games have the early council; off means half of all stars. In galaxies with the original's number of stars both are the same. Classic keeps the original's rule." },
 		{ "id": "S159", "issue": 1420, "date": "2026-12-27", "title": "Playing with keys: the marked place lights up", "decision": "Only light shows where you are: the marked place lights up in the colour of its window, no frame, no corners, no glow. In a list the whole row lights up, up to its left and right edge.", "effect": "Remake only, seen after the first such key. The row of the save list and every other list lights over its full width. The form with corners that was built first goes." },
