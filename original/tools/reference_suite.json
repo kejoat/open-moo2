@@ -1457,9 +1457,48 @@
   },
   {
    "id": "same-view",
-   "why": "two games that differ only in what the player must not know look the same on every screen (#1470)",
+   "why": "two games that differ only in what the player must not know look the same at the places that told something once (#1470)",
    "tests": [
-    "same view: *"
+    "same view in short: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
+   "id": "same-view-whole-others",
+   "why": "the same at every place, all secrets of the others",
+   "slow": true,
+   "timeout": 5400,
+   "tests": [
+    "same view everywhere: nothing*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
+   "id": "same-view-whole-remake",
+   "why": "the same with the rules the Remake switches on",
+   "slow": true,
+   "timeout": 5400,
+   "tests": [
+    "same view everywhere: the same*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
+   "id": "same-view-whole-monster",
+   "why": "the same at every place, a monster the player does not see",
+   "slow": true,
+   "timeout": 5400,
+   "tests": [
+    "same view everywhere: a monster*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

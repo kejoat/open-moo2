@@ -280,13 +280,17 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
     cmd = [str(exe), "-r", "junit", "-o", str(report)]
     spec = catch_filter(run["tests"])
     cmd.append(spec)
+    timeout = run.get("timeout", timeout)  # a slow run of the table has its own
     log.debug("run %s: start, filter %s, variables %s", run_id, spec, ",".join(sorted(run.get("env", {}))) or "none")
     started = time.monotonic()
     try:
         proc = subprocess.run(cmd, env=env, cwd=str(workdir), capture_output=True, text=True, timeout=timeout,
                               stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        result.problem = f"timeout after {timeout} s"
+    except subprocess.TimeoutExpired as exc:
+        # There is no report then; a test that tells its finds at once has written them to the standard error.
+        said = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else exc.stderr or ""
+        said = " | ".join(said.strip().splitlines()[-20:])
+        result.problem = f"timeout after {timeout} s" + (f"; said so far: {said}" if said else "")
         result.exit_code = -1
         return result
     result.seconds = time.monotonic() - started
@@ -396,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--refs", type=Path, default=MAIN / "local" / "refs", help="reference folder (default local/refs)")
     ap.add_argument("--game", type=Path, default=MAIN / "original" / "install" / "1.31-en", help="installed game data")
     ap.add_argument("--only", help="only the runs whose id contains this text")
+    ap.add_argument("--slow", action="store_true", help="also the runs marked as slow in the table (once a day, not before every merge)")
     ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help=f"processes side by side (1 to {MAX_JOBS}, default {DEFAULT_JOBS})")
     ap.add_argument("--timeout", type=int, default=1500, help="seconds per run before it counts as hung (default 1500)")
     ap.add_argument("--json", action="store_true", help="print the report as JSON on stdout (the text goes to stderr)")
@@ -410,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         table = load_table()
         if args.list:
             for run in table["runs"]:
-                print(f"{run['id']}: tests {run['tests']}; {run.get('why', '')}")
+                print(f"{run['id']}{' (slow)' if run.get('slow') else ''}: tests {run['tests']}; {run.get('why', '')}")
                 for var, spec in run.get("env", {}).items():
                     print(f"    {var} = {spec}")
             for var, why in sorted(table["excluded"].items()):
@@ -433,6 +438,12 @@ def main(argv: list[str] | None = None) -> int:
         runs = [r for r in table["runs"] if not args.only or args.only in r["id"]]
         if not runs:
             raise SetupError(f"--only '{args.only}' matches no run id; --list shows them")
+        left_out = [r["id"] for r in runs if r.get("slow") and not args.slow]
+        runs = [r for r in runs if args.slow or not r.get("slow")]
+        if left_out:
+            print(f"slow runs left out (--slow takes them): {', '.join(left_out)}", file=sys.stderr)
+        if not runs:
+            raise SetupError("only slow runs match; give --slow")
         temp = MAIN / "local" / "tmp"  # everything of the project stays in its folder
         temp.mkdir(parents=True, exist_ok=True)
         scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
