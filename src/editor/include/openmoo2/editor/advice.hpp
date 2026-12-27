@@ -17,9 +17,14 @@
 
 namespace openmoo2::editor {
 
+// Without the blanks at both ends.
+[[nodiscard]] std::string trimmed(std::string_view text);
+// Whether the player and this opponent (its place in the plan) can have a treaty at all.
+[[nodiscard]] bool can_sign(const GalaxyFacts& galaxy, std::size_t rival) noexcept;
+
 // ---- numbers that fit ----
 // A new task of a card with numbers from this galaxy; `rival` and the star are chosen, too. Empty = not possible here
-// (no free star to settle, no opponent).
+// (no free star to settle, nobody who signs a treaty).
 [[nodiscard]] std::optional<Task> new_task(Card card, const Plan& plan, const GalaxyFacts& galaxy, bool german);
 // `to` as it is after a change from `from`: numbers the author has not touched become those that fit now, on another
 // galaxy the places move to stars that can be settled, and goals about an opponent that is gone go with it.
