@@ -36,6 +36,7 @@
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
@@ -455,8 +456,9 @@ TEST_CASE("same game: it does not matter who of the humans ends the turn last (#
 namespace {
 
 // What makes the luck of a turn depend on people, before every turn: the game is late enough for random events and one
-// is due, the first and the third human each miss one empire the others know, and in the third of five turns a wave of
-// the invaders sets out for the home of the first human. The next news tell of it, and it is gone before it arrives.
+// is due, the first and the third human each miss one empire the others know, and with the news of every fifth turn a
+// wave of the invaders sets out for the home of the first human. The next news tell of it, and it is gone before it
+// arrives.
 void tempt_luck(app::Session& s, int turn, int& wave) {
     constexpr int kShipTurns = 0x6D, kFlies = 1, kFree = 5, kStarBase = 500, kLate = 35200;
     auto next = std::make_shared<save::SaveFile>(*s.save);
@@ -473,7 +475,7 @@ void tempt_luck(app::Session& s, int turn, int& wave) {
     if (wave >= 0) {
         ships.w8(wave, kShipMode, kFree);
         wave = -1;
-    } else if (turn % 5 == 2 && state->num_ships < ships.count()) {
+    } else if (turn % 5 == 0 && state->num_ships < ships.count()) {
         int home = -1;
         for (int c = 0; c < state->num_colonies && home < 0; ++c) {
             home = state->colonies.i8(c, 0) == 0 ? state->planets.u8(state->colonies.i16(c, 2), 2) : -1;
@@ -502,12 +504,24 @@ struct Sitting {
     std::array<ComfortSettings, 3> settings{};                 // by empire
 };
 
-// What came of it: the random state after every turn, to name the first turn that differs, and the game at the end.
+// What came of it: after every turn a check number of all that does not ask who sits there, to name the first turn that
+// differs, and the whole game at the end.
 struct Evening {
-    std::vector<std::uint32_t> luck{};
+    std::vector<std::string> turns{};
     std::vector<std::uint8_t> game{};
     int battles = 0, waves = 0, events = 0;
 };
+
+// Colonies, planets, leaders, empires, ships and the random state. Not the stars: their marks show what one person
+// knows.
+std::string turn_digest(const Program& p) {
+    const std::vector<std::uint8_t> all = p.bytes();
+    const std::span<const std::uint8_t> game{all};
+    Sha256 sha;
+    sha.update(game.subspan(save::kColonyOffset, save::kStarOffset - save::kColonyOffset));
+    sha.update(game.subspan(save::kLeaderOffset, save::kTailOffset - save::kLeaderOffset));
+    return std::format("{} {:08X}", to_hex(sha.finish()), p.s.save->header.rng_seed);
+}
 
 Evening play_evening(const fs::path& data, const std::vector<std::string>& rules, const Sitting& how) {
     Program p(data, warlike_game(3), rules, {});
@@ -536,7 +550,7 @@ Evening play_evening(const fs::path& data, const std::vector<std::string>& rules
             (void)app::finish_seat(p.s);
         }
         p.end_turn();
-        out.luck.push_back(p.s.save->header.rng_seed);
+        out.turns.push_back(turn_digest(p));
         const auto after = save::to_turn_state(*p.s.save, "same game");
         REQUIRE(after.has_value());
         sim::Rng luck = after->rng;  // whether the first human is warned when he is the first to look
@@ -556,10 +570,10 @@ Evening play_evening(const fs::path& data, const std::vector<std::string>& rules
     return out;
 }
 
-// The first turn after which the luck of two evenings differs; -1 = none.
+// The first turn after which two evenings differ; -1 = none.
 int parts_after(const Evening& a, const Evening& b) {
-    const auto at = std::ranges::mismatch(a.luck, b.luck);
-    return at.in1 == a.luck.end() && at.in2 == b.luck.end() ? -1 : static_cast<int>(at.in1 - a.luck.begin());
+    const auto at = std::ranges::mismatch(a.turns, b.turns);
+    return at.in1 == a.turns.end() && at.in2 == b.turns.end() ? -1 : static_cast<int>(at.in1 - a.turns.begin());
 }
 
 }  // namespace
@@ -572,8 +586,8 @@ TEST_CASE("same game: three people sit down in any order, each with his own sett
     const auto always = [](const std::array<std::uint16_t, 3>& o) { return [o](int) { return o; }; };
     const Evening as = play_evening(data, rules, {.order = always(order)});
     INFO(as.battles << " battles, " << as.waves << " waves and " << as.events << " turns with an event at a star in "
-                    << as.luck.size() << " turns");
-    REQUIRE(as.luck.size() >= 20);
+                    << as.turns.size() << " turns");
+    REQUIRE(as.turns.size() >= 20);
     REQUIRE(as.battles >= 5);
     REQUIRE(as.waves > 0);
     REQUIRE(as.events > 0);
