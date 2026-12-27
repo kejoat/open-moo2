@@ -155,17 +155,18 @@ public:
     // `subj` judges an action of `other` (amount, kind of event); -10000 only tells a human.
     // `limits`: a big change stops at the limits of a relation also without fix.diplomacy.relation_overflow.
     void relation_event(I amount, I other, I subj, I kind, I x1 = 0, I x2 = 0, bool limits = false);
+    // Who really ends an agreement: the empire named first or the other one. The original often names the person first
+    // when a computer empire ends it because of something he did; only fix.diplomacy.treaty_end_penalty asks (#1568,
+    // #1759).
+    enum class EndedBy : std::uint8_t { first, second };
     // End one agreement, with the penalty for the side that ends it.
-    void end_research(int a, int b);
-    void end_trade(int a, int b);
-    void end_tribute(int a, int b);
+    void end_research(int a, int b, EndedBy by = EndedBy::first);
+    void end_trade(int a, int b, EndedBy by = EndedBy::first);
+    void end_tribute(int a, int b, EndedBy by = EndedBy::first);
     // A campaign keeps the treaty (or the war) between a and b as it is (campaign_marks.hpp): the four routines below
     // do nothing, and the computer players do not talk of changing it.
     [[nodiscard]] bool locked(int a, int b) const;
     // Treaty changes; `pending_actions` carries out the orders the screens wrote.
-    // Who really ends the treaty: the empire named first or the other one. The original often names the person first
-    // when a computer empire ends it because of something he did; only fix.diplomacy.treaty_end_penalty asks (#1568).
-    enum class EndedBy : std::uint8_t { first, second };
     void break_treaty(int a, int b, EndedBy by = EndedBy::first);
     void declare_war(int a, int b, EndedBy by = EndedBy::first);
     void make_peace(int a, int b);
@@ -326,7 +327,11 @@ private:
     void clamp_att(int a, int b);
     void notify_allies(I other, I subj, I x1);
     void lower_reputation(int a, int b, I amount);
-    void broken_pact_penalty(int a, int b, I old, I small, I big, I code);
+    void broken_pact_penalty(int a, int b, I old, I small, I big, I code, EndedBy by);
+    // Whether the attitude falls when an agreement ends. It is one value for both sides, so with
+    // fix.diplomacy.treaty_end_penalty it falls only where it is the feeling of the one who was left alone: a computer
+    // empire that a person has left. Else the one who was left would be disliked for it, too.
+    [[nodiscard]] bool mood_falls(int a, int b, EndedBy by) const;
     [[nodiscard]] I bond_unit(int a, int b) const;
     void mark_strong_neighbours(int i, PerEmpire<int>& kind, PerEmpire<int>& why);
     void peace_all(int a);

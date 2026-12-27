@@ -237,7 +237,7 @@ private:
             }
             if (step == sim::kStepDiplomacyAiMessages) {  // the turn has cost somebody most of his money
                 for (int p = 0; p < s.num_players; ++p) {
-                    if (s.players.u8(p, dip::kElim) == 0 && chance(6)) {
+                    if (s.players.u8(p, dip::kElim) == 0 && chance(3)) {
                         s.players.w32(p, dip::kTreasury, pick(60));
                     } else if (chance(6)) {
                         s.players.w32(p, dip::kTreasury, 500 + pick(3000));
