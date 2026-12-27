@@ -4,7 +4,9 @@
 #include "openmoo2/app/tutorial_offer.hpp"
 
 #include <optional>
+#include <string_view>
 
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -19,13 +21,15 @@ bool tutorial_may_offer(const Options& o, bool classic) {
            !o.settings_screen && o.settings_page.empty();
 }
 
-std::string tutorial_offer_text(bool german) {
-    return german ? "Möchtest du ein kurzes Übungsspiel, das dir zeigt, wie man spielt? Es dauert etwa fünfzehn "
-                    "Minuten. Diese Frage kommt nur einmal; später findest du es im Hauptmenü unter KAMPAGNE. "
-                    "In jedem Spiel erklärt ein Rechtsklick fast alles, und F1 zeigt die Tasten."
-                  : "Would you like a short practice game that shows you how to play? It takes about fifteen "
-                    "minutes. This is asked only once; later you find it in the main menu under CAMPAIGN. "
-                    "In every game a right click explains almost everything, and F1 lists the keys.";
+std::string tutorial_offer_text(bool german, const KeyBindings& keys) {
+    const std::string_view text =
+        german ? "Möchtest du ein kurzes Übungsspiel, das dir zeigt, wie man spielt? Es dauert etwa fünfzehn "
+                 "Minuten. Diese Frage kommt nur einmal; später findest du es im Hauptmenü unter KAMPAGNE. "
+                 "In jedem Spiel erklärt ein Rechtsklick fast alles, und {help} zeigt die Tasten."
+               : "Would you like a short practice game that shows you how to play? It takes about fifteen "
+                 "minutes. This is asked only once; later you find it in the main menu under CAMPAIGN. "
+                 "In every game a right click explains almost everything, and {help} lists the keys.";
+    return with_keys(text, keys, german ? Language::german : Language::english);
 }
 
 bool TutorialOffer::asks_now() const {
@@ -101,7 +105,7 @@ void TutorialOffer::draw(ui::Surface& surface) {
     const render::Size picture = surface.pixels().size();
     ui::TutorialBox box;
     box.title = german ? "Einführung" : "Tutorial";
-    box.text = tutorial_offer_text(german);
+    box.text = tutorial_offer_text(german, session_.keys);
     box.buttons = ui::tutorial_offer_labels(german);
     box.keep.inside = ui::tutorial_inside(stack_.top()->name(), picture);
     box.modal = true;
