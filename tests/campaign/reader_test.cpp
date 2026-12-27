@@ -942,3 +942,18 @@ TEST_CASE("campaign: a check that came later does not close a saved game", "[cam
     cut.files[0].second.resize(cut.files[0].second.size() / 2);
     CHECK_FALSE(open_package(cut, FilesFrom::save));
 }
+
+TEST_CASE("campaign: a description the list cannot show at once is a warning (#1843)", "[campaign]") {
+    const auto warned = [](std::size_t letters) {
+        PackageFiles files = small_files(
+            with(small_campaign(), "\"title\": \"title\",", "\"title\": \"title\", \"summary\": \"about\","));
+        files.files[1].second = with(files.files[1].second, "\"title\": \"Small\"",
+                                     "\"title\": \"Small\", \"about\": \"" + std::string(letters, 'x') + "\"");
+        const auto package = open_package(files);
+        REQUIRE(package);
+        return std::ranges::any_of((*package)->warnings,
+                                   [](const Problem& p) { return p.fault == Fault::summary_long; });
+    };
+    CHECK_FALSE(warned(kSummaryLetters));
+    CHECK(warned(kSummaryLetters + 1));
+}

@@ -936,6 +936,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
                                                         "Wer dieselbe Zahl sieht, hat dieselben Dateien.")}},
                                    {});
     });
+    list->offer_read([&session](const std::string& title, const std::string& text) {
+        return show_campaign_boxes(
+            session, {{title.empty() ? campaign_words(session, "Campaigns", "Kampagnen") : title, text}}, {});
+    });
     if (!folder.empty()) {
         // The editor takes the place of the list; the list comes back anew when it is left.
         const auto edit = [&options, &session](const std::optional<std::filesystem::path>& path) {
