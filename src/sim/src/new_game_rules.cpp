@@ -21,22 +21,19 @@ Expected<bool, std::string> pick_changes(const RuleFile& f, std::string_view nam
         for (std::size_t c = 0; c + group <= C; c += group) {
             const std::int32_t count = m[r][c];
             if (count < 0 || count > most) {
-                return Unexpected{at(*f.find(name), name) + " row " + std::to_string(r + 1) + " column " +
-                                  std::to_string(c + 1) + ": " + std::to_string(count) +
+                return Unexpected{rule_at(f, name, r, c) + ": " + std::to_string(count) +
                                   " changed picks, a group has 0.." + std::to_string(most)};
             }
             for (std::size_t k = 0; k < static_cast<std::size_t>(count); ++k) {
                 const std::int32_t pick = m[r][c + 1 + 2 * k];
                 if (pick < 0 || pick >= static_cast<std::int32_t>(kPickCount)) {
-                    return Unexpected{at(*f.find(name), name) + " row " + std::to_string(r + 1) + " column " +
-                                      std::to_string(c + 2 + 2 * k) + ": there is no pick " + std::to_string(pick) +
-                                      ", they go from 0 to " + std::to_string(kPickCount - 1)};
+                    return Unexpected{rule_at(f, name, r, c + 1 + 2 * k) + ": there is no pick " +
+                                      std::to_string(pick) + ", they go from 0 to " + std::to_string(kPickCount - 1)};
                 }
                 // Pick 0 is the number of a government; the others are levels or yes and no.
                 constexpr std::int32_t kGovernments = 8;
                 if (const std::int32_t value = m[r][c + 2 + 2 * k]; pick == 0 && (value < 0 || value >= kGovernments)) {
-                    return Unexpected{at(*f.find(name), name) + " row " + std::to_string(r + 1) + " column " +
-                                      std::to_string(c + 3 + 2 * k) + ": there is no government " +
+                    return Unexpected{rule_at(f, name, r, c + 2 + 2 * k) + ": there is no government " +
                                       std::to_string(value) + ", they go from 0 to 7"};
                 }
             }
