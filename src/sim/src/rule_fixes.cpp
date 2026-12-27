@@ -47,6 +47,7 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     rules.fix_fighter_space = on("fix.ai.fighter_space");
     rules.fix_largest_class_simple = on("fix.design.largest_class_simple");
     rules.fix_own_prices = on("fix.design.own_prices");
+    rules.one_by_one = on("opt.research.repeat_each_tech");
 }
 
 void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled) noexcept {
@@ -150,7 +151,8 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_flux_test = on("fix.events.flux_test");
     rules.events.fix_traveller_survives = on("fix.leaders.traveller_survives");
     rules.events.fix_monster_news = on("fix.events.monster_news");
-    rules.events.fix_no_research_field = on("fix.events.no_research_field");
+    // With the second rule every breakthrough leaves an empire without a field until it chooses again (#1692).
+    rules.events.fix_no_research_field = on("fix.events.no_research_field") || on("opt.research.repeat_each_tech");
     rules.events.come_again = on("opt.events.come_again");
     rules.events.fix_order_of_people = on("fix.turn.order_of_people");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
