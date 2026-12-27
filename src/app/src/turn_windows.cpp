@@ -297,6 +297,22 @@ int star_of_leader(const Session& session, const sim::TurnState& state, std::uin
     return star >= 0 ? star : star_of_tax_box(session);
 }
 
+// The scientist's sentence about a breakthrough. The original's says that the field is completed; with
+// opt.research.repeat_each_tech it can still be open (#1692), then the sentence is ours.
+ui::ScienceCaption breakthrough_caption(Session& session, const sim::Breakthrough& finished) {
+    constexpr std::uint8_t kFieldOpen = 2;
+    const auto names = session.assets->tech_names();
+    if (!finished.one_by_one || !names || finished.field >= (*names)->size() ||
+        player_byte(session, session.viewer, kFirstFieldStateByte + finished.field) != kFieldOpen) {
+        return {};
+    }
+    const bool german = session.language == Language::german;
+    return {.own = render::utf8_to_font_text(german ? "Durchbruch in " : "Breakthrough in ") +
+                   (**names)[finished.field] +
+                   render::utf8_to_font_text(german ? "! Das Gebiet hat noch mehr zu bieten."
+                                                    : "! The field has more to offer.")};
+}
+
 }  // namespace
 
 std::string leader_level_sentence(Session& session, std::uint8_t leader) {
@@ -339,7 +355,7 @@ Window research_window(Session& session) {
     };
     if (breakthrough && !finished->apps.empty()) {
         auto art = ui::load_science_art(*session.assets, player_byte(session, session.viewer, kRaceByte),
-                                        finished->field, finished->apps);
+                                        finished->field, finished->apps, breakthrough_caption(session, *finished));
         if (art) {
             OPENMOO2_LOG_INFO("app", "empire {} has finished research field {} ({} applications)", session.viewer,
                               finished->field, finished->apps.size());
