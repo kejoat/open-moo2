@@ -893,7 +893,7 @@ std::string turn_not_saved_text(const Session& session) {
 
 std::string kept_question(const Session& session, int number) {
     const InTheWay& w = session.own_files->in_the_way;
-    if (session.program_is_classic() || w.file.empty() || w.why != InTheWay::Why::no_copy) {
+    if (session.game_is_classic() || w.file.empty() || w.why != InTheWay::Why::no_copy) {
         return {};
     }
     const bool de = session.language == Language::german;
@@ -1000,7 +1000,7 @@ std::string write_auto_save(const Session& session) {
 }
 
 void remember_loaded_state(Session& session, const fs::path& file) {
-    if (session.program_is_classic() || !session.save) {
+    if (session.game_is_classic() || !session.save) {
         return;
     }
     OwnFiles& own = *session.own_files;
@@ -1016,7 +1016,7 @@ bool nothing_played(const Session& session) {
     if (!session.rules_window.expired() && still_holds(session, own.loaded_from)) {
         return true;
     }
-    return session.program_is_remake() && own.loaded_game && own.loaded_settings &&
+    return session.game_is_remake() && own.loaded_game && own.loaded_settings &&
            game_to_save(session) == own.loaded_game && still_holds(session, own.loaded_from) &&
            make_sidecar(session, own.loaded_game.get()) == *own.loaded_settings;
 }

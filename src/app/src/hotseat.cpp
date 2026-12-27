@@ -421,15 +421,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
     const bool remake = session.program_is_remake();
     SeatMemory& memory = seats_of(session);
-    if (remake) {
+    // Only the Remake has a word for them. Classic keeps the list of a Remake game for its next save.
+    const bool listed = session.game_is_remake();
+    if (listed) {
         take_loaded_fallen(session);
     }
     for (const std::uint16_t empire : std::exchange(memory.before_turn, {})) {
-        if (remake && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
+        if (listed && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
             memory.fallen.push_back(empire);
         }
     }
-    if (auto word = tell_fallen(session, name)) {
+    if (auto word = remake ? tell_fallen(session, name) : nullptr) {
         return word;
     }
     if (seats.size() <= 1) {

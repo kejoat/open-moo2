@@ -1110,7 +1110,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // What may name nobody just as well is put right first (#1386). The recording ends with the game as the file has
     // it; what is put right then stands in it as a change.
     auto as_read = std::make_shared<const save::SaveFile>(save_read->save);
-    const std::size_t links = save::mend_links(save_read->save, !remake_run);
+    const std::size_t links = save::mend_links(save_read->save, save_read->mode() == save::SidecarMode::classic);
     if (links != 0) {
         OPENMOO2_LOG_WARN("app", "{}: {} numbers of the save led nowhere and were put right", log::path_str(load_path),
                           links);
@@ -1257,7 +1257,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         return turn_screen(session, options.load);
     }
     take_over_settings(session);
-    if (hotseat_game(session)) {
+    // Somebody whose empire fell in Classic is still to be told, also when one person is left of several.
+    const bool to_tell = session.program_is_remake() &&
+                         std::ranges::any_of(session.loaded_windows, [](const auto& w) { return !w.fallen.empty(); });
+    if (hotseat_game(session) || to_tell) {
         return open_next_player(session, options.load);
     }
     restore_waiting_windows(session);

@@ -798,12 +798,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     if (!session.assets) {
         open_assets(session);
     }
-    session.game_takes_program_mode();
     const auto language = session.program_is_remake() ? std::optional{session.language} : std::nullopt;
     auto art = ui::load_main_menu_art(*session.assets, language);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
+    session.game_takes_program_mode();  // not before: without the menu the game that runs goes on
     session.in_game = false;
     if (session.seats) {
         session.seats->window_for = -1;  // the menu belongs to nobody

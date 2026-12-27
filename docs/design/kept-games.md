@@ -27,9 +27,10 @@ not the numbers.
 
 ## What is kept, and when
 
-Before the program writes over a save it looks at what stands there. S is the save in the way, R the running game.
+Before the program writes over a save it looks at what stands there. S is the save in the way, R the running game. "Remake" and "Classic" mean the **game** in
+this document, not the program that runs: a game of the Remake loses no state when Classic plays it (#1545). Classic lists no kept file; the Remake finds them all.
 
-| S is | Remake, whoever writes (automatic save, a slot the player clicks, F5) | Classic |
+| S is | a game of the Remake, whoever writes (automatic save, a slot the player clicks, F5) | a game of Classic |
 |---|---|---|
 | R, and lies on the way to what is written | nothing to keep | the same |
 | R, on another way, or further | kept | written over, as the original |
@@ -57,11 +58,11 @@ one. Until then the one written last stands for both. From the next order on the
 ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded. A new attempt at the
 same map of a campaign goes before an older one that got as far.
 
-**Leaving after a mere look writes nothing** (Remake). When nothing was played or ordered since a save was loaded and its file still holds the same bytes, leaving through the menu or by
+**Leaving after a mere look writes nothing** (a game of the Remake, in both programs). When nothing was played or ordered since a save was loaded and its file still holds the same bytes, leaving through the menu or by
 closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded, so orders, notes on the map, build lists, exploring ships, names
 and answers in a waiting window count as played, and a loaded turn that waits in the middle and has not run again yet does not (#1118). While
 the Rules window of an imported save stands, nothing is written either, also with several people at one computer (#1216): slot 10 keeps its game, and the save that is loaded again
-asks again. F5 says there that the rules come first, and choosing another copy of the game data saves nothing either. Classic writes slot 10 as the original.
+asks again. F5 says there that the rules come first, and choosing another copy of the game data saves nothing either. With a game of Classic slot 10 is written, as in the original.
 
 **A finished game** never counts as further. That needs #1130, which has to be in the program before this rule or together with it: until then, closing the
 window while the end is shown wrote the finished game over slot 10. Of those that older versions wrote, a save tells it only after a defeat: no person's empire lives in it. Such a state is not kept, takes no place and is never offered. After a
@@ -118,14 +119,14 @@ there twice. The player's file itself is replaced as ever: the old or the new on
 
 Only a full disk or a folder without the right to write is left as a reason.
 
-**A slot the player clicks (Remake).** A click on an occupied slot asks nothing today, as in the original. When the game there cannot be kept, it asks now, before it writes:
+**A slot the player clicks (a game of the Remake).** This is the one box of the Remake that Classic can show, for else the state would be gone. A click on an occupied slot asks nothing today, as in the original. When the game there cannot be kept, it asks now, before it writes:
 
 > "Slot 3 holds another game: [ruler], stardate 3520.0. A copy cannot be made now. If you save here, it is lost. Save here anyway?"
 >
 > "Auf Platz 3 liegt eine andere Partie: [Herrscher], Sternzeit 3520.0. Eine Kopie ist gerade nicht möglich. Speicherst du hier, ist sie verloren. Trotzdem hier speichern?"
 
 ENTER does not count in this box, for the player has just pressed it behind the name of his save; YES needs the mouse or its key. The cause in
-detail (disk, folder) goes to the log. **F5** does not ask: it says that the game could not be saved, and writes nothing. **Classic** writes, as the original; the log says it.
+detail (disk, folder) goes to the log. **F5** does not ask: it says that the game could not be saved, and writes nothing. A game of **Classic** is written, as in the original; the log says it.
 
 **A slot that is held** is not written over by anybody, also not by a click: nobody can say what is in it. The player reads that it cannot be read now.
 
