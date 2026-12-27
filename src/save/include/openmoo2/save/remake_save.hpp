@@ -141,13 +141,14 @@ struct RemakeSave {
     std::vector<std::pair<std::string, std::string>> rand_unknown{};
     std::vector<RemakeTable> tables{};
     std::vector<RemakeBlob> blobs{};
-    std::vector<std::string> journal{};        // "<stardate x 10> <command text>", oldest first
-    std::vector<std::string> message_log{};    // `mlog`: one line per message of the message log (#293), oldest first
-    std::vector<std::string> map_notes{};      // `note`: the players' notes on the map (#304)
-    std::vector<std::string> build_waits{};    // `bwai`: what waits outside the build queues (#295), a line per colony
-    std::vector<std::string> scouts{};         // `xplr`: the exploring ships (#301), a line per ship
-    std::vector<std::string> windows{};        // `wind`: the windows after the turn that still wait (#554)
-    std::vector<std::string> before_orders{};  // `gone`: what the orders of this turn changed at once (#1617)
+    std::vector<std::string> journal{};         // "<stardate x 10> <command text>", oldest first
+    std::vector<std::string> message_log{};     // `mlog`: one line per message of the message log (#293), oldest first
+    std::vector<std::string> map_notes{};       // `note`: the players' notes on the map (#304)
+    std::vector<std::string> build_waits{};     // `bwai`: what waits outside the build queues (#295), a line per colony
+    std::vector<std::string> scouts{};          // `xplr`: the exploring ships (#301), a line per ship
+    std::vector<std::string> person_numbers{};  // `nums`: the numbers of people at other computers (#1722)
+    std::vector<std::string> windows{};         // `wind`: the windows after the turn that still wait (#554)
+    std::vector<std::string> before_orders{};   // `gone`: what the orders of this turn changed at once (#1617)
     std::vector<std::string> turn{};  // `TURN`: the turn that waits in the middle (#439), a line per step of it
     // A game of a campaign (#620, docs/design/campaign.md section 10): the run (`CAMP`) and the map (`MISN`), a line
     // per step, and the author's files (`CDEF`). All three or none; what they mean is the reader's (campaign/run.hpp).
