@@ -128,9 +128,9 @@ Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game i
 
 | Kind | Mark | Why it is the game's own |
 |---|---|---|
-| button | its own lit or pressed picture, slowly on and off; the plates of the map's bar go down as a whole, with their lamps | the picture the game shows under the pointer or while it is held |
-| star | the pulsing corner brackets of the star box, and the name glows | the brackets mark a planet in the star box, the name glows under the pointer |
-| planet | the same brackets | as in the star box; also for a line of the list of the planets, a portrait, a ship in the fleet box, a colonist and a row of work |
+| button | the coloured letters of its own lit or pressed picture, slowly on and off, exactly on the letters of the button (#1810); the plates of the map's bar go down as a whole, with their lamps | the colour the game gives the word while the button is held |
+| star | the pulsing corner brackets of the star box with the star exactly in their middle (#1805), and the name glows | the brackets mark a planet in the star box, the name glows under the pointer |
+| planet | the same brackets | as in the star box; also for a line of the list of the planets, a portrait, a ship in the fleet box, a colonist and a row of work; on a planet they lie on the brackets the game draws under the pointer (#1807), round words they stand as far from the letters on every side (#1806) |
 | fleet | the same brackets, close; the icon plays its frames | the icon plays them under the pointer |
 | figure (research) | picture and number get brighter | the map's red figures glow the same way |
 | line (names of the colonies) | the words get brighter, not the lines of the table | the list writes the chosen colony brighter |
@@ -139,6 +139,7 @@ Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game i
 - **Pace:** 2.6 seconds from bright to bright, eight steps; a new place begins lit.
 - **Calm pictures:** the mark stands still, fully lit.
 - **A button without a lit picture** (the grey ACCEPT of the rules and of the names) has the brackets always: it only gets a little brighter.
+- **The letters of a held button** stand one or two pixels beside those of the resting one. `draw_tutorial_mark` looks in both pictures for the place where the word fits, so no button needs a number of its own.
 - **Without colour:** with the signs for colour-blind players, and with calm pictures, the brackets stand round every kind of place.
 - The brackets are cut from the player's own picture at run time and fitted to the place; they are corners, never a closed frame.
 

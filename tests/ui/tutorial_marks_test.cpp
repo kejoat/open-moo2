@@ -127,6 +127,83 @@ TEST_CASE("tutorial marks: a button shows its own lit picture, only in its place
     CHECK((half > 20 && half < 50));
 }
 
+TEST_CASE("tutorial marks: the glow lies on the button's own letters, wherever the held picture has them (#1810)",
+          "[ui][tutorial]") {
+    constexpr std::uint8_t kOrange = 200;
+    // A word of three letters, 4 x 7 with a gap of 2, at a place of a picture.
+    const auto word = [](render::Point at, const auto& put) {
+        for (std::int32_t letter = 0; letter < 3; ++letter) {
+            for (std::int32_t y = 0; y < 7; ++y) {
+                for (std::int32_t x = 0; x < 4 - letter; ++x) {
+                    put(at.x + letter * 6 + x, at.y + y);
+                }
+            }
+        }
+    };
+    for (const std::uint8_t ink : {std::uint8_t{2}, std::uint8_t{60}}) {  // dark letters, and light ones as on TURN
+        for (const render::Point moved : {render::Point{0, 0}, {1, 1}, {2, 2}, {2, 1}, {-1, 3}}) {
+            CAPTURE(static_cast<int>(ink), moved.x, moved.y);
+            render::Sprite lit = lit_picture();
+            lit.bytes.assign(lit.bytes.size(), 25);  // the metal of the held button is darker
+            word({20 + moved.x, 8 + moved.y}, [&](std::int32_t x, std::int32_t y) {
+                lit.bytes[static_cast<std::size_t>(y) * 60 + static_cast<std::size_t>(x)] = kOrange;
+            });
+            for (const std::uint32_t tick : {0U, ui::kMarkPeriod / 4, ui::kMarkPeriod / 2}) {
+                ui::Surface s = screen();
+                formats::Vga6Palette palette = s.palette();
+                palette[kOrange] = {63, 36, 0};
+                s.set_palette(palette);
+                s.pixels().fill_rect(kPlace, 35);
+                word({kPlace.x + 20, kPlace.y + 8},
+                     [&](std::int32_t x, std::int32_t y) { s.pixels().put({x, y}, ink); });
+                const ui::Surface before = s;
+                ui::NativePainter painter(s, palette, nullptr);
+                ui::draw_tutorial_mark(
+                    painter, nullptr,
+                    {.kind = Kind::button, .place = kPlace, .lit = &lit, .lit_at = {kPlace.x, kPlace.y}}, tick);
+                int glowing = 0;
+                for (std::int32_t y = 0; y < 480; ++y) {
+                    for (std::int32_t x = 0; x < 640; ++x) {
+                        if (s.pixels().at({x, y}) != before.pixels().at({x, y})) {
+                            REQUIRE(before.pixels().at({x, y}) == ink);  // nothing but its letters
+                            ++glowing;
+                        }
+                    }
+                }
+                CHECK(glowing == (tick == ui::kMarkPeriod / 2 ? 0 : (4 + 3 + 2) * 7));
+            }
+        }
+    }
+}
+
+TEST_CASE("tutorial marks: a button the player holds down gets no second word (#1810)", "[ui][tutorial]") {
+    constexpr std::uint8_t kOrange = 200;
+    render::Sprite lit = lit_picture();
+    lit.bytes.assign(lit.bytes.size(), 35);
+    for (std::size_t y = 8; y < 15; ++y) {
+        for (std::size_t x = 20; x < 24; ++x) {
+            lit.bytes[y * 60 + x] = kOrange;
+        }
+    }
+    ui::Surface s = screen();
+    formats::Vga6Palette palette = s.palette();
+    palette[kOrange] = {63, 36, 0};  // about as light as the metal
+    s.set_palette(palette);
+    s.draw(lit, {kPlace.x, kPlace.y});
+    s.pixels().fill_rect({kPlace.x + 30, kPlace.y + 6, 4, 9}, 2);  // something dark beside the word
+    const ui::Surface before = s;
+    ui::NativePainter painter(s, palette, nullptr);
+    ui::draw_tutorial_mark(painter, nullptr,
+                           {.kind = Kind::button, .place = kPlace, .lit = &lit, .lit_at = {kPlace.x, kPlace.y}}, 0);
+    int changed_dots = 0;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            changed_dots += s.pixels().at({x, y}) != before.pixels().at({x, y}) ? 1 : 0;
+        }
+    }
+    CHECK(changed_dots == 0);
+}
+
 TEST_CASE("tutorial marks: a button that sinks is shown whole or not at all", "[ui][tutorial]") {
     const render::Sprite lit = lit_picture();
     const ui::TutorialMark mark{
