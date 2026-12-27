@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "battle_questions.hpp"
+#include "door_seat.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -42,11 +43,30 @@ UndoHistory::Again mark_again(Change change) {
 }
 
 // Changes the running game outside a command: a mark of the screens, nothing a rule reads and no playing (note_look).
-// `change` is kept for later: it must own what it uses.
-// `by_player`: he has set something himself, so it is kept like an order.
+// `change` is kept for later: it must own what it uses. `what`: the same for the computer that decides, when that is
+// another one (door.hpp). `by_player`: he has set something himself, so it is kept like an order.
 template <typename Change>
-auto mark(Session& session, Change change, bool by_player = false) {
+auto mark(Session& session, const ScreenMark& what, Change change, bool by_player = false) {
     session.undo.observe(session);
+    if (session.door) {
+        const auto far = [&session, &what] {
+            session.door->mark(session, what);
+            session.undo.absorb(session, [what](Session& s) {
+                if (s.door) {
+                    s.door->mark(s, what);
+                }
+            });
+        };
+        if constexpr (std::is_void_v<decltype(change(std::declval<save::SaveFile&>()))>) {
+            far();
+            return;
+        } else {
+            save::SaveFile shown = *session.save;  // the answer to the click stands in his copy
+            auto result = change(shown);
+            far();
+            return result;
+        }
+    }
     const std::shared_ptr<const save::SaveFile> before = session.save;
     const bool look = !by_player && only_looked(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
@@ -99,6 +119,12 @@ std::optional<ui::Transition> outpost_notice(Session& session, std::uint16_t col
                                               ui::kNoticeTextBase));
 }
 
+std::optional<std::uint16_t> colony_of_star(Session& session, std::size_t star) {
+    return mark(
+        session, {.kind = ScreenMark::Kind::star_opened, .number = static_cast<std::uint16_t>(star)},
+        [star, viewer = session.viewer](save::SaveFile& game) { return save::colony_to_open(game, star, viewer); });
+}
+
 // With "auto select colony" on, a click on a star opens a colony there at once; none = show the star.
 std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t star) {
     constexpr std::uint8_t kBlackHole = 6;
@@ -106,9 +132,7 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
         session.save->stars[star].color == kBlackHole) {
         return std::nullopt;
     }
-    const auto colony = mark(session, [star, viewer = session.viewer](save::SaveFile& game) {
-        return save::colony_to_open(game, star, viewer);
-    });
+    const auto colony = colony_of_star(session, star);
     if (!colony) {
         return std::nullopt;
     }
@@ -250,7 +274,7 @@ ui::Transition box_at_once(ui::Transition opened) {
 // Remembers which colony was opened last.
 void note_colony_opened(Session& session, std::uint16_t colony) {
     OPENMOO2_LOG_TRACE("app", "colony {} noted as opened", colony);
-    mark(session,
+    mark(session, {.kind = ScreenMark::Kind::colony_opened, .number = colony},
          [colony, viewer = session.viewer](save::SaveFile& game) { save::note_colony_opened(game, colony, viewer); });
 }
 
@@ -261,13 +285,14 @@ void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_
         return;
     }
     OPENMOO2_LOG_DEBUG("app", "colony {}: colonists in hand put back, pop {}", colony, pop);
-    mark(session, [rules, colony, pop, viewer = session.viewer](save::SaveFile& game) {
-        if (auto left = save::with_colonists_put_back(game, *rules, viewer, colony, pop)) {
-            game = std::move(*left);
-        } else {
-            OPENMOO2_LOG_WARN("app", "colonists of colony {} put back: {}", colony, left.error().message);
-        }
-    });
+    mark(session, {.kind = ScreenMark::Kind::colonists_back, .number = colony, .value = pop},
+         [rules, colony, pop, viewer = session.viewer](save::SaveFile& game) {
+             if (auto left = save::with_colonists_put_back(game, *rules, viewer, colony, pop)) {
+                 game = std::move(*left);
+             } else {
+                 OPENMOO2_LOG_WARN("app", "colonists of colony {} put back: {}", colony, left.error().message);
+             }
+         });
 }
 
 // Recalculates one colony after a change on its screen.
@@ -283,20 +308,24 @@ void calculate_colony(Session& session, std::uint16_t colony) {
             *memory = jobs_remembered(session, *state, *rules);
         }
     }
-    mark(session, [rules, colony, memory, viewer = session.viewer](save::SaveFile& game) {
-        if (auto done = save::with_colony_calculated(game, *rules, viewer, colony, "<save>", memory.get())) {
-            game = std::move(*done);
-        } else {
-            OPENMOO2_LOG_WARN("app", "colony {} calculated: {}", colony, done.error().message);
-        }
-    });
-    remember_jobs(session, session.save, *memory);
+    mark(session, {.kind = ScreenMark::Kind::colony_calculated, .number = colony},
+         [rules, colony, memory, viewer = session.viewer](save::SaveFile& game) {
+             if (auto done = save::with_colony_calculated(game, *rules, viewer, colony, "<save>", memory.get())) {
+                 game = std::move(*done);
+             } else {
+                 OPENMOO2_LOG_WARN("app", "colony {} calculated: {}", colony, done.error().message);
+             }
+         });
+    if (!session.door) {
+        remember_jobs(session, session.save, *memory);
+    }
 }
 
 // The colony's notice has been seen.
 void clear_colony_notice(Session& session, std::uint16_t colony) {
     OPENMOO2_LOG_TRACE("app", "colony {}: notice cleared", colony);
-    mark(session, [colony](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
+    mark(session, {.kind = ScreenMark::Kind::notice_read, .number = colony},
+         [colony](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
 }
 
 // The info screen's chosen graphs and page stay in the game.
@@ -304,8 +333,12 @@ ui::InfoScreen::Keep keep_info_screen(Session& session) {
     return {.graphs =
                 [&session](const std::array<bool, sim::kHistoryGraphs>& graphs, bool clicked) {
                     OPENMOO2_LOG_DEBUG("app", "info screen: graphs chosen by the player: {}", clicked);
+                    unsigned bits = 0;
+                    for (std::size_t g = 0; g < graphs.size(); ++g) {
+                        bits |= graphs[g] ? 1U << g : 0U;
+                    }
                     mark(
-                        session,
+                        session, {.kind = ScreenMark::Kind::info_graphs, .value = static_cast<std::uint8_t>(bits)},
                         [graphs, viewer = session.viewer](save::SaveFile& game) {
                             save::set_info_graphs(game, viewer, graphs);
                         },
@@ -314,9 +347,10 @@ ui::InfoScreen::Keep keep_info_screen(Session& session) {
             .page =
                 [&session](ui::InfoPage page) {
                     OPENMOO2_LOG_DEBUG("app", "info screen: page {}", static_cast<int>(page));
-                    mark(session, [page, viewer = session.viewer](save::SaveFile& game) {
-                        save::set_info_page(game, viewer, static_cast<std::size_t>(page));
-                    });
+                    mark(session, {.kind = ScreenMark::Kind::info_page, .value = static_cast<std::uint8_t>(page)},
+                         [page, viewer = session.viewer](save::SaveFile& game) {
+                             save::set_info_page(game, viewer, static_cast<std::size_t>(page));
+                         });
                 }};
 }
 

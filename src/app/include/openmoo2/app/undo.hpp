@@ -94,9 +94,8 @@ public:
     // A choice of research was taken back in this turn: TURN asks for it once more when the game has none now (#1229).
     [[nodiscard]] bool research_back() const noexcept { return research_back_; }
 
-private:
-    // The game as it was before a step.
-    struct State {
+    // The game at one moment, to go back to: before a step, or after a request of a person at another computer.
+    struct Point {
         std::shared_ptr<const save::SaveFile> save{};
         std::size_t journal = 0;
         std::vector<BuildWait> waits{};
@@ -105,16 +104,19 @@ private:
         std::uint16_t viewer = 0;
         ReplayRecorder::Mark replay{};
         std::optional<sim::JobMemory> jobs{};  // Session::remembered_jobs, when they are of `save` (#718)
+        std::uint32_t request = 0;             // Session::door: the last request answered then (#1722)
     };
+    [[nodiscard]] static Point point_of(const Session& session);
+    static void go_to(Session& session, const Point& point);
+
+private:
     struct Step {
-        State before{};
+        Point before{};
         UndoWhat what = UndoWhat::waiting;
         std::vector<Again> after{};  // what the program did by itself since
     };
-    [[nodiscard]] static State state_of(const Session& session);
-
     std::vector<Step> steps_{};
-    std::optional<State> base_{};      // the game as last seen
+    std::optional<Point> base_{};      // the game as last seen
     std::optional<UndoWhat> noted_{};  // the first order since then
     bool ended_ = false;               // end_chain() since then
     UndoEnd end_ = UndoEnd::nothing;

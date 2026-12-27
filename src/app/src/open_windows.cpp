@@ -12,6 +12,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -304,7 +305,10 @@ void restore_waiting_windows(Session& session) {
         session.pending_invaders = w.invaders;
         session.pending_news = std::move(w.news);
     }
-    session.pending_reports = std::move(w.reports);
+    session.pending_reports.clear();
+    for (const std::string& report : w.reports) {
+        session.pending_reports.push_back(lost_planet_words(session, report));
+    }
     // One person: what waited for whoever sits down next is his (several: open_next_player has taken it already).
     std::ranges::move(w.notices, std::back_inserter(session.pending_reports));
     session.pending_summary = session.pending_summary || w.summary;

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -32,6 +33,9 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.build_waits = {{.empire = 0, .colony = 2, .items = {5}}};
         s.scouts = {{.empire = 0, .ship = 4, .name = 5}};
         s.seats = std::make_shared<app::SeatMemory>();
+        s.door = std::make_shared<app::Door>(app::Line{}, sim::PlayerId{1});
+        s.far_people = {1};
+        s.person_numbers[1].planets = {4};
         s.pending_landing = std::uint16_t{4};
         s.pending_reports = {"a report"};
         s.pending_news.emplace_back();
@@ -80,6 +84,9 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK(s.build_waits.empty());
         CHECK(s.scouts.empty());
         CHECK(s.seats == nullptr);
+        CHECK(s.door == nullptr);
+        CHECK(s.far_people.empty());
+        CHECK(s.person_numbers.empty());
         CHECK_FALSE(s.pending_landing.has_value());
         CHECK(s.pending_reports.empty());
         CHECK(s.pending_news.empty());

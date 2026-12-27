@@ -102,6 +102,10 @@ std::optional<ui::Bilingual> rules_fixed_now(const Session& session, bool from_m
     if (session.program_is_classic() || !session.save || !session.rules || !session.sidecar) {
         return ui::Bilingual{"A running game keeps its rules.", "Ein laufendes Spiel behält seine Regeln."};
     }
+    if (session.door) {
+        return ui::Bilingual{"The person at the computer that runs this game can change them.",
+                             "Ändern kann sie, wer an dem Computer sitzt, der dieses Spiel berechnet."};
+    }
     if (session.campaign) {
         return ui::Bilingual{"In a campaign its author sets the rules.",
                              "In einer Kampagne legt ihr Autor die Regeln fest."};

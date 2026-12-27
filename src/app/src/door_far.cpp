@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The person at another computer (door.hpp): every change of his game is a request to the computer that decides, and
+// his session takes over the copy that comes back.
+#include <algorithm>
+#include <format>
+#include <string>
+#include <utility>
+
+#include "battle_questions.hpp"
+#include "door_seat.hpp"
+#include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/door.hpp"
+#include "openmoo2/app/find_notes.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/scouts.hpp"
+#include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/log_words.hpp"
+#include "openmoo2/sim/order_numbers.hpp"
+#include "turn_windows.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+using Code = Answer::Code;
+
+sim::CommandResult no_answer() {
+    return {.refusal = sim::CommandRefusal::unsupported, .message = "the computer that decides did not answer"};
+}
+
+// The result of an order; a refusal without a reason gets one, so that nobody takes it for a yes.
+sim::CommandResult result_of(Answer&& answer) {
+    sim::CommandResult r = std::move(answer.result);
+    if (answer.code != Code::ok && r.ok()) {
+        r.refusal = sim::CommandRefusal::unsupported;
+        r.message = answer.code == Code::not_now ? "it is not your turn" : "the order was not understood";
+    }
+    return r;
+}
+
+// His session holds the new copy.
+bool take_copy(Session& session, const Answer& answer) {
+    if (answer.copy.empty()) {
+        return false;
+    }
+    auto copy = copy_from_bytes(answer.copy);
+    if (!copy) {
+        OPENMOO2_LOG_ERROR("app", "the copy of the game is not readable: {}", copy.error());
+        return false;
+    }
+    session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
+    ++session.revision;
+    return true;
+}
+
+}  // namespace
+
+Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t> bytes) {
+    const auto save = save::parse_remake_save(bytes, "copy");
+    if (!save) {
+        return Unexpected<std::string>{save.error().message};
+    }
+    auto game = save::to_game_save(*save, "copy");
+    if (!game) {
+        return Unexpected<std::string>{game.error().message};
+    }
+    return ReceivedCopy{.game = std::move(*game), .beside = save::remake_settings_sidecar(*save)};
+}
+
+std::optional<Answer> Door::ask(decltype(Request::what) what) {
+    // The same request goes out again with the same number: the other side carries a number out once.
+    constexpr int kTries = 5;
+    if (lost_ && !std::holds_alternative<Request::Sit>(what)) {
+        return std::nullopt;
+    }
+    number_ = lost_ ? 0 : number_;  // counted from the beginning again: the other side then knows what this is
+    const Request request{.number = number_ + 1, .what = std::move(what)};
+    for (int n = 0; n < kTries; ++n) {
+        auto answer = line_ ? line_(request) : std::nullopt;
+        if (answer && answer->number == request.number) {
+            number_ = request.number;
+            lost_ = false;
+            return answer;
+        }
+        OPENMOO2_LOG_DEBUG("app", "request {} got no answer, try {}", request.number, n + 1);
+    }
+    lost_ = true;
+    OPENMOO2_LOG_WARN("app", "request {} got no answer", request.number);
+    return std::nullopt;
+}
+
+sim::CommandResult Door::order(Session& session, const sim::Command& command) {
+    if (!session.save) {
+        return no_answer();
+    }
+    const auto before = session.save;
+    auto answer = ask(Request::Order{.text = sim::to_text(command)});
+    if (!answer) {
+        return no_answer();
+    }
+    if (answer->code != Code::ok) {
+        OPENMOO2_LOG_WARN("app", "command '{}' refused by the computer that decides ({})",
+                          sim::command_log_text(command), sim::to_string(answer->result.refusal));
+        return result_of(std::move(*answer));
+    }
+    if (take_copy(session, *answer)) {
+        count_new_ships(session, *before, *session.save);
+    }
+    session.undo.ordered(command, answer->drew);
+    if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
+        session.last_destination = move->star;
+    }
+    scouts_ordered(session, command);
+    OPENMOO2_LOG_INFO("app", "command '{}' applied by the computer that decides", sim::command_log_text(command));
+    return std::move(answer->result);
+}
+
+sim::CommandResult Door::preview(const Session& /*session*/, const sim::Command& command) {
+    auto answer = ask(Request::Preview{.text = sim::to_text(command)});
+    return answer ? result_of(std::move(*answer)) : no_answer();
+}
+
+std::optional<TalkOffer> Door::talk(std::uint8_t other) {
+    auto answer = ask(Request::Talk{.other = other});
+    return answer && answer->code == Code::ok ? std::move(answer->talk) : std::nullopt;
+}
+
+void Door::mark(Session& session, const ScreenMark& mark) {
+    const auto answer = ask(Request::Mark{.mark = mark});
+    if (answer && answer->code == Code::ok) {
+        (void)take_copy(session, *answer);
+    }
+}
+
+std::shared_ptr<const save::SaveFile> Door::back(const Session& session, std::uint32_t number) {
+    const auto answer = ask(Request::Back{.to = number});
+    if (!answer || answer->code != Code::ok) {
+        return nullptr;
+    }
+    if (answer->copy.empty()) {
+        return session.save;  // nothing had changed since
+    }
+    auto copy = copy_from_bytes(answer->copy);
+    return copy ? std::make_shared<const save::SaveFile>(std::move(copy->game)) : nullptr;
+}
+
+namespace {
+
+// What is his alone, as lines.
+OwnLines own_lines(const Session& session, sim::PlayerId person) {
+    const std::string mine = std::format("@{}", person);
+    // The lines of all people begin with a mark; only his go.
+    const auto own = [&mine](const std::vector<std::string>& lines) {
+        std::vector<std::string> out;
+        bool his = true;
+        for (const std::string& line : lines) {
+            if (line.starts_with('@')) {
+                his = line == mine;
+            } else if (his) {
+                out.push_back(line);
+            }
+        }
+        return out;
+    };
+    return {.log = session.log.to_lines(),
+            .notes = own(note_lines(session)),
+            .waits = build_wait_lines(session),
+            .scouts = scout_lines(session)};
+}
+
+}  // namespace
+
+void Door::keep(const Session& session) {
+    (void)ask(Request::Keep{.own = own_lines(session, person_)});
+}
+
+std::optional<bool> Door::done(const Session& session) {
+    const auto answer = ask(Request::Done{.own = own_lines(session, person_)});
+    return answer && answer->code == Code::ok ? std::optional{answer->all_done} : std::nullopt;
+}
+
+Expected<Answer, std::string> Door::sit() {
+    auto answer = ask(Request::Sit{});
+    if (!answer) {
+        return Unexpected<std::string>{"the computer that decides did not answer"};
+    }
+    if (answer->code != Code::ok || answer->copy.empty()) {
+        return Unexpected<std::string>{"it is not your turn"};
+    }
+    return std::move(*answer);
+}
+
+std::string sit_down_far(Session& session) {
+    if (!session.door) {
+        return "this computer decides itself: there is no other one to ask";
+    }
+    auto answer = session.door->sit();
+    if (!answer) {
+        return answer.error();
+    }
+    auto copy = copy_from_bytes(answer->copy);
+    if (!copy) {
+        return copy.error();
+    }
+    const sim::PlayerId person = session.door->person();
+    const bool new_here = !session.save;  // a program that has just joined, or comes back after an end
+    session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
+    session.viewer = person;
+    session.game_mode = save::SidecarMode::modern;
+    session.sidecar = std::move(copy->beside);
+    session.sidecar->mode = save::SidecarMode::modern;
+    ++session.revision;
+    if (!session.seats) {
+        session.seats = std::make_shared<SeatMemory>();
+    }
+    session.seats->at_computer = person;
+    session.seats->window_for.reset();
+    if (new_here) {
+        restore_build_waits(session);
+        restore_scouts(session);
+        restore_map_notes(session);
+        std::vector<std::string> lines = session.sidecar->message_log;
+        std::erase_if(lines, [](const std::string& line) { return line.starts_with('@'); });
+        session.log = MessageLog::from_lines(lines, message_limit(session, lines.size()));
+        note_known_fleets(session);
+    }
+
+    // What waits for him, in his language.
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return state.error().message;
+    }
+    const SeatNews news = answer->news.value_or(SeatNews{});
+    tell_turn_news(session, *state, news.news);
+    session.pending_reports.clear();
+    for (const std::string& report : news.reports) {
+        session.pending_reports.push_back(lost_planet_words(session, report));
+    }
+    session.pending_summary =
+        news.reports_open && !save::messages_shown(*session.save, person) && summary_opens(session, *session.save);
+    session.new_ships_unread = news.new_ships;
+    if (news.first_look) {
+        // His program's own orders at the start of a turn, before the reports as at one computer.
+        bring_in_waiting(session);
+        tell_scouts(session, run_scouts(session));
+        record_seat_events(session);
+        session.door->keep(session);  // the log has lines now that nobody can write again
+    }
+    session.undo.end_chain(UndoEnd::turn);
+    OPENMOO2_LOG_INFO("app", "empire {} sits down at another computer: {} news, {} reports", person,
+                      session.pending_news.size(), session.pending_reports.size());
+    return {};
+}
+
+}  // namespace openmoo2::app
