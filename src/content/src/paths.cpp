@@ -54,6 +54,17 @@ std::string environment_variable(const char* name) {
 #endif
 }
 
+std::filesystem::path xdg_folder(const char* variable) {
+    std::filesystem::path folder(environment_variable(variable));
+    return folder.is_absolute() ? folder : std::filesystem::path{};
+}
+
+bool runs_in_appimage(const std::filesystem::path& program_dir, const std::string& appdir) {
+    std::error_code ec;
+    return !program_dir.empty() && !appdir.empty() &&
+           std::filesystem::equivalent(std::filesystem::path(appdir) / "usr" / "bin", program_dir, ec) && !ec;
+}
+
 std::filesystem::path default_data_dir() {
     if (const std::string over = environment_variable("OPENMOO2_DATA_DIR"); !over.empty()) {
         return std::filesystem::path(over);
@@ -70,8 +81,8 @@ std::filesystem::path default_data_dir() {
                       "(use --data-dir or OPENMOO2_DATA_DIR)",
                       "no-appdata");
 #else
-    if (const std::string xdg = environment_variable("XDG_DATA_HOME"); !xdg.empty()) {
-        return std::filesystem::path(xdg) / "OpenMOO2" / "data";
+    if (const std::filesystem::path xdg = xdg_folder("XDG_DATA_HOME"); !xdg.empty()) {
+        return xdg / "OpenMOO2" / "data";
     }
     if (const std::string home = environment_variable("HOME"); !home.empty()) {
 #if defined(__APPLE__)

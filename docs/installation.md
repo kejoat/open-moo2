@@ -37,13 +37,17 @@ nothing is published yet.
   ones included.
 - **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
   the action *OpenMOO2 Classic*; `./OpenMOO2-<version>-x86_64.AppImage --classic` starts Classic, and
-  `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool.
+  `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool. Portable mode: put a file `portable.txt`
+  beside the AppImage. Closing the terminal the game was started from ends it like closing its window: the game is saved.
 - **macOS:** no package, not tested. The server only tries once a week whether it compiles
   ([ADR 0010](decisions/0010-platforms-and-packaging.md), [`ci-runners.md`](ci-runners.md)).
 
 **What the system needs.** Windows 10 version 1903 or later, or Windows 11, 64 bit; the Visual C++ runtime is inside
 the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and a C library at
-least as new as the one of the system the package was built on (the CI builds on Ubuntu 24.04). The package's own
+least as new as the one of the system the package was built on (the CI builds on Ubuntu 24.04). On GNOME
+the title bar of the window comes from the library libdecor of the system (Debian and Ubuntu: `libdecor-0-0` with
+`libdecor-0-plugin-1-gtk`). Without it the game runs, but its window is
+bare: full screen (F11) works, or start it with `SDL_VIDEO_DRIVER=x11` (#1578). The package's own
 short readme (`docs\README.txt`, in the AppImage `usr/share/doc/OpenMOO2/README.txt`) says the same in English and
 German.
 
@@ -108,6 +112,7 @@ to list given sources instead of searching; a headless or scripted run also need
 | [logs](logging.md) and crash reports | the folder `logs` beside `openmoo2.ini` | the same |
 | halls of fame (`HOF.M2` of Classic, `HOF-REMAKE.M2` of the Remake) | `%APPDATA%\OpenMOO2` | `~/.config/OpenMOO2` |
 
-Portable mode (a `portable.txt` next to the program) keeps everything in `userdata` beside it. `OPENMOO2_DATA_DIR` and
-`OPENMOO2_CONFIG_DIR` override the folders. The same import without a window: `openmoo2-tool import run` (see
+Portable mode (a `portable.txt` next to the program, on Linux next to the AppImage) keeps everything in `userdata` beside it.
+`OPENMOO2_DATA_DIR` and `OPENMOO2_CONFIG_DIR` override the folders. On Linux `XDG_DATA_HOME` and `XDG_CONFIG_HOME` replace
+`~/.local/share` and `~/.config`; a relative path in them is ignored, as the system's rules say. The same import without a window: `openmoo2-tool import run` (see
 [`tools/`](tools/README.md)).

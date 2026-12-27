@@ -35,8 +35,13 @@ fs::path portable_root(const fs::path& program_dir) {
     return {};
 }
 
+fs::path placed_dir(const fs::path& program_dir, const std::string& appimage, const std::string& appdir) {
+    return !appimage.empty() && runs_in_appimage(program_dir, appdir) ? fs::path(appimage).parent_path() : program_dir;
+}
+
 fs::path portable_root() {
-    return portable_root(executable_dir());
+    return portable_root(
+        placed_dir(executable_dir(), environment_variable("APPIMAGE"), environment_variable("APPDIR")));
 }
 
 std::vector<std::string> needed_files_missing(const DataFiles& files) {

@@ -30,7 +30,8 @@ picture and rules, and before the import there is none; the Classic flag only de
 - **State of the data folder:** usable = archives and an import manifest; archives without a manifest = an interrupted
   import (offered again; the importer skips what is already right). The importer refuses a folder that is not its own
   ([`../tools/import.md`](../tools/import.md), "Where the data goes", #319).
-- **Portable mode:** `portable.txt` next to the executable. The data folder, the saves, `openmoo2.ini` and the logs move
+- **Portable mode:** `portable.txt` next to the executable; out of an AppImage next to the package file (`placed_dir()`:
+  `APPIMAGE` counts only when the program lies in `APPDIR`, for every program an AppImage starts inherits both, #1580). The data folder, the saves, `openmoo2.ini` and the logs move
   into `userdata`; `OPENMOO2_DATA_DIR` and `OPENMOO2_CONFIG_DIR` still win.
 - **Disc images are read once** (#292, round 2): `check_source()` keeps the extracted image (`SourceCheck::prepared`, a
   `shared_ptr` to the `PreparedSource`) and the import takes it with the detection (`ImportOptions::prepared` and
