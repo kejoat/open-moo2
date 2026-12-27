@@ -20,6 +20,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -571,4 +572,35 @@ TEST_CASE("app: Shift + Tab begins with the first fleet again after another game
     show(load());
     shift_tab();
     CHECK(opened == std::vector<std::uint16_t>{1, 3, 5, 1, 1});
+}
+
+// The panel itself decides about the wheel: beside its box the map is zoomed.
+TEST_CASE("app: the switch for lists leaves the wheel to an open fleet panel (#1584)", "[app][comforts]") {
+    int zoomed = 0;
+    ComfortSettings settings;
+    settings.comforts.wheel_lists = false;
+    ui::FleetPanelHooks hooks;
+    hooks.wheel_lists = &settings.comforts.wheel_lists;
+    hooks.navigate = [&](const ui::InputEvent&) {
+        ++zoomed;
+        return true;
+    };
+    sim::FleetPanelView view;
+    view.ships.resize(1);
+    ui::ScreenStack stack;
+    stack.push(
+        std::make_unique<ui::FleetPanel>(view, std::make_shared<ui::FleetPanelArt>(), render::Point{100, 100}, hooks));
+    app::Session session;
+    const app::Options options;
+    app::Comforts comforts(options, session, stack, settings);
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = 1;
+    const auto& box = dynamic_cast<ui::FleetPanel&>(*stack.top()).layout().box;
+    wheel.pos = {box.x > 10 ? 5 : 635, 5};
+    REQUIRE_FALSE(box.contains(wheel.pos));
+    if (!comforts.mouse(wheel)) {
+        stack.handle(wheel);
+    }
+    CHECK(zoomed == 1);
 }

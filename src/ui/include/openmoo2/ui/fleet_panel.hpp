@@ -190,6 +190,8 @@ struct FleetPanelHooks {
     std::function<std::optional<PanelFooter>(const FleetPanel& panel, std::optional<std::size_t> hover_star)> footer{};
     std::function<void(Surface&, render::Point cell, std::uint16_t ship)> cell_mark{};
     bool whole_status = false;  // Remake: PanelStatus::whole
+    // The switch "Mouse wheel scrolls lists"; none = the wheel scrolls the ships.
+    const bool* wheel_lists = nullptr;
     // The width of the last panel, shared by the panels of a session (`kPanelFirstWidth` at first); set = the
     // original's place on the right side, none = the fixed place (fix.ui.panel_place).
     std::shared_ptr<std::int32_t> last_width{};

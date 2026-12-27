@@ -2088,6 +2088,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     };
     hooks.message = [&session](std::string text) { return warning_box(session, std::move(text)); };
     add_panel_extras(session, hooks);
+    hooks.wheel_lists = &session.comforts.wheel_lists;
     hooks.ship_window = [&session, &map, name, shown](ui::FleetPanel& panel, std::uint16_t ship) {
         auto renamed = [&session, &map, &panel, name, shown, ship] {
             refresh_map(session, map);
