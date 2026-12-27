@@ -30,6 +30,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/run_turns.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -713,6 +714,68 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     return ui::Transition::replace(std::move(*next));
 }
 
+// Does this window of the battle step only tell something? The others wait for a decision of the player.
+bool only_tells(BattleQuestion::Kind kind) noexcept {
+    using Kind = BattleQuestion::Kind;
+    switch (kind) {
+        case Kind::attacked:
+        case Kind::report:
+        case Kind::noncombat:
+        case Kind::bombed:
+        case Kind::invasion:
+        case Kind::captured:
+        case Kind::film:
+        case Kind::speech:
+            return true;
+        case Kind::target:
+        case Kind::choice:
+        case Kind::bombing:
+        case Kind::monster:
+            return false;
+    }
+    return false;
+}
+
+// Is this window read away in a run of turns, because "Battles" is off (#1443)? The speech of a leader is diplomacy as
+// well. What comes right before a battle that the player fights by hand stays: he has to know whom he fights.
+bool run_reads(const Session& session, const BattleQuestion& q) {
+    if (!session.run.active || !only_tells(q.kind) || stop_wanted(StopCause::battle, session.comforts)) {
+        return false;
+    }
+    const bool speech = q.kind == BattleQuestion::Kind::speech;
+    if (speech && stop_wanted(StopCause::diplomacy, session.comforts)) {
+        return false;
+    }
+    const bool by_hand = q.turn != nullptr && q.turn->options.tactical_combat_off == 0;
+    return !by_hand || (!speech && q.kind != BattleQuestion::Kind::attacked);
+}
+
+// Waits for the turn like wait(), and in a run of turns reads the windows away that do not stop it. Each one is made
+// and dropped, so its line comes into the message log and the turn gets the answer it would get with the window open.
+TurnWorker::State wait_and_read(Session& session, TurnWorker& worker) {
+    TurnWorker::State state = worker.wait();
+    while (state == TurnWorker::State::question && run_reads(session, worker.question())) {
+        const BattleQuestion& q = worker.question();
+        OPENMOO2_LOG_DEBUG("app", "run of turns: window {} of the battle step is read", static_cast<int>(q.kind));
+        const auto reply = [&worker](BattleAnswer a) { worker.reply(a); };
+        const auto snapshot = battle_snapshot(session, q);
+        auto screen =
+            snapshot ? battle_question_screen(session, q, *snapshot, std::make_shared<ConfirmedAttacks>(), reply)
+                     : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
+        if (!screen) {
+            // The speech's texts say how much the turn draws: without them the turn is given up, as when it is shown.
+            if (q.kind == BattleQuestion::Kind::speech && stops_the_game(session, screen.error())) {
+                worker.give_up(screen.error(), nullptr);
+            } else {
+                OPENMOO2_LOG_WARN("app", "battle step: {}; the window is left out", screen.error());
+            }
+        }
+        reply(kNoBattleAnswer);  // counts only when the window has not answered
+        state = worker.wait();
+    }
+    return state;
+}
+
 // Stands in for the galaxy map while the turn runs: opens the screen of every battle, question and council the turn
 // pauses for, then the next map.
 class TurnBattlesScreen final : public ui::Screen {
@@ -733,7 +796,7 @@ public:
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     // One step of the turn per tick: show what the turn waits for, or leave when it is done.
     ui::Transition tick() override {
-        const TurnWorker::State state = worker_->wait();
+        const TurnWorker::State state = wait_and_read(session_, *worker_);
         if (state == TurnWorker::State::question) {
             const bool tells = worker_->question().kind == BattleQuestion::Kind::noncombat ||
                                worker_->question().kind == BattleQuestion::Kind::speech ||
@@ -1089,7 +1152,7 @@ ui::Transition turn_button(Session& session, const std::string& name) {
         return ui::Transition::replace(
             std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::move(worker)));
     }
-    if (worker->wait() == TurnWorker::State::done) {
+    if (wait_and_read(session, *worker) == TurnWorker::State::done) {
         OPENMOO2_LOG_DEBUG("app", "turn button: turn thread started for '{}'", log::path_str(content::from_utf8(name)));
         const std::string err = worker->error();
         worker.reset();
