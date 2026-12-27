@@ -295,6 +295,16 @@ std::vector<HeldButton> ConfirmBoxScreen::held_buttons() const {
             HeldButton{.field = kConfirmNoField, .picture = held_[1].get(), .at = kConfirmNoAt}};
 }
 
+MarkFields ConfirmBoxScreen::mark_fields() const {
+    MarkFields out;
+    if (weighs_) {
+        out.add_button(kConfirmYesField);
+        out.add_button(kConfirmNoField);
+        out.first = 1;
+    }
+    return out;
+}
+
 // y or Enter and n or Escape answer, as does a click on a button.
 Transition ConfirmBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {

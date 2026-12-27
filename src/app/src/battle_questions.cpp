@@ -157,6 +157,7 @@ ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::Ta
                     }
                 },
                 ui::kQuestionTextBase);
+            box->set_weighs();  // the attack breaks a treaty
             // NO: the dialog opens again.
             box->set_follow_up(
                 [s](bool yes) { return yes ? ui::Transition::stay() : ui::Transition::push(target_dialog(s)); });
@@ -172,6 +173,7 @@ ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::Ta
 std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup) {
     auto dialog = std::make_unique<ui::TargetDialog>(
         setup->art, [setup](const ui::TargetPick& pick) { return on_pick(setup, pick); });
+    dialog->set_attackable([setup](const ui::TargetPick& pick) { return judge_pick(*setup, pick).refusal == 0; });
     dialog->set_footer(setup->forecast);
     dialog->set_original(setup->original);
     return dialog;

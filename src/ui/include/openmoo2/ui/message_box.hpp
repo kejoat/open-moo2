@@ -126,6 +126,10 @@ public:
     void set_follow_up(FollowUp follow_up) { follow_up_ = std::move(follow_up); }
     // Whether ENTER is a YES; off where he may just have pressed it for something else.
     void set_enter_counts(bool on) noexcept { enter_counts_ = on; }
+    // A question whose YES counts for much (a broken treaty): YES and NO are places then, the mark begins on NO, and
+    // Enter alone is no YES (docs/design/play-without-mouse.md; Classic has no places).
+    void set_weighs() noexcept { weighs_ = true; }
+    [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] const std::string& text() const noexcept { return text_; }  // the question asked
     // The help of a question that has one.
     void set_help(ScreenHelp help) { help_ = std::move(help); }
@@ -155,6 +159,7 @@ private:
     std::array<std::shared_ptr<const render::Sprite>, 2> held_{};  // YES and NO pressed, in the screen's colours
     FollowUp follow_up_{};
     bool enter_counts_ = true;
+    bool weighs_ = false;
     ScreenHelp help_{};
     bool beside_game_ = false;
 };
