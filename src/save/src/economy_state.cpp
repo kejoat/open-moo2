@@ -173,6 +173,7 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
     if (!parsed) {
         return parsed.error();
     }
+    parsed->gone_ships = std::move(save.gone_ships);  // beside the image, like the marks
     save = std::move(*parsed);
     save.campaign_marks = {.ships = after.ships.marks(), .players = after.players.marks()};
     OPENMOO2_LOG_TRACE("save", "{}: economy state written back: {} colonies, {} empires, {} ships",

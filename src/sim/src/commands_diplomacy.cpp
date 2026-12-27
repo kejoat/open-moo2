@@ -788,9 +788,9 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             break;
         }
         case 8:
-            // Between two humans the ships he has just sent off count, too: a refusal would tell that he did. Classic's
-            // menu does not offer the demand then, so it never comes here.
-            if (!partner_ship_in_my_system(ts, h, other, true)) {
+            // Between two humans nothing is asked: his ships may have been sent off or scrapped in this turn, and a
+            // refusal would tell that. The menu alone says when the demand can be made.
+            if (ts.players.u8(other, kControl) != kControlHuman && !partner_ship_in_my_system(ts, h, other, false)) {
                 return refuse(CommandRefusal::not_possible,
                               std::format("no ship of empire {} stays at a system of empire {} that it does not share",
                                           other, h));

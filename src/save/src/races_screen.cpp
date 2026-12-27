@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -193,6 +194,9 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     const auto vote_them = static_cast<std::int8_t>(them.raw[kPlayerCouncilVoteOffset]);
     e[static_cast<std::size_t>(sim::AudienceEntry::surrender)] = vote_me == -1 && vote_them != static_cast<int>(viewer);
     e[static_cast<std::size_t>(sim::AudienceEntry::good_bye)] = true;
+    if (options.orders_of_others_hidden) {
+        show_gone_ships(save, turn->ships, viewer);  // the demand to remove a fleet counts them (#1617)
+    }
     view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other),
                                        options.orders_of_others_hidden);
     // The tech exchange is usable without a war while the exchange lists built when the audience opened are not empty

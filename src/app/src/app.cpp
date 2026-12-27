@@ -114,6 +114,7 @@
 #include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/map_values.hpp"
@@ -1289,6 +1290,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_INFO("app", "{}: {} leader titles taken from the data's language {}", options.load, n,
                           session.assets->language());
     }
+    if (save::game_mode(*save) == save::GameMode::hotseat) {
+        save::restore_gone_ships(*save, session.journal);
+    }
     // as_read is in place only while the replay loads its recording; then the adjusted copy stays.
     session.in_game = true;
     session.save = save;
@@ -1881,6 +1885,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return failed(err->message);
+    }
+    if (hotseat_game(session)) {
+        save::note_gone_ships(*next, *session.save, command);  // the others do not see them go before the turn runs
     }
     session.replay.catch_up(session);
     const bool look = only_looked(session) && changes_nothing(*session.save, *next, command);
@@ -3518,6 +3525,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         session.pending_invaders.reset();
         return err->message;
     }
+    next->gone_ships.clear();
     decided = store_turn_messages(session, *next, *state) || decided;
     if (seats) {
         // Hot seat: the next round of seats begins.
