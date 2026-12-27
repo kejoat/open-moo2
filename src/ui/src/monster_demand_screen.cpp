@@ -109,6 +109,28 @@ std::vector<HeldButton> MonsterDemandScreen::held_buttons() const {
     return out;
 }
 
+MarkFields MonsterDemandScreen::mark_fields() const {
+    MarkFields out;
+    if (state_ == State::choose_star) {
+        constexpr std::int32_t kPlace = 9;
+        for (std::size_t i = 0; i < model_.map.stars.size(); ++i) {
+            const render::Rect field = list_map_star_field(model_.map, i, kMonsterDemandMapBox, 6);
+            const render::Point middle{field.x + field.w / 2, field.y + field.h / 2};
+            if (star_at(middle) == i) {  // else another star lies over it
+                out.add({middle.x - kPlace / 2, middle.y - kPlace / 2, kPlace, kPlace}, static_cast<std::int64_t>(i));
+            }
+        }
+        const auto other = std::ranges::find_if(
+            out.names, [this](std::int64_t name) { return static_cast<std::size_t>(name) != model_.star; });
+        out.first = other == out.names.end() ? 0 : static_cast<std::size_t>(other - out.names.begin());
+    }
+    out.add_button(kMonsterDemandButtons[0]);
+    if (state_ == State::demand) {
+        out.add_button(kMonsterDemandButtons[1]);
+    }
+    return out;
+}
+
 std::optional<std::size_t> MonsterDemandScreen::star_at(render::Point at) const {
     for (std::size_t i = 0; i < model_.map.stars.size(); ++i) {
         if (list_map_star_field(model_.map, i, kMonsterDemandMapBox, 6).contains(at)) {
@@ -136,6 +158,7 @@ Transition MonsterDemandScreen::handle(const InputEvent& event) {
             OPENMOO2_LOG_DEBUG("ui", "monster demand: {}",
                                next == State::no_money ? "not enough money" : "pay, choose a star");
             state_ = next;
+            forget_mark();
             redraw();
         }
         return Transition::stay();

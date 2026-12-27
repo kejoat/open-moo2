@@ -61,6 +61,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] MarkFields mark_fields() const override;  // the mark begins on the rate that is in force
     void draw(Surface& surface) override;
     [[nodiscard]] int percent() const noexcept { return percent_; }
 
@@ -115,6 +116,8 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // Its four buttons; Page Up and Page Down click the bar ten further up or down.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] int value() const noexcept { return value_; }
     void set_value(int value) noexcept;

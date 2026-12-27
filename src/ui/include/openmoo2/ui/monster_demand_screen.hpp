@@ -72,6 +72,9 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, "y"); }
     // The two buttons with their pressed pictures; a star counts where the button is let go.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The buttons that do something now, and the stars once one is to be chosen. The mark begins on the refusal, then
+    // on the first star the monster can go to.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] State state() const noexcept { return state_; }
 

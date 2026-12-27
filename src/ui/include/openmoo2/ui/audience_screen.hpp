@@ -248,6 +248,11 @@ struct AudienceRowText {
 [[nodiscard]] AudienceColumns audience_outline(const AudienceArt& art, const AudienceState& state, std::int32_t row,
                                                std::span<const AudienceRowText> texts);
 
+// How wide the light of the mark is in a menu of these lines: a little more than the longest one, so that it covers
+// little of the ambassador; at most `most`, the width of the mouse fields.
+[[nodiscard]] std::int32_t audience_mark_width(const AudienceArt& art, const std::vector<std::string>& lines,
+                                               std::int32_t most);
+
 // The room with the hologram at state.frame, without any text.
 void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const AudienceState& state);
 // The whole scene with its texts; with `hole` that colour stands in place of the room (Screen::set_scene_hole).
@@ -277,6 +282,9 @@ public:
     Transition handle(const InputEvent& event) override;
     void renewed() override;  // the question about a system, after the fade-out
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The lines of the menu that can be chosen and the stars of the small map. Where an answer binds (war, a trade, a
+    // request) the mark begins on the refusal, the last line.
+    [[nodiscard]] MarkFields mark_fields() const override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return original_letters(key, "", false);
@@ -344,7 +352,7 @@ private:
     void ask_system(const sim::Command& proposal);
     // Leaving, filling and answering the pick level.
     void leave_pick();
-    void fill_pick_page();
+    void fill_pick_page(bool turned = false);  // `turned`: another page of the same list
     void pick_chosen(std::size_t entry);
     void map_clicked(render::Point at);
     void pick_star(std::int32_t star);
@@ -367,7 +375,7 @@ private:
     void open_request();
     Transition answer_request(bool accept, std::uint16_t take);
     // Highlight and message bookkeeping.
-    void reset_menu();
+    void reset_menu(bool same_list = false);  // the mark begins anew but in the same list
     void select_under_pointer();
     void track_message();
     // The shown menu: where entry i is, how many there are, which can be chosen.
