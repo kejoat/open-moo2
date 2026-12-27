@@ -22,6 +22,7 @@ constexpr std::int32_t kSummaryPitch = 14, kSummaryWidth = 318 + (kWide - 106);
 constexpr std::size_t kSummaryLines = 7;
 constexpr std::int32_t kLevelsDown = kSummaryDown + static_cast<std::int32_t>(kSummaryLines) * kSummaryPitch + 8;
 constexpr std::int32_t kLevelPitch = 150, kLevelText = 28;
+constexpr std::int32_t kCheckWide = 190, kCheckGap = 12;
 
 constexpr std::array<Bilingual, kCampaignLevels> kLevelNames{
     {{"Easy", "Leicht"}, {"Normal", "Normal"}, {"Hard", "Schwer"}}};
@@ -39,6 +40,14 @@ constexpr TextLook kDim{.font = 2,
                         .outline = 4,
                         .shade_outline = formats::Vga6{8, 8, 9},
                         .hspace = 1};
+// The check number: as dim, in smaller letters (#1713).
+constexpr TextLook kCheck{.font = 1,
+                          .shade = {8, 8, 9},
+                          .body = {34, 34, 36},
+                          .outline = 4,
+                          .shade_outline = formats::Vga6{8, 8, 9},
+                          .hspace = 1};
+constexpr std::size_t kCheckShort = 12;  // signs of the number in the list (S63, #1713)
 constexpr TextLook kChosen{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 
 }  // namespace
@@ -52,6 +61,21 @@ render::Rect campaign_row_rect(std::size_t visible_row) noexcept {
 render::Rect campaign_level_rect(std::size_t level) noexcept {
     return {kCampaignPanel.at.x + kTextLeft + static_cast<std::int32_t>(level) * kLevelPitch,
             kCampaignPanel.at.y + kLevelsDown, kLevelPitch, kMetalRowPitch};
+}
+
+render::Rect campaign_check_rect() noexcept {
+    return {kCampaignPanel.at.x + kTextLeft + kSummaryWidth - kCheckWide, kCampaignPanel.at.y + kAboutDown - 2,
+            kCheckWide, kSummaryDown - kAboutDown - 2};
+}
+
+std::string grouped_check_number(std::string_view number, std::size_t digits) {
+    constexpr std::size_t kGroup = 4;
+    number = number.substr(0, digits);
+    std::string out;
+    for (std::size_t at = 0; at < number.size(); at += kGroup) {
+        out += (at == 0 ? "" : " ") + std::string{number.substr(at, kGroup)};
+    }
+    return out;
 }
 
 render::Rect campaign_button_rect(std::size_t index) noexcept {
@@ -125,6 +149,10 @@ Transition CampaignListScreen::start() const {
     return start_(*chosen_, level_);
 }
 
+bool CampaignListScreen::has_check() const noexcept {
+    return details_ && chosen_ && !rows_[*chosen_].check.empty();
+}
+
 Transition CampaignListScreen::press(std::size_t button) const {
     switch (button) {
         case 0:
@@ -153,8 +181,8 @@ std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const no
     return std::nullopt;
 }
 
-// Keys: arrows choose, 1 to 3 the difficulty, Enter starts, Escape goes back. Tab goes round the buttons, and Enter
-// presses the one it is at.
+// Keys: arrows choose, 1 to 3 the difficulty, D the check number, Enter starts, Escape goes back. Tab goes round the
+// buttons, and Enter presses the one it is at.
 Transition CampaignListScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -189,6 +217,8 @@ Transition CampaignListScreen::key(const InputEvent& e) {
         case Key::character:
             if (e.character >= '1' && e.character < static_cast<char>('1' + kCampaignLevels)) {
                 take_level(static_cast<std::size_t>(e.character - '1'));
+            } else if (e.character == 'd' && has_check()) {
+                return details_(*chosen_);
             }
             break;
         default:
@@ -210,6 +240,11 @@ Transition CampaignListScreen::handle(const InputEvent& e) {
     }
     if (e.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
+    }
+    // The short check number explains itself to either button; a right click anywhere else goes back.
+    if ((e.button == MouseButton::left || e.button == MouseButton::right) && has_check() &&
+        campaign_check_rect().contains(e.pos)) {
+        return details_(*chosen_);
     }
     if (e.button == MouseButton::right) {
         return Transition::pop();
@@ -233,7 +268,8 @@ ClickSound CampaignListScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
-    bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at));
+    bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at)) ||
+                 (has_check() && campaign_check_rect().contains(at));
     for (std::size_t l = 0; l < kCampaignLevels; ++l) {
         field = field || campaign_level_rect(l).contains(at);
     }
@@ -271,8 +307,15 @@ void CampaignListScreen::draw(Surface& surface) {
         }
     };
     if (chosen_) {
-        painter.text(kDim, {left, panel.at.y + kAboutDown},
-                     shortened(painter, kDim, rows_[*chosen_].about, kSummaryWidth));
+        // Author and version, and at the right the check number, which the longest author must not push away.
+        std::int32_t room = kSummaryWidth;
+        if (const std::string& number = rows_[*chosen_].check; !number.empty()) {
+            constexpr Bilingual kNumber{"Check number ", "Prüfzahl "};
+            const std::string shown = std::string{kNumber.in(language_)} + grouped_check_number(number, kCheckShort);
+            room -= painter.text(kCheck, {left + kSummaryWidth, panel.at.y + kAboutDown + 2}, shown, TextPlace::right) +
+                    kCheckGap;
+        }
+        painter.text(kDim, {left, panel.at.y + kAboutDown}, shortened(painter, kDim, rows_[*chosen_].about, room));
         paragraph(rows_[*chosen_].summary);
     } else {
         paragraph(nothing_);

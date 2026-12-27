@@ -487,6 +487,7 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
                           log::untrusted(campaign::sentences_of(package.error()), 4000));
         return out;
     }
+    out.row.check = (*package)->sha256;
     if (const std::string wide = without_room(session, **package); !wide.empty()) {
         out.row.summary = wide;
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
@@ -503,7 +504,8 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
                .playable = true,
                .levels = c.open.levels,
                .level_later = c.open.at(campaign::StartOption::game_level).asked(),
-               .own = own};
+               .own = own,
+               .check = (*package)->sha256};
     out.package = std::move(*package);
     return out;
 }
@@ -697,6 +699,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         packages->push_back(std::move(one.package));
     }
     OPENMOO2_LOG_INFO("app", "{} campaigns in {}", rows.size(), log::path_str(folder));
+    std::vector<std::string> titles;  // for the box of the check number
+    for (const ui::CampaignRow& row : rows) {
+        titles.push_back(row.title);
+    }
     std::string nothing =
         campaign_words(session, "There is no campaign yet. Make your own, or put the folder of a campaign into: ",
                        "Es gibt noch keine Kampagne. Mach eine eigene, oder lege den Ordner einer Kampagne hierhin: ") +
@@ -707,6 +713,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
             auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
             return started ? std::move(*started) : stop_campaign_with(session, started.error());
         });
+    list->offer_check([&session, packages, titles](std::size_t index) {
+        const std::string number = ui::grouped_check_number((*packages)[index]->sha256);
+        return show_campaign_boxes(session,
+                                   {{campaign_words(session, "Check number", "Prüfzahl"),
+                                     titles[index] + "\n\n" + number + "\n\n" +
+                                         campaign_words(session, "Who sees the same number has the same files.",
+                                                        "Wer dieselbe Zahl sieht, hat dieselben Dateien.")}},
+                                   {});
+    });
     if (!folder.empty()) {
         // The editor takes the place of the list; the list comes back anew when it is left.
         const auto edit = [&options, &session](const std::optional<std::filesystem::path>& path) {

@@ -30,6 +30,7 @@ struct CampaignRow {
     std::array<bool, 3> levels{true, true, true};  // easy, normal, hard: those that can be chosen (#994)
     bool level_later = false;                      // the difficulty is chosen in the windows behind the list
     bool own = false;                              // the player has made it with the editor (#1638)
+    std::string check{};  // SHA-256 of its files (64 digits), empty when it could not be read (#1713)
 };
 
 inline constexpr MetalPanel kCampaignPanel{{62, 22}, {236, 58}};
@@ -39,6 +40,10 @@ inline constexpr std::size_t kCampaignLevels = 3;  // easy, normal, hard
 // Where the parts are (screen pixels).
 [[nodiscard]] render::Rect campaign_row_rect(std::size_t visible_row) noexcept;
 [[nodiscard]] render::Rect campaign_level_rect(std::size_t level) noexcept;
+// The short check number of the chosen campaign, at the right of the line with author and version (#1713).
+[[nodiscard]] render::Rect campaign_check_rect() noexcept;
+// A check number cut to its first `digits` signs, in groups of four, as two people read it to each other (#1713).
+[[nodiscard]] std::string grouped_check_number(std::string_view number, std::size_t digits = std::string_view::npos);
 // 0 start, 1 back, 2 make an own one, 3 change an own one.
 [[nodiscard]] render::Rect campaign_button_rect(std::size_t index) noexcept;
 
@@ -56,6 +61,9 @@ public:
         std::function<Transition(std::size_t campaign)> change{};
     };
     void offer_editor(Editor editor);
+    // The box with the whole check number of the campaign with this number (#1713): a click on the short one, or D.
+    using Details = std::function<Transition(std::size_t campaign)>;
+    void offer_check(Details details) { details_ = std::move(details); }
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-list"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -75,6 +83,7 @@ private:
     void choose(std::size_t row);
     void take_level(std::size_t level);
     [[nodiscard]] bool level_open(std::size_t level) const noexcept;
+    [[nodiscard]] bool has_check() const noexcept;  // the chosen one has a check number to tell
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
@@ -83,6 +92,7 @@ private:
     LiveLanguage language_;
     Start start_;
     Editor editor_{};
+    Details details_{};
     std::optional<std::size_t> tab_button_{};  // Tab is at this button; Enter presses it
     std::uint32_t ticks_ = 0;
     ListScroller scroller_;
