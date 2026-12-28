@@ -47,6 +47,7 @@ Baue die Datei des Mods mit `mod pack`: Es lässt die Töne, wie sie sind. Ein a
 
 Ein Musikstück als FLAC sieht das Spiel vor dem ersten Abspielen einmal ganz durch: Ist es vollständig, wie lang, wie laut? Darum beginnt es beim ersten Mal einen Moment
 später (weniger als eine Sekunde bei drei Minuten); danach kommt es sofort, bis du das Spiel verlässt.
+Speichere lange Töne als WAV: Ein Ton als FLAC mit mehr als etwa drei Sekunden kann beim ersten Mal noch der des Spiels sein.
 
 Ein Beispiel mit einem Skript, das seine Klänge selbst macht: [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md). Nimm nur Töne in
 einen Mod, die du weitergeben darfst.

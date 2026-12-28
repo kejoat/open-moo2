@@ -88,10 +88,11 @@ A decoded piece in memory was the other way: simpler, but ten minutes are up to 
 | 10 minutes, 48,000 Hz, 86 MB (only in the player's own folder) | 1.1 to 1.3 seconds, 176 to 189 steps | about 3 seconds, once | 4 ms |
 
 **Limits while it is decoded** (`SoundDecoder::next`, for every packed kind): never more sound than the head says, never more than the game takes, and at the end not less than the head says. A head may leave
-its length open; then the end of the file tells. The first fault the library reports ends the reading: it would go on with silence in its place. A block with another speed, form or number of channels than the
+its length open; then the end of the file tells. The first fault the library reports ends the reading and its work: it would go on with silence in its place. The work of one step is limited. A block with another speed, form or number of channels than the
 head is a fault, too. So the time for a file is bounded by its size and by ten minutes of sound, the memory by one block.
 
-**Two files for one sound** (`click.wav` and `click.flac`): a mistake in a mod; in the player's folder the first one that can be played, by the order of the names, so the FLAC file.
+**Two files for one sound** (`click.wav` and `click.flac`): a mistake in a mod; in the player's folder the first one whose head is good, by the order of the names in small letters, so the FLAC file. If that proves damaged inside, the
+game's own sound is heard, not the other file.
 
 Tests: `tests/formats/flac_sound_test.cpp` (every way to pack, each cut, each byte changed, heads that lie), `tests/audio/own_sound_test.cpp`, `tests/app/own_sounds_test.cpp`. The files are made by a writer of
 our own from the published description (`tests/formats/flac_builder.hpp`). Fuzz targets: `fuzz_sound`, and `fuzz_flac`, in which the library does not look at check sums, so that made-up blocks get further.

@@ -250,3 +250,27 @@ TEST_CASE("own sounds: what stands behind the sound of a FLAC file does not matt
     CHECK_FALSE(got.fault);
     CHECK(got.samples == plain.samples);
 }
+
+TEST_CASE("own sounds: the work of one step in a FLAC file is limited", "[formats][own][flac]") {
+    for (const bool wrong_sums : {false, true}) {
+        CAPTURE(wrong_sums);
+        const Bytes bytes = test::flac({.tone = {.seconds = 0.2}, .block = 16, .wrong_sums = wrong_sums});
+        const auto file = std::make_shared<formats::MemorySource>("test", bytes);
+        const auto shape = formats::read_sound_shape(*file, false);
+        REQUIRE(shape);
+        const auto decoder = formats::open_sound_decoder(file, *shape, false);
+        std::vector<float> out;
+        std::uint64_t steps = 0;
+        for (;;) {
+            const std::uint64_t before = decoder->begun();
+            const auto got = decoder->next(out);
+            CHECK(decoder->begun() - before <= 2);  // not all that lie in the piece of the file that was read
+            if (!got || *got == 0) {
+                CHECK(got.has_value() != wrong_sums);
+                break;
+            }
+            ++steps;
+        }
+        CHECK(steps == (wrong_sums ? 0 : 276));
+    }
+}

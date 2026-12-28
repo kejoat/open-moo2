@@ -1107,3 +1107,52 @@ TEST_CASE("own sounds: FLAC music goes on where it was on another device", "[app
     CHECK(after[8000] == before[std::size_t{21} * 8000]);
     CHECK(p.out->music_playing());
 }
+
+TEST_CASE("own sounds: a FLAC file that proves damaged while the piece before it goes down gives way to the game's own",
+          "[app][audio][own][flac]") {
+    for (const bool says_length : {false, true}) {
+        CAPTURE(says_length);
+        Player p;
+        Bytes bad = test::flac({.tone = {.rate = 44100, .seconds = 2.0}, .says_length = says_length});
+        bad[2000] ^= 1;  // early, so that it comes out during the fade
+        write(p.root / "own-sounds" / "music" / "map-1.flac", bad);
+        p.look();
+        REQUIRE(p.out->start_music(2, true));
+        for (int n = 0; n < 40; ++n) {
+            p.out->pass(55ms);
+        }
+        REQUIRE(p.out->music_level() == 100);
+        REQUIRE(p.out->start_music(1, true));
+        for (int n = 0; n < 60; ++n) {
+            p.out->pass(55ms);
+        }
+        CHECK(p.music().format == audio::PcmFormat{22050, 1});
+        CHECK_FALSE(p.music().samples.empty());
+        CHECK(p.out->music_level() == 100);
+        const auto refused = app::take_refused_sound();
+        REQUIRE(refused);
+        CHECK(refused->fault == formats::SoundFault::cut_off);
+        // Nothing was kept of it: with the list made anew it is looked at once more, and fails once more.
+        p.out->set_own_sounds(nullptr);
+        p.look();
+        REQUIRE(p.out->start_music(1, true));
+        for (int n = 0; n < 60; ++n) {
+            p.out->pass(55ms);
+        }
+        CHECK(p.music().format == audio::PcmFormat{22050, 1});
+    }
+}
+
+TEST_CASE("own sounds: FLAC goes before WAV, whatever the letters of the names", "[app][audio][own][flac]") {
+    for (const char* wav : {"click.wav", "click.WAV", "Click.wav", "CLICK.WAV"}) {
+        CAPTURE(wav);
+        Player p;
+        write(p.root / "own-sounds" / "sounds" / wav, test::wav({.rate = 32000}));
+        write(p.root / "own-sounds" / "sounds" / "click.flac", test::flac({.tone = {.rate = 44100}}));
+        const auto list = app::find_own_sounds(p.options, p.session).sounds;
+        REQUIRE(list);
+        const auto sound = list->find(false, kClick)->open().sound;
+        REQUIRE(sound);
+        CHECK(sound->shape().kind == formats::SoundKind::flac);
+    }
+}

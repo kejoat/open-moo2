@@ -25,6 +25,9 @@ public:
     // the sound was whole. After a problem nothing more comes, and `out` is as before.
     [[nodiscard]] Expected<std::size_t, SoundProblem> next(std::vector<float>& out);
     [[nodiscard]] std::uint64_t frames() const noexcept { return frames_; }  // that have come so far
+    // Blocks that were begun so far, whole or not. After the first fault it is one more at most: the work of one step
+    // is limited, whatever the file holds.
+    [[nodiscard]] std::uint64_t begun() const noexcept { return begun_; }
 
 protected:
     SoundDecoder(std::shared_ptr<const ByteSource> file, const SoundShape& shape, bool music)
@@ -33,12 +36,14 @@ protected:
     [[nodiscard]] virtual Expected<std::size_t, SoundProblem> decode(std::vector<float>& out) = 0;
     [[nodiscard]] const ByteSource& file() const noexcept { return *file_; }
     [[nodiscard]] const SoundShape& shape() const noexcept { return shape_; }
+    void count_begun() noexcept { ++begun_; }
 
 private:
     std::shared_ptr<const ByteSource> file_;
     SoundShape shape_;
     bool music_;
     std::uint64_t frames_ = 0;
+    std::uint64_t begun_ = 0;
 };
 
 // For a file whose head has given this shape; null for a WAV file, whose samples lie there as they are.

@@ -382,7 +382,7 @@ void GameSound::end_or_next(std::optional<Track> next) {
 
 void GameSound::measure_track() {
     own_measured_ = true;
-    if (!own_state_.empty()) {
+    if (!own_state_.empty() && own_->state() == audio::OwnSound::State::ready) {
         file_loudness_[own_state_] = own_->loudness();
     }
     if (const auto* const entry = own_entry(true, track_id_); entry != nullptr && entry->is_ready) {
@@ -908,6 +908,10 @@ void GameSound::device_gone() {
 // Feeds the device, or advances the silent clock.
 void GameSound::feed() {
     if (!active_ || track_waits()) {
+        return;
+    }
+    if (own_ && music_sink_->is_clock() && own_->state() == audio::OwnSound::State::damaged) {
+        own_track_failed();  // it came out while the piece before it went down
         return;
     }
     if (track_size() == 0) {  // silent, and nobody looks how long a packed file is

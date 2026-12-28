@@ -23,6 +23,7 @@ struct Flac {
     std::uint32_t block = 1024;  // frames in one block
     bool side = false;           // stereo as the left channel and the difference
     bool says_length = true;     // else its head leaves that open
+    bool wrong_sums = false;     // of every block
 };
 
 // Bits, the highest first.
@@ -202,7 +203,7 @@ inline std::vector<std::uint8_t> flac_blocks(const Flac& f) {
             put_flac_channel(w, f, x, f.tone.bits + (side ? 1U : 0U));
         }
         w.fill();
-        w.put(flac_crc16(w.bytes), 16);
+        w.put(flac_crc16(w.bytes) ^ (f.wrong_sums ? 1U : 0U), 16);
         out.insert(out.end(), w.bytes.begin(), w.bytes.end());
     }
     return out;

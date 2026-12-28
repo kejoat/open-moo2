@@ -4,6 +4,9 @@
 // libFLAC. The library gets the 34 bytes that say how the sound is packed and then the sound itself: pictures, notes
 // and marks for jumps are stepped over here and never reach it. It is told of no way to jump and reads forward only.
 #include <FLAC/stream_decoder.h>
+extern "C" {
+#include <protected/stream_decoder.h>  // the state, to end the work of the library
+}
 
 #include <algorithm>
 #include <array>
@@ -239,9 +242,38 @@ private:
 
     // How many bytes the library has got; it has not used the last ones of them yet.
     [[nodiscard]] FLAC__uint64 given() const noexcept { return head_given_ + (at_ - shape().data_at); }
-    static FLAC__StreamDecoderTellStatus tell(const FLAC__StreamDecoder* /*library*/, FLAC__uint64* bytes,
+    // Whether the block has the channels of the file, looked at before it is worked out. `behind_sync`: so many of the
+    // given bytes were used, the two marks of the block are the last ones.
+    [[nodiscard]] bool fits(FLAC__uint64 behind_sync) const noexcept {
+        constexpr unsigned kLeftSide = 8, kMidSide = 10;  // how two channels can be packed together
+        std::array<std::uint8_t, 2> form{};
+        try {
+            if (behind_sync < head_.size() ||
+                file().read(shape().data_at + (behind_sync - head_.size()), form).has_value()) {
+                return true;  // the file ends here, which the library sees itself
+            }
+        } catch (...) {
+            return false;
+        }
+        const unsigned channels = form[1] >> 4U;
+        return channels + 1 == shape().channels ||
+               (shape().channels == 2 && channels >= kLeftSide && channels <= kMidSide);
+    }
+    // The library asks this whenever it begins a block. After a fault it would go on with what it still holds, so here
+    // its work ends.
+    static FLAC__StreamDecoderTellStatus tell(const FLAC__StreamDecoder* library, FLAC__uint64* bytes,
                                               void* self) noexcept {
-        *bytes = static_cast<const FlacDecoder*>(self)->given();
+        auto& me = *static_cast<FlacDecoder*>(self);
+        if (library->protected_->state == FLAC__STREAM_DECODER_READ_FRAME) {
+            me.count_begun();
+            if (!me.problem_ && !me.fits(me.given() - FLAC__stream_decoder_get_input_bytes_unconsumed(library))) {
+                fail(library, FLAC__STREAM_DECODER_ERROR_STATUS_BAD_HEADER, self);
+            }
+            if (me.problem_) {
+                library->protected_->state = FLAC__STREAM_DECODER_ABORTED;
+            }
+        }
+        *bytes = me.given();
         return FLAC__STREAM_DECODER_TELL_STATUS_OK;
     }
 
