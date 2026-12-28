@@ -62,10 +62,13 @@
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
+//  13 2026-12-28, under a switch which older recordings may hold (fix.events.monster_news): a monster that is still
+//     there after the 50 rounds of a battle is not told as beaten (#2113), one that no empire destroyed is told as
+//     gone (#2115)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 12;
+inline constexpr std::uint32_t kTurnCalculation = 13;
 
 }  // namespace openmoo2::sim

@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
@@ -285,7 +286,8 @@ std::vector<int> waves(const InvaderRules& r, int civilization, int difficulty, 
 
 TEST_CASE("invaders: with the repair their attacks never end, and nothing changes before (#2116)",
           "[sim][invaders][fixes]") {
-    constexpr int kTurns = 2000, kSameUntil = 450, kLastEver = 1150;
+    static constexpr int kTurns = 8000, kSameUntil = 450, kLastBefore = 1150;
+    constexpr int kQuiet = 2000, kLongestGap = 300;
     InvaderRules repaired = ir();
     repaired.fix_waves_go_on = true;
     for (int civilization = 0; civilization < 3; ++civilization) {
@@ -294,10 +296,22 @@ TEST_CASE("invaders: with the repair their attacks never end, and nothing change
                 CAPTURE(civilization, difficulty, lost);
                 const std::vector<int> original = waves(ir(), civilization, difficulty, lost, kTurns);
                 const std::vector<int> goes_on = waves(repaired, civilization, difficulty, lost, kTurns);
+                // The original's longest quiet time: its beginning and length. The points pass 32,767 at its end, count
+                // as below zero and stop nothing any more.
+                const auto longest = [](std::vector<int> all) {
+                    all.push_back(kTurns);
+                    std::pair<int, int> most{0, 0};
+                    for (std::size_t k = 1; k < all.size(); ++k) {
+                        most = all[k] - all[k - 1] > most.second ? std::pair{all[k - 1], all[k] - all[k - 1]} : most;
+                    }
+                    return most;
+                };
                 REQUIRE_FALSE(original.empty());
-                CHECK(original.back() > kSameUntil);
-                CHECK(original.back() < kLastEver);
-                CHECK(goes_on.back() > kTurns - 150);
+                const auto [from, quiet] = longest(original);
+                CHECK(from > kSameUntil);
+                CHECK(from < kLastBefore);
+                CHECK(quiet > kQuiet);
+                CHECK(longest(goes_on).second < kLongestGap);
                 const auto early = [](const std::vector<int>& all) {
                     std::vector<int> v;
                     std::ranges::copy_if(all, std::back_inserter(v), [](int turn) { return turn <= kSameUntil; });
