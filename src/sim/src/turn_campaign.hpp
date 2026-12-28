@@ -22,6 +22,9 @@ namespace openmoo2::sim {
                                                 const std::function<void(Diplomacy&)>& fn);
 // The empire knows the technology from now on, with everything that hangs on it (designs, marks, sums).
 [[nodiscard]] std::string run_technology_gain(TurnState& state, const TurnRules& rules, int empire, int technology);
+// The stored designs of every human get the price these rules give them, without a draw. Computer players keep theirs
+// until their next technology: they make their designs with draws (#1982).
+[[nodiscard]] std::string run_design_prices(TurnState& state, const TurnRules& rules);
 // A trade or research treaty as the audience signs it (commands_diplomacy.cpp).
 void sign_agreement(TurnState& state, const TurnRules& rules, int a, int b, bool research);
 

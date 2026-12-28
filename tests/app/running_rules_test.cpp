@@ -43,6 +43,7 @@
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 #include "running_game.hpp"
 #include "through_the_windows.hpp"
 
@@ -976,4 +977,160 @@ TEST_CASE("running rules: after turn 30,535 the map, the list of saves and the l
     CHECK(view->stardate_x10 == kDate);
     REQUIRE(app::save_to_slot(classic.session, 3, "late").empty());
     CHECK(app::list_saves(classic.session).front().slots[2].stardate_x10 == kDate);
+}
+
+namespace {
+
+constexpr int kDesignsAt = 0x326, kDesignBytes = 99, kPriceAt = 0x5E, kPictureAt = 0x5C;
+constexpr int kBefore = 31, kBehind = 66;  // a weapon's own field and the one behind it (research_repeat_test.cpp)
+constexpr int kNoPrice = 9999;
+
+// The player record of empire `p`: a human or a computer empire that has a weapon, and in the field behind it one of
+// its technologies, so the field counts with the rule of one technology at a time and does not without it. Every
+// design slot holds ten of that weapon and a price no rules give.
+void arm(sim::TurnState& t, const content::GameRules& tables, int p, bool human, bool further) {
+    const int weapon_tech = tables.research.field_apps[kBefore][0];
+    int weapon = 0;
+    for (int k = 1; k < 46 && weapon == 0; ++k) {
+        weapon = tables.design.weapon[static_cast<std::size_t>(k)][0] == weapon_tech ? k : 0;
+    }
+    REQUIRE(weapon > 0);
+    t.players.w8(p, 0x24, 0);
+    t.players.w8(p, 0x28, human ? 100 : 1);
+    t.players.w8(p, 0x8B5, 0);  // no free research
+    t.players.w8(p, 0xC4 + kBefore, 3);
+    t.players.w8(p, 0x117 + weapon_tech, 3);
+    t.players.w8(p, 0xC4 + kBehind, further ? 2 : 0);
+    t.players.w8(p, 0x117 + tables.research.field_apps[kBehind][0], further ? 3 : 1);
+    for (int slot = 0; slot < 6; ++slot) {
+        const int at = kDesignsAt + kDesignBytes * slot;
+        for (int b = 0; b < kDesignBytes; ++b) {
+            t.players.w8(p, at + b, 0);
+        }
+        t.players.w8(p, at, 'A' + slot);
+        t.players.w8(p, at + 0x10, std::min(slot, 5));  // hull
+        t.players.w8(p, at + 0x1C, weapon);
+        t.players.w8(p, at + 0x1C + 2, 10);
+        t.players.w8(p, at + 0x1C + 4, 0x0F);
+        t.players.w8(p, at + kPictureAt, 3);
+        t.players.w16(p, at + kPriceAt, kNoPrice);
+    }
+}
+
+// The price of each slot under these rules, worked out as the design screen does: with the empire's own technologies.
+std::vector<int> prices_due(const app::Session& s, const Ids& rules, int p) {
+    auto t = save::to_turn_state(*s.save, "game");
+    REQUIRE(t.has_value());
+    const auto turn = app::rules_of_file(s, rules, {}, true);
+    sim::DesignState ds;
+    ds.players = t->players;
+    ds.num_players = t->num_players;
+    ds.current = p;
+    ds.tactical_off = t->options.tactical_combat_off;
+    sim::ShipDesign design(turn->design, ds);
+    std::vector<int> out;
+    for (int slot = 0; slot < 6; ++slot) {
+        const std::int64_t cost = ds.tactical_off == 1 ? design.strategic_design_cost(p, slot)
+                                                       : design.cost_of_design(p, design.slot_copy(p, slot));
+        out.push_back(static_cast<int>(cost));
+    }
+    return out;
+}
+
+// Empire `p`'s slots as they are stored: the prices, and everything else.
+struct Slots {
+    std::vector<int> prices{};
+    std::vector<int> rest{};
+};
+Slots stored(const app::Session& s, int p) {
+    const auto t = save::to_turn_state(*s.save, "game");
+    REQUIRE(t.has_value());
+    Slots out;
+    for (int slot = 0; slot < 6; ++slot) {
+        const int at = kDesignsAt + kDesignBytes * slot;
+        out.prices.push_back(t->players.u16(p, at + kPriceAt));
+        for (int b = 0; b < kDesignBytes; ++b) {
+            if (b != kPriceAt && b != kPriceAt + 1) {
+                out.rest.push_back(t->players.u8(p, at + b));
+            }
+        }
+    }
+    return out;
+}
+
+// A game of two people and computer empires with stored designs.
+Game armed_game(const std::string& name, const content::GameRules& tables, bool simple_battles, const Ids& rules) {
+    Game g = running_game(name, save::SidecarMode::modern);
+    g.session.comforts = ComfortFeatures{};
+    REQUIRE(app::store_import_rules(g.session, rules));
+    through_the_windows(g.session);
+    auto t = save::to_turn_state(*g.session.save, "game");
+    REQUIRE(t.has_value());
+    REQUIRE(t->num_players >= 3);
+    t->options.tactical_combat_off = simple_battles ? 1 : 0;
+    t->current_player = 0;
+    arm(*t, tables, 0, true, true);
+    arm(*t, tables, 1, true, false);
+    arm(*t, tables, 2, false, true);
+    auto next = std::make_shared<save::SaveFile>(*g.session.save);
+    REQUIRE_FALSE(save::apply_turn_state(*next, *t, "game").has_value());
+    g.session.save = std::move(next);
+    return g;
+}
+
+}  // namespace
+
+TEST_CASE("running rules: the designs of every person get the price of the new rules, and nothing else (#1982)",
+          "[app][rules][running]") {
+    const auto tables = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(tables.has_value());
+    for (const bool simple : {false, true}) {
+        for (const char* option : {"opt.research.repeat_each_tech", "opt.research.repeat_each_tech_half"}) {
+            CAPTURE(simple, option);
+            Game g = armed_game("rules-prices", *tables, simple, recommended());
+            app::Session& s = g.session;
+            const Slots computer = stored(s, 2);
+            const Slots first = stored(s, 0);
+            const Slots second = stored(s, 1);
+            const auto seed = save::to_turn_state(*s.save, "game")->rng.seed();
+            std::vector<int> before;
+            // Off to on and back again.
+            Ids rules = s.sidecar->options;
+            for (const bool on : {true, false}) {
+                CAPTURE(on);
+                rules = turned(rules, option);
+                REQUIRE(app::change_running_rules(s, rules).empty());
+                for (const int p : {0, 1}) {
+                    CHECK(stored(s, p).prices == prices_due(s, rules, p));
+                }
+                CHECK(stored(s, 0).rest == first.rest);
+                CHECK(stored(s, 1).rest == second.rest);
+                CHECK(stored(s, 2).prices == computer.prices);  // until the next technology
+                CHECK(stored(s, 2).rest == computer.rest);
+                CHECK(save::to_turn_state(*s.save, "game")->rng.seed() == seed);
+                if (!simple) {
+                    CHECK(stored(s, 0).prices != before);  // the rule makes the weapon cheaper for this empire
+                }
+                before = stored(s, 0).prices;
+            }
+        }
+    }
+}
+
+TEST_CASE("running rules: own prices for the designs repair what was priced with another's technologies (#1982)",
+          "[app][rules][running]") {
+    const auto tables = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(tables.has_value());
+    const Ids without{"opt.research.repeat_each_tech"};
+    Game g = armed_game("rules-own-prices", *tables, false, without);
+    app::Session& s = g.session;
+    const Ids with = turned(s.sidecar->options, "fix.design.own_prices");
+    REQUIRE(app::change_running_rules(s, with).empty());
+    CHECK(stored(s, 0).prices == prices_due(s, with, 0));
+    CHECK(stored(s, 1).prices == prices_due(s, with, 1));
+    CHECK(stored(s, 0).prices != stored(s, 1).prices);
+    // Switching it off leaves the right prices: they are the original's again from the next technology on.
+    const Slots first = stored(s, 1);
+    REQUIRE(app::change_running_rules(s, turned(with, "fix.design.own_prices")).empty());
+    CHECK(stored(s, 1).prices == first.prices);
 }

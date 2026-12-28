@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "turn_campaign.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -347,6 +348,24 @@ void settle_changed_rules(TurnState& state, const TurnRules& rules, const RuleCh
             if (state.players.u8(empire, kGone) == 0) {
                 recalculate_empire(state, rules, empire);
             }
+        }
+    }
+    // The design slots of the players hold prices: with the rule of one technology at a time the technologies of a
+    // field count differently for the size and price of weapons, and a price made with somebody else's technologies
+    // stays until it is made again (#1982).
+    if (changed("opt.research.repeat_each_tech") || changed("opt.research.repeat_each_tech_half") ||
+        has(changes.on, "fix.design.own_prices")) {
+        if (const std::string error = run_design_prices(state, rules); !error.empty()) {
+            OPENMOO2_LOG_WARN("sim", "rules changed: the prices of the designs: {}", error);
+        }
+    }
+    // The fleets under way hold a speed and the turns left: with the switch they follow their pilots from now on
+    // (#1982).
+    if (has(changes.on, "fix.leaders.navigator_at_once")) {
+        if (const std::string error =
+                run_movement_routine(state, rules, [](Movement& movement) { movement.follow_pilots(); });
+            !error.empty()) {
+            OPENMOO2_LOG_WARN("sim", "rules changed: the pilots of the fleets under way: {}", error);
         }
     }
     OPENMOO2_LOG_DEBUG("sim", "rules changed in a running game: {} on, {} off", changes.on.size(), changes.off.size());

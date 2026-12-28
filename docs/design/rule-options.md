@@ -476,6 +476,8 @@ original's way. Those have `remake_always` in the registry, 21 today: `fix.colon
   was left out on purpose;
 - the options in a recording (#300) and an own choice in the settings file follow the same rule;
 - an original save taken over into the Remake (#203) has them on, and the Rules window that opens then shows them so;
+- a Classic sidecar taken over (#1982) holds `fix.*` lines only and never says what is off: the game has exactly the ticked repairs and the 21
+  (`sim::imported_options`); nothing is guessed from the age or the length of the list;
 - the preset "None" of a new game or in that window switches all of them off, as chosen. `"preset": "none"` of a campaign leaves
   them on: its author means the rules of the original, and nobody is asked before it starts;
 - Classic is not concerned: there the original's way was always right.
@@ -528,7 +530,10 @@ new when the save's newest switch is older, unless the player had begun with "No
 (`app::change_running_rules`): it refuses a locked switch whoever asks, and
 1. keeps the game as it is now (`keep_before_rules`, a kept game: [`kept-games.md`](kept-games.md)); without a copy nothing changes;
 2. puts the game right (`sim::settle_changed_rules`): sums that were stored under the old rules (`fix.economy.food_from_production`, `fix.economy.job_memory`), an attack of a monster that was told already
-   (`fix.events.monster_news`);
+   (`fix.events.monster_news`), the prices in the design slots of every human (`opt.research.repeat_each_tech` and its half price both ways, `fix.design.own_prices` when switched on: the slots hold the price
+   of the last technology gain; nothing else of a slot changes and nothing is drawn; computer players keep theirs until their next technology; a design that no longer fits its hull stays and can be built,
+   the design screen shows it as ever), and the speed and turns left of the fleets under way (`fix.leaders.navigator_at_once` when switched on) (#1982). A ship bought in this turn whose price rises with the
+   change is finished a turn later (the paid production stays in the colony);
 3. forgets what the program remembers of the old rules (job values, command points, known fleets), ends the chain of orders that can be taken back, and writes a line into the journal and the message log;
 4. begins the recording anew there ([`replay.md`](replay.md)); a replay goes on over the change.
 
