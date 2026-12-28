@@ -6,9 +6,12 @@
 // with the same picture, pointer, fades, sounds and music. A second test types and presses keys through the whole
 // program, a third one follows the word to a player whose empire has fallen. MOO2_LBX_DIR names the data folder,
 // OPENMOO2_SPEECH_SAVE a save of one human, OPENMOO2_HOTSEAT_BATTLE_SAVE one of several at one computer.
+// A difference names the step, the screen and the first dots, and keeps both pictures and a picture of the difference
+// in OPENMOO2_SCREEN_DUMP=<folder>, without it in local/tmp/red-screens of the sources (#1938).
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -17,12 +20,12 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "../test_tmp.hpp"
-#include "../ui/diff_dump.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -32,6 +35,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
@@ -278,54 +282,146 @@ Look look_at(Program& p) {
     return out;
 }
 
-// Two different pictures, with OPENMOO2_SCREEN_DUMP=<folder>: the one with the save of Classic, and the difference.
-void dump(const std::string& name, Program& classic, const Look& remake) {
-    if (classic.stack->finished() || remake.dots.size() != 640U * 480U) {
-        return;
+// A picture as colours, row by row.
+formats::RgbImage colours_of(const Look& look) {
+    formats::RgbImage out;
+    out.width = static_cast<std::uint32_t>(look.width);
+    out.height = out.width == 0 ? 0 : static_cast<std::uint32_t>(look.dots.size() / out.width);
+    for (const std::uint8_t dot : look.dots) {
+        const auto& c = look.colours.at(dot);
+        out.rgb.insert(out.rgb.end(), c.begin(), c.end());
     }
-    formats::RgbImage other;
-    other.width = 640;
-    other.height = 480;
-    for (const std::uint8_t dot : remake.dots) {
-        const auto& c = remake.colours.at(dot);
-        other.rgb.insert(other.rgb.end(), c.begin(), c.end());
-    }
-    ui::Surface surface;
-    classic.stack->draw(surface);
-    if (surface.width() == 640 && surface.height() == 480) {
-        test::dump_screen_case(name, surface, surface.rgb_palette(), other);
-    }
+    return out;
 }
 
+// What differs between two pictures, in words: how many dots, where, and the first of them.
+std::string differing_dots(const formats::RgbImage& classic, const formats::RgbImage& remake) {
+    if (classic.width != remake.width || classic.height != remake.height) {
+        return std::format("{}x{} dots against {}x{}", classic.width, classic.height, remake.width, remake.height);
+    }
+    constexpr std::size_t kNamed = 6;
+    std::size_t count = 0;
+    std::uint32_t left = classic.width;
+    std::uint32_t top = classic.height;
+    std::uint32_t right = 0;
+    std::uint32_t bottom = 0;
+    std::string first;
+    for (std::uint32_t y = 0; y < classic.height; ++y) {
+        for (std::uint32_t x = 0; x < classic.width; ++x) {
+            const std::size_t at = (std::size_t{y} * classic.width + x) * 3;
+            const auto* a = &classic.rgb[at];
+            const auto* b = &remake.rgb[at];
+            if (a[0] == b[0] && a[1] == b[1] && a[2] == b[2]) {
+                continue;
+            }
+            if (count++ < kNamed) {
+                first += std::format(" {},{} ({},{},{} against {},{},{})", x, y, a[0], a[1], a[2], b[0], b[1], b[2]);
+            }
+            left = std::min(left, x);
+            top = std::min(top, y);
+            right = std::max(right, x);
+            bottom = std::max(bottom, y);
+        }
+    }
+    if (count == 0) {
+        return "the same colours on the screen";
+    }
+    return std::format("{} dots differ, from {},{} to {},{}; the first:{}", count, left, top, right, bottom, first);
+}
+
+// Writes both pictures and the difference (red) as `<stem>.classic.png`, `.remake.png` and `.diff.png`; says where.
+std::string keep_pictures(const std::string& stem, const formats::RgbImage& classic, const formats::RgbImage& remake) {
+    const std::string chosen = content::environment_variable("OPENMOO2_SCREEN_DUMP");
+    const fs::path folder =
+        chosen.empty() ? fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp" / "red-screens" : content::from_utf8(chosen);
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    const auto write = [&](const char* kind, const formats::RgbImage& picture) {
+        const auto png = formats::encode_png_rgb(picture.width, picture.height, picture.rgb);
+        std::ofstream(folder / (stem + kind), std::ios::binary)
+            .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+    };
+    write(".classic.png", classic);
+    write(".remake.png", remake);
+    if (classic.rgb.size() == remake.rgb.size()) {
+        formats::RgbImage diff = classic;
+        for (std::size_t at = 0; at + 2 < diff.rgb.size(); at += 3) {
+            const bool same = std::equal(&classic.rgb[at], &classic.rgb[at] + 3, &remake.rgb[at]);
+            for (std::size_t c = 0; c < 3; ++c) {
+                diff.rgb[at + c] = static_cast<std::uint8_t>(same ? classic.rgb[at + c] / 3 : (c == 0 ? 255 : 0));
+            }
+        }
+        write(".diff.png", diff);
+    }
+    return content::to_utf8(folder / stem);
+}
+
+// The first difference between both programs, and what both showed then.
+struct Difference {
+    std::string why;  // empty = none
+    Look classic{};
+    Look remake{};
+};
+
 // Runs both for a while; the first difference in what is heard, in the fades or in the picture.
-std::string compare(Program& a, Program& b, render::Point pointer) {
+Difference compare(Program& a, Program& b, render::Point pointer) {
+    const auto differs = [&a, &b](std::string why) {
+        Difference out{std::move(why), look_at(a), look_at(b)};
+        if (out.classic != out.remake) {
+            out.why += "; " + differing_dots(colours_of(out.classic), colours_of(out.remake));
+        }
+        return out;
+    };
     for (int n = 0; n < kLongest; ++n) {
         a.run(1);
         b.run(1);
         if (a.stack->finished() != b.stack->finished()) {
-            return "only one program goes on";
+            return differs("only one program goes on");
         }
         const auto one = std::exchange(a.heard.played, {});
         const auto two = std::exchange(b.heard.played, {});
         if (one != two) {
-            return std::format("other sounds or music, {} against {} (tick {})", one.size(), two.size(), n);
+            return differs(std::format("other sounds or music, {} against {} (tick {})", one.size(), two.size(), n));
         }
         if (!a.stack->finished() && a.stack->fade_level() != b.stack->fade_level()) {
-            return std::format("another fade (tick {})", n);
+            return differs(std::format("another fade (tick {})", n));
         }
     }
     const Look one = look_at(a);
     const Look two = look_at(b);
     if (one.screens != two.screens) {
-        return std::format("{} against {}", one.screens, two.screens);
+        return differs(std::format("{} against {}", one.screens, two.screens));
     }
     if (one != two) {
-        return "another picture of " + one.screens;
+        return differs("another picture of " + one.screens);
     }
     if (!a.stack->finished() && a.stack->pointer_cursor(pointer) != b.stack->pointer_cursor(pointer)) {
-        return "another pointer on " + one.screens;
+        return differs("another pointer on " + one.screens);
     }
     return {};
+}
+
+// The GAME menu's lists show the day and minute a save's file was written, and the two programs write their saves one
+// after the other: a minute can change in between (#1938). So the files get one fixed time before the next step, half
+// a minute past, so that the two clocks the program reads cannot round it into another minute.
+fs::file_time_type fixed_time() {
+    using namespace std::chrono;
+    static const fs::file_time_type when = [] {
+        const sys_seconds then = sys_days{year{2026} / January / 15} + hours{12} + seconds{30};
+        return fs::file_time_type::clock::now() +
+               duration_cast<fs::file_time_type::duration>(then - system_clock::now());
+    }();
+    return when;
+}
+void stamp_saves(const Program& p, fs::file_time_type when = fixed_time()) {
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(p.session.save_dir, ec)) {
+        if (entry.is_regular_file(ec)) {
+            fs::last_write_time(entry.path(), when, ec);
+            INFO(content::to_utf8(entry.path()) << ": " << ec.message());
+            REQUIRE_FALSE(ec);
+        }
+    }
 }
 
 // A window and the way there from the loaded game.
@@ -337,23 +433,41 @@ struct Window {
 
 // Tells what is different between both programs in every window.
 struct Walk {
-    Program& classic;  // with the save of Classic
-    Program& remake;   // with that of the Remake
+    Program& classic;    // with the save of Classic
+    Program& remake;     // with that of the Remake
+    std::string name{};  // of the test, for the files of the pictures
     std::vector<std::string> faults{};
     int steps = 0;
+    std::vector<std::string> since{};  // the steps since the window was opened
+    int kept = 0;                      // pictures written, not for every one of many faults
+
+    // Writes a difference down, with its pictures.
+    void fault(const std::string& where, const Difference& found) {
+        constexpr int kMostKept = 8;
+        std::string line = std::format("{}: {}", where, found.why);
+        if (kept < kMostKept && !found.classic.dots.empty() && !found.remake.dots.empty()) {
+            ++kept;
+            line += "; pictures: " + keep_pictures(std::format("{}-{}-{}", name, steps, kept),
+                                                   colours_of(found.classic), colours_of(found.remake));
+        }
+        std::cout << line << std::endl;
+        faults.push_back(std::move(line));
+    }
 
     void go(const Window& w) {
         for (Program* p : {&classic, &remake}) {
             p->start();
+            stamp_saves(*p);
             w.open(*p);
             INFO(w.name);
             REQUIRE((w.shows.empty() || p->stack->top()->name() == w.shows));
         }
+        since.clear();
     }
     void window(const Window& w, const std::vector<Probe>& probes) {
         go(w);
-        if (const std::string bad = compare(classic, remake, {320, 240}); !bad.empty()) {
-            faults.push_back(std::format("{}, opened: {}", w.name, bad));
+        if (const Difference found = compare(classic, remake, {320, 240}); !found.why.empty()) {
+            fault(std::format("{}, opened", w.name), found);
         }
         const std::string open = look_at(classic).screens;
         for (std::size_t n = 0; n < probes.size(); ++n) {
@@ -365,6 +479,8 @@ struct Walk {
                 continue;
             }
             ++steps;
+            stamp_saves(classic);
+            stamp_saves(remake);
             const auto game = classic.session.save;
             render::Point at{320, 240};
             std::string clicks;
@@ -377,16 +493,21 @@ struct Walk {
                 remake.stack->handle(e);
                 at = e.type == Type::key_down ? at : e.pos;
             }
-            std::string bad = compare(classic, remake, at);
-            if (bad.empty()) {
-                bad = clicks;
+            Difference found = compare(classic, remake, at);
+            if (found.why.empty() && !clicks.empty()) {
+                found = {clicks, look_at(classic), look_at(remake)};
             }
-            if (!bad.empty()) {
-                faults.push_back(std::format("{}, {}: {}", w.name, probe.name, bad));
-                dump(std::format("{}-{}", w.name, steps), classic, look_at(remake));
+            if (!found.why.empty()) {
+                std::string before;
+                for (std::size_t b = since.size() - std::min<std::size_t>(since.size(), 8); b < since.size(); ++b) {
+                    before += since[b] + "; ";
+                }
+                fault(std::format("{}, step {} on {}: {} (before it: {})", w.name, steps, open, probe.name, before),
+                      found);
             }
+            since.push_back(probe.name);
             // Back to the start whenever something has happened.
-            if (!bad.empty() || classic.session.save != game || look_at(classic).screens != open) {
+            if (!found.why.empty() || classic.session.save != game || look_at(classic).screens != open) {
                 go(w);
             }
         }
@@ -448,7 +569,7 @@ void walk_through(const std::string& data, const fs::path& original, const std::
     CHECK(classic.session.sidecar->options == files.fixes);
     remake.start();
     REQUIRE(remake.session.game_mode == save::SidecarMode::modern);  // else nothing is compared
-    Walk walk{.classic = classic, .remake = remake};
+    Walk walk{.classic = classic, .remake = remake, .name = name};
     const std::vector<Probe> probes = all_probes();
     for (const Window& w : windows) {
         const std::size_t before = walk.faults.size();
@@ -666,12 +787,65 @@ TEST_CASE("classic screens: typed text and the number pad through the whole prog
     for (std::size_t n = 0; n < steps.size(); ++n) {
         INFO("step " << n << ": " << steps[n] << ", " << one[n].string());
         const std::string picture = content_of(one[n]);
-        CHECK(picture == content_of(two[n]));
+        const std::string other = content_of(two[n]);
+        std::string differs;
+        if (picture != other) {
+            const auto decoded = [](const std::string& png) {
+                auto image =
+                    formats::decode_png(std::span{reinterpret_cast<const std::uint8_t*>(png.data()), png.size()});
+                REQUIRE(image);
+                return std::move(*image);
+            };
+            const formats::RgbImage a = decoded(picture);
+            const formats::RgbImage b = decoded(other);
+            differs = differing_dots(a, b) +
+                      "; pictures: " + keep_pictures(std::format("openmoo2-classic-typed-{}", n), a, b);
+        }
+        INFO(differs);
+        CHECK(picture == other);
         if (steps[n] == "text A" || steps[n] == "text z") {
             CHECK(picture != before);  // the script has come to the name of the save
         }
         before = picture;
     }
+}
+
+// The cause of the one red step of #1938, on purpose: two saves that only differ in the minute of their files.
+TEST_CASE("classic screens: the GAME menu names the minute a save was written (needs MOO2_LBX_DIR)",
+          "[app][mode][classic][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_SPEECH_SAVE");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_SPEECH_SAVE is not set");
+    }
+    const Rules rules = game_rules();
+    const fs::path root = test::unique_root("openmoo2-classic-minute");
+    fs::remove_all(root);
+    const Files files = write_both(data, content::from_utf8(file), rules, root);
+    Program classic(data, files.classic, rules, root / "c-saves");
+    Program remake(data, files.remake, rules, root / "r-saves");
+    for (Program* p : {&classic, &remake}) {
+        p->start();
+        to_map(*p);
+        REQUIRE(app::save_to_slot(p->session, 1, "one").empty());
+    }
+    const auto look_at_the_list = [&] {
+        for (Program* p : {&classic, &remake}) {
+            p->start();
+            to_map(*p);
+            p->press('g');
+            p->click({336, 84});  // LOAD
+        }
+        return compare(classic, remake, {320, 240});
+    };
+    stamp_saves(classic);
+    stamp_saves(remake, fixed_time() + std::chrono::minutes{1});
+    const Difference found = look_at_the_list();
+    INFO(found.why);
+    CHECK(found.why.find("another picture of game-menu") != std::string::npos);
+    CHECK(found.why.find(" dots differ, from ") != std::string::npos);
+    stamp_saves(remake);
+    CHECK(look_at_the_list().why == "");
 }
 
 TEST_CASE("classic screens: the same with several people at one computer (needs MOO2_LBX_DIR)",

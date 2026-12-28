@@ -244,7 +244,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             {
                 // A turn of this run is given up in the middle: nothing of it stays, and the next one starts anew.
                 const fs::path held = some / "COMBAT.LBX";
-                fs::rename(held, some / "away");
+                test::rename_when_free(held, some / "away");
                 auto g = to_battle(save::SidecarMode::modern, content::to_utf8(some));
                 CHECK(app::data_file_of(g->session.data_notice) == "COMBAT.LBX");
                 to_map(*g);
@@ -267,7 +267,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 CHECK(save_test::differences(app::replay_image(*g->session.save),
                                              app::replay_image(*start->session.save), {}) == "");
                 CHECK(g->session.log.to_lines() == start->session.log.to_lines());
-                fs::rename(some / "away", held);
+                test::rename_when_free(some / "away", held);
                 g->session.data_notice.clear();
                 g->click({578, 453});
                 g->run(1);
@@ -318,7 +318,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 REQUIRE_FALSE(lines.empty());
                 const auto on_disk = bytes_of(held);
                 g.reset();
-                fs::rename(some / missing, some / "away");
+                test::rename_when_free(some / missing, some / "away");
                 g = open(held, content::to_utf8(some), save::SidecarMode::modern, rules, folder);
                 g->session.in_game = true;
                 const auto game = app::replay_image(*g->session.save);
@@ -361,7 +361,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 }
                 CHECK(app::data_file_of(g->session.data_notice) == missing);
                 to_map(*g);
-                fs::rename(some / "away", some / missing);
+                test::rename_when_free(some / "away", some / missing);
                 go_on(*g, place);
                 CHECK(battle(*g) == state);
                 REQUIRE(g->session.turn);
