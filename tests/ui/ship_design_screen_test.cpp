@@ -1099,7 +1099,10 @@ TEST_CASE("ship design screen: Escape with a component line held leaves the edit
         ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
         void draw(ui::Surface&) override {}
     };
-    auto owned = std::make_unique<ui::ShipDesignScreen>(make());
+    auto owned = std::make_unique<ui::ShipDesignScreen>(
+        editor(), std::make_shared<ui::ShipDesignArt>(),
+        [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
+        [](const sim::DesignEditor&) { return ui::Transition::pop(); });
     ui::ShipDesignScreen& s = *owned;
     ui::ScreenStack stack;
     stack.set_original_keys([original] { return original; });
