@@ -271,6 +271,48 @@ bool covers(const Written& b, const Written& a, bool cut) {
 
 }  // namespace
 
+TEST_CASE("kept games: without all orders a campaign's own automatic saves are no other ways (#2075)",
+          "[app][saves][kept][campaign]") {
+    Player p("openmoo2-kept-own-saves");
+    p.cut = true;
+    const fs::path ten = p.g.root / "SAVE10.omsave";
+    // Two real ways of the map, and the one he goes on with.
+    for (const int turns : {12, 15}) {
+        p.enter(at(run_at("map-a", 1, {}), turns));
+        p.save_in(turns == 12 ? 3 : 10);
+        if (turns == 12) {
+            fs::rename(p.g.root / "SAVE3.omsave", p.g.root / "KEPT1.omsave");
+        }
+    }
+    p.enter(at(run_at("map-a", 1, {}), 40));
+    p.save_in(10);
+    const auto kept = [&] {
+        std::vector<int> out;
+        for (const auto& [file, moment] : p.files()) {
+            if (app::is_kept_game(file)) {
+                out.push_back(moment.turns());
+            }
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    p.enter(p.read(ten), ten);
+    p.turn();
+    p.save_in(10);
+    const std::vector<int> first = kept();
+    for (int save = 0; save < 6; ++save) {
+        for (int turn = 0; turn < 4; ++turn) {
+            p.turn();
+        }
+        p.save_in(10);
+        CHECK(kept() == first);
+    }
+    // What another program has put there meanwhile is still another way.
+    p.enter(at(run_at("map-a", 1, {}), 50), ten);
+    p.save_in(10);
+    CHECK(kept().size() == first.size() + 1);
+}
+
 TEST_CASE("kept games: another branch of a campaign is a way of its own (#1575)", "[app][saves][kept][campaign]") {
     Player p("openmoo2-kept-branch");
     const Moment c = at(run_at("map-c", 1, {won("map-a", 10)}), 60);
