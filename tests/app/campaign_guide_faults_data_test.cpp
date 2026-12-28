@@ -482,10 +482,9 @@ TEST_CASE(
         // A warning stands, and every other ship is far from what is looked at.
         auto& s =
             const_cast<sim::TacticalState&>(battle->run()->state);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
-        std::vector<std::array<std::uint8_t, 2>> before;
+        std::vector<std::array<int, 2>> before;
         for (int i = 0; i < s.combat.count; ++i) {
-            before.push_back({static_cast<std::uint8_t>(s.combat.ships.u8(i, sim::sf::grid_x)),
-                              static_cast<std::uint8_t>(s.combat.ships.u8(i, sim::sf::grid_y))});
+            before.push_back({s.combat.ships.u8(i, sim::sf::grid_x), s.combat.ships.u8(i, sim::sf::grid_y)});
         }
         const auto warning_before = s.step_word;
         const int x = s.combat.ships.u8(s.current, sim::sf::grid_x), y = s.combat.ships.u8(s.current, sim::sf::grid_y);
