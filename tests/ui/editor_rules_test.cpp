@@ -9,6 +9,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <random>
 #include <set>
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "editor_desk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/editor/rule_edit.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
@@ -485,6 +487,47 @@ TEST_CASE("editor, goals and events: a mark is pulled to another turn, in one st
     d.mouse(Type::mouse_up, {0, again.y});
     CHECK(d.page->chosen()->turn == 1);
     playable(d);
+}
+
+TEST_CASE("editor, goals and events: whatever is held when the window loses the focus is forgotten (#1507)",
+          "[ui][editor][rules][lost-press]") {
+    RulesDesk d({1280, 720});
+    auto& work = *d.desk->work;
+    REQUIRE(
+        work.change_rules("e", "map", [](const editor::RuleEdit& e) { return e.add_event(editor::EventCard::help); })
+            .fault.en.empty());
+    const RuleRef event{RuleKind::event, 0};
+    d.take(d.short_of(1));
+    lost_press::More more;
+    more.canvas = {1280, 720};
+    more.grid = false;
+    int acts = 0;
+    more.acts = [&] { return acts + static_cast<int>(work.document().steps()); };
+    more.shows = [&](const Screen& screen) {
+        const auto& page = dynamic_cast<const MapRulesScreen&>(screen);
+        const auto mark = page.mark_rect(event);
+        return std::format("{} {} {} {}", page.focus(), static_cast<int>(page.where().open), page.where().member,
+                           mark ? mark->x : -1);
+    };
+    for (const auto& s : d.page->spots()) {
+        if (s.id != kMap && s.id != kList && s.id != kTimeLine) {
+            more.points.push_back(middle(s.rect));
+        }
+    }
+    more.points.push_back(middle(*d.page->mark_rect(event)));  // pulled along the time line
+    lost_press::check<MapRulesScreen>(
+        [&] {
+            d.desk->place = {.page = EditorPage::rules};
+            d.desk->place.rules.station = "map";
+            d.desk->place.rules.rule = event;
+            EditorHost host;
+            host.play = host.leave = [&acts] {
+                ++acts;
+                return Transition::stay();
+            };
+            return std::make_unique<MapRulesScreen>(nullptr, nullptr, d.desk, Language::english, std::move(host));
+        },
+        more);
 }
 
 TEST_CASE("editor, goals and events: what is typed stays, whatever comes between", "[ui][editor][rules]") {
