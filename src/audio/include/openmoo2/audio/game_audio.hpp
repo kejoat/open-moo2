@@ -261,6 +261,8 @@ private:
     };
     void start(const MusicPlan& plan, MusicCue cue);
     [[nodiscard]] TrackId draw_track();  // the next of the mixed order
+    // The pieces from `first` on that can be played, but not `of`; the one after it comes first.
+    [[nodiscard]] std::vector<TrackId> other_pieces(TrackId first, TrackId count, TrackId of) const;
     [[nodiscard]] std::optional<MusicPlan> plan(MusicCue cue, int theme);
     void begin_again();  // the music that was last asked for, or what has followed it since
 
