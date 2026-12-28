@@ -67,3 +67,12 @@ TEST_CASE("build lists: the lines of what waits", "[core][build-lists]") {
         CHECK_FALSE(parse_build_wait(bad).has_value());
     }
 }
+
+TEST_CASE("build lists: a new colony that still waits for its list is a line of its own (#2073)",
+          "[core][build-lists]") {
+    const BuildWait wait{.empire = 2, .colony = 17, .items = {}, .new_colony = true};
+    CHECK(format_build_wait(wait) == "2 17 new");
+    CHECK(parse_build_wait("2 17 new") == wait);
+    CHECK_FALSE(parse_build_wait("2 17 new 1"));
+    CHECK_FALSE(parse_build_wait("2 17 1 new"));
+}

@@ -28,25 +28,21 @@ constexpr std::size_t kShipKindByte = 0x11;  // 0 = a warship
 constexpr std::uint8_t kModeOrbit = 0, kModeOrdered = 2;
 constexpr std::uint8_t kFirstWarTreaty = 4;
 
-// A ship of the viewer that may explore: a warship in orbit, between two stars or ordered to leave.
-bool may_explore(const Session& session, std::uint16_t ship) {
+// A ship of `empire` that may explore: a warship in orbit, between two stars or ordered to leave.
+bool may_explore_for(const Session& session, std::uint16_t ship, std::size_t empire) {
     if (!session.save || ship >= session.save->ships.size()) {
         return false;
     }
     const save::Ship& s = session.save->ships[ship];
-    return s.used() && s.owner == session.viewer && s.mode <= kModeOrdered && s.raw[kShipKindByte] == 0;
+    return s.used() && s.owner == empire && s.mode <= kModeOrdered && s.raw[kShipKindByte] == 0;
+}
+
+bool may_explore(const Session& session, std::uint16_t ship) {
+    return may_explore_for(session, ship, session.viewer);
 }
 
 auto find_scout(std::vector<Scout>& scouts, std::uint8_t empire, std::uint16_t ship) {
     return std::ranges::find_if(scouts, [&](const Scout& s) { return s.empire == empire && s.ship == ship; });
-}
-
-// Ships that are gone (the slot may hold another one by now) explore no more.
-void forget_lost(Session& session) {
-    std::erase_if(session.scouts, [&session](const Scout& s) {
-        return s.empire == session.viewer &&
-               (!may_explore(session, s.ship) || scout_name(session.save->ships[s.ship].name) != s.name);
-    });
 }
 
 // The empires at war with the viewer, by number and by colour.
@@ -156,13 +152,22 @@ bool is_scout(const Session& session, std::uint16_t ship) noexcept {
                                [&](const Scout& s) { return s.empire == session.viewer && s.ship == ship; });
 }
 
+void forget_lost_scouts(Session& session) {
+    if (!session.save) {
+        return;
+    }
+    std::erase_if(session.scouts, [&session](const Scout& s) {
+        return !may_explore_for(session, s.ship, s.empire) || scout_name(session.save->ships[s.ship].name) != s.name;
+    });
+}
+
 // The exploring key: starts the chosen ships, or ends it when all of them explore already.
 ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& ships) {
     ScoutReport report;
     if (!session.comforts.scouts || !session.save || !session.rules) {
         return report;
     }
-    forget_lost(session);
+    forget_lost_scouts(session);
     std::vector<std::uint16_t> chosen;
     for (const std::uint16_t ship : ships) {
         if (may_explore(session, ship)) {
@@ -201,8 +206,8 @@ ScoutReport run_scouts(Session& session) {
     if (!session.save || session.scouts.empty()) {
         return report;
     }
-    forget_lost(
-        session);  // also with the switch off: the slot of a lost ship may get another one of its design (#1469)
+    // Also with the switch off: the slot of a lost ship may get another one of its design (#1469).
+    forget_lost_scouts(session);
     if (!session.comforts.scouts) {
         return report;
     }

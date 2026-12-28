@@ -16,7 +16,7 @@ namespace {
 constexpr std::array<std::string_view, kBuildListStartCount> kStartWords{"none", "every", "rich", "poor"};
 constexpr std::int16_t kColonyBase = 11;
 constexpr std::int16_t kNeverBuilt = 18;  // the build check of the game refuses it always
-constexpr std::string_view kTrade = "trade", kHousing = "housing";
+constexpr std::string_view kTrade = "trade", kHousing = "housing", kNewColony = "new";
 
 std::string_view trim(std::string_view s) {
     const auto first = s.find_first_not_of(" \t\r");
@@ -173,6 +173,10 @@ std::string format_build_wait(const BuildWait& wait) {
         out += ' ';
         out += item_word(code);
     }
+    if (wait.new_colony) {
+        out += ' ';
+        out += kNewColony;
+    }
     return out;
 }
 
@@ -188,6 +192,10 @@ std::optional<BuildWait> parse_build_wait(std::string_view line) {
         return std::nullopt;
     }
     BuildWait wait{.empire = static_cast<std::uint8_t>(*empire), .colony = static_cast<std::uint16_t>(*colony)};
+    if (parts.size() == 3 && parts[2] == kNewColony) {
+        wait.new_colony = true;
+        return wait;
+    }
     for (std::size_t i = 2; i < parts.size(); ++i) {
         const auto item = item_of(parts[i]);
         if (!item) {
