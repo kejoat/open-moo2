@@ -14,6 +14,7 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -1158,4 +1159,28 @@ TEST_CASE("audience scene: Classic knows no key but Enter", "[ui][audience][clas
         walk.wait(60);  // the fade
         CHECK(walk.stack.finished() == classic);
     }
+}
+
+TEST_CASE("audience scene: Escape with a line held chooses nothing in the menu that comes back", "[ui][audience]") {
+    auto owned = std::make_unique<ui::AudienceScreen>(talking_view(), art_with_menus());
+    ui::AudienceScreen& screen = *owned;
+    skip_entrance(screen);
+    ui::ScreenStack stack;
+    stack.push(std::move(owned));
+    const auto mouse = [&stack](ui::InputEvent::Type type) {
+        ui::InputEvent e = click_at(60, entry_y(0));
+        e.type = type;
+        stack.handle(e);
+    };
+    mouse(ui::InputEvent::Type::mouse_down);
+    mouse(ui::InputEvent::Type::mouse_up);
+    REQUIRE(screen.state().level != ui::AudienceLevel::main);  // the submenu of the treaties
+    mouse(ui::InputEvent::Type::mouse_down);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    stack.handle(escape);
+    REQUIRE(screen.state().level == ui::AudienceLevel::main);
+    mouse(ui::InputEvent::Type::mouse_up);
+    CHECK(screen.state().level == ui::AudienceLevel::main);
 }
