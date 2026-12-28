@@ -349,7 +349,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"fix.ui.refused_boarding_list", "The weapon list does not change under the message about a refused boarding.",
      "Die Waffenliste ändert sich nicht unter der Meldung über ein verweigertes Entern."},
     {"fix.ui.relocate_unexplored", "No key makes an unexplored star or a black hole the goal of new ships.",
-     "Keine Taste macht einen unerforschten Stern oder ein Schwarzes Loch zum Ziel neuer Schiffe."},
+     "Keine Taste macht unerforschte Sterne oder Schwarze Löcher zum Ziel neuer Schiffe."},
     {"fix.ui.repeat_cost_shown", "The window shows the right cost of research that can be repeated.",
      "Das Fenster zeigt die richtigen Kosten wiederholbarer Forschung."},
     {"fix.ui.research_turns", "The map shows the right number of turns until a breakthrough.",
