@@ -810,6 +810,10 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            "everything is played in stereo.",
                            std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
                            [](auto& c) -> auto& { return c.comfort.speakers; }));
+    t.push_back(flag_key("sound_places",
+                         "In battles by hand and on the ground a sound comes from where it happens: left, right, and "
+                         "quieter outside the picture; false = from the middle, as in the original.",
+                         [](auto& c) -> auto& { return c.comfort.sound_places; }));
     t.push_back(flag_key("clean_sound",
                          "Music and effects smoother and with less hiss: the old 8 bit sounds are worked out anew with "
                          "48,000 samples a second. false = as recorded.",

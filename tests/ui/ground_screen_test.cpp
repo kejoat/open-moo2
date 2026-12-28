@@ -213,6 +213,46 @@ TEST_CASE("ground screen model: the rifle sounds with the shot, the hit after fi
     }
 }
 
+TEST_CASE(
+    "ground screen: a shot is heard at its soldier, the hit at the other side, in a wide window at its edges "
+    "(#1979)",
+    "[ui][ground]") {
+    using audio::Effect;
+    sim::InvasionResult fight = make_fight(11, 12, 6);
+    fight.attacker[0x2D] = 0x65;
+    for (const std::int32_t width : {640, 1280}) {
+        CAPTURE(width);
+        auto art = std::make_shared<GroundArt>();
+        art->colony = std::make_shared<ColonyScreenArt>();
+        std::vector<audio::EffectOrder> heard;
+        GroundScreen screen(
+            art, GroundTexts{}, std::array<std::vector<GroundLine>, 2>{}, fight, [] { return Transition::pop(); },
+            [&heard](const audio::EffectOrder& order) { heard.push_back(order); });
+        screen.set_canvas({width, 480});
+        for (int t = 0; t < 1200; ++t) {
+            (void)screen.tick();
+        }
+        int shots = 0;
+        int hits = 0;
+        for (const audio::EffectOrder& o : heard) {
+            if (o.kind != audio::EffectOrder::Kind::play) {
+                continue;
+            }
+            REQUIRE(o.place);
+            CHECK(o.place->away == 0);
+            if (o.effect == Effect::rifle_1) {  // the attackers stand at the left
+                ++shots;
+                CHECK(o.place->across < 0);
+            } else if (o.effect == Effect::ground_hit && o.spot->side == 1) {
+                ++hits;
+                CHECK(o.place->across > 0);
+            }
+        }
+        CHECK(shots > 0);
+        CHECK(hits > 0);
+    }
+}
+
 TEST_CASE("ground screen model: a walking tank's engine starts and fades, a lost tank explodes", "[ui][ground]") {
     using Kind = audio::EffectOrder::Kind;
     sim::InvasionResult fight = make_fight(21, 30, 0);

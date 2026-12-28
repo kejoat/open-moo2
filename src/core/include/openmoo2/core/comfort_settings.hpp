@@ -141,6 +141,7 @@ struct ComfortSettings {
     MusicChoice music_choice = MusicChoice::original;
     std::string sound_device{};  // the name of the sound device (UTF-8, #1875); empty = the system's default
     Speakers speakers = Speakers::automatic;
+    bool sound_places = true;  // Remake: a sound of a battle comes from where it happens (#1979)
     bool clean_sound = false;  // Remake: the 8 bit sounds smoother and with less hiss (#1881)
     bool music_ducking = false;
     int voice_volume = 100;

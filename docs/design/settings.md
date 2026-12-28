@@ -42,6 +42,7 @@ a rule option.**
 | `music_ducking` | on, off | off | Remake only (#1877): the music goes down to 45 percent of its volume in an eighth of a second for blasts, monsters that break up, a boarding and the call of a new turn, and is back about a second later | `app::SoundFeatures`, `audio::music_steps_back_for` |
 | `sound_device` | auto or a name | auto = the system's default | Remake only (#1875): the device that plays, live; one that is missing counts as the default until it is back | `platform::SoundOutput::choose`, `app::GameSound::choose_device` |
 | `speakers` | auto, stereo, headphones, 5.1, 7.1 | auto | Remake only (#1875): kept for sound with a place in space; nothing reads it yet, so no page has a row for it; the mix is stereo | `ComfortSettings` |
+| `sound_places` | on, off | on | Remake only (#1979): a sound of a battle by hand or on the ground comes from where it happens, [`sound.md`](sound.md) "Places" | `audio::GameAudio::set_places`, `audio::gains_at` |
 | `clean_sound` | on, off | off | Remake only (#1881): music and effects are worked out anew from the 8 bit samples, [`sound.md`](sound.md) "Less hiss"; films stay as they are | `audio::CleanSound` |
 | `voice_volume` | 0..100 % | 100 | voices; stored now, no effect: the game has no spoken lines outside the videos (docs/re/game-audio.md) | `ComfortSettings` |
 | `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |

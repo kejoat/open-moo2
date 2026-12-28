@@ -21,6 +21,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.music_volume = volume_in_use(stored.music_volume, classic);
     s.effects_volume = volume_in_use(stored.effects_volume, classic);
     s.clicks_volume = s.films_volume = s.effects_volume;  // the original has two volumes
+    s.sound_places = false;
     s.voice_volume = stored.voice_volume;
     s.skip_intro = stored.skip_intro;
     s.language = stored.language;
