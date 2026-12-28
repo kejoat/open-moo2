@@ -43,7 +43,7 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
 - So `?`, `!`, quotes and brackets are all there. With German data the seven signs would show as umlauts; up to batch 148 the Remake took them.
 - Curly quotes, long dashes and special blanks become the plain ones, typed or pasted.
 - In which signs a name is stored: [`data-language.md`](data-language.md) "Names in a game".
-- Letters with other accents that the data's fonts lack become the plain letter. Other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
+- Letters with other accents that the data's fonts lack become the plain letter; an umlaut or sharp s is not taken in a name then. Other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
 
 ## Keys
 
