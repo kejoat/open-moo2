@@ -86,7 +86,7 @@ public:
                           codes(count_words(others_.size()))};
             rest.saves = others_.size();
         }
-        out.note = !done_ || trouble_ != Shelf::Trouble::none
+        out.note = !done_ || trouble_ != Shelf::Trouble::none || out.games.empty()
                        ? saves_note()
                        : std::format("{} {}", games_.size(), words("playthroughs found", "Partien gefunden"));
         return out;
@@ -95,7 +95,6 @@ public:
     void take_game(std::size_t game) override {
         filter_ = game < games_.size() ? Filter::game : Filter::others;
         chosen_game_ = game < games_.size() ? games_[game].game : GameIdentity{};
-        sorted_ = done_;
         pick_lines();
     }
 
@@ -291,7 +290,6 @@ private:
         settle(shelf_);
         shelf_seen_ = shelf_.steps();
         take_saves();
-        sorted_ = done_;
         pick_lines();
     }
 
@@ -332,8 +330,7 @@ private:
         }
     }
 
-    // The saves of the list: those of the chosen game, or all. A list that was opened while it was still being read
-    // only grows at its end; else it has the order of the place, with the slots first.
+    // The saves of the list: those of the chosen game, or all; the one written last first.
     void pick_lines() {
         shown_.clear();
         for (std::size_t i = 0; i < found_.size(); ++i) {
@@ -342,9 +339,6 @@ private:
                 (filter_ == Filter::others && game == GameIdentity{})) {
                 shown_.push_back(i);
             }
-        }
-        if (sorted_) {
-            std::ranges::sort(shown_, {}, [this](std::size_t i) { return found_[i].place; });
         }
     }
 
@@ -376,7 +370,7 @@ private:
         const GameHead& head = save.head;
         const ui::SaveRow& row = lines_[newest].row;
         const auto language = static_cast<std::size_t>(session_.language);
-        const bool several = head.people > 1 || save.slot.game_mode != 0;
+        const bool several = of_several(save);
         ui::LoadGame out;
         out.saves = game.saves.size();
         const std::string owner = shown_text(session_, save.slot.owner, false);
@@ -387,9 +381,10 @@ private:
             if (out.title.empty()) {
                 out.title = codes(words("Campaign", "Kampagne"));
             }
-            out.lines = {codes(words("Campaign", "Kampagne") + ", " + save.map_words.at(language)), owner};
+            out.lines = {codes(words("Campaign", "Kampagne") + ", " + save.map_words.at(language)),
+                         several ? people_words(save) : owner};
         } else if (several) {
-            out.title = codes(std::format("{} {}", head.people, words("people", "Personen")));
+            out.title = people_words(save);
             out.lines = {codes(save.slot.game_mode > 1 ? words("Over a network", "Über ein Netzwerk")
                                                        : words("At one computer", "An einem Computer")),
                          codes(stars)};
@@ -421,13 +416,26 @@ private:
         return out;
     }
 
+    // Everybody at this computer reads the page: it names none of them (#572).
+    [[nodiscard]] static bool of_several(const ReadSave& save) {
+        return save.head.people > 1 || save.slot.game_mode != 0;
+    }
+    [[nodiscard]] std::string people_words(const ReadSave& save) const {
+        return codes(std::format("{} {}", save.head.people,
+                                 save.head.people == 1 ? words("person", "Person") : words("people", "Personen")));
+    }
+
     [[nodiscard]] ui::LoadLine line_of(const ReadSave& save) const {
         ui::LoadLine out;
         SaveSlot slot = save.slot;
         const std::string& map = save.map_words.at(static_cast<std::size_t>(session_.language));
         // The name of a kept file says nothing: whose game it is, or which map of a campaign.
         if (save.kind == SaveListKind::kept && slot.state != SlotState::damaged) {
-            slot.name = map.empty() ? shown_text(session_, slot.owner, false) : render::utf8_to_font_text(map);
+            slot.name = !map.empty()       ? codes(map)
+                        : of_several(save) ? people_words(save)
+                                           : shown_text(session_, slot.owner, false);
+        } else if (save.head.named_after_one) {
+            slot.name = people_words(save);
         }
         out.row = save_row(session_, slot);
         if (several_ && out.row.state == ui::SaveRow::State::network) {
@@ -466,7 +474,7 @@ private:
 
     // The slot used last when it is in the list, else the save written last, once all of them are known.
     [[nodiscard]] std::optional<std::size_t> bright_line() const {
-        std::optional<std::size_t> newest;
+        std::optional<std::size_t> newest;  // the first one that opens
         for (std::size_t line = 0; line < shown_.size(); ++line) {
             const std::size_t i = shown_[line];
             if (!opens(i)) {
@@ -475,9 +483,7 @@ private:
             if (found_[i].kind == SaveListKind::own && found_[i].slot.number == session_.options.last_slot) {
                 return line;
             }
-            if (!newest || i < shown_[*newest]) {  // found_ has the newest first
-                newest = line;
-            }
+            newest = newest.value_or(line);
         }
         return done_ ? newest : std::nullopt;
     }
@@ -554,7 +560,6 @@ private:
     std::vector<std::size_t> others_{};  // no game: damaged, held, of another version
     Filter filter_ = Filter::none;       // which of them the list shows
     GameIdentity chosen_game_{};
-    bool sorted_ = false;               // all were read when the list was opened
     std::vector<std::size_t> shown_{};  // the lines of the list, places in found_
     std::size_t files_ = 0, left_out_ = 0;
     Shelf::Trouble trouble_ = Shelf::Trouble::none;

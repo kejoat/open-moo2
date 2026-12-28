@@ -78,7 +78,7 @@ struct FolderLines {
     std::string note{};
     std::vector<FolderLine> lines{};
     bool has_parent = false;  // UP leads somewhere
-    bool can_take = false;    // CHOOSE takes this folder
+    bool can_take = false;    // OPEN takes this folder
 };
 
 // What the app does for the page. Nothing here waits for a drive, and nothing changes a file.
@@ -93,7 +93,7 @@ public:
 
     // Whether more was read since the last call: then the page asks again.
     [[nodiscard]] virtual bool changed() = 0;
-    // Where the chosen place begins: with its playthroughs, or with the saves when it has only one.
+    // Where the chosen place begins, asked once: with its playthroughs, or with the saves when it has only one.
     [[nodiscard]] virtual LoadPage first_page() = 0;
     // The one played last first. While they are read the list only gets longer at its end.
     [[nodiscard]] virtual LoadGames games() = 0;
@@ -173,6 +173,7 @@ private:
     LiveLanguage language_;
     LoadPage page_ = LoadPage::saves;
     LoadPage before_places_ = LoadPage::saves;  // where FOLDER was pressed
+    bool through_games_ = false;                // the page with the playthroughs was shown: CANCEL leads back to it
     LoadGames games_{};
     std::size_t chosen_ = 0;                // the playthrough LOAD opens
     std::optional<std::size_t> clicked_{};  // the one clicked last: the second click of a double click opens it
