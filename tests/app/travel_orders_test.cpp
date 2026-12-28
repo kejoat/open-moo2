@@ -32,6 +32,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "through_the_windows.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -394,12 +395,15 @@ TEST_CASE("travel: the switch for the navigator, turned on in a running game, co
     pilot(*p, 1);
     p->order(sim::MoveShips{.ships = {p->first, p->second}, .star = static_cast<std::uint8_t>(p->goal)});
     p->edit([](sim::TurnState& t) { t.leaders.w8(kPilot, 0x37, 0); });  // he is on board now
+    openmoo2::test::through_the_windows(p->s);  // on the map with nothing open, or the rules are fixed
     const int without = p->of(p->second, kLeft);
     const int slow = p->of(p->second, kSpeed);
     const auto seed = p->state().rng.seed();
     p->s.save_dir = test::unique_root("travel-rules") / "saves";
     const std::vector<std::string> with{"fix.leaders.navigator_at_once"};
-    REQUIRE(app::change_running_rules(p->s, with).empty());
+    const std::string why = app::change_running_rules(p->s, with);
+    INFO(why);
+    REQUIRE(why.empty());
     CHECK(p->of(p->second, kSpeed) > slow);
     CHECK(p->of(p->second, kLeft) < without);
     CHECK(p->of(p->first, kLeft) == p->of(p->second, kLeft));
