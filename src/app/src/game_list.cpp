@@ -238,7 +238,7 @@ std::string difference_text(const ListDifference& d, Language language) {
                                         d.host.empty() ? "none" : d.host, d.guest);
         case What::data:
             return german ? "Eure Spieldaten sind verschieden. Ihr könnt zusammen spielen. Angezeigte Reisezeiten "
-                            "können um einen Zug abweichen, es gilt die des Gastgebers."
+                            "können um einen Spielzug abweichen, es gilt die des Gastgebers."
                           : "Your game data differ. You can play together. The turns shown for a journey may be one "
                             "off, those of the host count.";
     }
