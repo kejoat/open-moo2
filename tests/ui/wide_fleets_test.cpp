@@ -238,6 +238,7 @@ TEST_CASE("wide fleets: every part is clicked where it is drawn", "[ui][fleets][
         wheel.wheel = -100;
         stack.handle(wheel);
         CHECK(screen.state().first_row == last);
+        CHECK(screen.state().hover_ship == last * l.columns + l.columns - 1);  // what K would take now
         // The bar follows a held button, the ships it crosses beside the field do not react.
         const std::int32_t bar = ui::kFleetsBarField.x + width - 640 + 5;
         stack.handle(press({bar, ui::kFleetsBarField.y}));

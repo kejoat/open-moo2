@@ -1291,11 +1291,17 @@ TEST_CASE("custom race: a right click on a warning closes it and opens no help (
 }
 
 // Enlarged, the refusal covers the options and the buttons (#1603).
-TEST_CASE("custom race: with larger boxes the click that closes a refusal takes no option", "[ui][newgame][access]") {
-    ui::set_access_look({.large_boxes = true});
+TEST_CASE("custom race: the click that closes a refusal takes no option", "[ui][newgame][access]") {
+    const bool large = GENERATE(false, true);
+    const bool original = GENERATE(false, true);
+    CAPTURE(large, original);
+    ui::set_access_look({.large_boxes = large});
     ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
     auto art = std::make_shared<ui::CustomRaceArt>(*custom_art());
-    art->warning_box = std::make_shared<ui::WarningBoxArt>();
+    if (large) {
+        art->warning_box = std::make_shared<ui::WarningBoxArt>();
+    }
     auto owned = std::make_unique<ui::CustomRaceScreen>(
         art, sim::CustomRace{}, [](const auto&, const std::string&) { return ui::Transition::quit(); });
     const ui::CustomRaceScreen& screen = *owned;
@@ -1952,4 +1958,26 @@ TEST_CASE("picks again: ACCEPT binds, the introduction only tells", "[ui][newgam
     CHECK_FALSE(screen.binding_question());
     (void)screen.handle(key(ui::Key::escape));
     CHECK(screen.binding_question());
+}
+
+TEST_CASE("main menu: a button held across the end of the opening presses nothing in the Remake", "[ui][newgame]") {
+    const bool remake = GENERATE(false, true);
+    CAPTURE(remake);
+    auto art = std::make_shared<ui::MainMenuArt>(*menu_art());
+    if (remake) {
+        art->remake = std::make_shared<ui::RemakeMainMenu>();
+    }
+    int actions = 0;
+    ui::MainMenuScreen menu(art, [&actions](ui::MenuButton) {
+        ++actions;
+        return ui::Transition::stay();
+    });
+    menu.start_opening([](const audio::EffectOrder&) {});
+    menu.handle(click_down({450, 220}));
+    for (int ticks = 0; menu.state().opening && ticks < 1000; ++ticks) {
+        menu.tick();
+    }
+    REQUIRE_FALSE(menu.state().opening);
+    menu.handle(click_up({450, 220}));
+    CHECK(actions == (remake ? 0 : 1));
 }

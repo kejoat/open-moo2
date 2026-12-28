@@ -5,6 +5,7 @@
 #include "openmoo2/ui/ship_design_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 #include "width_change.hpp"
 
@@ -1086,4 +1088,39 @@ TEST_CASE("ship design with keys: Classic knows none of it (#1970)", "[ui][ship_
     CHECK(w.screen->special_box() == nullptr);
     CHECK(w.stored == 0);
     CHECK(w.keys.stack.size() == 1);
+}
+
+// The box closes by the key: in the Remake the release of the line held there presses nothing of the editor.
+TEST_CASE("ship design screen: Escape with a component line held leaves the editor alone", "[ui][ship_design]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    struct Below final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "below"; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface&) override {}
+    };
+    auto owned = std::make_unique<ui::ShipDesignScreen>(make());
+    ui::ShipDesignScreen& s = *owned;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::make_unique<Below>());
+    stack.push(std::move(owned));
+    const auto mouse = [&stack](ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.type = type;
+        e.button = ui::MouseButton::left;
+        e.pos = {x, y};
+        stack.handle(e);
+    };
+    mouse(ui::InputEvent::Type::mouse_down, 520, 75);
+    mouse(ui::InputEvent::Type::mouse_up, 520, 75);
+    REQUIRE(s.part_box() != nullptr);
+    mouse(ui::InputEvent::Type::mouse_down, 100, 109 + 73 + 14 + 5);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    stack.handle(escape);
+    REQUIRE(s.part_box() == nullptr);
+    mouse(ui::InputEvent::Type::mouse_up, 495, 455);  // CANCEL
+    CHECK(stack.size() == (original ? 1U : 2U));
 }
