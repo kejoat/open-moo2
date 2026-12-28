@@ -138,7 +138,7 @@ TEST_CASE("leader words: what works at the post only says so", "[ui][leaders]") 
     CHECK(ui::skill_words(rules, 12, idle, Language::german) ==
           "Bringt 10 % mehr Nahrung. Wirkt erst bei einer Kolonie.");
     CHECK(ui::skill_words(rules, 52, officer, Language::english) ==
-          "The beam weapons of the fleet hit better (+5). Takes effect aboard a ship.");
+          "The beam weapons of the fleet hit better (+5). Works only aboard.");
     CHECK(ui::skill_words(rules, 52, {.kind = 0, .level = 0, .at_post = true}, Language::english) ==
           "The beam weapons of the fleet hit better (+5).");
     CHECK(ui::skill_words(rules, 36, idle, Language::english) ==

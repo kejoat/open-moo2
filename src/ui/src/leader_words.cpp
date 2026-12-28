@@ -215,7 +215,7 @@ std::string skill_words(const sim::LeaderRules& rules, std::uint8_t skill, const
     if (skill_needs_post(rules, skill)) {
         const bool de = language == Language::german;
         if (!holder.at_post) {
-            text += holder.kind == 0 ? (de ? " Wirkt erst an Bord." : " Takes effect aboard a ship.")
+            text += holder.kind == 0 ? (de ? " Wirkt erst an Bord." : " Works only aboard.")
                                      : (de ? " Wirkt erst bei einer Kolonie." : " Takes effect at a colony.");
         }
     }
