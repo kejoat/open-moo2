@@ -217,10 +217,10 @@ BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language
             de ? std::format(" Die Taste {} macht dasselbe.", key) : std::format(" The key {} does the same.", key);
     }
     out.text +=
-        de ? "\n\nDie Knöpfe DESIGN und CODEX sind neu in OpenMOO2. In den Einstellungen der Oberfläche kannst du "
-             "sie ausschalten."
-           : "\n\nThe buttons DESIGN and CODEX are new in OpenMOO2. You can turn them off in the settings of the "
-             "interface.";
+        de ? "\n\nDie Knöpfe DESIGN und CODEX sind neu in OpenMOO2. In den Einstellungen (F10), Seite Anzeige, kannst "
+             "du sie ausschalten."
+           : "\n\nThe buttons DESIGN and CODEX are new in OpenMOO2. You can turn them off in the settings (F10), page "
+             "Interface.";
     return out;
 }
 
