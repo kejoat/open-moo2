@@ -180,8 +180,12 @@ private:
     BoxScale boxes_{};
     std::size_t turn_ = 0;
     [[nodiscard]] std::optional<TutorialLayout> free_layout() const;
-    std::size_t corner_ = 0;                       // where the box stood last (close_fit): it does not jump about
-    std::vector<TutorialSize> sizes_{};            // that the text fits into, measured at the first drawing
+    std::size_t corner_ = 0;             // where the box stood last (close_fit): it does not jump about
+    std::vector<TutorialSize> sizes_{};  // that the text fits into, measured at the first drawing
+    // The heading as it is drawn, for the heading and width it was worked out for (#2001).
+    mutable std::string title_of_{};
+    mutable std::string title_shown_{};
+    mutable std::int32_t title_room_ = -1;
     std::optional<std::size_t> pressed_{};         // the button held down
     bool holds_ = false;                           // the press was ours: so is the release
     MouseButton held_button_ = MouseButton::left;  // of that press

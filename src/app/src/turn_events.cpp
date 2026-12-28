@@ -742,9 +742,8 @@ CollectedTurn collect_turn_events(Session& session) {
     return std::move(sink.out);
 }
 
-namespace {
 // Takes an event out of the lines the log had before; false when it is not among them. Compared as a save holds it.
-bool take_known(std::vector<std::string>& known, const TurnEvent& event) {
+bool take_known_line(std::vector<std::string>& known, const TurnEvent& event) {
     const auto words = [](TurnEvent e) {
         e.place = EventPlace::none;  // a place may be gone since
         e.number = 0;
@@ -770,6 +769,7 @@ bool take_known(std::vector<std::string>& known, const TurnEvent& event) {
     return true;
 }
 
+namespace {
 // Puts the collected events into the log of the session (the one empire at the computer).
 void record_collected(Session& session) {
     CollectedTurn turn = collect_turn_events(session);
@@ -798,7 +798,7 @@ void record_collected(Session& session) {
         known.push_back(event_to_line(e));
     }
     for (CollectedEvent& e : turn.events) {
-        if (e.logged && session.comforts.message_log && !take_known(known, e.event)) {
+        if (e.logged && session.comforts.message_log && !take_known_line(known, e.event)) {
             session.log.add(e.event);
         }
         session.run.pending.push_back({e.cause, std::move(e.event.text)});

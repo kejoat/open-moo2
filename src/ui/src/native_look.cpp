@@ -919,11 +919,15 @@ Transition HelpBoxScreen::handle(const InputEvent& e) {
 }
 
 std::vector<std::string> wrap_paragraphs(const NativePainter& painter, const TextLook& look, std::string_view text,
-                                         std::int32_t width) {
+                                         std::int32_t width, bool keep_empty) {
     std::vector<std::string> out;
     while (!text.empty()) {
         const std::size_t end = std::min(text.find('\n'), text.size());
-        std::ranges::move(painter.wrap(look, text.substr(0, end), width), std::back_inserter(out));
+        std::vector<std::string> lines = painter.wrap(look, text.substr(0, end), width);
+        if (lines.empty() && keep_empty) {
+            lines.emplace_back();
+        }
+        std::ranges::move(lines, std::back_inserter(out));
         text.remove_prefix(std::min(end + 1, text.size()));
     }
     return out;

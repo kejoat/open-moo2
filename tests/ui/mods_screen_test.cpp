@@ -226,6 +226,7 @@ TEST_CASE("window Mods: a long text ends in dots and opens whole (needs MOO2_LBX
     surface.set_palette((*art)->palette);
     screen.draw(surface);
     CHECK(screen.cut());
+    CHECK(screen.click_sound({mods_text_rect().x + 5, mods_text_rect().y + 5}) == ClickSound::field);
     (void)screen.handle(key(Key::character, 'r'));
     CHECK(read == words);
     read.clear();

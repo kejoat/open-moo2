@@ -710,7 +710,11 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
     log_warnings(**package);
     const campaign::Campaign& c = (*package)->campaign;
     const std::string language = session.language == Language::german ? "de" : "en";
-    out.row = {.title = (*package)->texts.find(c.title, language),
+    std::string title = (*package)->texts.find(c.title, language);
+    if (title.find_first_not_of(" \n") == std::string::npos) {
+        title = out.row.title;  // the folder's name: a row is never without one (#2001)
+    }
+    out.row = {.title = std::move(title),
                .about = own ? out.row.about
                             : std::format("{}, {} {}", c.authors.front().name,
                                           campaign_words(session, "version", "Version"), c.version),

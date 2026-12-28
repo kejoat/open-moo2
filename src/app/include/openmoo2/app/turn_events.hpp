@@ -96,4 +96,8 @@ void tell_replay_too_large(Session& session);
 // reports tell him (#293). Called by take_seat once the session shows his game.
 void record_seat_events(Session& session);
 
+// Takes a message out of the lines the log had before (`event_to_line` without a place); false when it is not among
+// them. A long one is known by all its parts, or by the one cut line of a version before (#1843).
+[[nodiscard]] bool take_known_line(std::vector<std::string>& known, const TurnEvent& event);
+
 }  // namespace openmoo2::app

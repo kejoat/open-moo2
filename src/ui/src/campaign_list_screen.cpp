@@ -327,7 +327,7 @@ void CampaignListScreen::draw(Surface& surface) {
 
     // The chosen one: who made it, what it is about.
     const auto paragraph = [&](std::string_view text) {
-        auto lines = wrap_paragraphs(painter, kLabel, text, kSummaryWidth);
+        auto lines = wrap_paragraphs(painter, kLabel, text, kSummaryWidth, true);
         const auto row = [&](std::size_t i) {
             return render::Point{left, panel.at.y + kSummaryDown + static_cast<std::int32_t>(i) * kSummaryPitch};
         };

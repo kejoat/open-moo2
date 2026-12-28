@@ -306,9 +306,12 @@ private:
                 return;
             }
             for (const std::string& l : mod_->head.languages) {
+                if (!mod_->words.has(name, l)) {
+                    continue;  // told for the default language, whose text this one takes
+                }
                 const std::string text = mod_->words.find(name, l, language);
                 const bool one_line = longest != kLongestSummary;
-                if (one_line && text.find_first_not_of(" \n") == std::string::npos) {
+                if (longest == kLongestTitle && text.find_first_not_of(" \n") == std::string::npos) {
                     mistake(std::format("text/{}.json", l), 0, std::format("the text \"{}\" is empty", name),
                             std::format("der Text \"{}\" ist leer", name));
                     continue;

@@ -456,3 +456,36 @@ TEST_CASE("mods: the full stop of a reason is not doubled (#2001)", "[mods]") {
     CHECK(told("Both change ships.") == told("Both change ships"));
     CHECK(told("Both change ships.").ends_with("Both change ships"));
 }
+
+TEST_CASE("mods: an empty reason drops out, and a warning names the file the text stands in (#2012, #2013)", "[mods]") {
+    test::ModFiles files = test::mod_files("t.a", "", R"("not_with": [{"id": "t.b", "why": "why"}])");
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text = R"({"title": "A", "why": ""})";
+        } else if (name == "text/de.json") {
+            text = R"({"title": "A"})";
+        }
+    }
+    const auto read = test::read_mod(files);
+    REQUIRE(read.mod);
+    const Wish wish{read.mod, test::read_mod(test::mod_files("t.b", "")).mod};
+    const mods::LoadOrder order = mods::load_order(wish);
+    REQUIRE(order.left_out.size() == 1);
+    CHECK(order.left_out[0].why.en.ends_with("Title of t.b"));
+
+    test::ModFiles only_english = test::mod_files("t.c", "");
+    for (auto& [name, text] : only_english) {
+        if (name == "text/en.json") {
+            text = R"({"title": "\u041c\u043e\u0434"})";
+        } else if (name == "text/de.json") {
+            text = "{}";
+        }
+    }
+    const auto cyrillic = test::read_mod(only_english);
+    REQUIRE(cyrillic.mod);
+    for (const package::Problem& p : cyrillic.problems) {
+        if (p.warning) {
+            CHECK(p.file != "text/de.json");
+        }
+    }
+}
