@@ -1624,9 +1624,283 @@ Transition GalaxyMapScreen::open_star(std::size_t star) {
         return Transition::stay();
     }
     last_star_ = star;
+    if (light_ != nullptr) {
+        *light_ = star;  // also for a click: the light begins where the player looked last
+    }
     rest_glide();
     OPENMOO2_LOG_DEBUG("ui", "galaxy map: star {} opens", star);
     return star_handler_(star, viewport_.to_screen(view_.stars[star].x, view_.stars[star].y));
+}
+
+namespace {
+
+constexpr double kStarLight = 2;  // LitPart::strong of stars and fleets on the black map
+
+// How far a point lies that way: 0 when it is not ahead. Half a turn counts, but what lies in the quarter straight
+// ahead comes first: so every star and every fleet beside one can be reached (tried with scattered maps, tests/ui).
+std::int64_t way_to(render::Point from, render::Point to, MarkStep step) noexcept {
+    const std::int64_t dx = to.x - from.x;
+    const std::int64_t dy = to.y - from.y;
+    const std::int64_t ahead = step == MarkStep::left    ? -dx
+                               : step == MarkStep::right ? dx
+                               : step == MarkStep::up    ? -dy
+                                                         : dy;
+    const std::int64_t across = std::abs(step == MarkStep::left || step == MarkStep::right ? dy : dx);
+    if (ahead <= 0) {
+        return 0;
+    }
+    constexpr std::int64_t kAside = std::int64_t{1} << 40;
+    return dx * dx + dy * dy + (across > ahead ? kAside : 0);
+}
+
+}  // namespace
+
+const std::vector<GalaxyMapScreen::Spot>& GalaxyMapScreen::spots() const {
+    find_spots();
+    return spots_;
+}
+
+const std::vector<GalaxyMapScreen::Spot>& GalaxyMapScreen::star_spots() const {
+    find_spots();
+    return star_spots_;
+}
+
+// Where a click meets each star and each fleet: its middle, else the free point nearest to it. What is covered whole
+// the mouse cannot choose either.
+void GalaxyMapScreen::find_spots() const {
+    const auto& fine = viewport_.fine;
+    const SpotsOf now{.view = view_number_,
+                      .art = art_.get(),
+                      .canvas = {canvas_width(), canvas_height()},
+                      .look = {fine ? fine->scale : static_cast<double>(viewport_.scale),
+                               fine ? fine->corner.x : static_cast<double>(viewport_.x),
+                               fine ? fine->corner.y : static_cast<double>(viewport_.y), fine ? 1.0 : 0.0}};
+    if (spots_of_ == now) {
+        return;
+    }
+    spots_of_ = now;
+    spots_.clear();
+    star_spots_.clear();
+    struct Star {
+        render::Point at{};
+        std::int32_t reach = 0;
+    };
+    std::vector<Star> stars;
+    for (std::size_t i = 0; i < view_.stars.size(); ++i) {
+        stars.push_back({viewport_.to_screen(view_.stars[i].x, view_.stars[i].y), star_reach(viewport_, view_, i)});
+    }
+    std::vector<std::optional<render::Rect>> icons;
+    for (const sim::FleetSight& f : view_.fleets) {
+        const auto place = art_ ? fleet_icon_place(*art_, view_, viewport_, f) : std::nullopt;
+        icons.push_back(place ? std::optional{place->box} : std::nullopt);
+    }
+    // As star_at and icon_at: the first of the table wins.
+    const auto star_of = [&stars](render::Point p) {
+        return static_cast<std::size_t>(std::ranges::find_if(stars,
+                                                             [p](const Star& s) {
+                                                                 const std::int32_t dx = s.at.x - p.x;
+                                                                 const std::int32_t dy = s.at.y - p.y;
+                                                                 return dx * dx + dy * dy <= s.reach * s.reach;
+                                                             }) -
+                                        stars.begin());
+    };
+    const auto icon_of = [&icons](render::Point p) {
+        return static_cast<std::size_t>(
+            std::ranges::find_if(icons, [p](const auto& box) { return box && on_icon(*box, p); }) - icons.begin());
+    };
+    const auto nearest_free = [](render::Point middle, std::int32_t reach,
+                                 const auto& is) -> std::optional<render::Point> {
+        for (std::int32_t r = 0; r <= reach; ++r) {
+            for (std::int32_t y = -r; y <= r; ++y) {
+                for (std::int32_t x = -r; x <= r; x += std::abs(y) == r ? 1 : 2 * r) {
+                    if (const render::Point p{middle.x + x, middle.y + y}; is(p)) {
+                        return p;
+                    }
+                }
+            }
+        }
+        return std::nullopt;
+    };
+    const render::ClipRect a = map_layout_.area();
+    const render::Rect window{a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1};
+    const auto add = [&window](std::vector<Spot>& to, std::int64_t name, const std::optional<render::Point>& at,
+                               const render::Rect& lit) {
+        if (at) {
+            to.push_back(
+                {.name = name, .at = *at, .lit = render::intersect(lit, window), .seen = window.contains(*at)});
+        }
+    };
+    constexpr std::int32_t kLeast = 9;  // the light goes at least so far from the middle of a star
+    for (std::size_t i = 0; i < stars.size(); ++i) {
+        const Star& s = stars[i];
+        const std::int32_t half = std::max(kLeast, s.reach + 2);
+        const render::Rect lit{s.at.x - half, s.at.y - half, 2 * half + 1, 2 * half + 1};
+        const auto alone = nearest_free(s.at, s.reach, [&](render::Point p) { return star_of(p) == i; });
+        add(star_spots_, static_cast<std::int64_t>(i), alone, lit);
+        add(spots_, static_cast<std::int64_t>(i),
+            alone ? nearest_free(s.at, s.reach,
+                                 [&](render::Point p) { return star_of(p) == i && icon_of(p) == icons.size(); })
+                  : std::nullopt,
+            lit);
+    }
+    for (std::size_t i = 0; i < icons.size(); ++i) {
+        if (!icons[i]) {
+            continue;
+        }
+        const render::Rect& box = *icons[i];
+        const auto& members = view_.fleets[i].members;
+        constexpr std::int64_t kNoShips = 1'000'000;  // told by its place in the list then
+        add(spots_, members.empty() ? kNoShips + static_cast<std::int64_t>(i) : kFleetSpot + members.front(),
+            nearest_free({box.x + box.w / 2, box.y + box.h / 2}, std::max(box.w, box.h) / 2,
+                         [&](render::Point p) { return icon_of(p) == i; }),
+            {box.x - 3, box.y - 3, box.w + 6, box.h + 6});
+    }
+}
+
+// The star of a place of the map: the star itself or the one a fleet stands at.
+std::optional<std::size_t> GalaxyMapScreen::spot_star(std::int64_t name) const {
+    if (name >= 0 && name < static_cast<std::int64_t>(view_.stars.size())) {
+        return static_cast<std::size_t>(name);
+    }
+    for (const sim::FleetSight& f : view_.fleets) {
+        if (!f.members.empty() && kFleetSpot + f.members.front() == name && f.star < view_.stars.size() &&
+            f.spot != sim::FleetSpot::in_transit) {
+            return f.star;
+        }
+    }
+    return std::nullopt;
+}
+
+void GalaxyMapScreen::bring_near(render::Point at) {
+    constexpr std::int32_t kMargin = 48;
+    const render::ClipRect a = map_layout_.area();
+    const auto wanted = [](std::int32_t p, std::int32_t low, std::int32_t high) {
+        return p < low + kMargin ? p - low - kMargin : p > high - kMargin ? p - high + kMargin : 0;
+    };
+    const render::Point by{wanted(at.x, a.x1, a.x2), wanted(at.y, a.y1, a.y2)};
+    if (camera_ == nullptr || by == render::Point{} || visiting()) {
+        return;
+    }
+    if (seamless()) {
+        glide_.pan(by, extent(), map_layout_);
+        follow_glide();
+        return;
+    }
+    *camera_ = scrolled(*camera_, extent(), map_layout_, by);
+    look();
+}
+
+std::optional<std::int64_t> GalaxyMapScreen::walk(std::int64_t from, MarkStep step, bool stars_only,
+                                                  const std::function<bool(const Spot&)>& free) {
+    const std::vector<Spot>& all = stars_only ? star_spots() : spots();
+    const auto start = std::ranges::find(all, from, &Spot::name);
+    if (start == all.end()) {
+        return std::nullopt;
+    }
+    std::int64_t least = 0;
+    std::optional<Spot> to;
+    for (const Spot& s : all) {
+        const std::int64_t way = way_to(start->at, s.at, step);
+        if (way > 0 && (!to || way < least) && (!free || free(s))) {
+            least = way;
+            to = s;
+        }
+    }
+    if (!to) {
+        return std::nullopt;
+    }
+    bring_near(to->at);
+    OPENMOO2_LOG_DEBUG("ui", "galaxy map: the light goes from {} to {}", from, to->name);
+    return to->name;
+}
+
+bool GalaxyMapScreen::walk_mark(MarkStep step) {
+    const auto now = marked_name();
+    if (!now || std::ranges::find(spots(), *now, &Spot::name) == spots().end()) {
+        return false;  // another area
+    }
+    if (const auto to = walk(*now, step, false)) {
+        set_marked(0, *to);
+        if (light_ != nullptr) {
+            if (const auto star = spot_star(*to)) {
+                *light_ = star;
+            }
+        }
+    }
+    return true;
+}
+
+MarkFields GalaxyMapScreen::mark_fields() const {
+    MarkFields out;
+    const auto button = [&](const render::Rect& field, bool works) {
+        if (works) {
+            out.add_button(map_layout_.place(field));
+        }
+    };
+    if (game_handler_) {
+        out.begin_area();
+        button(kGameButton, true);
+    }
+    // The stars and fleets in sight; the others are reached with the arrows, which move the map along.
+    const render::ClipRect a = map_layout_.area();
+    const render::Point middle{(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+    const std::size_t begin = out.places.size();
+    std::array<std::optional<std::size_t>, 3> first{};  // the last star, the home star, the nearest to the middle
+    std::int64_t least = 0;
+    for (const Spot& s : spots()) {
+        if (!s.seen) {
+            continue;
+        }
+        const std::size_t at = out.places.size();
+        out.parts.push_back({.place = at, .area = s.lit, .strong = kStarLight});
+        out.add({s.at.x - 1, s.at.y - 1, 3, 3}, s.name);
+        const auto is = [&s](const std::optional<std::size_t>& star) {
+            return star && static_cast<std::int64_t>(*star) == s.name;
+        };
+        first[0] = light_ != nullptr && is(*light_) ? std::optional{at} : first[0];
+        first[1] = is(home_) ? std::optional{at} : first[1];
+        const std::int64_t dx = s.at.x - middle.x;
+        const std::int64_t dy = s.at.y - middle.y;
+        if (!first[2] || dx * dx + dy * dy < least) {
+            least = dx * dx + dy * dy;
+            first[2] = at;
+        }
+    }
+    if (out.places.size() > begin) {
+        const std::size_t on = first[0] ? *first[0] : first[1] ? *first[1] : *first[2];
+        out.areas.push_back({.begin = begin, .first = on});
+        out.first = on;
+    }
+    std::optional<std::size_t> numbers;
+    for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
+        const bool research = static_cast<ValueBox>(k) == ValueBox::research;
+        if (research ? static_cast<bool>(research_handler_) : static_cast<bool>(value_box_handler_)) {
+            if (!numbers) {
+                numbers = out.places.size();
+                out.begin_area();
+            }
+            button(kValueBoxes[k], true);
+        }
+    }
+    if (colonies_handler_ || planets_handler_ || fleets_handler_ || leaders_handler_ || diplomacy_handler_ ||
+        info_handler_) {
+        out.begin_area();
+        if (camera_ != nullptr) {
+            out.areas.back().up = map_layout_.place(kZoomInButton);
+            out.areas.back().down = map_layout_.place(kZoomOutButton);
+        }
+        button(kColoniesButton, static_cast<bool>(colonies_handler_));
+        button(kPlanetsButton, static_cast<bool>(planets_handler_));
+        button(kFleetsButton, static_cast<bool>(fleets_handler_));
+        button(kLeadersButton, static_cast<bool>(leaders_handler_));
+        button(kRacesButton, static_cast<bool>(diplomacy_handler_));
+        button(kInfoButton, static_cast<bool>(info_handler_));
+    }
+    if (turn_handler_) {
+        out.begin_area();
+        button(kTurnButton, true);
+    }
+    return out;
 }
 
 // The buttons and value boxes that react on release.
@@ -2273,6 +2547,16 @@ void GalaxyMapScreen::draw(Surface& surface) {
             surface.draw(*art_->run_button, map_layout_.moved(kTurnPictureAt));
         }
         screen_palette_ = surface.palette();
+        if (lit_star_) {
+            const auto spot = std::ranges::find(star_spots(), static_cast<std::int64_t>(*lit_star_), &Spot::name);
+            if (spot != star_spots().end() && spot->seen) {
+                surface.clear_clip();
+                MarkFields light;
+                light.places = {spot->lit};
+                light.parts = {{.place = 0, .area = spot->lit, .strong = kStarLight}};
+                draw_field_mark(surface, light, spot->lit);
+            }
+        }
         constexpr render::Point kFirstBanner{73, 5};
         constexpr std::int32_t kBannerPitch = 11;
         for (std::size_t b = 0; b < done_banners_.banners.size(); ++b) {

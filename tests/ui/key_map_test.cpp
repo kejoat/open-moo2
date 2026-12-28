@@ -70,10 +70,9 @@ std::size_t action(std::string_view id) {
 // #892: a text of the program names the player's key, never a letter that may have moved.
 TEST_CASE("keys: a text names the player's key", "[ui][keys]") {
     KeyBindings keys;
-    CHECK(with_keys("{quick_save} saves, {next_fleet} jumps", keys, Language::english) ==
-          "F5 saves, Shift + Tab jumps");
-    CHECK(with_keys("{next_fleet}", keys, Language::german) == "Umschalt + Tab");
-    CHECK(with_keys("{next_fleet}", keys, Language::german, KeyForm::brief) == "Umsch.+Tab");
+    CHECK(with_keys("{quick_save} saves, {next_fleet} jumps", keys, Language::english) == "F5 saves, Shift + N jumps");
+    CHECK(with_keys("{next_fleet}", keys, Language::german) == "Umschalt + N");
+    CHECK(with_keys("{next_fleet}", keys, Language::german, KeyForm::brief) == "Umsch.+N");
     CHECK(with_keys("no {such} action, {", keys, Language::english) == "no {such} action, {");
     keys.keys[action("notes")] = {key_of('x'), KeyChord{}};
     keys.keys[action("quick_save")] = {KeyChord{}, key_f(4)};  // only the second one

@@ -75,6 +75,7 @@ void store_view(Session& session) {
     }
     SeatView& view = seats.views[*seats.at_computer];
     view.map_camera = session.map_camera;
+    view.map_light = session.map_light;
     view.map_zoom = session.map_zoom;
     view.turn_box = session.turn_box;
     view.report_tab = session.report_tab;
@@ -91,6 +92,7 @@ void store_view(Session& session) {
 // way: tabs, scroll places, filters and the star shown last belong to the program (docs/re/hotseat.md).
 void show_view(Session& session, const SeatView& view) {
     session.map_camera = view.map_camera;
+    session.map_light = view.map_light;
     session.map_zoom = view.map_zoom;
     session.turn_box = view.turn_box;
     if (session.program_is_remake()) {

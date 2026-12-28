@@ -36,6 +36,11 @@ std::size_t place_of_mark(const Screen& s, const MarkFields& fields) {
         if (const auto at = fields.named(*s.marked_name())) {
             return *at;
         }
+        for (std::size_t a = 0; a < fields.areas.size(); ++a) {  // it stays in its area
+            if (s.area_mark(a) == s.marked_name()) {
+                return fields.areas[a].first;
+            }
+        }
         const auto& old = s.marked_rect();
         const bool entry = *s.marked_name() >= 0 && old && fields.list &&
                            fields.list->contains(render::Point{old->x + old->w / 2, old->y + old->h / 2});
@@ -555,6 +560,9 @@ bool ScreenStack::mark_key(const InputEvent& event) {
         return false;
     }
     const MarkFields fields = top.mark_fields();
+    if (step && event.shift && event.key != Key::tab && !fields.areas.empty()) {
+        return false;  // moves the map itself
+    }
     if (fields.anywhere && (presses || back)) {
         by_keys_ = true;
         follow_mark();
@@ -634,6 +642,17 @@ void ScreenStack::move_mark(MarkStep step) {
     Screen& top = *screens_.back();
     MarkFields fields = top.mark_fields();
     std::size_t at = place_of_mark(top, fields);
+    if (!fields.areas.empty() && move_in_areas(step, fields)) {
+        return;
+    }
+    // In a window with areas only the places of this one count; a list lies in one of them.
+    const std::size_t area = fields.areas.empty() ? 0 : fields.area_of(at);
+    const auto here = [&top, area] {
+        MarkFields all = top.mark_fields();
+        return area < all.areas.size() ? all.inside(area) : all;
+    };
+    fields = here();
+    at = place_of_mark(top, fields);
     const bool down = step == MarkStep::down || step == MarkStep::next;
     if (step == MarkStep::left || step == MarkStep::right || !fields.list) {
         mark_place(fields, next_place(fields.places, at, step));
@@ -643,7 +662,7 @@ void ScreenStack::move_mark(MarkStep step) {
     if (fields.in_list(at) && fields.last_line(at, step) && top.scroll_list(down ? 1 : -1) != 0) {
         const render::Rect stood = fields.places[at];
         const std::int64_t name = fields.names[at];
-        fields = top.mark_fields();
+        fields = here();
         if (const auto still = fields.named(name)) {
             at = next_place(fields.places, *still, step);
         } else {
@@ -658,11 +677,42 @@ void ScreenStack::move_mark(MarkStep step) {
     const bool round = down ? fields.places[at].y < from.y : fields.places[at].y > from.y;
     if (round && fields.in_list(at) && step != MarkStep::next && step != MarkStep::previous &&
         top.scroll_list(down ? -kWholeList : kWholeList) != 0) {
-        fields = top.mark_fields();
+        fields = here();
         at = fields.end_of_list(from, !down);
     }
     mark_place(fields, at);
     follow_mark();
+}
+
+// Tab goes to the next area, to the place where the mark stood there last. An arrow can be the area's own (ZOOM) or the
+// window's (from star to star); else it goes on in move_mark. True when that was all.
+bool ScreenStack::move_in_areas(MarkStep step, const MarkFields& fields) {
+    Screen& top = *screens_.back();
+    const std::size_t area = fields.area_of(place_of_mark(top, fields));
+    if (step == MarkStep::next || step == MarkStep::previous) {
+        const std::size_t count = fields.areas.size();
+        const std::size_t to = (area + (step == MarkStep::next ? 1 : count - 1)) % count;
+        const auto stood = top.area_mark(to);
+        const auto still = stood ? fields.named(*stood) : std::nullopt;
+        mark_place(fields, still && fields.area_of(*still) == to ? *still : fields.areas[to].first);
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': the mark goes to area {} of {}", top.name(), to, count);
+        follow_mark();
+        return true;
+    }
+    const auto& own = step == MarkStep::up     ? fields.areas[area].up
+                      : step == MarkStep::down ? fields.areas[area].down
+                                               : std::nullopt;
+    if (own) {
+        press_place(*own);
+        told_at_ = kFarOff;  // the pointer is told of the mark again
+        follow_mark();
+        return true;
+    }
+    if (top.walk_mark(step)) {
+        follow_mark();
+        return true;
+    }
+    return false;
 }
 
 // A page or the whole way; the mark stays at its height, and goes to the last line when the list is at its end.
@@ -711,8 +761,9 @@ void ScreenStack::press_place(const render::Rect& own, MouseButton button) {
     follow_mark();
 }
 
-void ScreenStack::point_at(render::Point at) {
+void ScreenStack::point_at(render::Point at, bool by_mark) {
     InputEvent moved;
+    moved.by_mark = by_mark;
     moved.type = InputEvent::Type::mouse_move;
     moved.pos = at;
     const bool was = std::exchange(clicking_, true);
@@ -747,6 +798,9 @@ void ScreenStack::follow_mark() {
     }
     const std::size_t place = place_of_mark(top, fields);
     mark_place(fields, place);
+    if (!fields.areas.empty()) {
+        top.note_area(fields.area_of(place), fields.names[place]);
+    }
     const render::Rect& own = fields.places[place];
     const render::Point at = shown_at(top.in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
     if (told_ == &top && told_at_ != kFarOff) {
@@ -761,7 +815,7 @@ void ScreenStack::follow_mark() {
     told_ = &top;
     told_name_ = top.marked_name();
     told_at_ = at;
-    point_at(at);
+    point_at(at, true);
 }
 
 std::optional<render::Rect> ScreenStack::marked_place() const {

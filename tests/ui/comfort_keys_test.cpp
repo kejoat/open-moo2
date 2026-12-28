@@ -139,11 +139,17 @@ TEST_CASE("comfort keys: Shift + T never ends a single turn", "[ui][comforts]") 
     CHECK(ui::comfort_action("galaxy-map", letter('t'), on) == ComfortAction::end_turn);
 }
 
-TEST_CASE("comfort keys: Tab jumps, F5 and F9 save and load, every switch takes its keys away", "[ui][comforts]") {
+TEST_CASE("comfort keys: N jumps, F5 and F9 save and load, every switch takes its keys away", "[ui][comforts]") {
     const ComfortFeatures on;
-    CHECK(ui::comfort_action("galaxy-map", tab(false), on) == ComfortAction::next_colony);
-    CHECK(ui::comfort_action("galaxy-map", tab(true), on) == ComfortAction::next_fleet);
-    CHECK(ui::comfort_action("fleet-panel", tab(true), on) == ComfortAction::next_fleet);
+    ui::InputEvent back = letter('n');
+    back.shift = true;
+    CHECK(ui::comfort_action("galaxy-map", letter('n'), on) == ComfortAction::next_colony);
+    CHECK(ui::comfort_action("galaxy-map", back, on) == ComfortAction::next_fleet);
+    CHECK(ui::comfort_action("fleet-panel", back, on) == ComfortAction::next_fleet);
+    CHECK(ui::comfort_action("fleet-panel", letter('n'), on) == ComfortAction::mark_none);
+    // Tab goes through the areas of the map (#1801).
+    CHECK_FALSE(ui::comfort_action("galaxy-map", tab(false), on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", tab(true), on));
     CHECK_FALSE(ui::comfort_action("rules", tab(false), on));
     CHECK(ui::comfort_action("fleets", function(5), on) == ComfortAction::quick_save);
     CHECK(ui::comfort_action("main-menu", function(9), on) == ComfortAction::quick_load);

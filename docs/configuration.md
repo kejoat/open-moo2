@@ -735,7 +735,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #keys_screens = true
 
-## Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders. Your own keys:
+## N: the next colony that builds nothing. Shift + N: the next fleet without orders. Your own keys:
 ## key_next_colony, key_next_fleet.
 ## Values: true or false. Default: true. Example: keys_idle = false
 ## Only in the Remake.
@@ -838,11 +838,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Save, load, quit. Default: G, none.
 #key_game_menu = G, none
 
-## Next colony without work. Default: Tab, none.
-#key_next_colony = Tab, none
+## Next colony without work. Default: N, none.
+#key_next_colony = N, none
 
-## Next fleet without orders. Default: Shift+Tab, none.
-#key_next_fleet = Shift+Tab, none
+## Next fleet without orders. Default: Shift+N, none.
+#key_next_fleet = Shift+N, none
 
 ## Zoom in. Default: +, none.
 #key_map_closer = +, none

@@ -285,11 +285,15 @@ std::vector<std::size_t> key_conflicts(const KeyBindings& bindings, std::size_t 
 std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language,
                             std::string_view action_id) {
     constexpr std::array<std::string_view, 6> kSeparators{"  or  ", "  oder  ", " / ", " and ", " und ", ", "};
+    // N is the next colony on the map and "mark none" in the fleet box: what has a line of its own is meant only there.
+    const auto elsewhere = [&](const KeyAction& action) {
+        return action_id.empty() && std::ranges::find(key_help(), action.id, &KeyHelp::action) != key_help().end();
+    };
     const auto replaced = [&](std::string_view token) -> std::string {
         for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
             const KeyAction& action = kKeyActions[i];
             for (std::size_t slot = 0; slot < 2; ++slot) {
-                if (action.keys[slot].none() || (!action_id.empty() && action.id != action_id) ||
+                if (action.keys[slot].none() || (!action_id.empty() && action.id != action_id) || elsewhere(action) ||
                     shown_key(action.keys[slot], language) != token) {
                     continue;
                 }

@@ -7,10 +7,16 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 
 using namespace openmoo2;
@@ -606,4 +612,97 @@ TEST_CASE("lost press: fleet panel, its bar and its title (#1507)", "[ui][lost-p
             [&] { return std::make_unique<ui::FleetPanel>(view_with(30), test_art(), render::Point{100, 100}, hooks); },
             {.points = {{title.x + 60, title.y + 5}}});
     }
+}
+
+TEST_CASE("fleet panel with keys: ships, their goal among the stars, and the orders (#1801)",
+          "[ui][fleet-panel][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        const std::vector<render::Point> at{{60, 60}, {90, 200}, {60, 350}, {200, 300}};
+        std::vector<std::pair<std::vector<std::uint16_t>, std::size_t>> ordered;
+        std::optional<std::size_t> lit;
+        ui::FleetPanelHooks hooks;
+        hooks.stars = {{"Aa", true}, {"Bb", true}, {"Cc", true}, {"Dd", true}};
+        hooks.star_at = [&at](render::Point p) -> std::optional<std::size_t> {
+            for (std::size_t i = 0; i < at.size(); ++i) {
+                if (std::abs(at[i].x - p.x) < 6 && std::abs(at[i].y - p.y) < 6) {
+                    return i;
+                }
+            }
+            return std::nullopt;
+        };
+        hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
+        hooks.order = [&ordered](const std::vector<std::uint16_t>& ships, std::size_t star,
+                                 const std::vector<std::uint16_t>&, std::optional<std::size_t> stays) {
+            ordered.emplace_back(ships, star);
+            return stays ? std::optional{view_with(1)} : std::nullopt;
+        };
+        hooks.stars_in_sight = [&at] {
+            std::vector<std::pair<std::size_t, render::Point>> out;
+            for (std::size_t i = 0; i < at.size(); ++i) {
+                out.emplace_back(i, at[i]);
+            }
+            return out;
+        };
+        hooks.next_star = [&at](std::size_t from, ui::MarkStep step,
+                                const std::function<bool(render::Point)>& free) -> std::optional<std::size_t> {
+            CHECK(free(at[from]));
+            const std::size_t to = step == ui::MarkStep::down ? from + 1 : from - 1;
+            return to < at.size() ? std::optional{to} : std::nullopt;
+        };
+        hooks.light_star = [&lit](std::optional<std::size_t> star) { lit = star; };
+        auto made = std::make_unique<ui::FleetPanel>(view_with(3), test_art(), render::Point{100, 100}, hooks);
+        const ui::FleetPanel& panel = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        walk.point({300, 440});
+        if (classic) {
+            for (const Key k : {Key::tab, Key::down, Key::right, Key::space, Key::home}) {
+                walk.press_quickly(k);
+                walk.wait(1);
+            }
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(panel.marked_slots().size() == 3);
+            continue;
+        }
+        walk.press({Key::down});
+        CHECK(panel.marked_name() == std::int64_t{10});
+        walk.press({Key::right, Key::enter});  // the second ship stays here
+        CHECK(panel.marked_slots() == std::vector<std::uint16_t>{10, 12});
+        CHECK_FALSE(lit);
+        walk.press({Key::tab});
+        CHECK(lit == std::size_t{1});  // the star of the fleet
+        walk.press({Key::down});
+        CHECK(lit == std::size_t{2});
+        walk.press({Key::tab, Key::tab});
+        CHECK(lit == std::size_t{2});
+        walk.press({Key::enter});
+        REQUIRE(ordered.size() == 1);
+        CHECK(ordered[0].first == std::vector<std::uint16_t>{10, 12});
+        CHECK(ordered[0].second == 2);
+        CHECK(walk.stack.size() == 1);
+        CHECK(lit == std::size_t{2});  // the star keeps its light after the order
+        // A mouse takes the light away, from the map, too.
+        walk.wait(1);
+        walk.point({301, 441});
+        CHECK_FALSE(lit);
+    }
+}
+
+TEST_CASE("fleet panel with keys: many ships scroll with the mark, all buttons can be reached (#1801)",
+          "[ui][fleet-panel][mark]") {
+    using ui::Key;
+    auto many = view_with(20);
+    many.colonize = true;
+    auto made = std::make_unique<ui::FleetPanel>(many, test_art(), render::Point{100, 100}, ui::FleetPanelHooks{});
+    const ui::FleetPanel& panel = *made;
+    CHECK(openmoo2::test::arrows_reach_all(panel.mark_fields().inside(0)));
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.press({Key::down, Key::down, Key::down, Key::down, Key::down});
+    CHECK(panel.state().first_row == 2);
+    CHECK(panel.marked_name() == std::int64_t{10 + 4 * ui::kPanelColumns});
+    walk.press({Key::end});
+    CHECK(panel.state().first_row == 4);
+    walk.press({Key::tab});  // no stars were given: the only area
+    CHECK(walk.stack.marked_place());
 }

@@ -92,12 +92,12 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
   window allows instead (`ui::whole_scale_for`): [`large-galaxies.md`](large-galaxies.md).
 - **Zoom and scroll** (new, Remake at every width; the remake's map had neither): the scales are the original's (10, 15,
   20, 30 below the whole-galaxy scale, and that one). ZOOM + / - zoom about the middle, the mouse wheel about the pointer;
-  dragging on empty space (any button) and the arrow keys scroll (and, as a setting, the window's edge, #437). The view never leaves the galaxy; an axis on which
+  dragging on empty space (any button) and Shift with the arrow keys scroll (the arrows alone take the light from star to star, [`play-without-mouse.md`](play-without-mouse.md)) (and, as a setting, the window's edge, #437). The view never leaves the galaxy; an axis on which
   everything fits is centred. The view survives a turn end (`ui::MapCamera` in the session) and starts as the whole
   galaxy for every loaded or new game. The keys + and - do the same as the
   two buttons. Classic has the original's zoom with its frame instead ([`../re/galaxy-map.md`](../re/galaxy-map.md), "Zoom, keys and clicks").
 - **Seamless zoom** (#600, setting `seamless_zoom`, off at first): any scale instead of the steps, see "Seamless zoom" below.
-- With the fleet panel open the wheel, the arrow keys and dragging outside the box still move the map, so a
+- With the fleet panel open the wheel, Shift with the arrow keys and dragging outside the box still move the map, so a
   destination outside the view can be reached.
 
 At width 640 in the whole-galaxy view every pixel is the one of before (tested against the old drawing path and by the
@@ -666,7 +666,7 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
 With the comforts (#234): tooltips and messages are drawn over the whole picture; the question what lies under the
-pointer is asked in the pixels of the screen on top. Shift + Tab centres a zoomed-in map on the fleet's star. The F1
+pointer is asked in the pixels of the screen on top. Shift + N centres a zoomed-in map on the fleet's star. The F1
 list names the wheel and the arrow keys.
 
 ## Decided

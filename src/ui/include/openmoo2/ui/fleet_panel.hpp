@@ -174,6 +174,13 @@ struct FleetPanelHooks {
     std::function<Transition(FleetPanel& panel, PanelButton button)> war{};
     // Zoom and scroll of the map below (Remake): gets the input outside the box in canvas pixels, true = used.
     std::function<bool(const InputEvent& event)> navigate{};
+    // Without a mouse: the stars in sight with the canvas point where a click meets them, the next one that way (the
+    // map moves along; `free` leaves out what the box covers), and which one the map lights up.
+    std::function<std::vector<std::pair<std::size_t, render::Point>>()> stars_in_sight{};
+    std::function<std::optional<std::size_t>(std::size_t from, MarkStep step,
+                                             const std::function<bool(render::Point)>& free)>
+        next_star{};
+    std::function<void(std::optional<std::size_t> star)> light_star{};
     // Input outside the box that belongs to the map below (GalaxyMapScreen::pass_for, canvas pixels).
     std::function<BoxPass(const InputEvent& event)> pass{};
     std::function<Transition(std::size_t star)> open_star{};  // a star clicked while no ship can be sent there
@@ -218,6 +225,10 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // Two areas: the ships with the buttons, and the stars the ships can go to.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    bool walk_mark(MarkStep step) override;
+    std::int32_t scroll_list(std::int32_t lines) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition uncovered() override;
     // While the box is dragged the map's background stands still below it (0x84DB2).
@@ -260,6 +271,7 @@ private:
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
     [[nodiscard]] BoxPass pass_of(const InputEvent& event) const;
     void hover(std::optional<std::size_t> star);
+    [[nodiscard]] bool covers(render::Point at) const;  // the box or its strip, in its own pixels
     // The strip as it is with the pointer on `star`.
     [[nodiscard]] std::optional<std::pair<PanelFooter, render::Rect>> footer_for(std::optional<std::size_t> star) const;
     // The map below works in canvas pixels, the panel in those of its own frame.

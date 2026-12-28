@@ -1424,6 +1424,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         map->set_seamless(&session.comforts.seamless_zoom);  // #600, off at first
         map->set_depth(&session.comforts.map_depth);         // #1005
         map->set_camera(&session.map_camera);                // zoom and scroll (docs/design/widescreen.md)
+        map->set_light(&session.map_light, capital_star(session));
     } else {
         map->set_zoom(&session.map_zoom);
         map->set_original_keys(original_map_keys(session));
@@ -2046,6 +2047,24 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
+    if (session.program_is_remake()) {  // the stars as places of the keyboard's light (#1801)
+        hooks.stars_in_sight = [&map] {
+            std::vector<std::pair<std::size_t, render::Point>> out;
+            for (const auto& s : map.star_spots()) {
+                if (s.seen) {
+                    out.emplace_back(static_cast<std::size_t>(s.name), s.at);
+                }
+            }
+            return out;
+        };
+        hooks.next_star = [&map](std::size_t from, ui::MarkStep step,
+                                 const std::function<bool(render::Point)>& free) -> std::optional<std::size_t> {
+            const auto to = map.walk(static_cast<std::int64_t>(from), step, true,
+                                     [&free](const ui::GalaxyMapScreen::Spot& s) { return !s.seen || free(s.at); });
+            return to ? std::optional{static_cast<std::size_t>(*to)} : std::nullopt;
+        };
+        hooks.light_star = [&map](std::optional<std::size_t> star) { map.light_star(star); };
+    }
     const auto shown = std::make_shared<ShownFleet>(
         ShownFleet{.icon = icon, .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}});
     hooks.pass = [&session, &map, shown](const ui::InputEvent& event) {
@@ -2074,7 +2093,10 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     };
     // While the panel is open its fleet is the map's selected one: the map draws its course.
     map.set_selected_fleet(icon);
-    hooks.closed = [&map]() { map.set_selected_fleet(std::nullopt); };
+    hooks.closed = [&map]() {
+        map.set_selected_fleet(std::nullopt);
+        map.light_star(std::nullopt);
+    };
     hooks.settle = [&session, &map, name, anchor](const ui::FleetPanel& panel, bool outpost) {
         return settle_from_panel(session, name, map, anchor, panel.place(), outpost, panel.slots());
     };

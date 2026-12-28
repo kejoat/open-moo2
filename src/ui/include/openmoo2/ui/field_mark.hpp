@@ -33,7 +33,18 @@ struct LitPart {
     // lights up instead, twice as strong.
     std::shared_ptr<const render::Sprite> keeps{};
     render::Point keeps_at{};
+    double strong = 1;  // times the light: more for a small thing on black ground (a star)
     bool only = false;  // the other way round: the picture alone lights up (a planet before the sky)
+};
+
+// A group of places of a window (the map: GAME, the stars, the numbers, the bar, TURN). Tab goes from one to the next,
+// the arrows stay inside. A controller will have its shoulder buttons for Tab.
+struct MarkArea {
+    std::size_t begin = 0;  // its first place; it ends where the next area begins
+    std::size_t first = 0;  // where the mark appears in it, a number of MarkFields::places
+    // What the arrows up and down click here, without moving the mark (ZOOM); none = they move it.
+    std::optional<render::Rect> up{};
+    std::optional<render::Rect> down{};
 };
 
 // Where the mark can stand on a screen now, in the coordinates of Screen::handle(). A press clicks the middle of the
@@ -60,6 +71,13 @@ struct MarkFields {
     std::vector<LitPart> parts{};  // of the places that do not light up as a whole
     // A window that takes the arrows itself has no places: what its keys stand on now, which lights up in the same way.
     std::optional<render::Rect> chosen{};
+
+    // The areas of a window that has some, in the order of Tab; its places need names. Empty = Tab goes through all.
+    std::vector<MarkArea> areas{};
+    void begin_area() { areas.push_back({.begin = places.size(), .first = places.size()}); }
+    [[nodiscard]] std::size_t area_of(std::size_t place) const noexcept;
+    // The places of one area alone, numbered from 0; the list and its lines stay.
+    [[nodiscard]] MarkFields inside(std::size_t area) const;
 
     // Places a player presses several times in a row (an arrow that turns pages, a value that goes round): the only
     // ones where a second press counts at once. After every other press the stack lets the keys rest.

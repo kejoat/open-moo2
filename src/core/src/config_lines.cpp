@@ -34,6 +34,11 @@ constexpr std::array<OldDefault, 5> kSettingsIniDefaults{{{"turn_warning", "fals
                                                           {"run_turns", "true"},
                                                           {"widescreen", "crisp"}}};
 
+// Own keys whose default has changed (#1801). Before #1134 the words above them named no default, so such a line of the
+// program looks like one the player has switched off.
+constexpr std::array<OldDefault, 2> kFormerKeys{
+    {{"key_next_colony", "Tab, none"}, {"key_next_fleet", "Shift+Tab, none"}}};
+
 // The value of a key in a list of old defaults.
 std::optional<std::string_view> old_default(std::span<const OldDefault> list, std::string_view key) {
     const auto at = std::ranges::find(list, key, &OldDefault::key);
@@ -88,7 +93,8 @@ bool written_as_untouched(const Line& line, const NamedDefault& named, FileForm 
     const Key& key = *line.shown;
     const std::string_view text = trim(line.text);
     const auto is = [&](std::string_view value) { return text == "#" + assignment(key, value); };
-    return (named.value && is(*named.value)) || is(key.standard) ||
+    const auto former = old_default(kFormerKeys, key.name);
+    return (named.value && is(*named.value)) || is(key.standard) || (!named.value && former && is(*former)) ||
            // Before #1060 a key without a default showed nothing or an example.
            (key.optional && is("")) || (key.several && form != FileForm::today && is(key.example));
 }

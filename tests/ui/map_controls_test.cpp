@@ -5,10 +5,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -1039,4 +1042,266 @@ TEST_CASE("lost press: galaxy map (#1507)", "[ui][lost-press]") {
         stack.handle(move({250, 100}));
         CHECK(camera == dragged);
     }
+}
+
+namespace {
+
+// The Remake's map with everything that can be pressed; `did` tells what was.
+std::unique_ptr<ui::GalaxyMapScreen> remake_map(sim::GalaxyView view, ui::MapCamera& camera,
+                                                std::vector<std::string>& did) {
+    auto map = std::make_unique<ui::GalaxyMapScreen>(
+        std::move(view), ui::MapViewport::whole_galaxy(static_cast<std::uint16_t>(kGalaxy.whole_scale), 3), [] {
+            auto art = std::make_shared<ui::GalaxyMapArt>();  // the fleets have icons, nothing else is drawn
+            auto icon = std::make_shared<render::Sprite>();
+            icon->size = {12, 8};
+            icon->coding = render::Sprite::Coding::raw;
+            icon->bytes.assign(96, 7);
+            for (std::size_t step = 0; step < ui::kSpriteSteps; ++step) {
+                art->fleet_icons[0][step] = icon;
+                art->fleet_anchors[step] = icon;
+            }
+            return art;
+        }());
+    const auto note = [&did](const char* what) {
+        return [&did, what] {
+            did.emplace_back(what);
+            return ui::Transition::stay();
+        };
+    };
+    map->set_camera(&camera);
+    map->set_game_handler(note("game"), true);
+    map->set_colonies_handler(note("colonies"));
+    map->set_planets_handler(note("planets"));
+    map->set_fleets_handler(note("fleets"));
+    map->set_leaders_handler(note("leaders"));
+    map->set_diplomacy_handler(note("races"));
+    map->set_info_handler(note("info"));
+    map->set_turn_handler(note("turn"));
+    map->set_research_handler(note("research"));
+    map->set_value_box_handler([&did](ui::ValueBox box) {
+        did.push_back("number " + std::to_string(static_cast<int>(box)));
+        return ui::Transition::stay();
+    });
+    map->set_star_handler([&did](std::size_t star, render::Point) {
+        did.push_back("star " + std::to_string(star));
+        return ui::Transition::stay();
+    });
+    map->set_fleet_handler([&did](ui::GalaxyMapScreen& on, std::size_t icon, render::Point) {
+        did.push_back("fleet " + std::to_string(on.view().fleets.at(icon).members.front()));
+        return ui::Transition::stay();
+    });
+    return map;
+}
+
+ui::InputEvent named(ui::Key k, bool shift = false) {
+    ui::InputEvent e;
+    e.key = k;
+    e.shift = shift;
+    return e;
+}
+
+// Scattered stars, ships at every third one, some at both of its places, and some under way.
+sim::GalaxyView scattered(std::uint32_t seed, std::size_t count) {
+    sim::GalaxyView v = galaxy();
+    v.stars.clear();
+    v.fleets.clear();
+    const auto next = [&seed](std::uint32_t below) {
+        seed = seed * 1103515245U + 12345U;
+        return static_cast<std::int16_t>((seed >> 16U) % below);
+    };
+    while (v.stars.size() < count) {
+        sim::StarSight s{};
+        s.x = static_cast<decltype(s.x)>(20 + next(1450));
+        s.y = static_cast<decltype(s.y)>(20 + next(1130));
+        s.size = static_cast<std::uint8_t>(next(3));
+        v.stars.push_back(s);
+    }
+    std::uint16_t ship = 0;
+    for (std::uint16_t star = 0; star < count; star = static_cast<std::uint16_t>(star + 3)) {
+        for (const auto spot : {sim::FleetSpot::star_primary, sim::FleetSpot::star_second}) {
+            if (spot == sim::FleetSpot::star_primary || star % 2 == 0) {
+                sim::FleetSight f{};
+                f.owner = spot == sim::FleetSpot::star_primary ? std::uint8_t{0} : std::uint8_t{1};
+                f.star = star;
+                f.spot = spot;
+                f.members = {ship++};
+                v.fleets.push_back(f);
+            }
+        }
+    }
+    for (int n = 0; n < 4; ++n) {
+        sim::FleetSight f{};
+        f.spot = sim::FleetSpot::in_transit;
+        f.x = static_cast<decltype(f.x)>(20 + next(1450));
+        f.y = static_cast<decltype(f.y)>(20 + next(1130));
+        f.members = {ship++};
+        v.fleets.push_back(f);
+    }
+    return v;
+}
+
+}  // namespace
+
+TEST_CASE(
+    "map with keys: Tab goes through five areas, the arrows stay in one, Enter ends the turn only on TURN (#1801)",
+    "[ui][galaxy][mark]") {
+    using ui::Key;
+    std::vector<std::string> did;
+    ui::MapCamera camera;
+    std::optional<std::size_t> last;
+    auto made = remake_map(galaxy(), camera, did);
+    made->set_light(&last, std::size_t{1});
+    ui::GalaxyMapScreen& map = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.wait(1);
+    const auto pressed = [&] {
+        did.clear();
+        walk.press({Key::enter});
+        return did.empty() ? std::string{} : did.back();
+    };
+    walk.press({Key::down});  // only shows the light, on the home star
+    CHECK(map.marked_name() == std::int64_t{1});
+    CHECK(pressed() == "star 1");
+    walk.press({Key::tab});
+    CHECK(pressed() == "number 0");
+    walk.press({Key::down});
+    CHECK(pressed() == "number 1");
+    walk.press({Key::up, Key::up});  // round to the last one
+    CHECK(pressed() == "research");
+    walk.press({Key::left, Key::right});
+    CHECK(pressed() == "research");
+    walk.press({Key::tab});
+    CHECK(pressed() == "colonies");
+    walk.press({Key::right, Key::right, Key::right});
+    CHECK(pressed() == "leaders");
+    const std::uint16_t whole = map.viewport().scale;
+    walk.press({Key::up});  // ZOOM, and the light stays
+    CHECK(map.viewport().scale < whole);
+    CHECK(pressed() == "leaders");
+    walk.press({Key::down});
+    CHECK(map.viewport().scale == whole);
+    walk.press({Key::tab});
+    CHECK(pressed() == "turn");
+    walk.press({Key::left, Key::right, Key::up, Key::down});
+    CHECK(pressed() == "turn");
+    walk.press({Key::tab});
+    CHECK(pressed() == "game");
+    walk.press({Key::tab});
+    CHECK(map.marked_name() == std::int64_t{1});  // back where it was
+    walk.stack.handle(named(Key::tab, true));
+    CHECK(pressed() == "game");
+    walk.stack.handle(named(Key::tab, true));
+    CHECK(pressed() == "turn");
+    walk.stack.handle(named(Key::tab, true));
+    CHECK(pressed() == "leaders");  // where it stood in the bar
+    walk.press({Key::escape});
+    CHECK(did.back() == "game");
+}
+
+TEST_CASE(
+    "map with keys: every star and fleet can be reached and pressed, whole and enlarged; the map moves along (#1801)",
+    "[ui][galaxy][mark]") {
+    using ui::Key;
+    for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+        const bool enlarged = seed % 2 == 0;
+        CAPTURE(seed, enlarged);
+        std::vector<std::string> did;
+        ui::MapCamera camera;
+        std::optional<std::size_t> last;
+        auto made = remake_map(scattered(seed, 20 + 10 * (seed % 5)), camera, did);
+        made->set_light(&last, std::size_t{0});
+        ui::GalaxyMapScreen& map = *made;
+        ui::ScreenStack stack;
+        stack.push(std::move(made));
+        for (int n = 0; enlarged && n < 3; ++n) {
+            stack.handle(letter('+'));
+        }
+        stack.tick();
+        stack.handle(named(Key::down));
+        stack.tick();
+        REQUIRE(map.marked_name());
+        // Breadth first, by the way the program itself takes.
+        std::vector<std::int64_t> open{*map.marked_name()};
+        std::set<std::int64_t> seen{open.front()};
+        while (!open.empty()) {
+            const std::int64_t at = open.back();
+            open.pop_back();
+            for (const auto step : {ui::MarkStep::left, ui::MarkStep::right, ui::MarkStep::up, ui::MarkStep::down}) {
+                if (const auto to = map.walk(at, step, false); to && seen.insert(*to).second) {
+                    open.push_back(*to);
+                    const auto fields = map.mark_fields();
+                    INFO("star " << *to);
+                    CHECK(fields.named(*to));  // it is in sight now
+                }
+            }
+        }
+        CHECK(seen.size() == map.spots().size());
+        // With real keys: Enter opens the star the light stands on.
+        for (int n = 0; n < 12; ++n) {
+            stack.handle(named(n % 3 == 0 ? Key::down : Key::right));
+            for (int t = 0; t < ui::kMarkRestTicks; ++t) {
+                stack.tick();
+            }
+            did.clear();
+            stack.handle(named(Key::enter));
+            REQUIRE(did.size() == 1);
+            const std::int64_t name = *map.marked_name();
+            const bool fleet = name >= ui::GalaxyMapScreen::kFleetSpot;
+            CHECK(did[0] == (fleet ? "fleet " + std::to_string(name - ui::GalaxyMapScreen::kFleetSpot)
+                                   : "star " + std::to_string(name)));
+            CHECK((fleet || last == static_cast<std::size_t>(name)));
+        }
+    }
+}
+
+TEST_CASE("map with keys: Shift and an arrow move the enlarged map alone; the next map begins at the last star (#1801)",
+          "[ui][galaxy][mark]") {
+    using ui::Key;
+    std::vector<std::string> did;
+    ui::MapCamera camera;
+    std::optional<std::size_t> last;
+    auto made = remake_map(scattered(3, 50), camera, did);
+    made->set_light(&last, std::size_t{0});
+    ui::GalaxyMapScreen& map = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.letter('+');
+    walk.letter('+');
+    walk.wait(1);
+    walk.press({Key::down, Key::right});
+    const auto name = map.marked_name();
+    const auto before = map.viewport();
+    walk.stack.handle(named(Key::left, true));
+    walk.stack.handle(named(Key::up, true));
+    CHECK((map.viewport().x != before.x || map.viewport().y != before.y));
+    if (map.mark_fields().named(*name)) {
+        CHECK(map.marked_name() == name);
+    }
+    REQUIRE(last);
+    // After a turn there is another map.
+    camera = {};
+    auto next = remake_map(scattered(3, 50), camera, did);
+    next->set_light(&last, std::size_t{0});
+    const ui::MarkFields fields = next->mark_fields();
+    CHECK(fields.names.at(fields.first) == static_cast<std::int64_t>(*last));
+    // Another game: at home.
+    last.reset();
+    const ui::MarkFields home = next->mark_fields();
+    CHECK(home.names.at(home.first) == 0);
+}
+
+TEST_CASE("map with keys: Classic's map has none of it (#1801)", "[ui][galaxy][mark][classic]") {
+    using ui::Key;
+    std::vector<std::string> did;
+    ui::MapCamera camera;
+    auto made = remake_map(galaxy(), camera, did);
+    made->set_camera(nullptr);
+    made->set_original_keys({});
+    openmoo2::test::KeyWalk walk(std::move(made), true);
+    walk.point({300, 60});  // empty space
+    for (const Key k : {Key::tab, Key::down, Key::right, Key::up, Key::left, Key::space, Key::home}) {
+        walk.press_quickly(k);
+        walk.wait(1);
+    }
+    CHECK_FALSE(walk.stack.marked_place());
+    CHECK(did.empty());
 }
