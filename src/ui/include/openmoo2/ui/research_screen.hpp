@@ -149,6 +149,10 @@ public:
     // a right click on a line of either opens the help of its technology.
     Transition handle(const InputEvent& event) override;
     void press_lost() override;
+    // The advisor wants an answer and takes it at once; the box can be left and opened again.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return advisor() ? std::optional<std::int64_t>{state_.list ? 1 : 0} : std::nullopt;
+    }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

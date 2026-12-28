@@ -10,6 +10,7 @@
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/research_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "research_fixture.hpp"
 #include "speed_fixture.hpp"
 
@@ -256,4 +257,37 @@ TEST_CASE("lost press: research box, its list and the advisor (#1507)", "[ui][lo
             },
             {.points = {{102, 31}}});
     }
+}
+
+TEST_CASE("research advisor: the second half of a double click chooses nothing", "[ui][research]") {
+    const Dialog d("research-double", ui::ResearchMode::advisor);
+    struct Below final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "below"; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& s) override { s.fill(0); }
+    };
+    std::uint16_t app = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Below>());
+    const auto click_as = [&stack](render::Point at, int clicks) {
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e = mouse(type, at);
+            e.clicks = clicks;
+            stack.handle(e);
+        }
+        for (int i = 0; i < 80; ++i) {
+            stack.tick();
+        }
+    };
+    click_as({200, 60}, 1);  // what opened the advisor
+    auto screen = std::make_unique<ui::ResearchBoxScreen>(d.art, d.view);
+    screen->set_pick_handler([&app](std::uint8_t, std::uint16_t a) {
+        app = a;
+        return ui::Transition::pop();
+    });
+    stack.push(std::move(screen));
+    click_as({200, 60}, 2);
+    CHECK(app == 0);
+    click_as({200, 60}, 1);
+    CHECK(app == 10);
 }

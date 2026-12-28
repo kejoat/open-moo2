@@ -1019,7 +1019,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    if (event.type == InputEvent::Type::mouse_up && event.button == MouseButton::left) {
+    if (event.type == InputEvent::Type::mouse_up && (event.button == MouseButton::left || !remake_input())) {
         mode_held_ = false;
     } else if (event.type == InputEvent::Type::mouse_move && mode_held_) {
         choose_spy_mode(event.pos);
