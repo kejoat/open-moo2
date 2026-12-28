@@ -10,20 +10,25 @@ the results are compared game by game. It needs the player's data, so it runs on
 | makes the list of games, compares, keeps and guards the numbers | `original/tools/balance.py` |
 | our own numbers, batch by batch | [`balance.json`](balance.json) |
 
-## For a batch: one command, then the guard
+## For a batch: one command
 
 ```
-py -3 -I local/tmp/heavy.py --light -- py -3 -I original/tools/balance.py run local/tmp/TASK/sum --program PATH/openmoo2_tests.exe --games 1600 --jobs 8
-py -3 -I original/tools/balance.py guard local/tmp/TASK/sum
-py -3 -I original/tools/balance.py keep local/tmp/TASK/sum --batch 156
+py -3 -I local/tmp/heavy.py --light -- py -3 -I original/tools/balance.py batch local/balance/156 --program PATH/openmoo2_tests.exe --before local/balance/155
 ```
 
-- `run` goes on where it stopped when it is called again. Each game stands in a file of its own.
-- `guard` ends with code 1 when a number of the sum is surely more than 2 percent away from the original. It names
-  every number that is **outside** (the whole range beyond the limit) or **open** (too few games to tell); what is
-  surely inside is not named. It also names the switches nobody has measured since the last batch that was kept.
-- A difference the owner has accepted stands under `accepted` in `balance.json` (measure, turn, percent). The guard then
-  measures from there.
+The program is the ordinary test program of the joined batch (`windows-checked`). The command
+
+1. plays 1200 games under the original's rules and under the recommended ones (about half an hour with 8 programs at a time; called again it goes on where it stopped),
+2. prints the sum: original against recommended,
+3. with `--before`, prints the recommended rules of the batch before against those of now. The games are the same, so where nothing changed they are
+   equal to the last number, and a change of half a percent shows. This is the table to look at for a single change,
+4. runs the guard and ends with code 1 when a number of the sum is surely more than 2 percent away from the original.
+
+The guard names what is **outside** (the whole range beyond the limit) and what **cannot be told** with so few games; the rest is inside. It also names the
+switches nobody has measured since the last batch that was kept. `balance.py guard` alone looks at the kept numbers.
+
+After the batch has landed, `balance.py keep local/balance/156 --batch 156` adds its numbers to `balance.json`; commit that file. Keep the folder: the next batch
+is compared with it. A difference the owner has accepted stands under `accepted` in `balance.json` (measure, turn, percent), and the guard measures from there.
 
 ## Find the switch
 
