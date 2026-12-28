@@ -55,7 +55,7 @@ Some Spanish and Italian sentences name other things than the English ones, but 
 a letter. What is typed goes into these signs, what is drawn, copied and searched comes out of them. The Remake (#2147):
 
 - **Typing:** a letter the fonts have is taken as the sign that shows it (`é` with French data is `#`); that sign itself is not taken, because it would show the letter (`&` with
-  French data shows `à`). A letter the fonts lack becomes the plain one. `ui::name_signs(data)` is the one place that decides it, for keys, pasting and copying.
+  French data shows `à`). Another letter with an accent becomes the plain one; an umlaut or sharp s the fonts lack is not taken. `ui::name_signs(data)` is the one place that decides it, for keys, pasting and copying.
 - **Classic** takes what the original takes: 0x20 to 0x7E without `_`, so `&` shows `à` there.
 - **A save** holds these bytes unchanged, so the original can read an exported game. It does not say yet in which language they were written.
 - **Open:** a game that goes on with data of another language shows the same bytes with other letters: a star named `Müll` with German data is `M#ll` with English ones, on the map and
