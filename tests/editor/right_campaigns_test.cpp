@@ -38,11 +38,12 @@ TEST_CASE("campaign check: our samples and the tutorial get no warning", "[campa
     const fs::path root{OPENMOO2_SOURCE_DIR};
     std::vector<fs::path> folders{root / "data" / "campaigns" / "tutorial"};
     for (const auto& entry : fs::directory_iterator(root / "docs" / "design" / "campaign-format")) {
-        if (entry.is_directory()) {
+        // "example" shows the whole format, also parts that the game does not play yet: it is no campaign to start.
+        if (entry.is_directory() && entry.path().filename() != "example") {
             folders.push_back(entry.path());
         }
     }
-    CHECK(folders.size() > 7);
+    CHECK(folders.size() > 6);
     for (const fs::path& folder : folders) {
         INFO(folder.filename().string());
         auto files = campaign::read_folder(folder);
