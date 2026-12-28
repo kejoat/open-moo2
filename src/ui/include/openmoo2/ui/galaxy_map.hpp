@@ -415,7 +415,7 @@ public:
     // While `run` is set the button shows RUN, and a click runs turns instead of ending one (#1053, Remake).
     void set_run(TurnHandler run) { run_handler_ = art_ && art_->run_button ? std::move(run) : TurnHandler{}; }
     [[nodiscard]] bool shows_run() const noexcept { return static_cast<bool>(run_handler_); }
-    // Opens the panel of fleet icon `icon` as a click on it does (Shift + Tab, #234); a zoomed-in map moves there
+    // Opens the panel of fleet icon `icon` as a click on it does (Shift + N, #234); a zoomed-in map moves there
     // first.
     [[nodiscard]] Transition open_fleet(std::size_t icon);
     [[nodiscard]] render::Point panel_anchor(std::size_t icon) const;  // decides the corner of the fleet panel
@@ -476,6 +476,7 @@ public:
         bool seen = false;   // in the window of the map
     };
     static constexpr std::int64_t kFleetSpot = 1000;
+    static constexpr std::int64_t kNoSpot = 2'000'000;  // the middle of the map while nothing is in sight
     [[nodiscard]] const std::vector<Spot>& spots() const;
     // The stars alone, for a fleet that looks for its goal: there a star wins over the icon beside it.
     [[nodiscard]] const std::vector<Spot>& star_spots() const;
@@ -522,7 +523,12 @@ public:
         return left_palette_ ? &*left_palette_ : nullptr;
     }
     void shown_again() override { left_palette_.reset(); }
-    void other_opens() override { navigator_.end_drag(); }
+    void other_opens() override {
+        navigator_.end_drag();
+        if (marked_name() == MarkFields::button_name(map_layout_.place(kTurnButton))) {
+            forget_mark();  // whoever comes back begins on the map: one Enter too many ends no turn
+        }
+    }
     [[nodiscard]] render::Point pointer() const noexcept { return pointer_; }  // in canvas pixels
     // Drawn over the finished map (Remake, the player's own notes #304); `pointer` in canvas pixels, none while a box
     // lies over the map. Unset = the original's picture.
@@ -608,6 +614,7 @@ private:
     };
     void find_spots() const;
     void bring_near(render::Point at);  // moves the map until the point is well inside its window
+    [[nodiscard]] render::Point middle_of_map() const noexcept;
     [[nodiscard]] std::optional<std::size_t> spot_star(std::int64_t name) const;
     mutable std::optional<SpotsOf> spots_of_{};
     mutable std::vector<Spot> spots_{};

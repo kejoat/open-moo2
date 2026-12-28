@@ -65,21 +65,26 @@ Five **areas**, in this order; Tab goes to the next one, Shift + Tab back, the a
 
 - **It begins on the map,** at the star it was on last, else at the home star; is neither in sight, at the place nearest to the middle. A star opened with
   the mouse counts as the last one. After a turn it begins there again and never on TURN: whoever closes the windows of a turn with Enter ends no
-  second one. Every person at one computer has a last star of his own; a loaded or new game begins at home.
+  second one. Whoever opened a window from TURN, or with a key while the light stood there, comes back to the map as well; the other areas keep
+  their place. Every person at one computer has a last star of his own; a loaded or new game begins at home.
 - **Each area keeps its place:** Tab comes back to the star or the button where the light stood.
 - **Ships are places of their own:** every fleet's icon, beside its star or under way. From a star the arrow towards the icon goes to it, from there on to the next
   star. Enter on the star opens its box, on the icon the fleet panel, as a click does. Of icons that lie wholly under others only the top one is a
   place; the mouse cannot choose the others either.
 - **The way:** the nearest place in the quarter straight ahead, and only when there is none the nearest in the half ahead (`way_to`). So every star and
   every fleet can be reached; with other measures some maps had stars without a way. At the edge of the galaxy the arrow does nothing.
+- **With nothing in sight** (enlarged, or moved away) the light stands in the middle of the map: Enter does nothing there, an arrow goes to the nearest
+  star that way. In the fleet panel it is the line that names the goal.
 - **The map moves along** when the next place lies within 48 dots of the edge of its window or outside. Shift + arrow moves an enlarged map
   alone, as the plain arrows did before; the light stays with its star, and when that leaves the window it goes to the place where it would begin.
 - **Tab was "next colony without work"** and Shift + Tab "next fleet without orders". They are N and Shift + N now. Who has chosen own keys keeps them,
-  also Tab for something else; then the areas have no key.
+  also Tab for something else; then the areas have no key. A key the player has chosen always goes before the program's own on the same key.
 
 **The fleet panel** has two areas: the ships with ALL, the orders and CLOSE, and the stars. All ships that can leave are marked when it opens, so
 Tab, the arrows to a star and Enter send them; Enter on a ship marks it or takes the mark away. The line to the star and the turns are shown as under the pointer. The map draws the light of the
-star, for it can lie beside the panel's own picture. Stars under the panel are no places; when the map moves along and the star comes to lie there, it moves on until the star looks out.
+star, for it can lie beside the panel's own picture. Stars under the panel are no places; when the map moves along and the star comes to lie there, it moves on until the star looks out;
+at the edge of the galaxy, where the map cannot, the light stays where it is. What Enter does is always lit: after a key that marks other ships or moves the map the
+panel hears of the mark again (`Screen::tell_mark_again`), so star, line and turns come back. For ships under way it begins at the nearest star.
 
 **In the code:** `MarkFields::areas` (`MarkArea`: where it begins, where the mark appears, what up and down press), `Screen::walk_mark` (a window without rows and columns
 moves the mark itself), `Screen::note_area`, `GalaxyMapScreen::spots` (where a click meets each star and fleet; worked out again only when the picture of the map has changed).

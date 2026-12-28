@@ -175,9 +175,10 @@ struct FleetPanelHooks {
     // Zoom and scroll of the map below (Remake): gets the input outside the box in canvas pixels, true = used.
     std::function<bool(const InputEvent& event)> navigate{};
     // Without a mouse: the stars in sight with the canvas point where a click meets them, the next one that way (the
-    // map moves along; `free` leaves out what the box covers), and which one the map lights up.
+    // map moves along; no `from` = from the middle of the map; `free` leaves out what the box covers), and which one
+    // the map lights up.
     std::function<std::vector<std::pair<std::size_t, render::Point>>()> stars_in_sight{};
-    std::function<std::optional<std::size_t>(std::size_t from, MarkStep step,
+    std::function<std::optional<std::size_t>(std::optional<std::size_t> from, MarkStep step,
                                              const std::function<bool(render::Point)>& free)>
         next_star{};
     std::function<void(std::optional<std::size_t> star)> light_star{};
