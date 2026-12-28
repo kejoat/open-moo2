@@ -95,10 +95,8 @@ std::map<std::string, fs::file_time_type> times_in(const fs::path& dir) {
 
 using Names = std::vector<std::string>;
 
-}  // namespace
-
-TEST_CASE("wrong clock: Continue names everything that may be newer, once, and nothing is lost or gets another time",
-          "[app][saves][kept][wrong-clock]") {
+// Every `step`-th row of the table: each of the six saves is absent or has a right, an equal or a future time.
+void walk_the_table(std::size_t step) {
     enum class Time { absent, right, equal, ahead };
     struct Save {
         std::string name;
@@ -125,7 +123,7 @@ TEST_CASE("wrong clock: Continue names everything that may be newer, once, and n
     for (std::size_t k = 0; k < saves.size(); ++k) {
         rows *= 4;
     }
-    for (std::size_t row = 1; row < rows; ++row) {
+    for (std::size_t row = 1; row < rows; row += step) {
         std::array<Time, 6> kind{};
         std::map<std::string, std::size_t> there;
         std::string words;
@@ -197,6 +195,18 @@ TEST_CASE("wrong clock: Continue names everything that may be newer, once, and n
         REQUIRE(again.opened.filename() == "SAVE10.omsave");
         REQUIRE(again.asked == Names{});
     }
+}
+
+}  // namespace
+
+TEST_CASE("wrong clock: Continue names everything that may be newer, once, and nothing is lost or gets another time",
+          "[app][saves][kept][wrong-clock]") {
+    walk_the_table(41);  // no divisor of a row's columns, so each save comes with each time
+}
+
+// All 4,095 rows, about a quarter of an hour: after a change of the rule.
+TEST_CASE("wrong clock: the same with every row of the table", "[.][wrong-clock-all]") {
+    walk_the_table(1);
 }
 
 TEST_CASE("wrong clock, case A: a SAVE10.GAM from the future hides neither the closed game nor what is played next",

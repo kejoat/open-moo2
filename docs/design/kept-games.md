@@ -52,7 +52,7 @@ the slots, the ways that stay and the page LOAD all ask it.
 of an `.omsave` from one that was far behind. Between a right time and a wrong one **nobody knows**. Two times that are both ahead come from one clock and are compared as usual. A clock that was wrong by less
 than that leaves no trace; its times count as right.
 
-**2. At equal times** (a folder that was copied) the further state of a game is the later one; else nobody knows.
+**2. At equal times** (a folder that was copied) the further state of a game is the later one, else nobody knows. For an answer two states of one game with the same time and the same date are one.
 
 **3. Where nobody knows, nothing is decided without a word:**
 - a slot with both formats shows that of the mode; Continue has slot 10 rather than `CLOSED` by itself, and asks about everything that is not surely older;
@@ -254,7 +254,7 @@ Classic with and without kept games.
 | campaign | the last state of a map; an older attempt; the third map at turn 5 beside five tries on the first one; two branches with the same number of maps, reached with other points or variables; eight lost attempts beside the end of the first map; a branch with two maps beside five ways on another one; a map that was won and is tried again |
 | nothing beyond the limit | four players of a campaign with branches and two other games, 45 steps each, and one whose saves have lost their oldest orders: play, order, load any file, end a map, try again, change the game, write into two slots. After every writing each state that was in a file is still there or was passed on the way to one that is, found by going back turn by turn; else its game has all five places taken, and the state that went costs no more maps and turns than each that stays, worked out in the test itself (`tests/app/kept_ways_test.cpp`) |
 | without orders | a cut journal: older and newer than the state that was loaded |
-| which one is newer | slot 10 in both formats, `CLOSED`, `RESCUED`, a kept state and a numbered slot, each absent or with a right, an equal or a future time (4,095 rows): everything that may be newer is named once, nothing is asked again after playing on, no state is lost, no time changed; the cases of #1853 by name (`tests/app/wrong_clock_test.cpp`) |
+| which one is newer | slot 10 in both formats, `CLOSED`, `RESCUED`, a kept state and a numbered slot, each absent or with a right, an equal or a future time (every 41st of 4,095 rows; all of them with `openmoo2_tests "[wrong-clock-all]"`): everything that may be newer is named once, nothing is asked again after playing on, no state is lost, no time changed; the cases of #1853 by name (`tests/app/wrong_clock_test.cpp`) |
 | a look writes nothing | load and leave by the menu and by the window, both modes; the file gone meanwhile; one order given |
 | two ways in turn | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file goes, whatever its time |
 | each game has its place | two games in turn; eleven games, the first one a backup that loads; a new game left after one turn, ten times; the running game among the oldest; equal times; a newer save in another slot; a kept file that is held; one that is damaged; a number used again by another program |

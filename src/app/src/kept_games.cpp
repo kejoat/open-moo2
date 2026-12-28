@@ -1079,6 +1079,7 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
         bool surely = false;  // else nobody knows: another clock, or the same time
         WrittenAt at{};
         fs::path file{};
+        GameProgress progress{};  // only looked up where two have the same time
     };
     std::vector<Later> later;
     for (const fs::path& file : files_in(session.save_dir)) {
@@ -1090,9 +1091,14 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
             later.push_back({chosen.empty() || surely_older(mine.written, at), at, file});
         }
     }
+    for (Later& l : later) {
+        if (std::ranges::count(later, l.at.time, [](const Later& other) { return other.at.time; }) > 1) {
+            l.progress = look_at(l.file).progress;
+        }
+    }
     std::ranges::sort(later, std::ranges::greater{},
-                      [](const Later& l) { return std::tuple{l.surely, l.at.time, l.file}; });
-    for (const auto& [surely, at, file] : later) {
+                      [](const Later& l) { return std::tuple{l.surely, l.at.time, l.progress, l.file}; });
+    for (const auto& [surely, at, file, progress] : later) {
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         const bool rescued = stem == kErrorSaveName;
         const bool automatic = rescued || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == "SAVE10";
