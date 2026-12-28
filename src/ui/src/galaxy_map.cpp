@@ -1706,9 +1706,24 @@ void GalaxyMapScreen::find_spots() const {
                                                              }) -
                                         stars.begin());
     };
-    const auto icon_of = [&icons](render::Point p) {
-        return static_cast<std::size_t>(
-            std::ranges::find_if(icons, [p](const auto& box) { return box && on_icon(*box, p); }) - icons.begin());
+    // Of the first `count` icons those that touch `field`, their borders included: no other can cover a point of it.
+    // So a covered icon, whose every point is tried, asks its few neighbours and not all icons of the galaxy (#1956).
+    const auto touching = [&](const render::Rect& field, std::size_t count) {
+        std::vector<render::Rect> out;
+        for (std::size_t k = 0; k < count; ++k) {
+            if (const auto& o = icons[k]; o && o->x <= field.x + field.w && field.x <= o->x + o->w &&
+                                          o->y <= field.y + field.h && field.y <= o->y + o->h) {
+                out.push_back(*o);
+            }
+        }
+        return out;
+    };
+    spot_compares_ = 0;
+    const auto uncovered = [this](const std::vector<render::Rect>& above, render::Point p) {
+        return std::ranges::none_of(above, [this, p](const render::Rect& o) {
+            ++spot_compares_;
+            return on_icon(o, p);
+        });
     };
     const auto nearest_free = [](render::Point middle, std::int32_t reach,
                                  const auto& is) -> std::optional<render::Point> {
@@ -1738,10 +1753,11 @@ void GalaxyMapScreen::find_spots() const {
         const std::int32_t half = std::max(kLeast, s.reach + 2);
         const render::Rect lit{s.at.x - half, s.at.y - half, 2 * half + 1, 2 * half + 1};
         const auto alone = nearest_free(s.at, s.reach, [&](render::Point p) { return star_of(p) == i; });
+        const std::vector<render::Rect> above =
+            touching({s.at.x - s.reach, s.at.y - s.reach, 2 * s.reach, 2 * s.reach}, icons.size());
         add(star_spots_, static_cast<std::int64_t>(i), alone, lit);
         add(spots_, static_cast<std::int64_t>(i),
-            alone ? nearest_free(s.at, s.reach,
-                                 [&](render::Point p) { return star_of(p) == i && icon_of(p) == icons.size(); })
+            alone ? nearest_free(s.at, s.reach, [&](render::Point p) { return star_of(p) == i && uncovered(above, p); })
                   : std::nullopt,
             lit);
     }
@@ -1750,11 +1766,12 @@ void GalaxyMapScreen::find_spots() const {
             continue;
         }
         const render::Rect& box = *icons[i];
+        const std::vector<render::Rect> above = touching(box, i);  // the first of the list is drawn on top
         const auto& members = view_.fleets[i].members;
         constexpr std::int64_t kNoShips = 1'000'000;  // told by its place in the list then
         add(spots_, members.empty() ? kNoShips + static_cast<std::int64_t>(i) : kFleetSpot + members.front(),
             nearest_free({box.x + box.w / 2, box.y + box.h / 2}, std::max(box.w, box.h) / 2,
-                         [&](render::Point p) { return icon_of(p) == i; }),
+                         [&](render::Point p) { return on_icon(box, p) && uncovered(above, p); }),
             {box.x - 3, box.y - 3, box.w + 6, box.h + 6});
     }
 }
