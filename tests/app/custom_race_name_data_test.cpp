@@ -90,6 +90,7 @@ TEST_CASE("new game: whatever fails after the game is made, the game of before g
         std::filesystem::remove_all(root);
         std::filesystem::create_directories(root);
         Menu game(dir, save::SidecarMode::modern);
+        game.session.language = Language::german;
         if (fails == Fails::refused_target) {  // a save of the original under the name
             const auto target = root / "SAVE1.GAM";
             REQUIRE(
@@ -126,6 +127,8 @@ TEST_CASE("new game: whatever fails after the game is made, the game of before g
         const auto started = app::start_new_game(game.options, game.session, settings, humans, prepare);
         CHECK_FALSE(started.has_value());
         CHECK_FALSE(game.session.data_notice.empty());
+        // The sentence in front is the player's (#2077).
+        CHECK(game.session.data_notice.find("Das neue Spiel lie") == 0);
         // What the player reads is in his words: the program's own reason stays in the log (#2077).
         if (fails == Fails::map || fails == Fails::next_player) {
             CHECK(game.session.data_notice.find("galaxy map") == std::string::npos);

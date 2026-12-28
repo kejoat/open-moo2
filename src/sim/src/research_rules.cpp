@@ -40,13 +40,15 @@ Expected<bool, std::string> each_branch_once(const RuleFile& f, std::array<std::
         while (seen[missing]) {
             ++missing;
         }
-        OPENMOO2_LOG_WARN("sim", "{}: branch {} stands twice; this game shows branch {} there",
-                          rule_at(f, "research.column_order", 0, i), order[i], missing);
-        tell_kept({.where = rule_at(f, "research.column_order", 0, i),
-                   .value = order[i],
-                   .lowest = 1,
-                   .highest = static_cast<std::int32_t>(kResearchColumns),
-                   .used = static_cast<std::int32_t>(missing)});
+        if (tell_kept({.where = rule_at(f, "research.column_order", 0, i),
+                       .value = order[i],
+                       .lowest = 1,
+                       .highest = static_cast<std::int32_t>(kResearchColumns),
+                       .used = static_cast<std::int32_t>(missing),
+                       .twice = true})) {
+            OPENMOO2_LOG_WARN("sim", "{}: branch {} stands twice; this game shows branch {} there",
+                              rule_at(f, "research.column_order", 0, i), order[i], missing);
+        }
         order[i] = static_cast<std::int32_t>(missing);
         seen[missing] = true;
     }

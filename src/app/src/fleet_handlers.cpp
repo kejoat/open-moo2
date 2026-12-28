@@ -39,6 +39,11 @@ std::string h_text_of(Session& session, std::size_t number) {
 
 // The plain notice, warning and yes/no boxes of the fleet screens.
 ui::Transition note_box(Session& session, std::string text, render::Point shift) {
+    // Without the player's data there is no box to draw: a start that lacks them says its own words (#2078).
+    if (!session.assets) {
+        OPENMOO2_LOG_WARN("app", "notice box not shown, no data are open");
+        return ui::Transition::stay();
+    }
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {  // no cannot_open: its notice comes in this very box

@@ -22,10 +22,15 @@ KeptNumbers::~KeptNumbers() {
     kept = before_;
     told = told_before_;
 }
-void tell_kept(const KeptNumber& number) {
-    if (told != nullptr) {
-        told->push_back(number);
+bool tell_kept(const KeptNumber& number) {
+    if (told == nullptr) {
+        return true;
     }
+    if (std::ranges::find(*told, number.where, &KeptNumber::where) != told->end()) {
+        return false;
+    }
+    told->push_back(number);
+    return true;
 }
 bool reading_kept_numbers() noexcept {
     return kept;

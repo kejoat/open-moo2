@@ -195,6 +195,10 @@ changed comment does. A game saved with them carries a mark, and loading it with
 "Other rules"). Numbers that never lead to a galaxy (stars out of each other's reach, no orbit for a body, no food anywhere) end the start of a game with a message; the log
 names the tables to look at ([`../re/galaxy-generator.md`](../re/galaxy-generator.md) "Loops and their limits"). The branches of `research.field` must come to an end.
 
+Limits narrowed since #1983 (16-bit prices and sizes, numbers kept in a byte, at most so many leaders, technologies that exist, each research branch once) are
+limited: the program opens, the log and a box name file, line, value and what is allowed, and sums stop in 16 bits as with mods. A number outside a table's
+first range still stops the start with a message.
+
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).

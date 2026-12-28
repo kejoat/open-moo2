@@ -139,7 +139,8 @@ private:
 [[nodiscard]] Expected<std::filesystem::path, std::string> rules_folder(const Options& options);
 // Finds and loads the rule tables (data/rules next to the program, or --rules DIR): the 1.31 base set, read once at
 // start. Errors name the folder, file, line and value, or every place that was searched. A number of the player's own
-// tables beyond a limit is limited, not refused, as in a game that is running (#2078); `limited` gets each one.
+// tables beyond a limit narrowed since #1983 is limited, not refused, as in a game that is running (#2078); one outside
+// the table's first range still stops the start. `limited` gets each limited one.
 [[nodiscard]] Expected<RulesOfGame, std::string> load_rules(const Options& options,
                                                             std::vector<sim::KeptNumber>* limited = nullptr);
 // What the player is told about them, "" when there is none.
