@@ -11,6 +11,7 @@
 #include "../test_tmp.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/advice.hpp"
 #include "openmoo2/editor/work.hpp"
 
@@ -53,16 +54,13 @@ TEST_CASE("guide: a value that is set back is saved, too", "[editor][guide][revi
     set(true);  // back at the beginning: the document is the same, the file was not
 }
 
-#ifdef _WIN32
+// A full disk: the folders are made, no file gets into them. Once this was a path too long for Windows, which the
+// program can use now (#2094).
 TEST_CASE("guide: a folder in which nothing can be written goes away again", "[editor][guide][review]") {
-    // A path in which the folder of the campaign has room and the one inside of it has none (Windows takes 247 signs).
-    fs::path root = test::unique_root("guide-long");
-    constexpr std::size_t kFolder = 243, kInside = 10;  // "\work\mine"
-    while (root.string().size() + kInside + 2 < kFolder) {
-        root /= std::string(std::min<std::size_t>(100, kFolder - kInside - 1 - root.string().size()), 'x');
-    }
+    const fs::path root = test::unique_root("guide-full");
     const auto work = new_work(root);
     REQUIRE(work->type(Work::Text::title, "t", "Mine").empty());
+    const DiskFullAfter full{0};
     for (int n = 0; n < 4; ++n) {
         work->tick(5000);
         CHECK(work->lamp() == Work::Lamp::not_saved);
@@ -70,7 +68,6 @@ TEST_CASE("guide: a folder in which nothing can be written goes away again", "[e
     CHECK(fs::exists(root / "work"));
     CHECK(fs::is_empty(root / "work"));
 }
-#endif
 
 TEST_CASE("guide: less time than the way takes is no promise", "[editor][guide][review]") {
     const auto work = new_work();

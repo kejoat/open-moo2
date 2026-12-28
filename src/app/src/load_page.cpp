@@ -137,7 +137,7 @@ public:
         const ReadSave& save = found_[shown_[line]];
         const SaveSlot slot = save.slot;
         ui::Transition next = load_chosen(options_, session_, slot, save.kind == SaveListKind::own, several_);
-        if (next.kind == ui::Transition::Kind::push) {
+        if (next.kind == ui::Transition::Kind::push || next.kind == ui::Transition::Kind::stay) {
             read_saves();  // the running game may have been saved before
         }
         return over_menu_ ? into_game(std::move(next)) : std::move(next);

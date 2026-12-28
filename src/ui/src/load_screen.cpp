@@ -261,7 +261,8 @@ Transition LoadScreen::back() {
 
 Transition LoadScreen::load(std::size_t line) {
     Transition next = host_->load(line);
-    if (next.kind == Transition::Kind::push) {  // a box over the list: the running game may be saved already (#1605)
+    // A box over the list, or none could be made: the running game may be saved already (#1605), the file gone (#2095).
+    if (next.kind == Transition::Kind::push || next.kind == Transition::Kind::stay) {
         refresh();
     }
     return next;
