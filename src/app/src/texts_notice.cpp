@@ -36,8 +36,8 @@ std::optional<std::string> changed_texts_notice(const content::DataFiles& files,
     const bool original = files.language_reason() == content::LanguageReason::original;
     if (words == Language::german) {
         return std::format(
-            "Die Texte des Spiels sind jetzt auf {} statt auf {}: {}.\n\nSo änderst du das: {}. Spielstände bleiben "
-            "gut. Aufgezeichnete Spielzüge von früher laufen nur auf {}.",
+            "Die Texte des Spiels sind jetzt auf {} statt auf {}: {}.\n\nSo änderst du das: {}. Spielstände lassen "
+            "sich weiter laden. Aufgezeichnete Spielzüge von früher laufen nur auf {}.",
             is.german, was.german,
             original ? "So startet auch das Original deiner Kopie" : "So ist dein Computer eingestellt",
             classic ? "Starte das Programm mit --import-screen oder schreibe data_language in die Konfigurationsdatei"
@@ -45,7 +45,7 @@ std::optional<std::string> changed_texts_notice(const content::DataFiles& files,
             was.german);
     }
     return std::format(
-        "The texts of the game are now in {} instead of {}: {}.\n\nTo change that: {}. Your saves stay good. Turns "
+        "The texts of the game are now in {} instead of {}: {}.\n\nTo change that: {}. Your saves still work. Turns "
         "recorded before play in {} only.",
         is.english, was.english,
         original ? "the original of your copy starts in it, too" : "it is the language of your computer",

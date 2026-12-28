@@ -556,7 +556,7 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
                     }
                 }
                 return {.kind = Advice::Kind::look,
-                        .text = {"These two peoples sign no treaties with each other but peace.",
+                        .text = {"These two races sign no treaties with each other except peace.",
                                  "Diese beiden Völker schließen keine Verträge miteinander, nur Frieden."},
                         .repaired = changed(other),
                         .button = other.card == Card::ally ? Words{"Another one", "Ein anderer"}

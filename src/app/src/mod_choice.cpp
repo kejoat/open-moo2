@@ -646,8 +646,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                             : std::format("{} stands lower and decides {} of them.", other, loses));
             }
             if (wins > 0) {
-                line(german ? std::format("{} davon will auch {}; dieser hier steht tiefer und bestimmt.", wins, other)
-                            : std::format("{} of them {} wants, too; this one stands lower and decides.", wins, other));
+                line(german
+                         ? std::format("{} ändert auch {} davon; dieser hier steht tiefer und bestimmt.", other, wins)
+                         : std::format("{} also changes {} of them; this one stands lower and decides.", other, wins));
             }
         }
         const std::string summary = head.summary.empty()
