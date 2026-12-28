@@ -22,8 +22,6 @@ constexpr std::int32_t kTurnWidth = 80;
 constexpr std::size_t kTurnLines = 2;  // an empty one and the one with "Back" and "Next"
 // Clicks this soon after a page has come were meant for the one before (as with the keys, kMarkRestTicks).
 constexpr std::int32_t kRestTicks = 15;
-// As long as a double click may take: its second half on the NO of the question is no answer here.
-constexpr std::int32_t kSecondClickTicks = 30;
 
 // The lines a text takes in a width, as the box prints them.
 std::vector<std::string> wrapped(const render::FontSet& fonts, std::string_view text, std::int32_t width) {
@@ -247,13 +245,6 @@ Transition ChoiceBoxScreen::choose(std::size_t option) {
     return next.kind == Transition::Kind::restart ? std::move(next) : Transition::pop();
 }
 
-// The question lies over this box, whose clock stands still meanwhile: the rest begins when the question has closed.
-Transition ChoiceBoxScreen::leave() {
-    Transition next = hooks_.leave ? hooks_.leave() : Transition::stay();
-    rest_ = next.kind == Transition::Kind::push ? kSecondClickTicks : rest_;
-    return next;
-}
-
 Transition ChoiceBoxScreen::click(render::Point at) {
     const auto hit = [&](const std::optional<render::Rect>& field) { return field && field->contains(at); };
     if (hit(back_rect())) {
@@ -261,7 +252,7 @@ Transition ChoiceBoxScreen::click(render::Point at) {
         return Transition::stay();
     }
     if (hit(close_rect())) {
-        return leave();
+        return hooks_.leave ? hooks_.leave() : Transition::stay();
     }
     if (hit(next_rect()) || only_text()) {
         turn(true);
@@ -284,7 +275,7 @@ Transition ChoiceBoxScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     if (event.type == Type::key_down) {
         if (event.key == Key::escape) {
-            return leave();
+            return hooks_.leave ? hooks_.leave() : Transition::stay();
         }
         const bool number = event.key == Key::character && event.character >= '1' && event.character <= '9';
         return number && !event.ctrl && !event.alt ? choose(static_cast<std::size_t>(event.character - '1'))
