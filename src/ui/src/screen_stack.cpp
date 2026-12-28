@@ -782,10 +782,10 @@ void ScreenStack::press_place(const render::Rect& own, MouseButton button) {
     click.pos = shown_at(clicked->in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
     click.button = button;
     click.by_mark = true;
+    clicking_ = true;  // a key was meant: the guard against a second click does not count, for its sound neither
     if (mark_press_ && button == MouseButton::left) {
         mark_press_(click.pos);
     }
-    clicking_ = true;
     for (const auto type : {InputEvent::Type::mouse_move, InputEvent::Type::mouse_down, InputEvent::Type::mouse_up}) {
         click.type = type;
         pass_on(click);
@@ -1243,7 +1243,7 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     }
     const Screen& top = *screens_.back();
     const render::Point p = unzoomed(at);
-    if (ignores_click(p)) {
+    if (!clicking_ && ignores_click(p)) {
         return ClickSound::none;
     }
     // Beside a live box the screen below gets the click (button_at).
