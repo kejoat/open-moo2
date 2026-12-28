@@ -93,6 +93,12 @@ struct DesignBoxHit {
     friend bool operator==(const DesignBoxHit&, const DesignBoxHit&) = default;
 };
 
+// A place of an open box and what a click there does; where two share a pixel the first one counts.
+struct DesignBoxField {
+    render::Rect rect{};
+    DesignBoxHit hit{};
+};
+
 // How a box is drawn besides its model.
 struct DesignBoxLook {
     DesignBoxHit hover{};
@@ -106,6 +112,7 @@ struct DesignPartBox {
     int current = 0;  // the design's type (its row is bright)
     std::vector<sim::DesignPartOption> options{};
 
+    [[nodiscard]] std::vector<DesignBoxField> fields() const;
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
     [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
@@ -122,6 +129,7 @@ struct DesignSpecialBox {
     DesignListScroll scroll{};
 
     [[nodiscard]] bool fill_line() const { return !options.empty() && options.front().special == kDesignFillLine; }
+    [[nodiscard]] std::vector<DesignBoxField> fields() const;
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
     [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
@@ -149,6 +157,7 @@ struct DesignWeaponBox {
 
     [[nodiscard]] bool racks() const noexcept { return choice.weapon > 0 && kind == 1; }
     [[nodiscard]] bool fill_line() const { return !rows.empty() && rows.front().weapon == kDesignFillLine; }
+    [[nodiscard]] std::vector<DesignBoxField> fields() const;
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
     [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,

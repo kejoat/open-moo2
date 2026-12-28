@@ -196,6 +196,8 @@ public:
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
         return reads_on() ? std::nullopt : std::optional<std::int64_t>{shown_page()};
     }
+    // Remake: the rows of a menu; it begins on the last one, which gives no vote or refuses.
+    [[nodiscard]] MarkFields mark_fields() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
@@ -215,6 +217,7 @@ private:
     void open_own_hall(const SceneFrame& frame);
     Transition advance();
     Transition choose(std::size_t row);
+    void open_menu(CouncilStage menu);
     Transition finish(int answer);
     sim::CouncilView view_;
     std::shared_ptr<const CouncilArt> art_;

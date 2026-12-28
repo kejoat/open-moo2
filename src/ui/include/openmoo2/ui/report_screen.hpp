@@ -105,6 +105,13 @@ struct ReportState {
 // The entry under the pointer in the list (the original chooses on pointer movement), as a counted index, or -1.
 [[nodiscard]] int entry_at(const ReportArt& art, const ReportState& state, render::Point pos);
 
+// An entry of the chosen tab: the page of the screen it is on and where the pointer chooses it there.
+struct ReportEntryPlace {
+    int page = 1;
+    render::Rect field{};
+};
+[[nodiscard]] std::vector<ReportEntryPlace> entry_places(const ReportArt& art, const ReportState& state);
+
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state);
 
 // More allies and enemies than this (only with more than eight empires) are a list that scrolls line by line.
@@ -134,6 +141,13 @@ void set_released_tabs(ReportArt& art, const render::Sprite& background, std::in
 // The four tabs of the lists as buttons (HeldButton), added to `out`.
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
+// The places of the keyboard: the entries in sight as an area of their own (none when the tab lists nothing), with
+// what turns the page, and the four tabs, added to the area that is open.
+void add_technology_entries(const ReportArt& art, const ReportState& state, MarkFields& out);
+void add_technology_tabs(const ReportArt& art, const ReportState& state, MarkFields& out);
+// Up or down from the marked entry: the name of the next one, whose page is shown then. None = `name` is no entry.
+std::optional<std::int64_t> next_technology_entry(const ReportArt& art, ReportState& state, std::int64_t name,
+                                                  MarkStep step);
 // One of the four tabs lies there, or an arrow of the list that leads to another page; without one an arrow has no
 // field in the original either.
 [[nodiscard]] bool technology_button_at(const ReportArt& art, const ReportState& state, render::Point at);
@@ -160,6 +174,9 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, ""); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    // Three areas: the list, the arrows of a long list of allies, the tabs with RETURN.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    bool walk_mark(MarkStep step) override;
     void draw(Surface& surface) override;
     Transition tick() override;
 

@@ -1300,3 +1300,87 @@ TEST_CASE("build screen with keys: items, the queue and OK (#1788)", "[ui][build
     CHECK_FALSE(old.editor().in_queue(5));
     CHECK(sent.size() == 1);
 }
+
+TEST_CASE("refit with keys: every ship, a design, and Classic without it (#1970)", "[ui][build][refit][mark]") {
+    using ui::Key;
+    auto shared_view = std::make_shared<sim::BuildScreenView>();
+    shared_view->refit_ships.resize(23);
+    for (sim::RefitShip& s : shared_view->refit_ships) {
+        s.buildable = true;
+        s.officer = -1;
+        s.hull = 2;
+    }
+    shared_view->refit_designs[1].named = true;
+    shared_view->refit_designs[3].named = true;
+    shared_view->refit_designs[3].hull = 2;
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    art->cancel = {block(90, 24), block(90, 24)};
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    std::vector<std::size_t> chosen;
+    const auto ships = [&](bool classic) {
+        return openmoo2::test::KeyWalk(std::make_unique<ui::RefitShipScreen>(shared_view, art,
+                                                                             [&chosen](std::size_t ship, bool) {
+                                                                                 chosen.push_back(ship);
+                                                                                 return ui::Transition::pop();
+                                                                             }),
+                                       classic);
+    };
+    for (std::size_t want = 0; want < shared_view->refit_ships.size(); ++want) {
+        auto walk = ships(false);
+        const auto* popup = dynamic_cast<const ui::RefitShipScreen*>(walk.stack.top());
+        walk.press({Key::down});
+        for (std::size_t n = 0; n < want / 5; ++n) {
+            walk.press({Key::down});
+        }
+        for (std::size_t n = 0; n < want % 5; ++n) {
+            walk.press({Key::right});
+        }
+        CHECK(popup->state().hover == static_cast<int>(want));  // its values are shown
+        walk.press({Key::enter});
+        CHECK(chosen == std::vector<std::size_t>{want});
+        chosen.clear();
+    }
+    auto walk = ships(false);
+    walk.press({Key::end, Key::down});
+    const auto cancel = walk.stack.marked_place();
+    REQUIRE(cancel);
+    CHECK(cancel->y == ui::kRefitCancelAt.y);
+    walk.press({Key::enter});
+    CHECK(walk.stack.finished());
+    CHECK(chosen.empty());
+
+    // The second popup begins on the design that fits.
+    std::vector<int> designs;
+    int design_screens = 0;
+    const auto open = [&](bool classic) {
+        return openmoo2::test::KeyWalk(std::make_unique<ui::RefitDesignScreen>(
+                                           shared_view, art, 0,
+                                           [&designs](int slot) {
+                                               designs.push_back(slot);
+                                               return ui::Transition::pop();
+                                           },
+                                           [&design_screens] {
+                                               ++design_screens;
+                                               return ui::Transition::pop();
+                                           }),
+                                       classic);
+    };
+    auto fits = open(false);
+    fits.press({Key::down, Key::enter});
+    CHECK(designs == std::vector<int>{3});
+    auto line = open(false);
+    line.press({Key::down, Key::down, Key::enter});
+    CHECK(design_screens == 1);
+    auto other = open(false);
+    other.press({Key::down, Key::up, Key::enter});
+    CHECK(other.stack.top()->name() == "notice-box");  // another size
+    for (const auto& make : {std::function<openmoo2::test::KeyWalk(bool)>(ships), {open}}) {
+        auto classic = make(true);
+        classic.press({Key::tab, Key::down, Key::end, Key::space});
+        CHECK_FALSE(classic.stack.marked_place());
+        CHECK(classic.stack.size() == 1);
+    }
+    CHECK(chosen.empty());
+    CHECK(designs.size() == 1);
+}

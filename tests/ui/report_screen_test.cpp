@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -212,4 +213,34 @@ TEST_CASE("race report: a draw never moves anything, the picture follows the scr
           "[ui][report][speed]") {
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::ReportScreen>(sim::ReportView{}, std::make_shared<ui::ReportArt>()); });
+}
+
+TEST_CASE("race report with keys: the list, the tabs, RETURN; nothing in Classic (#1970)", "[ui][report][mark]") {
+    using ui::Key;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::ReportArt>();
+        const render::Sprite tab{.size = {60, 16}};
+        for (auto& t : art->tabs) {
+            t[0] = std::make_shared<const render::Sprite>(tab);
+        }
+        ui::ReportListGroup group;
+        group.entries.resize(3);
+        art->lists[0] = {group};
+        auto made = std::make_unique<ui::ReportScreen>(sim::ReportView{}, art);
+        const auto& s = *made;
+        CHECK(openmoo2::test::arrows_reach_areas(s.mark_fields()));
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        walk.press({Key::tab, Key::down});
+        CHECK(s.state().chosen[0] == (classic ? -1 : 1));
+        CHECK(walk.stack.marked_place().has_value() == !classic);
+        if (classic) {
+            continue;
+        }
+        walk.press({Key::tab});  // it begins on RETURN
+        walk.press({Key::left, Key::enter});
+        CHECK(s.state().tab == 3);
+        walk.press({Key::right, Key::enter});
+        CHECK(walk.stack.finished());
+    }
 }

@@ -457,6 +457,14 @@ std::optional<MenuWord> MainMenuScreen::word_at(render::Point p) const {
     return std::nullopt;
 }
 
+std::optional<render::Point> MainMenuScreen::lit_point() const {
+    const auto lit = std::ranges::find_if(buttons_, [&](const auto& b) { return state_.hover == b.button; });
+    if (!art_->remake || state_.opening || lit == buttons_.end()) {
+        return std::nullopt;
+    }
+    return render::Point{lit->rect.x + lit->rect.w / 2 + places_.menu_x(), lit->rect.y + lit->rect.h / 2};
+}
+
 // The player's help texts belong to the original's six buttons, wherever they stand; the new ones keep the click.
 ScreenHelp MainMenuScreen::help() const {
     if (state_.opening) {

@@ -3,6 +3,8 @@
 // The turn summary page of the information screen (docs/re/info-screen.md "Turn summary").
 #include <algorithm>
 #include <format>
+#include <iterator>
+#include <optional>
 
 #include "info_draw.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -222,6 +224,42 @@ void hover_summary(const InfoArt& art, InfoState& state, render::Point at) {
         }
         state.chosen_messages[state.summary_page] = hit;
     }
+}
+
+void mark_summary(const InfoArt& art, const InfoState& state, MarkFields& out) {
+    const auto& messages = art.summary.messages;
+    if (messages.empty()) {
+        return;
+    }
+    out.begin_area();
+    for (std::size_t k = 0; k < messages.size(); ++k) {
+        if (messages[k].page != state.summary_page) {
+            continue;
+        }
+        if (static_cast<int>(k) == chosen_message(state)) {
+            out.areas.back().first = out.places.size();
+        }
+        const render::Rect field{kListX, messages[k].y, state.places.message_width() + 1, messages[k].height};
+        out.add(field, static_cast<std::int64_t>(k));
+        out.lit_rows.push_back(field);
+    }
+    if (state.summary_page > 0) {
+        out.page_up = field_of(art.arrows[0], {kArrowUpAt.x + state.places.extra(), kArrowUpAt.y});
+    }
+    if (state.summary_page + 1 < page_count(messages)) {
+        out.page_down =
+            field_of(art.arrows[1], {kArrowDownAt.x + state.places.extra(), kArrowDownAt.y + state.places.down()});
+    }
+}
+
+std::optional<std::int64_t> next_message(const InfoArt& art, InfoState& state, std::int64_t name, MarkStep step) {
+    const auto& messages = art.summary.messages;
+    if (name < 0 || name >= std::ssize(messages) || (step != MarkStep::up && step != MarkStep::down)) {
+        return std::nullopt;
+    }
+    const std::size_t next = beside(static_cast<std::size_t>(name), messages.size(), step);
+    state.summary_page = messages[next].page;
+    return static_cast<std::int64_t>(next);
 }
 
 // Pages the list.
