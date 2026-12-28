@@ -211,6 +211,7 @@ TEST_CASE("races screen: the wheel with a spy mode held orders nothing on the ne
         sim::RaceRow row;
         row.empire = static_cast<std::uint8_t>(i + 1);
         row.contact = true;
+        row.spy_mode = 9;  // none of the three, so that each of them is an order
         view.rows.push_back(row);
     }
     std::vector<std::uint8_t> asked;
