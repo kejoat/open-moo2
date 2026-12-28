@@ -19,7 +19,7 @@ While the game runs the map shows what the player who watches could see then. Wh
 game, the view button goes through the empires and the whole map. No windows of a turn open here, so the panel counts new
 ships at once, while the game itself waits until the windows are read (#1450). The pictures of the fleets are loaded for the view that is shown, not for whoever
 ended the turn (#1949). A recording can begin inside a turn; what that turn's orders still hide from the others (#1617) is then taken from the running game,
-for the image does not hold it (#1950).
+for the image does not hold it (#1950). So this holds only while that turn still runs; watched later, the first picture shows those orders as done.
 
 With the switch off, and always in Classic, no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody
 could watch it again. It also gets the starting points of the next section, so it can be watched when the switch is on again.
