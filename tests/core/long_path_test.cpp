@@ -35,9 +35,11 @@ TEST_CASE("long paths: files are written, read, copied and listed past 260 lette
     const fs::path file = dir / u8"Spielstand Жук 一.GAM";
     CHECK_FALSE(replace_file(file, bytes_of("one")).has_value());
     CHECK_FALSE(replace_file(file, bytes_of("two")).has_value());
-    CHECK(read_file_text(file, kSmallFile).value_or("") == "two");
+    REQUIRE(read_file_text(file, kSmallFile).has_value());
+    CHECK(*read_file_text(file, kSmallFile) == "two");
     CHECK_FALSE(create_file(dir / "new.ini", bytes_of("three")).has_value());
-    CHECK(read_file_text(dir / "new.ini", kSmallFile).value_or("") == "three");
+    REQUIRE(read_file_text(dir / "new.ini", kSmallFile).has_value());
+    CHECK(*read_file_text(dir / "new.ini", kSmallFile) == "three");
     CHECK_FALSE(replace_known_file(file, std::nullopt, bytes_of("four")).has_value());
     CHECK(fs::exists(dir / u8"Spielstand Жук 一-old.GAM"));
     CHECK(set_aside(dir / "new.ini").has_value());
