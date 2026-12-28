@@ -344,3 +344,37 @@ TEST_CASE("lost press: notes (#1507)", "[ui][lost-press]") {
         },
         more);
 }
+
+TEST_CASE("note marks: a row and a column of black lie between every letter and its frame (#1893)", "[ui][notes]") {
+    formats::Vga6Palette palette{};
+    for (std::size_t i = 0; i < palette.size(); ++i) {
+        palette[i] = {static_cast<std::uint8_t>(i % 64), static_cast<std::uint8_t>(i / 4),
+                      static_cast<std::uint8_t>((i * 7) % 64)};
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        for (std::size_t sign = 0; sign < kNoteSignCount; ++sign) {
+            CAPTURE(static_cast<int>(language), sign);
+            ui::Surface surface;
+            surface.set_palette(palette);
+            surface.fill(0);
+            ui::NativePainter painter(surface, palette, nullptr);
+            ui::draw_note_mark(painter, {20, 30}, static_cast<NoteSign>(sign), language);
+            int letter = 0;
+            for (std::int32_t y = 0; y < ui::kNoteMarkSize.h; ++y) {
+                for (std::int32_t x = 0; x < ui::kNoteMarkSize.w; ++x) {
+                    const bool lit = surface.pixels().at({20 + x, 30 + y}) != 0;
+                    const std::int32_t from_edge =
+                        std::min({x, y, ui::kNoteMarkSize.w - 1 - x, ui::kNoteMarkSize.h - 1 - y});
+                    if (from_edge == 0) {
+                        CHECK(lit);  // the frame
+                    } else if (from_edge == 1) {
+                        CHECK_FALSE(lit);
+                    } else {
+                        letter += lit ? 1 : 0;
+                    }
+                }
+            }
+            CHECK(letter >= 9);
+        }
+    }
+}
