@@ -32,7 +32,7 @@ std::vector<std::int64_t> turns_for(std::string_view script) {
     constexpr std::int64_t kLast = 9999, kTen = 10;
     const auto digit = [](char c) { return c >= '0' && c <= '9'; };
     std::vector<std::int64_t> out{kTurns.begin(), kTurns.end()};
-    if (!script.contains(".turn")) {
+    if (script.find(".turn") == std::string_view::npos) {
         return out;  // neither "event.turn" nor "game.turn()": the number of the turn is not asked
     }
     const auto add = [&out](std::int64_t turn) {
