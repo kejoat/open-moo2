@@ -230,6 +230,10 @@ TEST_CASE("encyclopedia: the price of a technology is that of whoever sits at th
     for (std::size_t p = 0; p < 2; ++p) {
         parsed->players[p].raw[save::kSeatEliminatedOffset] = 0;
         parsed->players[p].raw[save::kSeatControlOffset] = save::kHumanControl;
+        // The made-up save holds noise: no field done, no technology, and not the trait that gets whole fields.
+        std::fill_n(parsed->players[p].raw.begin() + 0xC4, sim::kResearchFields, std::uint8_t{0});
+        std::fill_n(parsed->players[p].raw.begin() + 0x117, sim::kResearchApps, std::uint8_t{0});
+        parsed->players[p].raw[0x8B5] = 0;
     }
     // A field with two technologies: empire 0 has the second one (`other`), empire 1 has neither.
     const auto held = app::play_rules(session);
