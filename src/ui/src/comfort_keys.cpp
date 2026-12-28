@@ -54,7 +54,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 53> kHelp{{
+constexpr std::array<KeyHelp, 54> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -127,6 +127,7 @@ constexpr std::array<KeyHelp, 53> kHelp{{
      nullptr},
     {"Ctrl + click", "Strg + Klick", "The same as a right click", "Dasselbe wie ein Rechtsklick", nullptr,
      "ctrl_click"},
+    {"Shift + M", "Umschalt + M", "Next piece of music", "Nächstes Musikstück", &ComfortFeatures::screen_keys},
     {"Esc", "Esc", "Back, game menu", "Zurück, Spielmenü", nullptr},
 }};
 
@@ -234,6 +235,10 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         if (!event.shift && screen == kMap) {
             return ComfortAction::next_colony;
         }
+    }
+    if (event.key == Key::character && on.screen_keys && event.shift && event.character == 'm' &&
+        (is_main_screen(screen) || screen == "tactical")) {
+        return ComfortAction::next_track;
     }
     if (event.key == Key::character && on.battle_wait_all && event.shift && event.character == 'w' &&
         screen == "tactical") {

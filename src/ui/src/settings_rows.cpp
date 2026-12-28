@@ -43,6 +43,9 @@ constexpr std::array<SettingChoice, 5> kRunLimitChoices{
 constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Widescreen::off), {"Off", "Aus"}},
                                                            {static_cast<int>(Widescreen::crisp), {"Crisp", "Scharf"}},
                                                            {static_cast<int>(Widescreen::fill), {"Fill", "Füllend"}}}};
+constexpr std::array<SettingChoice, 2> kMusicChoices{
+    {{static_cast<int>(MusicChoice::original), {"As in the original", "Wie im Original"}},
+     {static_cast<int>(MusicChoice::all), {"All, mixed", "Alle, gemischt"}}}};
 constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
@@ -266,6 +269,15 @@ std::vector<SettingRow> make_rows() {
         {"While you work in another window or the game is minimised, nothing is heard. The game itself goes on.",
          "Solange du in einem anderen Fenster arbeitest oder das Spiel minimiert ist, ist nichts zu hören. Das Spiel selbst läuft weiter."},
         &ComfortSettings::background_mute));
+    rows.push_back({"music_choice", SettingKind::choice, {"Pieces", "Stücke"},
+        {"What plays on the map and the lists: the three pieces of the original, or every piece of the game in a mixed order. Battles, talks and other scenes keep their own music.",
+         "Was auf Karte und Listen spielt: die drei Stücke des Originals oder alle Stücke des Spiels gemischt. Kämpfe, Gespräche und andere Szenen behalten ihre Musik."},
+        [](const ComfortSettings& v) { return static_cast<int>(v.music_choice); },
+        [](ComfortSettings& v, int choice) { v.music_choice = choice == 1 ? MusicChoice::all : MusicChoice::original; },
+        kMusicChoices});
+    rows.push_back(action_row("open:next_track", {"Next piece of music", "Nächstes Musikstück"},
+        {"Another piece begins at once. Also the key {next_track}, on the map, the lists and in battles.",
+         "Ein anderes Stück beginnt sofort. Auch Taste {next_track}, auf der Karte, in den Listen und im Kampf."}));
     rows.push_back(switch_row("music_crossfade", {"Soft change of the music", "Weicher Musikwechsel"},
         {"The new piece comes up while the old one goes down. Off = one after the other, as in the original.",
          "Das neue Stück wird lauter, während das alte leiser wird. Aus = eins nach dem anderen, wie im Original."},

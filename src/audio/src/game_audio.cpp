@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <memory>
 #include <utility>
 
@@ -99,9 +100,9 @@ constexpr std::array<EffectInfo, 54> kEffects{{
     };
 }
 
-[[nodiscard]] bool is_background_track(TrackId t) noexcept {
-    return t >= kBackgroundFirst && t < kBackgroundFirst + kBackgroundCount;
-}
+// Every piece of the game but the short jingle of the science room.
+constexpr std::array<TrackId, 27> kAllTracks{1,   2,   3,   4,   5,   6,   8,   10,  101, 102, 103, 104, 105, 106,
+                                             107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 118, 119, 120};
 
 }  // namespace
 
@@ -295,10 +296,79 @@ void GameAudio::set_volumes(const Volumes& volumes) {
     }
 }
 
+TrackId GameAudio::draw_track() {
+    if (to_come_.empty()) {
+        std::ranges::copy_if(kAllTracks, std::back_inserter(to_come_),
+                             [this](TrackId t) { return backend_.has_track(t); });
+        for (std::size_t i = to_come_.size(); i > 1; --i) {
+            std::swap(to_come_[i - 1], to_come_[pick_(static_cast<unsigned>(i))]);
+        }
+        if (to_come_.size() > 1 && to_come_.back() == track_) {
+            std::swap(to_come_.back(), to_come_.front());  // not the same one twice in a row
+        }
+    }
+    if (to_come_.empty()) {
+        return 0;
+    }
+    const TrackId track = to_come_.back();
+    to_come_.pop_back();
+    return track;
+}
+
+std::optional<MusicPlan> GameAudio::plan(MusicCue cue, int theme) {
+    if (cue == MusicCue::background && all_tracks_) {
+        if (const TrackId track = draw_track(); track != 0) {
+            return MusicPlan{.track = track, .loop = false, .then_background = false};
+        }
+    }
+    return plan_music(cue, theme, pick_);
+}
+
+void GameAudio::set_all_tracks(bool all) {
+    if (all == all_tracks_) {
+        return;
+    }
+    all_tracks_ = all;
+    to_come_.clear();
+    if (cue_ == MusicCue::background && track_ != 0) {
+        next_track();
+    }
+}
+
+void GameAudio::next_track() {
+    if (volumes_.music == 0 || requested_ == MusicCue::silence) {
+        return;
+    }
+    if (cue_ == MusicCue::science && pending_follow_) {  // what would follow the jingle
+        followed_ = true;
+        cue_ = MusicCue::background;
+    }
+    MusicPlan next{.track = 0, .loop = true, .then_background = false};
+    const bool everyday = cue_ == MusicCue::background;
+    if ((everyday && !all_tracks_) || cue_ == MusicCue::combat) {
+        const TrackId first = everyday ? kBackgroundFirst : kCombatFirst;
+        const TrackId count = everyday ? kBackgroundCount : kCombatCount;
+        const bool one_of_them = track_ >= first && track_ < first + count;
+        next.track =
+            one_of_them
+                ? static_cast<TrackId>(first + (static_cast<unsigned>(track_ - first) + 1U + pick_(count - 1U)) % count)
+                : static_cast<TrackId>(first + pick_(count));
+    } else {
+        next.track = draw_track();
+        if (next.track == track_) {
+            next.track = draw_track();
+        }
+        next.loop = !everyday;
+    }
+    if (next.track != 0) {
+        start(next, cue_);
+    }
+}
+
 void GameAudio::begin_again() {
     if (followed_) {  // the jingle of the screen is over: not once more
-        if (const auto plan = plan_music(MusicCue::background, 0, pick_)) {
-            start(*plan, MusicCue::background);
+        if (const auto next = plan(MusicCue::background, 0)) {
+            start(*next, MusicCue::background);
         }
         return;
     }
@@ -343,12 +413,11 @@ void GameAudio::request_music(MusicCue cue, int theme) {
         pending_follow_ = false;
         return;
     }
-    if (cue == MusicCue::background && cue_ == MusicCue::background && is_background_track(track_) &&
-        backend_.music_playing()) {
+    if (cue == MusicCue::background && cue_ == MusicCue::background && track_ != 0 && backend_.music_playing()) {
         return;  // the running background track is kept
     }
-    if (const auto plan = plan_music(cue, theme, pick_)) {
-        start(*plan, cue);
+    if (const auto next = plan(cue, theme)) {
+        start(*next, cue);
     }
 }
 
@@ -423,11 +492,16 @@ void GameAudio::order(const EffectOrder& o) {
 // Feeds the backend; a finished one-shot track is followed by background music.
 void GameAudio::tick() {
     backend_.tick();
+    if (all_tracks_ && cue_ == MusicCue::background && track_ != 0 && volumes_.music > 0 && !backend_.music_playing()) {
+        if (const auto next = plan(MusicCue::background, 0)) {
+            start(*next, MusicCue::background);
+        }
+    }
     if (pending_follow_ && volumes_.music > 0 && !backend_.music_playing()) {
         pending_follow_ = false;
         followed_ = true;
-        if (const auto plan = plan_music(MusicCue::background, 0, pick_)) {
-            start(*plan, MusicCue::background);
+        if (const auto next = plan(MusicCue::background, 0)) {
+            start(*next, MusicCue::background);
         }
     }
 }

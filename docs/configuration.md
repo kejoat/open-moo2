@@ -291,6 +291,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## --- Music ---
 
+## The music of the everyday screens: original = its three pieces, all = every piece of the game in a mixed
+## order. Battles, talks and other scenes keep their own.
+## Values: original or all. Default: original. Example: music_choice = all
+## Only in the Remake.
+#music_choice = original
+
 ## When the music changes, the new piece comes up while the old one goes down; false = one after the other, as
 ## in the original.
 ## Values: true or false. Default: false. Example: music_crossfade = true
@@ -934,6 +940,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## Encyclopedia. Default: H, none.
 #key_encyclopedia = H, none
+
+## Next piece of music. Default: Shift+M, none.
+#key_next_track = Shift+M, none
 
 ## Battle: all ships wait. Default: Shift+W, none.
 #key_battle_wait_all = Shift+W, none

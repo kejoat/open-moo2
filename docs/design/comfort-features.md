@@ -116,6 +116,7 @@ they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box 
 | `<`, `>` | colony, build screen: the next, the previous colony (keys of the original, also in Classic) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | Shift + W | battle: all own ships that have not acted yet wait (#699, below) |
+| Shift + M | another piece of music, on the main screens and in a battle (#1882) |
 | Tab, Shift + Tab (battle) | the next tab of the own side, of the target's side ([`widescreen.md`](widescreen.md) "The panel's tiles") |
 | F (ship design screen) | weapons and systems for the rest of this ship ([`design-fill.md`](design-fill.md)) |
 | 1 to 5 (ship design screen) | the design of that slot, while nothing was changed |

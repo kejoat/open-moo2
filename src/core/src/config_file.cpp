@@ -766,6 +766,11 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.comfort.films_volume; }));
     t.push_back(flag_key("background_mute", "Silent while you work in another window or the game is minimised.",
                          [](auto& c) -> auto& { return c.comfort.background_mute; }));
+    t.push_back(choice_key("music_choice",
+                           "The music of the everyday screens: original = its three pieces, all = every piece of the "
+                           "game in a mixed order. Battles, talks and other scenes keep their own.",
+                           std::array<std::string_view, 2>{"original", "all"}, "all",
+                           [](auto& c) -> auto& { return c.comfort.music_choice; }));
     t.push_back(
         flag_key("music_crossfade",
                  "When the music changes, the new piece comes up while the old one goes down; false = one after "

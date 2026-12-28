@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/key_map.hpp"
 
 using namespace openmoo2;
 using ui::ComfortAction;
@@ -266,4 +267,25 @@ TEST_CASE("comfort keys: I opens the information screen, the other keys lead on 
     CHECK(ui::screen_of(ComfortAction::info) == "info");
     CHECK(ui::comfort_action("info", function(2), ComfortFeatures{}) == ComfortAction::colonies);
     CHECK_FALSE(ui::comfort_action("info", letter('i'), ComfortFeatures{}));
+}
+
+TEST_CASE("comfort keys: Shift + M is another piece of music, the letter alone stays the screen's (#1882)",
+          "[ui][comforts]") {
+    ui::InputEvent key = letter('m');
+    CHECK(ui::comfort_action("galaxy-map", key, ComfortFeatures{}) != ComfortAction::next_track);
+    CHECK(ui::comfort_action("galaxy-map", key, ComfortFeatures{}) == ComfortAction::message_log);
+    key.shift = true;
+    for (const char* screen :
+         {"galaxy-map", "colonies-list", "fleets", "fleet-panel", "leaders", "colony", "tactical"}) {
+        INFO(screen);
+        CHECK(ui::comfort_action(screen, key, ComfortFeatures{}) == ComfortAction::next_track);
+        CHECK_FALSE(ui::comfort_action(screen, key, ComfortFeatures::none()));  // what Classic has
+        const auto bound = ui::apply_key_bindings(screen, key, KeyBindings{});
+        REQUIRE(bound);
+        CHECK(bound->shift);
+    }
+    for (const char* screen : {"main-menu", "build", "ship-design", "video"}) {
+        INFO(screen);
+        CHECK(ui::comfort_action(screen, key, ComfortFeatures{}) != ComfortAction::next_track);
+    }
 }

@@ -59,7 +59,8 @@ bool letter_works(KeyScope scope, std::string_view screen) noexcept {
     if ((scope == KeyScope::help || scope == KeyScope::save) && !is_main_screen(screen)) {
         return false;  // it may be part of a name being typed there, or an answer
     }
-    return !is_battle_screen(screen) || scope == KeyScope::battle;  // the battle's own letters
+    return !is_battle_screen(screen) || scope == KeyScope::battle ||
+           scope == KeyScope::music;  // the battle's own letters
 }
 
 // The action whose key opens and closes the window; empty for every other screen.
@@ -144,6 +145,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return screen == "ship-design";
         case KeyScope::build:
             return screen == "build";
+        case KeyScope::music:
+            return is_main_screen(screen) || screen == "tactical";
     }
     return false;
 }

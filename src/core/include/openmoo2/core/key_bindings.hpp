@@ -47,6 +47,7 @@ enum class KeyScope : std::uint8_t {
     battle,       // a tactical battle
     design,       // the ship design screen
     build,        // the build screen of a colony
+    music,        // the main screens and a tactical battle
 };
 
 struct KeyAction {
@@ -127,6 +128,11 @@ inline constexpr auto kKeyActions = std::to_array<KeyAction>({
     {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::orders, KeyScope::orders}},
     {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
     {"encyclopedia", "Encyclopedia", "Enzyklopädie", {key_of('h'), {}}, {KeyScope::book, KeyScope::book}},
+    {"next_track",
+     "Next piece of music",
+     "Nächstes Musikstück",
+     {key_of('m', true), {}},
+     {KeyScope::music, KeyScope::music}},
     {"battle_wait_all",
      "Battle: all ships wait",
      "Kampf: alle warten",

@@ -85,6 +85,8 @@ public:
     void picture_moved(std::optional<render::Point> at);
     // Called when a tip has been told, so that it does not come again (ComfortSettings::tip_wait_all_told).
     void on_tip_told(std::function<void()> told) { tip_told_ = std::move(told); }
+    // Another piece of music, by its key.
+    void on_next_track(std::function<void()> next) { next_track_ = std::move(next); }
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
@@ -147,6 +149,7 @@ private:
     const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
     bool guided_ = false;
     int since_input_ = 0;  // ticks without a key or a click: a tip waits for a pause
+    std::function<void()> next_track_{};
     std::function<void()> tip_told_{};
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};

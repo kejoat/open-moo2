@@ -5845,6 +5845,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         game_sound.set_volumes(volumes_of(comfort));
         game_sound.set_features(features_of(comfort));
         game_audio.set_volumes(volumes_of(comfort));
+        game_audio.set_all_tracks(comfort.music_choice == MusicChoice::all);
     };
     set_sound();
     session.pending_effects.clear();
@@ -5923,6 +5924,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const ui::SettingsScreen::ActionHandler settings_action = [&](std::string_view action) -> ui::Transition {
         if (action == "replay") {
             return open_replay(session);
+        }
+        if (action == "next_track") {
+            game_audio.next_track();
         }
         if (action != "import") {
             return ui::Transition::stay();
@@ -6031,6 +6035,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // A key that presses a marked place sounds as the click it stands for.
     stack.on_mark_press([&](render::Point at) { play_click(stack.click_sound(at)); });
     Comforts comforts(options, session, stack, comfort);
+    comforts.on_next_track([&game_audio] { game_audio.next_track(); });
     // A tip was told (#1053): it does not come again, nor in the next run.
     comforts.on_tip_told([&] {
         stored.tip_wait_all_told = comfort.tip_wait_all_told = true;
