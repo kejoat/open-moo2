@@ -547,8 +547,7 @@ new when the save's newest switch is older, unless the player had begun with "No
 2. puts the game right (`sim::settle_changed_rules`): sums that were stored under the old rules (`fix.economy.food_from_production`, `fix.economy.job_memory`), an attack of a monster that was told already
    (`fix.events.monster_news`), the prices in the design slots of every human (`opt.research.repeat_each_tech` and its half price both ways, `fix.design.own_prices` when switched on: the slots hold the price
    of the last technology gain; nothing else of a slot changes and nothing is drawn; computer players keep theirs until their next technology; a design that no longer fits its hull stays and can be built,
-   the design screen shows it as ever), and the speed and turns left of the fleets under way (`fix.leaders.navigator_at_once` when switched on) (#1982). A ship bought in this turn whose price rises with the
-   change is finished a turn later (the paid production stays in the colony);
+   the design screen shows it as ever), and the speed and turns left of the fleets under way (`fix.leaders.navigator_at_once` when switched on) (#1982). Ships already in a queue keep the price they were ordered at, so a bought one is finished on time;
 3. forgets what the program remembers of the old rules (job values, command points, known fleets), ends the chain of orders that can be taken back, and writes a line into the journal and the message log;
 4. begins the recording anew there ([`replay.md`](replay.md)); a replay goes on over the change.
 

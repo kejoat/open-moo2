@@ -47,6 +47,7 @@
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "running_session.hpp"
 #include "shown_names.hpp"
 #include "translated_sentences.hpp"
 
@@ -744,12 +745,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         return Unexpected<std::string>{
             refuse_tables(session, std::format("new game: nobody could open this game again (galaxy.size?): {}", why))};
     }
-    // --save-to may refuse its target: asked while the game of before still stands, whole (#1992).
-    if (!options.save_to.empty()) {
-        if (const std::string err = export_refusal(session, content::from_utf8(options.save_to)); !err.empty()) {
-            return Unexpected<std::string>{err};
-        }
-    }
+    // From here on the new game stands in the session. Whatever still fails, the game of before is put back whole and
+    // the player is told why (#2000).
+    RunningGame before(session);
+    const auto save_to_before = session.save_to;
+    const auto taken_back = [&session, &before, &save_to_before](const std::string& why) {
+        OPENMOO2_LOG_ERROR("app", "new game not started, the game of before goes on: {}", why);
+        std::move(before).restore(session);
+        session.save_to = save_to_before;
+        refuse_new_game(session, why, why);
+        return Unexpected<std::string>{why};
+    };
     session.in_game = true;
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
@@ -777,7 +783,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.save_to = content::from_utf8(options.save_to);
     if (!session.save_to.empty()) {
         if (const std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
-            return Unexpected<std::string>{err};
+            return taken_back(err);
         }
         OPENMOO2_LOG_INFO("app", "new game written to {}", log::path_str(session.save_to));
     }
@@ -789,7 +795,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         }
     }
     if (humans.size() > 1) {
-        return open_next_player(session, session.save_name);
+        auto next = open_next_player(session, session.save_name);
+        if (!next) {
+            return taken_back(next.error());
+        }
+        return next;
     }
     std::vector<std::string> home_names;
     for (const std::uint8_t r : races) {
@@ -810,7 +820,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     // orders work in turn 0 as well (#200); only the home star name prompt is added.
     auto built_map = build_galaxy_map(session, session.save_name);
     if (!built_map) {
-        return Unexpected<std::string>{built_map.error()};
+        return taken_back(built_map.error());
     }
     // The home star name prompt opens over the map at once (docs/re/new-game.md).
     if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(built_map->get())) {

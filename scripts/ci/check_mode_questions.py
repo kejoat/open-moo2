@@ -24,7 +24,6 @@ GAME_ASKED = {
     ("include/openmoo2/app/app.hpp", "Session"): (3, "the questions themselves"),
     ("src/app.cpp", "make_sidecar"): (2, "what the save holds, the number of the turn's calculation in it"),
     ("src/app.cpp", "write_game_save"): (2, "the format of the save"),
-    ("src/app.cpp", "export_refusal"): (1, "what the format of the save refuses, asked before a game is given up"),
     ("src/app.cpp", "game_save_path"): (1, "the suffix of the save"),
     ("src/app.cpp", "prepare_end_of_game"): (1, "the prices the final score counts"),
     ("src/hotseat.cpp", "seat_rows"): (1, "the same for the score beside a name"),
@@ -64,7 +63,7 @@ FIELD_READ = {
     ("src/app.cpp", "calculate_mended"): (1, "a loaded game is put right by its own rules"),
     ("src/app.cpp", "open_saved_game"): (6, "takes a save of the original over into the Remake, puts a game of the Remake right"),
     ("src/new_game.cpp", "start_new_game"): (1, "writes the mode into the save"),
-    ("src/save_slots.cpp", "RunningGame"): (4, "puts the game back when a load has failed"),
+    ("src/running_session.hpp", "RunningGame"): (4, "puts the game back when a load has failed"),
 }
 
 # The start parameter: the mode of the program before there is a session, and what belongs to its window.
