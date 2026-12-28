@@ -1040,7 +1040,7 @@ private:
                                  json_excerpt(*f)),
                      std::format(
                          "\"fingerprint\" muss 64 Ziffern 0-9 a-f haben, mit oder ohne \"2-\" oder \"3-\" davor, "
-                         "nicht {} (kopiere es aus dem Protokoll des Programms)",
+                         "nicht {} (kopiere es aus der Logdatei des Programms)",
                          json_excerpt(*f)));
             } else {
                 map.fingerprint = f->string;

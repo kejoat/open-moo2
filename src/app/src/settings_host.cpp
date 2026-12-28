@@ -312,9 +312,10 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
     switch (state) {
         case platform::MonitorState::unavailable:
         case platform::MonitorState::failed:
-            return ui::Bilingual{"Not possible on this computer (no suitable graphics card): the picture stays plain.",
-                                 "Auf diesem Rechner nicht möglich (keine geeignete Grafikkarte): Das Bild bleibt, wie "
-                                 "es ist."};
+            return ui::Bilingual{
+                "Not possible on this computer (no suitable graphics card): the picture stays plain.",
+                "Auf diesem Computer nicht möglich (keine geeignete Grafikkarte): Das Bild bleibt, wie "
+                "es ist."};
         case platform::MonitorState::too_slow:
             return ui::Bilingual{"Switched off: the graphics card was too slow for it.",
                                  "Abgeschaltet: Die Grafikkarte war dafür zu langsam."};

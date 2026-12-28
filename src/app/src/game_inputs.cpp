@@ -296,7 +296,7 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
                         advice + ", then press TURN.", advice + " und beende dann den Spielzug."};
             case DataStop::research:
                 return {"The choice of a research field cannot be shown",
-                        "Die Wahl eines Forschungsfelds lässt sich nicht zeigen",
+                        "Die Wahl eines Forschungsgebiets lässt sich nicht zeigen",
                         advice + ", then press TURN. Or click the research figures on the map and choose there.",
                         advice +
                             " und beende dann den Spielzug. Oder klicke auf die Forschungsanzeige der Karte und "

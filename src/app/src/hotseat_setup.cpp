@@ -53,7 +53,7 @@ ui::Transition ask_begin(const Options& options, Session& session, const std::sh
     if (count > 1 && humans->settings.random_players) {  // #705: the question must not tell how many there are
         text = render::utf8_to_font_text(
             session.language == Language::german
-                ? std::format("Das Spiel mit {} Personen und einer zufälligen Anzahl von Computerspielern beginnen?",
+                ? std::format("Das Spiel mit {} Personen und einer zufälligen Anzahl von Computergegnern beginnen?",
                               count)
                 : std::format("Start the game with {} people and a random number of computer players?", count));
     } else if (count > 1) {

@@ -395,7 +395,7 @@ TEST_CASE("missing: a game imported before starts without a file that is read la
           "meets does not go on).");
     CHECK(told({"SR_R5_SC.LBX", "DIPLOMSG.LBX"}, Language::german) ==
           "Das Spiel geht, aber es fehlen Dateien: SR_R5_SC.LBX, DIPLOMSG.LBX. Das wird nicht gehen: bei manchen "
-          "Völkern die Bilder zur Forschung (in Classic öffnet sich dann auch die Wahl eines Forschungsfelds nicht "
+          "Völkern die Bilder zur Forschung (in Classic öffnet sich dann auch die Wahl eines Forschungsgebiets nicht "
           "von selbst); Gespräche mit anderen Reichen.");
 }
 

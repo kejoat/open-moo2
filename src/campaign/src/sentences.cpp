@@ -26,12 +26,12 @@ struct Thing {
     std::string_view whom_en{}, whom_de{};  // "against", "gegen"
 };
 constexpr std::array<Thing, 13> kThings{{
-    {ConditionKind::battle_won, "battle", "battles", "eine", "keine", "Schlacht", "Schlachten", "win", "won",
-     "gewinnen", "gewonnen", "against", "gegen"},
-    {ConditionKind::battle_lost, "battle", "battles", "eine", "keine", "Schlacht", "Schlachten", "lose", "lost",
-     "verlieren", "verloren", "against", "gegen"},
-    {ConditionKind::battle_fought, "battle", "battles", "eine", "keine", "Schlacht", "Schlachten", "fight", "fought",
-     "schlagen", "geschlagen", "against", "gegen"},
+    {ConditionKind::battle_won, "battle", "battles", "einen", "keinen", "Kampf", "Kämpfe", "win", "won", "gewinnen",
+     "gewonnen", "against", "gegen"},
+    {ConditionKind::battle_lost, "battle", "battles", "einen", "keinen", "Kampf", "Kämpfe", "lose", "lost", "verlieren",
+     "verloren", "against", "gegen"},
+    {ConditionKind::battle_fought, "battle", "battles", "einen", "keinen", "Kampf", "Kämpfe", "fight", "fought",
+     "führen", "geführt", "against", "gegen"},
     {ConditionKind::ships_lost, "ship", "ships", "ein", "kein", "Schiff", "Schiffe", "lose", "lost", "verlieren",
      "verloren", "to", "gegen"},
     {ConditionKind::ships_destroyed, "ship", "ships", "ein", "kein", "Schiff", "Schiffe", "destroy", "destroyed",

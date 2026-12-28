@@ -94,7 +94,7 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
         case finance:
             return de ? std::format("Bringt {} % mehr Steuern", value) : std::format("Raises {}% more taxes", value);
         case lore:
-            return de ? std::format("Zeigt die ganze Galaxis; Strahlen treffen Monster besser (+{})", value)
+            return de ? std::format("Zeigt die ganze Galaxie; Strahlen treffen Monster besser (+{})", value)
                       : std::format("Shows the whole galaxy; beams hit monsters better (+{})", value);
         case helm:
             return de ? std::format("Die Flotte wird seltener getroffen (+{}, Raketen +{})", value, value / 2)
