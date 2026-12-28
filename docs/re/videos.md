@@ -53,7 +53,7 @@ Called once from the program start, after the sound and video set-up and before 
 4. Then the music starts and the main menu appears.
 
 The first logo comes up in steps of 1 percent and goes in steps of 10; it stays 15 passes after its last frame (*read* 2026-12-27, 0x24ed3, 0x251ef,
-0x2518f). Classic shows both (#1675).
+0x2518f). OpenMOO2 shows both, in either mode (#1675).
 
 **Skip rules (verified, English 1.31, 2026-12-13):**
 
