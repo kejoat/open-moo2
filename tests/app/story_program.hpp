@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A program with the player's data and a save folder of its own that plays a sample campaign (#2017, #2103): boxes are
+// read with Enter, a map ends as the test says it. Letting it go without closing it is a crash: nothing is written.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/titled_box.hpp"
+
+namespace openmoo2::test {
+
+inline std::shared_ptr<const campaign::Package> sample_campaign(const std::string& folder = "three-endings") {
+    auto files =
+        campaign::read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format" / folder);
+    REQUIRE(files.has_value());
+    auto package = campaign::open_package(std::move(*files));
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    return *package;
+}
+
+// A file as if it had been written so much earlier: two writes of a test may have one time.
+inline void make_older(const std::filesystem::path& file, std::chrono::minutes by) {
+    std::filesystem::last_write_time(file, std::filesystem::last_write_time(file) - by);
+}
+
+struct StoryProgram {
+    app::Options options{};
+    app::Session session{};
+    ui::ScreenStack stack{};
+    std::string read_all{};  // every word that was shown, a line for each box
+
+    StoryProgram(const std::string& data, const std::filesystem::path& saves, Language language = Language::english) {
+        options.headless = true;
+        options.data_dir = data;
+        options.seed = 1207;
+        options.campaign_dir = (saves.parent_path() / "campaigns").string();
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        session.language = language;
+        session.language_chosen = true;
+        session.save_dir = saves;
+        session.main_menu = [this]() -> ui::Transition {
+            auto menu = app::open_main_menu(options, session);
+            REQUIRE(menu.has_value());
+            return ui::Transition::restart(std::move(*menu));
+        };
+        app::install_campaigns(options, session);
+        stack.set_fade_speed(0);
+        auto menu = app::open_main_menu(options, session);
+        INFO((menu ? std::string{} : menu.error()));
+        REQUIRE(menu.has_value());
+        stack.push(std::move(*menu));
+    }
+    void start(const std::shared_ptr<const campaign::Package>& package) {
+        auto started = app::start_campaign(options, session, package, campaign::Level::normal);
+        INFO((started ? std::string{} : started.error()));
+        REQUIRE(started.has_value());
+        stack.request(std::move(*started));
+    }
+    // CONTINUE of the main menu.
+    void go_on() {
+        REQUIRE(top() == "main-menu");
+        REQUIRE(app::main_menu_saves(session).can_continue);
+        stack.request(app::continue_game(options, session));
+        for (int n = 0; n < 5 && top() == "galaxy-map"; ++n) {
+            stack.tick();  // a window that opens over the loaded map
+        }
+    }
+    [[nodiscard]] std::string top() { return std::string{stack.top()->name()}; }
+    void press(ui::Key k, char character = 0) {
+        for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = k;
+        e.character = character;
+        stack.handle(e);
+    }
+    // Reads until the choice, a question, the map or the main menu is the player's, `most` boxes at most.
+    void read(int most = 100) {
+        int still = 0;
+        for (int guard = 0, boxes = 0; guard < 400 && still < 5 && boxes < most; ++guard) {
+            const std::string name = top();
+            if (name == "main-menu" || name == "choice-box" || name == "confirm-box") {
+                return;
+            }
+            if (name == "galaxy-map") {
+                ++still;
+                stack.tick();
+                continue;
+            }
+            still = 0;
+            ++boxes;
+            read_all += box() + "\n";
+            press(ui::Key::enter);
+        }
+    }
+    // The words of the box on top; empty when it is another window.
+    [[nodiscard]] std::string box() {
+        const auto* titled = dynamic_cast<const ui::TitledBoxScreen*>(stack.top());
+        return titled == nullptr ? std::string{} : titled->title() + ": " + titled->text();
+    }
+    void choose(std::size_t option) {
+        REQUIRE(top() == "choice-box");
+        press(ui::Key::character, static_cast<char>('1' + option));
+    }
+    // The running map ends so, and its end is shown as after the last turn.
+    void end_map(const std::string& result, bool chest = false) {
+        REQUIRE(session.campaign);
+        auto game = std::make_shared<app::CampaignGame>(*session.campaign);
+        game->state.result = result;
+        game->state.variables[1] = chest ? 1 : game->state.variables[1];
+        session.campaign = game;
+        auto map = app::build_galaxy_map(session, "test");
+        REQUIRE(map.has_value());
+        app::arm_campaign_end(session, **map);
+        stack.reset(std::move(*map));
+        for (int n = 0; n < 10 && top() == "galaxy-map"; ++n) {
+            stack.tick();
+        }
+    }
+};
+
+}  // namespace openmoo2::test

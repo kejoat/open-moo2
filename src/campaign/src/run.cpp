@@ -287,6 +287,9 @@ std::vector<std::string> run_lines(const Run& run) {
         std::format("level {}", to_string(run.level)),
         std::format("station {} {}", run.station, run.attempts),
     };
+    if (run.again != 0) {
+        out.push_back(std::format("again {}", run.again));
+    }
     for (const std::int64_t v : run.variables) {
         out.push_back(std::format("variable {}", v));
     }
@@ -327,6 +330,13 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
             if (!w.empty() && to_number(w[1], n) && n >= 0 && n <= kHighestSeed) {
                 out.seed = static_cast<std::uint32_t>(n);
                 ok = seed = true;
+            }
+        } else if (key == "again" && out.again == 0) {
+            const auto w = words_of(line, 2);
+            std::int64_t n = 0;
+            if (!w.empty() && to_number(w[1], n) && n >= 1 && n <= std::numeric_limits<std::int32_t>::max()) {
+                out.again = static_cast<std::uint32_t>(n);
+                ok = true;
             }
         } else if (key == "level" && !level) {
             const auto w = words_of(line, 2);

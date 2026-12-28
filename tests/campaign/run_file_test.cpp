@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The file of a run through a campaign (#2103): what is written comes back, what is damaged or of a newer program is
+// said so, no station gets lost, and a new run begins beside the old one.
+#include "openmoo2/campaign/run_file.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "campaign_support.hpp"
+#include "openmoo2/core/sha256.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::campaign;
+
+namespace {
+
+using Bytes = std::vector<std::uint8_t>;
+
+Run run_at(std::string station, std::vector<MapResult> results = {}, std::vector<Decision> decisions = {}) {
+    return {.campaign = "test.small",
+            .version = "1.0.0",
+            .sha256 = std::string(64, 'a'),
+            .seed = 7,
+            .station = std::move(station),
+            .variables = {0, 5},
+            .results = std::move(results),
+            .decisions = std::move(decisions)};
+}
+MapResult won(std::string station, std::int64_t points = 10) {
+    return {.station = std::move(station), .result = "won", .turns = 3, .points = points, .medal = Medal::gold};
+}
+
+// first (a map) -> tale (a story) -> fork (a choice).
+RunFile three() {
+    RunFile out{.ruler = "Ruler \x81", .banner = 5, .race_name = "Own", .files = {1, 2, 3}};
+    (void)take_entrance(out, {.run = run_at("first")});
+    (void)take_entrance(out, {.run = run_at("tale", {won("first")}),
+                              .behind = {.empires = {{.ruler = "A B", .race = "", .race_number = 4}},
+                                         .stars = {{.number = 3, .name = "Gate"}}}});
+    out.current = take_entrance(out, {.run = run_at("fork", {won("first")})});
+    out.result_unread = true;
+    return out;
+}
+
+// The bytes with a right check number again, after `change`.
+template <class F>
+Bytes changed(Bytes bytes, F change) {
+    constexpr std::size_t kSum = 40;
+    Bytes body{bytes.begin(), bytes.end() - static_cast<std::ptrdiff_t>(kSum)};
+    Bytes tail{bytes.end() - static_cast<std::ptrdiff_t>(kSum), bytes.end() - 32};
+    change(body);
+    Sha256 sum;
+    sum.update(std::span<const std::uint8_t>{body});
+    body.insert(body.end(), tail.begin(), tail.end());
+    const auto digest = sum.finish();
+    body.insert(body.end(), digest.begin(), digest.end());
+    return body;
+}
+
+}  // namespace
+
+TEST_CASE("run file: what is written comes back, and writes the same bytes", "[campaign][runs]") {
+    RunFile file = three();
+    file.unknown.push_back({{'n', 'o', 't', 'e'}, {9, 8}});
+    const Bytes bytes = write_run_file(file);
+    const auto back = read_run_file(bytes);
+    INFO((back ? std::string{} : back.error().text));
+    REQUIRE(back.has_value());
+    CHECK(*back == file);
+    CHECK(write_run_file(*back) == bytes);
+    file.finished = true;
+    file.result_unread = false;
+    file.current = 0;
+    CHECK(*read_run_file(write_run_file(file)) == file);
+}
+
+TEST_CASE("run file: no damaged byte and no cut gets through", "[campaign][runs]") {
+    const Bytes bytes = write_run_file(three());
+    for (std::size_t at = 0; at < bytes.size(); ++at) {
+        Bytes other = bytes;
+        other[at] ^= 0x20;
+        CAPTURE(at);
+        REQUIRE_FALSE(read_run_file(other).has_value());
+        REQUIRE_FALSE(read_run_file(std::span{bytes}.first(at)).has_value());
+    }
+    Bytes longer = bytes;
+    longer.push_back(0);
+    CHECK_FALSE(read_run_file(longer).has_value());
+    CHECK_FALSE(read_run_file({}).has_value());
+}
+
+TEST_CASE("run file: a newer one is called newer, a damaged one never", "[campaign][runs]") {
+    const Bytes bytes = write_run_file(three());
+    const auto newer = [](const Bytes& b) {
+        const auto read = read_run_file(b);
+        return !read.has_value() && read.error().newer;
+    };
+    CHECK(newer(changed(bytes, [](Bytes& b) { b[16] = 2; })));  // another major version
+    const auto unknown_part = [](Bytes& b) {
+        for (const char c : std::string_view{"XTRA\0\0\0\0", 8}) {
+            b.push_back(static_cast<std::uint8_t>(c));
+        }
+    };
+    CHECK(newer(changed(bytes, [&](Bytes& b) {
+        b[18] = 1;  // a later minor version
+        unknown_part(b);
+    })));
+    const auto damaged = read_run_file(changed(bytes, unknown_part));
+    REQUIRE_FALSE(damaged.has_value());
+    CHECK_FALSE(damaged.error().newer);
+}
+
+TEST_CASE("run file: stations of two runs, and a place nobody has, are refused", "[campaign][runs]") {
+    RunFile file = three();
+    file.entrances[1].run.seed = 8;
+    CHECK_FALSE(read_run_file(write_run_file(file)).has_value());
+    file = three();
+    file.current = 3;
+    CHECK_FALSE(read_run_file(write_run_file(file)).has_value());
+    file = three();
+    file.files.clear();
+    CHECK_FALSE(read_run_file(write_run_file(file)).has_value());
+}
+
+TEST_CASE("run file: each station once, another way costs none", "[campaign][runs]") {
+    RunFile file = three();
+    Run again = run_at("first");
+    again.attempts = 3;
+    CHECK(take_entrance(file, {.run = again}) == 0);
+    CHECK(file.entrances.size() == 3);
+    CHECK(file.entrances[0].run.attempts == 3);
+    again.attempts = 2;  // an old save of the second try: the third one stays known
+    CHECK(take_entrance(file, {.run = again}) == 0);
+    CHECK(file.entrances[0].run.attempts == 3);
+    // The same map won with other points is another way through the campaign.
+    CHECK(take_entrance(file, {.run = run_at("tale", {won("first", 40)})}) == 3);
+    CHECK(file.entrances.size() == 4);
+    CHECK_FALSE(on_the_way(file.entrances[3].run, file.entrances[2].run));
+    CHECK(on_the_way(file.entrances[0].run, file.entrances[2].run));
+}
+
+TEST_CASE("run file: beginning again takes the way to the station and leaves the old run", "[campaign][runs]") {
+    RunFile file = three();
+    (void)take_entrance(file, {.run = run_at("tale", {won("first", 40)})});  // 3: another way
+    file.entrances[2].run.attempts = 4;
+    const RunFile before = file;
+    const RunFile again = begin_again(file, 2, 6);
+    CHECK(file == before);
+    REQUIRE(again.entrances.size() == 3);
+    CHECK(again.last().station == "fork");
+    CHECK(again.last().attempts == 1);
+    CHECK(again.last().again == 6);
+    CHECK(again.entrances[1].behind == file.entrances[1].behind);
+    CHECK_FALSE(again.result_unread);
+    CHECK_FALSE(same_run(again.last(), file.last()));
+    CHECK(read_run_file(write_run_file(again)).has_value());
+    CHECK(begin_again(file, 0, 1).entrances.size() == 1);
+}
+
+TEST_CASE("run file: the number of a run is a line of the save, and only when it has one", "[campaign][runs]") {
+    Run run = run_at("first");
+    const std::vector<std::string> plain = run_lines(run);
+    CHECK(std::ranges::none_of(plain, [](const std::string& l) { return l.starts_with("again"); }));
+    run.again = 2;
+    const auto back = parse_run(run_lines(run));
+    REQUIRE(back.has_value());
+    CHECK(*back == run);
+    for (const std::string bad : {"again 0", "again -1", "again x", "again 99999999999"}) {
+        std::vector<std::string> lines = plain;
+        lines.push_back(bad);
+        CHECK_FALSE(parse_run(lines).has_value());
+    }
+    std::vector<std::string> twice = run_lines(run);
+    twice.emplace_back("again 3");
+    CHECK_FALSE(parse_run(twice).has_value());
+}
+
+TEST_CASE("run file: a way of more stations than it may have stays readable", "[campaign][runs]") {
+    RunFile file = three();
+    for (std::int64_t n = 0; n < 1100; ++n) {
+        file.current = take_entrance(file, {.run = run_at("tale", {won("first", 100 + n)})});
+    }
+    CHECK(file.entrances.size() == 1000);
+    CHECK(file.last().results.front().points == 1199);
+    CHECK(read_run_file(write_run_file(file)).has_value());
+}

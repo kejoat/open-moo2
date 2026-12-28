@@ -325,7 +325,7 @@ TEST_CASE("campaign story: whoever leaves at a choice keeps the map that was won
     REQUIRE(p.read());
     CHECK_FALSE(fs::exists(saves / "SAVE10.omsave"));
     p.press(ui::Key::escape);
-    CHECK(question_of(p).find("is saved") != std::string::npos);
+    CHECK(question_of(p).find("go on here later") != std::string::npos);
     p.press(ui::Key::character, 'y');
     REQUIRE(p.top() == "main-menu");
     REQUIRE(fs::exists(saves / "SAVE10.omsave"));
