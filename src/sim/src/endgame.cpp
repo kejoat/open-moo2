@@ -45,7 +45,7 @@ std::array<int, 10> Endgame::pick_states(const std::array<std::uint8_t, 31>& pic
     for (std::size_t i = 0; i < 9; ++i) {
         const int b = picks[i + 1];
         for (std::size_t k = 0; k < 3; ++k) {
-            if (b == (r_.pick_codes[i][k] & 0xFF)) {
+            if (b != 0 && b == (r_.pick_codes[i][k] & 0xFF)) {
                 st[i] = static_cast<int>(k) + 1;
                 break;
             }

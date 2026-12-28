@@ -236,12 +236,13 @@ int Combat::shield_strength(int i) const {
     const int hull = S.u8(i, sf::hull_class);
     const int k = hull + (hull < 5 ? 1 : 2);
     const int level = S.u8(i, sf::shield_type);
-    int v = k * ((level < 6 ? r_.shield_level[static_cast<std::size_t>(level)] * 5 : 0) & 0xFFFF);
+    int v = static_cast<int>(
+        within16(r_.stop_sums, k * ((level < 6 ? r_.shield_level[static_cast<std::size_t>(level)] * 5 : 0) & 0xFFFF)));
     if (s_.nebula != 0 && has_special(i, sp::shield_hard) == 0) {
         v = 0;
     }
     if (has_special(i, sp::shield_x15) != 0) {
-        v = static_cast<int>(s16(v) * 3 / 2);
+        v = static_cast<int>(within16(r_.stop_sums, s16(v) * 3 / 2));
     }
     return v;
 }

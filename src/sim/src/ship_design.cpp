@@ -219,7 +219,7 @@ std::pair<int, int> ShipDesign::special_mods(int mods) const {
             break;
         }
     }
-    return {s16(a), s16(b)};
+    return {kept16(r_.stop_sums, a), kept16(r_.stop_sums, b)};
 }
 
 std::pair<int, int> ShipDesign::regular_mods(int mods) const {
@@ -233,7 +233,7 @@ std::pair<int, int> ShipDesign::regular_mods(int mods) const {
             b += static_cast<int>(at(r_.weapon_mod, i, 2));
         }
     }
-    return {s16(a), s16(b)};
+    return {kept16(r_.stop_sums, a), kept16(r_.stop_sums, b)};
 }
 
 int ShipDesign::arc_bonus(int kind, int arc) noexcept {
@@ -251,7 +251,7 @@ std::int64_t ShipDesign::weapon_cost(int wid, int count, int arc, int ammo, int 
     const std::int64_t base = at(r_.weapon, wid, 3) + (kind == 1 ? ammo_add(ammo) : 0);
     std::int64_t v = cdiv(static_cast<std::int64_t>(special_mods(mods).first) * base, 100);
     v = cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).first) * v, 100);
-    v = stopped(v * s16(count));
+    v = within16(r_.stop_sums, v * s16(count));
     return s16(cost_given_m(s16(v), tech_level(s_.current, static_cast<int>(at(r_.weapon, wid, 0)))));
 }
 
@@ -259,7 +259,7 @@ std::int64_t ShipDesign::weapon_space(int p, int wid, int count, int arc, int am
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
     const std::int64_t base = at(r_.weapon, wid, 2) + (kind == 1 ? ammo_add(ammo) : 0);
     std::int64_t v = cdiv(static_cast<std::int64_t>(special_mods(mods).second) * base, 100);
-    v = stopped(cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v, 100));
+    v = within16(r_.stop_sums, cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v, 100));
     const int tech = static_cast<int>(at(r_.weapon, wid, 0));
     const std::int64_t sp = s16(space_given_m(s16(v), tech_level(p, tech), mini_category(tech)));
     const std::int64_t n = sp * s16(count);
@@ -271,7 +271,7 @@ std::int64_t ShipDesign::weapon_space_no_mini(int wid, int arc, int ammo, int mo
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
     const std::int64_t base = at(r_.weapon, wid, 2) + ammo_add(ammo);
     const std::int64_t v = static_cast<std::int64_t>(special_mods(mods).second) * base / 100;
-    return (arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v / 100;
+    return within16(r_.stop_sums, (arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v / 100);
 }
 
 // ---- the template -------------------------------------------------------------------------------------------------
@@ -320,7 +320,7 @@ void ShipDesign::template_costs(int p, RecordTable& t) const {
     const int dr = g16(t, kTDrive);
     p16(t, kTDriveCost, cost_given_m(at(r_.drive, dr, 7 + hull), tech_level(p, static_cast<int>(at(r_.drive, dr, 0)))));
     const int ar = g16(t, kTArmour);
-    p16(t, kTArmourCost, stopped(cdiv(at(r_.armour, ar, 2) * s16(at(r_.hull, hull, 0)), 100)));
+    p16(t, kTArmourCost, within16(r_.stop_sums, cdiv(at(r_.armour, ar, 2) * s16(at(r_.hull, hull, 0)), 100)));
     for (int j = 0; j < kSlots; ++j) {
         const int wid = g16(t, kTWId + 2 * j);
         if (wid > 0) {
@@ -421,7 +421,7 @@ std::int64_t ShipDesign::base_speed(const RecordTable& t) const {
     const std::int64_t empty = at(r_.drive, dr, 19 + hull);
     const std::int64_t q = cdiv(g32(t, kTSpaceUsed) * 100, g32(t, kTHullSpace));
     const std::int64_t v = empty - cdiv(q * s16(empty - full), 100);
-    return full < s16(v) ? v : full;
+    return full < kept16(r_.stop_sums, v) ? v : full;
 }
 
 bool ShipDesign::has_special(const RecordTable& t, int sid) {

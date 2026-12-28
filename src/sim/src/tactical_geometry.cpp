@@ -635,7 +635,7 @@ int TacticalBattle::total_hits(int i) const {
             sum += each;
         }
     }
-    return sum;
+    return static_cast<int>(within16(c_.stops_sums(), sum));
 }
 
 // 1 = the attacker has won, -1 the defender, 666 both are gone, 0 the battle goes on (at most 50 rounds).

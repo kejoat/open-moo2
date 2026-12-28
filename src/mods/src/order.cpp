@@ -232,6 +232,23 @@ bool is_named(std::string_view place, std::string_view named) {
     }
 }
 
+// The sentence for a fault of the readers. One number outside its limits is told as such, in both languages (#1983).
+package::Said said(std::string_view why) {
+    constexpr std::string_view kIs = "': ", kOutside = " is outside ", kRange = "..";
+    const std::size_t name = why.find(kIs), outside = why.find(kOutside), range = why.find(kRange);
+    if (why.starts_with('\'') && name != std::string_view::npos && outside != std::string_view::npos &&
+        range != std::string_view::npos && name < outside && outside < range) {
+        const std::string_view place = why.substr(1, name - 1);
+        const std::string_view value = why.substr(name + kIs.size(), outside - name - kIs.size());
+        const std::string_view lowest = why.substr(outside + kOutside.size(), range - outside - kOutside.size());
+        const std::string_view highest = why.substr(range + kRange.size());
+        return {std::format("\"{}\" must be a whole number from {} to {}, not {}", place, lowest, highest, value),
+                std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", place, lowest, highest, value)};
+    }
+    return {std::format("these numbers do not go together: {}", why),
+            std::format("diese Zahlen passen nicht zusammen (auf Englisch: {})", why)};
+}
+
 // The names between the signs ' of a message.
 std::vector<std::string_view> names_in(std::string_view text) {
     std::vector<std::string_view> out;
@@ -285,8 +302,7 @@ Clash clash_of(std::string_view fault, const std::vector<std::shared_ptr<const M
     // In front stands the program's own file, which is not the one to look into.
     const std::size_t own = fault.find(": '");
     const std::string_view why = own == std::string_view::npos ? fault : fault.substr(own + 2);
-    Clash out{.problem = {.text = {std::format("these numbers do not go together: {}", why),
-                                   std::format("diese Zahlen passen nicht zusammen (auf Englisch: {})", why)}}};
+    Clash out{.problem = {.text = said(why)}};
     const std::vector<std::string_view> named = names_in(why);
     for (const std::size_t m : order | std::views::reverse) {
         for (const Number& n : wish[m]->numbers) {

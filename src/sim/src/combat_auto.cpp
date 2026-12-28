@@ -119,7 +119,7 @@ std::optional<int> Combat::q_beams(int a, int t) {
     for (;;) {
         if (s16(rnd(100)) >= thr) {
             const int d = rnd(static_cast<int>(hi - lo + 1));
-            q_damage(t, s16(d + lo - 1));
+            q_damage(t, kept16(r_.stop_sums, d + lo - 1));
             if (Q.u8(t, qf::state) == 1) {
                 t = q_target(a);
             }
@@ -146,7 +146,7 @@ int Combat::q_missiles(int a, int t) {
     }
     int dmg = s16(r_.weapon(w).dmax);
     if (Q.i16(a, qf::missile_bonus) > 0) {
-        dmg = s16(tdiv((Q.i16(a, qf::missile_bonus) + 100) * dmg, 100));
+        dmg = kept16(r_.stop_sums, tdiv((Q.i16(a, qf::missile_bonus) + 100) * dmg, 100));
     }
     int v = s16(ev - 70);
     const int owner = Q.u8(a, qf::owner);
@@ -196,7 +196,7 @@ int Combat::q_specials(int a, int t) {
     for (;;) {
         const std::int64_t lo = r_.weapon(w).dmin;
         const int d = rnd(static_cast<int>(r_.weapon(w).dmax - lo + 1));
-        q_damage(t, s16(d + lo - 1));
+        q_damage(t, kept16(r_.stop_sums, d + lo - 1));
         if (Q.u8(t, qf::state) == 1) {
             t = q_target(a);
         }
@@ -220,7 +220,7 @@ void Combat::q_bombs(int a) {
         const std::int64_t lo = r_.weapon(w).dmin;
         for (;;) {
             const int d = rnd(static_cast<int>(r_.weapon(w).dmax - lo + 1));
-            q_damage(0, s16(d + lo - 1));
+            q_damage(0, kept16(r_.stop_sums, d + lo - 1));
             if (Q.i16(0, qf::hit_points) <= Q.i16(0, qf::damage)) {
                 Q.w8(0, qf::state, 1);
             }
@@ -381,11 +381,11 @@ void Combat::q_load_home(const std::array<int, 9>& ships) {
         Q.w16(slot, qf::bomb_weapon, fortress ? 0 : hooks.best_bomb(side));
         Q.w16(slot, qf::special_weapon, fortress ? 0 : hooks.hull_special(side, hull));
         Q.w16(slot, qf::missile_defence, 0);
-        Q.w16(slot, qf::beam_defence, s16(h[4] + (fortress ? 45 : 95)));
-        Q.w16(slot, qf::beam_attack, s16(hooks.best_beam_attack(side) + 45));
+        Q.w16(slot, qf::beam_defence, kept16(r_.stop_sums, h[4] + (fortress ? 45 : 95)));
+        Q.w16(slot, qf::beam_attack, kept16(r_.stop_sums, hooks.best_beam_attack(side) + 45));
         Q.w16(slot, qf::beam_bonus, 105);
         Q.w16(slot, qf::missile_bonus, 0);
-        Q.w16(slot, qf::hit_points, s16(tdiv(static_cast<std::int64_t>(arm + 100) * h[5], 100)));
+        Q.w16(slot, qf::hit_points, kept16(r_.stop_sums, tdiv(static_cast<std::int64_t>(arm + 100) * h[5], 100)));
         Q.w16(slot, qf::damage, 0);
         s_.count = s16(s_.count + 1);
     };
@@ -443,13 +443,15 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
         Q.w16(slot, qf::shield, shield);
         const int hull_hp = hull < 9 ? r_.hull[static_cast<std::size_t>(hull)][5] : 0;
         Q.w16(slot, qf::hit_points,
-              !lay.from_monsters(Q.u8(slot, qf::owner)) ? s16(tdiv(static_cast<std::int64_t>(arm + 100) * hull_hp, 100))
-                                                        : hull_hp);
+              !lay.from_monsters(Q.u8(slot, qf::owner))
+                  ? kept16(r_.stop_sums, tdiv(static_cast<std::int64_t>(arm + 100) * hull_hp, 100))
+                  : hull_hp);
         Q.w16(slot, qf::missile_defence, 0);
         Q.w16(slot, qf::beam_bonus, 0);
         Q.w16(slot, qf::missile_bonus, 0);
         Q.w16(slot, qf::beam_attack, comp_att);
-        Q.w16(slot, qf::beam_defence, s16((hull < 9 ? r_.hull[static_cast<std::size_t>(hull)][4] : 0) + def_base));
+        Q.w16(slot, qf::beam_defence,
+              kept16(r_.stop_sums, (hull < 9 ? r_.hull[static_cast<std::size_t>(hull)][4] : 0) + def_base));
         // Bonuses of the ship's specials by their kind (only the best of each counts).
         for (int c = 0; c < 0x27; ++c) {
             if (((T.u8(idx, 0x17 + (c >> 3)) >> (c & 7)) & 1) != 0 &&
@@ -485,11 +487,11 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
                 }
             }
         }
-        Q.w16(slot, qf::beam_defence, s16(Q.i16(slot, qf::beam_defence) + att_c + bonus_a));
-        Q.w16(slot, qf::missile_bonus, s16(Q.i16(slot, qf::missile_bonus) + att_d + bonus_b));
-        Q.w16(slot, qf::beam_attack, s16(Q.i16(slot, qf::beam_attack) + att_a + stack1));
-        Q.w16(slot, qf::beam_bonus, s16(Q.i16(slot, qf::beam_bonus) + att_b + bonus_b));
-        Q.w16(slot, qf::missile_defence, s16(Q.i16(slot, qf::missile_defence) + att_e));
+        Q.w16(slot, qf::beam_defence, kept16(r_.stop_sums, Q.i16(slot, qf::beam_defence) + att_c + bonus_a));
+        Q.w16(slot, qf::missile_bonus, kept16(r_.stop_sums, Q.i16(slot, qf::missile_bonus) + att_d + bonus_b));
+        Q.w16(slot, qf::beam_attack, kept16(r_.stop_sums, Q.i16(slot, qf::beam_attack) + att_a + stack1));
+        Q.w16(slot, qf::beam_bonus, kept16(r_.stop_sums, Q.i16(slot, qf::beam_bonus) + att_b + bonus_b));
+        Q.w16(slot, qf::missile_defence, kept16(r_.stop_sums, Q.i16(slot, qf::missile_defence) + att_e));
         Q.w16(slot, qf::leader, T.i16(idx, 0x74));
         Q.w16(slot, qf::damage, T.i16(idx, 0x7D));
         s_.count = s16(s_.count + 1);
@@ -556,7 +558,8 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
             Q.w16(cnt, qf::bomb_weapon, best_bomb);
             Q.w16(cnt, qf::shield, shield);
             Q.w16(cnt, qf::hit_points,
-                  s16(tdiv(static_cast<std::int64_t>(arm + 100) * r_.hull[static_cast<std::size_t>(hull)][5], 100)));
+                  kept16(r_.stop_sums,
+                         tdiv(static_cast<std::int64_t>(arm + 100) * r_.hull[static_cast<std::size_t>(hull)][5], 100)));
             Q.w16(cnt, qf::missile_defence, 0);
             Q.w16(cnt, qf::damage, 0);
             Q.w16(cnt, qf::beam_defence, r_.hull[static_cast<std::size_t>(hull)][4]);

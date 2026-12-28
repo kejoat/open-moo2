@@ -360,7 +360,7 @@ int Combat::attack_bonus(int i) const {
     if (!layout_of(s_.players).special(owner)) {
         v += s_.players.i8(owner, pf::race_attack);
     }
-    return s16(v);
+    return kept16(r_.stop_sums, v);
 }
 
 // Beam (missile 0) or missile defence: speed, crew, devices, fleet, race.

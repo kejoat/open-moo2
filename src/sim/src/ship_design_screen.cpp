@@ -112,15 +112,16 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     v.armour = t.i16(0, kTArmour);
     const int hp = cell(design.hull, v.hull, 2, kDesignHulls);
     const int pct = cell(design.armour, v.armour, 1, kDesignArmours);
-    v.armour_points = hp + hp * pct / 100;
+    v.armour_points = static_cast<int>(within16(design.stop_sums, hp + hp * pct / 100));
     if (triple) {
-        v.armour_points *= 3;
+        v.armour_points = static_cast<int>(within16(design.stop_sums, v.armour_points * 3));
     }
     v.shield = t.i16(0, kTShield);
     const int level = cell(design.shield, v.shield, 13, kDesignShields);
-    v.shield_strength = (v.hull < 5 ? v.hull + 1 : v.hull + 2) * level * 5;
+    v.shield_strength =
+        static_cast<int>(within16(design.stop_sums, (v.hull < 5 ? v.hull + 1 : v.hull + 2) * level * 5));
     if (ShipDesign::has_special(t, kSpecialShieldBoost)) {
-        v.shield_strength = v.shield_strength * 3 / 2;
+        v.shield_strength = static_cast<int>(within16(design.stop_sums, v.shield_strength * 3 / 2));
     }
     v.shield_blocked = level + (ShipDesign::has_special(t, kSpecialDamageReduce) ? 3 : 0);
     v.computer = t.i16(0, kTComputer);

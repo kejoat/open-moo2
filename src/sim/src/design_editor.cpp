@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/kept16.hpp"
 #include "ship_design_internal.hpp"
 #include "watcom_sort.hpp"
 
@@ -151,7 +152,7 @@ ShipDesignView DesignEditor::view() const {
         const int hull_cost = rules_->hull[static_cast<std::size_t>(std::clamp(v.hull, 0, kDesignHulls - 1))][0];
         const auto least = static_cast<int>(sd.govt_discount(player_, hull_cost / 2));
         const int old_cost = sd.slot_copy(player_, slot_).i16(0, kDCost);
-        v.cost = std::max(least, (s16(v.cost) - old_cost) * 2);
+        v.cost = std::max(least, static_cast<int>(within16(rules_->stop_sums, (s16(v.cost) - old_cost) * 2)));
         v.refit = true;
     }
     return v;

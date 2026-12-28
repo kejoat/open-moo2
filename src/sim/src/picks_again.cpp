@@ -51,7 +51,7 @@ CustomRace race_of_record(const PicksAgainRules& rules, const std::array<std::in
     for (std::size_t k = 1; k <= kStatGroups; ++k) {
         picks[k] = 0;
         for (std::size_t value = 1; value <= 3; ++value) {
-            if (bytes[k] == rules.amount[3 * k + value]) {
+            if (bytes[k] != 0 && bytes[k] == rules.amount[3 * k + value]) {
                 picks[k] = static_cast<std::int8_t>(value);
                 break;
             }

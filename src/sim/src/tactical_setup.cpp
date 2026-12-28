@@ -229,7 +229,7 @@ void Setup::internal_space(int i) {
     const auto& hi = c_.setup->hull_internal[static_cast<std::size_t>(std::min(hull, 8))];
     S.w16(i, sf::drive_max, S.u8(i, sf::drive) == 0 ? 0 : hi[1]);
     if (bit_of(S, i, sf::specials, 0x1B) && !bit_of(S, i, sf::damaged_specials, 0x1B)) {
-        S.w16(i, sf::drive_max, S.i16(i, sf::drive_max) * 3);
+        S.w16(i, sf::drive_max, kept16(dr().stop_sums, S.i16(i, sf::drive_max) * 3));
     }
     S.w16(i, sf::computer_max, hi[0]);
     for (int k = 0; k < 8; ++k) {
@@ -245,7 +245,7 @@ void Setup::internal_space(int i) {
                                         S.i16(i, slot_field(k, sf::w_mods))));
         const int per = space / 10 < 2 ? 1 : s16(space / 10);
         S.w16(i, kWeaponUnitHp + 2 * k, per);
-        S.w16(i, kWeaponHp + 2 * k, S.u8(i, slot_field(k, sf::w_count)) * per);
+        S.w16(i, kWeaponHp + 2 * k, kept16(dr().stop_sums, S.u8(i, slot_field(k, sf::w_count)) * per));
     }
     for (int k = 0; k < 8; ++k) {
         S.w16(i, kSpecialHp + 2 * k, 0);
@@ -468,7 +468,8 @@ void Setup::load_colony(int colony, bool with_base) {
     }
     const int best_shield = tech_.shield(def);
     S.w16(0, sf::shield_facing,
-          S.i16(0, sf::shield_facing) + dr().shield[static_cast<std::size_t>(std::clamp(best_shield, 0, 5))][13]);
+          kept16(dr().stop_sums, S.i16(0, sf::shield_facing) +
+                                     dr().shield[static_cast<std::size_t>(std::clamp(best_shield, 0, 5))][13]));
     S.w8(0, sf::computer, tech_.computer(owner));
     const int armour = tech_.armour(owner);
     S.w8(0, sf::hull_class, 5);
@@ -605,10 +606,10 @@ void Setup::load_base(int kind) {
         S.w8(i, static_cast<int>(k), k < name.size() ? static_cast<unsigned char>(name[k]) : 0);
     }
     S.w16(i, sf::structure_max, c_.tactical->hull_tactical[static_cast<std::size_t>(kind)][0]);
-    S.w16(i, sf::armour, s16(bonus * hull[2] / 100 + hull[2]));
+    S.w16(i, sf::armour, kept16(dr().stop_sums, bonus * hull[2] / 100 + hull[2]));
     int space = s16(hull[1]);
     if (knows(def, 0x170)) {
-        space = s16(space * 5 / 4);
+        space = kept16(dr().stop_sums, space * 5 / 4);
     }
     const int half = s16(space / 2);
     const int rest = s16(space - half);
@@ -627,7 +628,7 @@ void Setup::load_base(int kind) {
     int n = 0;
     if (knows(def, 0x169)) {
         set_bit(S, i, sf::specials, 0xE);
-        S.w16(i, sf::armour, S.i16(i, sf::armour) * 3);
+        S.w16(i, sf::armour, kept16(dr().stop_sums, S.i16(i, sf::armour) * 3));
         n = 1;
     }
     // A device the base gets when the empire knows one of the technologies: up to 8, by special id.
@@ -655,9 +656,11 @@ void Setup::load_base(int kind) {
             set_bit(S, i, sf::specials, d.bit);
         }
     }
-    S.w16(i, sf::structure_max, S.i16(i, sf::structure_max) + s16(bonus * S.i16(i, sf::structure_max) / 100));
+    S.w16(i, sf::structure_max,
+          kept16(dr().stop_sums,
+                 S.i16(i, sf::structure_max) + kept16(dr().stop_sums, bonus * S.i16(i, sf::structure_max) / 100)));
     if (has_special(i, 0x1B) != 0) {
-        S.w16(i, sf::structure_max, S.i16(i, sf::structure_max) * 3);
+        S.w16(i, sf::structure_max, kept16(dr().stop_sums, S.i16(i, sf::structure_max) * 3));
     }
     for (int k = 0; k < 8 * 11; ++k) {
         S.w8(i, sf::weapon_base + k, 0);
