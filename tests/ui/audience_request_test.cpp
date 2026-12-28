@@ -5,6 +5,8 @@
 // tests/app/audience_play_data_test.cpp.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -134,6 +136,24 @@ TEST_CASE("empire request: an exchange lists the technologies", "[ui][audience][
     SECTION("none") {
         CHECK(s.screen->handle(click_at(60, entry_y(2))).kind == Kind::pop);
         CHECK(s.sent == std::vector<std::string>{"answer 0 2 0 0"});
+    }
+}
+
+TEST_CASE("empire request: an exchange shows eight technologies a page (#2041)", "[ui][audience][diplomacy]") {
+    for (const std::size_t count : {std::size_t{8}, std::size_t{10}}) {
+        INFO(count << " technologies");
+        Scene s(0x65, 0, std::vector<std::uint16_t>(count, 40));
+        (void)s.screen->handle(click_at(400, 300));  // the greeting goes, the list comes
+        const std::vector<std::string>& shown = s.screen->state().pick.entries;
+        // Seen in the original on 2026-12-28: ten technologies stand as eight, "next page" and the refusal.
+        REQUIRE(shown.size() == (count > 8 ? 10 : 9));
+        CHECK(shown.back() == "forget it");
+        CHECK((shown[8] == "next") == (count > 8));
+        if (count > 8) {
+            CHECK(s.screen->handle(click_at(60, entry_y(8))).kind == Kind::stay);
+            CHECK(s.screen->state().pick.entries.size() == 4);  // "previous page", two technologies, the refusal
+            CHECK(s.sent.empty());
+        }
     }
 }
 
