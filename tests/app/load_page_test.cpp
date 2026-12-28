@@ -686,6 +686,7 @@ TEST_CASE("load page: where Windows refuses long paths the folder says so, not t
 TEST_CASE("load page: the only save of a playthrough goes while the list is open: back to the playthroughs (#2095)",
           "[app][load-page]") {
     Game g = quiet_game("openmoo2-shelf-gone");
+    g.session.in_game = false;  // else the running game is saved first, one more save of the first playthrough
     put(g.root / "SAVE1.GAM", 7, 35001, 1);
     put(g.root / "SAVE2.GAM", 8, 35002, 2);
     ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
@@ -708,6 +709,7 @@ TEST_CASE("load page: the only save of a playthrough goes while the list is open
 TEST_CASE("load page: a save that another program holds keeps its line in its playthrough (#2095)",
           "[app][load-page]") {
     Game g = quiet_game("openmoo2-shelf-held-line");
+    g.session.in_game = false;  // else the running game is saved first, one more save of the first playthrough
     put(g.root / "SAVE1.GAM", 7, 35001, 1);
     put(g.root / "SAVE2.GAM", 8, 35002, 2);
     ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
