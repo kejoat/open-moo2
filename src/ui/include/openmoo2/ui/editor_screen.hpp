@@ -327,6 +327,9 @@ private:
     int cursor_star_ = -1;       // the star the arrow keys are at
     int seen_star_ = -1;         // the star under the pointer
     std::size_t first_line_ = 0;
+    // The switch for larger boxes changes the large page's letters and lines without another canvas (#1920).
+    void follow_look();
+    bool large_letters_ = false;
     std::string note_{};
     int note_ticks_ = 0;
     std::uint32_t ticks_ = 0;

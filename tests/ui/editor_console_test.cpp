@@ -456,6 +456,42 @@ TEST_CASE("editor, large page: a text with room for all of its lines begins with
     CHECK(d.plan().begin.ends_with("lineZ"));
 }
 
+TEST_CASE("editor, large page: larger boxes keep the line at the end of a long text in sight (#1920)",
+          "[ui][editor][console]") {
+    Desk d;
+    d.fields.stack.set_canvas({1280, 720}, {.now = true});
+    editor::Plan plan = d.plan();
+    plan.begin.clear();
+    for (int line = 0; line < 40; ++line) {
+        plan.begin += line == 0 ? "first" : "\nline";
+    }
+    REQUIRE(d.desk->work->change("long", plan).empty());
+    while (d.screen->page() != EditorPage::words) {
+        d.press(kNext);
+    }
+    d.press(kConsole);
+    d.screen = dynamic_cast<EditorScreen*>(d.fields.stack.top());
+    REQUIRE(d.screen != nullptr);
+    render::Rect area = d.spot(kArea).rect;
+    // The wheel to the end of the text, and the cursor at the end of its last line.
+    for (int n = 0; n < 60; ++n) {
+        ui::InputEvent wheel;
+        wheel.type = ui::InputEvent::Type::mouse_wheel;
+        wheel.pos = {area.x + 8, area.y + 8};
+        wheel.wheel = -1;
+        d.fields.stack.handle(wheel);
+    }
+    d.fields.click({area.x + area.w - 4, area.y + area.h - 8});
+    AccessSettings large;
+    large.large_boxes = true;
+    ui::set_access_look(large);
+    area = d.spot(kArea).rect;
+    d.fields.click({area.x + area.w - 4, area.y + area.h - 8});
+    d.fields.type("Z");
+    ui::set_access_look({});
+    CHECK(d.plan().begin.ends_with("lineZ"));
+}
+
 TEST_CASE("editor, large page: a goal can be removed only where it is in sight", "[ui][editor][console]") {
     for (const render::Size canvas : {render::Size{854, 480}, render::Size{1280, 720}}) {
         Console d(canvas);
