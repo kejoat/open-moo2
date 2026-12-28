@@ -146,10 +146,14 @@ PixelImage without_word_across(const PixelImage& button, std::int32_t x0, std::i
     return out;
 }
 
-// How a word is painted on metal: the colour of the letters and how much lighter the metal beside them is.
+// How a word is painted on metal: the colour of the letters, and what softens them. The painted strokes do not end on
+// whole pixels: the pixel left of one is partly dark, on some buttons the last one of it is not wholly. The light falls
+// from the upper left, so only the metal at the right and below is lighter (measured, #1885).
 struct WordLook {
     Tone body{};
-    std::int32_t glow = 0;
+    std::int32_t glow = 0;            // how much lighter that metal is
+    std::int32_t before = 0;          // sixteenths of a stroke on the pixel left of it
+    std::int32_t last = kLetterFull;  // sixteenths that its last pixel keeps
 };
 constexpr Tone kHeldLetters{252, 136, 0};  // the original's orange of a held button
 
@@ -163,10 +167,17 @@ void write_word(PixelImage& button, const PlacedWord& word, const WordLook& look
             if (under < 0) {
                 continue;
             }
-            const std::int32_t cover = word.cover_at(x, y);
-            const std::int32_t near = std::max(
-                {word.cover_at(x + 1, y), word.cover_at(x - 1, y), word.cover_at(x, y + 1), word.cover_at(x, y - 1)});
-            const bool lighter = near > kSolid && look.glow > 0 && cover < kLetterFull;
+            const std::int32_t own = word.cover_at(x, y);
+            const std::int32_t left = word.cover_at(x - 1, y);
+            const std::int32_t right = word.cover_at(x + 1, y);
+            std::int32_t cover = own;
+            if (own > kSolid && right < kSolid && left > kSolid) {
+                cover = own * look.last / kLetterFull;
+            } else if (own < kSolid && left < kSolid) {
+                cover = std::max(own, right * look.before / kLetterFull);
+            }
+            const bool lighter =
+                std::max(left, word.cover_at(x, y - 1)) >= kSolid && look.glow > 0 && own < kLetterFull;
             if (cover == 0 && !lighter) {
                 continue;
             }
@@ -676,11 +687,9 @@ PixelImage lettered(const MetalButton& button, std::string_view word, const Pain
     PixelImage out = button.wide;
     PlacedWord letters = place_menu_word(word, MenuLetters::game_menu, out.size, button.half_top);
     letters.at.x += held ? 1 : 0;
-    write_word(out, letters,
-               {held ? kHeldLetters : kDark, held                              ? 10
-                                             : button.look == MenuLook::dimmed ? 5
-                                                                               : 14},
-               paints);
+    constexpr std::int32_t kBefore = 7;
+    const std::int32_t glow = held ? 10 : button.look == MenuLook::dimmed ? 5 : 20;
+    write_word(out, letters, {.body = held ? kHeldLetters : kDark, .glow = glow, .before = kBefore}, paints);
     return out;
 }
 
@@ -794,7 +803,7 @@ PixelImage options_console(const PixelImage& console, std::string_view title, co
     }
     constexpr std::int32_t kTitleHalfTop = 43;
     PlacedWord letters = place_menu_word(title, MenuLetters::title, {2 * kPlateMiddle, kPlateBottom}, kTitleHalfTop);
-    write_word(high, letters, {{104, 100, 92}, 0}, paints);
+    write_word(high, letters, {.body = {104, 100, 92}}, paints);
     // The field ends in plain dark where the rows meet.
     constexpr std::int32_t kFieldLeft = 44, kFieldRight = 436, kCut = 187;
     const std::int16_t dark = console.at(220, 150);
@@ -830,7 +839,9 @@ PixelImage console_button(const OptionsSource& source, std::size_t model, std::s
                           : without_word(painted, at.left, at.right, at.top, at.top + 14, paints);
     PlacedWord letters = place_menu_word(word, MenuLetters::console, out.size, 2 * at.top + 3 + (held ? 2 : 0));
     letters.at.x += held ? 1 : 0;
-    write_word(out, letters, {held ? kHeldLetters : kDark, look == MenuLook::plain ? 3 : 0}, paints);
+    // These painted words have no light beside them.
+    constexpr std::int32_t kBefore = 3, kLast = 10;
+    write_word(out, letters, {.body = held ? kHeldLetters : kDark, .before = kBefore, .last = kLast}, paints);
     return out;
 }
 
