@@ -425,6 +425,11 @@ TEST_CASE("game sound: rooms and music from behind are not asked of a dead conne
     const auto run = [&](int ticks) {
         for (int i = 0; i < ticks; ++i) {
             p.server.now += kTick;
+            for (MadeUpSink* const s : p.server.sinks) {  // the device takes the sound, else it counts as dead again
+                if (p.server.plays && s->is_open) {
+                    s->queued -= std::min(s->queued, static_cast<std::size_t>(kTick.count()) * kRate / 1000);
+                }
+            }
             sound.tick();
         }
     };
