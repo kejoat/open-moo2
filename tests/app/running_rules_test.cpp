@@ -1072,6 +1072,12 @@ Game armed_game(const std::string& name, const content::GameRules& tables, bool 
     arm(*t, tables, 0, true, true);
     arm(*t, tables, 1, true, false);
     arm(*t, tables, 2, false, true);
+    // A ship in a queue, bought in this turn: its price stands in its own record.
+    t->num_ships = std::max(t->num_ships, 1);
+    t->ships.w8(0, 0x63, 0);
+    t->ships.w16(0, 0x5E, 777);
+    t->colonies.w16(0, 0x115, -100 & 0xFFFF);
+    t->colonies.w16(0, 0x12C, 40);
     auto next = std::make_shared<save::SaveFile>(*g.session.save);
     REQUIRE_FALSE(save::apply_turn_state(*next, *t, "game").has_value());
     g.session.save = std::move(next);
@@ -1094,6 +1100,12 @@ TEST_CASE("running rules: the designs of every person get the price of the new r
             const Slots second = stored(s, 1);
             const auto seed = save::to_turn_state(*s.save, "game")->rng.seed();
             std::vector<int> before;
+            const auto ship_of = [&s] {
+                const auto t = save::to_turn_state(*s.save, "game");
+                REQUIRE(t.has_value());
+                return std::array<int, 3>{t->ships.u16(0, 0x5E), t->colonies.u16(0, 0x115), t->colonies.u16(0, 0x12C)};
+            };
+            REQUIRE(ship_of() == std::array<int, 3>{777, 0xFF9C, 40});
             // Off to on and back again.
             Ids rules = s.sidecar->options;
             for (const bool on : {true, false}) {
@@ -1107,6 +1119,7 @@ TEST_CASE("running rules: the designs of every person get the price of the new r
                 CHECK(stored(s, 1).rest == second.rest);
                 CHECK(stored(s, 2).prices == computer.prices);  // until the next technology
                 CHECK(stored(s, 2).rest == computer.rest);
+                CHECK(ship_of() == std::array<int, 3>{777, 0xFF9C, 40});
                 CHECK(save::to_turn_state(*s.save, "game")->rng.seed() == seed);
                 if (!simple) {
                     CHECK(stored(s, 0).prices != before);  // the rule makes the weapon cheaper for this empire

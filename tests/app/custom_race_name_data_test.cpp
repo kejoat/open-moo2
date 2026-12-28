@@ -8,6 +8,7 @@
 
 #include "new_game_walk.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/save.hpp"
 #include "running_game.hpp"
@@ -75,50 +76,62 @@ TEST_CASE("custom race: the typed name is the name of the race in the game (need
     }
 }
 
-// --save-to never writes over a save of the original in the Remake: the start is refused, and the game that was open
-// stays whole (#1992).
-TEST_CASE("new game: a start refused at the export leaves the game of before as it was (needs MOO2_LBX_DIR)",
+// A new game that fails after it was made: the game of before stays whole, and the player is told why (#2000).
+TEST_CASE("new game: whatever fails after the game is made, the game of before goes on (needs MOO2_LBX_DIR)",
           "[app][newgame][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    const auto root = openmoo2::test::unique_root("new-game-refused");
-    std::filesystem::create_directories(root);
-    const auto target = root / "SAVE1.GAM";
-    REQUIRE(save::write_original_save_file(target, openmoo2::test::saves::synthetic_game(7, 35001)).has_value());
-    const std::string bytes = openmoo2::test::saves::bytes_of(target);
-    for (const int humans : {1, 2}) {
-        CAPTURE(humans);
+    enum class Fails { refused_target, write, map, next_player };
+    for (const Fails fails : {Fails::refused_target, Fails::write, Fails::map, Fails::next_player}) {
+        CAPTURE(static_cast<int>(fails));
+        const auto root = openmoo2::test::unique_root("new-game-refused");
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root);
         Menu game(dir, save::SidecarMode::modern);
-        game.options.save_to = content::to_utf8(target);
+        if (fails == Fails::refused_target) {  // a save of the original under the name
+            const auto target = root / "SAVE1.GAM";
+            REQUIRE(
+                save::write_original_save_file(target, openmoo2::test::saves::synthetic_game(7, 35001)).has_value());
+            game.options.save_to = content::to_utf8(target);
+        } else if (fails == Fails::write) {  // something stands where the file is written first
+            const auto target = root / "new.omsave";
+            std::filesystem::create_directories(root / "new.omsave.tmp" / "in the way");
+            game.options.save_to = content::to_utf8(target);
+        }
         const auto before = std::make_shared<const save::SaveFile>(openmoo2::test::saves::synthetic_game(9, 35007));
+        const auto campaign = std::make_shared<const app::CampaignGame>();
         game.session.save = before;
         game.session.save_name = "before";
         game.session.journal = {"a line of the game before"};
         game.session.sidecar = save::Sidecar{};
         game.session.sidecar->mode = save::SidecarMode::modern;
+        game.session.campaign = campaign;
         game.session.viewer = 1;
-        if (humans == 1) {
-            press(game.stack, ui::Key::character, 'n');
-        } else {
-            press(game.stack, ui::Key::character, 'm');
-            click(game.stack, {425, 177});
+        std::vector<app::NewGameChoices> humans{{.race = 0, .ruler_name = "One", .banner = 1}};
+        if (fails == Fails::next_player) {
+            humans.push_back({.race = 1, .ruler_name = "Two", .banner = 2});
         }
-        click(game.stack, {480, 403});
-        press(game.stack, ui::Key::enter);
-        choose_custom_race(game.stack, {400, 110}, nullptr, {140, 180});
-        if (humans == 2) {
-            click(game.stack, {318, 228});
-            choose_custom_race(game.stack, {400, 158}, nullptr, {260, 180});
-            click(game.stack, {318, 265});
-            click(game.stack, {260, 314});
+        // The hook of a campaign: it takes the pictures away, so the map or the next player cannot be shown.
+        app::PrepareCampaign prepare{};
+        if (fails == Fails::map || fails == Fails::next_player) {
+            prepare = [&game](save::SaveFile&) -> Expected<std::shared_ptr<const app::CampaignGame>, std::string> {
+                game.session.assets.reset();
+                return std::shared_ptr<const app::CampaignGame>{};
+            };
         }
+        sim::NewGameSettings settings;
+        settings.players = 4;
+        const auto started = app::start_new_game(game.options, game.session, settings, humans, prepare);
+        CHECK_FALSE(started.has_value());
+        CHECK_FALSE(game.session.data_notice.empty());
         CHECK(game.session.save == before);
         CHECK(game.session.save_name == "before");
         CHECK(game.session.journal == std::vector<std::string>{"a line of the game before"});
+        CHECK(game.session.campaign == campaign);
         CHECK(game.session.viewer == 1);
         CHECK(game.session.save_to.empty());
-        CHECK(openmoo2::test::saves::bytes_of(target) == bytes);
+        CHECK_FALSE(game.session.in_game);
     }
 }
