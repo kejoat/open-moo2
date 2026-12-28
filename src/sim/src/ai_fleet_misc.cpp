@@ -6,6 +6,7 @@
 #include <cstddef>
 
 #include "ai_internal.hpp"
+#include "leader_service.hpp"
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
@@ -1354,7 +1355,10 @@ int AiFleets::lose_ship_in_flight(int empire) {
         return -1;
     }
     // What the turn summary needs; the ship's officer is saved if possible.
-    const int officer = sh.i16(lost, kShOfficer);
+    int officer = sh.i16(lost, kShOfficer);
+    if (officer != -1 && lr_.fix_gone_stays_gone && stays_gone(s.leaders, sh, officer)) {
+        officer = -1;  // he serves nobody: no other ship takes him, and the news does not name him (#2072)
+    }
     flight_loss_.ship = lost;
     flight_loss_.star = (sh.u16(lost, kShLoc) + 12) & 0xFF;
     flight_loss_.leader = officer;
