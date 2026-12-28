@@ -172,6 +172,7 @@ bool load_visit(Visit& v, std::string& error) {
     v.view = std::move(*view);
     v.art = std::move(*art);
     v.layout = v.art->layout;
+    v.session.ground_horizon = ui::ground_horizon(*v.layout);
     v.seen = s.revision;
     v.stale = false;
     return true;

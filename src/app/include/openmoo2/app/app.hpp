@@ -57,6 +57,7 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/colony_layout.hpp"
 #include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
@@ -251,6 +252,9 @@ struct Session {
     // The colony whose screen (or build screen, landing, ground combat) was open last, as long as the program runs: the
     // original starts the numbers for the build screen's largest design from it (sim::OpenBuildScreen).
     std::uint16_t shown_colony = 0;
+    // What the colony, build or ground combat screen that was open last leaves to the next ground combat of Classic
+    // (ui::ground_horizon). In no saved game, as in the original.
+    std::int32_t ground_horizon = ui::kGroundHorizon;
     // The command points the command summary counted: the map's panel shows them from then on, until an order or a turn
     // makes another save (`of`) with its own sums (docs/re/galaxy-map.md "The boxes behind the panel values").
     struct CommandCount {
