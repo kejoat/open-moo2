@@ -280,6 +280,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #films_volume = auto
 
+## Silent while you work in another window or the game is minimised.
+## Values: true or false. Default: false. Example: background_mute = true
+## Only in the Remake.
+#background_mute = false
+
 ## Voices (kept for later: the game has none outside its videos).
 ## Values: a whole number 0 to 100. Default: 100. Example: voice_volume = 80
 #voice_volume = 100

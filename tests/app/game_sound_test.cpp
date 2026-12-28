@@ -4,6 +4,7 @@
 // sound gets it (#1646). Nothing is heard, no game data.
 #include "../../src/app/src/game_sound.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdint>
@@ -327,4 +328,53 @@ TEST_CASE("game sound: music, effects, clicks and a film each have their volume,
     CHECK(app::volumes_of(effective_comfort_settings(stored, false)) ==
           audio::Volumes{.music = 50, .effects = 40, .clicks = 40, .films = 10});
     CHECK(app::volumes_of(effective_comfort_settings(stored, true)) == audio::Volumes::two(50, 80));
+}
+
+TEST_CASE("game sound: in the background everything goes down softly and comes back as it was (#1874)",
+          "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    Heard heard;
+    app::GameSound out(&files, heard.system(), audio::Volumes{.music = 80, .effects = 60, .clicks = 20, .films = 40});
+    Heard::Sink film;
+    out.watch_film(&film);
+    REQUIRE(out.start_music(1, true));
+    out.pass(2s);
+    REQUIRE(out.play_effect(1, 0));
+    const auto gains = [&] { return std::array{heard.sinks[0]->gain, heard.effects()[0]->gain, film.gain}; };
+    REQUIRE(gains() == std::array{80, 60, 40});
+    out.set_away(true);
+    int last = 80;
+    for (int n = 0; n < 5; ++n) {  // 50 ms each: no step is a jump
+        out.pass(50ms);
+        CHECK(gains()[0] == last - 16);
+        last = gains()[0];
+    }
+    CHECK(gains() == std::array{0, 0, 0});
+    // Everything goes on in silence: a new effect, a volume that changes, a change of the music.
+    REQUIRE(out.play_effect(41, 0));
+    CHECK(heard.effects()[1]->gain == 0);
+    out.set_volumes({.music = 100, .effects = 50, .clicks = 30, .films = 40});
+    CHECK(gains() == std::array{0, 0, 0});
+    REQUIRE(out.start_music(8, true));
+    out.pass(2s);
+    out.pass(2s);
+    CHECK(out.music_playing());
+    CHECK(heard.sinks[0]->opened);
+    CHECK(heard.sinks[0]->gain == 0);
+    out.set_away(false);
+    out.pass(125ms);
+    CHECK(gains() == std::array{50, 25, 20});
+    out.pass(125ms);
+    CHECK(gains() == std::array{100, 50, 40});
+    CHECK(heard.effects()[1]->gain == 30);
+}
+
+TEST_CASE("game sound: Classic never falls silent in the background (#1874)", "[app][audio][classic]") {
+    ComfortSettings stored;
+    stored.background_mute = true;
+    CHECK(effective_comfort_settings(stored, false).background_mute);
+    CHECK_FALSE(effective_comfort_settings(stored, true).background_mute);
+    CHECK_FALSE(default_comfort_settings().background_mute);
 }

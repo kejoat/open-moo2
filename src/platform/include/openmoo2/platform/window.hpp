@@ -166,6 +166,10 @@ public:
     // Whether a Shift key is held down now, while this window gets the keys.
     [[nodiscard]] bool shift_held() const noexcept;
 
+    // Whether the player is in this window: it gets the keys and is not minimised. A window nobody ever sees
+    // (WindowOptions::unseen) has no keys to lose; there only minimise_unseen() counts.
+    [[nodiscard]] bool in_front() const noexcept;
+
     // Another size for a window nobody sees (WindowOptions::unseen), as if the player had dragged its edge.
     void resize_unseen(render::Size size);
 

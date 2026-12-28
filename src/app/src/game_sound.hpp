@@ -64,6 +64,10 @@ public:
         set_volumes(audio::Volumes::two(music_percent, effects_percent));
     }
 
+    // The player has gone to another window and wants silence there (#1874): everything goes down within a quarter of a
+    // second, and comes back the same way. Nothing stops meanwhile.
+    void set_away(bool away);
+
     // audio::AudioBackend: one music track and four effect channels. As in the original a running track goes down first
     // and only then the next one comes up (docs/re/game-audio.md "How the music fades", #1674); nothing waits for it.
     bool start_music(audio::TrackId track, bool loop) override;
@@ -86,6 +90,9 @@ public:
 private:
     // A sink for one channel.
     [[nodiscard]] std::unique_ptr<audio::VolumeSink> make_sink(int percent) const;
+    // A volume with the way to silence in the background, and the same for every sink.
+    [[nodiscard]] int heard(int percent) const noexcept;
+    void apply_volumes();
     // The connection: a look at the queues, a new one, the place of the track that is heard now.
     void look_after_connection();
     void reconnect();
@@ -128,6 +135,8 @@ private:
     void fade_music(std::chrono::microseconds passed);
 
     audio::Volumes volumes_{};                 // the player's
+    bool away_ = false;
+    std::chrono::microseconds front_;          // the way back from silence, kFrontWay = as loud as set
     int level_ = 0;                            // that of the track now, on the original's scale of 0 to 127
     int fade_step_ = 0;                        // at every pass: percent up, or levels down (below 0); 0 = no fade
     std::chrono::microseconds fade_clock_{0};  // towards the next step

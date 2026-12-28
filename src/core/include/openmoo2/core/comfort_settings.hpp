@@ -128,6 +128,7 @@ struct ComfortSettings {
     int master_volume = 100;
     int clicks_volume = -1;
     int films_volume = -1;
+    bool background_mute = false;  // Remake: silent while another window has the keys or this one is minimised (#1874)
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
     int fade_speed = 100;

@@ -207,7 +207,8 @@ TEST_CASE("settings pages: a short page is a lower dialog around the same middle
         CHECK(at.line(at.visible() - 1).y + ui::kMetalRowPitch <= panel.y + at.rule_down());
         CHECK(panel.h - at.rule_down() == full.h - ui::SettingsLayout{}.rule_down());
     }
-    CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).at().visible() == 6);
+    CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).at().visible() < ui::SettingsLayout::kMostLines);
+    CHECK_FALSE(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).screen.scroller().scrolls());
     CHECK_FALSE(Fixture({}, nullptr, one_page(ui::SettingsPage::accessibility)).screen.scroller().scrolls());
     CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::interface_page)).screen.scroller().scrolls());
 }

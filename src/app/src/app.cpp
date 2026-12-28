@@ -5855,6 +5855,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     set_sound();
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
+        game_sound.set_away(comfort.background_mute && !window.in_front());
         music_of_screens(stack, game_audio);
         for (const audio::EffectOrder& order : session.pending_effects) {
             game_audio.order(order);

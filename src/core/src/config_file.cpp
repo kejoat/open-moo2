@@ -764,6 +764,8 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.comfort.clicks_volume; }));
     t.push_back(volume_key("films_volume", "The sound of the videos; auto = as loud as the effects.", 70,
                            [](auto& c) -> auto& { return c.comfort.films_volume; }));
+    t.push_back(flag_key("background_mute", "Silent while you work in another window or the game is minimised.",
+                         [](auto& c) -> auto& { return c.comfort.background_mute; }));
     t.push_back(number_key("voice_volume", "Voices (kept for later: the game has none outside its videos).", kVolumeMin,
                            kVolumeMax, 80, [](auto& c) -> auto& { return c.comfort.voice_volume; }));
 
