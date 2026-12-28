@@ -422,7 +422,7 @@ private:
             for (std::size_t r = 0; r < closed.size(); ++r) {
                 closed[r] = !open.allows(static_cast<int>(r)) || (r == campaign::kOwnRace && !own_fits_);
             }
-            screen->set_closed(closed, ui::kRaceNotHere.in(session_.language));
+            screen->set_closed(closed, ui::kRaceNotHere);
         }
         if (!back) {
             screen->hide_portrait_until_tick();
@@ -483,7 +483,7 @@ private:
         for (std::size_t r = 0; r < sim::kRaceCount; ++r) {
             closed[r] = std::ranges::count(c().open.own.pictures, static_cast<int>(r)) == 0;
         }
-        screen->set_closed(closed, ui::kPictureNotHere.in(session_.language));
+        screen->set_closed(closed, ui::kPictureNotHere);
         screen->set_seat({}, [self = shared_from_this()] { return self->go_back(Step::own_race); });
         return std::unique_ptr<ui::Screen>{std::move(screen)};
     }

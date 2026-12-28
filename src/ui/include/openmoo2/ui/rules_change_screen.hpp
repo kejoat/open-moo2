@@ -16,6 +16,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -69,7 +70,7 @@ private:
     std::shared_ptr<const ConsoleArt> art_;
     RulesChangeFacts facts_;
     Change change_;
-    Language language_;
+    LiveLanguage language_;
     std::vector<Line> lines_{};
     std::string problem_{};
     ListScroller scroller_;

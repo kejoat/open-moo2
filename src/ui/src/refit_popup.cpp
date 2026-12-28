@@ -337,11 +337,12 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
 
 // See the header.
 std::string refit_price_line(const sim::BuildScreenView& view, std::size_t ship, std::size_t design) {
-    const std::size_t at = view.refit_price_words.find("{}");
+    const std::string& words = view.refit_price_words.at(access_language() == Language::german ? 1 : 0);
+    const std::size_t at = words.find("{}");
     if (at == std::string::npos || ship >= view.refit_ships.size() || view.refit_ships[ship].price[design] < 0) {
         return {};
     }
-    std::string line = view.refit_price_words;
+    std::string line = words;
     return line.replace(at, 2, std::to_string(view.refit_ships[ship].price[design]));
 }
 

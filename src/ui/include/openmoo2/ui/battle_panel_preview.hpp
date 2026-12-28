@@ -20,6 +20,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_tiles.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -70,7 +71,7 @@ private:
     std::shared_ptr<const TacticalArt> map_;
     std::shared_ptr<const TacticalPanelArt> panel_;
     std::shared_ptr<const PreviewRules> rules_;
-    Language language_;
+    LiveLanguage language_;
     BattleOpenTabs tabs_{};  // the first tab of every tile is open, as in a new battle
     // What was drawn last: the plan, the small picture's colours, and these in the palette of the surface.
     BattleTilePlan plan_{};

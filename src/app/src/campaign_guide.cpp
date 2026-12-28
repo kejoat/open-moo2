@@ -578,6 +578,7 @@ CampaignGuide::Now CampaignGuide::look() {
         now.keep.insert(now.keep.end(), answer.keep.begin(), answer.keep.end());
         now.rather.insert(now.rather.end(), answer.rather.begin(), answer.rather.end());
         now.inside = answer.inside ? answer.inside : now.inside;
+        now.players_choice = now.players_choice || answer.players_choice;
         if (answer.mark) {
             now.answers.push_back(std::move(answer));
         }
@@ -616,7 +617,7 @@ CampaignGuide::Now CampaignGuide::look() {
 // ---- what reacts ----
 
 bool CampaignGuide::shut(const Now& now) const {
-    if (!running() || !guide_->only_marked || now.where == Now::Where::free) {
+    if (!running() || !guide_->only_marked || now.where == Now::Where::free || now.players_choice) {
         return false;
     }
     // What is not in sight cannot be clicked: then nothing is locked, so nobody is stuck. In a battle there is always a
@@ -851,6 +852,11 @@ void CampaignGuide::do_step() {
             OPENMOO2_LOG_DEBUG("app", "guide: '{}' waits for the player", name);
             doing_ = false;
         }
+        return;
+    }
+    if (now.players_choice) {
+        OPENMOO2_LOG_DEBUG("app", "guide: '{}' waits for the player's decision", name);
+        doing_ = false;
         return;
     }
     if (now.marked()) {

@@ -13,6 +13,7 @@
 
 #include "openmoo2/core/battle_panel.hpp"
 #include "openmoo2/ui/battle_panel_preview.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/page_buttons.hpp"
 
@@ -78,7 +79,7 @@ private:
     std::shared_ptr<BattlePanelPreview> preview_{};
     std::function<std::int32_t()> width_now_{};
     bool numbers_;
-    Language language_;
+    LiveLanguage language_;
     Handler handler_;
     ButtonRow buttons_;
     std::optional<std::size_t> focus_{};  // the line

@@ -156,7 +156,7 @@ TEST_CASE("campaign windows: a race the campaign does not allow cannot be taken"
     std::array<bool, kRaceButtons> closed{};
     closed.fill(true);
     closed[4] = false;
-    races.set_closed(closed, "not here");
+    races.set_closed(closed, {.en = "not here", .de = "nicht hier"});
     for (std::size_t b = 0; b < kRaceButtons; ++b) {
         const render::Point at = race_button_origin(b);
         races.handle(down({at.x + 5, at.y + 5}));

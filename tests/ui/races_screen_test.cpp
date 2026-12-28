@@ -9,6 +9,7 @@
 
 #include "held_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -257,4 +258,33 @@ TEST_CASE("races screen: the wheel with a spy mode held orders nothing on the ne
         stack.handle(wheel);
         asked.clear();
     }
+}
+
+TEST_CASE("races screen: the guide marks an empire where it stands, or the button to its page (#1920)",
+          "[ui][races][empires]") {
+    sim::RacesView view = two_empires();
+    view.rows.resize(2);
+    for (std::uint8_t k = 3; k < 15; ++k) {
+        view.rows.push_back(view.rows.front());
+        view.rows.back().empire = k;
+    }
+    ui::RacesScreen screen(view, std::make_shared<ui::RacesArt>());
+    const auto marked = [&](std::size_t row) {
+        ui::GuideAnswer out;
+        screen.guide_place({.part = ui::GuidePart::empire, .empire = static_cast<int>(screen.view().rows[row].empire)},
+                           out);
+        REQUIRE(out.mark);
+        return out.click;
+    };
+    const auto middle = [](render::Rect r) { return render::Point{r.x + r.w / 2, r.y + r.h / 2}; };
+    const std::size_t far = sim::kRacePanels + 1;
+    CHECK(marked(0) == middle(ui::races_portrait_rect(0, {})));
+    CHECK(marked(far) == middle(ui::races_page_button(1, {})));
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = -1;
+    screen.handle(wheel);
+    REQUIRE(screen.state().page == 1);
+    CHECK(marked(far) == middle(ui::races_portrait_rect(1, {})));
+    CHECK(marked(0) == middle(ui::races_page_button(0, {})));
 }

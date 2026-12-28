@@ -16,6 +16,7 @@
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -95,7 +96,7 @@ private:
     std::shared_ptr<const MetalArt> art_;
     std::vector<ModRow> rows_;
     std::string nothing_;
-    Language language_;
+    LiveLanguage language_;
     Actions actions_;
     Read read_{};
     bool cut_ = false;

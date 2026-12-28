@@ -519,8 +519,13 @@ Transition LeadersScreen::press_pool() {
 void LeadersScreen::lay_out_page() {
     layout_.page = page();
     ScrollBar& bar = page() == 0 ? state_.bar : state_.post_bar;
-    bar.track = kLeaderScrollBar.h + layout_.upper();
-    state_.bar.visible = page() == 0 ? layout_.grid_rows() : state_.bar.visible;
+    const std::int32_t track = kLeaderScrollBar.h + layout_.upper();
+    const std::int32_t visible = page() == 0 ? layout_.grid_rows() : bar.visible;
+    if (track != bar.track || visible != bar.visible) {
+        bar.previous = -1;  // another length: the bar stands anew where its list is (#1920)
+        bar.track = track;
+        bar.visible = visible;
+    }
     if (layout_.down() > 0) {
         place_names();  // the map stands at another place
     }

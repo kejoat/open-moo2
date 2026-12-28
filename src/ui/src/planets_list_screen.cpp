@@ -1603,8 +1603,8 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                     OPENMOO2_LOG_DEBUG("ui", "planets list: star {} has no listed planet, warning box", i);
                     state_.warning_open = true;
                     state_.warning =
-                        !view_.stars[i].explored && !unexplored_text_.empty()
-                            ? unexplored_text_
+                        !view_.stars[i].explored && !unexplored_text_[0].empty()
+                            ? unexplored_text_.at(access_language() == Language::german ? 1 : 0)
                             : format_game_text(art_->texts.h_string(kHNoPlanetsInStar),
                                                std::array<FormatArg, 1>{std::string_view{view_.stars[i].name}});
                 }

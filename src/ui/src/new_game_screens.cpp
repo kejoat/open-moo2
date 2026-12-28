@@ -1518,11 +1518,19 @@ RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Cho
     }
 }
 
-void RaceSelectScreen::set_closed(const std::array<bool, kRaceButtons>& closed, std::string_view note) {
+void RaceSelectScreen::set_closed(const std::array<bool, kRaceButtons>& closed, Bilingual note) {
     state_.closed = closed;
-    if (art_->fonts) {
-        state_.closed_note =
-            render::layout_paragraph(*art_->fonts, art_->note_style, render::utf8_to_font_text(note), kRaceTakenBox.w);
+    closed_words_ = note;
+    closed_in_.reset();
+    lay_note();
+}
+
+void RaceSelectScreen::lay_note() {
+    const Language now = access_language();
+    if (art_->fonts && closed_in_ != now) {
+        closed_in_ = now;
+        state_.closed_note = render::layout_paragraph(
+            *art_->fonts, art_->note_style, render::utf8_to_font_text(closed_words_.in(now)), kRaceTakenBox.w);
     }
 }
 
@@ -1607,6 +1615,7 @@ Transition RaceSelectScreen::tick() {
 }
 
 void RaceSelectScreen::draw(Surface& surface) {
+    lay_note();
     draw_race_select(surface, *art_, state_, &sides_);
 }
 

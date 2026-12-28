@@ -32,6 +32,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/campaign_note.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -332,7 +333,7 @@ private:
     FrameSides sides_;
     std::shared_ptr<sim::EmpireRoom> room_{};  // null: the original's 2 to 8
     sim::GalaxyOptions galaxy_{};
-    Language language_ = Language::english;
+    LiveLanguage language_ = Language::english;
     Now now_{};
     std::optional<OptionLimits> limits_{};
     int wanted_ = 0;  // the number of empires the player took last; a smaller galaxy may hold fewer
@@ -453,10 +454,13 @@ public:
         cancel_ = std::move(cancel);
     }
     // Remake, before a campaign (#994): the races it does not allow, and what stands in the place of their portrait
-    // (UTF-8).
-    void set_closed(const std::array<bool, kRaceButtons>& closed, std::string_view note);
+    // (in both languages: the player may choose the other one while the window is open).
+    void set_closed(const std::array<bool, kRaceButtons>& closed, Bilingual note);
 
 private:
+    void lay_note();  // the note of the closed races in the language of now
+    Bilingual closed_words_{};
+    std::optional<Language> closed_in_{};  // the language it was laid out in
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
     void point(render::Point p);  // the button under the pointer lights up, beside them the last one stays
     // The buttons shown: the picture choice has the last one only for the custom race used last.
@@ -900,7 +904,7 @@ private:
     PassClock passes_{PassClock::kHalfTimerPasses};
     sim::CustomRace kept_{};     // the race to return to when the refusal box closes
     std::string name_before_{};  // the name when its typing began; Escape gives it back
-    Language language_ = Language::english;
+    LiveLanguage language_ = Language::english;
     FrameSides sides_;
 };
 
