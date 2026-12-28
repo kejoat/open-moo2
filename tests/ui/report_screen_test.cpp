@@ -134,6 +134,14 @@ TEST_CASE("race report: the chosen entry follows the pointer and defaults to the
     screen.handle(move);
     CHECK(screen.state().chosen[0] == 1);
     CHECK(ui::entry_at(*art, screen.state(), {240, 130}) == 2);
+    // The fields of the original's table (#2138): the first entry has the heading's rows too, the next begins at 91.
+    CHECK(ui::entry_at(*art, screen.state(), {223, 64}) == 0);
+    CHECK(ui::entry_at(*art, screen.state(), {400, 90}) == 0);
+    CHECK(ui::entry_at(*art, screen.state(), {300, 91}) == 1);
+    CHECK(ui::entry_at(*art, screen.state(), {300, 103}) == 1);
+    CHECK(ui::entry_at(*art, screen.state(), {300, 104}) == -1);
+    CHECK(ui::entry_at(*art, screen.state(), {300, 112}) == 2);
+    CHECK(ui::entry_at(*art, screen.state(), {401, 91}) == -1);
 }
 
 TEST_CASE("race report: the last tab is remembered between openings", "[ui][report]") {

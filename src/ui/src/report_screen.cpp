@@ -52,6 +52,7 @@ constexpr std::int32_t kHeadingHeight = 16;
 constexpr std::int32_t kEntryPitch = 13;
 constexpr std::int32_t kGroupGap = 6;
 constexpr std::int32_t kEntryIndent = 10;
+constexpr std::int32_t kFieldAbove = 2;
 constexpr std::int32_t kEntryRight = 400;  // the right edge of an entry's click field
 constexpr std::size_t kHeadingFont = 3;
 constexpr std::size_t kEntryFont = 2;
@@ -276,7 +277,8 @@ std::vector<ReportEntryPlace> entry_places(const ReportArt& art, const ReportSta
         for (std::size_t i = 0; i < groups[g].entries.size(); ++i) {
             out.push_back({state.places.shown_page(place.page),
                            {x, place.y + kHeadingHeight + static_cast<std::int32_t>(i) * kEntryPitch,
-                            kEntryRight - kListX - kEntryIndent, kEntryPitch}});
+                            kEntryRight - kListX - kEntryIndent, kEntryPitch},
+                           i == 0});
         }
     }
     return out;
@@ -284,8 +286,14 @@ std::vector<ReportEntryPlace> entry_places(const ReportArt& art, const ReportSta
 
 int entry_at(const ReportArt& art, const ReportState& state, render::Point pos) {
     const std::vector<ReportEntryPlace> all = entry_places(art, state);
+    // The original's table of fields: from two rows above the entry's text; the first one of a group with its heading.
+    const auto field = [](const ReportEntryPlace& e) {
+        const std::int32_t up = e.first ? kHeadingHeight : kFieldAbove;
+        return render::Rect{e.field.x - kEntryIndent, e.field.y - up, kEntryRight - kListX + 1,
+                            kEntryPitch - kFieldAbove + up};
+    };
     const auto found = std::ranges::find_if(
-        all, [&](const ReportEntryPlace& e) { return e.page == state.page[state.tab] && e.field.contains(pos); });
+        all, [&](const ReportEntryPlace& e) { return e.page == state.page[state.tab] && field(e).contains(pos); });
     return found == all.end() ? -1 : static_cast<int>(found - all.begin());
 }
 
