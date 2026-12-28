@@ -24,6 +24,7 @@ GAME_ASKED = {
     ("include/openmoo2/app/app.hpp", "Session"): (3, "the questions themselves"),
     ("src/app.cpp", "make_sidecar"): (2, "what the save holds, the number of the turn's calculation in it"),
     ("src/app.cpp", "write_game_save"): (2, "the format of the save"),
+    ("src/app.cpp", "export_refusal"): (1, "what the format of the save refuses, asked before a game is given up"),
     ("src/app.cpp", "game_save_path"): (1, "the suffix of the save"),
     ("src/app.cpp", "zoom_of_turn"): (1, "the turn of a Classic game reads the zoom of the map"),
     ("src/app.cpp", "end_turn"): (1, "the order in which several people are calculated"),
