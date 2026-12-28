@@ -561,3 +561,46 @@ TEST_CASE("relations: the reputation stays at its limit with the counters' repai
         CHECK(rep == (repaired ? -128 : 125));
     }
 }
+
+TEST_CASE("relations: a promised technology the taker has or cannot have does not change hands (#2040)",
+          "[diplomacy][commands][fixes]") {
+    const auto off = with({}), on = with({kOwnGoods});
+    constexpr int kTech = 44, kGovernmentTech = 0x2A, kGovernment = 0x89F, kGained = 0x323;
+    const auto hear = [](TurnState& t, const TurnRules& rules, int empire) {
+        const Command read{
+            .player = 0,
+            .order = ReadReport{.kind = ReadReport::Kind::message, .number = static_cast<std::uint8_t>(empire)}};
+        return apply_command(t, rules, read).ok();
+    };
+    // Two empires promise the same technology in one turn.
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const TurnRules& rules = repaired ? *on : *off;
+        auto t = game();
+        for (const int e : {1, 2}) {
+            t->players.w8(e, dip::kAppState + kTech, kKnown);
+            t->players.w8_of(e, kGoodsTech, 0, kTech);
+            t->players.w8_of(e, kMessage, 0, 0x60);
+        }
+        REQUIRE(hear(*t, rules, 1));
+        CHECK(t->players.u8(0, dip::kAppState + kTech) == kKnown);
+        CHECK(t->players.u8_of(2, kMessage, 0) == (repaired ? 0x5F : 0x60));  // the same thanks, without a present
+        t->players.w8(0, kGained, 0);
+        REQUIRE(hear(*t, rules, 2));
+        CHECK(t->players.u8(0, kGained) == (repaired ? 0 : 1));
+    }
+    // A change of government that the taker's government cannot make.
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const TurnRules& rules = repaired ? *on : *off;
+        auto t = game();
+        t->players.w8(0, kGovernment, 2);
+        t->players.w8(1, dip::kAppState + kGovernmentTech, kKnown);
+        t->players.w8_of(1, kGoodsTech, 0, kGovernmentTech);
+        t->players.w8_of(1, kMessage, 0, 0x60);
+        settle_requests(*t, rules);
+        CHECK(t->players.u8_of(1, kMessage, 0) == (repaired ? 0x5F : 0x60));
+        REQUIRE(hear(*t, rules, 1));
+        CHECK((t->players.u8(0, dip::kAppState + kGovernmentTech) == kKnown) == !repaired);
+    }
+}

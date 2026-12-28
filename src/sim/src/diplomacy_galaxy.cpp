@@ -128,8 +128,12 @@ std::vector<int> offer_star_candidates(TurnState& ts, RecordTable& players, cons
     return out;
 }
 
-// Not the capital, not promised twice, in range and not the last system.
+// Not the capital, not promised twice, in range and not the last system. With fix.diplomacy.only_own_goods the giver
+// also has a colony there still: a promise can be older than the loss of it (#2040).
 bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int giver, int taker) {
+    if (rules.diplomacy.fix_only_own_goods && !has_colony(ts, star, giver)) {
+        return false;
+    }
     const int capital = players.i16(giver, kPlayerCapital);
     if (capital != -1 && ts.planets.u8(capital, kPlanetStar) == star) {
         return false;

@@ -197,6 +197,9 @@ the answer 0x8A in every other case, the cost in patience once in all of them; o
   after the answer the speaker's scene is there again, without a new draw. The question also sets the map's
   choice of a background (0x191F0A, save 0x31BE8) to 0; the remake does not.
 
+**A demand** has no third answer in the Remake: the line is left out, since it only meant "no" (#2040). Classic keeps three lines; what the
+original shows there for a demand was not seen (*hypothesis*: the same three).
+
 Accepting signs the treaty and the offer changes hands; anything else shows the refusal of a proposal. The proposal costs its patience once, accepted or
 not. `ProposeTreaty` has `pay_kind` (1 money, 2 system, 4 technology) and `pay_value` for it (text form `propose P O K A PAYKIND PAYVALUE`).
 

@@ -16,6 +16,8 @@
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "same_view.hpp"
 #include "seat_table.hpp"
 #include "secrets.hpp"
@@ -164,4 +166,77 @@ TEST_CASE("one door: the windows after a turn at another computer (#1722)", "[ap
         CHECK(same_game(*one, *host));
     }
     CHECK(seen > 0);
+}
+
+// A copy knows nothing of another empire's treasury: the computer that decides has settled the terms, and the other one
+// shows them as they stand (#2046).
+TEST_CASE("one door: a present of money is named at the other computer as it is paid (#2046)",
+          "[app][one-door][hotseat][data]") {
+    constexpr int kGiver = 2, kMessage = 0x657, kGoodsMoney = 0x777, kTreasury = 0x32;
+    static constexpr std::uint8_t kPresent = 0x60, kMoneyFact = 0x90;
+    const Given given;
+    const fs::path file = given.made([](save::SaveFile& g) {
+        secrets::prepare(g);
+        take_ships(g, 0);
+        for (const std::size_t human : {0U, 1U}) {
+            constexpr std::size_t kPicksAgain = 0x117 + 62;  // its window cannot be left without a choice
+            g.players[human].raw[kPicksAgain] = 0;
+        }
+        g.players[kGuest].raw[secrets::kMet + kGiver] = 1;
+        g.players[kGiver].raw[secrets::kMet + kGuest] = 1;
+        auto state = save::to_turn_state(g, "one door");
+        REQUIRE(state.has_value());
+        state->players.w8_of(kGiver, kMessage, kGuest, kPresent);
+        state->players.w16_of(kGiver, kGoodsMoney, kGuest, 500);
+        state->players.w32(kGiver, kTreasury, 1000);
+        state->reports_done = 0;  // the windows of this turn are still to come
+        REQUIRE_FALSE(save::apply_turn_state(g, *state, "one door").has_value());
+    });
+    const auto one = given.open(file), host = given.open(file);
+    for (Table* t : {one.get(), host.get()}) {
+        t->stack.set_fade_speed(0);
+        t->session.sidecar->options =
+            sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+    }
+    app::HostTable table(host->session);
+    table.give_away(static_cast<sim::PlayerId>(kGuest));
+    Table guest;
+    guest.stack.set_fade_speed(0);
+    app::Session& s = guest.session;
+    s.rules = given.rules;
+    s.game_mode = save::SidecarMode::modern;
+    s.program_mode = s.game_mode;
+    s.language = Language::english;
+    s.language_chosen = true;
+    s.comforts = one->session.comforts;
+    s.options = one->session.options;
+    s.files = app::open_data_files(s, content::from_utf8(given.dir));
+    REQUIRE(s.files->error().empty());
+    app::open_assets(s);
+    s.door = std::make_shared<app::Door>(
+        [&table](const app::Request& r) { return std::optional{table.answer(static_cast<sim::PlayerId>(kGuest), r)}; },
+        static_cast<sim::PlayerId>(kGuest));
+    for (Table* t : {one.get(), host.get()}) {
+        show(*t, app::take_seat(t->session, 0, "one door"));
+        (void)windows_read(*t);
+        CHECK_FALSE(app::finish_seat(t->session));
+        app::leave_computer(t->session);
+    }
+
+    // Reads up to the ambassador and gives the sum he names.
+    const auto named = [](Table& t) {
+        for (int n = 0; n < 60 && t.shown() != "audience" && t.shown() != "galaxy-map"; ++n) {
+            same_view::press(t, ui::Key::escape);
+        }
+        REQUIRE(t.shown() == "audience");
+        const auto* audience = dynamic_cast<const ui::AudienceScreen*>(t.stack.top());
+        REQUIRE(audience != nullptr);
+        const auto fact = audience->view().facts.find(kMoneyFact);
+        REQUIRE(fact != audience->view().facts.end());
+        return fact->second;
+    };
+    show(*one, app::take_seat(one->session, kGuest, "one door"));
+    show(guest, app::take_far_seat(s, "one door"));
+    CHECK(named(*one) == "500 BC");
+    CHECK(named(guest) == "500 BC");
 }

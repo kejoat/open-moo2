@@ -53,10 +53,13 @@
 //     Orders: the numbers of the largest design that the build screen makes begin with the colony shown before, the
 //     game's own stay as they were (#1972); a refused peace of the small menu costs 10 points of the opinion, not 20
 //     more (#1973).
+//  12 2026-12-28, under a switch which older recordings may hold (fix.diplomacy.only_own_goods): a technology the
+//     taker has or cannot have, and a system the giver has lost, do not change hands (#2047); without a switch, invader
+//     counters that no game can reach are cut at loading (#2045)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 11;
+inline constexpr std::uint32_t kTurnCalculation = 12;
 
 }  // namespace openmoo2::sim

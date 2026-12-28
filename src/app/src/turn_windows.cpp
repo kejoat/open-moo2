@@ -479,9 +479,30 @@ ArrivalFind read_arrival_at(Session& session, std::uint16_t star) {
     return {.box = find_box(session, *report), .leader = found_leader(session, *report)};
 }
 
+// The terms are settled before the ambassador names them, by the rules the answer is held to, so that what is shown is
+// what happens (#2040). A message that nothing is left of is taken from the game.
+void settle_shown_terms(Session& session, sim::TurnState& state) {
+    constexpr std::size_t kMessageByte = 0x657;  // empire record: what it says to each of the others
+    const auto waiting = [&](int empire) { return state.players.u8_of(empire, kMessageByte, session.viewer); };
+    std::vector<int> before;
+    for (int e = 0; e < state.num_players; ++e) {
+        before.push_back(waiting(e));
+    }
+    sim::settle_requests(state, *play_rules(session));
+    for (int e = 0; e < state.num_players; ++e) {
+        if (before[static_cast<std::size_t>(e)] != 0 && waiting(e) == 0) {
+            (void)read(session, Read::message, static_cast<std::uint8_t>(e));
+        }
+    }
+}
+
 // Check 11. A request needs its scene; without it the program refuses it so that the other windows follow.
 Window message_window(Session& session) {
     auto state = open_reports(session);
+    // A copy at another computer does not know what the others have: the computer that decides has settled it.
+    if (state && !session.door) {
+        settle_shown_terms(session, *state);
+    }
     const auto message = state ? sim::next_empire_message(*state, session.viewer) : std::nullopt;
     if (!message) {
         return std::nullopt;

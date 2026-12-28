@@ -259,8 +259,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
     const auto exchange = std::get_if<sim::ExchangeTech>(&command.order);
     const auto proposal = std::get_if<sim::ProposeTreaty>(&command.order);
     const bool pays = proposal != nullptr && proposal->pay_kind != 0;
-    if (shown.asks) {  // accept, reject or ask for more
+    if (shown.asks) {  // accept, reject or, for a treaty, ask for more
+        // In the Remake a demand has two answers: the third line meant "no" there, with nothing to ask for (#2040).
+        const bool two = std::holds_alternative<sim::Demand>(command.order) && session.program_is_remake();
         for (const std::size_t n : {kAnswerHeading, kAccept, kReject, kBetter}) {
+            if (n == kBetter && two) {
+                continue;
+            }
             auto text = jim(n);
             if (!text) {
                 return Unexpected<std::string>{text.error()};
