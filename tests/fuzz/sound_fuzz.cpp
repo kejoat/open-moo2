@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// libFuzzer target for the sounds of mods and of the player (#1883, #2091): any bytes are a WAV file whose samples lie
-// wholly in it, a FLAC file that keeps to its limits, or an error; reading and measuring it never leaves the file. In
-// fuzz_flac the library believes every check sum, so that made-up blocks get further. Seeds: py -3 -I
-// tests/fuzz/make_sound_seeds.py
+// libFuzzer target for the sounds of mods and of the player (#1883, #2091, #2123): any bytes are a WAV file whose samples lie
+// wholly in it, a FLAC or OGG file that keeps to its limits, or an error; reading and measuring it never leaves the
+// file. In fuzz_flac the library believes every check sum, so that made-up blocks get further; those of OGG pages are
+// put right here. Seeds: py -3 -I tests/fuzz/make_sound_seeds.py; the OGG files lie there ready-made.
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -13,6 +13,7 @@
 #include <span>
 #include <vector>
 
+#include "../formats/ogg_pages.hpp"
 #include "openmoo2/audio/own_sound.hpp"
 #include "openmoo2/formats/zip.hpp"
 
@@ -47,11 +48,9 @@ void unpack(std::span<const std::uint8_t> packed) {
     }
 }
 
-}  // namespace
-
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+// The file as an effect and as music.
+void play(const std::uint8_t* data, std::size_t size) {
     using namespace openmoo2;
-    unpack({data, size});
     for (const bool music : {false, true}) {
         const auto file = std::make_shared<formats::MemorySource>("fuzz", std::span{data, size});
         alloc_check_counter = 0;
@@ -90,6 +89,22 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             (*sound)->read(1, frames, 1.0F, out)) {
             __builtin_trap();
         }
+    }
+}
+
+}  // namespace
+
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    unpack({data, size});
+    play(data, size);
+    std::vector<std::uint8_t> right(data, data + size);  // the same with the check sum every page should have
+    std::span<std::uint8_t> rest{right};
+    while (const std::size_t page = openmoo2::test::page_size(rest)) {
+        openmoo2::test::sum_page(rest.first(page));
+        rest = rest.subspan(page);
+    }
+    if (rest.size() != size) {
+        play(right.data(), size);
     }
     return 0;
 }

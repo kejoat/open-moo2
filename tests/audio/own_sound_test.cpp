@@ -119,7 +119,7 @@ TEST_CASE("own sounds: a sound is measured whole, in steps, and one that is know
     const double loud = sound->loudness();
     CHECK(loud == own({.rate = 48000, .channels = 2, .seconds = 20.0}, true)->loudness());
     const auto known = own({.rate = 48000, .channels = 2, .seconds = 20.0}, true);
-    known->take_loudness(0.25);
+    known->take_measured({.loudness = 0.25, .bytes = 0});
     CHECK(known->state() == audio::OwnSound::State::ready);
     CHECK(known->loudness() == 0.25);
 }
@@ -193,25 +193,30 @@ TEST_CASE("own sounds: a FLAC file is as loud as the same WAV file, and looked a
     CHECK(first->loudness() == Approx(own(tone)->loudness()).epsilon(0.001));
     CHECK(first->state() == audio::OwnSound::State::ready);
     const auto again = packed(file, true);
-    again->take_loudness(first->loudness());
+    again->take_measured(first->measured());
     CHECK(again->state() == audio::OwnSound::State::ready);
     std::vector<float> out;
     CHECK(again->read(0, std::size_t{5} * 44100, 1.0F, out));
-    // Nobody knows how long this one is before its end, and an effect stays in memory: both are looked at all the same.
-    const auto open_end = packed(test::flac({.tone = tone, .says_length = false}), true);
+    // Nobody knows how long this one is before its end; that is kept, too.
+    const auto unsaid = test::flac({.tone = tone, .says_length = false});
+    const auto open_end = packed(unsaid, true), open_again = packed(unsaid, true);
+    CHECK(open_end->shape().frames() == 0);
+    make_ready(*open_end);
+    CHECK(open_end->shape().frames() == std::size_t{5} * 44100);
+    open_again->take_measured(open_end->measured());
+    CHECK(open_again->state() == audio::OwnSound::State::ready);
+    CHECK(open_again->shape().frames() == std::size_t{5} * 44100);
+    // An effect stays in memory, so it is decoded all the same.
     const auto effect = packed(file, false);
-    for (const auto& sound : {open_end, effect}) {
-        sound->take_loudness(0.25);
-        CHECK(sound->state() == audio::OwnSound::State::more);
-        make_ready(*sound);
-        CHECK(sound->shape().frames() == std::size_t{5} * 44100);
-        CHECK(sound->loudness() == first->loudness());
-    }
+    effect->take_measured({.loudness = 0.25, .bytes = 1});
+    CHECK(effect->state() == audio::OwnSound::State::more);
+    make_ready(*effect);
+    CHECK(effect->loudness() == first->loudness());
     // One that was damaged since it was measured.
     auto bad = file;
     bad[bad.size() / 2] ^= 1;
     const auto changed = packed(bad, true);
-    changed->take_loudness(0.25);
+    changed->take_measured(first->measured());
     out.clear();
     CHECK_FALSE(changed->read(0, std::size_t{5} * 44100, 1.0F, out));
     CHECK(out.empty());

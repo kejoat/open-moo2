@@ -169,8 +169,9 @@ CommandResult run_check(const CommandContext& ctx) {
     std::string sounds;
     for (const mods::ModSound& s : mod.sounds) {
         const formats::SoundShape& w = s.shape;
-        r.text += std::format("  {}: {} ({:.2f} s, {} Hz, {}, {} bit, {})\n", s.file, s.place->en, w.seconds(), w.rate,
-                              w.channels == 1 ? "mono" : "stereo", w.bits, to_string(w.kind));
+        const std::string bits = w.kind == formats::SoundKind::ogg ? std::string{} : std::format(" {} bit,", w.bits);
+        r.text += std::format("  {}: {} ({:.2f} s, {} Hz, {},{} {})\n", s.file, s.place->en, w.seconds(), w.rate,
+                              w.channels == 1 ? "mono" : "stereo", bits, to_string(w.kind));
         sounds += std::format(
             "{}{{\"file\": {}, \"what\": {}, \"seconds\": {:.2f}, \"rate\": {}, \"channels\": {}, \"bits\": {}, "
             "\"kind\": {}}}",
@@ -354,7 +355,7 @@ void register_mod_commands(Tool& tool) {
               .summary = "every piece of music and every sound a file of a mod or of the player can take the place of",
               .usage = "",
               .examples = "  openmoo2-tool mod sounds\n"
-                          "The names are those of the files in a mod; each may end in .flac instead of .wav.\n"
+                          "The names are those of the files in a mod; each may end in .flac or .ogg instead of .wav.\n"
                           "docs/modding/sounds.md says what a file must be.\n",
               .run = run_sounds});
 }

@@ -78,7 +78,7 @@ Points 1 to 3 are solved (#936, #158); 4 in part (step 3); 5 to 8 still hold.
 |---|---|---|---|
 | **Numbers of the rules** | cost and space of parts, damage, buildings, research, growth, chances of events, galaxy, council, computer players | next new game; fixed for that game | 2 |
 | **Names** of technologies, buildings, parts, races | own names in one or more languages | at once | 5 |
-| **Sounds and music** | WAV or FLAC in place of a sound or a track of the game | at once | 5 |
+| **Sounds and music** | WAV, FLAC or OGG in place of a sound or a track of the game | at once | 5 |
 | **Pictures** | own PNG in the size and colours of the picture it replaces | at once | 6 |
 | **Values of races and leaders** | traits of a premade race, skills and price of a leader | next new game | 8 |
 | **Scripts** | a report window, a small event | not before the second security check of the closed room (#159) | 12 |
@@ -168,7 +168,7 @@ only the column, single values nothing):
 player's data. A name is at most as long as the longest of its table; letters the game's fonts do not have are a mistake that names the letter. **The program's own words cannot be
 changed**: questions about saving, deleting, loading and links always say the truth.
 
-**Sounds** (built, #1883, #2091): WAV, PCM, 8 or 16 bit, or FLAC up to 24 bit, one or two channels, at most 48 kHz; music 10 minutes, sounds 15 seconds; OGG is decided and follows ([`own-sounds.md`](own-sounds.md)). They are played as loud as the sound they replace, so that
+**Sounds** (built, #1883, #2091, #2123): WAV, PCM, 8 or 16 bit, FLAC up to 24 bit, or OGG Vorbis; one or two channels, at most 48 kHz; music 10 minutes, sounds 15 seconds ([`own-sounds.md`](own-sounds.md)). They are played as loud as the sound they replace, so that
 nobody is startled. 64 MiB hold about 25 minutes of music in the quality of the original; more is a second mod.
 
 **Pictures:** PNG, exactly as large as the picture it replaces, only colours of the palette that picture is shown with. The size is known before anything is read, so a picture cannot ask
@@ -245,7 +245,7 @@ The attacks on archive, names, JSON, links and memory are answered in `campaign-
 
 **Decided (Q66):** the program does not judge pictures and sounds of mods: no comparison with the player's own copy or with known files, no refusal for it, no recipes. What stays:
 
-- **Everything about safety:** only JSON, PNG, WAV, FLAC, plain text and a licence file, the first bytes must fit the ending; sizes, limits, paths and numbers as above. So an archive, a film, a save or a program of the game is
+- **Everything about safety:** only JSON, PNG, WAV, FLAC, OGG, plain text and a licence file, the first bytes must fit the ending; sizes, limits, paths and numbers as above. So an archive, a film, a save or a program of the game is
   refused as what it is, a file of a kind that no mod has.
 - **Everything about our own work:** the sample mods, the pages, the pictures in them and this repository hold nothing of the game. The guards of every server run look after that (`check_no_game_data.py`, `check_game_texts.py`).
 - **No hosting and no list** of mods of others (S63), and no links from our pages to such files.

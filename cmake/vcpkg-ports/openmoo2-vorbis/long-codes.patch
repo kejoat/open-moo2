@@ -1,0 +1,24 @@
+diff --git a/lib/codebook.c b/lib/codebook.c
+index 22808b1..47236ea 100644
+--- a/lib/codebook.c
++++ b/lib/codebook.c
+@@ -339,12 +339,15 @@ STIN long decode_packed_entry_number(dec_codebook *book, oggpack_buffer *b){
+      fail and we'll correctly kick out instead of trying to walk the
+      underformed tree */
+ 
++  /* OpenMOO2: no further than the packet goes. The sign of the answer does
++     not tell: where a long has 32 bits, a code of 32 bits can have it */
++  {
++    long left=(b->storage-b->endbyte)*8-b->endbit;
++    if(read>left)read=(int)left;
++  }
++  if(read<1)return -1;
+   lok = oggpack_look(b, read);
+ 
+-  while(lok<0 && read>1)
+-    lok = oggpack_look(b, --read);
+-  if(lok<0)return -1;
+-
+   testword=bitreverse((ogg_uint32_t)lok);
+   if(book->codelengths==NULL){
+     int length;
