@@ -158,9 +158,11 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
     constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
                                                      "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
-    constexpr std::array<std::string_view, 19> kOfOneScreen{
+    constexpr std::array<std::string_view, 21> kOfOneScreen{
         "Texts of the game (T)",  // on the button of the import page
         "Texte des Spiels (T)",
+        "Click here or press R to read all of it.",  // the list of campaigns' own key (#1866)
+        "Ein Klick hier oder die Taste R zeigt alles.",
         "With keys: Tab, arrows, Space.",
         "Mit Tasten: Tab, Pfeile, Leertaste.",
         "Del: remove the note. N: new note.",
