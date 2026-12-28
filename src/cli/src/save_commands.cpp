@@ -14,6 +14,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/before_orders.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
@@ -544,7 +545,13 @@ std::string left_behind(const save::RemakeSave& s) {
 // nothing of that, so the exported game gets it now. Returns what went wrong, or "".
 std::string release_held_sales(save::SaveFile& game, const save::RemakeSave& s) {
     save::read_before_orders(game, s.before_orders);
-    if (game.before_orders.colonies.empty()) {
+    // Only a held sale of the building that slows ships (45) needs the rule tables.
+    constexpr unsigned kZoneBuilding = 45;
+    const bool any = std::ranges::any_of(game.before_orders.colonies, [&game](const save::ColonyBefore& c) {
+        return ((c.buildings >> kZoneBuilding) & 1U) != 0 && c.slot < game.colonies.size() &&
+               game.colonies[c.slot].raw[save::kColonyBuildingFlagsOffset + kZoneBuilding] == 0;
+    });
+    if (!any) {
         return {};
     }
     const auto root = content::find_rule_root(content::executable_dir(), {});

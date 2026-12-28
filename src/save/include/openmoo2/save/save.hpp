@@ -271,11 +271,21 @@ struct ColonyBefore {
     std::uint64_t buildings = 0;          // bit n = the building with the number n stands
     friend bool operator==(const ColonyBefore&, const ColonyBefore&) = default;
 };
+// The turns left of a ship under way as somebody sees them while they differ from the game's own (#2099, #2114): an
+// order has been held back, so `empire`, who gave it, reads `turns`; or it counts at once and everybody else does.
+struct HeldTurns {
+    std::uint16_t slot = 0;
+    std::uint8_t empire = 0;
+    std::uint8_t turns = 0;
+    bool others = false;  // true: the others read `turns`, false: the empire itself
+    friend bool operator==(const HeldTurns&, const HeldTurns&) = default;
+};
 // Several people at one computer: what the orders of this turn have changed at once and the others must not see yet.
 // Empty again when the turn has run.
 struct BeforeOrders {
     std::vector<GoneShip> ships{};
     std::vector<ColonyBefore> colonies{};
+    std::vector<HeldTurns> turns{};
     friend bool operator==(const BeforeOrders&, const BeforeOrders&) = default;
 };
 

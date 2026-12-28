@@ -8,6 +8,7 @@
 // record of a scrapped one at once. Then the colonies: a sold building, and colonists who were sent away.
 // tests/app/orders_seen_test.cpp goes through every order.
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,11 +27,20 @@ namespace openmoo2::save {
 // is there for everybody at once.
 void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
 
-// The Remake only, after note_before_orders (#2099): a sold building that slows other empires' ships near its star (45)
-// keeps doing so until the turn runs, else the next person's own fleets would tell of the sale. The owner's bit in the
-// star's mask stays, and the turns of the others' ships stay as they were before the order.
-// sim::release_held_interdiction lets it take effect.
-void hold_back_interdiction(SaveFile& next, const SaveFile& before, const sim::Command& command);
+// The Remake only, after note_before_orders. A sold building that slows other empires' ships near its star (45) keeps
+// doing so until the turn runs, else the next person's own fleets would tell of the sale (#2099): the owner's bit in
+// the star's mask stays, and the turns of the others' ships stay as before the order; sim::release_held_interdiction
+// lets it take effect. The seller still reads the new turns at once. And the other way round (#2114): an order that
+// changes the turns of the own ships under way (an officer dismissed or moved) counts at once, the others read the old
+// ones.
+void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
+
+// The turns left of the ship in `slot` as `viewer` reads them.
+[[nodiscard]] std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer);
+
+// The game with those turns in its ship table, for the views that are made from it: `save` itself where nothing is held
+// for this viewer, else a copy in `copy`. It lives as long as both.
+[[nodiscard]] const SaveFile& with_held_turns(const SaveFile& save, int viewer, std::optional<SaveFile>& copy);
 
 // The planet type of the colony of a slot as `viewer` sees it: a shield sold in this turn still holds.
 [[nodiscard]] std::uint8_t shown_planet_type(const SaveFile& save, std::size_t slot, sim::PlayerId viewer,
