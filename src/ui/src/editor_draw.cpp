@@ -459,6 +459,7 @@ void EditorScreen::draw(Surface& surface) {
             break;
         case EditorPage::console:
         case EditorPage::chart:
+        case EditorPage::rules:
             break;  // screens of their own
     }
     draw_status(painter);
