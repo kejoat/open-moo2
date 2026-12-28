@@ -691,6 +691,9 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   out of the game), the message entry, a new home planet, the queue cleared (queued ships released), the planet free, the
   record zeroed with owner -1, the star masks.
 
+**The player's own bombing** (*verified* 2026-12-28, #1934): the bombs fall one by one, three to four a second. CANCEL while they fall
+keeps back those that have not fallen yet; what was hit so far stays hit.
+
 Not ported: network games (they send messages instead of the screens).
 
 ## 8. Retreat (oracle-verified unless marked)

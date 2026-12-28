@@ -1831,6 +1831,20 @@ More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code
 - A computer empire can prepare an attack while your treaties still stand. It declares war one turn before its fleet arrives; then its leader says why and the battle follows. Nothing can be answered (verified).
 - Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).
 
+### What batch 155 added (2026-12-28, English 1.31)
+
+- **Recorded games** (#1934, *verified*): while the build screen is open the game's random generator is put aside and one of its own runs, begun
+  from the number of the colony shown before; with Tactical Combat off the largest design depends on it
+  ([`docs/re/build-screen.md`](../docs/re/build-screen.md)). Stack bytes left by the colonies list decide whether a computer empire's defenders
+  stay ([`docs/re/colonies-list.md`](../docs/re/colonies-list.md)).
+- **Input** (#1934, #1975 to #1977, *verified*): a dead key in a box comes from what an older box left in the table of fields
+  ([`docs/re/input-fields.md`](../docs/re/input-fields.md)); fields and sounds of the fleets, leaders, settings, ship design and battle screens
+  ([`docs/re/game-audio.md`](../docs/re/game-audio.md)).
+- **Smaller points** (#1934, *verified*): a refused peace of the short talk menu costs 10 points; an exchange offer lists eight technologies a
+  page; the player's bombs fall three to four a second and CANCEL keeps back the rest.
+- **Turn** (#1994): an empire that loses its last colony after the battles plays on for one turn (**hypothesis**, from the order of the steps,
+  [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md)).
+
 ### What batches 151 to 154 added (2026-12-27 and 28, English 1.31)
 
 *verified* = seen in the running original; *oracle* = the original's own routines run by our tools; *static* = read in the program only.
