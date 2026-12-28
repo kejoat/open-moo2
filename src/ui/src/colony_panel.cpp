@@ -562,7 +562,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     // repeats (frame 50 = 49).
     constexpr std::int32_t kLastBarFrame = 49;
     const std::int32_t cost = view.head.cost;
-    const std::int32_t done = view.head.bought ? cost : std::min(view.head.progress, cost);
+    const std::int32_t done = std::min(view.head.progress, cost);  // a bought item: see save::queue_head
     const std::int32_t scale = std::max(cost, 1000);
     const std::int32_t left = cost - done;
     art->progress[0] = {load(kColonyArchive, kBarBackPicture,

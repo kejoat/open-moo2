@@ -282,8 +282,11 @@ Transition BuildListsScreen::edit(std::optional<std::size_t> list) {
     };
     OPENMOO2_LOG_DEBUG("ui", "build lists: editor opens: list {} of {} (the count = a new one)",
                        list.value_or(lists_.size()), lists_.size());
+    // FROM QUEUE takes what is ordered and what waits now: the waiting items may have been forgotten since (#2022).
+    auto queue = place_.queue;
+    queue.insert(queue.end(), place_.waiting.begin(), place_.waiting.end());
     return Transition::push(
-        std::make_unique<BuildListEditScreen>(art_, std::move(start), place_.queue, std::move(done)));
+        std::make_unique<BuildListEditScreen>(art_, std::move(start), std::move(queue), std::move(done)));
 }
 
 // Buttons: USE (or forget), NEW, EDIT, DELETE (twice to confirm) and CLOSE.

@@ -275,7 +275,6 @@ ui::Transition open_build_lists(Session& session, ui::Screen& top,
         }
         if (const BuildWait* wait = waiting_at(session, *colony)) {
             place.waiting = wait->items;
-            place.queue.insert(place.queue.end(), wait->items.begin(), wait->items.end());
         }
     }
 
