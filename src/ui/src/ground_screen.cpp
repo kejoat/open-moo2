@@ -600,7 +600,14 @@ Transition GroundScreen::tick() {
         model_.pass();
         ++passes_done_;
         if (sound_) {
-            for (const audio::EffectOrder& order : model_.sounds()) {
+            for (audio::EffectOrder order : model_.sounds()) {
+                if (order.spot) {
+                    const std::int32_t x = order.spot->x + places_.side_x(static_cast<std::size_t>(order.spot->side));
+                    const std::int32_t height = kScreenSize.h + places_.rows;
+                    // Troops that come in from the side of the picture are not far away.
+                    order.place =
+                        audio::place_in_picture(std::clamp(x, 0, places_.width), height / 2, places_.width, height);
+                }
                 sound_(order);
             }
         }

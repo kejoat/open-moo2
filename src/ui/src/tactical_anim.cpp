@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <span>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -130,10 +131,97 @@ void TacticalPlayer::keep_pulse() {
     }
 }
 
+namespace {
+
+// The middle of a ship's picture on the battlefield: at its cell, or at pixel `corner` while it is on its way.
+audio::EffectSpot middle_of(const sim::TacticalState& state, int ship, std::optional<render::Point> corner = {}) {
+    const sim::RecordTable& S = state.combat.ships;
+    const int hull = S.u8(ship, sf::hull_class);
+    const int half = hull == 0 ? 10 : hull < 3 ? 20 : 30;
+    const render::Point at =
+        corner.value_or(render::Point{S.u8(ship, sf::grid_x) * kTacticalCell, S.u8(ship, sf::grid_y) * kTacticalCell});
+    return {at.x + half, at.y + half};
+}
+
+// Where a sound of the event comes from: of the ship (or stack) that acts, or of what it reaches. `earlier`: so many
+// sounds of the same kind the event had before it (the beam of a device, then its work on the target).
+std::optional<audio::EffectSpot> spot_of(const sim::TacticalEvent& e, const sim::TacticalState& state,
+                                         audio::Effect effect, int earlier) {
+    using audio::Effect;
+    const audio::EffectSpot from{e.x + e.centre, e.y + e.centre};
+    const audio::EffectSpot to{e.x2 + e.centre2, e.y2 + e.centre2};
+    switch (e.kind) {
+        case Kind::volley:
+        case Kind::fighter_attack: {
+            const bool arrives =
+                effect == Effect::beam_hit_shield || effect == Effect::ground_hit || effect == Effect::beam_hit_hull;
+            return arrives ? to : from;  // a beam that goes back meets the shield of the ship that fired
+        }
+        case Kind::device: {
+            const bool works = effect == Effect::device_3 || effect == Effect::device_68 || earlier > 0;
+            return works ? to : from;
+        }
+        case Kind::bombs:
+            return effect == Effect::explosion_small ? to : from;
+        case Kind::flight_begin:
+        case Kind::stack_field:
+        case Kind::stack_hit:
+        case Kind::web_hit:
+        case Kind::leave:
+            return from;
+        case Kind::break_up:
+        case Kind::blast:
+        case Kind::teleport:
+            return middle_of(state, e.ship, render::Point{e.x, e.y});
+        case Kind::launch:
+        case Kind::cloak:
+            return middle_of(state, e.ship);
+        default:
+            return std::nullopt;  // the boxes of a raid and of a boarding
+    }
+}
+
+// Nobody shall hear where a ship is that he cannot see.
+bool tells_a_secret(const sim::TacticalEvent& e, const sim::TacticalState& state, int viewer) {
+    const bool stack_acts =
+        e.kind == Kind::fighter_attack;  // `ship` is what it attacks, and its number that of a stack
+    return ((!stack_acts || !e.at_stack) && battle_ship_cloaked(state, e.ship, viewer)) ||
+           (!stack_acts && !e.at_stack && battle_ship_cloaked(state, e.target, viewer));
+}
+
+}  // namespace
+
+void TacticalPlayer::place_sounds(const sim::TacticalEvent& event, const sim::TacticalState& state, std::size_t known,
+                                  std::size_t waiting) {
+    std::vector<audio::EffectOrder*> fresh;
+    std::size_t passed = 0;
+    const auto look = [&](std::vector<audio::EffectOrder>& orders) {
+        for (audio::EffectOrder& order : orders) {
+            if (passed++ >= waiting && order.kind == audio::EffectOrder::Kind::play) {
+                fresh.push_back(&order);
+            }
+        }
+    };
+    for (std::size_t k = known; k < frames_.size(); ++k) {
+        look(frames_[k].effects);
+    }
+    look(pending_);
+    if (fresh.empty() || tells_a_secret(event, state, make_setup_(state).viewer)) {
+        return;
+    }
+    for (std::size_t i = 0; i < fresh.size(); ++i) {
+        const auto same = [&](const audio::EffectOrder* o) { return o->effect == fresh[i]->effect; };
+        const auto earlier = std::ranges::count_if(std::span{fresh}.first(i), same);
+        fresh[i]->spot = spot_of(event, state, fresh[i]->effect, static_cast<int>(earlier));
+    }
+}
+
 // Takes one event of the battle and queues the frames that show it.
 void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const std::size_t known = frames_.size();
+    const std::size_t waiting = pending_.size();
     record_event(event, state);
+    place_sounds(event, state, known, waiting);
     // The colours of the last beams stay for every picture after them: the glass over a ship uses them, too.
     for (std::size_t k = known; k < frames_.size(); ++k) {
         if (!frames_[k].beams) {

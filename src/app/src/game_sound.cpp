@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/audio/audio.hpp"
+#include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -580,6 +581,7 @@ void take_sound_settings(GameSound& sound, audio::GameAudio& music, const Comfor
     const bool other_device = sound.choose_device(in_use.sound_device);
     music.set_volumes(volumes_of(in_use));
     music.set_all_tracks(in_use.music_choice == MusicChoice::all);
+    music.set_places(in_use.sound_places);
     if (other_device) {
         music.device_came();
     }
@@ -696,7 +698,7 @@ std::size_t GameSound::voice_for_next() const {
 }
 
 // Plays one effect.
-bool GameSound::play_effect(std::uint8_t entry, int pitch) {
+bool GameSound::play(std::uint8_t entry, int pitch, const audio::EffectPlace* place) {
     if (files_ == nullptr || dead_) {
         return false;
     }
@@ -725,11 +727,19 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
         samples = bytes_of(clean);
         format = {audio::CleanSound::kRate, clip->channels, audio::SampleKind::f32};
     }
+    std::vector<std::uint8_t> made;
+    if (place != nullptr) {
+        const std::vector<float> sides = audio::placed_sound(samples, format, audio::gains_at(*place));
+        const std::span<const std::uint8_t> bytes = bytes_of(sides);
+        made.assign(bytes.begin(), bytes.end());
+        samples = made;
+        format = {format.rate, 2, audio::SampleKind::f32};
+    }
     if (!sink.open(format)) {
         return false;
     }
     sink.queue(samples);
-    playing_[pick] = {entry, samples, format, ++effects_started_};
+    playing_[pick] = {entry, samples, format, ++effects_started_, std::move(made)};
     left_[pick] = sink.queued_bytes();
     if (features_.ducking && audio::music_steps_back_for(entry)) {
         const std::uint64_t sounds =
@@ -773,8 +783,8 @@ void GameSound::let_fall(std::size_t voice, std::uint64_t a_second) {
         effect_sinks_[voice]->queue(falling);
     }
     // Without an entry: nobody asks for it by name any more, but it may have to end sooner still.
-    end_of.falling = std::move(falling);
-    end_of.samples = end_of.falling;
+    end_of.made = std::move(falling);
+    end_of.samples = end_of.made;
     playing_[voice] = std::move(end_of);
     left_[voice] = effect_sinks_[voice]->queued_bytes();
 }

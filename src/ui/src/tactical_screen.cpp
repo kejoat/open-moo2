@@ -1131,7 +1131,15 @@ void TacticalScreen::show_next_frame() {
     frame_shown_ = true;
     frame_until_ = frame.wait > 0 ? timer_ + frame.wait : -1;
     if (run_->sound) {
-        for (const audio::EffectOrder& order : frame.effects) {
+        for (audio::EffectOrder order : frame.effects) {
+            if (order.spot && frame.scene) {  // by the view this picture is drawn in, in the window of now
+                TacticalSetup seen = frame.scene->setup;
+                const render::Size canvas{canvas_width(), canvas_height()};
+                TacticalCamera::fit(seen, frame.scene->state, canvas);
+                order.place = audio::place_in_picture(order.spot->x - seen.view_x * kTacticalCell,
+                                                      order.spot->y - seen.view_y * kTacticalCell, canvas.w,
+                                                      kTacticalMapClip.y2 + 1 + canvas.h - kScreenSize.h);
+            }
             run_->sound(order);
         }
     }

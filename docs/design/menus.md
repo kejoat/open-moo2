@@ -227,9 +227,10 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 9 | tracks overlap when the music changes | `music_crossfade` | new (#1877) |
 |  | 10 | music steps back for blasts, boardings and the call of a new turn | `music_ducking` | new (#1877) |
 | Output | 11 | sound device | `sound_device` | new (#1875) |
-|  | 12 | less hiss | `clean_sound` | new (#1881) |
+|  | 12 | sounds of a battle from where they happen | `sound_places` | new (#1979) |
+|  | 13 | less hiss | `clean_sound` | new (#1881) |
 
-12 rows, 3 headings.
+13 rows, 3 headings.
 
 ### Gameplay
 
