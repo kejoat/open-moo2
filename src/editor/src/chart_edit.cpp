@@ -257,6 +257,34 @@ void ChartEdit::put_cells(std::vector<Command>& out, const std::vector<Cell>& ce
     }
 }
 
+void ChartEdit::push(std::string_view station, std::vector<Cell>& cells) const {
+    const std::vector<ChartStation>& all = chart_.stations;
+    const auto number = [&](std::string_view id) {
+        return static_cast<std::size_t>(std::ranges::find(all, id, &ChartStation::id) - all.begin());
+    };
+    std::vector<bool> moved(all.size(), false);
+    std::vector<std::size_t> todo{number(station)};
+    while (!todo.empty()) {
+        const std::size_t at = todo.back();
+        todo.pop_back();
+        if (at >= all.size() || moved[at]) {
+            continue;
+        }
+        moved[at] = true;
+        ++cells[at].column;
+        for (const ChartWay& w : all[at].ways) {
+            if (const std::size_t to = number(w.to); to < all.size() && all[to].cell.column > all[at].cell.column) {
+                todo.push_back(to);
+            }
+        }
+        for (std::size_t i = 0; i < all.size(); ++i) {  // whoever stands there now
+            if (i != at && !moved[i] && cells[i] == cells[at]) {
+                todo.push_back(i);
+            }
+        }
+    }
+}
+
 Cell ChartEdit::room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const {
     const ChartStation* from = way.station.empty() ? nullptr : chart_.find(way.station);
     const ChartStation* to = target.empty() ? nullptr : chart_.find(target);
@@ -267,11 +295,8 @@ Cell ChartEdit::room_for(const WayRef& way, std::string_view target, std::vector
     Cell out{source.column + 1, source.row};
     const bool straight = way.way == 0 && to != nullptr && to->cell.column > source.column;
     out.row = straight ? to->cell.row : source.row + (way.way > 0 ? 1 : 0);
-    // What stood behind the way moves on, and everything beside and behind that with it.
     if (to != nullptr && to->cell.column == out.column) {
-        for (Cell& c : cells) {
-            c.column += c.column >= out.column ? 1 : 0;
-        }
+        push(target, cells);
     }
     while (std::ranges::find(cells, out) != cells.end()) {
         ++out.row;
@@ -461,8 +486,8 @@ ChartResult ChartEdit::add_before(StationKind kind, std::string_view station, co
     std::vector<Cell> cells;
     for (const ChartStation& other : chart_.stations) {
         cells.push_back(other.cell);
-        cells.back().column += other.cell.column >= s->cell.column ? 1 : 0;
     }
+    push(s->id, cells);
     return add_at(kind, ways_to(chart_, station), s->id, s->cell, std::move(cells), map);
 }
 

@@ -439,12 +439,12 @@ std::vector<std::size_t> in_order(const Chart& chart) {
     for (std::size_t i = 0; i < out.size(); ++i) {
         out[i] = i;
     }
-    const std::vector<Cell> cells = arranged_cells(chart);
+    const std::vector<Cell> cells = cells_in_one_line(chart);
     std::ranges::stable_sort(out, {}, [&](std::size_t i) { return cells[i]; });
     return out;
 }
 
-std::vector<Cell> arranged_cells(const Chart& chart) {
+std::vector<Cell> cells_in_one_line(const Chart& chart) {
     const Index index = index_by_id(chart);
     std::vector<std::vector<std::size_t>> next;
     for (const ChartStation& s : chart.stations) {
@@ -482,6 +482,40 @@ std::vector<Cell> arranged_cells(const Chart& chart) {
     for (std::size_t i = 0; i < placed.size(); ++i) {
         if (!placed[i]) {
             place_from(i, lowest + 1);
+        }
+    }
+    return out;
+}
+
+std::vector<Cell> arranged_cells(const Chart& chart) {
+    std::vector<Cell> out = cells_in_one_line(chart);
+    constexpr std::size_t kFew = 15;  // stations
+    const int columns = chart.stations.size() <= kFew ? 5 : 8;
+    // What nobody gets to stands below all the rest and is no part of these lines.
+    const std::vector<bool> on_way = reached(chart);
+    std::map<int, std::pair<int, int>> rows;  // of each part of the story: its first and last row
+    int last = -1;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (on_way[i]) {
+            const auto [at, fresh] = rows.emplace(out[i].column / columns, std::pair{out[i].row, out[i].row});
+            at->second = {std::min(at->second.first, out[i].row), std::max(at->second.second, out[i].row)};
+            last = std::max(last, out[i].row);
+        }
+    }
+    std::map<int, int> top;
+    int next = 0;
+    for (const auto& [part, range] : rows) {
+        top[part] = next;
+        next += range.second - range.first + 1;
+    }
+    std::set<Cell> taken;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        Cell& c = out[i];
+        const int part = c.column / columns;
+        c = on_way[i] ? Cell{c.column % columns, top[part] + c.row - rows[part].first}
+                      : Cell{c.column % columns, next + c.row - last - 1};
+        while (!taken.insert(c).second) {
+            ++c.row;
         }
     }
     return out;

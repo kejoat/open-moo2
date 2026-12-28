@@ -4,6 +4,7 @@
 // the main screen, and the panel for the chosen station. Titles, buttons and plates have the game's letters, sentences
 // and texts the reading font.
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <utility>
 
@@ -90,7 +91,9 @@ struct Pipe {
         const bool ahead = across ? b.x > a.x : b.y > a.y;
         const std::int32_t first = from + ((ahead ? turns_before : turns_after) ? corner : 0);
         const std::int32_t last = to - ((ahead ? turns_after : turns_before) ? corner : 0);
-        if (last <= first) {
+        const render::Rect whole{std::min(a.x, b.x) - half, std::min(a.y, b.y) - half, std::abs(a.x - b.x) + thick,
+                                 std::abs(a.y - b.y) + thick};
+        if (last <= first || !meets(whole, clip)) {
             return;
         }
         const render::Rect r = across ? render::Rect{first, a.y - half, last - first, thick}
@@ -299,11 +302,13 @@ void ChartScreen::draw_card(Surface& surface, NativePainter& painter, const Plac
                        {r.x + 5, r.y + top - 4 - image.size.h, image.size.w, image.size.h}, clip);
         }
     }
-    const TextLook& title = closed ? kNameDim : lit ? kNameLit : kName;
+    TextLook title = closed ? kNameDim : lit ? kNameLit : kName;
+    constexpr std::int32_t kHighWords = 36;  // room for larger letters
+    const std::int32_t larger = detail.words >= kHighWords ? 1 : 0;
+    title.font += static_cast<std::size_t>(larger);
     clipped_text(painter, clip, title, {r.x + 7, r.y + top + 5}, shortened(painter, title, s.title, r.w - 13));
-    clipped_text(
-        painter, clip, lit ? kLineLit : kLine, {r.x + 7, r.y + top + 18},
-        shortened(painter, kLine, closed ? say({"would be a circle", "wäre ein Kreis"}) : line_of(s), r.w - 32));
+    clipped_text(painter, clip, lit ? kLineLit : kLine, {r.x + 7, r.y + top + 18 + 4 * larger},
+                 shortened(painter, kLine, closed ? say({"a circle", "ein Kreis"}) : line_of(s), r.w - 32));
     draw_lamp(surface, painter, lamp_of(s.id), {r.x + r.w - 17, r.y + r.h - 16}, clip);
 }
 
@@ -314,17 +319,13 @@ void ChartScreen::draw_chart_area(Surface& surface, NativePainter& painter, cons
     const render::Rect& clip = at.chart;
     const ChartArt* art = art_->chart.get();
     const auto placed = [&](render::Point p) { return render::Point{p.x + corner.x, p.y + corner.y}; };
-    const auto lost = [&](const editor::WayRef& ref) {
-        const ChartWay* way = editor::find_way(chart(), ref);
-        return way != nullptr && way->kind == WayKind::lost;
-    };
     constexpr std::uint32_t kTicksPerSlot = 3;
     constexpr int kSlots = 14;
     const int pulse = access_look().calm ? -1 : static_cast<int>(ticks_ / kTicksPerSlot % kSlots);
     for (const ChartLine& line : v.drawing.lines) {
         // A light runs along the ways of the chosen station.
         const bool own = line.way.station == place_->chart.station;
-        Pipe pipe{painter, art, clip, detail.thick, kLights[lost(line.way) ? 1 : 0], own ? pulse : -1};
+        Pipe pipe{painter, art, clip, detail.thick, kLights[line.lost ? 1 : 0], own ? pulse : -1};
         const std::size_t count = line.corners.size();
         for (std::size_t i = 0; i + 1 < count; ++i) {
             pipe.piece(placed(line.corners[i]), placed(line.corners[i + 1]), i > 0, i + 2 < count);
@@ -342,44 +343,46 @@ void ChartScreen::draw_chart_area(Surface& surface, NativePainter& painter, cons
         }
     }
     for (const ChartLine& line : v.drawing.lines) {
-        draw_head(painter, art, placed(line.corners.back()), line.down, lost(line.way), detail, clip);
+        draw_head(painter, art, placed(line.corners.back()), line.down, line.lost, detail, clip);
     }
     // Where a line can be taken hold of; a way that leads nowhere yet shows it by a red one.
     for (const ChartSocket& s : v.drawing.sockets) {
-        const ChartWay* way = editor::find_way(chart(), s.way);
         const render::Point p = placed(s.at);
-        if (detail.words == 0 || way == nullptr || (!way->open() && s.way.station != place_->chart.station)) {
+        if (detail.words == 0 || (!s.open && s.way.station != place_->chart.station)) {
             continue;
         }
-        const bool red = way->open() || way->kind == WayKind::lost;
+        const bool red = s.open || s.lost;
         fill(surface.pixels(), {p.x - 3, p.y - 3, 7, 7}, clip, painter.colour(kMetalLight));
         fill(surface.pixels(), {p.x - 2, p.y - 2, 5, 5}, clip, painter.colour(kOutline));
         fill(surface.pixels(), {p.x - 1, p.y - 1, 3, 3}, clip, painter.colour(kLights[red ? 1 : 0].core));
     }
     // The words of the ways, on plates of their own.
     for (const ChartLine& line : v.drawing.lines) {
-        const auto r = plate(line.way);
-        const ChartWay* way = editor::find_way(chart(), line.way);
-        const std::string word = way != nullptr ? way_name(*way, true) : std::string{};
-        if (!r || word.empty() || detail.words == 0 || !meets(*r, clip)) {
+        const render::Point begin = placed(line.corners.front());
+        const render::Rect near{begin.x - 100, begin.y - 20, 200, 40};
+        if (detail.words == 0 || !meets(near, clip)) {
             continue;
         }
-        const std::size_t kind = way->kind == WayKind::lost ? 1 : 0;
+        const render::Rect r = plate_at(at, line);
+        const std::string word = plate_word(line.way, r.w - 10);
+        if (word.empty()) {
+            continue;
+        }
+        const std::size_t kind = line.lost ? 1 : 0;
         const bool lit = place_->chart.pick == line.way || (!keys_ && seen_way_ == line.way);
         if (art != nullptr && !art->plate[kind].empty() && !art->plate_end[kind].empty()) {
             constexpr std::array<PictureSpan, 2> kFront{{{2, 8}, {71, 72, true}}};
             constexpr std::array<PictureSpan, 1> kEnd{{{134, 140}}};
             constexpr std::array<PictureSpan, 3> kRows{{{0, 5}, {10, 11, true}, {17, 22}}};
-            draw_parts(surface, art->plate[kind], kFront, kRows, {r->x, r->y, r->w - 6, r->h}, clip);
-            draw_parts(surface, art->plate_end[kind], kEnd, kRows, {r->x + r->w - 6, r->y, 6, r->h}, clip);
+            draw_parts(surface, art->plate[kind], kFront, kRows, {r.x, r.y, r.w - 6, r.h}, clip);
+            draw_parts(surface, art->plate_end[kind], kEnd, kRows, {r.x + r.w - 6, r.y, 6, r.h}, clip);
         } else {
-            fill(surface.pixels(), *r, clip, painter.colour(kMetalLight));
-            fill(surface.pixels(), {r->x + 1, r->y + 1, r->w - 2, r->h - 2}, clip, painter.colour(kLights[kind].edge));
+            fill(surface.pixels(), r, clip, painter.colour(kMetalLight));
+            fill(surface.pixels(), {r.x + 1, r.y + 1, r.w - 2, r.h - 2}, clip, painter.colour(kLights[kind].edge));
         }
         TextLook look = kPlate;
         look.body = lit ? formats::Vga6{63, 50, 12} : look.body;
-        clipped_text(painter, clip, look, {r->x + r->w / 2, r->y + 4}, shortened(painter, look, word, r->w - 8),
-                     TextPlace::centre);
+        clipped_text(painter, clip, look, {r.x + r.w / 2, r.y + 4}, word, TextPlace::centre);
     }
     if (chart().stations.empty()) {
         ReadingInk ink(painter, *at.font, kWords);
@@ -389,7 +392,9 @@ void ChartScreen::draw_chart_area(Surface& surface, NativePainter& painter, cons
     }
     if (drag_ == Drag::way && moved_ && pulled_) {  // the line that is pulled now
         if (const auto from = socket(*pulled_)) {
-            const std::uint8_t colour = painter.colour(kLights[lost(*pulled_) ? 1 : 0].core);
+            const ChartWay* way = editor::find_way(chart(), *pulled_);
+            const bool lost = way != nullptr && way->kind == WayKind::lost;
+            const std::uint8_t colour = painter.colour(kLights[lost ? 1 : 0].core);
             fill(surface.pixels(), {std::min(from->x, pointer_.x), from->y - 1, std::abs(pointer_.x - from->x) + 1, 2},
                  clip, colour);
             fill(surface.pixels(), {pointer_.x - 1, std::min(from->y, pointer_.y), 2, std::abs(pointer_.y - from->y)},
@@ -458,17 +463,19 @@ void ChartScreen::draw_list(Surface& surface, NativePainter& painter, const Plac
         const std::int32_t text = r.y + kListGap / 2;
         const std::string count = std::format("{}", i + 1);
         const std::int32_t numbers = r.x + 26, names = numbers + at.font->width("000") + 8 + v.indent[i] * 12;
-        ink.line({numbers + at.font->width("000") - at.font->width(count), text}, count);
+        (lit ? bright : ink).line({numbers + at.font->width("000") - at.font->width(count), text}, count);
         // What comes after it, by the numbers of the lines.
         std::string on;
         for (const ChartWay& w : s.ways) {
             if (w.to.empty() && !w.open()) {
                 continue;
             }
-            const std::string name = way_name(w, true);
-            on += std::format("{}{}{}{}", on.empty() ? "" : ", ", name.empty() ? say({"then", "dann"}) : name,
-                              w.kind == WayKind::next && w.only_if.en.empty() ? " " : ": ",
-                              w.to.empty() ? std::string{"?"} : std::format("{}", number_of(w.to)));
+            const std::string to = w.to.empty() ? std::string{"?"} : std::format("{}", number_of(w.to));
+            const std::string name = w.kind == WayKind::answer && w.only_if.en.empty()
+                                         ? std::format("{}", &w - s.ways.data() + 1)
+                                         : way_name(w, true);
+            on += on.empty() ? "" : ", ";
+            on += name.empty() ? std::format("{} {}", say({"then", "dann"}), to) : std::format("{} > {}", name, to);
         }
         const std::int32_t right = r.x + r.w - 6;
         const auto cut = [&](std::string t, std::int32_t room) {
@@ -483,14 +490,13 @@ void ChartScreen::draw_list(Surface& surface, NativePainter& painter, const Plac
         constexpr std::int32_t kWaysPart = 38;  // per cent of the line
         on = cut(std::move(on), r.w * kWaysPart / 100);
         const bool open = std::ranges::any_of(s.ways, &ChartWay::open);
-        (open ? wrong : quiet).line({right - at.font->width(on), text}, on);
+        (open ? wrong : lit ? bright : quiet).line({right - at.font->width(on), text}, on);
         const std::int32_t room = right - at.font->width(on) - 10 - names;
-        const std::string kind =
-            std::format(" ({})", closed ? say({"would be a circle", "wäre ein Kreis"}) : line_of(s));
+        const std::string kind = std::format(" ({})", closed ? say({"a circle", "ein Kreis"}) : line_of(s));
         const std::string title = cut(s.title, room);
         const std::int32_t width = (closed ? quiet : lit ? bright : ink).line({names, text}, title);
         if (width + at.font->width(kind) <= room) {
-            quiet.line({names + width, text}, kind);
+            (lit ? bright : quiet).line({names + width, text}, kind);
         }
     }
     if (v.order.size() > static_cast<std::size_t>(rows)) {
@@ -625,12 +631,11 @@ void ChartScreen::draw_campaign(NativePainter& painter, const Places& at) {
         label({at.starts[0].x, at.starts[0].y - 11}, {"The story begins with", "Die Geschichte beginnt mit"});
     }
     label({left, at.stories_top + 2}, {"Ready-made stories", "Fertige Geschichten"});
-    constexpr std::array<Bilingual, editor::kStories> kAbout{
-        {{"your map and an ending", "deine Karte und ein Ende"},
-         {"one after the other", "eine nach der anderen"},
-         {"the player decides, two endings", "der Spieler entscheidet, zwei Enden"},
-         {"three maps with scenes between them", "drei Karten, dazwischen Szenen"},
-         {"one map, an ending for the defeat, too", "eine Karte, auch ein Ende für die Niederlage"}}};
+    constexpr std::array<Bilingual, editor::kStories> kAbout{{{"your map and an ending", "deine Karte und ein Ende"},
+                                                              {"one after the other", "eine nach der anderen"},
+                                                              {"two maps, two endings", "zwei Karten, zwei Enden"},
+                                                              {"three maps and scenes", "drei Karten und Szenen"},
+                                                              {"one map, two endings", "eine Karte, zwei Enden"}}};
     ReadingInk ink(painter, *at.font, kWords), quiet(painter, *at.font, kQuiet), warn(painter, *at.font, kWarn);
     for (std::size_t i = 0; i < at.story_words.size(); ++i) {
         const render::Rect& r = at.story_words[i];
@@ -793,7 +798,7 @@ void ChartScreen::draw(Surface& surface) {
         draw_campaign(painter, at);
     }
     if (at.adds_row.w > 0) {
-        const std::string label = place_->chart.pick ? say({"New there:", "Neu dort:"}) : say({"Add:", "Dazu:"});
+        const std::string label = place_->chart.pick ? say({"There:", "Dort:"}) : say({"Add:", "Dazu:"});
         painter.text(editor_places::kHeading, {at.adds_row.x, at.adds_row.y + 8}, label);
         heard(label, painter.width(editor_places::kHeading, label), at.adds[0].x - at.adds_row.x - kSocket);
     }

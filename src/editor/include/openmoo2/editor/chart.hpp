@@ -90,7 +90,9 @@ struct WayRef {
 [[nodiscard]] std::set<std::string, std::less<>> before(const Chart& chart, std::string_view station);
 // The stations in the order of the way, each after those that lead to it: for a list instead of the picture.
 [[nodiscard]] std::vector<std::size_t> in_order(const Chart& chart);
-// Places by the way through the story, for a file that has none.
+// Places by the way through the story: a column for each step, what lies beside the main way below it.
+[[nodiscard]] std::vector<Cell> cells_in_one_line(const Chart& chart);
+// The same for a picture: a long story goes on below at the left, as text does.
 [[nodiscard]] std::vector<Cell> arranged_cells(const Chart& chart);
 
 // The texts of a station.

@@ -225,8 +225,9 @@ void Work::judge() {
         return;
     }
     const auto tell = [&](Advice::Kind kind) {
-        const auto first = std::ranges::find_if(
-            points_, [&](const Point& p) { return p.kind == kind && p.repair != Point::Repair::plan; });
+        const auto first = std::ranges::find_if(points_, [&](const Point& p) {
+            return p.kind == kind && (p.repair != Point::Repair::plan || p.station != map_);
+        });
         if (first != points_.end()) {
             advice_ = {.kind = kind, .text = first->text};
         }
