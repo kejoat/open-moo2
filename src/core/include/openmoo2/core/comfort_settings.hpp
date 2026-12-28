@@ -122,6 +122,9 @@ enum class MusicChoice : unsigned char { original, all };
 // never used.
 enum class Speakers : unsigned char { automatic, stereo, headphones, surround_51, surround_71 };
 
+// The echo of the rooms (#1880), Remake only: bridge, council hall, planet.
+enum class RoomSound : unsigned char { off, subtle, full };
+
 struct ComfortSettings {
     Language language = Language::english;
     // False = `auto`: nobody chose a language yet, the own windows follow the language of the game data.
@@ -144,6 +147,7 @@ struct ComfortSettings {
     std::string sound_device{};  // the name of the sound device (UTF-8, #1875); empty = the system's default
     Speakers speakers = Speakers::automatic;
     bool sound_places = true;  // Remake: a sound of a battle comes from where it happens (#1979)
+    RoomSound room_sound = RoomSound::off;
     bool clean_sound = false;  // Remake: the 8 bit sounds smoother and with less hiss (#1881)
     bool music_ducking = false;
     bool music_rear = false;  // Remake: with 5.1 and 7.1 the music also comes softly from behind (#1879)

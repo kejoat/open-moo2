@@ -1,6 +1,6 @@
 # Sound with a place: OpenAL Soft or our own mixing
 
-Status 2026-12-28: the library may come in (decision S169). Steps 1 to 4 are built (#1979, #1878, #1879; how: [`sound.md`](sound.md) "Places", "The library" and "More speakers"), 5 is not (#1880).
+Status 2026-12-28: the library may come in (decision S169). All five steps are built (#1979, #1878, #1879, #1880; how: [`sound.md`](sound.md) "Places", "The library", "More speakers" and "Rooms").
 All of it is **Remake only**; Classic keeps its four stereo voices on the default device. Sections 1 and 2 are the check that came before the decision.
 
 The wish: in the battles a shot is heard where it happens; with headphones also around the head; 5.1 and 7.1 speakers; rooms that sound like rooms.
@@ -154,7 +154,7 @@ If the answer is "no library", steps 1, 4 and a plain 5 are possible, step 3 onl
 ### To be decided
 
 1. By ear: how wide left and right are, how much quieter the distance makes a sound, how strong the rooms are.
-2. The defaults. Today: places on in the Remake with a mild width, as many speakers as the device says, headphones and music from behind only when chosen. Rooms: only when chosen is proposed.
+2. The defaults. Today: places on in the Remake with a mild width, as many speakers as the device says, headphones, music from behind and rooms only when chosen.
 
 ### To be proven
 
@@ -193,14 +193,24 @@ Proven for step 4 (2026-12-28; tests `surround*`, nothing was heard):
 | The sound thread | the mix of 32 sounds, half of them blasts, and the music from behind ask for no memory |
 | Time for 10 ms of sound | on the owner's PC while it was building: 5.1 and 7.1 alike, 32 blasts 0.37 ms, one 0.06 ms, none 0.05 ms |
 
+Proven for step 5 (2026-12-28; tests `rooms*`, nothing was heard):
+
+| What | Result |
+|---|---|
+| Each room | measured after the end of a noise with two speakers, headphones, 5.1 and 7.1: a twentieth of a second later the echo in the hall is 19 dB below the noise, on the bridge 22, on a planet 25; half a second later 33, 68 and 47; after five seconds nothing is left. Subtle is 8 dB below full |
+| The sound itself | a click reaches the card as loud as without a room; a sound that wants no echo has none; without the library everything as before |
+| Nothing cracks | twelve changes of the room within half a second and within 20 ms while sounds begin, four ways to listen |
+| The sound thread | the mix of 32 sounds in a room that changes asks for no memory |
+| Time for 10 ms of sound | on the owner's PC while it was building, 32 sounds and two rooms that ring: two speakers 0.4 ms, headphones 1.1 ms, 5.1 and 7.1 0.6 ms; with none 0.13 to 0.25 ms |
+
 ### Risks
 
 - One person keeps the library up. Step 1 stays as the fallback, so it can be taken out again without losing the places.
 - Windows can put its own headphone sound over every program; both together sound wrong. The help text of the setting has to say so.
 - The patch has to be carried to every new version. It is small: one function that reads settings, one that reads the environment, one that looks for files. A second patch
   (two lines that new compilers refuse) goes when the project's next release has them.
-- For rooms with headphones (#1880) take the next version, or its changes of 2026-12-26 and -27 first: until then the echo has a wrong filter (#1350), the wrong direction of head data (#1359) and keeps its loudness while
-  the room changes (#1349). Steps 2 and 3 do not go through these parts.
+- For rooms with headphones 1.25.2 has a wrong filter (#1350), a wrong direction of head data (#1359) and keeps the loudness of the old echo while the room changes (#1349). The project repaired all three on 2026-12-26 and
+  -27. The first two are three changed lines and part of our build until its next version has them; the third we do not need, as every room has an echo of its own.
 
 ## Not checked
 

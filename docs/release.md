@@ -67,7 +67,7 @@ A batch of its own, nothing else in it, one commit for each group (vcpkg, websit
   ([`own-pictures.md`](design/own-pictures.md#a-check-that-the-compiler-dropped)).
   For Inter: the commit of its release and all three hashes ([`reading-font.md`](design/reading-font.md) "A new version"), then look at the letters in every size.
   For OpenAL Soft: nobody publishes security notices for it, so read its list of changes for the mixer, sources, head data and the loopback
-  mode; apply both patches anew (one is gone when the project's own release has the repairs) and look for new calls of
+  mode; apply the three patches anew (`newer-compilers` and `rooms-with-headphones` are gone when the project's own release has the repairs) and look for new calls of
   `getenv`, new files and new sound systems; then the tests `spatial*`, which would notice settings from outside. The loudness for two
   speakers follows its table `StereoConfig` (`src/platform/src/spatial_mixer.cpp`).
 - Website: change `package.json`, build the lock file anew, `npm run check`, `npm run build`, and look at the pages.

@@ -459,3 +459,17 @@ TEST_CASE("settings pages: only the speakers that the sound device has (#1879)",
     CHECK(ui::step_setting(v, *rear, 0));
     CHECK(v.music_rear);
 }
+
+TEST_CASE("settings pages: the echo of rooms is only offered where it works (#1880)", "[app][settings]") {
+    app::Session session;
+    app::SettingsHost host;
+    const auto there = [&] {
+        const auto rows = app::all_setting_rows(session, host, nullptr);
+        return std::ranges::find(rows, "room_sound", &ui::SettingRow::key) != rows.end();
+    };
+    CHECK(there());  // a run without sound
+    host.sound_rooms = [] { return true; };
+    CHECK(there());
+    host.sound_rooms = [] { return false; };
+    CHECK_FALSE(there());
+}

@@ -53,6 +53,9 @@ constexpr std::array<SettingChoice, 5> kSpeakerChoices{
      {static_cast<int>(Speakers::headphones), {"Headphones", "Kopfhörer"}},
      {static_cast<int>(Speakers::surround_51), {"5.1", "5.1"}},
      {static_cast<int>(Speakers::surround_71), {"7.1", "7.1"}}}};
+constexpr std::array<SettingChoice, 3> kRoomChoices{{{static_cast<int>(RoomSound::off), {"Off", "Aus"}},
+                                                     {static_cast<int>(RoomSound::subtle), {"Subtle", "Dezent"}},
+                                                     {static_cast<int>(RoomSound::full), {"Full", "Voll"}}}};
 constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
@@ -310,6 +313,14 @@ std::vector<SettingRow> make_rows() {
         {"In battles and on the ground a sound comes from where it happens: left, right, and quieter outside the picture. Off = from the middle, as in the original.",
          "In Kämpfen und am Boden kommt ein Klang von dort, wo er entsteht: links, rechts und leiser außerhalb des Bildes. Aus = aus der Mitte wie im Original."},
         &ComfortSettings::sound_places));
+    rows.push_back({"room_sound", SettingKind::choice, {"Echo of rooms", "Nachhall der Räume"},
+        {"Effects sound as in a room: short on the bridge, long in the council hall and in talks (clicks too), faint on a planet. Music and films stay as they are.",
+         "Effekte klingen wie in einem Raum: kurz auf der Brücke, lang im Saal des Rates und in Gesprächen (auch Klicks), schwach auf einem Planeten. Musik und Filme bleiben, wie sie sind."},
+        [](const ComfortSettings& v) { return static_cast<int>(v.room_sound); },
+        [](ComfortSettings& v, int kind) {
+            v.room_sound = static_cast<RoomSound>(std::clamp(kind, 0, static_cast<int>(RoomSound::full)));
+        },
+        kRoomChoices});
     rows.push_back(switch_row("clean_sound", {"Less hiss", "Weniger Rauschen"},
         {"Music and effects sound smoother: the old 8 bit recordings are worked out anew. Off = as recorded.",
          "Musik und Effekte klingen glatter: Die alten 8-Bit-Aufnahmen werden neu berechnet. Aus = wie aufgenommen."},

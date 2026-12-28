@@ -111,6 +111,8 @@ struct SoundOutput::Device {
     // What the player wishes; what comes of it depends on the device.
     std::optional<audio::Listening> places{};
     std::optional<audio::Listening> rear{};
+    audio::Room room = audio::Room::none;
+    float echo = 0.0F;  // how strong that of the room is
 
     Device() { all().push_back(this); }
     ~Device() {
@@ -185,16 +187,19 @@ struct SoundOutput::Device {
         const std::size_t channels = rear ? audio::channels_of(fitting(*rear)) : 0;
         return channels > 2 ? channels : 0;
     }
+    void load(audio::Listening how) {
+        if (!mixer && !std::exchange(tried, true) && !library.empty()) {
+            mixer = SpatialMixer::open(library, how);
+        }
+    }
     // Loads the library when there are to be places, and lets it play for the speakers there are.
     void fit_places() {
-        if (!places) {
+        if (!places && echo <= 0.0F) {
             return;
         }
-        const audio::Listening how = fitting(*places);
+        const audio::Listening how = fitting(places.value_or(audio::Listening::speakers));
         if (!mixer) {
-            if (!std::exchange(tried, true) && !library.empty()) {
-                mixer = SpatialMixer::open(library, how);
-            }
+            load(how);
             return;
         }
         if (broken || mixer->listening() == how) {
@@ -339,6 +344,9 @@ struct AudioStream::Impl {
     };
     std::unique_ptr<SpatialMixer::Voice> voice{};  // kept for the next one
     std::optional<Place> place{};                  // the voice sounds, not the stream
+    bool in_room = false;                          // with the echo of the room
+    std::unique_ptr<SpatialMixer::Voice> echo{};   // that of a sound in the stream
+    std::optional<audio::PcmFormat> echo_of{};     // it begins with the next samples
     SDL_AudioStream* stream = nullptr;
     bool music = false;
     std::unique_ptr<RearStream> rear{};  // stands on the device instead of the stream
@@ -382,6 +390,9 @@ struct AudioStream::Impl {
         if (place) {
             voice->set_volume(gain);
         }
+        if (echo) {
+            echo->set_volume(gain);
+        }
         const float whole = shared ? 1.0F / kHeadroom : 1.0F;
         if (stream != nullptr && !SDL_SetAudioStreamGain(stream, whole * static_cast<float>(gain) / 100.0F)) {
             OPENMOO2_LOG_WARN("platform", "SDL_SetAudioStreamGain({} %) failed: {}", gain, SDL_GetError());
@@ -391,6 +402,10 @@ struct AudioStream::Impl {
         if (std::exchange(place, std::nullopt)) {
             voice->stop();
         }
+        if (echo) {
+            echo->stop();
+        }
+        echo_of.reset();
         rear.reset();  // it asks the stream
         if (stream != nullptr) {
             SDL_DestroyAudioStream(stream);  // also closes the device it opened, but not a shared one
@@ -439,6 +454,18 @@ struct AudioStream::Impl {
         }
         return true;
     }
+    // The echo of a sound that plays in the stream: from the middle, through the library.
+    void begin_echo(std::span<const std::uint8_t> samples) {
+        const auto format = std::exchange(echo_of, std::nullopt);
+        if (!format || !shared || shared->echo <= 0.0F || shared->room == audio::Room::none || !shared->open_placed()) {
+            return;
+        }
+        if (!echo) {
+            echo = shared->mixer->voice();
+        }
+        // Without it the sound itself goes on.
+        static_cast<void>(echo->play_echo(audio::point_sound(samples, *format), format->rate, gain));
+    }
     // All of the program; only the main thread has streams.
     static std::vector<Impl*>& all() {
         static std::vector<Impl*> streams;
@@ -458,6 +485,20 @@ void SoundOutput::listen(std::optional<audio::Listening> how) const {
 void SoundOutput::music_to_rear(std::optional<audio::Listening> how) const {
     device_->rear = how;
     look_at_speakers();
+}
+
+void SoundOutput::room(audio::Room room, float strength) const {
+    device_->room = room;
+    device_->echo = strength;
+    look_at_speakers();
+    if (device_->mixer && !device_->broken) {
+        static_cast<void>(device_->mixer->enter(room, strength));  // without it no echo, everything else goes on
+    }
+}
+
+bool SoundOutput::has_rooms() const {
+    device_->load(audio::Listening::speakers);
+    return device_->mixer && !device_->broken && device_->mixer->has_rooms();
 }
 
 void SoundOutput::look_at_speakers() const {
@@ -546,6 +587,9 @@ bool AudioStream::open(const audio::PcmFormat& format) {
     if (!(impl_->shared ? impl_->open_shared(spec) : impl_->open_alone(spec))) {
         return false;
     }
+    if (impl_->in_room) {
+        impl_->echo_of = format;
+    }
     OPENMOO2_LOG_TRACE("platform", "audio stream open: {} Hz, {} channels", format.rate, format.channels);
     return true;
 }
@@ -566,12 +610,16 @@ bool AudioStream::open_at(const audio::PcmFormat& format, const audio::EffectPla
     return true;
 }
 
+void AudioStream::echo(bool on) {
+    impl_->in_room = on;
+}
+
 void AudioStream::queue(std::span<const std::uint8_t> samples) {
     if (impl_->place) {
         std::vector<float> sound(samples.size() / sizeof(float));
         if (!sound.empty()) {
             std::memcpy(sound.data(), samples.data(), sound.size() * sizeof(float));
-            if (!impl_->voice->play(sound, impl_->place->rate, impl_->place->at, impl_->gain)) {
+            if (!impl_->voice->play(sound, impl_->place->rate, impl_->place->at, impl_->gain, impl_->in_room)) {
                 impl_->shared->give_up();  // this sound is lost, the next one gets our own sides
                 close();
             }
@@ -584,6 +632,7 @@ void AudioStream::queue(std::span<const std::uint8_t> samples) {
     if (!SDL_PutAudioStreamData(impl_->stream, samples.data(), static_cast<int>(samples.size()))) {
         OPENMOO2_LOG_WARN("platform", "SDL_PutAudioStreamData failed ({} bytes): {}", samples.size(), SDL_GetError());
     }
+    impl_->begin_echo(samples);
 }
 
 std::size_t AudioStream::queued_bytes() const {

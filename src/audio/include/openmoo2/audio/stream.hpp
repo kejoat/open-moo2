@@ -44,6 +44,8 @@ public:
     // The same for one channel of floating point samples that sound from this place, worked out by a library: the whole
     // sound then comes with one queue(). False: this sink cannot do that, the caller works out the two sides itself.
     [[nodiscard]] virtual bool open_at(const PcmFormat& /*format*/, const EffectPlace& /*place*/) { return false; }
+    // Whether sounds opened from now on also have the echo of the room (#1880): they come whole with the first queue().
+    virtual void echo(bool /*on*/) {}
     // Appends samples to the stream (only after a successful open): their bytes, whatever their kind.
     virtual void queue(std::span<const std::uint8_t> samples) = 0;
     // Bytes queued but not yet played; the difference to what was queued is the playback position. 0 when everything

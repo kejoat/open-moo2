@@ -286,6 +286,9 @@ void fit_speaker_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& hos
     if (channels() < 6) {
         std::erase_if(rows, [](const ui::SettingRow& row) { return row.key == kRearKey; });
     }
+    if (host.sound_rooms && !host.sound_rooms()) {
+        std::erase_if(rows, [](const ui::SettingRow& row) { return row.key == "room_sound"; });
+    }
     const auto row = std::ranges::find(rows, kSpeakersKey, &ui::SettingRow::key);
     if (row != rows.end()) {
         const auto all = row->choices;

@@ -80,16 +80,33 @@ struct SpatialMixer::Impl {
     ALuint deep_effect = 0;
     ALuint deep_slot = 0;
     ALuint nothing = 0;
+    // One echo for each room (#1880), made when it is first entered: a sound keeps the room in which it began, and an
+    // echo that is changed while it rings would crack.
+    struct Echo {
+        ALuint effect = 0;
+        ALuint slot = 0;
+        float gain = 0.0F;
+    };
+    std::array<Echo, 4> echoes{};  // by audio::Room
+    ALuint room_slot = 0;          // of the room that is entered; 0 = none
 
     Impl() = default;
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
     ~Impl() {
         if (context != nullptr) {
+            use();
             if (deep_slot != 0) {
-                use();
                 al->delete_slots(1, &deep_slot);
                 al->delete_effects(1, &deep_effect);
+            }
+            for (const Echo& echo : echoes) {
+                if (echo.slot != 0) {
+                    al->delete_slots(1, &echo.slot);
+                    al->delete_effects(1, &echo.effect);
+                }
+            }
+            if (nothing != 0) {
                 al->delete_filters(1, &nothing);
             }
             al->make_current(nullptr);
@@ -129,7 +146,7 @@ struct SpatialMixer::Impl {
                 ALC_OUTPUT_LIMITER_SOFT,
                 ALC_FALSE,
                 ALC_MAX_AUXILIARY_SENDS,
-                more ? 1 : 0,  // the speaker for deep sounds; rooms (#1880) will need one always
+                1,  // the room, or the speaker for deep sounds
                 0};
     }
     // What the library made of it.
@@ -147,26 +164,66 @@ struct SpatialMixer::Impl {
     }
     // The way to the speaker for deep sounds. Without it blasts sound like everything else.
     void find_deep() {
-        if (!al->effects || al->has_extension(device, "ALC_EXT_EFX") == ALC_FALSE ||
-            al->has_extension(device, "ALC_EXT_DEDICATED") == ALC_FALSE) {
+        if (!has_effects() || al->has_extension(device, "ALC_EXT_DEDICATED") == ALC_FALSE || !find_nothing()) {
             OPENMOO2_LOG_INFO("platform", "the sound library has nothing for the speaker for deep sounds");
             return;
         }
         static_cast<void>(al->error());
         al->new_effects(1, &deep_effect);
         al->new_slots(1, &deep_slot);
-        al->new_filters(1, &nothing);
         al->effect_int(deep_effect, AL_EFFECT_TYPE, AL_EFFECT_DEDICATED_LOW_FREQUENCY_EFFECT);
         al->slot_int(deep_slot, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(deep_effect));
-        al->filter_int(nothing, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
-        al->filter_float(nothing, AL_LOWPASS_GAIN, 0.0F);
         if (const ALenum error = al->error(); error != AL_NO_ERROR) {
             OPENMOO2_LOG_WARN("platform", "no way to the speaker for deep sounds: error {:#x}", error);
             al->delete_slots(1, &deep_slot);
             al->delete_effects(1, &deep_effect);
-            al->delete_filters(1, &nothing);
-            deep_slot = deep_effect = nothing = 0;
+            deep_slot = deep_effect = 0;
         }
+    }
+    [[nodiscard]] bool has_effects() const {
+        return al->effects && al->has_extension(device, "ALC_EXT_EFX") != ALC_FALSE;
+    }
+    [[nodiscard]] bool find_nothing() {
+        if (nothing == 0) {
+            static_cast<void>(al->error());
+            al->new_filters(1, &nothing);
+            al->filter_int(nothing, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+            al->filter_float(nothing, AL_LOWPASS_GAIN, 0.0F);
+        }
+        return nothing != 0;
+    }
+    // The echo of this shape; its loudness alone can change later.
+    [[nodiscard]] bool make_echo(Echo& echo, const audio::RoomShape& room) {
+        if (!has_effects() || !find_nothing()) {
+            return false;
+        }
+        static_cast<void>(al->error());
+        al->new_effects(1, &echo.effect);
+        al->new_slots(1, &echo.slot);
+        al->effect_int(echo.effect, AL_EFFECT_TYPE, AL_EFFECT_REVERB);
+        al->effect_float(echo.effect, AL_REVERB_GAINHF, room.treble);
+        al->effect_float(echo.effect, AL_REVERB_DECAY_TIME, room.decay);
+        al->effect_float(echo.effect, AL_REVERB_DECAY_HFRATIO, room.decay_treble);
+        al->effect_float(echo.effect, AL_REVERB_REFLECTIONS_GAIN, room.early);
+        al->effect_float(echo.effect, AL_REVERB_REFLECTIONS_DELAY, room.early_delay);
+        al->effect_float(echo.effect, AL_REVERB_LATE_REVERB_GAIN, room.late);
+        al->effect_float(echo.effect, AL_REVERB_LATE_REVERB_DELAY, room.late_delay);
+        al->effect_float(echo.effect, AL_REVERB_DENSITY, room.density);
+        al->effect_float(echo.effect, AL_REVERB_DIFFUSION, room.diffusion);
+        return set_loudness(echo, room.gain);
+    }
+    bool set_loudness(Echo& echo, float gain) {
+        al->effect_float(echo.effect, AL_REVERB_GAIN, gain);
+        al->slot_int(echo.slot, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(echo.effect));
+        echo.gain = gain;
+        if (const ALenum error = al->error(); error != AL_NO_ERROR) {
+            OPENMOO2_LOG_WARN("platform", "the sound library has no echo of rooms: error {:#x}", error);
+            al->delete_slots(1, &echo.slot);
+            al->delete_effects(1, &echo.effect);
+            echo = {};
+            return false;
+        }
+        return true;
     }
     void find_resampler() {
         const int count = al->value(AL_NUM_RESAMPLERS_SOFT);
@@ -215,6 +272,27 @@ audio::Listening SpatialMixer::listening() const noexcept {
 
 std::size_t SpatialMixer::channels() const noexcept {
     return audio::channels_of(impl_->wanted);
+}
+
+bool SpatialMixer::has_rooms() const noexcept {
+    return impl_->has_effects();
+}
+
+bool SpatialMixer::enter(audio::Room room, float strength) {
+    impl_->use();
+    impl_->room_slot = 0;
+    const audio::RoomShape shape = audio::shape_of(room, strength);
+    if (shape.gain <= 0.0F) {
+        return true;  // what still rings dies away
+    }
+    Impl::Echo& echo = impl_->echoes.at(static_cast<std::size_t>(room));
+    static_cast<void>(impl_->al->error());
+    if (echo.slot == 0 ? !impl_->make_echo(echo, shape)
+                       : echo.gain != shape.gain && !impl_->set_loudness(echo, shape.gain)) {
+        return false;
+    }
+    impl_->room_slot = echo.slot;
+    return true;
 }
 
 bool SpatialMixer::listen(audio::Listening how) {
@@ -281,7 +359,22 @@ void SpatialMixer::Voice::play_deep(std::span<const float> samples, std::uint32_
 }
 
 bool SpatialMixer::Voice::play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
-                               int percent) {
+                               int percent, bool in_room) {
+    return begin(samples, rate, place, percent, in_room, false);
+}
+
+bool SpatialMixer::Voice::play_echo(std::span<const float> samples, std::uint32_t rate, int percent) {
+    // It can take the place of one that is just stopped: it comes up while that one goes down (64 samples of the mix).
+    std::vector<float> soft(samples.begin(), samples.end());
+    const std::size_t up = std::min<std::size_t>(rate / 750, soft.size());
+    for (std::size_t n = 0; n < up; ++n) {
+        soft[n] *= static_cast<float>(n) / static_cast<float>(up);
+    }
+    return begin(soft, rate, {}, percent, true, true);
+}
+
+bool SpatialMixer::Voice::begin(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
+                                int percent, bool in_room, bool only_echo) {
     stop();
     const SpatialLibrary& al = *mixer_.al;
     static_cast<void>(al.error());
@@ -295,6 +388,13 @@ bool SpatialMixer::Voice::play(std::span<const float> samples, std::uint32_t rat
     } else if (is_surround(mixer_.wanted)) {
         const audio::HeadPlace ring = audio::ring_place(place);
         at = {.degrees = ring.degrees, .loud = ring.loud * kSurround};
+    }
+    if (mixer_.nothing != 0) {
+        const ALuint slot = in_room ? mixer_.room_slot : 0;  // 0 = no room yet
+        al.set_int(source_, AL_DIRECT_FILTER, only_echo ? static_cast<ALint>(mixer_.nothing) : AL_FILTER_NULL);
+        al.set_three(source_, AL_AUXILIARY_SEND_FILTER, static_cast<ALint>(slot), 0, AL_FILTER_NULL);
+    } else if (only_echo) {
+        return true;  // no room, so nothing to hear
     }
     const bool deep = place.blast && is_surround(mixer_.wanted) && mixer_.deep_slot != 0;
     if (deep) {

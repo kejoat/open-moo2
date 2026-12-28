@@ -12,6 +12,7 @@
 
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/placed_sound.hpp"
+#include "openmoo2/audio/room.hpp"
 
 namespace openmoo2::platform {
 
@@ -38,6 +39,10 @@ public:
     // Another way to listen; what plays goes on. Nobody may be in render() meanwhile. False: the library refuses, and
     // nothing can be said about what it does from now on.
     [[nodiscard]] bool listen(audio::Listening how);
+    // Sounds that start from now on and want it have the echo of this room (#1880); what plays keeps its own. False:
+    // the library cannot do it.
+    [[nodiscard]] bool has_rooms() const noexcept;
+    bool enter(audio::Room room, float strength);
     // The next samples, the channels interleaved in the order of audio::channels_of. For the sound thread: no lock, no
     // memory, no log.
     void render(std::span<float> out) noexcept;
@@ -53,8 +58,11 @@ public:
         Voice& operator=(const Voice&) = delete;
 
         // Plays this sound (one channel) from its beginning, in place of the one before; false: the library refuses it.
+        // `in_room`: also with the echo of the room.
         [[nodiscard]] bool play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
-                                int percent);
+                                int percent, bool in_room = false);
+        // Only the echo, of a sound that somebody else plays.
+        [[nodiscard]] bool play_echo(std::span<const float> samples, std::uint32_t rate, int percent);
         // Samples that have not been rendered yet; 0 = over.
         [[nodiscard]] std::size_t left() const;
         void set_volume(int percent);
@@ -62,6 +70,8 @@ public:
 
     private:
         void apply_volume() const;
+        [[nodiscard]] bool begin(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
+                                 int percent, bool in_room, bool only_echo);
         void play_deep(std::span<const float> samples, std::uint32_t rate);
         Impl& mixer_;
         unsigned source_ = 0;

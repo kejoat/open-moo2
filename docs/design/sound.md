@@ -1,6 +1,6 @@
 # The sound of the Remake
 
-Status 2026-12-28 (#1873, #1874, #1876, #1878, #1879). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
+Status 2026-12-28 (#1873, #1874, #1876, #1878, #1879, #1880). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
 the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything below.
 
 ## Who does what
@@ -50,9 +50,7 @@ full path when the settings of the Remake first ask for places, so never in the 
 - **Nothing from outside** reaches it: our patch takes out its setting files, the environment and head data from folders. Files of strangers (mods, campaigns) get to it only as samples
   that our reader has checked, always as one channel of floating point; no script and no mod has a word for its settings.
 
-The recipe and both patches: `cmake/vcpkg-ports/openmoo2-openal`. Exchanging the file: [`../installation.md`](../installation.md#the-sound-library).
-
-**A place for the next step.** Rooms (#1880): one more effect slot of the mixer (`ALC_MAX_AUXILIARY_SENDS` is 0 for two speakers and headphones today), its echo goes on in the same stream after the last sound.
+The recipe and its three patches: `cmake/vcpkg-ports/openmoo2-openal`. Exchanging the file: [`../installation.md`](../installation.md#the-sound-library).
 
 ## More speakers
 
@@ -70,6 +68,27 @@ The recipe and both patches: `cmake/vcpkg-ports/openmoo2-openal`. Exchanging the
   without the high treble, so the music still seems to stand in front. The queue of the track stays in stereo; the copy is made in the sound thread (`RearStream`), so a minute of music takes no more memory.
 - Without it music, and always films, clicks and all sounds without a place, come from the two speakers in front: SDL leaves the others silent.
 - 6 channels on a card with 8 (the player chose 5.1): SDL gives them to the front, the middle, the deep one and those behind.
+
+## Rooms
+
+The echo of the room (#1880, `room_sound`), Remake only, off at first.
+
+| Room | Screens | Echo |
+|---|---|---|
+| bridge | battles, the map, the lists, everything with the music of those | 0.6 s, bright |
+| hall | council, talks, the room of the invaders | 2.4 s, dark |
+| planet | landings, battles on the ground | 1.3 s, faint, late and dull: open air |
+| none | films | - |
+
+- `audio::room_of_screen` decides, `GameAudio` tells the backend when the room changes; a box over a screen leaves it as it is. `audio::shape_of` holds the values, our own. Subtle is 0.4 of full.
+- **What has an echo** (`audio::echoes`): effects everywhere. Clicks only in the hall: there is hardly another sound there, and on the bridge every click would ring. Music and films never.
+- **The sound itself does not change.** A sound with a place goes to the library anyway and is sent to the room as well. One without a place (a click, the landers) plays in its own stream as always, and a voice of the
+  library that is silent itself gives only its echo (`Voice::play_echo`). So there is an echo with `sound_places` off, too.
+- **From room to room:** every room has an echo of its own, made when it is first entered. A sound keeps the room in which it began, and its echo dies away while the next one begins. One echo for all rooms, changed each time, cracked when
+  two changes came within a moment (measured). An echo serves all sounds in it, so 32 of them cost little more than one.
+- Two repairs that the project made after 1.25.2 are in our build (`rooms-with-headphones.patch`): a wrong filter (#1350) and a wrong direction of the head data (#1359), both with headphones. A third one (#1349, the loudness of an echo that is
+  changed while it rings) is not needed, as we never do that.
+- Without the library, or with an exchanged one that cannot do it, there is no echo; all sounds play as before.
 
 ## The mix
 

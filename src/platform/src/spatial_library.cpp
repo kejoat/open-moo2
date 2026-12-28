@@ -139,6 +139,7 @@ const char* take_functions(Module module, SpatialLibrary& to) {
         take(to.new_effects, "alGenEffects");
         take(to.delete_effects, "alDeleteEffects");
         take(to.effect_int, "alEffecti");
+        take(to.effect_float, "alEffectf");
         take(to.new_slots, "alGenAuxiliaryEffectSlots");
         take(to.delete_slots, "alDeleteAuxiliaryEffectSlots");
         take(to.slot_int, "alAuxiliaryEffectSloti");

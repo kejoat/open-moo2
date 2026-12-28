@@ -6,6 +6,8 @@
 # Left out: every way to a sound card and the file writer (it only gives us samples into memory), EAX, the tools, the
 # examples, the sample settings and all files with head data except the set that is built in.
 # newer-compilers.patch: two repairs that MSVC 14.5x and libc++ need, from the project itself (after 1.25.2) and from vcpkg.
+# rooms-with-headphones.patch: two repairs of the project itself, made after 1.25.2 (4d4251a #1350, fc54133 #1359), which the echo of
+# rooms needs with headphones. It goes with the next version, as the first one.
 # no-settings-from-outside.patch, our own change: the library reads no setting files (alsoft.ini, alsoft.conf), no names of
 # the environment (ALSOFT_...) and no .mhr files from folders. Else a file made for another game, or one of a stranger in
 # the current folder, would change the sound of ours, on one PC only. OpenAL Soft has no switch for that.
@@ -23,6 +25,7 @@ vcpkg_from_github(
     PATCHES
         newer-compilers.patch
         no-settings-from-outside.patch
+        rooms-with-headphones.patch
 )
 
 vcpkg_cmake_configure(

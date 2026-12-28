@@ -10,6 +10,7 @@
 #include <memory>
 #include <utility>
 
+#include "openmoo2/audio/room.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::audio {
@@ -452,6 +453,12 @@ void GameAudio::pass_screen(std::string_view screen_name, int theme) {
 
 // The screen's cue; a box right after a film gets the background music.
 void GameAudio::follow_screen(std::string_view screen_name, int theme) {
+    if (const auto room = room_of_screen(screen_name); room && *room != room_) {
+        room_ = *room;
+        if (rooms_) {
+            backend_.enter_room(room_);
+        }
+    }
     std::optional<MusicCue> cue = cue_for_screen(screen_name);
     const bool left = std::exchange(left_, false);
     if (const auto passed = std::exchange(passed_, std::nullopt)) {
@@ -472,6 +479,13 @@ void GameAudio::follow_screen(std::string_view screen_name, int theme) {
     if (cue) {
         alone_ended_ = own_music(screen_name);
         request_music(*cue, theme);
+    }
+}
+
+void GameAudio::set_rooms(bool on) {
+    if (on != rooms_) {
+        rooms_ = on;
+        backend_.enter_room(on ? room_ : Room::none);
     }
 }
 

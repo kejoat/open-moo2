@@ -44,6 +44,7 @@ struct SpatialLibrary {
     LPALGENEFFECTS new_effects = nullptr;
     LPALDELETEEFFECTS delete_effects = nullptr;
     LPALEFFECTI effect_int = nullptr;
+    LPALEFFECTF effect_float = nullptr;
     LPALGENAUXILIARYEFFECTSLOTS new_slots = nullptr;
     LPALDELETEAUXILIARYEFFECTSLOTS delete_slots = nullptr;
     LPALAUXILIARYEFFECTSLOTI slot_int = nullptr;

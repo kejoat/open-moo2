@@ -336,6 +336,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #sound_places = true
 
+## The echo of the room you are in: short on the bridge (map, battles), long in the hall of the council and in
+## talks, faint on a planet. Music and films have none.
+## Values: off, subtle or full. Default: off. Example: room_sound = subtle
+## Only in the Remake.
+#room_sound = off
+
 ## Music and effects smoother and with less hiss: the old 8 bit sounds are worked out anew with 48,000 samples
 ## a second. false = as recorded.
 ## Values: true or false. Default: false. Example: clean_sound = true
