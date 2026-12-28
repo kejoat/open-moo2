@@ -272,6 +272,25 @@ std::string idle_colony_text(const Session& session, std::string_view colony, st
                           colony, file, advice));
 }
 
+std::string replay_stop_text(Session& session, std::string_view error) {
+    if (!stops_the_game(session, error)) {
+        return std::string{error};
+    }
+    const std::string file = data_file_of(error);
+    session.data_missing = file;  // the next try looks for it
+    OPENMOO2_LOG_WARN("app", "replay: {}", error);
+    const std::string advice = repair_advice(session);
+    return session.language == Language::german
+               ? std::format(
+                     "Die Wiederholung kann nicht weiterlaufen: Die Datei {} der Spieldaten ist nicht lesbar. "
+                     "Deinem Spiel schadet das nicht. {} und öffne die Wiederholung noch einmal.",
+                     file, advice)
+               : std::format(
+                     "The replay cannot go on: the file {} of the game data cannot be read. Your game itself "
+                     "is not harmed. {}, then open the replay again.",
+                     file, advice);
+}
+
 bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
     if (!stops_the_game(session, error)) {
         return false;

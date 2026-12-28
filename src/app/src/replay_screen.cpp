@@ -8,6 +8,7 @@
 #include <format>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -91,7 +92,7 @@ Expected<std::unique_ptr<ReplayScreen>, std::string> ReplayScreen::open(const Se
     }
     auto art = ui::load_metal_art(*(*player)->session().assets);
     if (!art) {
-        return Unexpected<std::string>{art.error()};
+        return Unexpected<std::string>{replay_stop_text((*player)->session(), art.error())};
     }
     return std::unique_ptr<ReplayScreen>(
         new ReplayScreen(std::move(*player), std::move(*art), human_at_computer(running).value_or(running.viewer)));

@@ -14,6 +14,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/before_orders.hpp"
@@ -81,7 +82,16 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     s.data_language = running.files->language();
     s.files = open_data_files(s, running.files->dir());
     if (!s.files->error().empty()) {
-        return Unexpected<std::string>{s.files->error()};
+        OPENMOO2_LOG_WARN("app", "replay: {}", s.files->error());
+        const std::string folder = content::to_utf8(running.files->dir());
+        return Unexpected<std::string>{
+            german ? std::format("Die Wiederholung geht nicht: Der Ordner mit den Spieldaten lässt sich nicht öffnen: "
+                                 "{}. Deinem Spiel schadet das nicht. Prüfe, ob er da ist, und öffne die Wiederholung "
+                                 "noch einmal.",
+                                 folder)
+                   : std::format("The replay cannot start: the folder of the game data cannot be opened: {}. Your game "
+                                 "itself is not harmed. Check that it is there, then open the replay again.",
+                                 folder)};
     }
     s.language = running.language;
     s.language_chosen = true;
@@ -464,7 +474,8 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             shadow_.data_notice.clear();
             const auto done = command ? issue_command(shadow_, *command) : sim::CommandResult{};
             if (!shadow_.data_notice.empty()) {
-                problem_ = done.message;  // a file of the data is missing, the recording is not to blame (#541)
+                // A file of the data is missing, the recording is not to blame (#541).
+                problem_ = replay_stop_text(shadow_, done.message);
                 return false;
             }
             if (!command || !done.ok() || shadow_.save->header.rng_seed != entry.rng) {
@@ -485,7 +496,7 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             if (const std::string error = end_turn(shadow_); !error.empty()) {
                 OPENMOO2_LOG_WARN("app", "replay: {}", error);
                 if (stops_the_game(shadow_, error)) {
-                    problem_ = error;
+                    problem_ = replay_stop_text(shadow_, error);
                     return false;
                 }
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);

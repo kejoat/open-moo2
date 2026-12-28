@@ -75,6 +75,9 @@ bool hold_question(Session& session, std::string_view error, bool research = fal
 // What a player can do about a file that cannot be read, as the start of a sentence (no full stop): an imported game
 // can be imported again, a folder that no import made can only get the file back.
 [[nodiscard]] std::string repair_advice(const Session& session);
+// A replay stops because of an error (UTF-8, for its box): a file of the data is named, with what to do about it
+// (#2171), any other error stays as it is.
+[[nodiscard]] std::string replay_stop_text(Session& session, std::string_view error);
 // The box's text about a colony without a project whose screen cannot be shown (#1803).
 [[nodiscard]] std::string idle_colony_text(const Session& session, std::string_view colony, std::string_view file);
 // The end of the game cannot be shown (#1146): the player is told why, whatever the reason, and TURN tries again.
