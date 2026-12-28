@@ -455,19 +455,6 @@ private:
     bool shown_ = false, ended_ = false;
 };
 
-// From the second map on the start is written at once (#2002): else the won map before it is nowhere but in memory
-// until the first TURN, which writes the same. Slot 10 still holds a state from before the victory, and that one is
-// kept.
-void save_start_of_map(const Session& session) {
-    if (campaign_forbids_saving(session) || auto_save_folder(session).empty()) {
-        return;
-    }
-    if (const std::string err = write_auto_save(session); !err.empty()) {
-        OPENMOO2_LOG_WARN("app", "campaign: the start of the map is not saved: {}", err);
-    }
-    session.own_files->second_place = false;  // the save of the first turn tells of the second place
-}
-
 // Generates the map of the run's station and puts the briefing on it.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
                                                 const std::shared_ptr<const campaign::Package>& package,
@@ -484,9 +471,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
                       campaign::to_string(run.level), run.attempts, campaign::map_seed(run, *c.station(run.station)));
     session.campaign_start.reset();
     note_orders(session, kStartStardate, first);
-    if (!run.results.empty() || run.attempts > 1) {  // before the first map slot 10 stays the game of before
-        save_start_of_map(session);
-    }
+    save_start_of_map(session);
     arm_briefing(session, **map, std::move(first.news));
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
@@ -501,13 +486,7 @@ ui::Transition leave_after_map(const Options& options, Session& session) {
 // written now, not only when the box is closed: the program may end while the box stands (#2002).
 ui::Transition stop_after_map(const Options& options, Session& session, const std::string& text) {
     OPENMOO2_LOG_WARN("app", "campaign: {}", text);
-    const bool folder = !session.save_dir.empty() || !session.auto_save_dir.empty();
-    if (session.campaign && session.in_game && folder && !campaign_forbids_saving(session) &&
-        !nothing_played(session)) {
-        if (const std::string err = write_closing_save(session); !err.empty()) {
-            OPENMOO2_LOG_WARN("app", "campaign: the ended map is not saved: {}", err);  // asked when the box is closed
-        }
-    }
+    save_ended_map(session);
     return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}},
                                [&options, &session] { return leave_after_map(options, session); });
 }
@@ -836,6 +815,29 @@ constexpr std::string_view kRemakeOnly = "campaigns are a part of the Remake; Cl
 }  // namespace
 
 // ---- for the windows before the first map ----
+
+void save_start_of_map(const Session& session) {
+    // Before the first map slot 10 stays the game of before, as with every new game.
+    if (!session.campaign || (session.campaign->run.results.empty() && session.campaign->run.attempts <= 1) ||
+        campaign_forbids_saving(session) || auto_save_folder(session).empty()) {
+        return;
+    }
+    if (const std::string err = write_auto_save(session); !err.empty()) {
+        OPENMOO2_LOG_WARN("app", "campaign: the start of the map is not saved: {}", err);
+    }
+    session.own_files->second_place = false;  // the save of the first turn tells of the second place
+}
+
+void save_ended_map(const Session& session) {
+    const bool folder = !session.save_dir.empty() || !session.auto_save_dir.empty();
+    if (!session.campaign || !session.in_game || !folder || campaign_forbids_saving(session) ||
+        nothing_played(session)) {
+        return;
+    }
+    if (const std::string err = write_closing_save(session); !err.empty()) {
+        OPENMOO2_LOG_WARN("app", "campaign: the ended map is not saved: {}", err);  // asked when he leaves
+    }
+}
 
 ui::Transition leave_campaign(Session& session) {
     // Without a map it is a test, too, when one was begun: start_campaign() forgets an older one.

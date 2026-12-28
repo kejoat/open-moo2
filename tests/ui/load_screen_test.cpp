@@ -325,6 +325,10 @@ TEST_CASE("playthroughs: the one he was in becomes bright when it is read again 
     told.taken.reset();  // the folder is still being read
     click(*page, load_button_rect(2));
     REQUIRE(page->page() == LoadPage::games);
+    click(*page, load_button_rect(1));  // FOLDER, and CANCEL again: what is owed stays owed
+    REQUIRE(page->page() == LoadPage::places);
+    click(*page, load_button_rect(2));
+    REQUIRE(page->page() == LoadPage::games);
     told.taken = 2;
     told.more = true;
     page->tick();

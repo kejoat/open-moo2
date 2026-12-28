@@ -209,6 +209,7 @@ struct SavedState {
     std::string way{};                   // to the map of a campaign (way_of)
     std::optional<campaign::Run> run{};  // of that campaign
     bool map_done = false;               // its map has ended without a defeat, only the box of the result is open
+    std::string result{};                // how its map has ended, whatever it is; empty = it runs (#2002)
     // Every order of the game, oldest first: "<stardate x 10> <command>"; and what they began with. `whole` = false:
     // there are none (a save of the original), or the oldest are missing.
     bool whole = false;
@@ -295,7 +296,8 @@ SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     out.way = way_of(out.run ? &*out.run : nullptr);
     if (out.run) {
         const auto map = campaign::parse_mission(sidecar->campaign_map);
-        out.map_done = map && !map->result.empty() && map->result != sim::kMissionLost;
+        out.result = map ? map->result : std::string{};
+        out.map_done = !out.result.empty() && out.result != sim::kMissionLost;
     }
     if (save.remake) {
         out.origin = save.remake->origin + " " + save.remake->origin_sha256;
@@ -402,8 +404,8 @@ bool on_the_way(const SavedState& a, const SavedState& b) {
         // an attempt: its number does not tell whether it was lost or is played on from an older save.
         return false;
     }
-    if (b.map_done && !a.map_done) {
-        return false;  // the state before a map was won: he may want to win it better (#2002)
+    if (a.result != b.result) {
+        return false;  // an ended map and a running one never take each other's place (#2002)
     }
     if (orders_tell(a, b)) {
         const auto [i, j] = std::ranges::mismatch(a.orders, b.orders);
@@ -433,7 +435,8 @@ struct Loss {
     friend auto operator<=>(const Loss&, const Loss&) = default;
 };
 Loss loss_beside(const SavedState& s, const SavedState& other) {
-    const bool tell = orders_tell(s, other);
+    // An ended map cannot be played on: beside it a running state counts with all its turns (#2002).
+    const bool tell = orders_tell(s, other) && s.result == other.result;
     Loss out{.maps = maps_since_parting(s, other),
              .turns = s.progress.stardate - (tell ? parting(s, other) : std::int64_t{kFirstStardate})};
     if (tell && (before_rules_change(s, other) || before_rules_change(other, s))) {
@@ -493,8 +496,12 @@ std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> sta
         return s->map_done || any(went_on) || !any(tried_again);
     };
     constexpr Loss kWorthIt{.turns = 4};
+    // The one written last stays, too, when the running game cannot stand for it: one of the two has ended its map.
+    const auto apart = [running](const SavedState* s) {
+        return running != nullptr && same_playing(*s, *running) && s->result != running->result;
+    };
     const auto held_as_last = [&](const SavedState* s) {
-        return loss(s) >= kWorthIt &&
+        return (apart(s) || loss(s) >= kWorthIt) &&
                std::ranges::none_of(out, [s](const SavedState* other) { return surely_older(*s, *other); });
     };
     while (out.size() > kStatesOfGame) {
@@ -690,15 +697,14 @@ bool Keeping::make_way(const fs::path& file) {
     if (!session_.save || kind == fs::file_type::not_found || kind == fs::file_type::directory) {
         return true;  // over a folder nothing is written anyway
     }
-    // A map of a campaign that has just been won: the state before it is not on the way to this one (#2002).
-    const bool won = session_.campaign && !session_.campaign->state.result.empty() &&
-                     session_.campaign->state.result != sim::kMissionLost;
+    // How the running map of a campaign has ended; empty = it runs, or there is no campaign.
+    const std::string result = session_.campaign ? session_.campaign->state.result : std::string{};
     // Byte for byte what the session wrote or loaded: nothing to take apart (#580). Anything else, and any doubt,
-    // takes the whole check.
-    if (const auto known = own.files.find(file); known != own.files.end() && !won && known->second.game == running_ &&
-                                                 known->second.progress.maps == now_.maps &&
-                                                 (classic_ || known->second.progress <= now_) &&
-                                                 holds(file, known->second)) {
+    // takes the whole check. So does a campaign: whether the file holds an ended map is only in it (#2002).
+    if (const auto known = own.files.find(file);
+        known != own.files.end() && !session_.campaign && known->second.game == running_ &&
+        known->second.progress.maps == now_.maps && (classic_ || known->second.progress <= now_) &&
+        holds(file, known->second)) {
         OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
         own.waited_for.erase(file);
         return true;
@@ -747,7 +753,8 @@ bool Keeping::make_way(const fs::path& file) {
                .progress = now_,
                .way = way_of(session_.campaign ? &session_.campaign->run : nullptr),
                .run = session_.campaign ? std::optional{session_.campaign->run} : std::nullopt,
-               .map_done = won,
+               .map_done = !result.empty() && result != sim::kMissionLost,
+               .result = result,
                .whole = save::journal_is_whole(session_.journal),
                .origin = origin_of(session_),
                .orders = session_.journal};
@@ -761,7 +768,7 @@ bool Keeping::make_way(const fs::path& file) {
         const bool other_way = own.loaded_at && !surely_older(there.written, *own.loaded_at);
         if (orders_tell(there, now) || !same_playing(there, now)
                 ? on_the_way(there, now)
-                : there.progress <= now_ && !other_way && (there.map_done || !won)) {
+                : there.progress <= now_ && !other_way && there.result == result) {
             return true;
         }
     }
