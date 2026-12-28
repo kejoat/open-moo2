@@ -232,7 +232,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 14 | less hiss | `clean_sound` | new (#1881) |
 |  | 15 | music and sounds of mods and of the player's own files | `own_sounds` | new (#1883) |
 
-14 rows, 3 headings.
+15 rows, 3 headings.
 
 ### Gameplay
 
