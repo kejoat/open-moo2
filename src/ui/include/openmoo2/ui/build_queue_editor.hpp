@@ -11,6 +11,7 @@
 
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::ui {
 
@@ -65,7 +66,8 @@ public:
     // Design slot `slot` has got another design, `before` is what it held. What waits for the slot keeps that one, as
     // in the original, which makes the ship at the click (#1258): the refits, and the new ships, whose items get a code
     // of their own (kKeptDesignCode and below, only within this screen). The code, or nothing without such an item.
-    static constexpr std::int16_t kKeptDesignCode = -1000;
+    // Below the codes of every ship record of the largest table: -1000 is ship 900 of a large game (#2022).
+    static constexpr std::int16_t kKeptDesignCode = -100 - sim::kMostShipSlots;
     std::optional<std::int16_t> keep_design(int slot, const sim::DesignRecordBytes& before);
     // The designs changed while the queue is edited: what the ship list offers now.
     void set_ships(const std::vector<sim::BuildListEntry>& ships) { ships_ = ships; }

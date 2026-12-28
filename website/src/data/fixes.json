@@ -1298,8 +1298,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Puts the picked up line down after the purchase, so the next item goes to the end.",
-				"de": "Legt die aufgenommene Zeile nach dem Kauf wieder ab, der nächste Auftrag kommt dann ans Ende."
+				"en": "Puts the picked up line down after the purchase, so the next item goes to the end. An upgrade bought cheaper than it costs now, because the older building was sold, shows its true turns.",
+				"de": "Legt die aufgenommene Zeile nach dem Kauf wieder ab, der nächste Auftrag kommt dann ans Ende. Ein Ausbau, der billiger gekauft wurde, als er jetzt kostet, weil das ältere Gebäude verkauft ist, zeigt seine wahren Spielzüge."
 			},
 			"play": "only_then",
 			"default": {
@@ -1338,6 +1338,16 @@
 						"en": "A bought ship can leave the build queue because its yard is sold or destroyed. The colony then took no order any more, in all later turns. Now nothing is locked once the bought item is gone; what you paid goes to the next item, its turns are shown right, and BUY costs only the rest.",
 						"de": "Ein gekauftes Schiff kann aus der Bauliste verschwinden, weil seine Werft verkauft oder zerstört wird. Danach nahm die Kolonie in allen späteren Spielzügen keinen Auftrag mehr an. Jetzt ist nichts mehr gesperrt, sobald der gekaufte Auftrag weg ist; das Bezahlte bekommt der nächste Auftrag, seine Spielzüge werden richtig angezeigt, und KAUFEN kostet nur den Rest."
 					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2027,
+					"note": {
+						"en": "An upgrade was bought while the older building stood, so for less; then that building was sold or lost. All screens said 1 turn, but the upgrade costs more again and was not finished. Now the screens count what is stored and paid against the price of now. The purchase stays locked.",
+						"de": "Ein Ausbau wurde gekauft, solange das ältere Gebäude stand, also billiger; dann wurde dieses verkauft oder ging verloren. Alle Fenster nannten 1 Spielzug, aber der Ausbau kostet wieder mehr und wurde nicht fertig. Jetzt zählen die Fenster das Gelagerte und Bezahlte gegen den Preis von jetzt. Der Kauf bleibt gesperrt."
+					},
+					"commit": null
 				}
 			]
 		},

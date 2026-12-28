@@ -422,6 +422,30 @@ TEST_CASE("build queue editor: BUY names the old designs by the places of its ow
     CHECK(ok.kept[0].item == 2);
 }
 
+// A queue names ship record n as -100 - n: record 900 of a large game is -1000, the last one -2099.
+TEST_CASE("build queue editor: a ship under construction keeps its record when a design is changed (#2022)",
+          "[ui][build][refit_back]") {
+    for (const std::int16_t first : {std::int16_t{-1000}, std::int16_t{-1001}, std::int16_t{-2099}}) {
+        CAPTURE(first);
+        sim::BuildScreenView v = view_with({first, kE, kE, kE, kE, kE, kE});
+        v.free_ship_records = 2;
+        v.ships = {{-50, false}};
+        ui::BuildQueueEditor e(v);
+        // It has its record already: both free records take new ships.
+        REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+        REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+        CHECK(e.click_ship(-50) == ui::BuildNotice::no_free_ship);
+        const auto code = e.keep_design(0, {});
+        REQUIRE(code.has_value());
+        CHECK(*code != first);
+        const sim::SetBuildQueue ok = e.command();
+        CHECK(ok.items == Queue{first, -50, -50, kE, kE, kE, kE});
+        REQUIRE(ok.kept.size() == 2);
+        CHECK(ok.kept[0].item == 1);
+        CHECK(ok.kept[1].item == 2);
+    }
+}
+
 TEST_CASE("build queue editor: a refit with a full queue answers with its own notice", "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kTG, kSpy, kHouse, 5, 6, 7, 8}));
     CHECK(e.add_refit({.ship = 1, .design_slot = 0, .officer_to_pool = false}) == ui::BuildNotice::refit_queue_full);

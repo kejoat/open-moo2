@@ -265,7 +265,8 @@ centred in the 169 pixels from y 248. A click on a same-class row copies the slo
 answers with the notice E 0x323; the design screen line returns "go to the design screen"; CANCEL leaves both popups.
 
 **The refit item.** The ship goes into the queue as the code `-(ship + 100)` (the ship **itself**, no new record; no empty slot ->
-E 0x189 "ship not refitted"; the repeat flag applies as for any item). The original then rewrites the ship **at once**: the 99 design
+E 0x189 "ship not refitted"; the REFIT button and its key end REPEAT BUILD before the two popups, so a refit comes
+without a repeat marker; *read* 2026-12-28, 0xB2542). The original then rewrites the ship **at once**: the 99 design
 bytes are overwritten with the design (name included), mode +0x64 becomes **4**, and the cost field +0x5E becomes the **refit price**
 `max(hull cost / 4, (new cost - old cost) * 2)` with the hull base cost (hull table +0, rounded toward zero) and the new cost the
 design routine's cost of the chosen design (*not* the stored field of the slot: the saved slot held 105 where the routine gave

@@ -303,11 +303,12 @@ std::int32_t shown_build_time(const sim::BuildScreenView& view, std::int32_t cos
 }
 
 std::int32_t shown_turns_left(const sim::BuildScreenView& view, std::int32_t cost) noexcept {
-    if (view.bought != 0 && !view.bought_gone) {
+    // 1.31 counts a bought item as paid in full. With the rule it is what stands stored and paid, as for production
+    // left over from a gone item: a building whose older one was sold since costs more again (#2022).
+    if (view.bought != 0 && !view.bought_locked) {
         return 1;
     }
-    return sim::turns_to_build(cost, view.progress + (view.bought_gone ? view.bought : 0),
-                               view.industry - view.industry_upkeep);
+    return sim::turns_to_build(cost, view.progress + view.bought, view.industry - view.industry_upkeep);
 }
 
 std::string BuildScreenTexts::e_string(std::size_t number) const {

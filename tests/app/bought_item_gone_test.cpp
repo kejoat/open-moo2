@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/build_screen_parts.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/build_lists.hpp"
@@ -17,9 +18,12 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/build_time.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
@@ -179,6 +183,57 @@ TEST_CASE("bought item gone: the map says as many turns for the next item as the
         comforts.tick();
         REQUIRE_FALSE(shown.star_colonies().empty());
         CHECK(shown.star_colonies()[0].turns == list->rows[0].turns);
+    }
+}
+
+// Building 8 bought at the price it has beside building 40, which is sold afterwards: it stays bought and locked, and
+// costs 400 more again. 1.31 says 1 turn for it on every screen; with the rule they say what the turn keeps (#2022).
+TEST_CASE("bought item gone: a building bought cheaper than it costs now says its true turns (#2022)",
+          "[app][build-lists]") {
+    constexpr int kUpgrade = 8, kOlder = 40, kBuildings = 0x136;
+    for (const bool rule : {true, false}) {
+        app::Session s = loaded_game();
+        if (!rule) {
+            s.sidecar->options.clear();
+        }
+        const auto rules = play_rules(s);
+        const int cost = rules->economy.building_cost[kUpgrade];
+        const int stored = cost - 400;
+        REQUIRE(stored > 0);
+        // Net industry and the turns: nothing, one short of the lost discount, just the discount, a quarter of it.
+        for (const int industry : {0, 399, 400, 100}) {
+            CAPTURE(rule, industry);
+            auto changed = std::make_shared<save::SaveFile>(*s.save);
+            save::Colony& colony = changed->colonies[0];
+            colony.queue[0] = kUpgrade;
+            const auto word = [&colony](std::size_t at, int value) {
+                colony.raw[at] = static_cast<std::uint8_t>(value & 0xFF);
+                colony.raw[at + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
+            };
+            word(0x115, kUpgrade);
+            word(0xE9, industry);
+            word(0x125, 0);
+            word(0x12C, stored);
+            colony.raw[0xF0] = 0;
+            colony.raw[kBuildings + kOlder] = 0;
+            s.save = changed;
+            const int told = rule ? sim::turns_to_build(cost, stored, industry) : 1;
+            const auto options = app::session_view_options(s);
+            const auto list = save::to_colonies_list_view(*s.save, 0, rules->economy, "stuck.gam", options);
+            REQUIRE(list.has_value());
+            REQUIRE(list->rows.size() == 1);
+            CHECK(list->rows[0].turns == told);
+            CHECK(list->rows[0].bought);
+            const auto panel = save::to_colony_panel_view(*s.save, rules->economy, 0, 0, "stuck.gam", options);
+            REQUIRE(panel.has_value());
+            CHECK(panel->head.turns == told);
+            CHECK(panel->head.bought);
+            CHECK_FALSE(panel->buyable);
+            CHECK((panel->head.progress >= panel->head.cost) == !rule);  // what the bar shows
+            const auto view = app::read_build_view(s, 0);
+            REQUIRE(view.has_value());
+            CHECK(ui::shown_turns_left(*view, cost) == told);
+        }
     }
 }
 

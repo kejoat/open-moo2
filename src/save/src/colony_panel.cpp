@@ -123,8 +123,13 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
         out.bought = false;
         out.progress += economy.left_over_production(colony);
     }
+    if (out.bought) {
+        // 1.31 counts a bought item as paid in full: one turn. With the rule it is what stands stored and paid: a
+        // building whose older one was sold since costs more again (#2022).
+        out.progress = left_over_counts ? out.progress + s16_at(c.raw, kBought) : std::max(out.progress, out.cost);
+    }
     const int net = static_cast<std::int16_t>(s16_at(c.raw, kIndustry) - c.raw[kIndustryUpkeep]);
-    out.turns = static_cast<std::int16_t>(out.bought ? 1 : sim::turns_to_build(out.cost, out.progress, net));
+    out.turns = static_cast<std::int16_t>(sim::turns_to_build(out.cost, out.progress, net));
     return out;
 }
 
