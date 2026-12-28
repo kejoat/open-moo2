@@ -111,7 +111,7 @@ struct MapViewport {
     bool measuring = false;            // F9: names over the stars and marks, no movement lines
     bool movement = true;              // false: no lines and no "eta" of fleets under way (hide_movement)
     std::optional<FineLook> fine{};    // only between and beyond the original's scales with the seamless zoom (#600)
-    // The signs beside the colours, placed already (while the map glides); null = placed anew.
+    // The signs beside the colours, placed already (GalaxyMapScreen::hold_signs); null = placed anew.
     const std::vector<StarSigns>* signs = nullptr;
     const std::vector<float>* star_most = nullptr;  // star_limits (map_growth.hpp); null = no limits
     AreaPainter* area_painter = nullptr;            // null = one for this drawing alone

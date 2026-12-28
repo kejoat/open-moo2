@@ -33,6 +33,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -511,6 +512,180 @@ TEST_CASE("large galaxy: the computer players know the blocked lanes to every st
     CHECK(wrong_turns == 0);
     CHECK(wrong_counts == 0);
     CHECK(s.stars.faults() == 0);
+}
+
+// The travel table counts equal flights once and the stop search reads lined-up copies of it (#2120). Here every
+// count is made again, one by one, and every filled stop is searched again in the table itself.
+TEST_CASE("large galaxy: the computer players' travel tables hold each empire's own flight (#2120)",
+          "[galaxy][large][ai]") {
+    constexpr int kSpeed = 0x5A0, kX = 0xF, kY = 0x11, kColour = 0x16, kSpecial = 0x28, kWormhole = 0x29,
+                  kColonised = 0x38, kZone = 0x39, kGateA = 0x3D, kGateB = 0x3E, kLanes = 0x1F;
+    const auto built = save::build_new_game_save(make_input(8, 3, 0x2468ACE0), "flights");
+    REQUIRE(built.has_value());
+    auto world = save::to_economy_state(*built, "flights");
+    REQUIRE(world.has_value());
+    sim::EconomyState& s = *world;
+    const int n = built->star_count;
+    const int npl = s.num_players;
+    const int radius = rules().movement.black_hole_radius;
+    const std::array<int, 8> speeds{2, 3, 3, 5, 7, 2, 4, 6};
+    for (int p = 0; p < npl; ++p) {
+        s.players.w8(p, kSpeed, speeds[static_cast<std::size_t>(p)]);
+    }
+    // Nobody's zone, one empire's (for that one it is none) and two empires', in turn; gates of both kinds for some;
+    // one wormhole; stars the stop search may not use.
+    const auto mark = [&s, n](sim::RecordTable& stars) {
+        for (int star = 0; star < n; ++star) {
+            stars.set_mask(star, kZone, star % 3 == 0 ? 0 : star % 3 == 1 ? 1 << 1 : (1 << 1) | (1 << 3));
+            stars.set_mask(star, kGateA, star % 11 == 3 ? (1 << 0) | (1 << 2) : 0);
+            stars.set_mask(star, kGateB, star % 7 == 5 ? (1 << 2) | (1 << 4) : 0);
+            stars.w8(star, kWormhole, 0xFF);
+        }
+        stars.w8(7, kWormhole, 80);
+        stars.w8(80, kWormhole, 7);
+    };
+    mark(s.stars);
+    for (int star = 0; star < n; ++star) {
+        s.stars.set_mask(star, kColonised, star % 5 == 0 ? 1 << 1 : 0);
+    }
+    s.stars.w8(9, kSpecial, 9);
+
+    sim::Ai ai(s, rules().economy, rules().ai);
+    ai.set_num_stars(n);
+    ai.data_pass(n, radius);
+    std::ranges::fill(ai.data().range_ext, std::uint16_t{0xFF});
+    ai.strengths() = ai.strength_pass();
+    sim::MovementState shell;
+    sim::MovementNebula cloud;
+    cloud.x = 250;
+    cloud.y = 200;
+    cloud.w = 120;
+    cloud.h = 90;
+    cloud.cells.assign(static_cast<std::size_t>(cloud.w) * static_cast<std::size_t>(cloud.h), 0xFF);
+    shell.nebulae.push_back(cloud);
+    sim::AiFleetData data;
+    sim::AiFleetEnv env;
+    env.num_stars = n;
+    sim::AiFleets fleets(ai, shell, rules().movement, rules().leaders, data, env);
+
+    const auto lane_blocked = [&s, n, radius](int from, int to) {
+        if (to < sim::kOriginalStarSlots) {
+            return ((s.stars.u8(from, kLanes + to / 8) >> (to % 8)) & 1) != 0;
+        }
+        return sim::lane_marked(
+            n, from, to, radius, [&s](int i) { return std::int64_t{s.stars.i16(i, kX)}; },
+            [&s](int i) { return std::int64_t{s.stars.i16(i, kY)}; },
+            [&s](int i) { return s.stars.u8(i, kColour) == 6; });
+    };
+    // One flight by itself, on the fleet planner's own stars.
+    const auto flight = [&](int p, int a, int b) {
+        const auto& stars = shell.stars;
+        if (a == b) {
+            return 0;
+        }
+        if (stars.mask_has(a, kGateA, p) && stars.mask_has(b, kGateA, p)) {
+            return 1;
+        }
+        if (stars.u8(a, kWormhole) == b) {
+            return 1;
+        }
+        const bool both = stars.mask_has(a, kGateB, p) && stars.mask_has(b, kGateB, p);
+        const int speed = s.players.u8(p, kSpeed) + (both ? 3 : 0);
+        if ((!both && lane_blocked(a, b)) || speed == 0) {
+            return 0xFF;
+        }
+        const sim::Movement movement(shell, rules().movement, rules().leaders);
+        int x = stars.i16(a, kX);
+        int y = stars.i16(a, kY);
+        int turns = 0;
+        while (x != stars.i16(b, kX) || y != stars.i16(b, kY)) {
+            const sim::StepResult next = movement.step_position(p, x, y, b, speed, true);
+            x = next.x;
+            y = next.y;
+            REQUIRE(++turns < 1000);
+        }
+        return turns & 0xFF;
+    };
+    // Every filled stop against a plain search over the travel table.
+    const auto check_stops = [&] {
+        const auto turns = [&data](int a, int b, int p) {
+            return static_cast<int>(data.turns[data.turns_at(a, b, p)]);
+        };
+        const int none = std::min(data.stars, 254);
+        int filled = 0, wrong = 0;
+        for (int p = 0; p < npl; ++p) {
+            const int speed = s.players.u8(p, kSpeed);
+            for (int a = 0; a < n; ++a) {
+                for (int b = 0; b < n; ++b) {
+                    const std::size_t at = data.stop_at(a, b, p);
+                    if (data.stop_cache[at + 1] == 0xFF) {
+                        continue;
+                    }
+                    ++filled;
+                    std::array<int, 4> want{0xFF, 0xFF, 0xFF, 0xFF};
+                    const auto in_range = [&ai, p](int star) {
+                        return ((ai.data().range[static_cast<std::size_t>(star)] >> p) & 1) != 0;
+                    };
+                    const auto wormhole = [&s](int star) { return s.stars.i8(star, kWormhole) != -1; };
+                    const int pc = sim::Movement::parsecs_between(s.stars.i16(a, kX), s.stars.i16(a, kY),
+                                                                  s.stars.i16(b, kX), s.stars.i16(b, kY));
+                    const int straight = (speed + pc - 1) / speed;
+                    if (!wormhole(a) && !wormhole(b) && turns(a, b, p) != 0xFF && turns(a, b, p) <= straight) {
+                        want = {in_range(b) ? straight : 0xFF, in_range(b) ? b : none, straight, b};
+                    } else {
+                        for (int k = n - 1; want[0] > 1 && k >= 0; --k) {
+                            const bool closed =
+                                s.stars.u8(k, kColour) == 6 || s.stars.u8(k, kSpecial) == 9 ||
+                                (!s.stars.mask_has(k, kColonised, p) && s.stars.mask(k, kColonised) != 0);
+                            if (k != b && closed) {
+                                continue;
+                            }
+                            const int u = turns(a, k, p) + turns(k, b, p);
+                            const int hop = k == a ? b : k;
+                            if (in_range(k) && u < want[0]) {
+                                want[0] = u;
+                                want[1] = hop;
+                            }
+                            if (u < want[2]) {
+                                want[2] = u;
+                                want[3] = hop;
+                            }
+                        }
+                        want[1] = want[1] == 0xFF ? none : want[1];
+                        want[3] = want[3] == 0xFF ? none : want[3];
+                    }
+                    for (std::size_t i = 0; i < want.size(); ++i) {
+                        wrong += static_cast<int>(data.stop_cache[at + i]) != want[i] ? 1 : 0;
+                    }
+                }
+            }
+        }
+        CHECK(filled > 100);
+        CHECK(wrong == 0);
+    };
+    const auto check = [&] {
+        std::ranges::fill(ai.data().range_ext, std::uint16_t{0xFF});
+        fleets.data_tables();
+        int wrong = 0;
+        for (int p = 0; p < npl; ++p) {
+            for (int a = 0; a < n; ++a) {
+                for (int b = 0; b < n; ++b) {
+                    wrong += static_cast<int>(data.turns[data.turns_at(a, b, p)]) != flight(p, a, b) ? 1 : 0;
+                }
+            }
+        }
+        CHECK(wrong == 0);
+        check_stops();
+    };
+    check();
+    // The same object again after a change of speeds and zones: nothing of the first tables may come back.
+    s.players.w8(1, kSpeed, 6);
+    s.players.w8(4, kSpeed, 2);
+    for (int star = 0; star < n; star += 2) {
+        s.stars.set_mask(star, kZone, star % 4 == 0 ? 1 << 2 : 0);
+        shell.stars.set_mask(star, kZone, star % 4 == 0 ? 1 << 2 : 0);
+    }
+    check();
 }
 
 TEST_CASE("large galaxy: a new game runs 20 turns and survives the Remake save round trip", "[galaxy][large][save]") {
