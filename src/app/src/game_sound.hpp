@@ -195,7 +195,9 @@ private:
         return cleaner_ ? cleaner_->format() : format_;
     }
     [[nodiscard]] std::size_t queued_of_track() const;
-    void revive_music();  // a track whose device had gone, when there is one again
+    void revive_music();      // a track whose device had gone, when there is one again
+    void follow_own_files();  // the running piece begins anew when another file counts for it now
+    [[nodiscard]] bool hears_device() const;
 
     // A volume with the way to silence in the background, and the same for every sink.
     [[nodiscard]] int heard(int percent) const noexcept;
@@ -212,8 +214,10 @@ private:
     audio::AudioSink* film_ = nullptr;
     bool reconnected_ = false;
     bool film_lost_device_ = false;  // the chosen device went while a film may play: its sound goes nowhere
-    bool dead_ = false;    // from the first sign until there is a new connection: nothing is opened, that could hang
-    bool asking_ = false;  // the server is being tried
+    bool dead_ = false;     // from the first sign until there is a new connection: nothing is opened, that could hang
+    bool asking_ = false;   // the server is being tried
+    bool refused_ = false;  // Linux: music found no device, so the server is asked for
+    bool own_changed_ = false;  // the files in place of the sounds changed while the connection was dead
     std::unique_ptr<audio::VolumeSink> music_sink_;
     std::vector<std::unique_ptr<audio::VolumeSink>> effect_sinks_{};  // one for each voice
     std::size_t next_effect_ = 0;
@@ -293,6 +297,7 @@ private:
     std::string device_{};
     std::chrono::microseconds since_look_{0};  // for another default device (Linux)
     std::optional<audio::Listening> listening_{};
+    std::optional<audio::Listening> rear_{};  // for the music from behind
     audio::Room room_ = audio::Room::none;
     float rooms_ = 0.0F;
     SoundFeatures features_{};

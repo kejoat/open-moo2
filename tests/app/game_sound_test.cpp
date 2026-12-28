@@ -1024,3 +1024,58 @@ TEST_CASE("game sound: Classic never loads the sound library, the Remake does (#
         return !out.effect_playing(2);
     }));
 }
+
+TEST_CASE("game sound: in the Remake a lower volume is heard while the music goes down (#2167)",
+          "[app][audio][classic]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    for (const std::size_t voices : {app::kRemakeVoices, app::kClassicVoices}) {
+        CAPTURE(voices);
+        Heard heard;
+        app::GameSound out(&files, heard.system(voices), 100, 100);
+        REQUIRE(out.start_music(1, true));
+        out.pass(2s);
+        REQUIRE(out.start_music(8, true));
+        out.set_volumes(10, 100);
+        // Classic keeps the way it had: the old piece goes on down from where it was.
+        CHECK(heard.sinks[0]->gain == (voices == app::kRemakeVoices ? 10 : 100));
+        out.pass(2s);
+        out.pass(2s);
+        CHECK(heard.sinks[0]->gain == 10);
+        CHECK(out.music_playing());
+    }
+}
+
+TEST_CASE("game sound: without music the way to silence in the background goes by the time, too (#2169)",
+          "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    for (const bool film_only : {true, false}) {
+        CAPTURE(film_only);
+        Heard heard;
+        app::SoundSystem system = heard.system(app::kRemakeVoices);
+        std::chrono::steady_clock::time_point now{1h};
+        system.now = [&now] { return now; };
+        app::GameSound out(&files, system, audio::Volumes{.music = 0, .effects = 60, .clicks = 60, .films = 40});
+        Heard::Sink film;
+        out.watch_film(&film);
+        if (film_only) {
+            REQUIRE(film.open({kRate, 1}));
+        } else {
+            REQUIRE(out.play_effect(1, 0));
+        }
+        const auto gain = [&] { return film_only ? film.gain : heard.effects()[0]->gain; };
+        const int full = gain();
+        out.tick();
+        out.set_away(true);
+        for (int n = 0; n < 100; ++n) {  // many pictures in no time at all
+            out.tick();
+        }
+        CHECK(gain() == full);
+        now += 250ms;
+        out.tick();
+        CHECK(gain() == 0);
+    }
+}
