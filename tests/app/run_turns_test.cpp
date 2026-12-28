@@ -773,3 +773,48 @@ TEST_CASE("run turns: while Shift is held the button for the turn shows RUN and 
         CHECK(picture(g) == at_rest);
     }
 }
+
+TEST_CASE("build lists: what a save holds of lost colonies and ships is forgotten at loading (#2083)",
+          "[app][build-lists]") {
+    Game g;
+    setup(g, "openmoo2-lost-load");
+    g.session.game_mode = save::SidecarMode::modern;
+    const auto viewer = static_cast<std::uint8_t>(g.session.viewer);
+    g.session.build_waits = {{.empire = viewer, .colony = 5, .items = {kListHousing}}};  // no colony there
+    g.session.scouts = {{.empire = 1, .ship = 3, .name = 1}};                            // no ship of empire 1
+    const fs::path path = fs::path(g.options.load).parent_path() / "LOST.omsave";
+    REQUIRE(app::write_game_save(g.session, *g.session.save, path).empty());
+    auto written = save::load_save_with_sidecar(path);
+    REQUIRE(written.has_value());
+    REQUIRE(written->sidecar.has_value());
+    REQUIRE(written->sidecar->build_waits.size() == 1);
+    REQUIRE(written->sidecar->scouts.size() == 1);
+    app::Options options = g.options;
+    options.load = path.string();
+    app::Session back;
+    back.rules = g.session.rules;
+    back.comforts = ComfortFeatures::none();  // switched off, too
+    REQUIRE(app::open_galaxy_map(options, back));
+    CHECK(back.build_waits.empty());
+    CHECK(back.scouts.empty());
+}
+
+TEST_CASE("build lists: a turn forgets what another human has lost, before he sits down (#2083)",
+          "[app][build-lists][hotseat]") {
+    Game g;
+    setup(g, "openmoo2-lost-turn");
+    g.session.game_mode = save::SidecarMode::modern;
+    auto save = std::make_shared<save::SaveFile>(*g.session.save);
+    save->players[1].raw[0x24] = 0;
+    save->players[1].raw[0x28] = 100;
+    save::set_game_mode(*save, save::GameMode::hotseat);
+    g.session.save = save;
+    REQUIRE(app::take_seat(g.session, 0, g.options.load));
+    g.session.build_waits = {{.empire = 1, .colony = 5, .items = {kListHousing}}};
+    g.session.scouts = {{.empire = 1, .ship = 3, .name = 1}};
+    const std::string error = app::end_turn(g.session);
+    INFO(error);
+    REQUIRE(error.empty());
+    CHECK(g.session.build_waits.empty());
+    CHECK(g.session.scouts.empty());
+}

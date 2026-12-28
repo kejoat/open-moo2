@@ -45,6 +45,9 @@ void forget_lost_waits(Session& session, const save::SaveFile* before);
 // The turn has made these colonies join a human's empire: each gets the list for new colonies when that human's turn
 // starts (bring_in_waiting), also after a save in between.
 void note_joined_colonies(Session& session, const std::vector<std::uint16_t>& colonies);
+// The viewer's notes of new colonies are dropped: the list is for the start of the turn of a new colony only. Later it
+// would go over the orders the player has given there since.
+void drop_new_colony_notes(Session& session);
 // The lines of the Remake save and back; lines that are not understood are skipped.
 [[nodiscard]] std::vector<std::string> build_wait_lines(const Session& session);
 void restore_build_waits(Session& session);

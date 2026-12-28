@@ -41,7 +41,8 @@ random draw. The original's queue keeps its seven places.
 - **New colonies:** at most one list for each kind. "Rich" = rich and ultra-rich minerals, "poor" = poor and ultra-poor;
   they go before "every". Outposts get none; conquered colonies get none, because their buildings and orders differ. Natives who join inside
   a turn are a new colony too: the program notes it (`bwai`: `<empire> <colony> new`) and puts the list on when their
-  player's turn starts, with several people for the right one, at another computer with that computer's lists.
+  player's turn starts, with several people for the right one, at another computer with that computer's lists. With
+  the comfort off at that moment the note is dropped: the list never comes later over the player's own orders.
 - The lists are kept in the settings of the program, for all games and all humans of a hot seat.
 
 ## Decisions
@@ -70,7 +71,7 @@ Save, section `bwai`: `<empire> <colony> <items>` or `<empire> <colony> new`, on
 | lists, their lines | `core/build_lists.*`, `core/comfort_settings.*` |
 | a list meets a queue | `sim/build_plan.*` (`plan_build_list`) |
 | windows | `ui/build_lists_screen.*` (lists, editor, colonies) |
-| orders, new colonies, what waits | `app/build_lists.*`; called from `app::end_turn`, `app::take_seat`, the colonising handlers in `app.cpp` |
+| orders, new colonies, what waits | `app/build_lists.*`; called from `app::end_turn`, `app::take_seat`, `app::sit_down_far`, loading a save and the colonising handlers in `app.cpp` |
 
 Tests: `tests/core/build_lists_test.cpp`, `tests/sim/build_plan_test.cpp`, `tests/ui/build_lists_screen_test.cpp`,
 `tests/save/remake_save_log_test.cpp`, `tests/app/build_lists_test.cpp` (with a real save).
