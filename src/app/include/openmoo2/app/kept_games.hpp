@@ -143,8 +143,10 @@ struct NewerState {
 };
 struct NewerStates {
     std::optional<NewerState> newest{};
-    // An automatic save written later still that cannot be loaded, or not now.
+    // An automatic save written later still, or perhaps, that cannot be loaded. One that is only `held` just now goes
+    // first.
     std::filesystem::path unreadable{};
+    bool held = false;
 };
 [[nodiscard]] NewerStates newer_states(const Session& session, const std::filesystem::path& chosen,
                                        std::string_view answers = {});
@@ -154,8 +156,9 @@ struct NewerStates {
 // The same for a damaged file the player was told about.
 [[nodiscard]] std::string seen_damaged(const std::filesystem::path& file);
 // What is settled once `file` was named or opened by Continue: that state, and what is surely older than it or lies on
-// the way to it. Not a further state of its game: that stays a question of its own.
-[[nodiscard]] std::string settled_by(const Session& session, const std::filesystem::path& file);
+// the way to it. Not a further state of its game: that stays a question of its own. Without `named` only the files that
+// cannot be read and are surely older: the next question names `file`.
+[[nodiscard]] std::string settled_by(const Session& session, const std::filesystem::path& file, bool named = true);
 // The same for a save that was loaded; empty = its time is right, so the next save is later than all of that anyway.
 [[nodiscard]] std::string seen_by_loading(const Session& session, const std::filesystem::path& file);
 // The answers of one Continue together, none of them left out.

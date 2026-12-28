@@ -36,7 +36,8 @@ and the one written last stays also when those are few. Whoever leaves at the re
 - Y is at least as far.
 
 **3. Without orders** (a save of the original, a journal that lost its oldest orders, which begins at about a megabyte) only the date and the time are left, and they cannot tell two
-ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded.
+ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded; when none was loaded, always. What
+the running session wrote or loaded itself, byte for byte, is no other way (#2075).
 
 A state that is on the way to nothing is the **end of a way**. It goes only by the limits: more than five ways of its game, or an eleventh game (then it becomes a backup).
 
@@ -65,7 +66,8 @@ that are both ahead are compared as usual. Two that are far behind are not: an e
 **4. Every state that may be newer than the one opened is named, each at most once, whether he says YES or NO.** Named means the question is about it, or it is surely older than one that was named.
 - **NO** covers that state and every state of its game in the folder that is surely older, each by the time of its file and its date in the game. Then comes the next question, at once.
 - **YES** makes it the state the next question compares with. What he leaves for it was named in the question, and with it what is surely older than that or lies on the way to it. So a YES to a save of a wrong clock never hides the one played last.
-- A damaged save that may be newer is named, too. Without slot 10 and `CLOSED` a NO goes on to the next automatic save.
+- A damaged save that may be newer is named, too. That question names the save it offers, not slot 10: when that may be newer it is the next question, when it is further the next Continue asks (#2076).
+- A save another program holds just now and that may be newer than what is offered is told before any question ("cannot be read now"), so a YES never ends there. Without slot 10 and `CLOSED` a NO goes on to the next automatic save.
 - A further state that is surely older is no part of this: it stays a question of its own ("Continue asks"), after a YES at the next Continue.
 - A state that is written, or put into the folder, afterwards is a new question, whatever the clock says then. Whoever loads a save with a wrong time anywhere and plays on is later than it and than all it settles.
 
