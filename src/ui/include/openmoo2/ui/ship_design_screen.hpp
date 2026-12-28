@@ -181,6 +181,7 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters of the name
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     // The page has L (CLEAR) and B (BUILD); the weapons' box its four filters, A (ACCEPT) and the arrows, that of the
     // special systems the arrows alone.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

@@ -220,9 +220,14 @@ std::optional<std::size_t> GameMenuScreen::row_at(render::Point at) const {
         return std::nullopt;
     };
     switch (state_.page) {
-        case GameMenuPage::settings:
+        case GameMenuPage::settings: {
+            // Between two lines and right of the texts the original has no field; the Remake's lines touch.
+            const bool wider = art_->remake != nullptr;
             return find(kGameOptionCount + (state_.more_settings.empty() ? 0U : 1U),
-                        {kOptionAt.x, kOptionAt.y, kOptionWidth, kOptionPitch}, kOptionPitch);
+                        {kOptionAt.x, kOptionAt.y, wider ? kOptionWidth : kOptionFieldWidth,
+                         wider ? kOptionPitch : kOptionFieldHeight},
+                        kOptionPitch);
+        }
         case GameMenuPage::load:
         case GameMenuPage::save:
             return find(kSaveRows, {kRowX, kRowY, kRowWidth, kRowHeight}, kRowPitch);
@@ -646,16 +651,23 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
     if (button_at(at)) {
         return ClickSound::button;
     }
-    const bool leaves = !art_->main_menu && !game_menu_panel(*art_, state_.page).contains(at);
+    const render::Rect panel = game_menu_panel(*art_, state_.page);
+    const bool leaves = !art_->main_menu && !panel.contains(at);
+    if (state_.page == GameMenuPage::settings && row_at(at) && at.x < panel.x + kOptionAt.x + kOptionBoxWidth) {
+        return ClickSound::button;  // the box of a switch, unlike its text
+    }
     return leaves || row_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
 }
 
-// The lists of LOAD and SAVE have other buttons than the first page; the page of the settings was not read.
+// The lists of LOAD and SAVE and the page of the settings have other buttons than the first page.
 ClickSound GameMenuScreen::key_sound(const InputEvent& event) const {
-    if (closing_ || state_.slide || state_.page == GameMenuPage::settings) {
+    if (closing_ || state_.slide) {
         return ClickSound::none;
     }
-    return original_key_sound(state_.page == GameMenuPage::main ? "game-menu" : "game-menu-list", event);
+    return original_key_sound(state_.page == GameMenuPage::main       ? "game-menu"
+                              : state_.page == GameMenuPage::settings ? "game-menu-settings"
+                                                                      : "game-menu-list",
+                              event);
 }
 
 // What the pointer holds down.

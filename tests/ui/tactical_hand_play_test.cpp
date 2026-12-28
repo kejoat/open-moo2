@@ -201,6 +201,44 @@ TEST_CASE("tactical screen: without the right button a ship is not turned (#868)
     }
 }
 
+TEST_CASE("tactical screen: a click sounds as the original's field under it, on the map it is silent (#1976)",
+          "[ui][tactical]") {
+    auto run = human_run();
+    run->panel = std::make_shared<ui::TacticalPanelArt>();
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    ui::TacticalScreen screen(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    ticks_to_wait(screen);
+    REQUIRE(screen.waiting());
+    using ui::ClickSound;
+    const std::vector<std::pair<render::Point, ClickSound>> places{
+        {{300, 374}, ClickSound::button},  // AUTO
+        {{330, 456}, ClickSound::button},  // OPTIONS
+        {{150, 368}, ClickSound::field},   // the tabs
+        {{225, 368}, ClickSound::field},
+        {{200, 385}, ClickSound::field},  // the lines of the weapons, also without
+                                          // one
+        {{200, 460}, ClickSound::field},
+        {{56, 420}, ClickSound::field},  // the portrait
+        {{560, 420}, ClickSound::none},  // the radar
+        {{60, 60}, ClickSound::none},
+        {{330, 200}, ClickSound::none},
+        {{470, 400}, ClickSound::none}};
+    for (const auto& [at, sound] : places) {
+        INFO("at " << at.x << "," << at.y);
+        CHECK(screen.click_sound(at) == sound);
+    }
+    const auto of_key = [&](char c) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::character;
+        e.character = c;
+        return screen.key_sound(e);
+    };
+    CHECK(of_key('d') == ClickSound::button);
+    CHECK(of_key('c') == ClickSound::field);
+    CHECK(of_key('x') == ClickSound::none);
+}
+
 // Verified with a recording (German 1.31): the reasons against a boarding come in the red-lit box, others in a notice.
 TEST_CASE("tactical screen: a refused boarding opens the warning box, a refused retreat a notice (#252)",
           "[ui][tactical]") {

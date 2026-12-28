@@ -20,6 +20,7 @@
 #include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/quiet_line.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
@@ -1888,6 +1889,60 @@ Screen::KeyUse TacticalScreen::original_key_use(const InputEvent& key) const {
         return KeyUse::nothing;
     }
     return KeyUse::own;
+}
+
+// The sounds of the original's fields (table and clicks recorded 2026-12-28, #1976): the buttons 40, the tabs, the
+// lines of the weapons, the portrait and the switches of the options 41, the map and the radar none. While the computer
+// or AUTO plays there is one field without a sound.
+ClickSound TacticalScreen::click_sound(render::Point at) const {
+    if (box_waiting()) {
+        return ClickSound::field;
+    }
+    if (!playable() || !waiting()) {
+        return ClickSound::none;
+    }
+    if (options_.is_open()) {
+        const BoxScale boxes = box_scale();
+        const render::Point on_boxes = boxes.to_box(at);
+        TacticalOptionsPanel options = options_;
+        options.shift = options_shift(boxes.picture);
+        const TacticalOptionsHit hit = options.hit(options_zoom_ ? zoom_source(*options_zoom_, on_boxes) : on_boxes);
+        if (hit.what != TacticalOptionsHit::What::nothing) {
+            return hit.what == TacticalOptionsHit::What::flip ? ClickSound::field : ClickSound::button;
+        }
+    }
+    const BattleTilePlan plan = tiles();
+    if (battle_tile_at(plan, open_tabs_, run_->language, in_panel_rows(at)).tile != nullptr) {
+        return ClickSound::field;
+    }
+    const auto on = TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, plan).on_panel(at);
+    if (drag_from(at) || !on) {
+        return ClickSound::none;
+    }
+    const auto on_panel = [&](const render::ClipRect& r) {
+        return on->x >= r.x1 && on->x <= r.x2 && on->y >= r.y1 && on->y <= r.y2;
+    };
+    if (!options_.shown()) {
+        if (std::ranges::any_of(kTacticalButtons, [&](const auto& b) { return on_panel(b.hit); })) {
+            return ClickSound::button;
+        }
+        if (std::ranges::any_of(kTacticalTabFields, on_panel)) {
+            return ClickSound::field;
+        }
+    }
+    const bool rows = !(specials_ && plan.tiles.empty()) && on->x >= kTacticalRowX1 && on->x <= kTacticalRowX2 &&
+                      on->y >= kTacticalRowY && on->y < kTacticalRowY + 8 * kTacticalRowH;
+    return rows || on_panel(kTacticalPortrait) || (run_->state.step_word == 1 && on_panel(kTacticalWarning))
+               ? ClickSound::field
+               : ClickSound::none;
+}
+
+ClickSound TacticalScreen::key_sound(const InputEvent& event) const {
+    if (box_waiting()) {
+        return original_key_sound("notice-box", event);
+    }
+    return !playable() || !waiting() ? ClickSound::none
+                                     : original_key_sound(options_.shown() ? "tactical-options" : name(), event);
 }
 
 // Input: closing boxes, pointer, keys and clicks on map and panel.

@@ -343,6 +343,8 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point press) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
