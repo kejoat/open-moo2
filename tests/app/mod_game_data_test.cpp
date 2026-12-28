@@ -122,6 +122,43 @@ TEST_CASE("game with a mod: a new game nobody could open again does not begin (n
     fs::remove_all(root);
 }
 
+TEST_CASE("the example with other race pick prices: the sheet of a new game has them (#1886, needs MOO2_LBX_DIR)",
+          "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-picks");
+    fs::create_directories(root / "mods");
+    fs::copy(fs::path(OPENMOO2_SOURCE_DIR) / "examples" / "mods" / "fair-picks", root / "mods" / "fair-picks",
+             fs::copy_options::recursive);
+    Menu game(dir, save::SidecarMode::modern);
+    with_mods(game, root / "mods");
+    press(game.stack, ui::Key::character, 'd');
+    REQUIRE(game.stack.top()->name() == "mods");
+    click(game.stack, middle(ui::mod_switch_rect(0)));
+    press(game.stack, ui::Key::escape);
+    press(game.stack, ui::Key::character, 'n');
+    click(game.stack, kAcceptOptions);
+    REQUIRE(game.stack.top()->name() == "rules");
+    press(game.stack, ui::Key::enter);
+    REQUIRE(game.stack.top()->name() == "race-select");
+    click(game.stack, {537, 398});  // a race of one's own
+    click(game.stack, kRacePicture);
+    REQUIRE(game.stack.top()->name() == "custom-race");
+    const auto& race = app::new_game_race_rules(game.session);
+    CHECK(race.ability_cost[13] == 10);
+    CHECK(race.government_cost[3] == 7);
+    CHECK(race.stat_cost[2][2] == 7);
+    click(game.stack, {540, 458});  // ACCEPT
+    press(game.stack, ui::Key::enter);
+    click(game.stack, kBanner);
+    REQUIRE(game.session.sidecar);
+    CHECK(game.session.sidecar->rule_changes.lines().size() == 17);
+    CHECK(app::play_rules(game.session)->picks_again.race.ability_cost[13] == 10);
+    fs::remove_all(root);
+}
+
 TEST_CASE("game with a mod: from the window to the save, and on without the mod (needs MOO2_LBX_DIR)",
           "[app][mods][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");

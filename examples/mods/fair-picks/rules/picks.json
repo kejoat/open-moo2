@@ -1,0 +1,23 @@
+{
+  "set": {
+    "race.stat_cost.2.1": 4,
+    "race.stat_cost.2.2": 7,
+    "race.stat_cost.7.0": -1,
+    "race.stat_cost.8.0": -2,
+
+    "race.government_cost.2": 6,
+    "race.government_cost.3": 7,
+
+    "race.ability_cost.3": 7,
+    "race.ability_cost.12": -3,
+    "race.ability_cost.13": 10,
+    "race.ability_cost.14": 11,
+    "race.ability_cost.15": 3,
+    "race.ability_cost.16": 5,
+    "race.ability_cost.17": 2,
+    "race.ability_cost.18": 2,
+    "race.ability_cost.19": 3,
+    "race.ability_cost.20": 4,
+    "race.ability_cost.21": 3
+  }
+}

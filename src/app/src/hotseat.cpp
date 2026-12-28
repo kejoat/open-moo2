@@ -162,6 +162,10 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
             OPENMOO2_LOG_WARN("app", "next player: race cost record not read: {}", entry.error());
         }
     }
+    // As the final score (app.cpp, prepare_end_of_game).
+    if (session.game_is_remake()) {
+        costs = sim::race_cost_record(play_rules(session)->picks_again.race);
+    }
     std::string format;
     if (auto h = session.assets->h_strings()) {
         if (auto s = (*h)->at(kHSeatLine)) {

@@ -11,6 +11,7 @@ is the original game and never opens their folder.
 | look up `mod.json`, folders, limits, order and messages | [`package.md`](package.md) |
 | find the number you want to change | [`rules.md`](rules.md) |
 | see a finished one | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) |
+| see other prices for the race picks | [`examples/mods/fair-picks`](../../examples/mods/fair-picks/README.md) |
 
 **A campaign with a script** is no mod but its own thing: [`scripts.md`](scripts.md).
 

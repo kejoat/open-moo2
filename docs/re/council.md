@@ -224,7 +224,7 @@ entry. The order of equal scores depends on the C library sort; the remake (`sim
 
 The council and the end-of-game checks are ported to C++ (`sim`, pure integer) with the amounts in `council.rules` and `endgame.rules`
 ([`../tools/rule-tables.md`](../tools/rule-tables.md)); the player-record terms of a vote and the layouts stay in the code. The race-pick
-cost record the final score reads is an input (`EndgameState::race_costs`, from the player's own data), not a rule table.
+cost record the final score reads is an input (`EndgameState::race_costs`), not a rule table of its own: from the player's data in a game of Classic, built from the game's rule tables (mods included, `sim::race_cost_record`) in a game of the Remake.
 
 | File | Content |
 |---|---|

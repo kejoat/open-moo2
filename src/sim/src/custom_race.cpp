@@ -95,6 +95,24 @@ RaceLimits race_limits_of(std::span<const std::string> enabled) noexcept {
     return limits;
 }
 
+std::array<std::uint8_t, 64> race_cost_record(const RaceRules& rules) noexcept {
+    constexpr std::size_t kGovernmentAt = 27, kAbilityAt = 31, kSteps = 3;
+    std::array<std::uint8_t, 64> out{};
+    const auto put = [&out](std::size_t at, std::int32_t cost) { out[at] = static_cast<std::uint8_t>(cost); };
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        for (std::size_t o = 0; o < kSteps; ++o) {
+            put(kSteps * g + o, rules.stat_cost[g][o]);
+        }
+    }
+    for (std::size_t g = 0; g < kGovernments; ++g) {
+        put(kGovernmentAt + g, rules.government_cost[g]);
+    }
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        put(kAbilityAt + a, rules.ability_cost[a]);
+    }
+    return out;
+}
+
 bool any_race_fits(const RaceRules& rules, const RaceLimits& limits) {
     // What the weak sides can give back in all: one step of each group, one ability of each pair.
     std::vector<bool> sums(static_cast<std::size_t>(std::max(limits.give_back, 0)) + 1, false);

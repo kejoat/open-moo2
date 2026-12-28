@@ -262,6 +262,17 @@ TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][rac
     CHECK(c.to_picks() == picks);
 }
 
+TEST_CASE("race costs: the record of the score screen holds the prices where it reads them (#1886)", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    const auto record = race_cost_record(rules);
+    CHECK(static_cast<std::int8_t>(record[0]) == rules.stat_cost[0][0]);
+    CHECK(static_cast<std::int8_t>(record[26]) == rules.stat_cost[8][2]);
+    CHECK(static_cast<std::int8_t>(record[27]) == rules.government_cost[0]);
+    CHECK(static_cast<std::int8_t>(record[31]) == rules.ability_cost[0]);
+    CHECK(static_cast<std::int8_t>(record[52]) == rules.ability_cost[21]);
+    CHECK(record[53] == 0);
+}
+
 TEST_CASE("custom race: the budgets of the rule for the picks of an own race (#1887)", "[sim][race]") {
     const RaceRules rules = classic_race_rules();
     CHECK(race_limits_of({}) == RaceLimits{});  // off: the original's numbers
