@@ -80,12 +80,13 @@ std::vector<std::string> RulesChangeScreen::warning() const {
     std::vector<std::string> out;
     out.emplace_back(german ? "Regeln mitten im Spiel zu ändern kann zu unvorhergesehenen Problemen führen."
                             : "Changing rules in the middle of a game can lead to unforeseen problems.");
-    out.push_back(german ? std::format("Das Spiel wird davor so gespeichert, wie es jetzt ist: als {} auf der Seite "
-                                       "\"aufgehoben\" der Ladeliste. Willst du zurück, dann lade es dort.",
-                                       facts_.copy)
-                         : std::format("The game is saved first as it is now: as {} on the page \"kept\" of the load "
-                                       "list. Load it there if you want to go back.",
-                                       facts_.copy));
+    out.push_back(german
+                      ? std::format("Das Spiel wird davor so gespeichert, wie es jetzt ist: als {}. Willst du zurück: "
+                                    "Klicke in der Ladeliste auf Ordner, dann auf \"Sicherungen\", und lade es dort.",
+                                    facts_.copy)
+                      : std::format("The game is saved first as it is now: as {}. To go back, click Folder "
+                                    "in the load list, then \"Backups\", and load it there.",
+                                    facts_.copy));
     out.emplace_back(german
                          ? "Die neuen Regeln gelten ab sofort. Was schon geschehen ist, bleibt. Die Befehle dieses "
                            "Spielzugs lassen sich danach nicht mehr zurücknehmen."
