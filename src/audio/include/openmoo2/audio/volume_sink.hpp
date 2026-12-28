@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Volume setting for streaming sound (#161): wraps any AudioSink. One that has a volume of its own is told (#1274);
-// for any other one the unsigned 8-bit samples are scaled around the silence value 128 before they are queued. 100 %
+// for any other one the samples are scaled before they are queued, those of 8 bits around the silence value 128. 100 %
 // passes the samples unchanged, 0 % is silence.
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +16,9 @@ namespace openmoo2::audio {
 
 // One sample scaled to `percent` (0..100, clamped) of its distance from the silence value 128.
 [[nodiscard]] std::uint8_t scale_sample_u8(std::uint8_t sample, int percent) noexcept;
+
+// Lets a piece of sound go down to silence, evenly from its first sample to its last.
+void fall_to_silence(std::span<std::uint8_t> samples, const PcmFormat& format) noexcept;
 
 class VolumeSink final : public AudioSink {
 public:
@@ -32,7 +35,10 @@ public:
     [[nodiscard]] bool follows_at_once() const noexcept { return at_once_; }
     [[nodiscard]] int volume() const noexcept { return percent_; }
 
-    [[nodiscard]] bool open(const PcmFormat& format) override { return inner_->open(format); }
+    [[nodiscard]] bool open(const PcmFormat& format) override {
+        kind_ = format.kind;
+        return inner_->open(format);
+    }
     void queue(std::span<const std::uint8_t> samples) override;
     [[nodiscard]] std::size_t queued_bytes() const override { return inner_->queued_bytes(); }
     [[nodiscard]] bool is_clock() const noexcept override { return inner_->is_clock(); }
@@ -46,6 +52,7 @@ private:
     std::unique_ptr<AudioSink> inner_;
     int percent_ = 100;
     bool at_once_ = false;
+    SampleKind kind_ = SampleKind::u8;
     std::vector<std::uint8_t> scratch_;
 };
 

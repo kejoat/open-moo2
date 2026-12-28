@@ -10,11 +10,20 @@
 
 namespace openmoo2::audio {
 
-// Unsigned 8-bit PCM, channels interleaved (what the Smacker clips of the original carry).
+// The form of one sample: unsigned 8 bit around 128, as all sounds of the original have it, or floating point around 0
+// (what the program has worked out itself, clean_sound.hpp).
+enum class SampleKind : std::uint8_t { u8, f32 };
+
+// PCM, channels interleaved.
 struct PcmFormat {
     std::uint32_t rate = 0;      // samples per second per channel
     std::uint32_t channels = 0;  // 1 or 2
-    [[nodiscard]] std::uint64_t bytes_per_second() const noexcept { return std::uint64_t{rate} * channels; }
+    SampleKind kind = SampleKind::u8;
+    // One sample of every channel.
+    [[nodiscard]] std::size_t frame_bytes() const noexcept {
+        return std::size_t{channels} * (kind == SampleKind::f32 ? sizeof(float) : std::size_t{1});
+    }
+    [[nodiscard]] std::uint64_t bytes_per_second() const noexcept { return std::uint64_t{rate} * frame_bytes(); }
     friend bool operator==(const PcmFormat&, const PcmFormat&) = default;
 };
 
@@ -30,7 +39,7 @@ public:
 
     // (Re)starts a stream of this format and drops queued data. False: no sound possible (the caller goes on silently).
     [[nodiscard]] virtual bool open(const PcmFormat& format) = 0;
-    // Appends samples to the stream (only after a successful open).
+    // Appends samples to the stream (only after a successful open): their bytes, whatever their kind.
     virtual void queue(std::span<const std::uint8_t> samples) = 0;
     // Bytes queued but not yet played; the difference to what was queued is the playback position. 0 when everything
     // has been played: who waits for the end of a sound waits for that.

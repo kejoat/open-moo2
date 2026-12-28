@@ -599,3 +599,118 @@ TEST_CASE("game sound: the chosen device is taken at once, and the music comes b
     CHECK(effective_comfort_settings(stored, true).sound_device.empty());
     CHECK(effective_comfort_settings(stored, true).speakers == Speakers::automatic);
 }
+
+TEST_CASE("game sound: less hiss is switched while the music plays, and effects have it too (#1881)", "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    Heard heard;
+    app::GameSound out(&files, heard.system(), 100, 100);
+    REQUIRE(out.start_music(1, true));  // three seconds of silence, over and over
+    out.pass(2s);
+    const Heard::Sink& music = *heard.sinks[0];
+    CHECK(music.format == audio::PcmFormat{kRate, 1});
+    out.set_features({.clean = true});
+    CHECK(music.format == audio::PcmFormat{48000, 1, audio::SampleKind::f32});
+    CHECK(music.gain == 100);
+    CHECK(out.music_level() == 100);
+    // The lead grows from a second to a minute without a pass that takes long.
+    const auto seconds = [&music] {
+        return static_cast<double>(music.samples.size()) / static_cast<double>(music.format.bytes_per_second());
+    };
+    CHECK(seconds() >= 0.9);
+    CHECK(seconds() < 2.0);
+    const double before = seconds();
+    out.pass(16ms);
+    CHECK(seconds() > before);
+    CHECK(seconds() < before + 0.5);
+    for (int n = 0; n < 300; ++n) {
+        out.pass(16ms);
+    }
+    CHECK(seconds() > 59.0);
+    CHECK(seconds() < 62.0);
+    REQUIRE(out.play_effect(24, 0));  // 150 ms
+    const Heard::Sink& effect = *heard.effects().front();
+    CHECK(effect.format == audio::PcmFormat{48000, 1, audio::SampleKind::f32});
+    const std::size_t whole = effect.samples.size();
+    CHECK(whole / sizeof(float) >= 7198);
+    CHECK(whole / sizeof(float) <= 7201);
+    out.fade_effect(24);
+    CHECK(effect.samples.size() <= whole);
+    CHECK(effect.samples.size() % sizeof(float) == 0);
+    REQUIRE(out.play_effect(24, 2500));  // faster
+    CHECK(heard.effects().back()->samples.size() < whole);
+    out.set_features({});
+    CHECK(music.format == audio::PcmFormat{kRate, 1});
+    // A track without a loop ends as before.
+    out.set_features({.clean = true});
+    REQUIRE(out.start_music(8, false));
+    for (int n = 0; n < 12; ++n) {
+        out.pass(500ms);
+    }
+    CHECK(out.music_playing());
+    heard.sinks[0]->samples.clear();
+    out.pass(16ms);
+    CHECK_FALSE(out.music_playing());
+}
+
+TEST_CASE("game sound: Classic gets the samples of the archives as they are, whatever is set (#1873 to #1882)",
+          "[app][audio][classic]") {
+    using namespace std::chrono_literals;
+    // Sounds with a pattern, so that every byte is known.
+    const std::filesystem::path dir = test::unique_root("openmoo2-game-sound-classic");
+    std::filesystem::create_directories(dir);
+    formats::Bytes wave = sound(400);
+    std::vector<std::uint8_t> pattern(std::size_t{kRate} * 400 / 1000);
+    for (std::size_t i = 0; i < pattern.size(); ++i) {
+        pattern[i] = static_cast<std::uint8_t>(i * 7 + i / 256);
+        wave[wave.size() - pattern.size() + i] = pattern[i];
+    }
+    test::write_galaxy_file(dir / "STREAM.LBX", test::make_lbx(std::vector<formats::Bytes>(11, wave)));
+    test::write_galaxy_file(dir / "SOUND.LBX", test::make_lbx(std::vector<formats::Bytes>(42, wave)));
+    content::DataFiles files(dir);
+    REQUIRE(files.error().empty());
+    ComfortSettings stored;
+    stored.master_volume = 30;
+    stored.clicks_volume = 10;
+    stored.films_volume = 0;
+    stored.background_mute = stored.music_crossfade = stored.music_ducking = stored.clean_sound = true;
+    stored.music_choice = MusicChoice::all;
+    const ComfortSettings in_use = effective_comfort_settings(stored, true);
+    Heard heard;
+    app::GameSound out(&files, heard.system(app::sound_of_player(true, true).voices), app::volumes_of(in_use));
+    out.set_features(app::features_of(in_use));
+    out.set_away(in_use.background_mute);
+    REQUIRE(out.start_music(1, true));
+    const Heard::Sink& music = *heard.sinks[0];
+    std::vector<int> gains{music.gain};
+    for (int n = 0; n < 4; ++n) {
+        out.pass(54'925us);
+        gains.push_back(music.gain);
+    }
+    CHECK(gains == std::vector<int>{0, 30, 50, 50, 50});  // up in steps of 30 to the original's half
+    CHECK(music.format == audio::PcmFormat{kRate, 1});
+    REQUIRE(music.samples.size() >= std::size_t{kRate} * 59);
+    bool same = true;
+    for (std::size_t i = 0; i < music.samples.size(); ++i) {
+        same = same && music.samples[i] == pattern[i % pattern.size()];
+    }
+    CHECK(same);
+    REQUIRE(out.play_effect(24, 0));
+    REQUIRE(out.play_effect(41, -2500));
+    CHECK(music.gain == 50);  // the music does not step back
+    CHECK(heard.effects()[0]->samples == pattern);
+    CHECK(heard.effects()[0]->gain == 50);
+    CHECK(heard.effects()[1]->samples == pattern);
+    CHECK(heard.effects()[1]->format == audio::PcmFormat{kRate - 2500, 1});
+    CHECK(heard.effects()[1]->gain == 50);
+    // A change: one after the other, on the one stream.
+    REQUIRE(out.start_music(8, true));
+    gains = {music.gain};
+    for (int n = 0; n < 5; ++n) {
+        out.pass(54'925us);
+        gains.push_back(music.gain);
+    }
+    CHECK(gains == std::vector<int>{50, 20, 0, 30, 50, 50});
+    CHECK(heard.sinks.size() == 5);
+}

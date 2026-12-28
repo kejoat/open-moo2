@@ -809,6 +809,10 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            "everything is played in stereo.",
                            std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
                            [](auto& c) -> auto& { return c.comfort.speakers; }));
+    t.push_back(flag_key("clean_sound",
+                         "Music and effects smoother and with less hiss: the old 8 bit sounds are worked out anew with "
+                         "48,000 samples a second. false = as recorded.",
+                         [](auto& c) -> auto& { return c.comfort.clean_sound; }));
     t.push_back(number_key("voice_volume", "Voices (kept for later: the game has none outside its videos).", kVolumeMin,
                            kVolumeMax, 80, [](auto& c) -> auto& { return c.comfort.voice_volume; }));
 

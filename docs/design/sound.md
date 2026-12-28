@@ -33,6 +33,13 @@ The Remake plays on the device the player has chosen by its name (`sound_device`
 back. Where nothing can be opened, the streams are closed, the time of the track goes on in silence, and it is heard again when a device comes; a film takes its sound up
 again the same way (`VideoPlayer::sound_device_came`). On Linux a device that goes leads to a new connection (`SoundWatch`), which opens the right one.
 
+## Less hiss
+
+`audio::CleanSound` makes 48,000 floating point samples a second out of the 8 bit ones, in memory only; no file is written. A band-limited filter (48 samples wide, passes 46 percent of
+the old rate) works out what lies between two samples, so no mirrored treble is added. Then the part above 3,500 Hz is turned down to a quarter while it is no stronger than what the
+rounding to 8 bits alone makes; from about one and a half steps of 8 bits on it passes whole. The music is worked out while it plays, a quarter of a second at each pass, a loop without a seam;
+an effect once for each speed at which it is played. The sound is not later than before.
+
 ## The sound thread
 
 Only that and `audio::Limiter::process` run there, called by SDL with the finished mix. It takes no lock, allocates nothing and writes no log. Its state belongs to that thread
