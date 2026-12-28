@@ -280,6 +280,10 @@ TEST_CASE("rules change: the warning lists what changes, Cancel changes nothing 
     REQUIRE(warning.size() == 4);
     CHECK(warning[0].find("unvorhergesehenen Problemen") != std::string::npos);
     CHECK(warning[1].find("KEPT3") != std::string::npos);
+    // The place it names is the one of the load list: behind the button Folder, "Sicherungen" (#1936).
+    CHECK(warning[1].find("Ordner") != std::string::npos);
+    CHECK(warning[1].find("\"Sicherungen\"") != std::string::npos);
+    CHECK(window(Language::english, false)->warning()[1].find("\"Backups\"") != std::string::npos);
     CHECK(warning[3].find("einverstanden") != std::string::npos);
     CHECK(window(Language::english, false)->warning().size() == 3);  // nobody else has to agree
     // Escape, the right mouse button and Cancel.
