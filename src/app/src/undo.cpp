@@ -3,7 +3,6 @@
 #include "openmoo2/app/undo.hpp"
 
 #include <algorithm>
-#include <iterator>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -90,6 +89,10 @@ UndoEnd undo_end_of(const sim::Command& command) noexcept {
 
 UndoWhat undo_what_of(const sim::Command& command) noexcept {
     return std::visit(kKindOf, command.order).what;
+}
+
+bool given_by_screen(const sim::Command& command) noexcept {
+    return std::holds_alternative<sim::OpenBuildScreen>(command.order);
 }
 
 // The names shown in "Taken back: ...".
@@ -277,8 +280,16 @@ void UndoHistory::observe(const Session& session) {
     ended_ = false;
 }
 
+// One of which only the last counts takes the place of the one before it.
+void UndoHistory::Step::add(After next) {
+    if (next.own != Own::each) {
+        std::erase_if(after, [&next](const After& a) { return a.own == next.own; });
+    }
+    after.push_back(std::move(next));
+}
+
 // A change that belongs to the last step (the program's own follow-up), done again after an undo.
-void UndoHistory::absorb(const Session& session, Again again) {
+void UndoHistory::absorb(const Session& session, Again again, Own own) {
     if (!session.comforts.undo_orders || !session.save) {
         reset();
         return;
@@ -286,7 +297,7 @@ void UndoHistory::absorb(const Session& session, Again again) {
     base_ = point_of(session);
     noted_.reset();
     if (again && !steps_.empty()) {
-        steps_.back().after.push_back(std::move(again));
+        steps_.back().add({.own = own, .again = std::move(again)});
     }
 }
 
@@ -306,13 +317,15 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     steps_.pop_back();
     go_to(session, step.before);
     session.save = copy ? copy : session.save;
-    for (const Again& again : step.after) {
+    for (const Step::After& after : step.after) {
         const auto before_again = session.save;
-        again(session);
+        after.again(session);
         keep_jobs(session, before_again);  // a mark of a screen; an order has left its own
     }
     if (!steps_.empty()) {  // it happened after the earlier orders as well
-        std::ranges::move(step.after, std::back_inserter(steps_.back().after));
+        for (Step::After& after : step.after) {
+            steps_.back().add(std::move(after));
+        }
     }
     base_ = point_of(session);
     noted_.reset();

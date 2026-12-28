@@ -5,6 +5,7 @@
 // a support ship in the slot gives way to the simple one. In the Remake a support ship never stays in the slot. The
 // screen's own step ends no undo. Hand-made game without data.
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -15,6 +16,7 @@
 #include "../../src/app/src/build_screen_parts.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/undo.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -328,4 +330,116 @@ TEST_CASE("largest class: the orders before an opened build screen are all taken
     REQUIRE(s.undo.take_back(s).has_value());
     s.undo.observe(s);
     CHECK(s.undo.size() == 0);
+}
+
+namespace {
+
+save::Bytes bytes_of_game(const app::Session& s) {
+    auto out = save::serialize_save(*s.save, "s.gam");
+    REQUIRE(out.has_value());
+    return std::move(*out);
+}
+
+// Opens the build screen `times` times, each with the numbers of another colony.
+void look_through(app::Session& s, int times) {
+    for (int n = 0; n < times; ++n) {
+        s.shown_colony = static_cast<std::uint16_t>(n);
+        (void)app::open_build_screen(s, 0);
+        s.undo.observe(s);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("largest class: looking through many colonies gives one order, and an undo one design (#2137)",
+          "[app][commands][undo][replay]") {
+    // With and without the switches that keep the screen from calculating the colony at each opening.
+    for (const std::vector<std::string>& options :
+         {std::vector<std::string>{kNew},
+          std::vector<std::string>{kNew, "fix.economy.job_memory", "fix.ui.list_put_back"}}) {
+        app::Session s = game(save::SidecarMode::modern, options, false);
+        s.comforts.undo_orders = true;
+        s.comforts.replays = true;
+        s.undo.observe(s);
+        const auto tax = [&s](std::uint8_t percent) {
+            REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = percent}}).ok());
+            s.undo.observe(s);
+        };
+        tax(20);
+        const std::size_t lines = s.journal.size();
+        look_through(s, 1);
+        REQUIRE(s.replay.record() != nullptr);
+        const std::size_t entries = s.replay.record()->entries.size();
+        const Made first = slot_of(s);
+        look_through(s, 100);
+        const Made last = slot_of(s);
+        CHECK(last.slot != first.slot);  // the numbers count
+        CHECK(s.journal.size() == lines + 1);
+        CHECK(s.replay.record()->entries.size() <= entries + 1);
+        // The same screen once more: the slot holds that design already.
+        const auto save = s.save;
+        const std::vector<std::string> journal = s.journal;
+        s.shown_colony = 99;
+        const auto r = app::issue_command(s, {.player = 0, .order = sim::OpenBuildScreen{.seed_colony = 99}});
+        CHECK(r.ok());
+        CHECK(s.save == save);
+        CHECK(s.journal == journal);
+        // Another order stands between: both designs stay given.
+        tax(30);
+        look_through(s, 5);
+        CHECK(s.journal.size() == lines + 3);
+        const Made now = slot_of(s);
+        // One order back is one design more, whatever was looked at.
+        for (int n = 0; n < 2; ++n) {
+            const std::uint64_t revision = s.revision;
+            REQUIRE(s.undo.take_back(s).has_value());
+            CHECK(s.revision - revision <= 3);  // the step back, its calculation and the design
+            CHECK(slot_of(s).slot == now.slot);
+        }
+        // The recording gives the same game.
+        const auto player = app::ReplayPlayer::open(s);
+        INFO((player ? std::string{} : player.error()));
+        REQUIRE(player.has_value());
+        while ((*player)->step()) {
+        }
+        INFO((*player)->problem());
+        CHECK((*player)->problem().empty());
+        CHECK(bytes_of_game((*player)->session()) == bytes_of_game(s));
+    }
+}
+
+// The design of a screen follows from the technologies and the numbers alone, never from what the slot held: only so
+// may one take the place of the one before.
+TEST_CASE("largest class: a design leaves nothing of the one before it (#2137)", "[app][commands]") {
+    for (int seed = 0; seed < 60; ++seed) {
+        const auto made = [seed](std::initializer_list<int> before) {
+            app::Session s = game(save::SidecarMode::modern, {kNew}, false);
+            for (const int n : before) {
+                const auto colony = static_cast<std::uint16_t>(n);
+                REQUIRE(
+                    app::issue_command(s, {.player = 0, .order = sim::OpenBuildScreen{.seed_colony = colony}}).ok());
+            }
+            const auto colony = static_cast<std::uint16_t>(seed);
+            REQUIRE(app::issue_command(s, {.player = 0, .order = sim::OpenBuildScreen{.seed_colony = colony}}).ok());
+            return bytes_of_game(s);
+        };
+        CAPTURE(seed);
+        CHECK(made({}) == made({seed + 1, 3 * seed + 7}));
+    }
+}
+
+// How long an order back takes after a look at many colonies: openmoo2_tests "[.undo-perf]" (#2137).
+TEST_CASE("largest class: an order back after 100 build screens, measured", "[.undo-perf]") {
+    app::Session s = game(save::SidecarMode::modern, {kNew, "fix.economy.job_memory", "fix.ui.list_put_back"}, false);
+    s.comforts.undo_orders = true;
+    s.comforts.replays = true;
+    s.undo.observe(s);
+    REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
+    s.undo.observe(s);
+    look_through(s, 100);
+    const auto begin = std::chrono::steady_clock::now();
+    REQUIRE(s.undo.take_back(s).has_value());
+    const auto took = std::chrono::steady_clock::now() - begin;
+    WARN("order back after 100 build screens: " << std::chrono::duration_cast<std::chrono::microseconds>(took).count()
+                                                << " us, journal " << s.journal.size() << " lines");
 }

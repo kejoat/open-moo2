@@ -65,6 +65,9 @@ enum class UndoWhat : std::uint8_t {
 // `nothing` = the order can be taken back; otherwise the chain ends with it.
 [[nodiscard]] UndoEnd undo_end_of(const sim::Command& command) noexcept;
 [[nodiscard]] UndoWhat undo_what_of(const sim::Command& command) noexcept;
+// An order that a screen gives by itself when it opens (the largest design of the build screen, #1818): nothing to take
+// back, and it ends no chain. Who gives it calls absorb().
+[[nodiscard]] bool given_by_screen(const sim::Command& command) noexcept;
 [[nodiscard]] std::string_view undo_what_text(UndoWhat what, bool german) noexcept;
 // The sentence for "nothing to take back".
 [[nodiscard]] std::string_view undo_end_text(UndoEnd end, bool german) noexcept;
@@ -88,7 +91,11 @@ public:
     // screen): it joins the step before. Call observe() before the change and this after it. `again` makes the change
     // once more after that step was taken back, where it still applies: only the player's order goes back.
     using Again = std::function<void(Session&)>;
-    void absorb(const Session& session, Again again = {});
+    enum class Own : std::uint8_t {
+        each,            // everything of this kind is made once more
+        largest_design,  // only the last one counts: it takes the place of the one before (#2137)
+    };
+    void absorb(const Session& session, Again again = {}, Own own = Own::each);
     // Puts back the game as before the last step; nullopt = there is none.
     std::optional<UndoWhat> take_back(Session& session);
 
@@ -116,7 +123,12 @@ private:
     struct Step {
         Point before{};
         UndoWhat what = UndoWhat::waiting;
-        std::vector<Again> after{};  // what the program did by itself since
+        struct After {
+            Own own = Own::each;
+            Again again{};
+        };
+        std::vector<After> after{};  // what the program did by itself since
+        void add(After next);
     };
     std::vector<Step> steps_{};
     std::optional<Point> base_{};      // the game as last seen

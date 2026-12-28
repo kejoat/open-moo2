@@ -163,6 +163,9 @@ public:
     // Before ordered() and turned(), only without fix.economy.job_memory: the job values the step began with and those
     // it left (sim::JobMemory, #718). `fresh`: the session had none of its own, they are those of a load.
     void jobs(const Session& session, const sim::JobMemory& before, bool fresh, const sim::JobMemory& after);
+    // Before jobs() and ordered(), for an order a screen gives by itself of which only the last counts (#2137): it
+    // takes the place of the one before when nothing was recorded since.
+    void screen_order(const sim::Command& command);
     // In a map of a campaign with marks the order itself is not kept: catch_up() takes what it left.
     void ordered(const Session& session, const sim::Command& command);
     // After a turn end. `entry` holds what the turn was given; `before` is the game it started from.
@@ -220,6 +223,14 @@ private:
     // After a load without fix.invaders.tables_in_save the game goes on with the invaders' tables in the program's
     // memory, which nobody has who plays the recording: the next turn is kept as it was, with its tables (#1121).
     bool own_tables_ = false;
+    // The last order of a screen (screen_order): what was recorded before it, and how much there was with it.
+    struct ScreenOrder {
+        sim::PlayerId player = 0;
+        std::size_t before = 0, after = 0;
+        bool fresh = false;
+        std::optional<sim::JobMemory> jobs{};
+    };
+    std::optional<ScreenOrder> screen_order_{};
 };
 
 }  // namespace openmoo2::app
