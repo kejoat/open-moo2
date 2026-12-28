@@ -1211,8 +1211,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             older = {"note-unplayable",
                      {r.detection.edition_label},
                      std::format("Your copy is: {}. OpenMOO2 cannot play it yet: no game can be started or loaded, "
-                                 "for lack of files that came with later versions. What helps is the official patch "
-                                 "1.31: add it as a further source, now or later, and your game becomes version 1.31.",
+                                 "for lack of files that came with later versions. What helps is the English official "
+                                 "patch 1.31: give it to the import with this copy, or later on its own, and your game "
+                                 "becomes version 1.31.",
                                  r.detection.edition_label)};
         }
         r.notes.insert(r.notes.begin(), older.text);

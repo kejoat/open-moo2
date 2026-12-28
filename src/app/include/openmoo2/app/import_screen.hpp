@@ -127,6 +127,8 @@ private:
     void flip_access(std::size_t line);
     [[nodiscard]] std::string detail_text() const;
     [[nodiscard]] std::string restart_text() const;
+    [[nodiscard]] bool unplayable() const;
+    [[nodiscard]] std::string unplayable_text() const;
     // The patches for entry `index`, as the last snapshot has them.
     [[nodiscard]] EntryUpgrade upgrade_of(std::size_t index) const;
 

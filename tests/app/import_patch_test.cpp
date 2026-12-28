@@ -72,6 +72,40 @@ std::string words(const app::ImportScreen& screen) {
 
 }  // namespace
 
+TEST_CASE("import screen: a 1.1 copy without the patch is not called ready, and Back leads to the patch (#1799)",
+          "[app][first-start][older]") {
+    const c::EditionTable table = o::table();
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        const fs::path root = o::scratch(german ? "unplayable-de" : "unplayable-en");
+        o::make_folder(root / "Old CD", o::cd_11());
+        o::make_zip(root / "patch.zip", o::patch_en());
+        app::ImportFlow flow(config_for(root, table, {root / "Old CD"}, language));
+        app::ImportScreenHost host;
+        app::ImportScreen screen(flow, language, std::move(host));
+        flow.search();
+        settle(flow, screen);
+        flow.start_import();
+        settle(flow, screen);
+        REQUIRE(flow.snapshot().phase == app::FlowPhase::done);
+        CHECK_FALSE(shows(screen, app::ImportButton::start));
+        CHECK(shows(screen, app::ImportButton::back));
+        CHECK(words(screen).find("--import-screen") != std::string::npos);
+        CHECK(words(screen).find("F10") == std::string::npos);  // there is no main menu and no settings
+        openmoo2::test::import_picture(screen, "unplayable-done", language);
+        (void)screen.handle(key(ui::Key::enter));
+        (void)screen.tick();
+        REQUIRE(flow.snapshot().phase == app::FlowPhase::choose);
+        flow.add_source(root / "patch.zip");
+        settle(flow, screen);
+        flow.start_import();
+        settle(flow, screen);
+        REQUIRE(flow.snapshot().phase == app::FlowPhase::done);
+        CHECK(shows(screen, app::ImportButton::start));
+        CHECK(flow.snapshot().result->detection.english_texts == "1.31");
+    }
+}
+
 TEST_CASE("import screen: an older copy asks for the patch, and with it becomes 1.31", "[app][first-start][older]") {
     const c::EditionTable table = o::table();
     for (const Language language : {Language::english, Language::german}) {

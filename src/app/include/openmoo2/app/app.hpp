@@ -312,6 +312,8 @@ struct Session {
     std::uint16_t viewer = 0;  // the player the screens show the game for
     // The colony without a project whose screen opened last among the windows after a turn.
     std::optional<std::uint16_t> idle_colony_shown{};
+    // Colonies without a project whose screen the Remake could not show in this turn (#1803).
+    std::set<std::uint16_t> idle_left_out{};
     std::optional<TurnBox> turn_box{};  // opens again after the turn
     // The turn that runs and waits for the player, or the one a loaded save was made in (#439); null = none.
     std::shared_ptr<TurnRecord> turn{};
@@ -379,6 +381,7 @@ struct Session {
         undo.reset();
         replay.reset();
         idle_colony_shown.reset();
+        idle_left_out.clear();
         turn_box.reset();
         turn.reset();
         last_destination.reset();

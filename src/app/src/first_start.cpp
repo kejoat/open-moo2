@@ -231,8 +231,13 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     } else if (state == content::DataState::no_data) {
         host.warning = data_folder_import_text(data_dir, options.data_dir_from_config, language);
     }
+    std::error_code manifest_error;
     if (state == content::DataState::outdated) {
         host.warning += (host.warning.empty() ? "" : "\n") + outdated_data_text(language, true);
+    } else if (!std::filesystem::exists(data_dir / content::kManifestName, manifest_error) &&
+               content::older_than_playable(content::DataFiles(data_dir))) {
+        // Asked for with --import-screen over an installed game of version 1.1 or 1.2: nothing goes into it.
+        host.warning += (host.warning.empty() ? "" : "\n") + outdated_data_text(language, true, OldData::named_folder);
     }
     if (state == content::DataState::incomplete) {
         content::DataFiles files(data_dir);
