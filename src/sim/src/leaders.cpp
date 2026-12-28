@@ -11,6 +11,7 @@
 #include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/kept16.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -375,9 +376,43 @@ bool Leaders::finds_place(int lid, int player) const {
     return room || older;
 }
 
+// A game with its own numbers can hold an offer that the screen's places have no room for: saved before a mod's limit
+// was narrowed, or from a start with many offers. Its answer must never cost money without a leader (#2117). With the
+// shipped numbers `commit` does what the original does.
+bool Leaders::own_limits() const {
+    return r_.stop_sums || r_.limited_per_kind;
+}
+
+// Whether the empire can take the leader (`hire`) or keep the offer. With own numbers: fewer serve than there are
+// places; an offer that stays needs a place in the list as well.
+bool Leaders::has_place(int lid, int player, bool hire) const {
+    if (!own_limits()) {
+        return true;
+    }
+    int serving = 0;
+    for (int i = 0; i < kLeaders; ++i) {
+        if (i != lid && employer(i) == player && status(i) != stDead && status(i) != stNone && status(i) != stOffered &&
+            kind(i) == kind(lid)) {
+            ++serving;
+        }
+    }
+    return serving < r_.max_per_kind && (hire || finds_place(lid, player));
+}
+
+// The leader who waited for an answer that has no place is nobody's again, as before the offer.
+void Leaders::withdraw_offer(int lid, int player) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {}, he is free again", player, lid);
+    s_.leaders.w8(lid, lEmployer, 0xFF);
+    s_.players.w8(player, oPendingOffer, 0xFF);
+}
+
 // The answer to an offer: hired, or kept as an offer. A full kind first drops its oldest offer.
 void Leaders::commit(int lid, int player, bool hire) {
     OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is {}", player, lid, hire ? "hired" : "kept as an offer");
+    if (!has_place(lid, player, hire)) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {}", player, lid);
+        return;
+    }
     int oldest = -1;
     int age = 0;
     int n = 0;
@@ -391,12 +426,13 @@ void Leaders::commit(int lid, int player, bool hire) {
             ++n;
         }
     }
-    if (n == r_.max_per_kind || (r_.limited_per_kind && n > r_.max_per_kind)) {
-        if (oldest == -1) {
+    if (n == r_.max_per_kind || (own_limits() && n > r_.max_per_kind)) {
+        if (oldest != -1) {
+            release(oldest);
+        } else if (!(own_limits() && hire)) {
             OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {} and no older offer to drop", player, lid);
             return;
-        }
-        release(oldest);
+        }  // else one of the places is free: offers of this turn do not keep him out
     }
     s_.leaders.w8(lid, lTimer, 0);
     s_.leaders.w8(lid, lEmployer, player);
@@ -456,9 +492,11 @@ int Leaders::famous_bonus(int player) const {
         if (employer(lid) == player && (status(lid) == stIdle || status(lid) == stAssigned)) {
             const std::uint32_t sk = skills(lid);
             if ((sk & kHeroA) != 0) {
-                best = std::max(best, s16(td((officer_level(lid) + 1) * r_.hero_value_a, r_.hero_divisor)));
+                best = std::max<int>(
+                    best, kept16(r_.stop_sums, td((officer_level(lid) + 1) * r_.hero_value_a, r_.hero_divisor)));
             } else if ((sk & kHeroB) != 0) {
-                best = std::max(best, s16(td((officer_level(lid) + 1) * r_.hero_value_b, r_.hero_divisor)));
+                best = std::max<int>(
+                    best, kept16(r_.stop_sums, td((officer_level(lid) + 1) * r_.hero_value_b, r_.hero_divisor)));
             }
         }
     }
@@ -467,11 +505,12 @@ int Leaders::famous_bonus(int player) const {
 
 int Leaders::officer_cost(int player, int lid) const {
     const int level = std::min(level_of_experience(experience(lid), false), 5);
-    int cost = s16(static_cast<std::int64_t>(s16(s_.leaders.u16(lid, lHireValue))) * ((level + 1) * r_.cost_scale));
+    int cost = kept16(r_.stop_sums,
+                      static_cast<std::int64_t>(s16(s_.leaders.u16(lid, lHireValue))) * ((level + 1) * r_.cost_scale));
     const int bonus = famous_bonus(player);
     const std::uint32_t sk = skills(lid);
     if ((sk & (kCostDouble | kNoUpkeep)) != 0) {
-        cost = s16(cost * 2);
+        cost = kept16(r_.stop_sums, cost * 2);
     }
     return std::max(cost - bonus, 0);
 }
@@ -567,13 +606,17 @@ void Leaders::ai_offers() {
         free_heroes_of_fallen();
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {
+        const int lid = s_.players.i8(p, oPendingOffer);
         if (s_.players.u8(p, oControl) == 100) {
+            // An offer a person was never asked about, because it has no place (to_leader_offer_view).
+            if (lid >= 0 && lid < kLeaders && employer(lid) == p && status(lid) == stNone && !has_place(lid, p, true)) {
+                withdraw_offer(lid, p);
+            }
             continue;
         }
-        const int lid = s_.players.i8(p, oPendingOffer);
         if (lid != -1) {
             bool hire = false;
-            if (ai_wants_leader(p, lid)) {
+            if (has_place(lid, p, true) && ai_wants_leader(p, lid)) {
                 const int cost = s16(officer_cost(p, lid));
                 const std::int64_t treasury = static_cast<std::int32_t>(s_.players.u32(p, oTreasury));
                 if (cost + r_.ai_hire_margin < treasury) {
@@ -583,6 +626,9 @@ void Leaders::ai_offers() {
             }
             OPENMOO2_LOG_DEBUG("sim", "computer empire {}: offer of leader {}: hire {}", p, lid, hire);
             commit(lid, p, hire);
+            if (own_limits() && status(lid) == stNone && employer(lid) == p) {
+                withdraw_offer(lid, p);
+            }
         }
         s_.players.w8(p, oPendingOffer, 0xFF);
     }
@@ -614,7 +660,17 @@ void Leaders::initial_offers() {
             }
         }
     };
+    // Offers given here, by empire and kind: a mod's many offers must not be more than the screen shows (#2117).
+    std::array<std::array<int, 2>, 256> given{};
+    const auto has_room = [&](int lid, int p) {
+        const auto& g = given[static_cast<std::size_t>(p)];
+        const int of_kind = kind(lid);
+        return of_kind > 1 || (g[static_cast<std::size_t>(of_kind)] < r_.max_per_kind && g[0] + g[1] < r_.max_total);
+    };
     const auto offer = [&](int lid, int p) {
+        if (const int of_kind = kind(lid); of_kind <= 1) {
+            ++given[static_cast<std::size_t>(p)][static_cast<std::size_t>(of_kind)];
+        }
         OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is offered at the start", p, lid);
         s_.leaders.w8(lid, lStatus, stOffered);
         s_.leaders.w8(lid, lEmployer, p);
@@ -633,7 +689,8 @@ void Leaders::initial_offers() {
         if (s_.players.u8(p, oPickSmall) == 0) {
             for (int n = 0; n < r_.offers_per_empire; ++n) {
                 k = 0;
-                while (k < kLeaders && used[static_cast<std::size_t>(perm[static_cast<std::size_t>(k)])]) {
+                while (k < kLeaders && (used[static_cast<std::size_t>(perm[static_cast<std::size_t>(k)])] ||
+                                        !has_room(perm[static_cast<std::size_t>(k)], p))) {
                     ++k;
                 }
                 if (k < kLeaders) {

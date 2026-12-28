@@ -8,6 +8,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/kept16.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -50,24 +51,27 @@ int Economy::famous_bonus(int player) const {
         }
         const std::uint32_t skills = ld.u32(lid, 0x26);
         if ((skills & kFamousA) != 0) {
-            best = std::max(best, s16(td((officer_level(lid) + 1) * r_.hero_value_a, r_.hero_divisor)));
+            best = std::max<int>(best,
+                                 kept16(r_.stop_sums, td((officer_level(lid) + 1) * r_.hero_value_a, r_.hero_divisor)));
         } else if ((skills & kFamousB) != 0) {
-            best = std::max(best, s16(td((officer_level(lid) + 1) * r_.hero_value_b, r_.hero_divisor)));
+            best = std::max<int>(best,
+                                 kept16(r_.stop_sums, td((officer_level(lid) + 1) * r_.hero_value_b, r_.hero_divisor)));
         }
     }
     return best;
 }
 
-// Hire cost of a leader for a player: stored hire value x (level + 1) x 10 (level from experience, at most 5, famous
-// option off), doubled with the cost-double or no-upkeep skill, minus the famous-hero bonus, at least 0.
+// Hire cost of a leader for a player: stored hire value x (level + 1) x 10 (leaders.cost_scale) (level from experience,
+// at most 5, famous option off), doubled with the cost-double or no-upkeep skill, minus the famous-hero bonus, at least
+// 0.
 int Economy::officer_cost(int player, int leader) const {
     const auto& ld = s_.leaders;
     const int level = leader_level(r_, ld.u16(leader, 0x24), false);
-    int cost = s16(ld.i16(leader, 0x32) * ((level + 1) * 10));
+    int cost = kept16(r_.stop_sums, ld.i16(leader, 0x32) * ((level + 1) * r_.cost_scale));
     const int bonus = famous_bonus(player);
     const std::uint32_t skills = ld.u32(leader, 0x26);
     if ((skills & kCostDouble) != 0 || (skills & kNoUpkeep) != 0) {
-        cost = s16(cost * 2);
+        cost = kept16(r_.stop_sums, cost * 2);
     }
     return std::max(cost - bonus, 0);
 }

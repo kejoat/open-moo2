@@ -299,7 +299,7 @@ std::vector<std::pair<std::string, Colours>> card_facts(const LeadersArt& art, c
     const auto text = [](const std::string& utf8) { return render::utf8_to_font_text(utf8); };
     std::vector<std::pair<std::string, Colours>> lines;
     if (row.status == kOffered) {
-        const int left = 30 - row.timer;
+        const int left = art.rules.offer_lifetime + 1 - row.timer;
         lines.emplace_back(own({"For hire", "Anzuheuern"}, language), kRed);
         lines.emplace_back(text(de ? std::format("noch {} {}", left, left == 1 ? "Spielzug" : "Spielzüge")
                                    : std::format("{} turn{} left", left, left == 1 ? "" : "s")),
