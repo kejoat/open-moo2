@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../../src/app/src/battle_questions.hpp"
+#include "../../src/app/src/planets_undo.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -441,6 +442,91 @@ TEST_CASE(
             CHECK(goals.at(game.home_star).name == before->stars[game.home_star].name);
         }
     }
+}
+
+TEST_CASE("planets list: re-routing a ship tells no goal nobody has visited (#2023, needs MOO2_LBX_DIR)",
+          "[app][planets][data]") {
+    const std::string data = data_folder();
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const bool repaired : {true, false}) {
+            for (const bool visited : {false, true}) {
+                INFO("Remake " << (mode == save::SidecarMode::modern) << ", fix.ui.unexplored_star_name " << repaired
+                               << ", goal visited " << visited);
+                Game game(data, mode);
+                const auto before = save::parse_save(game.bytes, "test");
+                REQUIRE(before.has_value());
+                // A colony ship of the viewer at home, and a star without a colony for it to fly to.
+                const auto ship = std::ranges::find_if(
+                    before->ships, [](const save::Ship& s) { return s.used() && s.owner == 0 && s.raw[0x11] == 1; });
+                REQUIRE(ship != before->ships.end());
+                const auto slot = static_cast<std::uint16_t>(ship - before->ships.begin());
+                const std::vector<std::string> switches =
+                    repaired ? std::vector<std::string>{"fix.ui.unexplored_star_name"} : std::vector<std::string>{};
+                game.start(switches);
+                std::size_t goal = before->star_count;
+                for (std::size_t s = 0; s < before->star_count && goal == before->star_count; ++s) {
+                    if (s == game.home_star || before->stars[s].color == 6) {
+                        continue;
+                    }
+                    const auto sent = app::issue_command(
+                        game.session,
+                        sim::Command{.player = 0,
+                                     .order = sim::MoveShips{.ships = {slot}, .star = static_cast<std::uint8_t>(s)}});
+                    if (sent.ok()) {
+                        goal = s;
+                    }
+                }
+                REQUIRE(goal < before->star_count);
+                auto changed = std::make_shared<save::SaveFile>(*game.session.save);
+                changed->stars[goal].name = "Zzyzx";
+                auto& known = changed->stars[goal].raw[save::kStarExploredOffset];
+                known = static_cast<std::uint8_t>(visited ? known | 1 : known & 0xFE);
+                game.session.save = std::move(changed);
+                ++game.session.revision;
+
+                Windows planets(app::open_planets_list(game.session));
+                planets.click({200, 60});  // the first row: its nearest ship is the one on its way
+                const std::string question = planets.top<ui::ConfirmBoxScreen>().text();
+                CHECK((question.find("Zzyzx") != std::string::npos) == (visited || !repaired));
+            }
+        }
+    }
+}
+
+TEST_CASE("planets list: taking an order back keeps the last destination (#2025, needs MOO2_LBX_DIR)",
+          "[app][planets][data]") {
+    Game game(data_folder(), save::SidecarMode::modern);
+    game.start();
+    const auto& ships = game.session.save->ships;
+    const auto ship =
+        std::ranges::find_if(ships, [](const save::Ship& s) { return s.used() && s.owner == 0 && s.raw[0x11] == 1; });
+    REQUIRE(ship != ships.end());
+    const auto slot = static_cast<std::uint16_t>(ship - ships.begin());
+    const std::uint16_t stars = game.session.save->star_count;
+    std::uint16_t goal = stars;
+    for (std::uint16_t s = 0; s < stars && goal == stars; ++s) {
+        if (s != game.home_star &&
+            app::issue_command(
+                game.session,
+                sim::Command{.player = 0,
+                             .order = sim::MoveShips{.ships = {slot}, .star = static_cast<std::uint8_t>(s)}})
+                .ok()) {
+            goal = s;
+        }
+    }
+    REQUIRE(goal < stars);
+    REQUIRE(game.session.last_destination == goal);
+    game.session.last_destination = static_cast<std::uint16_t>(goal + 1);  // where the player sent others since
+    sim::PlanetsListShip flying;
+    flying.slot = slot;
+    flying.star = static_cast<std::int16_t>(game.home_star);
+    flying.eta.assign(stars, 0);
+    auto asked = app::undo_send_flow(game.session, flying, sim::PlanetsListPlanet{});
+    Windows box{Expected<std::unique_ptr<ui::Screen>, std::string>{std::move(asked.next)}};
+    const auto ordered = game.session.save;
+    box.yes();
+    REQUIRE(game.session.save != ordered);  // the order was taken back
+    CHECK(game.session.last_destination == goal + 1);
 }
 
 TEST_CASE("colonies list: closed and opened again, it keeps an order of the Remake (#1480, needs MOO2_LBX_DIR)",
