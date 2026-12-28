@@ -708,3 +708,51 @@ TEST_CASE("galaxy map: with signs a fleet's sign leaves its star free at every s
         CHECK(changed > 0);  // the signs are drawn
     }
 }
+
+// Placing the signs costs milliseconds with many stars: the resting map keeps their places (#2096).
+TEST_CASE("galaxy map: with signs the resting map places them once until something changes (#2096)",
+          "[ui][galaxy][access]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-signs-kept"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back(named_star(300, 300, 2, "Alpha", sim::NameTone::owner));
+    view.stars.push_back(named_star(330, 310, 1, "Beta", sim::NameTone::owner));
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    const ui::MapViewport at = ui::MapViewport::whole_galaxy(15, 1);
+    ui::set_access_look({.signs = true});
+    ui::GalaxyMapScreen screen(view, at, *art);
+    const auto picture = [](ui::GalaxyMapScreen& shown) {
+        ui::Surface surface;
+        shown.draw(surface);
+        const auto pixels = surface.pixels().pixels();
+        return std::vector<std::uint8_t>(pixels.begin(), pixels.end());
+    };
+    const auto first = picture(screen);
+    CHECK(picture(screen) == first);
+    CHECK(screen.sign_layouts() == 1);
+    // What the kept places depend on: the names, the language of the letters, the view.
+    screen.rename_star(1, "A much longer name");
+    const auto renamed = picture(screen);
+    CHECK(screen.sign_layouts() == 2);
+    sim::GalaxyView changed = view;
+    changed.stars[1].name = "A much longer name";
+    ui::GalaxyMapScreen fresh(changed, at, *art);
+    CHECK(picture(fresh) == renamed);
+    ui::set_access_look({.signs = true}, Language::german);
+    (void)picture(screen);
+    CHECK(screen.sign_layouts() == 3);
+    screen.set_view(view);
+    CHECK(picture(screen) == picture(screen));
+    CHECK(screen.sign_layouts() == 4);
+    // Without the switch nothing is placed; with it again the places are made anew.
+    ui::set_access_look({});
+    (void)picture(screen);
+    CHECK(screen.sign_layouts() == 4);
+    ui::set_access_look({.signs = true});
+    (void)picture(screen);
+    CHECK(screen.sign_layouts() == 5);
+    ui::set_access_look({});
+}
