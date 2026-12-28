@@ -26,6 +26,7 @@ namespace openmoo2::app {
 // What the screens keep per human between his turns; nothing of it reaches another human.
 struct SeatView {
     ui::MapCamera map_camera{};
+    std::optional<std::size_t> map_light{};  // Session::map_light
     ui::MapZoomView map_zoom{};
     std::optional<TurnBox> turn_box{};
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);

@@ -54,7 +54,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 51> kHelp{{
+constexpr std::array<KeyHelp, 53> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -75,9 +75,10 @@ constexpr std::array<KeyHelp, 51> kHelp{{
     {"V", "V", "Watch the game again", "Spiel noch einmal ansehen", &ComfortFeatures::replays},
     {"H", "H", "Encyclopedia", "Enzyklopädie", &ComfortFeatures::encyclopedia},
     {"G", "G", "Save, load, settings, quit", "Speichern, laden, Einstellungen, Ende", nullptr},
-    {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
-    {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
-     &ComfortFeatures::idle_keys},
+    {"N", "N", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys,
+     "next_colony"},
+    {"Shift + N", "Umschalt + N", "Next fleet without orders", "Nächste Flotte ohne Befehl",
+     &ComfortFeatures::idle_keys, "next_fleet"},
     {"A / N", "A / N", "Fleet: mark all / none", "Flotte: alle / keine", &ComfortFeatures::fleet_keys},
     {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / eine Klasse", &ComfortFeatures::fleet_keys},
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
@@ -107,7 +108,12 @@ constexpr std::array<KeyHelp, 51> kHelp{{
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
-    {"Arrow keys", "Pfeiltasten", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr},
+    {"Tab", "Tab", "Map: menu, stars, numbers, bar, turn", "Karte: Menü, Sterne, Zahlen, Leiste, Zug", nullptr,
+     "map_areas"},  // no action, as the window's own below
+    {"Arrow keys", "Pfeiltasten", "Map: from your home star on", "Karte: vom Heimatstern aus weiter", nullptr,
+     "map_areas"},
+    {"Shift + arrows", "Umschalt + Pfeile", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr,
+     "map_areas"},
     {"Arrows, Enter", "Pfeile, Enter", "In windows: mark and press", "In Fenstern: markieren, drücken", nullptr,
      "window_mark"},  // no action: these keys cannot be changed (field_mark.hpp)
     {"Shift + Enter", "Umschalt + Enter", "In windows: explain the mark", "In Fenstern: Markiertes erklären", nullptr,
@@ -221,14 +227,13 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
     if (event.key == Key::tab && on.battle_tiles && screen == "tactical") {
         return event.shift ? ComfortAction::battle_tab_target : ComfortAction::battle_tab_own;
     }
-    if (event.key == Key::tab && on.idle_keys) {
+    if (event.key == Key::character && event.character == 'n' && on.idle_keys) {  // Tab goes through the map's areas
         if (event.shift && (screen == kMap || screen == "fleet-panel")) {
             return ComfortAction::next_fleet;
         }
         if (!event.shift && screen == kMap) {
             return ComfortAction::next_colony;
         }
-        return std::nullopt;
     }
     if (event.key == Key::character && on.battle_wait_all && event.shift && event.character == 'w' &&
         screen == "tactical") {

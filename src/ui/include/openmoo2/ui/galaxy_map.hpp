@@ -464,6 +464,32 @@ public:
     // The star under a screen point (the nearest within the pick radius), nullopt when none or an icon covers it.
     [[nodiscard]] std::optional<std::size_t> star_at(render::Point at) const;
     [[nodiscard]] std::optional<std::size_t> icon_at(render::Point at) const;
+    // ---- Without a mouse (docs/design/play-without-mouse.md "The galaxy map") ----
+    // Five areas: GAME, the stars and fleets, the numbers of the right panel, the bar, TURN.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    bool walk_mark(MarkStep step) override;
+    // A star or a fleet of the map, also outside of its window. `at`: where a click meets it and nothing else.
+    struct Spot {
+        std::int64_t name = 0;  // a star has its number, a fleet kFleetSpot and its first ship
+        render::Point at{};
+        render::Rect lit{};  // what lights up
+        bool seen = false;   // in the window of the map
+    };
+    static constexpr std::int64_t kFleetSpot = 1000;
+    [[nodiscard]] const std::vector<Spot>& spots() const;
+    // The stars alone, for a fleet that looks for its goal: there a star wins over the icon beside it.
+    [[nodiscard]] const std::vector<Spot>& star_spots() const;
+    // The nearest of them that way from `from`; when it lies near the edge of the window or outside, the map moves
+    // along. `free` says which count; none = there is nothing that way.
+    std::optional<std::int64_t> walk(std::int64_t from, MarkStep step, bool stars_only,
+                                     const std::function<bool(const Spot&)>& free = {});
+    // Where the light begins: the star it was on last, else the home star. The app keeps the first over a turn.
+    void set_light(std::optional<std::size_t>* last, std::optional<std::size_t> home) noexcept {
+        light_ = last;
+        home_ = home;
+    }
+    // The star the fleet panel's mark stands on: the map lights it, for it can lie beside the panel's own picture.
+    void light_star(std::optional<std::size_t> star) noexcept { lit_star_ = star; }
     // The top-left corner of a fleet's icon on the map; nullopt for a fleet without one.
     [[nodiscard]] std::optional<render::Point> icon_position(std::size_t icon) const;
     [[nodiscard]] const sim::GalaxyView& view() const noexcept { return view_; }
@@ -477,6 +503,7 @@ public:
     void set_view(sim::GalaxyView view) {
         view_ = std::move(view);
         star_most_old_ = true;
+        ++view_number_;
         apply_selection();
     }
     // Called at every tick while the map is the top screen: the app replaces the view after orders on other screens.
@@ -571,6 +598,24 @@ private:
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};
     std::optional<std::size_t> selected_{};
+    // The places of the mark, found anew when the picture of the map has changed.
+    struct SpotsOf {
+        std::uint32_t view = 0;
+        const GalaxyMapArt* art = nullptr;
+        render::Size canvas{};
+        std::array<double, 4> look{};  // scale and corner, and whether they are the seamless zoom's
+        friend bool operator==(const SpotsOf&, const SpotsOf&) = default;
+    };
+    void find_spots() const;
+    void bring_near(render::Point at);  // moves the map until the point is well inside its window
+    [[nodiscard]] std::optional<std::size_t> spot_star(std::int64_t name) const;
+    mutable std::optional<SpotsOf> spots_of_{};
+    mutable std::vector<Spot> spots_{};
+    mutable std::vector<Spot> star_spots_{};
+    std::uint32_t view_number_ = 0;
+    std::optional<std::size_t>* light_ = nullptr;
+    std::optional<std::size_t> home_{};
+    std::optional<std::size_t> lit_star_{};
     std::optional<std::size_t> pointed_star_{};  // point_out
     std::optional<std::size_t> pointed_fleet_{};
     // Marks the selected fleet in the view.

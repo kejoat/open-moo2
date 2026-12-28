@@ -85,6 +85,28 @@ void MarkFields::add_step(const render::Rect& place) {
     steps.push_back(place);
 }
 
+std::size_t MarkFields::area_of(std::size_t place) const noexcept {
+    std::size_t out = 0;
+    for (std::size_t a = 0; a < areas.size() && areas[a].begin <= place; ++a) {
+        out = a;
+    }
+    return out;
+}
+
+MarkFields MarkFields::inside(std::size_t area) const {
+    MarkFields out;
+    const auto from = static_cast<std::ptrdiff_t>(areas.at(area).begin);
+    const auto to = static_cast<std::ptrdiff_t>(area + 1 < areas.size() ? areas[area + 1].begin : places.size());
+    out.places.assign(places.begin() + from, places.begin() + to);
+    out.names.assign(names.begin() + from, names.begin() + to);
+    out.first = areas[area].first - areas[area].begin;
+    out.lit_rows = lit_rows;
+    out.list = list;
+    out.lines = lines;
+    out.steps = steps;
+    return out;
+}
+
 bool MarkFields::in_list(std::size_t place) const noexcept {
     const render::Rect& r = places[place];
     return list && list->contains(render::Point{r.x + r.w / 2, r.y + r.h / 2});
@@ -310,7 +332,7 @@ void draw_field_mark(Surface& surface, const MarkFields& fields, const render::R
         }
         parted = true;
         if (!part.keeps) {
-            light_place(surface, part.area, light, false);
+            light_place(surface, part.area, light, false, part.strong);
             continue;
         }
         constexpr double kGroundOnly = 2;
