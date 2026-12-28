@@ -64,7 +64,8 @@ struct GameMenuPictures {
     std::array<MenuFaces<PixelImage>, kGameMenuWords.size()> buttons{};
 };
 [[nodiscard]] GameMenuPictures make_game_menu_pictures(const GameMenuSource& source,
-                                                       const formats::Vga6Palette& palette, Language language);
+                                                       const formats::Vga6Palette& palette, Language language,
+                                                       std::int32_t softness = kLetterSoftness);
 
 // ---- options screen ---------------------------------------------------------------------------------------------
 
@@ -77,6 +78,6 @@ struct OptionsPictures {
     std::array<MenuFaces<PixelImage>, kOptionsWords.size()> buttons{};
 };
 [[nodiscard]] OptionsPictures make_options_pictures(const OptionsSource& source, const formats::Vga6Palette& palette,
-                                                    Language language);
+                                                    Language language, std::int32_t softness = kLetterSoftness);
 
 }  // namespace openmoo2::ui
