@@ -337,6 +337,16 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     REQUIRE(opened.size() == 1);
     CHECK(opened[0] == 2);
     CHECK(!screen.design_mode());
+    // A click on a line of the queue, also an empty one, ends the mode and picks nothing (#2042).
+    for (const std::int32_t line : {0, 5}) {
+        press(screen, 570, 385);
+        REQUIRE(screen.design_mode());
+        const auto before = screen.editor().queue();
+        screen.handle(click(300, 340 + 20 * line));
+        CHECK(!screen.design_mode());
+        CHECK(screen.editor().picked() == -1);
+        CHECK(screen.editor().queue() == before);
+    }
     // Without Tactical Combat the buttons do not exist.
     ui::BuildScreen plain(view(), art, nullptr);
     press(plain, 570, 385);
