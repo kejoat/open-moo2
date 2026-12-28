@@ -1,6 +1,37 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q125",
+			"when": "now",
+			"issue": 1892,
+			"title": "More buttons in the bottom bar of the galaxy map: shall it be built like this?",
+			"asked": "2026-12-28",
+			"about": "These are sample pictures with exactly the buttons you wished for: 16:9 gets DESIGN and CODEX, 21:9 also NEXT COLONY and UNDO, 32:9 also FIND and LOG. Everything works out: ZOOM stays in the middle, and every word has the size of the original's words. What gets tight: NEXT COLONY is the longest word, so its button is wider than the others and those left of ZOOM are a little narrower than those on the right. On 21:9 and 32:9 the left side is full with that. At the normal picture size the map on 32:9 is only a little wider than on 21:9, so six buttons a side are the most there, too. 4:3 and 16:10 have no room and keep the six buttons of the original. Classic never changes. One thing is open: the language of the new words. The original's six buttons are painted pictures, with English words in every edition of the game, the German one included.",
+			"pictures": [
+				{ "title": "The whole map with the new bar", "note": "Drawn on pictures of the running program, from the parts of its own bar; nothing of it is built yet. The buttons have no function here.", "images": [
+					{ "file": "q125-1.webp", "label": "16:9: DESIGN and CODEX are new", "alt": "Galaxy map at 16:9 with four buttons on each side of ZOOM", "width": 854, "height": 480 },
+					{ "file": "q125-2.webp", "label": "21:9: NEXT COLONY and UNDO come in addition", "alt": "Galaxy map at 21:9 with five buttons on each side of ZOOM", "width": 1138, "height": 480 },
+					{ "file": "q125-3.webp", "label": "32:9: FIND and LOG come in addition; beside the map there are stars, as today", "alt": "Galaxy map at 32:9 with six buttons on each side of ZOOM", "width": 1708, "height": 480 }
+				] },
+				{ "title": "A: the bar twice as large, English words", "note": "The same in every language of the game.", "images": [
+					{ "file": "q125-4.webp", "label": "A, 16:9", "alt": "Bottom bar at 16:9 with English words", "width": 1708, "height": 124 },
+					{ "file": "q125-5.webp", "label": "A, 21:9: NEXT COLONY is wider than its neighbours", "alt": "Bottom bar at 21:9 with English words", "width": 2276, "height": 124 },
+					{ "file": "q125-6.webp", "label": "A, 32:9", "alt": "Bottom bar at 32:9 with English words", "width": 2560, "height": 124 }
+				] },
+				{ "title": "B: the same in a German game", "note": "The six painted words stay English, as in the German edition of the original.", "images": [
+					{ "file": "q125-7.webp", "label": "B, 16:9", "alt": "Bottom bar at 16:9 with German words on the new buttons", "width": 1708, "height": 124 },
+					{ "file": "q125-8.webp", "label": "B, 21:9: the left side is very tight", "alt": "Bottom bar at 21:9 with German words on the new buttons", "width": 2276, "height": 124 },
+					{ "file": "q125-9.webp", "label": "B, 32:9: the left side is very tight", "alt": "Bottom bar at 32:9 with German words on the new buttons", "width": 2560, "height": 124 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "Build it like this, the new words in English everywhere", "means": "All buttons of the bar speak one language, as the original's do, and look the same in every edition. A right click explains each new button in the language of the game." },
+				{ "key": "B", "name": "Build it like this, the new words in the language of the game", "means": "A German game shows ENTWURF, NÄCHSTE KOLONIE, KODEX, ZURÜCK, SUCHEN and PROTOKOLL between COLONIES, PLANETS and FLEETS. The bar mixes two languages, and NÄCHSTE KOLONIE takes nearly twice the room of the others, which then stand close together." }
+			],
+			"recommend": "A",
+			"why": "The bar stays of one piece, and the long German words do not squeeze the original's buttons. The Remake's words RUN and FILL on the original's buttons are English in every language, too."
+		}
 	],
 	"solved": [
 		{ "id": "S168", "issue": 1801, "date": "2026-12-27", "title": "The arrow keys on the galaxy map", "decision": "Tab goes from area to area: the GAME button, the map with its stars, the column at the right (money, command points, food, freighters, research), the bar at the bottom, and TURN as an area of its own. The arrow keys move inside the area: on the map from star to star, in the right column up and down, in the bar left and right, and up and down for the zoom there.", "effect": "Step 11 of playing without a mouse (Remake only). A controller uses the same way later: its shoulder buttons do what Tab does, its stick does what the arrows do." },
