@@ -1,8 +1,10 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-/* Starlight's footer (edit link, previous/next) plus the project note: licence, not affiliated, own copy needed. */
+/* Starlight's footer (edit link, previous/next) plus the project note: licence, not affiliated, own copy needed; and, when a counting
+   service is switched on (src/data/counting.json), the line that shows and changes the visitor's answer (#1897). */
 import Default from '@astrojs/starlight/components/Footer.astro';
+import { countingOn } from '../data/counting';
 import { page } from '../lib/paths';
 import { REPO, langOf } from '../data/site';
 
@@ -33,4 +35,25 @@ const license = `${REPO}/blob/main/LICENSE`;
 		<li><a href={imprint}>{lang === 'de' ? 'Impressum' : 'Imprint'}</a></li>
 		<li><a href={REPO}>GitHub</a></li>
 	</ul>
+	{
+		countingOn && (
+			<p class="mo-foot-count">
+				<span data-mo-count-for="yes" hidden>{lang === 'de' ? 'Dein Besuch wird gezählt.' : 'Your visit is counted.'}</span>
+				<span data-mo-count-for="no unasked" hidden>
+					{lang === 'de' ? 'Dein Besuch wird nicht gezählt.' : 'Your visit is not counted.'}
+				</span>
+				<span data-mo-count-for="signal" hidden>
+					{lang === 'de'
+						? 'Dein Besuch wird nicht gezählt, weil dein Browser darum bittet.'
+						: 'Your visit is not counted, because your browser asks for that.'}
+				</span>
+				{' '}
+				<span data-mo-count-for="yes no unasked" hidden>
+					<button type="button" class="mo-count-open" data-mo-count="open">
+						{lang === 'de' ? 'Antwort ändern' : 'Change your answer'}
+					</button>
+				</span>
+			</p>
+		)
+	}
 </div>

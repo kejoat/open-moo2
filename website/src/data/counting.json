@@ -1,0 +1,5 @@
+{
+	"_comment": "Counting of visits (issue #1897, website/README.md). The ONLY place for the two identifiers; both are public by nature. Empty = that service is off; both empty = no box, no line in the foot, nothing is counted. goatcounter_code: the first part of the address CODE.goatcounter.com. google_measurement_id: G-XXXXXXXXXX. Never put a key or a password here.",
+	"goatcounter_code": "",
+	"google_measurement_id": ""
+}

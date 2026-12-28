@@ -712,3 +712,86 @@ starlight-toc a[aria-current='true'] {
 		overflow-x: auto;
 	}
 }
+
+/* ---- counting of visits (#1897): the box that asks, and the buttons that open it again */
+.mo-ask {
+	position: fixed;
+	z-index: var(--sl-z-index-toc);
+	inset: auto 1rem 1rem auto;
+	width: min(26rem, calc(100vw - 2rem));
+	padding: 0.9rem 1rem 1rem;
+	border: 1px solid var(--mo-line2);
+	border-top: 2px solid var(--mo-a1);
+	border-radius: var(--mo-r);
+	background: var(--mo-surface);
+	color: var(--mo-text);
+	font-size: 0.92rem;
+	line-height: 1.5;
+	box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 35%);
+}
+.mo-ask:focus-visible {
+	outline: 2px solid var(--mo-a2);
+	outline-offset: 2px;
+}
+.mo-ask p {
+	margin: 0;
+}
+.mo-ask .mo-ask-title {
+	margin-bottom: 0.25rem;
+	font: 600 1.05rem/1.3 var(--mo-fh);
+}
+.mo-ask a {
+	color: var(--mo-a1);
+}
+.mo-ask a:hover {
+	color: var(--mo-text);
+}
+/* yes and no look the same and are equally large */
+.mo-ask-buttons {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.7rem;
+	margin-top: 0.8rem;
+}
+.mo-ask-buttons button {
+	min-height: 2.75rem;
+	padding: 0.4rem 0.8rem;
+	border: 1px solid var(--mo-a1);
+	border-radius: var(--mo-r);
+	background: transparent;
+	color: var(--mo-text);
+	font: 600 0.95rem var(--mo-fb);
+	cursor: pointer;
+}
+.mo-ask-buttons button:hover {
+	background: color-mix(in srgb, var(--mo-a1) 16%, transparent);
+}
+/* while the box is open nothing at the end of the page, and no focused link, stays below it */
+html {
+	scroll-padding-bottom: var(--mo-ask-h, 0px);
+}
+body {
+	padding-bottom: var(--mo-ask-h, 0px);
+}
+.mo-foot-count {
+	grid-column: 1 / -1;
+}
+.mo-count-open {
+	min-height: 1.5rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--mo-a1);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.mo-count-open:hover {
+	color: var(--mo-text);
+}
+@media print {
+	.mo-ask,
+	.mo-foot-count {
+		display: none;
+	}
+}

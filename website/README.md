@@ -17,6 +17,7 @@ npm run check       # type check, every page in both languages, tables and tests
 npm run issues      # reads the state of our issues new from GitHub (src/data/issues.json)
 npm run build       # static site in dist/ (fails on broken internal links)
 npm run preview     # serve dist/ locally
+npm run test:counting  # the box that asks before a visit is counted, in an invisible Chrome or Edge
 ```
 
 Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests and builds and deploys on every push to
@@ -37,13 +38,14 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
 | `src/components/PageFrame.astro` | Starlight's frame plus the parallax starfield |
 | `src/components/Hero.astro`, `StarMap.astro`, `StatusPanel.astro`, `SectionPanes.astro` | home page: title and facts card, star map, status card, section panels (list below 760 px) |
 | `src/components/Milestones.astro` | milestone table for content pages |
-| `src/components/Footer.astro` | Starlight's footer plus the project note and legal links |
+| `src/components/Footer.astro` | Starlight's footer plus the project note, legal links and the visitor's answer about counting |
+| `src/data/counting.json`, `counting.ts`, `src/lib/counting.ts`, `src/scripts/counting-client.ts`, `src/components/CountingBox.astro`, `CountingPrivacy.astro` | counting of visits, see below |
 | `src/components/Screenshot.astro` | picture of the running game with the credit line; reads `docs/screenshots/wiki/<shot>.webp` (list them in `docs/screenshots/LIST.md`) |
 | `src/data/fixes.json`, `src/components/Fixes.astro` | the register of all bug fixes and the page that shows it (#661); fields, rules and check: [`docs/design/fix-register.md`](../docs/design/fix-register.md) |
 | `src/components/PageNotes.astro` | end of a wiki page: how and when the facts were checked, search words |
 | `src/styles/moo2.css`, `home.css` | the theme (tokens at the top of `moo2.css`, light and dark) and the home page |
 | `src/content/docs/`, `src/content/docs/de/` | English and German pages: same file names and folders |
-| `public/` | favicon (own drawing) and the font licences (`licenses/`) |
+| `public/` | favicon (own drawing), the licences of fonts and GoatCounter's script (`licenses/`), that script (`vendor/`) |
 | `scripts/check-i18n.mjs` | fails if a page exists in only one language |
 | `scripts/fetch-issues.mjs`, `issue-source.mjs`, `check-plans.mjs`, `issues.test.mjs` | read our issues, check the tables of the status pages, tests |
 | `scripts/make_art.py` | `py -3 -I scripts/make_art.py` after changing a section title or the number of a section's pages past 5 (the build stops with that hint) |
@@ -88,6 +90,31 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
   register the line links to. Every English text of a row, an idea or a group (also `note` and `reason`) needs its German one in `de`;
   `check-plans.mjs` stops when one is missing (#713).
 
+## Counting visits (#1897)
+
+GoatCounter and Google Analytics, only after the visitor's yes. **Both are off** as long as their identifiers in
+`src/data/counting.json` are empty; then there is no box, no foot line and no script in the pages.
+
+- **Switch on:** enter `goatcounter_code` (the `CODE` of `CODE.goatcounter.com`) or `google_measurement_id` (`G-...`), or both. Both are
+  public. A wrong form stops the build. Box, foot line and privacy text follow by themselves. Never put a key there.
+- **Before a yes** nothing of either service is loaded, no script, picture or connection. `Do Not Track` and `Global Privacy Control`
+  count as a no without a question. Without JavaScript or local storage nothing happens.
+- **The answer** is in `localStorage` (`openmoo2-counting`) and names the services: when a second one is switched on, a visitor who said yes to
+  one is asked again. The foot of every page changes it. After a no the cookies of Google Analytics are removed and the page
+  loads anew, so nothing of the services stays in it; other open tabs follow.
+- **Only the published address counts** (`site` in `astro.config.mjs`): not a preview, not a copy elsewhere.
+- **GoatCounter:** its script `count.js` v5 from our own site, unchanged, with the check number its makers publish; the licence (ISC) and
+  their documents allow both. A new version: new file in `public/vendor/`, name and hash in `src/lib/counting.ts`.
+- **Google:** `gtag.js` from Google (it cannot be served by us), consent mode with everything denied first, then only the statistics;
+  advertising signals off; cookies for one year and only below `/open-moo2/`. Page views and the event `outgoing_link` (address
+  without the part after `?`). "Enhanced measurement" must be off in the account, otherwise Google counts more than the text says.
+- **The privacy text** also states what is set in the accounts: GoatCounter deletes after 730 days, Google after 2 months. Change both together.
+- **Content security policy:** the site has none (GitHub Pages sends no headers of ours). Whoever adds one must allow
+  `https://CODE.goatcounter.com`, `https://www.googletagmanager.com`, `https://*.google-analytics.com` and `https://*.analytics.google.com`.
+- **Tests:** the rules in `npm run check`; the pages with `npm run test:counting -- --out DIR` (builds twice with made-up identifiers, answers
+  every request itself, writes pictures into `DIR`; default `local/tmp/counting-test`). It is not part of the server run: start it after every
+  change of the files above. It uses stand-ins; the real services are never called.
+
 ## Rules
 
 - **Verified content only** (owner, 2026-12-16): facts checked in the running original or measured (hashes, file
@@ -98,5 +125,6 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
   (`scripts/ci/check_no_game_data.py`) rejects pictures in `website/` outside the own-art places
   (`public/favicon.svg`, `src/assets/art/`) and any font, sound or video file.
 - **No provenance:** never say where a copy of the game came from; GOG and Steam are named only as supported versions.
-- **No external requests, no cookies, no analytics:** fonts are self-hosted through `@fontsource-variable/*`.
+- **No external requests and no cookies without the visitor's yes**, and with it only the two counting services above. Fonts are
+  self-hosted through `@fontsource-variable/*`.
 - New third-party packages only after the owner's approval and a security check; list them in `THIRD_PARTY_NOTICES.md`.

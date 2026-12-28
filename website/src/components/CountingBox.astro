@@ -1,0 +1,70 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * The box that asks whether a visit may be counted (#1897). It is not in the page at all while no service is switched on
+ * (src/data/counting.json), and stays hidden without JavaScript, with Do Not Track or Global Privacy Control, and once
+ * answered. First thing after the skip link, so that keyboard and screen reader come to it at once. It never blocks the page.
+ */
+import { counting, countingOn } from '../data/counting';
+import { langOf } from '../data/site';
+import { GOATCOUNTER_FILE, GOATCOUNTER_HASH } from '../lib/counting';
+import { BASE, page } from '../lib/paths';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const { goatcounter, google } = counting;
+const who = [goatcounter && 'GoatCounter', google && 'Google Analytics'].filter(Boolean);
+const names = who.join(de ? ' und ' : ' and ');
+const many = who.length > 1;
+const t = de
+	? {
+			title: 'Dürfen wir deinen Besuch zählen?',
+			text: `Mit deinem Ja ${many ? 'zählen' : 'zählt'} ${names}, welche Seiten gelesen werden, ungefähr von wo und mit welchem Gerät${google ? '; Google setzt dafür Cookies' : ''}.`,
+			more: 'Mehr dazu im Datenschutz',
+			yes: 'Ja, gern',
+			no: 'Nein, danke',
+		}
+	: {
+			title: 'May we count your visit?',
+			text: `If you say yes, ${names} ${many ? 'count' : 'counts'} which pages are read, roughly from where and on what device${google ? '; Google sets cookies for it' : ''}.`,
+			more: 'More in the privacy text',
+			yes: 'Yes, sure',
+			no: 'No, thanks',
+		};
+---
+
+{
+	countingOn && (
+		<section
+			class="mo-ask"
+			aria-labelledby="mo-ask-title"
+			aria-describedby="mo-ask-text"
+			tabindex="-1"
+			hidden
+			data-mo-count-box
+			data-goatcounter={goatcounter}
+			data-google={google}
+			data-host={Astro.site!.hostname}
+			data-path={`${BASE}/`}
+			data-script={BASE + GOATCOUNTER_FILE}
+			data-hash={GOATCOUNTER_HASH}
+		>
+			<p class="mo-ask-title" id="mo-ask-title">{t.title}</p>
+			<p id="mo-ask-text">
+				{t.text} <a href={page(lang, `/about/legal/#${de ? 'datenschutz' : 'privacy'}`)}>{t.more}</a>
+			</p>
+			<div class="mo-ask-buttons">
+				<button type="button" data-mo-count="yes">{t.yes}</button>
+				<button type="button" data-mo-count="no">{t.no}</button>
+			</div>
+		</section>
+	)
+}
+{
+	countingOn && (
+		<script>
+			import '../scripts/counting-client';
+		</script>
+	)
+}
