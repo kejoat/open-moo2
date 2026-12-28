@@ -13,7 +13,7 @@ this turn, one after the other. A message names what came back. When there is no
 An order that changes nothing is no step: the build screen left as it was (OK, **<**, **>**), the tax rate or the
 research target that is already set. It stays given and recorded; U goes straight to the last order that did something.
 The test is one for all screens: the new save holds the same as the one before it (#1919). The design that the build screen makes by itself when it opens
-(#1818) is no step either and takes none away: taking back the order before it gives the screen's order once more. The last 200 steps are kept;
+(#1818) is no step either and takes none away: taking back the order before it gives the screen's order once more. After a look at many build screens it gives only the last of these orders (#2137). The last 200 steps are kept;
 beyond that the message says so. A step holds a whole save (about a quarter of a megabyte in the original's sizes, at
 most 1.3 MB in the largest Remake game).
 
@@ -50,7 +50,7 @@ back; they are recorded for the replay like the player's own orders.
 
 `app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event
 and tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
-what the program does by itself (marks of the screens; the trade goods given to an empty build list on leaving a
+what the program does by itself (the design of the build screen, of which only the last one counts; marks of the screens; the trade goods given to an empty build list on leaving a
 colony; the marks of the windows after a turn, `mark_report_read()` in `turn_windows.cpp`; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
 order goes back. Every order type is named in `app/src/undo.cpp`; a new one does not compile without a rule. Steps live in
 memory only (at most 200) and are never saved.

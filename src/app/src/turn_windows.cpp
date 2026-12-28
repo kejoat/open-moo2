@@ -480,8 +480,8 @@ ArrivalFind read_arrival_at(Session& session, std::uint16_t star) {
 }
 
 // The terms are settled before the ambassador names them, by the rules the answer is held to, so that what is shown is
-// what happens (#2040). A message that nothing is left of is taken from the game.
-void settle_shown_terms(Session& session, sim::TurnState& state) {
+// what happens (#2040). Gives the empires whose message nothing is left of.
+std::vector<std::uint8_t> settle_shown_terms(const Session& session, sim::TurnState& state) {
     constexpr std::size_t kMessageByte = 0x657;  // empire record: what it says to each of the others
     const auto waiting = [&](int empire) { return state.players.u8_of(empire, kMessageByte, session.viewer); };
     std::vector<int> before;
@@ -489,19 +489,48 @@ void settle_shown_terms(Session& session, sim::TurnState& state) {
         before.push_back(waiting(e));
     }
     sim::settle_requests(state, *play_rules(session));
+    std::vector<std::uint8_t> gone;
     for (int e = 0; e < state.num_players; ++e) {
         if (before[static_cast<std::size_t>(e)] != 0 && waiting(e) == 0) {
-            (void)mark_report_read(session, Read::message, static_cast<std::uint8_t>(e));
+            gone.push_back(static_cast<std::uint8_t>(e));
         }
     }
+    return gone;
+}
+
+std::shared_ptr<const save::SaveFile> with_settled_terms(Session& session) {
+    // Each pass takes one message from the game, which settles the others anew.
+    for (std::size_t n = 0; session.save && session.rules && n <= session.save->players.size(); ++n) {
+        auto state = open_reports(session);
+        if (!state || !sim::next_empire_message(*state, session.viewer)) {
+            break;
+        }
+        const std::vector<std::uint8_t> gone = settle_shown_terms(session, *state);
+        if (!gone.empty() &&
+            issue_command(session, {.player = session.viewer,
+                                    .order = sim::ReadReport{.kind = Read::message, .number = gone.front()}})
+                .ok()) {
+            continue;
+        }
+        auto shown = std::make_shared<save::SaveFile>(*session.save);
+        if (const auto error = save::apply_turn_state(*shown, *state, session.save_name)) {
+            OPENMOO2_LOG_WARN("app", "the terms for empire {} are not settled: {}", session.viewer, error->message);
+            break;
+        }
+        return shown;
+    }
+    return session.save;
 }
 
 // Check 11. A request needs its scene; without it the program refuses it so that the other windows follow.
 Window message_window(Session& session) {
     auto state = open_reports(session);
-    // A copy at another computer does not know what the others have: the computer that decides has settled it.
+    // A copy at another computer does not know what the others have: the computer that decides has settled it
+    // (with_settled_terms).
     if (state && !session.door) {
-        settle_shown_terms(session, *state);
+        for (const std::uint8_t empire : settle_shown_terms(session, *state)) {
+            (void)mark_report_read(session, Read::message, empire);  // it is taken from the game
+        }
     }
     const auto message = state ? sim::next_empire_message(*state, session.viewer) : std::nullopt;
     if (!message) {

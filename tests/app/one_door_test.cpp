@@ -49,6 +49,7 @@
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/order_numbers.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -975,4 +976,197 @@ TEST_CASE("one door: the longest notes of 13 people can be saved and read (#1971
     INFO((read ? std::string{} : read.error()));
     REQUIRE(read.has_value());
     CHECK(read->beside.map_notes == app::make_sidecar(host).map_notes);
+}
+
+// ---- what an ambassador names ----
+
+namespace {
+
+constexpr int kMessageByte = 0x657, kGoodsMoney = 0x777, kTreasury = 0x32;
+constexpr int kDemandsMoney = 0x69, kBringsMoney = 0x60;
+
+// The host's game a few turns on: empire 2 has a message about `sum` BC for the person at the other computer, and the
+// two have these treasuries.
+void message_about_money(app::Session& host, int message, int sum, int of_empire, int of_person) {
+    auto next = std::make_shared<save::SaveFile>(*host.save);
+    sim::TurnState state = state_of(*next);
+    state.stardate = 35060;
+    state.reports_done = 0;
+    state.players.w32(2, kTreasury, of_empire);
+    state.players.w32(1, kTreasury, of_person);
+    state.players.w8_of(2, kMessageByte, 1, message);
+    state.players.w16_of(2, kGoodsMoney, 1, sum);
+    if (message == kDemandsMoney) {
+        state.players.w16_of(1, kGoodsMoney, 2, sum);
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*next, state, "one door").has_value());
+    host.save = std::move(next);
+}
+
+int treasury(const app::Session& s, int empire) {
+    return static_cast<std::int32_t>(state_of(*s.save).players.u32(empire, kTreasury));
+}
+// What his copy says: the message of empire 2 and the sum in it.
+std::pair<int, int> told(const app::Session& guest) {
+    const sim::TurnState state = state_of(*guest.save);
+    return {state.players.u8_of(2, kMessageByte, 1), state.players.i16_of(2, kGoodsMoney, 1)};
+}
+
+}  // namespace
+
+TEST_CASE("one door: an ambassador names the sum that will be paid (#2135)", "[app][one-door][hotseat]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-terms");
+    using Kind = sim::ReadReport::Kind;
+    SECTION("a present larger than the treasury it comes from") {
+        TwoTables t(data, 2, {1});
+        message_about_money(*t.host, kBringsMoney, 500, 80, 1000);
+        first_is_done(*t.host);
+        app::Session& guest = t.player(1);
+        REQUIRE(app::sit_down_far(guest).empty());
+        CHECK(told(guest) == std::pair{kBringsMoney, 80});
+        const int before = treasury(*t.host, 1);
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::ReadReport{.kind = Kind::message, .number = 2}})
+                    .ok());
+        CHECK(treasury(*t.host, 1) == before + 80);
+        CHECK(treasury(*t.host, 2) == 0);
+        (void)app::finish_seat(guest);
+        plays_again(*t.host);
+    }
+    SECTION("a demand, after he has spent money in this turn") {
+        TwoTables t(data, 2, {1});
+        message_about_money(*t.host, kDemandsMoney, 1900, 1000, 2000);
+        first_is_done(*t.host);
+        app::Session& guest = t.player(1);
+        REQUIRE(app::sit_down_far(guest).empty());
+        CHECK(told(guest) == std::pair{kDemandsMoney, 1900});
+        const auto colony = std::ranges::find(guest.save->colonies, std::uint8_t{1}, &save::Colony::owner);
+        REQUIRE(colony != guest.save->colonies.end());
+        const auto place = static_cast<std::uint16_t>(colony - guest.save->colonies.begin());
+        // Four of the largest ships it can build, until he has less than is asked for.
+        for (const std::int16_t item : std::array<std::int16_t, 5>{-53, -52, -51, -50, 7}) {
+            sim::SetBuildQueue queue{.colony = place};
+            queue.items.fill(-1);
+            queue.items[0] = item;
+            if (app::issue_command(guest, {.player = 1, .order = queue}).ok()) {
+                break;
+            }
+        }
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::BuyProduction{.colony = place}}).ok());
+        const int left = treasury(*t.host, 1);
+        INFO("he has " << left << " BC left");
+        REQUIRE(left < 1900);
+        CHECK(told(guest) == std::pair{kDemandsMoney, left});
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::AnswerEmpire{.empire = 2, .accept = true}}).ok());
+        CHECK(treasury(*t.host, 1) == 0);
+        CHECK(treasury(*t.host, 2) == 1000 + left);
+        plays_again(*t.host);
+    }
+    SECTION("a demand of which nothing is left: nobody comes, and the message is read as at one computer") {
+        TwoTables t(data, 2, {1});
+        message_about_money(*t.host, kDemandsMoney, 500, 1000, 0);
+        first_is_done(*t.host);
+        app::Session& guest = t.player(1);
+        REQUIRE(app::sit_down_far(guest).empty());
+        CHECK(told(guest).first == 0);
+        CHECK(state_of(*t.host->save).players.u8_of(2, kMessageByte, 1) == 0);
+        REQUIRE_FALSE(t.host->journal.empty());
+        const sim::Command read{.player = 1, .order = sim::ReadReport{.kind = Kind::message, .number = 2}};
+        CHECK(t.host->journal.back() == "35060 " + sim::to_text(read));
+        CHECK(treasury(*t.host, 2) == 1000);
+        plays_again(*t.host);
+    }
+}
+
+// ---- the build screen's own design ----
+
+namespace {
+
+// Both tables with simple battles, begun the original's way: the build screen makes the design of the largest class.
+void with_simple_battles(TwoTables& t) {
+    for (app::Session* s : {t.one.get(), t.host.get()}) {
+        auto next = std::make_shared<save::SaveFile>(*s->save);
+        next->header.raw[save::kTacticalOffOffset] = 1;
+        s->save = std::move(next);
+        std::erase(s->sidecar->options, std::string{"fix.design.largest_class_simple"});
+        s->sidecar->options.emplace_back(sim::kOriginalWays);
+    }
+}
+
+// The person at the other computer sits, with a colony of his.
+std::uint16_t sits_with_colony(TwoTables& t) {
+    first_is_done(*t.host);
+    app::Session& guest = t.player(1);
+    REQUIRE(app::sit_down_far(guest).empty());
+    const auto colony = std::ranges::find(guest.save->colonies, std::uint8_t{1}, &save::Colony::owner);
+    REQUIRE(colony != guest.save->colonies.end());
+    guest.undo.observe(guest);
+    return static_cast<std::uint16_t>(colony - guest.save->colonies.begin());
+}
+
+std::vector<int> largest_design(const save::SaveFile& game) {
+    constexpr int kFirst = 0x326 + 5 * 99;
+    const sim::TurnState state = state_of(game);
+    std::vector<int> out;
+    for (int k = 0; k < 99; ++k) {
+        out.push_back(state.players.u8(1, kFirst + k));
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("one door: opening a build screen ends no undo (#2136)", "[app][one-door][undo]") {
+    constexpr std::size_t kTax = 0x31;
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-build-screen"), 2, {1});
+    with_simple_battles(t);
+    const std::uint16_t colony = sits_with_colony(t);
+    app::Session& guest = t.player(1);
+    const auto tax = [&t] { return int{t.host->save->players[1].raw[kTax]}; };
+    const auto start = largest_design(*t.host->save);
+    const int first = tax();
+    for (const std::uint8_t percent : {std::uint8_t{30}, std::uint8_t{40}}) {
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok());
+        guest.undo.observe(guest);
+    }
+    REQUIRE(guest.undo.size() == 2);
+    (void)app::open_build_screen(guest, colony);
+    guest.undo.observe(guest);
+    const auto shown = largest_design(*t.host->save);
+    REQUIRE(shown != start);  // the screen has made its design
+    CHECK(guest.undo.size() == 2);
+    for (const int back : {30, first}) {
+        REQUIRE(guest.undo.take_back(guest) == app::UndoWhat::tax);
+        guest.undo.observe(guest);
+        CHECK(tax() == back);
+        CHECK(int{guest.save->players[1].raw[kTax]} == back);
+        CHECK(largest_design(*t.host->save) == shown);  // the screen's own step stays
+        CHECK(largest_design(*guest.save) == shown);
+    }
+    CHECK(guest.undo.size() == 0);
+    plays_again(*t.host);
+}
+
+TEST_CASE("one door: looking through many build screens gives one order (#2137)", "[app][one-door][undo]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-many-screens"), 2, {1});
+    with_simple_battles(t);
+    const std::uint16_t colony = sits_with_colony(t);
+    app::Session& guest = t.player(1);
+    REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = 30}}).ok());
+    guest.undo.observe(guest);
+    const std::size_t lines = t.host->journal.size();
+    for (int n = 0; n < 2100; ++n) {  // more than the orders he has in a turn
+        guest.shown_colony = static_cast<std::uint16_t>(n % 100);
+        (void)app::open_build_screen(guest, colony);
+        guest.undo.observe(guest);
+    }
+    CHECK(t.host->journal.size() == lines + 1);
+    REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = 40}}).ok());
+    guest.undo.observe(guest);
+    const auto shown = largest_design(*t.host->save);
+    CHECK(guest.undo.take_back(guest) == app::UndoWhat::tax);
+    const std::uint32_t before = guest.door->number();
+    CHECK(guest.undo.take_back(guest) == app::UndoWhat::tax);
+    CHECK(guest.door->number() - before <= 2);  // back, and one design
+    CHECK(largest_design(*t.host->save) == shown);
+    plays_again(*t.host);
 }

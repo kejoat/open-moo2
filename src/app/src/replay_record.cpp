@@ -577,6 +577,7 @@ void ReplayRecorder::reset() noexcept {
     player_fresh_ = false;
     player_jobs_.reset();
     own_tables_ = false;
+    screen_order_.reset();
 }
 
 // Begins a new recording at the current state.
@@ -600,6 +601,7 @@ void ReplayRecorder::start(const Session& session) {
         r.invader_prices = format_invader_prices(*session.invader_prices);
     }
     record_ = std::move(r);
+    screen_order_.reset();
     packs_.clear();
     left_out_ = told_ = false;
     player_fresh_ = true;
@@ -800,6 +802,20 @@ void ReplayRecorder::jobs(const Session& session, const sim::JobMemory& before, 
     player_jobs_ = after;
 }
 
+void ReplayRecorder::screen_order(const sim::Command& command) {
+    if (!record_) {
+        screen_order_.reset();
+        return;
+    }
+    if (screen_order_ && screen_order_->player == command.player && screen_order_->after == record_->entries.size()) {
+        record_->entries.resize(screen_order_->before);
+        player_fresh_ = screen_order_->fresh;
+        player_jobs_ = screen_order_->jobs;
+    }
+    screen_order_ = {
+        .player = command.player, .before = record_->entries.size(), .fresh = player_fresh_, .jobs = player_jobs_};
+}
+
 // Records one order.
 void ReplayRecorder::ordered(const Session& session, const sim::Command& command) {
     if (!can_record(session) || !record_) {
@@ -813,6 +829,7 @@ void ReplayRecorder::ordered(const Session& session, const sim::Command& command
         OPENMOO2_LOG_TRACE("app", "replay: order of {} characters, recorded as a change", text.size());
         player_fresh_ = false;
         player_jobs_.reset();
+        screen_order_.reset();
         return;
     }
     OPENMOO2_LOG_TRACE("app", "replay: order recorded, entry {}", record_->entries.size());
@@ -821,6 +838,9 @@ void ReplayRecorder::ordered(const Session& session, const sim::Command& command
                                 .rng = session.save->header.rng_seed,
                                 .data = {text.begin(), text.end()}});
     anchor_ = session.save;
+    if (screen_order_ && std::holds_alternative<sim::OpenBuildScreen>(command.order)) {
+        screen_order_->after = record_->entries.size();
+    }
 }
 
 // Records a turn: its entry from the turn run plus the digest of the state after.
@@ -993,6 +1013,7 @@ void ReplayRecorder::back_to(const Mark& mark) {
         packs_.pop_back();
     }
     left_out_ = false;  // it is shorter now
+    screen_order_.reset();
     anchor_ = mark.anchor;
     player_fresh_ = false;
     player_jobs_.reset();

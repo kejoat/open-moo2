@@ -31,6 +31,7 @@
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
+#include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/undo.hpp"
@@ -581,6 +582,20 @@ inline fs::path data_with_stories(const std::string& name) {
     return dir;
 }
 
+// The recording of a game plays from its start to its end and gives that game.
+inline void plays_again(const app::Session& s) {
+    REQUIRE(s.replay.record() != nullptr);
+    const auto player = app::ReplayPlayer::open(s);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    INFO((*player)->problem());
+    CHECK((*player)->problem().empty());
+    CHECK((*player)->at_end());
+    CHECK(bytes_of(*(*player)->session().save) == bytes_of(*s.save));
+}
+
 // Whole turns at both tables with everything in them. `every_order`: the games are compared after each order as well,
 // not only when somebody sits down, ends his turn or the turn has run.
 inline void same_game(const std::string& folder, std::size_t humans, const std::set<std::uint16_t>& elsewhere, int most,
@@ -605,6 +620,8 @@ inline void same_game(const std::string& folder, std::size_t humans, const std::
     CHECK(t.targets > 0);
     CHECK(t.news > 0);
     CHECK(t.kinds.size() > 20);
+    plays_again(*t.one);
+    plays_again(*t.host);  // with people at other computers as well
     // Every game at one computer is as it was: nothing of the door is in it.
     CHECK(t.one->person_numbers.empty());
     CHECK(app::make_sidecar(*t.one).person_numbers.empty());
