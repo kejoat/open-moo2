@@ -190,6 +190,10 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
     std::string out;
     // What another empire has is not the player's to know: of its goals only the sentence is shown.
     const bool own = about_player(game.station().map, game.station().map.goals[index].when, game.mission.human);
+    if (own && now != nullptr && campaign::only_from_start(game.station().map.goals[index].when) &&
+        !sim::holds(*now, game.mission, game.state, goal.when)) {
+        return words("no longer possible", "nicht mehr möglich");  // a count never goes back
+    }
     if (own) {
         out = count_of(session, game, now, goal.when);
     }

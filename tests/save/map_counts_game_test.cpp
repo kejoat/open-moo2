@@ -368,6 +368,32 @@ TEST_CASE("map counts: an attack nobody can answer is no battle, but its colony 
     }
 }
 
+TEST_CASE("map counts: a colony goes with its exploding star, an outpost is none (#1814)", "[save][campaign][counts]") {
+    for (const bool outpost : {false, true}) {
+        INFO("outpost " << outpost);
+        auto game = new_game(505, 2, 0, false);
+        sim::TurnState& s = *game;
+        const int colony = home_colony(s, 0), star = star_of(s, colony), planet = s.colonies.i16(colony, 2);
+        s.colonies.w8(colony, kOutpost, outpost ? 1 : 0);
+        constexpr int kSlot = 24;
+        sim::TurnHooks hooks;
+        hooks.replace[sim::kStepDetermineEvent] = [star](sim::TurnState& ts) {  // the last turn of the danger
+            ts.events.w8(kSlot, 0, 0);
+            ts.events.w8(kSlot, 1, 2);
+            ts.events.w8(kSlot, 2, 1);
+            ts.events.w16(kSlot, 3, star);
+            ts.events.w16(kSlot, 5, 5000);  // far more research than one turn brings
+        };
+        const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+        INFO(report.error);
+        REQUIRE(report.ok);
+        CHECK(s.planets.i16(planet, 0) == -1);
+        sim::MapCounts t;
+        sim::count_turn(s, t);
+        CHECK(t.sum(Count::colony_lost, 0, -1) == (outpost ? 0 : 1));
+    }
+}
+
 TEST_CASE("map counts: scrapped, refitted and used ships are not lost (#1814)", "[save][campaign][counts]") {
     auto game = new_game(303, 2, 0, false);
     sim::TurnState& s = *game;

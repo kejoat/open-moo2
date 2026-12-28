@@ -1408,6 +1408,13 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
             with_event_fleets(c, [&v](AiFleets& fl, ColonyLoss&) { fl.monster_arrives(v(0), v(1)); });
             break;
         case EventEffectKind::colony_dies:
+            if (v(1) == -1) {  // the star explodes: the colony goes without the message the others are counted by
+                EventLendBack back(ts);
+                constexpr int kColonyOwner = 0, kColonyOutpost = 6;
+                if (ts.colonies.u8(v(0), kColonyOutpost) == 0) {
+                    c.count(MapCountKind::colony_lost, ts.colonies.i8(v(0), kColonyOwner));
+                }
+            }
             with_event_fleets(c, [&v](AiFleets&, ColonyLoss& loss) { loss.destroy_colony(v(0), v(1)); });
             break;
         case EventEffectKind::ship_lost_of: {
