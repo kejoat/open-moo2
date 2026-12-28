@@ -17,10 +17,14 @@
 
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/save/before_orders.hpp"
+#include "openmoo2/save/build_screen.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/colony_orders.hpp"
+#include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "two_people.hpp"
@@ -58,12 +62,78 @@ Line line(Seen seen, std::string why, std::function<Order(Game&)> order = {}) {
     return {place_of<T>(), seen, std::move(why), std::move(order)};
 }
 
+// What the first person is told about his own side that the second one's colonies could change: the fleets' boxes with
+// their turns, the plan of a trip of each ship to every star, the list of his colonies, the prices of their build
+// screens and what a talk offers.
+std::string own_side(Game& g) {
+    std::string out = "\nown side ";
+    const save::SaveFile& game = *g.s.save;
+    const sim::ViewOptions options = app::session_view_options(g.s);
+    const auto rules = app::play_rules(g.s);
+    const auto add = [&out](auto... values) { ((out += std::to_string(static_cast<int>(values)) + " "), ...); };
+    const auto fleets = save::to_fleets_view(game, 0, "test", options);
+    REQUIRE(fleets.has_value());
+    for (std::size_t icon = 0; icon < fleets->icons.size(); ++icon) {
+        const auto box = save::to_fleet_panel_view(game, 0, icon, "test", options);
+        REQUIRE(box.has_value());
+        if (box->owner == 0) {
+            out += "\nbox ";
+            add(box->first_mode, box->star, box->transit_star, box->transit_eta, box->takes_orders);
+        }
+    }
+    auto trips = save::to_turn_state(game, "test");  // as the planner of the running program takes it
+    REQUIRE(trips.has_value());
+    for (std::size_t ship = 0; ship < game.ships.size(); ++ship) {
+        if (game.ships[ship].owner != 0 || game.ships[ship].mode > 2) {
+            continue;
+        }
+        out += "\nplans of ship " + std::to_string(ship) + " ";
+        for (const auto& plan : sim::plan_moves(*trips, *rules, 0, {static_cast<std::uint16_t>(ship)})) {
+            if (plan) {
+                add(plan->ok, plan->eta, plan->blocked, plan->out_of_range, plan->refused);
+            }
+        }
+    }
+    const auto list = save::to_colonies_list_view(game, 0, rules->economy, "test", options);
+    REQUIRE(list.has_value());
+    for (const sim::ColoniesListRow& row : list->rows) {
+        out += "\ncolony row ";
+        add(row.colony, row.max_population, row.population, row.food, row.industry, row.science, row.bc, row.turns,
+            row.morale, row.blockaded, row.buyable);
+        const auto build = save::to_build_screen_view(game, *rules, 0, row.colony, "test");
+        REQUIRE(build.has_value());
+        out += "\nprices ";
+        for (const sim::BuildItemFacts& f : build->facts) {
+            add(f.code, f.cost, f.upkeep);
+        }
+    }
+    const auto talk = save::to_audience_view(game, 0, 1, *rules, "test", options);
+    REQUIRE(talk.has_value());
+    out += "\noffers ";
+    for (const bool b : talk->offers.demand) {
+        add(b);
+    }
+    for (const bool b : talk->offers.gift) {
+        add(b);
+    }
+    for (const auto* ids : {&talk->offers.demand_techs, &talk->offers.gift_techs}) {
+        for (const std::uint16_t id : *ids) {
+            add(id);
+        }
+    }
+    for (const auto& [theirs, mine] : talk->offers.exchange) {
+        add(theirs, mine);
+    }
+    return out;
+}
+
 // Everything the first person can look at that has anything of the second one: the fleets and the talk (Game::seen),
 // the names of the stars, the window of every star, the planets beside his own colonies on the colony screen, the
 // planets list and its boxes, the systems of the officers' screen, the races and the report. Also what is worked out
 // for him from the game, like the limit of the people of a colony (#1765).
 std::string everything(Game& g) {
     std::string out = g.seen();
+    out += own_side(g);
     const save::SaveFile& game = *g.s.save;
     const sim::ViewOptions options = app::session_view_options(g.s);
     const auto rules = app::play_rules(g.s);
@@ -73,6 +143,7 @@ std::string everything(Game& g) {
     auto state = save::to_economy_state_for(game, 0, options, "test");
     REQUIRE(state.has_value());
     const auto add_system = [&](const sim::StarSystemView& window) {
+        add(window.gate_first, window.gate_second, window.gate_first_empires, window.gate_second_empires);
         for (const sim::SystemSlot& slot : window.slots) {
             out += "| ";
             add(slot.present, slot.planet_type, slot.colony, slot.owner, slot.outpost, slot.population,
@@ -280,8 +351,22 @@ std::vector<Line> table() {
         line<sim::ColoniseShip>(Seen::read, "the same as founding by a ship"),
         line<sim::NameStar>(Seen::read, "a star has one name for all; it is asked for with the first colony there"),
         line<sim::SetTaxRate>(Seen::nothing, "his own money", [](Game&) -> Order { return sim::SetTaxRate{30}; }),
-        line<sim::ScrapFreighters>(Seen::read, "freighters are on no map"),
-        line<sim::LeaderOrders>(Seen::read, "a leader who serves one empire offers himself to no other"),
+        line<sim::ScrapFreighters>(Seen::nothing, "freighters are on no map",
+                                   [](Game& g) -> Order {
+                                       g.edit([](sim::TurnState& t) { t.players.w16(1, 0x36, 40); });
+                                       return sim::ScrapFreighters{.count = 5};
+                                   }),
+        line<sim::LeaderOrders>(Seen::nothing, "a leader who serves one empire offers himself to no other",
+                                [](Game& g) -> Order {
+                                    g.edit([](sim::TurnState& t) {
+                                        t.leaders.w8(0, 0x39, 0);        // hired and idle
+                                        t.leaders.w8(0, 0x3A, 1);        // by the second person
+                                        t.leaders.w16(0, 0x35, 0xFFFF);  // at no post
+                                    });
+                                    sim::LeaderOrders out;
+                                    out.steps = {{.action = sim::LeaderAction::dismiss, .leader = 0}};
+                                    return out;
+                                }),
         line<sim::AnswerLeaderOffer>(Seen::read, "the same"),
         line<sim::SendColonists>(
             Seen::nothing, "the people stay in the window of the star until they have left",
@@ -330,7 +415,16 @@ std::vector<Line> table() {
         line<sim::PortalAttack>(Seen::read, "an order to leave like any other (#1185)"),
         line<sim::TreatConquered>(Seen::nothing, "people are killed or become citizens turn by turn",
                                   [](Game& g) -> Order { return sim::TreatConquered{.colony = g.colony}; }),
-        line<sim::ChoosePicksAgain>(Seen::read, "the race has changed for everybody"),
+        line<sim::ChoosePicksAgain>(Seen::nothing, "the new race comes with the turn",
+                                    [](Game& g) -> Order {
+                                        g.edit([](sim::TurnState& t) { t.players.w8(1, 0x155, 3); });
+                                        const auto state = save::to_turn_state(*g.s.save, "test");
+                                        REQUIRE(state.has_value());
+                                        const auto owned =
+                                            sim::pending_picks_again(*state, app::play_rules(g.s)->picks_again, 1);
+                                        REQUIRE(owned.has_value());
+                                        return sim::ChoosePicksAgain{.picks = owned->to_picks()};
+                                    }),
         line<sim::RenameShip>(Seen::at_once, "a ship has one name for all; it tells no plan",
                               [](Game& g) -> Order { return sim::RenameShip{.ship = g.ships[1], .name = "Other"}; }),
         line<sim::AnswerEmpire>(Seen::read, "as the talks"),
@@ -380,6 +474,128 @@ TEST_CASE("orders seen: what the other person at the computer sees of each order
         }
     }
     CHECK(named.size() == std::variant_size_v<Order>);  // every kind of order has a line
+}
+
+namespace {
+
+// The buildings that tell on more than their colony, and what of it stands in the game beside the flag.
+void build(Game& g, int building) {
+    constexpr int kPlanetOfColony = 0x02, kClimate = 8;
+    g.edit([&](sim::TurnState& t) {
+        t.colonies.w8(g.colony, kBuildings + building, 1);
+        const int mask = building == 3 ? 0x3F : building == 14 ? 0x40 : building == 45 ? 0x39 : 0;
+        if (mask != 0) {
+            t.stars.w8(g.own, mask, t.stars.u8(g.own, mask) | 2);
+        }
+        if (building == 23 || building == 24 || building == 28) {  // a shield over a radiated planet
+            t.planets.w8(t.colonies.i16(g.colony, kPlanetOfColony), kClimate, 1);
+            t.colonies.w8(g.colony, static_cast<int>(save::kColonyPlanetTypeOffset), 2);
+        }
+    });
+}
+
+// A ship of the first person on its way to the home of the second one, 3 parsecs out; its box says 6 turns.
+int under_way(Game& g) {
+    constexpr int kShipTrip = 500;
+    int ship = -1;
+    g.edit([&](sim::TurnState& t) {
+        for (int i = 0; i < t.num_ships && ship < 0; ++i) {
+            ship = t.ships.i8(i, kShipOwner) == 0 && t.ships.u8(i, kShipMode) == 0 ? i : -1;
+        }
+        REQUIRE(ship >= 0);
+        const int x = t.stars.u16(g.own, kStarX);
+        t.ships.w8(ship, kShipMode, 1);
+        t.ships.w16(ship, kShipStar, kShipTrip + g.own);
+        t.ships.w16(ship, kShipX, x > 100 ? x - 90 : x + 90);
+        t.ships.w16(ship, kShipY, t.stars.u16(g.own, kStarY));
+        t.ships.w8(ship, kShipTurns, 6);
+    });
+    return ship;
+}
+
+// Lets the first person fly anywhere, so that a trip to every star has a plan.
+void far_range(Game& g) {
+    g.edit([](sim::TurnState& t) {
+        for (int app = 0; app < 0xD4; ++app) {
+            t.players.w8(0, 0x117 + app, 3);
+        }
+        t.players.w16(0, 0x324, 100);  // the supply range, in parsecs
+    });
+}
+
+// A ship of the first person sets out for the home of the second one by an order of his own.
+int sets_out(Game& g) {
+    int ship = -1;
+    g.edit([&](sim::TurnState& t) {
+        for (int i = 0; i < t.num_ships && ship < 0; ++i) {
+            ship = t.ships.i8(i, kShipOwner) == 0 && t.ships.u8(i, kShipMode) == 0 ? i : -1;
+        }
+        REQUIRE(ship >= 0);
+    });
+    g.s.viewer = 0;
+    const sim::MoveShips order{.ships = {static_cast<std::uint16_t>(ship)}, .star = static_cast<std::uint8_t>(g.own)};
+    const auto r = app::issue_command(g.s, {.player = 0, .order = order});
+    INFO(r.message);
+    REQUIRE(r.ok());
+    return ship;
+}
+
+}  // namespace
+
+// Every building there is to sell (#2099): neither the windows nor his own plans, turns and prices tell the first
+// person that it is gone.
+TEST_CASE("orders seen: the sale of any building shows the other person nothing before the turn runs",
+          "[app][hotseat][commands]") {
+    constexpr int kCapital = 9, kLast = 48;
+    for (int building = 1; building <= kLast; ++building) {
+        if (building == kCapital) {
+            continue;
+        }
+        Game g;
+        far_range(g);
+        build(g, building);
+        under_way(g);
+        const std::string before = everything(g);
+        g.give(sim::SellBuilding{.colony = g.colony, .building = static_cast<std::uint8_t>(building)});
+        INFO("building " << building);
+        const std::string difference = first_difference(before, everything(g));
+        CHECK(difference == "");
+        g.save_and_load();
+        CHECK(first_difference(before, everything(g)) == "");
+    }
+}
+
+// The building that slows other empires' ships near its star (#2099): the sale takes effect when the turn runs, and
+// then the game is the same as if it had taken effect at once. In Classic it does at once, as in the original.
+TEST_CASE("orders seen: a sold building stops slowing the others' ships when the turn runs", "[app][hotseat]") {
+    Game held;
+    Game at_once;
+    int ship = -1;
+    for (Game* g : {&held, &at_once}) {
+        far_range(*g);
+        build(*g, 45);
+        ship = sets_out(*g);
+    }
+    const auto turns = [&ship](const Game& g) {
+        return int{g.s.save->ships[static_cast<std::size_t>(ship)].trip_turns_left};
+    };
+    const int slowed = turns(held);
+    const sim::SellBuilding sale{.colony = held.colony, .building = 45};
+    held.give(sale);
+    at_once.s.program_mode = save::SidecarMode::classic;
+    at_once.give(sale);
+    at_once.s.program_mode = save::SidecarMode::modern;
+    CHECK(turns(held) == slowed);
+    CHECK(turns(at_once) < slowed);  // Classic: the box says so at once
+    for (Game* g : {&held, &at_once}) {
+        REQUIRE(app::end_turn(g->s) == "");
+    }
+    CHECK(turns(held) == turns(at_once));
+    const auto a = save::serialize_save(*held.s.save, "test");
+    const auto b = save::serialize_save(*at_once.s.save, "test");
+    REQUIRE(a.has_value());
+    REQUIRE(b.has_value());
+    CHECK((*a == *b));
 }
 
 // The exception (docs/re/hotseat.md): who is offered a star system is told how many people live there now.

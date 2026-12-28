@@ -7,6 +7,7 @@
 #include <format>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "command_support.hpp"
 #include "openmoo2/core/log.hpp"
@@ -25,6 +26,13 @@ namespace {
 
 constexpr int kMostInRow = 41;      // a row with more takes nobody
 constexpr int kColonySold = 0x167;  // u16: the stardate of the last sale
+constexpr int kZoneBuilding = 45;   // slows foreign ships near its star
+constexpr int kZoneStarMask = 0x39;
+constexpr int kZoneOrbits = 0x4A;
+constexpr int kZonePlanetColony = 0x00;
+constexpr int kZonePlanetStar = 0x02;
+constexpr int kZoneColonyPlanet = 0x02;
+constexpr int kZoneShipTurns = 0x6D;
 constexpr int kCapitalBuilding = 9;
 // The colony's way with its conquered people.
 constexpr int kKillConquered = 0;
@@ -97,6 +105,52 @@ CommandResult sell_building(TurnState& ts, EconomyState& st, const TurnRules& ru
     st.players.w32(player, pTreasury,
                    static_cast<std::int64_t>(static_cast<std::int32_t>(st.players.u32(player, pTreasury))) + refund);
     return {.message = std::format("colony {}: building {} sold for {} BC", c, o.building, refund), .bc = refund};
+}
+
+void release_held_interdiction(TurnState& ts, const TurnRules& rules, int c) {
+    if (c < 0 || c >= ts.num_colonies || ts.colonies.u8(c, cBuildings + kZoneBuilding) != 0) {
+        return;
+    }
+    const int owner = ts.colonies.i8(c, 0);
+    const int planet = ts.colonies.i16(c, kZoneColonyPlanet);
+    if (owner < 0 || owner >= ts.num_players || planet < 0 || planet >= ts.planets.count()) {
+        return;
+    }
+    const int star = ts.planets.u8(planet, kZonePlanetStar);
+    const int bit = layout_of(ts.players).bit(owner);
+    if (star >= ts.num_stars || (ts.stars.mask(star, kZoneStarMask) & bit) == 0) {
+        return;
+    }
+    for (int orbit = 0; orbit < 5; ++orbit) {  // another colony of his there may still have the building
+        const int p = ts.stars.i16(star, kZoneOrbits + 2 * orbit);
+        const int other = p < 0 ? -1 : ts.planets.i16(p, kZonePlanetColony);
+        if (other >= 0 && ts.colonies.i8(other, 0) == owner && ts.colonies.u8(other, cBuildings + kZoneBuilding) != 0) {
+            return;
+        }
+    }
+    // Only the ships whose count the zone changes get a new one; all others keep theirs to the byte.
+    const auto counted = [&] {
+        const RecordTable as_it_was = ts.ships;
+        {
+            const EconomyLoan loan(ts);
+            fleet_etas(ts, ts.economy_shell, rules, owner);
+        }
+        std::vector<int> out;
+        for (int i = 0; i < ts.num_ships; ++i) {
+            out.push_back(ts.ships.u8(i, kZoneShipTurns));
+        }
+        ts.ships = as_it_was;
+        return out;
+    };
+    const std::vector<int> slowed = counted();
+    ts.stars.remove_from_mask(star, kZoneStarMask, bit);
+    const std::vector<int> free = counted();
+    for (std::size_t i = 0; i < free.size(); ++i) {
+        if (free[i] != slowed[i]) {
+            ts.ships.w8(static_cast<int>(i), kZoneShipTurns, free[i]);
+        }
+    }
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: the sale of building {} takes effect at star {}", c, kZoneBuilding, star);
 }
 
 // Refund of a sale, whether the conquered people's fate can still be chosen, and whether killing is allowed.

@@ -27,6 +27,7 @@ namespace {
 
 constexpr std::uint8_t kLastMapMode = 2;  // ship modes 0..2 are on the map: orbit, transit, move ordered
 constexpr std::size_t kOfficer = 0x74;    // s16 of a ship record, -1 = none
+constexpr std::size_t kShipTripTurnsLeft = 0x6D;
 constexpr int kOfficers = 67;
 
 bool on_the_map(const SaveFile& save, std::size_t slot) {
@@ -59,6 +60,14 @@ bool fits(const SaveFile& save, const Ship& ship) {
     const int star = int{ship.star_or_trip} - base;
     return star >= 0 && star < int{save.star_count} + (ship.mode == 0 ? 0 : 1);
 }
+
+// Buildings that tell on more than their colony: the two gates of a star, the one that slows foreign ships near it, and
+// the shields that make a radiated planet barren.
+constexpr unsigned kGateFirstBuilding = 3, kGateSecondBuilding = 14, kZoneBuilding = 45;
+constexpr std::uint64_t kShieldBuildings =
+    (std::uint64_t{1} << 23) | (std::uint64_t{1} << 24) | (std::uint64_t{1} << 28);
+constexpr std::size_t kStarZoneMask = 0x39;
+constexpr std::uint8_t kRadiated = 1, kBarren = 2;
 
 constexpr std::size_t kMostPeople = 42;  // places of a colony's list
 constexpr unsigned kRaceBits = 0xF;      // of an inhabitant's word
@@ -109,7 +118,21 @@ void put_back(Colony& colony, const ColonyBefore& was) {
         const bool stood = ((was.buildings >> id) & 1U) != 0;
         flag = !stood ? std::uint8_t{0} : flag != 0 ? flag : std::uint8_t{1};
     }
+    std::uint8_t& type = record[kColonyPlanetTypeOffset];
+    if ((was.buildings & kShieldBuildings) != 0 && type == kRadiated) {
+        type = kBarren;
+    }
     detail::decode_record(record, colony);
+}
+
+// Sets the owner's bit in a mask of the star of a colony.
+void mark_star(SaveFile& save, std::size_t colony, std::size_t offset) {
+    const std::size_t planet = save.colonies[colony].planet;
+    if (planet >= save.planets.size() || save.planets[planet].star >= save.stars.size()) {
+        return;
+    }
+    auto& raw = save.stars[save.planets[planet].star].raw;
+    sim::set_empire_mask(raw, offset, sim::empire_mask(raw, offset) | (1U << save.colonies[colony].owner));
 }
 
 // The next number of a line and the blank behind it; nothing when there is none.
@@ -215,6 +238,46 @@ void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Comma
             next.before_orders.colonies.push_back(std::move(was));
         }
     }
+}
+
+void hold_back_interdiction(SaveFile& next, const SaveFile& before, const sim::Command& command) {
+    for (const ColonyBefore& c : next.before_orders.colonies) {
+        if (((c.buildings >> kZoneBuilding) & 1U) == 0 || c.slot >= next.colonies.size() ||
+            c.slot >= before.colonies.size()) {
+            continue;
+        }
+        const Colony& colony = next.colonies[c.slot];
+        const std::size_t flag = kColonyBuildingFlagsOffset + kZoneBuilding;
+        if (colony.raw[flag] != 0 || before.colonies[c.slot].owner != colony.owner ||
+            colony.planet >= next.planets.size()) {
+            continue;
+        }
+        const std::size_t star = next.planets[colony.planet].star;
+        if (star >= next.stars.size() || star >= before.stars.size() ||
+            !sim::empire_mask_has(before.stars[star].raw, kStarZoneMask, colony.owner)) {
+            continue;
+        }
+        mark_star(next, c.slot, kStarZoneMask);  // also when a later order has rebuilt the star's masks
+        if (before.colonies[c.slot].raw[flag] == 0) {
+            continue;  // not this order's sale
+        }
+        for (std::size_t i = 0; i < next.ships.size() && i < before.ships.size(); ++i) {
+            if (next.ships[i].owner != command.player) {
+                next.ships[i].trip_turns_left = before.ships[i].trip_turns_left;
+                next.ships[i].raw[kShipTripTurnsLeft] = before.ships[i].raw[kShipTripTurnsLeft];
+            }
+        }
+        OPENMOO2_LOG_DEBUG("save", "colony {}: the sold building slows the others' ships until the turn runs", c.slot);
+    }
+}
+
+std::uint8_t shown_planet_type(const SaveFile& save, std::size_t slot, sim::PlayerId viewer,
+                               const sim::ViewOptions& options) {
+    const Colony& colony = save.colonies.at(slot);
+    const ColonyBefore* was =
+        options.orders_of_others_hidden && colony.owner != viewer ? colony_before(save, slot) : nullptr;
+    const std::uint8_t type = colony.raw[kColonyPlanetTypeOffset];
+    return was != nullptr && (was->buildings & kShieldBuildings) != 0 && type == kRadiated ? kBarren : type;
 }
 
 std::vector<std::string> before_orders_lines(const SaveFile& save) {
@@ -349,6 +412,12 @@ SaveFile as_seen_by(SaveFile save, int viewer) {
     for (const ColonyBefore& c : save.before_orders.colonies) {
         if (c.slot < save.colonies.size() && save.colonies[c.slot].owner != viewer) {
             put_back(save.colonies[c.slot], c);
+            if (((c.buildings >> kGateFirstBuilding) & 1U) != 0) {
+                mark_star(save, c.slot, kStarGateFirstOffset);
+            }
+            if (((c.buildings >> kGateSecondBuilding) & 1U) != 0) {
+                mark_star(save, c.slot, kStarGateSecondOffset);
+            }
         }
     }
     save.before_orders = {};

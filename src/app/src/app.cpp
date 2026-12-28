@@ -140,6 +140,7 @@
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
@@ -2048,6 +2049,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     }
     if (hotseat_game(session)) {
         save::note_before_orders(*next, *session.save, command);  // the others see nothing of it before the turn runs
+        if (session.program_is_remake()) {
+            save::hold_back_interdiction(*next, *session.save, command);
+        }
     }
     session.replay.catch_up(session);
     if (by_screen) {
@@ -3574,6 +3578,9 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
         return Unexpected<std::string>{std::format("end turn: {}", error)};
     }
     fill_battle_texts(session, ts);
+    for (const save::ColonyBefore& c : session.save->before_orders.colonies) {
+        sim::release_held_interdiction(ts, *prepared.rules, c.slot);  // sales held back between the seats (#2099)
+    }
     ts.invaders.prices = session.invader_prices;
     if (const int zoom = zoom_of_turn(session); zoom != 0) {
         OPENMOO2_LOG_DEBUG("app", "end turn: the map is zoomed to scale {} (the whole galaxy: {})", zoom, ts.map_scale);
