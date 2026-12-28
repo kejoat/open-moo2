@@ -40,8 +40,8 @@ struct What {
 void check_ends(const Campaign& campaign, const std::string* script, std::string_view file,
                 std::vector<Problem>& problems);
 
-// The text keys of one station, each once.
-[[nodiscard]] std::vector<TextUse> station_texts(const Station& station);
+// The text keys of one station and of the scenes it shows, each once.
+[[nodiscard]] std::vector<TextUse> station_texts(const Campaign& campaign, const Station& station);
 
 // What needs the whole file: ids that exist once, names that lead somewhere, links without a circle.
 void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from);

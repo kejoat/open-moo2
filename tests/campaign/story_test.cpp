@@ -92,9 +92,10 @@ Run played(const Campaign& c, const Run& run, std::string result, const std::vec
     return after_map(c, run, map, state, {.station = map.id, .result = state.result, .turns = 9});
 }
 
-std::vector<std::string> texts_of(const std::vector<Page>& pages) {
+template <class T>
+std::vector<std::string> texts_of(const std::vector<T>& pages) {
     std::vector<std::string> out;
-    for (const Page& p : pages) {
+    for (const T& p : pages) {
         out.push_back(p.text);
     }
     return out;
@@ -242,7 +243,7 @@ TEST_CASE("campaign story: each mistake is a sentence with its line, in both lan
                  "{ \"show\": \"text\", \"music\": 3, \"text\": \"tale.one\" }"),
          "cannot play that yet: \"music\"", "noch nicht spielen: \"music\"");
     says(changed("{ \"show\": \"text\", \"text\": \"tale.one\" }", "{ \"show\": \"song\", \"text\": \"tale.one\" }"),
-         "\"show\" must be one of text", "\"show\" kann text sein");
+         "\"show\" must be one of text, game_scene", "\"show\" kann text, game_scene");
     says(changed("\"text\": \"fork.text\",", "\"text\": \"fork.text\", \"picture\": { \"file\": \"media/a.png\" },"),
          "cannot play that yet: \"picture\"", "noch nicht spielen: \"picture\"");
 }

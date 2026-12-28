@@ -67,7 +67,7 @@ void window_opened(Session& session, OpenWindow before);
 
 // The game a save made now holds: the session's, or the one before the open window.
 [[nodiscard]] std::shared_ptr<const save::SaveFile> game_to_save(const Session& session);
-// Whether one of the session's `pending_...` lists has something to show.
+// Whether one of the session's `pending_...` lists has something to show, or somebody of a campaign waits to speak.
 [[nodiscard]] bool waiting_windows(const Session& session) noexcept;
 // The lines for that save.
 [[nodiscard]] std::vector<std::string> waiting_window_lines(const Session& session);

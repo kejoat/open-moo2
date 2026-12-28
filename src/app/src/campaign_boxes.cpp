@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <utility>
 
@@ -555,15 +556,76 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     return out;
 }
 
-std::vector<CampaignBox> sequence_boxes(const Session& session, const campaign::Package& package,
-                                        const campaign::Run& run, const CampaignSeat& seat) {
-    const Words words{session, package, run, seat};
-    const campaign::Station& station = *package.campaign.station(run.station);
-    std::vector<CampaignBox> out;
-    for (const campaign::Page& page : campaign::pages_now(package.campaign, run, station.sequence.steps)) {
-        out.push_back({words.say(station.title), words.say(page.text)});
+namespace {
+
+// Who speaks: the people of an empire, a leader or a name of the author's; empty = nobody is named.
+std::string speaker_of(const Words& words, const campaign::Speaker& by) {
+    if (!by.name.empty()) {
+        return words.say(by.name);
+    }
+    if (by.leader >= 0) {
+        return words.names.leader(by.leader);
+    }
+    const int empire =
+        by.empire.empty() || words.context.map == nullptr ? -1 : campaign::empire_number(*words.context.map, by.empire);
+    return empire >= 0 && words.names.empire ? words.names.empire(empire) : std::string{};
+}
+
+// The lines of a talk that are said now.
+std::vector<ui::SpokenLine> spoken(const Words& words, const std::vector<campaign::TalkLine>& talk,
+                                   const std::vector<std::int64_t>& variables, campaign::Level level) {
+    std::vector<ui::SpokenLine> out;
+    for (const campaign::TalkLine& line : campaign::shown_now(*words.context.campaign, talk, variables, level)) {
+        out.push_back({speaker_of(words, line.by), words.say(line.text)});
     }
     return out;
+}
+
+}  // namespace
+
+std::vector<StoryItem> sequence_story(const Session& session, const campaign::Package& package,
+                                      const campaign::Run& run, const CampaignSeat& seat) {
+    const Words words{session, package, run, seat};
+    const campaign::Station& station = *package.campaign.station(run.station);
+    const std::string title = words.say(station.title);
+    std::vector<StoryItem> out;
+    const auto say = [&](const campaign::Room& room, std::vector<ui::SpokenLine> lines) {
+        const bool same =
+            !out.empty() && out.back().clip < 0 && room.kind != campaign::RoomKind::box && out.back().room == room;
+        if (!same) {
+            out.push_back({.title = title, .room = room});
+        }
+        std::ranges::move(lines, std::back_inserter(out.back().lines));
+    };
+    for (const campaign::Step& step : campaign::pages_now(package.campaign, run, station.sequence.steps)) {
+        switch (step.kind) {
+            case campaign::StepKind::text:
+                say({}, {{.text = words.say(step.text)}});
+                break;
+            case campaign::StepKind::room:
+                say(step.room, {{speaker_of(words, step.by), words.say(step.text)}});
+                break;
+            case campaign::StepKind::clip:
+                out.push_back({.clip = step.clip});
+                if (!step.text.empty()) {
+                    say({}, {{.text = words.say(step.text)}});
+                }
+                break;
+            case campaign::StepKind::scene:
+                if (const campaign::Scene* const scene = package.campaign.scene(step.scene); scene != nullptr) {
+                    say(scene->room, spoken(words, scene->talk, run.variables, run.level));
+                }
+                break;
+        }
+    }
+    return out;
+}
+
+StoryItem scene_story(const Session& session, const CampaignGame& game, const campaign::Scene& scene) {
+    const Words words{session, *game.package, game.run, game.state.variables};
+    return {.title = words.say(game.station().title),
+            .room = scene.room,
+            .lines = spoken(words, scene.talk, game.state.variables, game.run.level)};
 }
 
 ui::Transition show_campaign_fork(Session& session, const campaign::Package& package, const campaign::Run& run,

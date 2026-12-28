@@ -35,6 +35,12 @@ public:
     void run() {
         once(c_.variables, {"variable", "die Variable"});
         once(c_.stations, {"station", "die Station"});
+        once(c_.scenes, {"scene", "die Szene"});
+        for (const Scene& s : c_.scenes) {
+            for (const TalkLine& l : s.talk) {
+                story(l.when);
+            }
+        }
         for (const Station& s : c_.stations) {
             station_ = s.id;
             if (s.kind == StationKind::map) {
@@ -43,6 +49,7 @@ public:
             between_maps(s);
         }
         station_.clear();
+        never_shown();
         const Station* first = c_.station(c_.start);
         if (first == nullptr) {
             problem(0, Fault::no_such_station, {c_.start});
@@ -218,6 +225,9 @@ private:
                 case CampaignOrderKind::create_ships:
                     ships(m, e);
                     break;
+                case CampaignOrderKind::show_scene:
+                    scene(&m, e.ref, e.line);
+                    break;
                 case CampaignOrderKind::remove_group:
                 case CampaignOrderKind::hold_group:
                     ship_group(e.ref, e.line);
@@ -236,6 +246,36 @@ private:
                     break;
                 default:
                     break;
+            }
+        }
+    }
+
+    // A scene that is shown on a map, or between two of them (null): it is there, and so is every empire that speaks.
+    void scene(const Map* m, const std::string& id, std::uint32_t line) {
+        const Scene* const found = c_.scene(id);
+        if (found == nullptr) {
+            problem(line, Fault::no_such_scene, {id});
+            return;
+        }
+        std::set<std::string_view> told;
+        for (const TalkLine& l : found->talk) {
+            if (!l.by.empire.empty() && (m == nullptr || index_of(m->empires, l.by.empire) < 0) &&
+                told.insert(l.by.empire).second) {
+                problem(l.line, m == nullptr ? Fault::speaker_between_maps : Fault::speaker_not_on_map,
+                        {l.by.empire, id});
+            }
+        }
+    }
+    // Only a warning: nothing is wrong with the game then.
+    void never_shown() {
+        std::set<std::size_t> shown;
+        for (const Station& s : c_.stations) {
+            const std::vector<std::size_t> here = scenes_of(c_, s);
+            shown.insert(here.begin(), here.end());
+        }
+        for (std::size_t i = 0; i < c_.scenes.size(); ++i) {
+            if (!shown.contains(i)) {
+                problem(c_.scenes[i].line, Fault::scene_never_shown, {c_.scenes[i].id}, true);
             }
         }
     }
@@ -434,14 +474,19 @@ private:
 
     // What stands outside of a map: the variables, and where the ways lead.
     void between_maps(const Station& s) {
-        const auto pages = [&](const std::vector<Page>& list) {
-            for (const Page& p : list) {
+        const auto pages = [&](const auto& list) {
+            for (const auto& p : list) {
                 story(p.when);
             }
         };
         pages(s.map.briefing);
         pages(s.ending.epilogue);
         pages(s.sequence.steps);
+        for (const Step& step : s.sequence.steps) {
+            if (step.kind == StepKind::scene) {
+                scene(nullptr, step.scene, step.line);
+            }
+        }
         changes(s.sequence.then);
         once(s.fork.options, {"option", "die Möglichkeit"});
         for (const ForkOption& o : s.fork.options) {
@@ -579,6 +624,7 @@ public:
             out.variables.push_back({.min = v.min, .max = v.max});
         }
         out.groups = static_cast<int>(groups_.size());
+        out.scenes = static_cast<int>(c_.scenes.size());
         for (const Design& d : m_.designs) {
             out.designs.push_back(d.parts);
         }
@@ -671,9 +717,10 @@ private:
                  .whom = empire_number(m_, e.whom),
                  .star = place_star(m_, e.place),
                  .orbit = e.orbit,
-                 .index = of_goal    ? index_of(m_.goals, e.ref)
-                          : of_group ? group(e.ref)
-                                     : index_of(c_.variables, e.ref),
+                 .index = of_goal                                   ? index_of(m_.goals, e.ref)
+                          : of_group                                ? group(e.ref)
+                          : e.kind == CampaignOrderKind::show_scene ? index_of(c_.scenes, e.ref)
+                                                                    : index_of(c_.variables, e.ref),
                  .number = e.kind == CampaignOrderKind::create_ships ? index_of(m_.designs, e.design) : e.number,
                  .amount = e.amount.at(level_),
                  .hold = e.hold,
@@ -954,13 +1001,23 @@ void each_text(const Station& s, F&& use) {
     for (const Page& page : s.ending.epilogue) {
         use(page.text, s.line);
     }
-    for (const Page& page : s.sequence.steps) {
-        use(page.text, page.line);
+    for (const Step& step : s.sequence.steps) {
+        use(step.text, step.line);
+        use(step.by.name, step.line);
     }
     use(s.fork.text, s.line);
     for (const ForkOption& o : s.fork.options) {
         use(o.text, o.line);
         use(o.needs_text, o.line);
+    }
+}
+
+// The same for a scene.
+template <class F>
+void each_text(const Scene& s, F&& use) {
+    for (const TalkLine& l : s.talk) {
+        use(l.by.name, l.line);
+        use(l.text, l.line);
     }
 }
 
@@ -985,15 +1042,54 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
         uses.add(*key, 0, {});
     }
     for (const Station& s : campaign.stations) {
-        each_text(s, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, s.id); });
+        for (const TextUse& use : station_texts(campaign, s)) {
+            uses.add(use.key, use.line, use.station);
+        }
+    }
+    for (const Scene& s : campaign.scenes) {  // one that nothing shows
+        each_text(s, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, {}); });
     }
     return std::move(uses.out);
 }
 
-std::vector<TextUse> station_texts(const Station& station) {
+std::vector<TextUse> station_texts(const Campaign& campaign, const Station& station) {
     Uses uses;
-    each_text(station, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, station.id); });
+    const auto add = [&](const std::string& key, std::uint32_t line) { uses.add(key, line, station.id); };
+    each_text(station, add);
+    for (const std::size_t scene : scenes_of(campaign, station)) {
+        each_text(campaign.scenes[scene], add);
+    }
     return std::move(uses.out);
+}
+
+std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station) {
+    std::vector<std::size_t> out;
+    const auto add = [&](const std::string& id) {
+        const int at = index_of(campaign.scenes, id);
+        if (at >= 0 && std::ranges::find(out, static_cast<std::size_t>(at)) == out.end()) {
+            out.push_back(static_cast<std::size_t>(at));
+        }
+    };
+    const auto effects = [&](const std::vector<Effect>& list) {
+        for (const Effect& e : list) {
+            if (e.kind == CampaignOrderKind::show_scene) {
+                add(e.ref);
+            }
+        }
+    };
+    effects(station.map.at_start);
+    for (const Goal& g : station.map.goals) {
+        effects(g.then);
+    }
+    for (const Trigger& t : station.map.triggers) {
+        effects(t.then);
+    }
+    for (const Step& step : station.sequence.steps) {
+        if (step.kind == StepKind::scene) {
+            add(step.scene);
+        }
+    }
+    return out;
 }
 
 std::vector<Way> ways_of(const Station& station) {

@@ -27,6 +27,7 @@ enum class Fault : std::uint8_t {
     no_such_variable,   // variable
     no_such_group,      // group
     no_such_design,     // design
+    no_such_scene,      // scene
     same_empire_twice,  // empire
     // a map
     race_taken,            // race, empire
@@ -38,6 +39,10 @@ enum class Fault : std::uint8_t {
     true_at_once,          // goal or failure; "not" of something that is counted from the start of the map on
     start_is_enough,       // goal or failure; it asks for no more than there was at the start
     never_again,           // goal; required, and after the first loss nothing ends the map
+    // somebody speaks
+    scene_never_shown,     // scene
+    speaker_between_maps,  // empire, scene; a sequence shows the scene, and no map is there
+    speaker_not_on_map,    // empire, scene
     // words
     text_missing,             // key, language; in the default language
     text_misspelt,            // key, language, the name in the file that is nearly the same and that nothing uses

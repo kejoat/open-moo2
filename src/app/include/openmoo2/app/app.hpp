@@ -379,6 +379,9 @@ struct Session {
     std::shared_ptr<const CampaignGame> campaign{};
     // The one that is being started on the screens of a new game; null = none.
     std::shared_ptr<const CampaignStart> campaign_start{};
+    // Rooms and clips of the player's data that a campaign wanted to show and that are not there (campaign_story.hpp):
+    // each is told once while the program runs.
+    std::set<std::string> rooms_missed{};
     // The test game of the campaign editor (#1638); null = none was started. It stays while its map begins again.
     std::shared_ptr<const EditorTest> editor_test{};
     // The desk of the campaign editor, while it is open or its test runs: what is not saved there is asked for.

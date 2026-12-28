@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "campaign_start.hpp"
+#include "campaign_story.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/campaign/texts.hpp"
@@ -59,9 +60,11 @@ struct CampaignBox {
 // below as long as no map was played.
 [[nodiscard]] std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Package& package,
                                                     const campaign::Run& run, const CampaignSeat& seat = {});
-// It is a sequence: what is told there now.
-[[nodiscard]] std::vector<CampaignBox> sequence_boxes(const Session& session, const campaign::Package& package,
-                                                      const campaign::Run& run, const CampaignSeat& seat);
+// It is a sequence: what is told there now. Steps in the same room behind each other are one talk.
+[[nodiscard]] std::vector<StoryItem> sequence_story(const Session& session, const campaign::Package& package,
+                                                    const campaign::Run& run, const CampaignSeat& seat);
+// A scene on the running map, with the flags and counters as they are now; without lines it is not for this player.
+[[nodiscard]] StoryItem scene_story(const Session& session, const CampaignGame& game, const campaign::Scene& scene);
 // It is a choice: the box with its options (ui/choice_box.hpp). Without the pictures of the box the first option that
 // is open is taken.
 [[nodiscard]] ui::Transition show_campaign_fork(Session& session, const campaign::Package& package,

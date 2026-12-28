@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/core/log.hpp"
@@ -271,7 +272,7 @@ std::shared_ptr<const save::SaveFile> game_to_save(const Session& session) {
 
 bool waiting_windows(const Session& session) noexcept {
     return session.pending_invaders || !session.pending_news.empty() || !session.pending_reports.empty() ||
-           session.pending_summary;
+           session.pending_summary || scene_waits(session);
 }
 
 std::vector<std::string> waiting_window_lines(const Session& session) {

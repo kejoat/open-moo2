@@ -578,7 +578,7 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
     for (const Station& s : campaign.stations) {
         const auto at = known.find(s.id);
         const Known& here = at == known.end() ? nothing : at->second;
-        for (const TextUse& use : station_texts(s)) {
+        for (const TextUse& use : station_texts(campaign, s)) {
             if (!room_for(problems, true)) {
                 return;
             }

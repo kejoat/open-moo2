@@ -7,7 +7,6 @@
 #include <array>
 #include <charconv>
 #include <format>
-#include <iterator>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -162,13 +161,6 @@ bool asks_story(const std::vector<Condition>& when) {
                 (c.kind == sim::ConditionKind::flag || c.kind == sim::ConditionKind::counter)) ||
                asks_story(c.parts);
     });
-}
-
-std::vector<Page> pages_now(const Campaign& campaign, const Run& run, const std::vector<Page>& pages) {
-    std::vector<Page> out;
-    std::ranges::copy_if(pages, std::back_inserter(out),
-                         [&](const Page& p) { return holds(campaign, p.when, run.variables, run.level); });
-    return out;
 }
 
 std::string next_station(const Campaign& campaign, const Station& station, std::string_view result,
@@ -408,6 +400,9 @@ std::vector<std::string> mission_lines(const sim::MissionState& state) {
         out.push_back(std::format("count {} {} {} {} {}", kCounts[static_cast<std::size_t>(row.kind) % kCounts.size()],
                                   row.who, row.whom, row.detail, row.n));
     }
+    for (const sim::WaitingScene& s : state.scenes) {
+        out.push_back(std::format("scene {} {}", s.scene, s.turn));
+    }
     if (!state.result.empty()) {
         out.push_back(std::format("result {}", state.result));
     }
@@ -508,6 +503,16 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
                                   : out.variables)
                     .push_back(n);
                 ok = true;
+            }
+        } else if (key == "scene") {
+            const auto w = words_of(line, 3);
+            std::int64_t scene = 0, turn = 0;
+            // Which scenes there are fits_mission() knows; each waits once.
+            ok = !w.empty() && to_number(w[1], scene) && to_number(w[2], turn) && scene >= 0 &&
+                 scene < static_cast<std::int64_t>(kMaxScenes) && turn >= 0 &&
+                 std::ranges::find(out.scenes, static_cast<int>(scene), &sim::WaitingScene::scene) == out.scenes.end();
+            if (ok) {
+                out.scenes.push_back({.scene = static_cast<int>(scene), .turn = turn});
             }
         } else if (key == "ship" || key == "treaty" || key == "guide" || key.starts_with("script")) {
             ok = true;  // parse_marks, parse_guide_step and parse_script read them

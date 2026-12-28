@@ -53,6 +53,10 @@ inline constexpr std::size_t kTitledBoxLines = 20;
 [[nodiscard]] std::vector<std::string> titled_box_pages(const render::FontSet& fonts, std::string_view text,
                                                         std::size_t lines = kTitledBoxLines);
 
+// What a window that is one of several does when it is over: a further one takes its place, another game begins as it
+// is, everything else only closes it.
+[[nodiscard]] Transition in_my_place(Transition next);
+
 // Any click or key closes it.
 class TitledBoxScreen final : public Screen {
 public:
@@ -76,6 +80,8 @@ public:
     // Names of the news' ranking that are too wide are cut (Remake).
     void set_cut_names(bool on) noexcept { cut_names_ = on; }
     void set_follow_up(std::function<Transition()> follow_up) { follow_up_ = std::move(follow_up); }
+    // The same with Escape, which else does what every key does: out of a story with more boxes behind this one.
+    void set_leave(std::function<Transition()> leave) { leave_ = std::move(leave); }
     [[nodiscard]] const std::string& title() const noexcept { return title_; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }
 
@@ -89,6 +95,7 @@ private:
     BoxPlace place_ = BoxPlace::screen;
     bool cut_names_ = false;
     std::function<Transition()> follow_up_{};
+    std::function<Transition()> leave_{};
 };
 
 }  // namespace openmoo2::ui

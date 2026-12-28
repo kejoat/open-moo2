@@ -2532,6 +2532,9 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
                            session.pending_news.size());
         return tell(next_turn_report(session));  // the news of the turn, one box after the other
     }
+    if (scene_waits(session)) {  // behind the messages of the campaign, which stand among the reports
+        return show(show_waiting_scenes(session));
+    }
     if (auto window = research_window(session)) {
         return show(std::move(*window));
     }

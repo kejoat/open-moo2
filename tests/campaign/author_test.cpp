@@ -104,8 +104,8 @@ TEST_CASE("campaign authors: every mistake has its sentence in English and in Ge
         {"\"count\": 3", "\"cuont\": 3", "do you mean \"count\"?", "meinst du \"count\"?"},
         {"\"count\": 3", "\"turn\": 3", "possible are is, who, count", "m\u00F6glich sind is, who, count"},
         {"\"do\": \"message\"", "\"do\": \"mesage\"", "do you mean \"message\"?", "meinst du \"message\"?"},
-        {"\"do\": \"message\"", "\"do\": \"scene\"", "cannot play that yet: the effect \"scene\"",
-         "noch nicht spielen: die Wirkung \"scene\""},
+        {"\"do\": \"message\"", "\"do\": \"give_leader\"", "cannot play that yet: the effect \"give_leader\"",
+         "noch nicht spielen: die Wirkung \"give_leader\""},
         {"\"do\": \"message\"", "\"do\": 5", "the name of an effect", "der Name einer Wirkung"},
         {hello, "{ \"do\": \"set_flag\", \"variable\": \"met\", \"value\": \"yes\" }", "true or false",
          "true oder false"},
@@ -369,7 +369,7 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
             const std::size_t from = at + kBegin.size();
             blocks.push_back(page.substr(from, page.find(kEnd, from) - from));
         }
-        REQUIRE(blocks.size() == 6);
+        REQUIRE(blocks.size() == 8);
         const std::string text_file = std::format("text/{}.json", language);
         // Step 1: one map.
         const auto opened = [&](const std::string& campaign, const std::string& texts) {
@@ -411,5 +411,20 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
                                    with(more, "\n}", ",\n" + blocks[5] + "\n}"));
         INFO((second ? std::string{} : sentences_of(second.error())));
         CHECK(second.has_value());
+        // Step 7: the event shows a talk in a room instead of its message.
+        std::string event = blocks[7];
+        event.erase(0, event.find('"'));
+        std::string rooms = with(blocks[4], "  \"nodes\": [", blocks[6] + "\n  \"nodes\": [");
+        rooms =
+            with(rooms, "\"then\": [{ \"do\": \"message\", \"from\": \"neighbour\", \"text\": \"greeting\" }]", event);
+        const auto talks = opened(rooms, with(more, "\n}",
+                                              ",\n" + blocks[5] +
+                                                  ",\n\"visit.one\": \"1\", \"visit.two\": \"2\", "
+                                                  "\"visit.clerk\": \"3\"\n}"));
+        INFO((talks ? std::string{} : sentences_of(talks.error())));
+        REQUIRE(talks);
+        INFO(sentences_of((*talks)->warnings));
+        CHECK((*talks)->warnings.size() == 1);  // the other language
+        CHECK((*talks)->campaign.scenes.size() == 1);
     }
 }

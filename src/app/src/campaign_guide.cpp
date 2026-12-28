@@ -41,9 +41,10 @@ constexpr std::array<std::string_view, 7> kWays{"star-system-popup", "fleet-pane
 constexpr std::array<std::string_view, 5> kPipes{"new-game-options", "rules", "race-select", "ruler-name",
                                                  "banner-select"};
 // Windows that only tell something: a step the guide does goes on over them.
-constexpr std::array<std::string_view, 11> kNotes{
+constexpr std::array<std::string_view, 16> kNotes{
     "titled-box",     "notice-box",      "report",        "turn-summary", "combat-report", "bombing-report",
-    "arrival-report", "battle-attacked", "ground-combat", "landing",      "news"};
+    "arrival-report", "battle-attacked", "ground-combat", "landing",      "news",          "portrait-box",
+    "room-audience",  "room-news",       "room-invaders", "room-council"};
 
 // What stands on the way back of a screen (#1808): painted, the same English word in the data of every language.
 constexpr std::string_view back_label(std::string_view screen) {

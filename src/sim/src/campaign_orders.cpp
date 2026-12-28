@@ -593,11 +593,11 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 20> kNames{
-        "message",     "show_goal",       "end_goal",        "set_flag",      "add",
-        "end_map",     "give_money",      "reveal_star",     "create_ships",  "remove_group",
-        "hold_group",  "give_technology", "give_building",   "create_colony", "set_treaty",
-        "declare_war", "lock_treaty",     "change_relation", "remove_ships",  "give_leader"};
+    static constexpr std::array<std::string_view, 21> kNames{
+        "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",     "add",
+        "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group", "hold_group",
+        "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",  "lock_treaty",
+        "change_relation", "remove_ships",  "give_leader"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);
