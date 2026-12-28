@@ -68,6 +68,8 @@ Ids turned(Ids ids, std::string_view id) {
     if (std::erase(ids, id) == 0) {
         ids.emplace_back(id);
         std::ranges::sort(ids);
+        // As a game keeps them: its lines with a minus behind the switches.
+        std::ranges::stable_partition(ids, [](const std::string& line) { return !line.starts_with('-'); });
     }
     return ids;
 }
