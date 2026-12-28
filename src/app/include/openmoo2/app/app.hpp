@@ -530,6 +530,9 @@ struct Session {
     std::string origin_sha256{};
     // Counts the changes of `save` (commands, turn ends): screens built from an older state refresh their view.
     std::uint64_t revision = 0;
+    // Counts the views of the galaxy built from `save` (session_galaxy_view): a test holds that a turn's messages share
+    // one.
+    mutable std::uint64_t views_built = 0;
     // The two filters of the fleets screen, kept while the program runs.
     struct FleetFilters {
         bool support = true;
