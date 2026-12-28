@@ -60,6 +60,7 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     rules.fix_design_rival = on("fix.ai.design_rival");
     rules.fix_largest_class_simple = on("fix.design.largest_class_simple");
     rules.fix_own_prices = on("fix.design.own_prices");
+    rules.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.one_by_one = one_by_one_on(enabled);
 }
 
@@ -71,6 +72,7 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
     rules.fix_first_turn_points = on("fix.research.first_turn_points");
     rules.fix_repair_tech_offer = on("fix.research.repair_tech_offer");
     rules.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
+    rules.fix_research_prices = on("fix.design.research_prices");
     rules.fix_turns_shown = on("fix.ui.research_turns");
     rules.keep_surplus = on("opt.research.keep_surplus");
     rules.repeat_each_tech = one_by_one_on(enabled);

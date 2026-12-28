@@ -60,7 +60,7 @@ Expected<sim::MapValues, SaveError> to_map_values(const SaveFile& save, sim::Pla
         out.research_turns = static_cast<std::int16_t>(r.turns_until(viewer).value_or(-1));
         out.research_chance = sim::Research::breakthrough_chance(
             static_cast<std::int64_t>(static_cast<std::int32_t>(p.u32(viewer, kResearchPoints))) + out.research,
-            r.field_cost(viewer, field));
+            r.field_cost(viewer, field), research.whole_numbers);
     }
     OPENMOO2_LOG_TRACE("save", "map values of empire {}: {} BC ({:+}), command {}/{}, food {}, research {}", viewer,
                        out.treasury, out.income, out.command_used, out.command_points, out.food, out.research);

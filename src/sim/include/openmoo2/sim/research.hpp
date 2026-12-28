@@ -38,7 +38,8 @@ enum class ResearchEffectKind : std::uint8_t {
     recalc_design_lists,
     all_colonies_update,
     recalc_colonies,
-    extra_recalc  // a starting field of a pre-warp game: the empire's designs are written anew (0x54FBF)
+    extra_recalc,    // a starting field of a pre-warp game: the empire's designs are written anew (0x54FBF)
+    reprice_designs  // fix.design.research_prices: only the prices of the stored designs, and only of a person
 };
 struct ResearchEffect {
     ResearchEffectKind kind{};
@@ -72,15 +73,18 @@ public:
     // Cost of a field (0 for a field <= 0); a repeatable field costs `hyper_step` more per completion so far.
     [[nodiscard]] int field_cost(int player, int field) const;
     // Percent chance 0..100 of completing from the points `acc` collected including this turn; 0 when they do not
-    // exceed the cost. (A wrapped 32-bit product can make the original's result negative; that is kept.)
-    [[nodiscard]] static int breakthrough_chance(std::int64_t acc, std::int64_t cost) noexcept;
+    // exceed the cost. A wrapped 32-bit product can make the original's result negative; that is kept unless
+    // `whole_numbers` (the Remake, ResearchRules::whole_numbers).
+    [[nodiscard]] static int breakthrough_chance(std::int64_t acc, std::int64_t cost,
+                                                 bool whole_numbers = false) noexcept;
     // Turns shown for the current target: -1 never, 0 already done; nullopt when the original would not terminate
     // within `limit` steps.
     [[nodiscard]] std::optional<int> turns_until(int player, std::int64_t limit = 1'000'000) const;
     // The same estimate for any cost: `acc` points collected, `rp` a turn; -1 = never. `exact` =
     // fix.ui.research_turns: the original counts the turn that passes the cost, but not its chance.
     [[nodiscard]] static std::optional<int> expected_turns(std::int64_t acc, int cost, int rp, bool exact = false,
-                                                           std::int64_t limit = 1'000'000) noexcept;
+                                                           std::int64_t limit = 1'000'000,
+                                                           bool whole_numbers = false) noexcept;
     // Statistic stored at player +0x224: cost of the known techs.
     [[nodiscard]] int known_cost(int player) const;
     // Can the player still obtain app `app` (trade, steal, gift)?

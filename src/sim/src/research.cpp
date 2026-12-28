@@ -47,15 +47,18 @@ int Research::field_cost(int player, int field) const {
 }
 
 // Percent above the cost, 1..100 once the cost is passed.
-int Research::breakthrough_chance(std::int64_t acc_in, std::int64_t cost_in) noexcept {
+int Research::breakthrough_chance(std::int64_t acc_in, std::int64_t cost_in, bool whole_numbers) noexcept {
     const std::int64_t acc = s32(acc_in);
     const std::int64_t cost = s32(cost_in);
     if (cost > 0 && cost < acc) {
-        const int v = static_cast<int>(econ::tdiv(s32((acc - cost) * 100), cost));
+        // 1.31 multiplies in 32 bits: from 21.5 million points beyond the cost the chance turns negative. The Remake
+        // keeps the whole product (#2082).
+        const std::int64_t beyond = (acc - cost) * 100;
+        const std::int64_t v = econ::tdiv(whole_numbers ? beyond : std::int64_t{s32(beyond)}, cost);
         if (v > 100) {
             return 100;
         }
-        return v != 0 ? v : 1;
+        return v != 0 ? static_cast<int>(v) : 1;
     }
     return 0;
 }
@@ -65,12 +68,12 @@ std::optional<int> Research::turns_until(int player, std::int64_t limit) const {
     if (field_state(player, f) == 3) {
         return 0;
     }
-    return expected_turns(accumulated(player), field_cost(player, f), research_total(player), r_.fix_turns_shown,
-                          limit);
+    return expected_turns(accumulated(player), field_cost(player, f), research_total(player), r_.fix_turns_shown, limit,
+                          r_.whole_numbers);
 }
 
-std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, bool exact,
-                                            std::int64_t limit) noexcept {
+std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, bool exact, std::int64_t limit,
+                                            bool whole_numbers) noexcept {
     if (rp == 0 && acc <= cost) {
         return -1;
     }
@@ -84,11 +87,11 @@ std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, 
             return std::nullopt;
         }
     }
-    std::int64_t total = exact && n > 0 ? breakthrough_chance(acc, cost) : 0;
+    std::int64_t total = exact && n > 0 ? breakthrough_chance(acc, cost, whole_numbers) : 0;
     while (total < 100) {
         acc = s32(acc + rp);
         ++n;
-        total += breakthrough_chance(acc, cost);
+        total += breakthrough_chance(acc, cost, whole_numbers);
         if (++steps > limit) {
             return std::nullopt;
         }
@@ -210,7 +213,18 @@ bool Research::advance_chain(int player, int field, int keep) {
         }
         if (keep == 0 || local != 0) {
             set_u8(player, kOffFieldState + f, 3);
+            // fix.design.research_prices: a finished field makes the parts before it cheaper, also when no new design
+            // list comes after it.
+            if (r_.fix_research_prices) {
+                effect(ResearchEffectKind::reprice_designs, player, f);
+            }
+            const int from = f;
             f = econ::s16(r_.field_next[static_cast<std::size_t>(f)]);
+            if (f == 0 && from > 0 && from < kFirstRepeatField) {
+                // A mod's branch without a repeatable field (kept by a running game, research_rules.cpp) is finished.
+                OPENMOO2_LOG_DEBUG("sim", "empire {}: the research chain from field {} ends", player, field);
+                return true;
+            }
             set_u8(player, kOffFieldState + f, 2);
         }
         for (int slot = 3; slot >= 0; --slot) {
@@ -323,6 +337,12 @@ bool Research::gain_app(int player, int a) {
     } else {
         effect(ResearchEffectKind::recalc_design_lists, player, a);
     }
+    // fix.design.research_prices: the governments and the four technologies of the star marks send no design list. The
+    // second feudal government pays less for ships, and a known technology of an open field can make parts cheaper.
+    if (r_.fix_research_prices && (a == 0x2A || a == 0x41 || a == 0x4D || a == 0x5C || a == 0x18 || a == 0x63 ||
+                                   a == 0xAA || a == 0xB0 || a == 0xB4)) {
+        effect(ResearchEffectKind::reprice_designs, player, a);
+    }
     effect(ResearchEffectKind::recalc_colonies, player, 0);
     // The research target itself was gained another way: aim at another app of the field or move on.
     const int tf = u8(player, kOffTarget);
@@ -397,7 +417,13 @@ bool Research::complete_field(int player, int f, int every_in) {
     if (f >= kFirstRepeatField) {
         // One byte: the original begins again at the first level after 256 (#1794).
         const int level = u8(player, kOffHyper + f) + 1;
-        set_u8(player, kOffHyper + f, r_.whole_numbers ? std::min(level, 0xFF) : level & 0xFF);
+        const int kept = r_.whole_numbers ? std::min(level, 0xFF) : level & 0xFF;
+        const bool changed = kept != u8(player, kOffHyper + f);
+        set_u8(player, kOffHyper + f, kept);
+        // fix.design.research_prices: the new level makes parts cheaper, and the stored designs say so.
+        if (r_.fix_research_prices && changed) {
+            effect(ResearchEffectKind::reprice_designs, player, f);
+        }
         return true;
     }
     // One technology a breakthrough: gain_app closes the field after the last one and leaves no target, so the empire
@@ -451,7 +477,7 @@ std::optional<bool> Research::check_breakthrough(int player) {
     }
     const std::int64_t acc_new = s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player));
     const int cost = field_cost(player, tgt);
-    const int chance = breakthrough_chance(acc_new, cost);
+    const int chance = breakthrough_chance(acc_new, cost, r_.whole_numbers);
     set_u8(player, kOffPending, 0);
     s_.players.w32(player, kOffAcc, acc_new);
     OPENMOO2_LOG_DEBUG("sim", "empire {}: field {} has {} of {} points, chance {} %", player, tgt, acc_new, cost,

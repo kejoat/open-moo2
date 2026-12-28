@@ -64,6 +64,9 @@
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
 //  13 2026-12-28, only a game with rule numbers of its own (#2117, #2130, #2131, #2132): leaders without a place,
 //     a mod's large prices, pay and trainer numbers.
+//  13 2026-12-28, numbers of changed rule tables that a running game keeps (#2082): an offered research field without
+//     a price costs 1, and a branch that stops before a repeatable field ends there; in the Remake the chance of a
+//     breakthrough keeps the whole product.
 #include <cstdint>
 
 namespace openmoo2::sim {

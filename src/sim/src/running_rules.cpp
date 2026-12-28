@@ -92,6 +92,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.design.own_prices", M::open},
     {"fix.design.refit_condition", M::open},
     {"fix.design.refit_value", M::open},
+    {"fix.design.research_prices", M::open},
     {"fix.design.tech_of_player_zero", M::open},
     {"fix.diplomacy.counter_overflow", M::open},
     {"fix.diplomacy.demand_dear_tech", M::open},
@@ -361,7 +362,7 @@ void settle_changed_rules(TurnState& state, const TurnRules& rules, const RuleCh
     // field count differently for the size and price of weapons, and a price made with somebody else's technologies
     // stays until it is made again (#1982).
     if (changed("opt.research.repeat_each_tech") || changed("opt.research.repeat_each_tech_half") ||
-        has(changes.on, "fix.design.own_prices")) {
+        has(changes.on, "fix.design.own_prices") || has(changes.on, "fix.design.research_prices")) {
         if (const std::string error = run_design_prices(state, rules); !error.empty()) {
             OPENMOO2_LOG_WARN("sim", "rules changed: the prices of the designs: {}", error);
         }
