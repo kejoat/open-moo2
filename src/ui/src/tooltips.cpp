@@ -129,7 +129,8 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
         case 1:
             return industry_lines(view, de);
         case 2:
-            return de ? std::format("Forschung: {} Punkte", made) : std::format("Research: {} points", made);
+            return de ? std::format("Forschung: {} {}", made, made == 1 ? "Punkt" : "Punkte")
+                      : std::format("Research: {} {}", made, made == 1 ? "point" : "points");
         default:
             return de ? std::format("Geld: {0} {2} eingenommen, {1} {2} Unterhalt", made, used,
                                     money_unit(data_language))
@@ -175,8 +176,10 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
             return de ? std::format("Frachter: {} von {} frei", v.freighters_free, v.freighters)
                       : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
         case ValueBox::research:
-            return de ? std::format("Forschung: {} Punkte pro Spielzug\nKlick: Projekt wählen", number(v.research))
-                      : std::format("Research: {} points a turn\nClick: choose a project", number(v.research));
+            return de ? std::format("Forschung: {} {} pro Spielzug\nKlick: Projekt wählen", number(v.research),
+                                    v.research == 1 ? "Punkt" : "Punkte")
+                      : std::format("Research: {} {} a turn\nClick: choose a project", number(v.research),
+                                    v.research == 1 ? "point" : "points");
     }
     return {};
 }

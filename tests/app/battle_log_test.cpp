@@ -179,7 +179,23 @@ TEST_CASE("battle log: the report counts the losses of both sides", "[app][log]"
     q.summary.defender_killed = {0, 0, 1, 0, 0, 0};
     b.log(q);
     CHECK(Battle::only(b.session.log).text ==
-          "Battle at Place: Blues against Reds; the defender won. Losses: 3 and 1 ships.");
+          "Battle at Place: Blues against Reds; the defender won. Ships lost: 3 and 1.");
+}
+
+// One ship, or none: the sentence has no plural that could be wrong (#1936).
+TEST_CASE("battle log: the losses read right with no ship and with one", "[app][log]") {
+    Battle b;
+    app::BattleQuestion q = b.ask(Kind::report);
+    q.summary.attacker = 1;
+    q.summary.defender = 0;
+    q.summary.star = kStar;
+    q.summary.colony = -1;
+    q.summary.result = 1;
+    q.summary.attacker_killed = {};
+    q.summary.defender_killed = {1, 0, 0, 0, 0, 0};
+    b.session.language = Language::german;
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text.ends_with("Verlorene Schiffe: 0 und 1."));
 }
 
 TEST_CASE("battle log: technologies captured with a colony are told to the conqueror alone (#1196)", "[app][log]") {

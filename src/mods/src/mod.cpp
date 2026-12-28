@@ -235,14 +235,15 @@ private:
         settle_numbers();
         if (mod_->names + mod_->sounds + mod_->pictures > 0) {
             const std::size_t files = mod_->names + mod_->sounds + mod_->pictures;
-            package::tell(out_.problems,
-                          {.warning = true,
-                           .text = {std::format("{} files with names, sounds or pictures are left out: this version of "
-                                                "OpenMOO2 cannot use them yet",
-                                                files),
-                                    std::format("{} Dateien mit Namen, Tönen oder Bildern bleiben weg: Diese Version "
-                                                "von OpenMOO2 kann sie noch nicht verwenden",
-                                                files)}});
+            package::tell(
+                out_.problems,
+                {.warning = true,
+                 .text = {std::format("Files with names, sounds or pictures that are left out: {}. This version "
+                                      "of OpenMOO2 cannot use them yet.",
+                                      files),
+                          std::format("Dateien mit Namen, Tönen oder Bildern, die wegbleiben: {}. Diese Version "
+                                      "von OpenMOO2 kann sie noch nicht verwenden.",
+                                      files)}});
         }
     }
 
