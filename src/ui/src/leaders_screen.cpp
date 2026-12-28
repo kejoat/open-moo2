@@ -820,6 +820,17 @@ ScreenHelp LeadersScreen::help() const {
     return layout_.help(state_.page == 0, skills, ships);
 }
 
+std::vector<render::Rect> LeadersScreen::skill_rects(std::size_t s) const {
+    const auto& rows = view_.rows[page()];
+    if (s >= rows.size()) {
+        return {};
+    }
+    // Where draw_panel_text puts the lines.
+    constexpr std::int32_t kLeft = 92, kDown = 4 + 16, kWidth = 204;
+    return leader_skill_rects({kLeft, layout_.leader_field(s).y + kDown}, kWidth + layout_.rows_growth,
+                              rows[s].skills.size(), kLeaderSkillPitch);
+}
+
 // What the leader on offer under the pointer brings along, asked for at his portrait.
 std::string LeadersScreen::tooltip(render::Point at) const {
     if (!extras_.gifts || !art_ || state_.popup_open) {

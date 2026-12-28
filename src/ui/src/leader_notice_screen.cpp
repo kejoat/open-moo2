@@ -17,8 +17,24 @@ LeaderNoticeScreen::LeaderNoticeScreen(std::shared_ptr<const LeaderOfferArt> art
       text_(std::move(text)),
       closed_(std::move(closed)) {}
 
+std::vector<render::Rect> LeaderNoticeScreen::skill_rects() const {
+    return art_ ? leader_card_skill_rects(*art_, row_) : std::vector<render::Rect>{};
+}
+
+MarkFields LeaderNoticeScreen::mark_fields() const {
+    MarkFields out;
+    for (const render::Rect& line : skill_help_.open ? skill_rects() : std::vector<render::Rect>{}) {
+        out.add_button(line);
+    }
+    out.anywhere = !out.places.empty();
+    return out;
+}
+
 // A left click or a key closes it and calls the handler.
 Transition LeaderNoticeScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && skill_help_.open && art_) {
+        return explain_skill(skill_help_, skill_rects(), event.pos, art_->rules, art_->texts, row_, kind_);
+    }
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     if (!click && event.type != InputEvent::Type::key_down) {
         return Transition::stay();

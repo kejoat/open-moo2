@@ -19,6 +19,14 @@ public:
     LeaderNoticeScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::string title,
                        std::string text, std::function<void()> closed = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "leader-notice"; }
+    // Remake: a right click on a skill line explains it (#1872); `kind` 0 ship officer, 1 colony leader.
+    void set_skill_help(SkillHelp help, std::size_t kind) {
+        skill_help_ = std::move(help);
+        kind_ = kind;
+    }
+    [[nodiscard]] std::vector<render::Rect> skill_rects() const;
+    // By keys: the skill lines; Enter, Space and Escape still go on as a click does.
+    [[nodiscard]] MarkFields mark_fields() const override;
     // The original's field has no sound (docs/re/game-audio.md).
     [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -33,6 +41,8 @@ private:
     sim::LeaderRow row_;
     std::string title_, text_;
     std::function<void()> closed_;
+    SkillHelp skill_help_{};
+    std::size_t kind_ = 1;
 };
 
 }  // namespace openmoo2::ui
