@@ -563,8 +563,7 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
     // The script shows its texts on any map: what no map has is a slip.
     for (const std::string& key : by_script) {
         for (const auto& [name, languages] : read[key].names) {
-            const bool somewhere =
-                std::ranges::any_of(known, [&](const auto& k) { return k.second.has(split(name)); });
+            const bool somewhere = std::ranges::any_of(known, [&](const auto& k) { return k.second.has(split(name)); });
             if (!somewhere && room_for(problems, true)) {
                 tell(key, {}, name, languages);
             }
