@@ -55,6 +55,12 @@ struct RememberedRules {
 [[nodiscard]] std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
                                                           const std::vector<std::string>& saved);
 
+// The options of a Classic game that goes on in the Remake: exactly what was ticked there, and what the Remake always
+// did. A Classic list never says what is off (it holds fix.* lines only), so nothing is guessed from its age or its
+// length (#1982). Sorted.
+[[nodiscard]] std::vector<std::string> imported_options(std::span<const RuleOptionDef> registry,
+                                                        const std::vector<std::string>& classic);
+
 // The recommended switches that came after the program that wrote these names, sorted: they are off, and the player was
 // never asked. A list from before #1094 does not name what it leaves out; there it is what its newest name does not
 // know, and nothing when the player has begun with "None" and ticked his switches himself.

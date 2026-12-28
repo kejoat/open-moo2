@@ -154,6 +154,9 @@ public:
     // ---- automatic equipment ----
     // New armour and drive go into the designs and into ships in refit or under construction.
     void refresh_player_designs(int p);
+    // Only the price of each of the six slots, as the rules of now give it for this empire's own technologies: nothing
+    // else of a slot changes and nothing is drawn. For rules that change in a running game (#1982).
+    void reprice_designs(int p);
     void refresh_ships_in_production(int p);
     // `ai`: an AI empire runs its own design routine for the five warship classes (with Tactical Combat on).
     void update_player_ship_designs(int p, const std::vector<std::string>& hull_names, bool ai, int difficulty,

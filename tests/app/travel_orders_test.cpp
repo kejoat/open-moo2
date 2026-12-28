@@ -25,6 +25,7 @@
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -385,6 +386,32 @@ TEST_CASE("travel: the turns shown follow the navigator at once with the switch 
             CHECK(p->fly(p->second) == shown);
         }
     }
+}
+
+TEST_CASE("travel: the switch for the navigator, turned on in a running game, counts for the fleets under way (#1982)",
+          "[app][travel][fixes]") {
+    const auto p = trip(Way::nebula, 1, save::SidecarMode::modern);
+    pilot(*p, 1);
+    p->order(sim::MoveShips{.ships = {p->first, p->second}, .star = static_cast<std::uint8_t>(p->goal)});
+    p->end_turn();
+    REQUIRE(p->state().leaders.u8(kPilot, 0x37) == 0);  // he is on board now
+    const int without = p->of(p->second, kLeft);
+    const int slow = p->of(p->second, kSpeed);
+    const auto seed = p->state().rng.seed();
+    p->s.save_dir = test::unique_root("travel-rules") / "saves";
+    const std::vector<std::string> with{"fix.leaders.navigator_at_once"};
+    REQUIRE(app::change_running_rules(p->s, with).empty());
+    CHECK(p->of(p->second, kSpeed) > slow);
+    CHECK(p->of(p->second, kLeft) < without);
+    CHECK(p->of(p->first, kLeft) == p->of(p->second, kLeft));
+    CHECK(p->state().rng.seed() == seed);
+    // Off and on again adds nothing a second time.
+    const int fast = p->of(p->second, kSpeed);
+    REQUIRE(app::change_running_rules(p->s, {}).empty());
+    REQUIRE(app::change_running_rules(p->s, with).empty());
+    CHECK(p->of(p->second, kSpeed) == fast);
+    const int shown = p->of(p->second, kLeft);
+    CHECK(p->fly(p->second) == shown);
 }
 
 TEST_CASE("travel: a recording with such trips is played to its end (#1432, #1433, #1434)", "[app][travel][replay]") {
