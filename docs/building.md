@@ -15,6 +15,11 @@ vcpkg is cloned and bootstrapped by the build scripts into `local/tools/vcpkg` (
 (Linux/WSL); its downloads and binary caches stay in `local/cache/`. Everything under `local/` is git-ignored. In a git
 worktree the tools and caches of the main working tree are used (override: `OPENMOO2_LOCAL_DIR`).
 
+On Windows, `build.ps1` runs under PowerShell 7 (`pwsh`) and under Windows PowerShell 5.1. Keep the path of the folder for
+tools and caches short: the libraries of vcpkg build deep trees below it, and Windows programs stop at 260 characters.
+Above 60 characters the script warns before it begins; then set `OPENMOO2_LOCAL_DIR` to a short folder, for example
+`C:\om2local` (#1935).
+
 ## Build and test
 
 One command each (configure, build, test; low CPU priority, parallelism capped at max(2, cores / 4), override with
