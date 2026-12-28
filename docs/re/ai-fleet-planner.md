@@ -128,6 +128,10 @@ the empire, `ai_attack_from(star, no target, kind, x)`.
    (0xFE92D, `rnd(sum)`) picks the colony; the fleet index entry of the star becomes -1, the group gets the trip to the
    colony's star (`plan_trip` + `set_destination`) and every ship mission +0x7F = the picked colony's category.
 
+**The colonies list changes the pass** (*verified* 2026-12-28, English 1.31, one save, eight runs, #2049): when the player has opened the colonies list before TURN, an empire
+of that save sends three ships to attack (one weighted choice more) that stay in orbit otherwise. The saved games before the turn are equal byte for byte; five other screens do not do it. Which
+memory carries it is *open* (*hypothesis*: a table that is not cleared). Our port plays the turn as without the list.
+
 **Score of a colony** (`ai_target_score` 0xD8ED2; owner `o`, star `s`, trip `turns`):
 - A colony whose pop count (+0xA) is below `x`, without byte +6 and with the empire's byte +0x27 not 1, is skipped (score
   0) when one of its pops (+0xC + 4 k, low nibble) is of the empire's own race.
