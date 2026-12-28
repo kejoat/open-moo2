@@ -40,13 +40,15 @@ builds of the branches (they stand still while a CI job runs there).
 
 | Job | Machine | Why |
 |---|---|---|
-| `linux-clang-sanitize` | Linux VM | the slowest: 25 to 43 min there, 81 on GitHub |
-| `windows-debug` | Windows VM | 41 to 50 min there, 80 on GitHub |
-| `linux-gcc-debug`, `linux-gcc-release` | GitHub | 61 and 49 min without a filled compiler cache, beside the two above |
+| `linux-clang-sanitize` | Linux VM | the slowest: 25 to 62 min there, 81 to 132 on GitHub |
+| `windows-debug` | Windows VM | 41 to 66 min there, 50 to 86 on GitHub |
+| `linux-gcc-debug`, `linux-gcc-release` | GitHub | 37 and 45 min there, beside the two above |
 | light jobs, macOS, packages, branch builds, filling the cache | GitHub | nobody waits for them, or many run side by side |
 
-Times of 2026-12-27; on GitHub without a filled cache. Before, one run took 63 to 83 minutes with all four jobs on the VMs. Look at the
-times again when a job grows: the longest one decides.
+Times of the CI runs of 2026-12-27 and 28, rounded; other builds ran beside them on our machines. The first landing run with this split
+(2026-12-28) took 68 minutes: `linux-clang-sanitize` 62, `windows-debug` 66, `linux-gcc-debug` 37,
+`linux-gcc-release` 45. Before, one run took 63 to 83 minutes with all four jobs on the VMs. Look at the times again when a job grows:
+the longest one decides.
 
 ## Switch on / off
 
