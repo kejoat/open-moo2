@@ -480,13 +480,23 @@ void ScreenStack::pass_on(const InputEvent& event) {
         apply(screens_.back()->handle(e));
         return;
     }
-    // Remake: another button pressed while one is held does not take that click away.
-    if (e.type == InputEvent::Type::mouse_down && e.button != MouseButton::left && holding_ && !original()) {
-        return;
-    }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
     // Not during a drag: the box would get the release of the left button, and the screen would go on dragging.
     const bool dragging = slide_ && screens_.back()->drag_from(*slide_);
+    // Remake: another button pressed while one is held takes neither that click away nor ends a drag; its release is
+    // dropped with it.
+    if (e.button != MouseButton::left && !original() &&
+        (e.type == InputEvent::Type::mouse_down || e.type == InputEvent::Type::mouse_up)) {
+        bool& dropped = dropped_.at(static_cast<std::size_t>(e.button));
+        if (e.type == InputEvent::Type::mouse_down) {
+            dropped = holding_ || dragging;
+            if (dropped) {
+                return;
+            }
+        } else if (std::exchange(dropped, false)) {
+            return;
+        }
+    }
     if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && !dragging) {
         if (open_help(e.pos)) {
             return;
@@ -513,7 +523,7 @@ void ScreenStack::pass_on(const InputEvent& event) {
         kept_.reset();
         if (e.button == MouseButton::left) {
             slide_ = holding_ ? std::nullopt : std::optional{e.pos};
-            message_at_press_ = button_at(kFarOff).has_value();
+            fields_at_press_ = button_fields();
             held_from_ = pointer_;
             slide_screen_ = screens_.back().get();
         }
@@ -538,9 +548,11 @@ void ScreenStack::pass_on(const InputEvent& event) {
         if (slid && !dragged && !finished() && phase_ == Phase::none && screens_.back().get() == clicked) {
             // A button the screen follows itself has had both ends of a click on it: no second one.
             const auto under = button_at(pointer_);
-            // Nor does it close a message that this very click has opened.
-            const bool new_message = under && under->button.field.contains(kFarOff) && !message_at_press_;
-            if (under && !new_message && !(under->button.own && under->button.field.contains(press))) {
+            // Nor one that the press itself has brought: a question under the finger, the window behind a warning. One
+            // click is one step, as in the original.
+            const bool appeared =
+                under && std::ranges::find(fields_at_press_, under->button.field) == fields_at_press_.end();
+            if (under && !appeared && !(under->button.own && under->button.field.contains(press))) {
                 click_at_pointer(e);
             }
         }
@@ -554,6 +566,15 @@ void ScreenStack::pass_on(const InputEvent& event) {
     const Screen* const top = screens_.back().get();
     const bool typing = e.type == InputEvent::Type::key_down && top->takes_text();
     apply(screens_.back()->handle(e));
+    // Remake: the wheel has moved what lies under a resting pointer.
+    if (e.type == InputEvent::Type::mouse_wheel && !original() && !finished() && phase_ == Phase::none &&
+        screens_.back().get() == top) {
+        InputEvent look = e;
+        look.type = InputEvent::Type::mouse_move;
+        look.wheel = look.wheel_part = 0;
+        look.rests = true;
+        apply(screens_.back()->handle(look));
+    }
     // A key that has led out of a text in the same window lights the place it has come to.
     if (typing && !by_keys_ && mark_allowed_ && !original() && !finished() && phase_ == Phase::none &&
         screens_.back().get() == top && !top->takes_text()) {
@@ -932,6 +953,24 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
         return search(*screens_[screens_.size() - 2]);
     }
     return std::nullopt;
+}
+
+std::vector<render::Rect> ScreenStack::button_fields() const {
+    const Screen& top = *screens_.back();
+    std::vector<render::Rect> out;
+    const auto add = [&out](const Screen& s) {
+        for (const HeldButton& b : s.held_buttons()) {
+            out.push_back(b.field);
+        }
+    };
+    add(top);
+    if (top.live_box() && screens_.size() > 1) {
+        add(*screens_[screens_.size() - 2]);
+    }
+    if (access_look().large_boxes && top.inner_box()) {
+        out.push_back(held_everywhere().field);
+    }
+    return out;
 }
 
 // Whether a click there ends the turn: on the top screen, or beside a live box, which passes the click on.

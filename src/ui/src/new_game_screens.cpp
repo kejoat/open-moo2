@@ -514,6 +514,9 @@ void MainMenuScreen::end_opening(bool skipped) {
         play(audio::Effect::menu_monitor_moves, audio::EffectOrder::Kind::fade);
         play(audio::Effect::menu_monitor_stops);
     }
+    if (art_->remake) {
+        held_ = false;  // a button held across the last picture presses nothing of the menu
+    }
     state_.opening.reset();
 }
 

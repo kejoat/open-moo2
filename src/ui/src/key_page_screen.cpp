@@ -288,6 +288,8 @@ Transition KeyPageScreen::handle(const InputEvent& e) {
                 focus_ = cell;
             }
             focus_in_sight();
+        } else {
+            scroller_.show(waiting_->first);  // the next key goes to this cell: it stays in sight
         }
         return Transition::stay();
     }
