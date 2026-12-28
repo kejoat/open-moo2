@@ -225,7 +225,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             slot.own = slot.owner == viewer;
             slot.outpost = colony.raw[kColonyOutpostOffset] != 0;
             if (!slot.outpost && colony.raw[kColonyPlanetTypeOffset] <= kMaxPlanetType) {
-                slot.planet_type = colony.raw[kColonyPlanetTypeOffset];
+                slot.planet_type = shown_planet_type(save, planet.colony, viewer, options);
             }
             if (slot.owner < save.players.size()) {
                 slot.owner_colour = save.players[slot.owner].raw[kPlayerColourOffset];
@@ -235,6 +235,18 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
                 if (was != nullptr ? ((was->buildings >> id) & 1U) != 0
                                    : colony.raw[kColonyBuildingFlagsOffset + id] != 0) {
                     slot.special_buildings.push_back(id);
+                }
+            }
+            if (was != nullptr) {  // a gate sold in this turn: the masks of the star have lost it already (#2099)
+                constexpr unsigned kGateFirstBuilding = 3, kGateSecondBuilding = 14;
+                const auto bit = static_cast<sim::EmpireMask>(1U << colony.owner);
+                if (((was->buildings >> kGateFirstBuilding) & 1U) != 0) {
+                    v.gate_first = true;
+                    v.gate_first_empires = static_cast<sim::EmpireMask>(v.gate_first_empires | bit);
+                }
+                if (((was->buildings >> kGateSecondBuilding) & 1U) != 0) {
+                    v.gate_second = true;
+                    v.gate_second_empires = static_cast<sim::EmpireMask>(v.gate_second_empires | bit);
                 }
             }
             v.owner_known = v.owner_known || known(slot.owner);
