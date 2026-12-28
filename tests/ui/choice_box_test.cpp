@@ -324,6 +324,21 @@ TEST_CASE("choice box: quick clicks read through a long text and answer nothing 
     CHECK(chosen.size() == 1);
 }
 
+TEST_CASE("choice box: the second click of a double click on the box before turns no first page",
+          "[ui][box][campaign]") {
+    Box box(words(500));
+    REQUIRE(box.screen->pages().size() > 1);
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = {320, 200};
+    e.clicks = 2;
+    box.walk->stack.handle(e);
+    CHECK(box.screen->page() == 0);
+    box.walk->wait(20);
+    box.walk->stack.handle(e);
+    CHECK(box.screen->page() == 1);
+}
+
 TEST_CASE("choice box: Enter alone reads to the options", "[ui][box][campaign]") {
     Box box(words(500));
     for (std::size_t n = 0; n < 10 && box.screen->next_rect(); ++n) {
