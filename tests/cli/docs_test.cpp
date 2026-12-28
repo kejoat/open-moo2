@@ -18,6 +18,8 @@
 #include "openmoo2/cli/tool.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -266,6 +268,33 @@ TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its w
 }
 
 // As the program does it (#993): a file of another size has another layout; one that lacks only the end loads.
+// The tool converts a Classic game as the program loads it: the ticked repairs and what the Remake always did (#1997).
+TEST_CASE("tool save: a Classic game converted has exactly its ticks and what the Remake always did (#1997)",
+          "[cli][save]") {
+    const fs::path dir = test::unique_root("save-tool-classic");
+    write_bytes(dir / "IN.GAM", importable_save());
+    const auto game = save::parse_save(importable_save(), "IN.GAM");
+    REQUIRE(game);
+    save::Sidecar classic;
+    classic.mode = save::SidecarMode::classic;
+    classic.ruleset = std::string{save::kClassicRulesetId};
+    classic.rules_hash = std::string(64, 'd');
+    classic.options = {"fix.colony.base_needs_place"};
+    REQUIRE(save::write_save_with_sidecar(dir / "IN.GAM", *game, classic).empty());
+    const std::string out = (dir / "OUT.omsave").generic_string();
+    const Run converted = run({"save", "convert", (dir / "IN.GAM").generic_string(), out});
+    INFO(converted.err);
+    REQUIRE(converted.code == 0);
+    const auto taken = save::read_remake_save_file(out);
+    REQUIRE(taken);
+    const auto options = save::remake_settings_sidecar(*taken).options;
+    for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
+        CAPTURE(d.id);
+        CHECK((std::ranges::find(options, d.id) != options.end()) ==
+              (d.remake_always || d.id == "fix.colony.base_needs_place"));
+    }
+}
+
 TEST_CASE("tool save: convert refuses an original save of another size", "[cli][save]") {
     const fs::path dir = test::unique_root("save-tool-size");
     for (const auto& [size, fits] : {std::pair{save::kStandardSize, true}, std::pair{save::kStandardSize - 500, true},

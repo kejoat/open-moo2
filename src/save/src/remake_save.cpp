@@ -1863,10 +1863,13 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     if (settings) {
         out.meta.ruleset = settings->ruleset;
         out.meta.overlays = settings->overlays;
+        // A Classic list (the tool that converts) says only what is on: the game has exactly that and what the Remake
+        // always did, and the file says what is off, so that no load has to guess (#1997).
         out.meta.options =
             settings->mode == SidecarMode::modern
                 ? sim::saved_options(sim::rule_option_registry(), settings->options, settings->newer_options)
-                : settings->options;
+                : sim::saved_options(sim::rule_option_registry(),
+                                     sim::imported_options(sim::rule_option_registry(), settings->options));
         out.meta.moved_settings = settings->moved_settings;
         out.meta.rules_hash = settings->rules_hash;
         out.rule_changes = settings->rule_changes;
