@@ -15,7 +15,7 @@ texts, English with all others, unless the player has chosen one.
 2. **what the original of this copy starts in**: an installed copy says it itself, `language_of_installed_copy()`: the number in the code of `ORION2.EXE`, else the
    digit in `LANGUAGE.INI`, which the installer writes after its own question. The importer notes it in the manifest (`original_language`). A CD or a manifest without
    it: the edition says it (`language_hint` of the edition table: the French box starts in French);
-3. **the language of the computer**, when the data have it;
+3. **the language of the computer**, when the data have it; not when it lacks a file every game needs and another language is whole;
 4. the old order: German, French, Spanish, Italian, English.
 
 A language that lacks a file every game needs is not offered (`languages_to_choose`). Chosen all the same, or found by rule 2, the program names the missing file and does not

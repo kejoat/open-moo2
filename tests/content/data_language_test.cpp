@@ -117,6 +117,27 @@ TEST_CASE("data language: a language the data do not have is never taken", "[con
     CHECK(c::language_of_data(none, DataLanguage::automatic, {}, "de").language == DataLanguage::english);
 }
 
+TEST_CASE("data language: the computer's language is not taken when only a part of it is there (#1980)",
+          "[content][language]") {
+    auto files = files_of(kAll);
+    for (const std::string_view name : c::needed_files()) {
+        files.emplace(name);
+    }
+    const c::HasFile there = [&files](std::string_view name) { return files.contains(name); };
+    const auto answer = [&there](std::string_view computer) {
+        return c::language_of_data(there, DataLanguage::automatic, {}, computer);
+    };
+    CHECK(answer("fr").language == DataLanguage::french);
+    files.erase("RSTRING2.LBX");
+    CHECK(answer("fr").language == DataLanguage::german);
+    CHECK(answer("fr").reason == c::LanguageReason::order);
+    CHECK(answer("es").language == DataLanguage::spanish);
+    // Chosen, or what the original of the copy starts in: the game says what it lacks.
+    CHECK(c::language_of_data(there, DataLanguage::french, {}, "de").language == DataLanguage::french);
+    CHECK(c::language_of_data(there, DataLanguage::automatic, DataLanguage::french, "de").language ==
+          DataLanguage::french);
+}
+
 TEST_CASE("data language: a missing file counts for the language that is played only", "[content][language]") {
     auto files = files_of(kAll);
     for (const std::string_view name : c::needed_files()) {

@@ -108,11 +108,18 @@ LanguageAnswer language_of_data(const HasFile& there, DataLanguage chosen, std::
     if (original && has_language(there, *original)) {
         return {*original, LanguageReason::original};
     }
+    // The computer's language is not taken when only a part of it is there and another one is whole: nobody has asked
+    // for it, and the game would start with a file missing (#1980).
+    std::optional<DataLanguage> in_part;
     if (const auto own = data_language_of(computer); own && has_language(there, *own)) {
-        return {*own, LanguageReason::computer};
+        const std::vector<DataLanguage> whole = languages_to_choose(there);
+        if (whole.empty() || std::ranges::find(whole, *own) != whole.end()) {
+            return {*own, LanguageReason::computer};
+        }
+        in_part = own;
     }
     for (const DataLanguage language : kOrder) {
-        if (has_language(there, language)) {
+        if (language != in_part && has_language(there, language)) {
             return {language, LanguageReason::order};
         }
     }
