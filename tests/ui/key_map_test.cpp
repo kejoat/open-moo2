@@ -722,3 +722,28 @@ TEST_CASE("keys: a letter the open box of the map does not use is the map's, als
     space.key = ui::Key::space;
     CHECK_FALSE(ui::apply_key_bindings("star-system-popup", space, {})->of_map);
 }
+
+TEST_CASE("keys: a key the player has chosen goes before the program's own on the same key (#1801)", "[ui][keys]") {
+    // N and Shift + N were free before: who had them for something else keeps them.
+    for (const bool shift : {false, true}) {
+        for (const char* id :
+             {"encyclopedia", "undo", "replay", "map_closer", "quick_save", "messages", "next_fleet"}) {
+            CAPTURE(id, shift);
+            KeyBindings keys;
+            if (keys.keys[action(id)][0] == key_of('n', shift)) {
+                continue;  // it has this key anyway
+            }
+            const auto wanted = keys.keys[action(id)][0];
+            keys.keys[action(id)] = {key_of('n', shift), KeyChord{}};
+            const auto out = ui::apply_key_bindings("galaxy-map", letter('n', shift), keys);
+            REQUIRE(out.has_value());
+            CHECK(ui::chord_of(*out) == wanted);
+        }
+    }
+    // The other one of the two stays what it was.
+    KeyBindings keys;
+    keys.keys[action("undo")] = {key_of('n'), KeyChord{}};
+    const auto fleet = ui::apply_key_bindings("galaxy-map", letter('n', true), keys);
+    REQUIRE(fleet.has_value());
+    CHECK(ui::comfort_action("galaxy-map", *fleet, ComfortFeatures{}) == ui::ComfortAction::next_fleet);
+}

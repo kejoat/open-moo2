@@ -645,8 +645,9 @@ TEST_CASE("fleet panel with keys: ships, their goal among the stars, and the ord
             }
             return out;
         };
-        hooks.next_star = [&at](std::size_t from, ui::MarkStep step,
+        hooks.next_star = [&at](std::optional<std::size_t> begin, ui::MarkStep step,
                                 const std::function<bool(render::Point)>& free) -> std::optional<std::size_t> {
+            const std::size_t from = begin.value();
             CHECK(free(at[from]));
             const std::size_t to = step == ui::MarkStep::down ? from + 1 : from - 1;
             return to < at.size() ? std::optional{to} : std::nullopt;
@@ -705,4 +706,128 @@ TEST_CASE("fleet panel with keys: many ships scroll with the mark, all buttons c
     CHECK(panel.state().first_row == 4);
     walk.press({Key::tab});  // no stars were given: the only area
     CHECK(walk.stack.marked_place());
+}
+
+namespace {
+
+// The panel over stars that lie at `at`, and what it tells the map.
+struct GoalPanel {
+    std::vector<render::Point> at;
+    std::optional<std::size_t> lit{};
+    ui::TripLineKind line = ui::TripLineKind::none;
+    std::vector<std::size_t> ordered{};
+    std::optional<std::size_t> next{};  // where an arrow leads to
+
+    ui::FleetPanelHooks hooks() {
+        ui::FleetPanelHooks h;
+        h.stars = {{"Aa", true}, {"Bb", true}, {"Cc", true}, {"Dd", true}};
+        h.star_at = [this](render::Point p) -> std::optional<std::size_t> {
+            for (std::size_t i = 0; i < at.size(); ++i) {
+                if (std::abs(at[i].x - p.x) < 6 && std::abs(at[i].y - p.y) < 6) {
+                    return i;
+                }
+            }
+            return std::nullopt;
+        };
+        h.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
+        h.order = [this](const std::vector<std::uint16_t>&, std::size_t star, const std::vector<std::uint16_t>&,
+                         std::optional<std::size_t>) {
+            ordered.push_back(star);
+            return std::optional{view_with(3)};
+        };
+        h.stars_in_sight = [this] {
+            std::vector<std::pair<std::size_t, render::Point>> out;
+            for (std::size_t i = 0; i < at.size(); ++i) {
+                out.emplace_back(i, at[i]);
+            }
+            return out;
+        };
+        h.next_star = [this](auto, ui::MarkStep, const std::function<bool(render::Point)>&) { return next; };
+        h.light_star = [this](std::optional<std::size_t> star) { lit = star; };
+        h.set_line = [this](ui::TripLineKind kind, std::size_t) { line = kind; };
+        h.navigate = [](const ui::InputEvent& e) { return e.type == ui::InputEvent::Type::key_down; };
+        h.pass = [](const ui::InputEvent& e) {
+            return e.key == ui::Key::character ? ui::BoxPass::keep : ui::BoxPass::none;
+        };
+        return h;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("fleet panel with keys: what Enter does is always lit, with its line (#1801)", "[ui][fleet-panel][mark]") {
+    using ui::Key;
+    GoalPanel map{.at = {{60, 60}, {90, 200}, {60, 350}}};
+    auto made = std::make_unique<ui::FleetPanel>(view_with(3), test_art(), render::Point{100, 100}, map.hooks());
+    ui::FleetPanel& panel = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.press({Key::down, Key::tab});
+    REQUIRE(map.lit == std::size_t{1});
+    REQUIRE(map.line == ui::TripLineKind::green);
+    const auto still = [&](const char* what) {
+        INFO(what);
+        walk.wait(1);
+        CHECK(map.lit == std::size_t{1});
+        CHECK(map.line == ui::TripLineKind::green);
+    };
+    REQUIRE(panel.mark(ui::FleetMark::all));
+    still("all ships marked");
+    ui::InputEvent e;
+    e.key = Key::left;
+    e.shift = true;
+    walk.stack.handle(e);
+    still("the map at its edge");
+    walk.letter('+');
+    still("the last step of the zoom");
+    panel.show(view_with(3));
+    still("the same ships anew");
+    // Without a wait in between, too.
+    REQUIRE(panel.mark(ui::FleetMark::all));
+    walk.press({Key::enter});
+    CHECK(map.ordered == std::vector<std::size_t>{1});
+    CHECK(map.lit == std::size_t{1});
+    // Whoever takes the mouse again has no light.
+    walk.point({301, 441});
+    CHECK_FALSE(map.lit);
+}
+
+TEST_CASE("fleet panel with keys: the light never leaves the stars by itself (#1801)", "[ui][fleet-panel][mark]") {
+    using ui::Key;
+    GoalPanel map{.at = {{60, 60}, {90, 200}, {60, 350}}};
+    {
+        auto made = std::make_unique<ui::FleetPanel>(view_with(3), test_art(), render::Point{100, 100}, map.hooks());
+        const render::Rect box = made->layout().box;
+        map.at.push_back({box.x + box.w / 2, box.y + box.h / 2});  // under the box, and the map cannot go on
+        map.next = 3;
+        openmoo2::test::KeyWalk walk(std::move(made));
+        walk.press({Key::down, Key::tab, Key::right});
+        CHECK(map.lit == std::size_t{1});
+        CHECK(map.ordered.empty());
+        walk.press({Key::enter});
+        CHECK(map.ordered == std::vector<std::size_t>{1});
+    }
+    // No star in sight: an area all the same, and Enter unmarks no ship.
+    map.at.clear();
+    map.next.reset();
+    map.ordered.clear();
+    auto made = std::make_unique<ui::FleetPanel>(view_with(3), test_art(), render::Point{100, 100}, map.hooks());
+    const ui::FleetPanel& panel = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.press({Key::down, Key::tab, Key::enter});
+    CHECK(panel.marked_slots().size() == 3);
+    CHECK(walk.stack.marked_place());
+    CHECK(map.ordered.empty());
+    walk.press({Key::tab, Key::enter});
+    CHECK(panel.marked_slots().size() == 2);
+}
+
+TEST_CASE("fleet panel with keys: ships under way begin at the star nearest to them (#1801)",
+          "[ui][fleet-panel][mark]") {
+    GoalPanel map{.at = {{60, 60}, {90, 200}, {60, 350}}};
+    auto under_way = view_with(3);
+    under_way.star = 0xFFFF;
+    const ui::FleetPanel panel(under_way, test_art(), render::Point{70, 330}, map.hooks());
+    const ui::MarkFields fields = panel.mark_fields();
+    REQUIRE(fields.areas.size() == 2);
+    CHECK(fields.places.at(fields.areas[1].first).y == 350);
 }

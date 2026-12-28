@@ -155,8 +155,8 @@ private:
     std::weak_ptr<void> load_question_{};                  // the question before it stands (#1133)
     std::optional<std::uint16_t> seat_{};                  // the human the two places below belong to
     std::shared_ptr<const OwnFiles> game_{};               // and the game: every one has its own (#1452)
-    std::optional<std::uint16_t> last_colony_{};           // where Tab was last
-    std::optional<std::uint16_t> last_fleet_star_{};       // where Shift + Tab was last
+    std::optional<std::uint16_t> last_colony_{};           // where N was last
+    std::optional<std::uint16_t> last_fleet_star_{};       // where Shift + N was last
 };
 
 }  // namespace openmoo2::app

@@ -793,6 +793,7 @@ void ScreenStack::follow_mark() {
     Screen& top = *screens_.back();
     MarkFields fields = mark_allowed_ ? top.mark_fields() : MarkFields{};
     const bool sorted = top.take_sorted();
+    const bool again = top.take_tell_again();
     if (sorted && told_ == &top && top.marked_name() && !fields.places.empty() && !fields.named(*top.marked_name()) &&
         top.show_entry(*top.marked_name())) {
         fields = top.mark_fields();
@@ -815,7 +816,7 @@ void ScreenStack::follow_mark() {
     const render::Point at = shown_at(top.in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
     if (told_ == &top && told_at_ != kFarOff) {
         const bool same_name = told_name_ == top.marked_name();
-        if (!sorted && told_at_ == at && same_name) {
+        if (!sorted && !again && told_at_ == at && same_name) {
             return;
         }
         if (!moving_ && !(same_name && told_name_)) {
