@@ -327,7 +327,7 @@ whose planet no ship can reach is drawn in **colour state 2** while the pointer 
    name); NO leaves everything unchanged;
 2. a ship with a move order or on the way asks to re-route it (H 0x139 or 0x13a with the ship and the stars; *observed*:
    the confirmation box has YES and NO); a ship that already has a colonise order for the same planet gets a message instead
-   (H 0x138). H 0x139 names the old goal also when the empire has never been there; `fix.ui.unexplored_star_name` takes the
+   (H 0x138). *Hypothesis:* H 0x139 names the old goal also when the empire has never been there (what chooses between the two sentences was not read); `fix.ui.unexplored_star_name` takes the
    sentence without a star (H 0x13a) then (#2023);
 3. the trip is planned; when it is ok and the star is guarded by a monster a confirmation names the monster (H 0x13b outpost
    ship, 0x13c colony ship);
