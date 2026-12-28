@@ -295,7 +295,8 @@ TEST_CASE("classic keys: the menus of the council take Enter on a line, a functi
     CHECK(remake.screen->state().vote == 1);
 }
 
-TEST_CASE("classic keys: Escape at the offer of a leader opens the help of REJECT", "[ui][leaders][classic]") {
+TEST_CASE("classic keys: at the offer of a leader the right button opens the help of REJECT, Escape nothing (#2008)",
+          "[ui][leaders][classic]") {
     for (const bool classic : {true, false}) {
         CAPTURE(classic);
         auto art = std::make_shared<ui::LeaderOfferArt>();
@@ -313,7 +314,7 @@ TEST_CASE("classic keys: Escape at the offer of a leader opens the help of REJEC
             std::make_unique<ui::LeaderOfferScreen>(art, row, 1, ui::LeaderOfferMode::after_turn, 100, "", [](bool) {});
         const auto& screen = *made;
         if (classic) {
-            made->set_reject_help([&told](std::string title, std::string text) {
+            made->set_button_help([&told](std::string title, std::string text) {
                 told = title + ": " + text;
                 return std::make_unique<ui::HelpWindow>(nullptr, ui::HelpLook::map);
             });
@@ -323,6 +324,13 @@ TEST_CASE("classic keys: Escape at the offer of a leader opens the help of REJEC
         walk.function(3);
         CHECK(walk.stack.size() == 1);
         walk.press({Key::escape});
+        CHECK(told.empty());
+        CHECK(walk.stack.size() == 1);
+        ui::InputEvent right;
+        right.type = ui::InputEvent::Type::mouse_down;
+        right.button = ui::MouseButton::right;
+        right.pos = {ui::kLeaderOfferRejectField.x + 5, ui::kLeaderOfferRejectField.y + 5};
+        walk.stack.handle(right);
         CHECK(told == (classic ? "Title: Tell Rank Name no for 30BC." : ""));
         CHECK(walk.stack.size() == (classic ? 2U : 1U));
         if (classic) {

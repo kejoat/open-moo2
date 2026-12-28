@@ -37,8 +37,8 @@ public:
     // A box over the report that comes first (the leader who was found there).
     void set_first(std::unique_ptr<Screen> box) { first_ = std::move(box); }
 
-    // The original's keys (Classic): Escape and a right click anywhere show the facts of the planet drawn last, Escape
-    // leaves a find's picture box standing. Without it Escape closes and a right click asks about the planet under it.
+    // The original's keys (Classic): a right click anywhere shows the facts of the planet drawn last, Escape does
+    // nothing, also at a find's picture box. Without it Escape closes and a right click asks about the planet under it.
     void set_original(bool on) { original_ = on; }
     void set_planet_facts(StarSystemPopup::PlanetFacts facts) {
         planet_facts_ = facts;

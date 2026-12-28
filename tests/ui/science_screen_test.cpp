@@ -153,8 +153,7 @@ TEST_CASE("arrival report: every click closes it, Classic's Escape asks about th
     classic.set_original(true);
     classic.set_planet_facts(facts);
     CHECK(classic.handle(escape).kind == ui::Transition::Kind::stay);
-    CHECK(asked == 1);
-    asked = -1;
+    CHECK(asked == -1);  // Escape does nothing after a turn (#2008)
     CHECK(classic.handle(right).kind == ui::Transition::Kind::stay);
     CHECK(asked == 1);
     CHECK(classic.handle(beside).kind == ui::Transition::Kind::pop);

@@ -27,6 +27,7 @@ constexpr std::size_t kEntrySkillIcons = 88;
 
 // E strings of the turn offer and H strings of the leaders screen's question.
 constexpr std::size_t kERejectTitle = 447, kERejectHelp = 507;  // the help of REJECT
+constexpr std::size_t kEHireTitle = 321, kEHireHelp = 506;      // and of HIRE
 constexpr std::size_t kEOffer = 2, kEHired = 4, kETooExpensive = 5, kERejected = 6;
 constexpr std::size_t kHQuestionOne = 0x124, kHQuestion = 0x125;  // upkeep 1 / other
 
@@ -263,13 +264,13 @@ LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, 
     }
 }
 
-// The help of REJECT. The original takes the rank of a ship officer for every leader: a colony leader is called
+// The help of a button. The original takes the rank of a ship officer for every leader: a colony leader is called
 // "Commander" there, too.
-Transition LeaderOfferScreen::explain_reject() const {
-    if (!reject_help_ || !art_) {
+Transition LeaderOfferScreen::explain(bool hire) const {
+    if (!button_help_ || !art_) {
         return Transition::stay();
     }
-    std::string text = art_->texts.e_string(kERejectHelp);
+    std::string text = art_->texts.e_string(hire ? kEHireHelp : kERejectHelp);
     const auto fill = [&text](std::string_view mark, const std::string& words) {
         if (const std::size_t at = text.find(mark); at != std::string::npos) {
             text.replace(at, mark.size(), words);
@@ -277,7 +278,7 @@ Transition LeaderOfferScreen::explain_reject() const {
     };
     fill("%s %s", leader_rank_name(art_->texts, row_, 0));
     fill("%d", std::to_string(row_.cost));
-    auto box = reject_help_(art_->texts.e_string(kERejectTitle), std::move(text));
+    auto box = button_help_(art_->texts.e_string(hire ? kEHireTitle : kERejectTitle), std::move(text));
     return box ? Transition::push(std::move(box)) : Transition::stay();
 }
 
@@ -344,7 +345,7 @@ Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;
     // Verified in the original (2026-12-20 the offer after a turn, 2026-12-23 the leaders screen's question,
-    // #227/#235): Escape answers nothing while the question stands (after a turn it opens a help text). After a turn
+    // #227/#235): Escape answers nothing while the question stands. After a turn
     // neither do space and letters other than R and H, and once it is answered a click, Enter, N and Y close the box
     // (2026-12-27, #1560), Escape does not.
     const bool after_turn = mode_ == LeaderOfferMode::after_turn;
@@ -359,8 +360,9 @@ Transition LeaderOfferScreen::handle(const InputEvent& event) {
     if (click && kLeaderOfferRejectField.contains(event.pos)) {
         return decide(false);
     }
-    if (key && event.key == Key::escape) {
-        return explain_reject();
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
+        const bool hire = kLeaderOfferHireField.contains(event.pos);
+        return hire || kLeaderOfferRejectField.contains(event.pos) ? explain(hire) : Transition::stay();
     }
     if (key && event.key == Key::character && (event.character == 'h' || event.character == 'H')) {
         return decide(true);
