@@ -121,7 +121,8 @@ struct ScriptReport {
     std::vector<Problem> problems{};
     std::vector<std::string> events{};  // the moments it listens to
     std::uint64_t instructions = 0;     // the most that one event took in the trial, at most what it may
-    bool cut_short = false;             // the trial had calculated enough: not every function was tried on every map
+    bool cut_short = false;             // the trial had calculated enough: not everything was tried
+    bool turns_left_out = false;        // the script has more numbers than were tried as turns
     std::size_t trials = 0;
 };
 [[nodiscard]] ScriptReport try_script(const Package& package);

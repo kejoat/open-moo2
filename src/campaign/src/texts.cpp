@@ -535,8 +535,10 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                                      texts.line(near, language), use.station, !needed));
                     continue;
                 }
-                problem(numbered(needed ? Fault::text_missing : Fault::translation_missing, {use.key, language}, file,
-                                 0, use.station, !needed));
+                // Missing in the main language nothing is shown; only the script's own stays a warning.
+                problem(
+                    numbered(language == campaign.default_language ? Fault::text_missing : Fault::translation_missing,
+                             {use.key, language}, file, 0, use.station, !needed));
             }
         }
     }

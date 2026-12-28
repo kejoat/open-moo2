@@ -84,17 +84,19 @@ std::string about_script(const campaign::Package& package, const campaign::Scrip
     }
     const std::uint64_t part = report.instructions * 100 / scripting::Limits{}.instructions;
     const std::string_view cut = !report.cut_short ? std::string_view{}
-                                 : german
-                                     ? "Es rechnet viel, darum wurde nicht jede Funktion auf jeder Karte probiert.\n"
-                                     : "It calculates much, so not every function was tried on every map.\n";
+                                 : german          ? "Es rechnet viel, darum wurde nicht alles probiert.\n"
+                                                   : "It calculates much, so not everything was tried.\n";
+    const std::string_view turns = !report.turns_left_out ? std::string_view{}
+                                   : german ? "Es nennt mehr Zahlen, als als Spielzug probiert werden: Spiel es auch.\n"
+                                            : "It names more numbers than are tried as turns: play it, too.\n";
     return german ? std::format(
                         "Das Skript hat {} Bytes und hört auf {}. Ohne Spiel ausprobiert, {} Aufrufe mit erfundenen "
-                        "Antworten; der längste\nbrauchte {} % dessen, was ein Aufruf rechnen darf.\n{}",
-                        text->size(), events, report.trials, part, cut)
+                        "Antworten; der längste\nbrauchte {} % dessen, was ein Aufruf rechnen darf.\n{}{}",
+                        text->size(), events, report.trials, part, cut, turns)
                   : std::format(
                         "The script has {} bytes and listens to {}. Tried without a game, {} calls with made-up "
-                        "answers; the longest\ntook {} % of the work one call may do.\n{}",
-                        text->size(), events, report.trials, part, cut);
+                        "answers; the longest\ntook {} % of the work one call may do.\n{}{}",
+                        text->size(), events, report.trials, part, cut, turns);
 }
 
 // The `campaign check` command.
@@ -156,8 +158,10 @@ CommandResult run_campaign_check(const CommandContext& ctx) {
         text == nullptr
             ? std::string{"null"}
             : std::format(
-                  "{{\"bytes\": {}, \"events\": {}, \"trials\": {}, \"cut_short\": {}, \"most_instructions\": {}}}",
-                  text->size(), json_list(script.events), script.trials, script.cut_short, script.instructions);
+                  "{{\"bytes\": {}, \"events\": {}, \"trials\": {}, \"cut_short\": {}, \"turns_left_out\": {}, "
+                  "\"most_instructions\": {}}}",
+                  text->size(), json_list(script.events), script.trials, script.cut_short, script.turns_left_out,
+                  script.instructions);
     out.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"stations\": {}, \"sha256\": {}, \"script\": {}, "
         "\"warnings\": [{}]}}",

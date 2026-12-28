@@ -36,8 +36,8 @@ The name is always this one. The text `story.help` stands in `text/en.json`, lik
 openmoo2-tool campaign check my-campaign
 ```
 
-It says what is wrong, with file and line. It also tries your script without a game: every function, on every map, with made-up answers, in a few turns (1,
-20, 100 and the numbers your script compares a turn with), and a battle also without a place or a side. So most misspelt names come out at once. Code behind
+It says what is wrong, with file and line. It also tries your script without a game: every function, on every map, with made-up answers, in a few turns (at most
+16: 1, 20, 100 and the numbers of your script, those on a line with `turn` first; the check says when it left numbers out), and a battle also without a place or a side. So most misspelt names come out at once. Code behind
 certain answers may stay untried: play it, too.
 
 **4. Play it.**

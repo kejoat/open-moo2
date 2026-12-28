@@ -33,6 +33,8 @@ struct What {
 [[nodiscard]] bool is_text_key(std::string_view s) noexcept;
 [[nodiscard]] bool is_language(std::string_view s) noexcept;
 
+// The script without its comments and the words between quotation marks, line for line.
+[[nodiscard]] std::string lua_code(std::string_view script);
 // The words between quotation marks in a script, each once: what it may name as a result, a goal or a text.
 [[nodiscard]] std::set<std::string, std::less<>> script_strings(std::string_view script);
 // Warnings about goals that cannot be reached in time and, with a script, about maps and ways that nothing but a
