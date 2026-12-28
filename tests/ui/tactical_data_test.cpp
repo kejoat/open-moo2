@@ -219,3 +219,65 @@ TEST_CASE("tactical screen: a long weapon name stays in the list of the panel (n
     write_picture(drawn(**panel, true), "weapons.png");
     write_picture(drawn(**panel, false), "weapons-original.png");
 }
+
+// The same through the screen as the program makes it, with the art as the game loads it (#1840): without the screen
+// handing its flag on, the names run out.
+TEST_CASE("tactical screen: the screen of a battle shortens a long weapon name (needs MOO2_LBX_DIR)",
+          "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::CombatRules::from_rule_file(*file);
+    const auto moves = sim::TacticalRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    REQUIRE(moves.has_value());
+    const auto parsed = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(parsed.has_value());
+    const auto panel = ui::load_tactical_panel_art(assets);
+    REQUIRE(panel);
+    ui::TacticalPanelArt long_names = **panel;
+    long_names.texts.names = std::make_shared<const std::vector<std::string>>(512, "Wwwwwwwwww Wwwwwwwwwww");
+    const auto drawn = [&](bool shorten) {
+        auto run = std::make_unique<ui::TacticalRun>();
+        run->state = parsed->state;
+        run->pictures = parsed->pictures;
+        run->combat = &*rules;
+        run->rules = &*moves;
+        sim::CombatState& c = run->state.combat;
+        run->state.side_auto = 0;
+        run->state.auto_attacker = 0;
+        run->state.auto_defender = 0;
+        c.players.w8(c.ships.u8(1, sf::owner), sim::pf::control, 0x64);
+        c.ships.w16(1, sf::weapon(0, sf::w_id), 6);
+        c.ships.w16(1, sf::weapon(0, sf::w_mods), 2);
+        c.ships.w8(1, sf::weapon(0, sf::w_count), 12);
+        c.ships.w8(1, sf::weapon(0, sf::w_shots), 12);
+        c.ships.w8(1, sf::weapon(0, sf::w_state), 1);
+        run->panel = std::make_shared<const ui::TacticalPanelArt>(long_names);
+        run->shorten_names = shorten;
+        const ui::TacticalSetup setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+        const auto map = ui::load_tactical_art(assets, setup);
+        REQUIRE(map);
+        ui::TacticalScreen screen(setup, *map, std::move(run));
+        screen.set_canvas({640, 480});
+        ui::Surface surface;
+        screen.draw(surface);
+        return surface;
+    };
+    const ui::Surface whole = drawn(false);
+    const ui::Surface cut = drawn(true);
+    int differ = 0;
+    for (std::int32_t y = ui::kTacticalList.y1; y <= ui::kTacticalList.y2; ++y) {
+        for (std::int32_t x = ui::kTacticalList.x2 + 1; x < ui::kTacticalList.x2 + 60; ++x) {
+            differ += whole.pixels().at({x, y}) != cut.pixels().at({x, y}) ? 1 : 0;
+        }
+    }
+    CHECK(differ > 0);
+    write_picture(cut, "battle-screen.png");
+}

@@ -6,7 +6,9 @@
 #include <cstdlib>
 #include <span>
 #include <utility>
+#include <vector>
 
+#include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -471,7 +473,7 @@ namespace {
 // The lines of a text in a box of this width.
 std::size_t lines_of(const NativePainter& painter, std::string_view text, std::int32_t width) {
     const std::int32_t room = shape_of({.width = width}, 2).panel.list().w - 2 * kTextPad;
-    return wrap_paragraphs(painter, {.font = 2}, text, room).size();
+    return wrap_paragraphs(painter, {.font = 2}, text, room, true).size();
 }
 
 // Whether the box holds the text at one of its widths.
@@ -480,21 +482,33 @@ bool holds(const NativePainter& painter, std::string_view text) {
                                [&](std::int32_t width) { return lines_of(painter, text, width) <= kTutorialLines; });
 }
 
+// Whether the heading is wider than `room` as draw_metal_title writes it: in the drawn letters at their narrowest, or,
+// with a sign that has none, in the game's font.
+bool too_wide(const NativePainter& painter, const std::string& title, std::int32_t room) {
+    const std::string words = upper_utf8(title);
+    return can_letter(words) ? letter_word(words, kTitleLetters, kLetterTiers - 1).size.w > room
+                             : painter.width({.font = 4, .outline = 1, .bold = true}, words) > room;
+}
+
 // A heading of an author may be wider than the box: its words lose their end, the page count behind them stays (#2001).
-std::string fitting_title(std::string title, std::int32_t room) {
-    const auto wide = [room](const std::string& text) {
-        return fitted_word(upper_utf8(text), kTitleLetters, room).size.w > room;
-    };
-    if (!wide(title)) {
+std::string fitting_title(const NativePainter& painter, const std::string& title, std::int32_t room) {
+    if (!too_wide(painter, title, room)) {
         return title;
     }
     const std::size_t blank = title.rfind(' ');
     const std::string tail = blank == std::string::npos ? std::string{} : title.substr(blank);
-    std::string head = title.substr(0, blank);
-    while (!head.empty() && wide(head + "..." + tail)) {
-        drop_last_character(head);
+    const std::string head = title.substr(0, blank);
+    std::vector<std::size_t> ends{0};  // where each letter of the head ends
+    for (std::size_t at = 0; at < head.size();) {
+        at += utf8_sign(std::string_view{head}.substr(at));
+        ends.push_back(at);
     }
-    return head + "..." + tail;
+    std::size_t fits = 0, over = ends.size();  // letters kept: halved until the most that still fit are found
+    while (fits + 1 < over) {
+        const std::size_t middle = (fits + over) / 2;
+        (too_wide(painter, head.substr(0, ends[middle]) + "..." + tail, room) ? over : fits) = middle;
+    }
+    return head.substr(0, ends[fits]) + "..." + tail;
 }
 
 }  // namespace
@@ -502,11 +516,12 @@ std::string fitting_title(std::string title, std::int32_t room) {
 bool tutorial_text_fits(const MetalArt& art, std::string_view text) {
     Surface surface;
     const NativePainter painter(surface, art.palette, art.fonts.get());
-    // As the author wrote it, its line breaks as blanks: what is too long this way refused a campaign before the box
-    // turned pages, and no other campaign is refused now.
-    std::string flat{text};
-    std::ranges::replace(flat, '\n', ' ');
-    return holds(painter, flat);
+    // The measure from before the box turned pages, to the letter: a line break is a sign without width in it. It only
+    // says which campaign is refused; no other one is refused now than then.
+    return std::ranges::any_of(kFitWidths, [&](std::int32_t width) {
+        const std::int32_t room = shape_of({.width = width}, 2).panel.list().w - 2 * kTextPad;
+        return painter.wrap({.font = 2}, text, room).size() <= kTutorialLines;
+    });
 }
 
 std::vector<std::string> tutorial_text_pages(const MetalArt& art, std::string_view text) {
@@ -517,18 +532,21 @@ std::vector<std::string> tutorial_text_pages(const MetalArt& art, std::string_vi
     // Word by word, each with the blank or line break before it.
     for (std::size_t at = 0; at < text.size();) {
         const std::size_t end = std::min(text.find_first_of(" \n", at + 1), text.size());
-        const std::string_view word = text.substr(at, end - at);
+        std::string_view word = text.substr(at, end - at);
         at = end;
+        const std::string_view bare = word.substr(std::min(word.find_first_not_of(" \n"), word.size()));
+        if (page.empty()) {
+            word = bare;
+        }
         const std::string longer = page + std::string{word};
         if (!page.empty() && !holds(painter, longer)) {
-            pages.push_back(
-                std::exchange(page, std::string{word.substr(word.find_first_not_of(" \n") == std::string_view::npos
-                                                                ? word.size()
-                                                                : word.find_first_not_of(" \n"))}));
+            page.erase(page.find_last_not_of(" \n") + 1);
+            pages.push_back(std::exchange(page, std::string{bare}));
         } else {
             page = longer;
         }
     }
+    page.erase(page.find_last_not_of(" \n") + 1);
     if (!page.empty() || pages.empty()) {
         pages.push_back(std::move(page));
     }
@@ -590,14 +608,19 @@ void TutorialLayer::draw_box(Surface& surface, const TutorialLayout& layout) con
     NativePainter painter(surface, art_->palette, art_->fonts.get());
     painter.image(cut_frame(art_->frame, {at->box.w, at->box.h}), at->panel.at);
     constexpr std::int32_t kTitleDown = 17, kTitleRoom = 20;  // as in the metal dialogs
-    draw_metal_title(painter, fitting_title(box_->title, at->box.w - 2 * kTitleRoom),
-                     {at->box.x + at->box.w / 2, at->box.y + kTitleDown}, at->box.w - 2 * kTitleRoom);
+    const std::int32_t room = at->box.w - 2 * kTitleRoom;
+    if (box_->title != title_of_ || room != title_room_) {  // once per heading and width, not for every picture
+        title_of_ = box_->title;
+        title_room_ = room;
+        title_shown_ = fitting_title(painter, title_of_, room);
+    }
+    draw_metal_title(painter, title_shown_, {at->box.x + at->box.w / 2, at->box.y + kTitleDown}, room);
     const TextLook body = lit_ > 0 ? TextLook{.font = 2, .shade = {34, 35, 40}, .body = {63, 63, 63}}
                                    : TextLook{.font = 2, .shade = {26, 27, 31}, .body = {52, 54, 58}};
     const render::Rect list = at->panel.list();
     render::Point line{list.x + kTextPad, list.y + 5};
     std::size_t lines = 0;
-    for (const std::string& text : wrap_paragraphs(painter, body, box_->text, list.w - 2 * kTextPad)) {
+    for (const std::string& text : wrap_paragraphs(painter, body, box_->text, list.w - 2 * kTextPad, true)) {
         if (lines++ == kTutorialLines) {
             break;
         }

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -497,4 +499,110 @@ TEST_CASE("tutorial box: a long text is told in pieces, each of which the box ho
     // Line breaks count: seven short lines do not stand in one box.
     CHECK(ui::tutorial_text_pages(**art, "a\nb\nc\nd\ne\nf").size() == 1);
     CHECK(ui::tutorial_text_pages(**art, "a\nb\nc\nd\ne\nf\ng").size() == 2);
+}
+
+// No page is refused that was accepted before the box turned pages: a line break in it was a sign without width
+// (#2001). Many made-up pages at the limit, each against the same one without its line breaks, which every measure
+// counts alike.
+TEST_CASE("tutorial box: a page is refused as before, whatever its line breaks (needs MOO2_LBX_DIR)",
+          "[ui][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    std::uint32_t seed = 12345;
+    const auto next = [&seed](std::uint32_t below) {
+        seed = seed * 1103515245U + 12345U;
+        return (seed >> 16U) % below;
+    };
+    int fit = 0, refused = 0;
+    for (int n = 0; n < 1500; ++n) {
+        std::string text;
+        const std::size_t length = 250 + next(400);
+        while (text.size() < length) {
+            text += std::string(1 + next(12), "imeoWl."[next(7)]);
+            text += next(6) == 0 ? "\n" : " ";
+        }
+        text.pop_back();
+        std::string glued = text;
+        std::erase(glued, '\n');
+        const bool before = ui::tutorial_text_fits(**art, glued);
+        INFO(n << ": " << text);
+        REQUIRE(ui::tutorial_text_fits(**art, text) == before);
+        ++(before ? fit : refused);
+    }
+    CHECK(fit > 100);
+    CHECK(refused > 100);
+}
+
+TEST_CASE("tutorial box: empty lines stay, and no piece begins with one (needs MOO2_LBX_DIR)", "[ui][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    // Four paragraphs with an empty line between are seven lines: two boxes.
+    const auto pieces = ui::tutorial_text_pages(**art, "a\n\nb\n\nc\n\nd");
+    CHECK(pieces == std::vector<std::string>{"a\n\nb\n\nc", "d"});
+    for (const std::string& piece : ui::tutorial_text_pages(**art, "\n\n\n1\n2\n3\n4\n5\n\n\n\n6\n7\n\n\n\n\n\n\n8")) {
+        INFO(piece);
+        CHECK_FALSE(piece.starts_with('\n'));
+        CHECK_FALSE(piece.ends_with('\n'));
+    }
+}
+
+// The heading of an author, of 4000 letters or with a sign that has no drawn letter, stays in the box, and is worked
+// out once, not for every picture (#2001).
+TEST_CASE("tutorial box: a heading of an author stays in the box and costs little (needs MOO2_LBX_DIR)",
+          "[ui][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    const auto marks = ui::load_tutorial_mark_art(assets);
+    REQUIRE(marks);
+    std::string signs;
+    for (int k = 0; k < 8; ++k) {
+        signs += "\"WWWW\" ";
+    }
+    for (const std::string& title : {std::string(4000, 'W') + " 1/5", signs + " 1/5"}) {
+        ui::TutorialLayer layer;
+        layer.set_art(*art, *marks);
+        ui::TutorialBox box;
+        box.title = title;
+        box.text = "Text.";
+        box.buttons = {"Next", "End guide"};
+        ui::Surface surface;
+        surface.set_palette((*art)->palette);
+        layer.show(box, surface.pixels().size(), {});
+        const auto started = std::chrono::steady_clock::now();
+        for (int k = 0; k < 40; ++k) {
+            layer.draw(surface);
+        }
+        const auto took =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
+        std::printf("40 pictures with a heading of %zu letters: %lld ms\n", title.size(),
+                    static_cast<long long>(took.count()));
+        CHECK(took.count() < 4000);
+        const auto at = layer.layout();
+        REQUIRE(at);
+        int outside = 0;
+        for (std::int32_t y = 0; y < surface.height(); ++y) {
+            for (std::int32_t x = 0; x < surface.width(); ++x) {
+                outside += at->box.contains({x, y}) || surface.pixels().at({x, y}) == 0 ? 0 : 1;
+            }
+        }
+        CHECK(outside == 0);
+    }
 }
