@@ -329,3 +329,15 @@ TEST_CASE("build lists: natives who join are a new colony for the list (needs MO
     }
     CHECK(joined > 0);
 }
+
+TEST_CASE("build lists: switched off at his turn a new colony's note is dropped (#2085)", "[app][build-lists]") {
+    app::Session session;
+    session.comforts = ComfortFeatures{};
+    session.comforts.build_lists = false;
+    session.save = small_game();
+    const BuildWait items{.empire = 0, .colony = 1, .items = {kListHousing}};
+    const BuildWait others{.empire = 1, .colony = 2, .items = {}, .new_colony = true};
+    session.build_waits = {{.empire = 0, .colony = 0, .items = {}, .new_colony = true}, items, others};
+    app::bring_in_waiting(session);
+    CHECK(session.build_waits == std::vector{items, others});  // what waited waits on, another human's note stays
+}

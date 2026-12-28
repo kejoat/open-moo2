@@ -482,9 +482,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         record_seat_events(session);
         drawer.fleets_noted = true;
         session.undo.end_chain(UndoEnd::turn);  // the program's own orders of this turn are not taken back
-    } else if (!drawer.fleets_noted) {
-        note_known_fleets(session);  // a game was loaded: what stands there now is not new
-        drawer.fleets_noted = true;
+    } else {
+        drop_new_colony_notes(session);  // as at another computer: a game saved there after an undo (#2085)
+        if (!drawer.fleets_noted) {
+            note_known_fleets(session);  // a game was loaded: what stands there now is not new
+            drawer.fleets_noted = true;
+        }
     }
     auto map = map_of_seat(session, name, first_look);
     if (map) {
