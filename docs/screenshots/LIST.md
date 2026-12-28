@@ -35,3 +35,10 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q130-1.webp | Race buttons at real size: Dark, as they stand, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q130-2.webp | Race buttons at real size: Lit, under the pointer, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q130-3.webp | Race buttons, four times as large: English word, with the painted one on top, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q130-4.webp | Race buttons, four times as large: German word, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q130-5.webp | Game menu, the same steps: As they stand, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q130-6.webp | Game menu, the same steps: Held down, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q130-7.webp | Game menu, the same steps: Four times as large, as it stands and held, for question Q130 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
