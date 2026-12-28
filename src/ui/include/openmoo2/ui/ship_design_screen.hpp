@@ -151,8 +151,13 @@ public:
                      Store store = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
-    // A refusal lies over the design.
-    [[nodiscard]] std::int64_t shown_page() const override { return warning_.empty() && notice_.empty() ? 0 : 1; }
+    // A refusal lies over the design, or a box is open.
+    [[nodiscard]] std::int64_t shown_page() const override {
+        return !warning_.empty() || !notice_.empty() ? 1 : box_open() ? 2 : 0;
+    }
+    // Five areas: hull, shield and computer, weapons, special systems, buttons; an open box has areas of its own.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    std::int32_t scroll_list(std::int32_t lines) override;  // of an open box
     [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] ScreenHelp help() const override {
         if (!notice_.empty() || !warning_.empty()) {
@@ -243,7 +248,20 @@ private:
         int index = 0;
         friend bool operator==(const Hit&, const Hit&) = default;
     };
+    // The places of the main screen; where two share a pixel the first one counts. A count button that can do nothing
+    // now is `dull`: no click hits it, but the mark stays on it when the count has come to its end.
+    struct Field {
+        render::Rect rect{};
+        Hit hit{};
+        bool dull = false;
+    };
+    [[nodiscard]] std::vector<Field> fields() const;
     [[nodiscard]] Hit hit(render::Point at) const;
+    [[nodiscard]] MarkFields box_mark_fields() const;
+    [[nodiscard]] DesignListScroll* open_list() noexcept {
+        return special_ ? &special_->scroll : weapon_ ? &weapon_->scroll : nullptr;
+    }
+    void box_opened();
     [[nodiscard]] bool can_build() const;
     [[nodiscard]] bool box_open() const { return part_ || special_ || weapon_; }
     void close_box();
@@ -281,8 +299,9 @@ private:
     std::optional<DesignPartBox> part_{};
     std::optional<DesignSpecialBox> special_{};
     std::optional<DesignWeaponBox> weapon_{};
-    ShipDesignLook behind_{};            // the dark screen behind an open box
-    sim::ShipDesignView behind_view_{};  // with the replaced part taken out of the read-outs
+    ShipDesignLook behind_{};                   // the dark screen behind an open box
+    sim::ShipDesignView behind_view_{};         // with the replaced part taken out of the read-outs
+    std::optional<std::int64_t> mark_below_{};  // where the mark stood when the box opened: it comes back there
     std::shared_ptr<DesignScreenMemory> memory_ = std::make_shared<DesignScreenMemory>();
 
     std::optional<std::string> typing_{};

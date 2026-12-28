@@ -83,7 +83,11 @@ public:
         return list_scroll_.track().contains(press) || page_scroll_.track().contains(press) ||
                search_field().contains(press);
     }
-    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
+    [[nodiscard]] MarkFields mark_fields() const override;  // what its keys stand on
+    // The parts of the window: Tab goes from one to the next, the arrows stay inside, Enter presses. Letters search in
+    // each of them.
+    enum class BookPart : std::uint8_t { list, links, chapters, buttons };
+    [[nodiscard]] BookPart part() const noexcept { return part_; }
     void draw(Surface& surface) override;
 
     // This window lies over the tree: Back leads there, Close also closes what is below (through `close_all`).
@@ -132,6 +136,12 @@ private:
     void choose_area(BookArea area);
     Transition back();
     Transition key(const InputEvent& event);
+    Transition press_button(std::size_t button);
+    Transition press_part();  // Enter
+    [[nodiscard]] std::size_t link_count() const noexcept { return page_ ? book_->pages[*page_].links.size() : 0; }
+    void next_part(bool back);
+    bool step_part(int by);                                     // false = the arrow means something else here
+    [[nodiscard]] std::optional<std::size_t> link_row() const;  // the row of the lit link, known after a draw
     void layout_rows(const NativePainter& painter);
     [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
@@ -156,6 +166,9 @@ private:
     render::Point query_at_{};  // where its letters begin (known after a draw)
     std::vector<std::size_t> shown_{};
     std::size_t focus_ = 0;
+    BookPart part_ = BookPart::list;
+    std::size_t part_at_ = 0;      // the lit link, chapter or button
+    render::Point mouse_{-1, -1};  // where the mouse was last: a real movement leads back to the list
     std::optional<std::size_t> page_{};
     std::vector<std::size_t> history_{};
     std::vector<Row> rows_{};

@@ -54,7 +54,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 53> kHelp{{
+constexpr std::array<KeyHelp, 54> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -116,6 +116,7 @@ constexpr std::array<KeyHelp, 53> kHelp{{
      "map_areas"},
     {"Arrows, Enter", "Pfeile, Enter", "In windows: mark and press", "In Fenstern: markieren, drücken", nullptr,
      "window_mark"},  // no action: these keys cannot be changed (field_mark.hpp)
+    {"Tab", "Tab", "In windows: to the next part", "In Fenstern: zum nächsten Teil", nullptr, "window_mark"},
     {"Shift + Enter", "Umschalt + Enter", "In windows: explain the mark", "In Fenstern: Markiertes erklären", nullptr,
      "window_mark"},
     {"Number pad", "Ziffernblock", "Digits; without Num Lock arrows", "Ziffern; ohne Num Lock Pfeile", nullptr},

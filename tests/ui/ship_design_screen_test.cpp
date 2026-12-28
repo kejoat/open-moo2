@@ -893,10 +893,11 @@ TEST_CASE("ship design screen: Classic's keys", "[ui][ship_design][classic]") {
             walk.letter('-');  // to the first line
         }
         CHECK(s.weapon_box()->scroll.first() == 0);
-        walk.press({Key::down});
-        CHECK(s.weapon_box()->scroll.first() == (classic ? 0 : 1));
+        walk.press({Key::down});  // in the Remake it shows the mark
+        CHECK(s.weapon_box()->scroll.first() == 0);
+        CHECK(walk.stack.marked_place().has_value() == !classic);
         walk.letter('+');
-        CHECK(s.weapon_box()->scroll.first() == (classic ? 1 : 2));
+        CHECK(s.weapon_box()->scroll.first() == 1);
         walk.letter('a');  // ACCEPT
         CHECK(s.weapon_box() == nullptr);
         walk.letter('l');  // CLEAR
@@ -904,4 +905,186 @@ TEST_CASE("ship design screen: Classic's keys", "[ui][ship_design][classic]") {
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
     }
+}
+
+namespace {
+
+// The screen in a stack, what it stores is counted.
+struct DesignWalk {
+    int stored = 0;
+    const ui::ShipDesignScreen* screen = nullptr;
+    openmoo2::test::KeyWalk keys;
+    explicit DesignWalk(bool classic = false) : keys(make_screen(), classic) {}
+
+private:
+    std::unique_ptr<ui::Screen> make_screen() {
+        auto made = std::make_unique<ui::ShipDesignScreen>(
+            editor(), art_with_fill(), [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
+            [this](const sim::DesignEditor&) {
+                ++stored;
+                return ui::Transition::pop();
+            });
+        made->set_fill([](sim::DesignEditor& ship) { ship.set_name("Filled"); });
+        screen = made.get();
+        return made;
+    }
+};
+// The areas of the main screen.
+constexpr std::size_t kHull = 0, kPanels = 1, kWeapons = 2, kSpecials = 3, kButtons = 4;
+
+}  // namespace
+
+TEST_CASE("ship design with keys: a ship from its size to BUILD (#1970)", "[ui][ship_design][mark]") {
+    using ui::Key;
+    DesignWalk w;
+    const auto& s = *w.screen;
+    w.keys.press({Key::down});  // shows the mark on the first weapon
+    CHECK(w.keys.area() == kWeapons);
+    CHECK(s.weapon_box() == nullptr);
+    // The size.
+    w.keys.to_area(kHull);
+    w.keys.press({Key::down, Key::enter});
+    CHECK(s.design().spec().hull == 2);
+    // The shield.
+    w.keys.to_area(kPanels);
+    w.keys.press({Key::enter});
+    REQUIRE(s.part_box() != nullptr);
+    CHECK_FALSE(s.part_box()->computer);
+    const int shield = s.design().spec().shield;
+    w.keys.press({Key::down, Key::enter});
+    CHECK(s.part_box() == nullptr);
+    CHECK(s.design().spec().shield != shield);
+    CHECK(w.keys.area() == kPanels);  // where the box was opened
+    // One more of the weapon, as fast as somebody types; then the first empty row and a weapon of its list.
+    w.keys.to_area(kWeapons);
+    w.keys.press({Key::left, Key::left, Key::enter});
+    w.keys.press_quickly(Key::enter);
+    CHECK(s.design().spec().weapons[0].count == 3);
+    w.keys.press({Key::right, Key::right, Key::down, Key::enter});
+    REQUIRE(s.weapon_box() != nullptr);
+    CHECK(s.weapon_box()->choice.weapon == 0);  // the mark begins on it
+    w.keys.press({Key::down, Key::enter});
+    REQUIRE(s.weapon_box() != nullptr);
+    const int weapon = s.weapon_box()->choice.weapon;
+    CHECK(weapon > 0);
+    w.keys.press({Key::tab, Key::tab, Key::down, Key::enter});  // filters, arcs
+    CHECK(s.weapon_box()->choice.arc == 2);
+    w.keys.press({Key::tab, Key::enter});  // modifications
+    CHECK(s.weapon_box()->choice.mods != 0);
+    w.keys.press({Key::tab, Key::enter});  // ACCEPT
+    CHECK(s.weapon_box() == nullptr);
+    CHECK(s.design().spec().weapons[1].weapon == weapon);
+    CHECK(s.design().spec().weapons[1].arc == 2);
+    CHECK(w.keys.area() == kWeapons);
+    // A special system.
+    w.keys.to_area(kSpecials);
+    w.keys.press({Key::enter});
+    REQUIRE(s.special_box() != nullptr);
+    w.keys.press({Key::down, Key::enter});
+    CHECK(s.special_box() == nullptr);
+    CHECK(s.design().special_at(0) > 0);
+    // The name.
+    w.keys.to_area(kHull);
+    w.keys.press({Key::left});
+    while (!s.typing()) {
+        w.keys.press({Key::up, Key::enter});
+    }
+    w.keys.letter('Q');
+    w.keys.press({Key::enter});
+    CHECK_FALSE(s.typing());
+    CHECK(s.design().name() == "Q");
+    // The buttons begin on the one that leaves the old design as it is.
+    w.keys.to_area(kButtons);
+    CHECK(w.keys.stack.marked_place()->x == ui::kDesignCancelAt.x);
+    CHECK(w.stored == 0);
+    w.keys.press({Key::right, Key::enter});
+    CHECK(w.stored == 1);
+    CHECK(w.keys.stack.finished());
+}
+
+TEST_CASE("ship design with keys: every place can be reached and does what is lit (#1970)", "[ui][ship_design][mark]") {
+    using ui::Key;
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{854, 480}, render::Size{960, 540}}) {
+        CAPTURE(canvas.w);
+        DesignWalk w;
+        w.keys.stack.set_canvas(canvas);
+        w.keys.wait(1);
+        const auto& s = *w.screen;
+        CHECK(openmoo2::test::arrows_reach_areas(s.mark_fields()));
+        w.keys.to_area(kPanels);
+        w.keys.press({Key::right, Key::down, Key::enter});
+        REQUIRE(s.part_box() != nullptr);
+        CHECK(s.part_box()->computer);
+        CHECK(openmoo2::test::arrows_reach_areas(s.mark_fields()));
+        w.keys.press({Key::escape});
+        CHECK(s.part_box() == nullptr);
+        // Every line of the long lists, with the arrow alone; at the end it goes round.
+        for (const std::size_t area : {kWeapons, kSpecials}) {
+            w.keys.to_area(area);
+            w.keys.press({Key::enter});
+            REQUIRE((s.weapon_box() != nullptr || s.special_box() != nullptr));
+            CHECK(openmoo2::test::arrows_reach_areas(s.mark_fields()));
+            const std::size_t rows =
+                s.weapon_box() != nullptr ? s.weapon_box()->rows.size() : s.special_box()->options.size();
+            REQUIRE(rows > 10);
+            std::vector<std::int64_t> seen;
+            w.keys.press({Key::tab});
+            w.keys.press({Key::tab});
+            w.keys.to_area(0);
+            for (std::size_t n = 0; n < rows; ++n) {
+                seen.push_back(s.marked_name().value_or(-1));
+                w.keys.press({Key::down});
+            }
+            CHECK(s.marked_name() == seen.front());
+            std::ranges::sort(seen);
+            CHECK(std::ranges::unique(seen).empty());
+            w.keys.press({Key::escape});
+            CHECK(w.keys.area() == area);
+        }
+        CHECK(w.keys.stack.size() == 1);
+    }
+}
+
+TEST_CASE("ship design with keys: the light stays on a count button that has come to its end (#1970)",
+          "[ui][ship_design][mark]") {
+    using ui::Key;
+    DesignWalk w;
+    const auto& s = *w.screen;
+    w.keys.to_area(kWeapons);
+    w.keys.press({Key::left, Key::left, Key::enter, Key::right, Key::enter});
+    CHECK(s.design().spec().weapons[0].count == 1);
+    const auto lit = w.keys.stack.marked_place();
+    w.keys.press({Key::enter, Key::enter});  // nothing to take away any more
+    CHECK(s.design().spec().weapons[0].count == 1);
+    CHECK(w.keys.stack.marked_place() == lit);
+    CHECK(s.weapon_box() == nullptr);
+}
+
+TEST_CASE("ship design with keys: a second quick Enter does nothing in the box it has opened (#1970)",
+          "[ui][ship_design][mark]") {
+    using ui::Key;
+    DesignWalk w;
+    const auto& s = *w.screen;
+    w.keys.to_area(kWeapons);
+    w.keys.press({Key::enter});
+    REQUIRE(s.weapon_box() != nullptr);
+    w.keys.press_quickly(Key::enter);
+    CHECK(s.weapon_box() != nullptr);
+    // A refusal is read first, then the mark is back where it was.
+    w.keys.press({Key::escape});
+    DesignWalk none;
+    CHECK(none.keys.area() == 0);
+}
+
+TEST_CASE("ship design with keys: Classic knows none of it (#1970)", "[ui][ship_design][mark][classic]") {
+    using ui::Key;
+    DesignWalk w(true);
+    const auto before = w.screen->design().spec();
+    w.keys.press({Key::tab, Key::down, Key::right, Key::tab, Key::space, Key::page_down, Key::home, Key::enter});
+    CHECK_FALSE(w.keys.stack.marked_place());
+    CHECK(w.screen->design().spec() == before);
+    CHECK(w.screen->weapon_box() == nullptr);
+    CHECK(w.screen->special_box() == nullptr);
+    CHECK(w.stored == 0);
+    CHECK(w.keys.stack.size() == 1);
 }

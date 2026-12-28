@@ -753,6 +753,29 @@ Transition CouncilScreen::finish(int answer) {
     return done_ ? done_(state_.vote, answer) : Transition::pop();
 }
 
+// The vote or the answer to the ruling. In the Remake the row that binds to nothing is lit first.
+void CouncilScreen::open_menu(CouncilStage menu) {
+    state_.stage = menu;
+    if (remake_) {
+        state_.hover = static_cast<std::int32_t>(council_menu_rows(*art_, view_, menu).size()) - 1;
+    } else if (menu == CouncilStage::answer_menu) {
+        state_.hover = -1;
+    }
+}
+
+MarkFields CouncilScreen::mark_fields() const {
+    MarkFields out;
+    if (!remake_ || reads_on()) {
+        return out;
+    }
+    for (const HeldButton& row : held_buttons()) {
+        out.places.push_back(row.field);
+    }
+    out.first = static_cast<std::size_t>(std::max(state_.hover, 0));
+    out.own_light = true;  // a lit row has other letters
+    return out;
+}
+
 // The next stage after a message.
 Transition CouncilScreen::advance() {
     OPENMOO2_LOG_DEBUG("ui", "council: advances from stage {}, step {}", static_cast<int>(state_.stage), state_.step);
@@ -762,19 +785,22 @@ Transition CouncilScreen::advance() {
             break;
         case CouncilStage::speech:
             state_.step = 0;
-            state_.stage = state_.steps.empty() ? CouncilStage::vote_menu : CouncilStage::ai_vote;
+            if (state_.steps.empty()) {
+                open_menu(CouncilStage::vote_menu);
+            } else {
+                state_.stage = CouncilStage::ai_vote;
+            }
             break;
         case CouncilStage::ai_vote:
             if (++state_.step >= state_.steps.size()) {
-                state_.stage = CouncilStage::vote_menu;
+                open_menu(CouncilStage::vote_menu);
             }
             break;
         case CouncilStage::vote_cast:
             state_.stage = state_.outcome.winner >= 0 ? CouncilStage::result : CouncilStage::no_result;
             break;
         case CouncilStage::result:
-            state_.stage = CouncilStage::answer_menu;
-            state_.hover = -1;
+            open_menu(CouncilStage::answer_menu);
             break;
         case CouncilStage::no_result:
             return finish(0);

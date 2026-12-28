@@ -221,6 +221,9 @@ void EncyclopediaScreen::look_at_language() {
 // Shows a page from its top and marks it in the list.
 void EncyclopediaScreen::show(std::size_t page) {
     page_ = page;
+    if (part_ == BookPart::links) {  // those of the page before are gone
+        part_ = BookPart::list;
+    }
     OPENMOO2_LOG_DEBUG("ui", "encyclopedia: page {}", page);
     page_scroll_.set_total(0);
     page_scroll_.scroll_to(0);
@@ -297,7 +300,96 @@ Transition EncyclopediaScreen::back() {
     return Transition::stay();
 }
 
-// Escape, arrows, Tab areas, paging, Enter and typing into the search.
+// The next part of the window that has something to press; the light begins at the chosen chapter, else at the first.
+void EncyclopediaScreen::next_part(bool back) {
+    constexpr int kParts = 4;
+    do {
+        part_ = static_cast<BookPart>((static_cast<int>(part_) + (back ? kParts - 1 : 1)) % kParts);
+    } while (part_ == BookPart::links && link_count() == 0);
+    part_at_ = part_ == BookPart::chapters ? static_cast<std::size_t>(area_) : 0;
+    while (part_ == BookPart::buttons && !buttons_.enabled(part_at_)) {
+        ++part_at_;  // CLOSE is always there
+    }
+    if (const auto row = link_row()) {
+        page_scroll_.show(*row);
+    }
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: keys in part {}", static_cast<int>(part_));
+}
+
+// An arrow inside a part that is not the list: `by` 1 forward, -1 back, round the end.
+bool EncyclopediaScreen::step_part(int by) {
+    const std::size_t count = part_ == BookPart::links      ? link_count()
+                              : part_ == BookPart::chapters ? kBookAreaCount
+                              : part_ == BookPart::buttons  ? buttons_.count()
+                                                            : 0;
+    if (count == 0) {
+        return false;
+    }
+    do {
+        part_at_ = (part_at_ + (by > 0 ? 1 : count - 1)) % count;
+    } while (part_ == BookPart::buttons && !buttons_.enabled(part_at_));
+    if (const auto row = link_row()) {
+        page_scroll_.show(*row);
+    }
+    return true;
+}
+
+std::optional<std::size_t> EncyclopediaScreen::link_row() const {
+    if (part_ != BookPart::links) {
+        return std::nullopt;
+    }
+    const auto at = std::ranges::find_if(
+        rows_, [this](const Row& row) { return row.kind == Row::Kind::link && row.link == part_at_; });
+    return at == rows_.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - rows_.begin())};
+}
+
+// Enter: what is lit. Something that was scrolled out of sight only comes back.
+Transition EncyclopediaScreen::press_part() {
+    switch (part_) {
+        case BookPart::list:
+            if (focus_ < shown_.size()) {
+                const bool seen = list_scroll_.nearest_seen(focus_) == focus_;
+                list_scroll_.show(focus_);
+                if (seen) {
+                    open(shown_[focus_]);
+                }
+            }
+            break;
+        case BookPart::links:
+            if (const auto row = link_row(); row && page_scroll_.nearest_seen(*row) != *row) {
+                page_scroll_.show(*row);
+            } else if (part_at_ < link_count()) {
+                open(book_->pages[*page_].links[part_at_].page);
+            }
+            break;
+        case BookPart::chapters:
+            choose_area(static_cast<BookArea>(part_at_));
+            break;
+        case BookPart::buttons:
+            return press_button(part_at_);
+    }
+    return Transition::stay();
+}
+
+// Back, Tech tree, Close.
+Transition EncyclopediaScreen::press_button(std::size_t button) {
+    if (button == 0) {
+        Transition out = back();
+        if (part_ == BookPart::buttons && !buttons_.enabled(0)) {
+            part_ = BookPart::list;  // nothing to go back to any more
+        }
+        return out;
+    }
+    if (button == 1) {
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: tech tree");
+        return tree_(closing_);
+    }
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: button");
+    *closing_ = over_tree_;
+    return Transition::pop();
+}
+
+// Escape, arrows, Tab from part to part, paging, Enter and typing into the search.
 Transition EncyclopediaScreen::key(const InputEvent& e) {
     const std::size_t last = shown_.empty() ? 0 : shown_.size() - 1;
     const auto page_step = static_cast<std::int32_t>(layout_.page_rows) - 1;
@@ -305,24 +397,37 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
         case Key::escape:
             OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: escape");
             return Transition::pop();
+        case Key::right:
+            if (part_ == BookPart::buttons) {
+                (void)step_part(1);
+                return Transition::stay();
+            }
+            break;
         case Key::left:
+            if (part_ == BookPart::buttons) {
+                (void)step_part(-1);
+                return Transition::stay();
+            }
             if (!query_.empty()) {  // in a search it moves the cursor
                 edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools());
                 return Transition::stay();
             }
             return back();
-        case Key::tab: {
-            const auto n = static_cast<std::size_t>(area_) + (e.shift ? kBookAreaCount - 1 : 1);
-            choose_area(static_cast<BookArea>(n % kBookAreaCount));
+        case Key::tab:
+            next_part(e.shift);
             return Transition::stay();
-        }
         case Key::up:
         case Key::down:
+            if (step_part(e.key == Key::down ? 1 : -1)) {
+                return Transition::stay();
+            }
+            [[fallthrough]];
         case Key::home:
         case Key::end:
             if (shown_.empty()) {
                 return Transition::stay();
             }
+            part_ = BookPart::list;
             focus_ = e.key == Key::up     ? focus_ - (focus_ > 0 ? 1 : 0)
                      : e.key == Key::down ? std::min(focus_ + 1, last)
                      : e.key == Key::home ? 0
@@ -337,28 +442,26 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             page_scroll_.scroll_by(page_step);
             return Transition::stay();
         case Key::enter:
-            if (focus_ < shown_.size()) {
-                open(shown_[focus_]);
-            }
-            return Transition::stay();
+            return press_part();
         default:
-            if (e.key == Key::backspace && query_.empty()) {
-                return back();
-            }
-            if (edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools()) == TextEdit::Did::changed) {
-                if (query_.empty() && page_) {
-                    area_ = book_->pages[*page_].area;  // the search may have opened a page of another area
-                }
-                refilter();
-                mark_open_page();
-                OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(),
-                                   shown_.size());
-                if (!query_.empty() && !shown_.empty()) {
-                    open(shown_.front());
-                }
-            }
-            return Transition::stay();
+            break;
     }
+    if (e.key == Key::backspace && query_.empty()) {
+        return back();
+    }
+    if (edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools()) == TextEdit::Did::changed) {
+        part_ = BookPart::list;
+        if (query_.empty() && page_) {
+            area_ = book_->pages[*page_].area;  // the search may have opened a page of another area
+        }
+        refilter();
+        mark_open_page();
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(), shown_.size());
+        if (!query_.empty() && !shown_.empty()) {
+            open(shown_.front());
+        }
+    }
+    return Transition::stay();
 }
 
 // The list row, area or link at a point, and their places.
@@ -408,6 +511,10 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
+    if (e.type != InputEvent::Type::mouse_move || e.pos != mouse_) {
+        part_ = BookPart::list;  // the mouse takes the light away, and Enter must not press what is not lit
+    }
+    mouse_ = e.pos;
     const FieldPlace line{query_at_, layout_.search.x + layout_.search.w - query_at_.x};
     if (edit_.mouse(e, search_field(), query_, [&](render::Point at) {
             return typed_line_at(line, query_, edit_, look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit),
@@ -417,16 +524,7 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     }
     const bool held = buttons_.active();
     if (const auto button = buttons_.handle(e)) {
-        if (*button == 0) {
-            return back();
-        }
-        if (*button == 1) {
-            OPENMOO2_LOG_DEBUG("ui", "encyclopedia: tech tree");
-            return tree_(closing_);
-        }
-        OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: button");
-        *closing_ = over_tree_;
-        return Transition::pop();
+        return press_button(*button);
     }
     if (held || buttons_.active()) {
         return Transition::stay();
@@ -549,10 +647,23 @@ std::vector<std::vector<std::string>> EncyclopediaScreen::fact_lines() const {
     return out;
 }
 
-// The line the keys stand on, for the mark's light.
+// What the keys stand on, for the mark's light.
 MarkFields EncyclopediaScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::orange;
+    if (part_ == BookPart::links) {
+        out.chosen = link_rect(part_at_);
+        return out;
+    }
+    if (part_ == BookPart::chapters) {
+        const render::Rect& all = layout_.areas;
+        out.chosen = render::Rect{all.x, all.y + static_cast<std::int32_t>(part_at_) * kBookRow, all.w, kBookRow};
+        return out;
+    }
+    if (part_ == BookPart::buttons) {
+        out.chosen = buttons_.rect(part_at_);
+        return out;
+    }
     if (focus_ < shown_.size() && focus_ >= list_scroll_.first() && focus_ - list_scroll_.first() < layout_.list_rows) {
         const render::Rect& bar = layout_.entry_bar;
         render::Rect line{layout_.panel.list().x,
