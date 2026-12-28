@@ -72,6 +72,11 @@ void tell_no_map(Session& session, std::string_view error, bool ran, bool turn_b
 // A question of the game that cannot be shown stays open: the player is told, and TURN asks again.
 // False = not because of a file of the data.
 bool hold_question(Session& session, std::string_view error, bool research = false);
+// What a player can do about a file that cannot be read, as the start of a sentence (no full stop): an imported game
+// can be imported again, a folder that no import made can only get the file back.
+[[nodiscard]] std::string repair_advice(const Session& session);
+// The box's text about a colony without a project whose screen cannot be shown (#1803).
+[[nodiscard]] std::string idle_colony_text(const Session& session, std::string_view colony, std::string_view file);
 // The end of the game cannot be shown (#1146): the player is told why, whatever the reason, and TURN tries again.
 void hold_end(Session& session, std::string_view error);
 

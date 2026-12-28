@@ -523,8 +523,9 @@ void ImportFlow::cancel() {
 
 void ImportFlow::back_to_list() {
     const std::scoped_lock lock(mutex_);
-    if (state_.phase == FlowPhase::failed) {
+    if (state_.phase == FlowPhase::failed || state_.phase == FlowPhase::done) {
         state_.phase = FlowPhase::choose;
+        state_.result.reset();
         state_.error.clear();
         state_.error_code.clear();
         state_.error_message = {};

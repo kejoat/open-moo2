@@ -33,7 +33,8 @@ Rules of the layer:
   a second time after 150 ms. A battle, the council or a question in the middle of a turn that cannot be shown gives the
   turn up (a turn from a save keeps its record, [`battle-save.md`](battle-save.md)); a question after the turn waits until TURN is pressed, and its box says
   to put the file back or to import again. In the Remake (#1803) the choice of a research field opens with black behind it when the scientist's pictures are
-  missing, and a colony that builds nothing whose screen cannot be shown does not hold the turn (its queue stays empty, one box names the file). Data of versions before 1.3 never had some text files
+  missing, and a colony that builds nothing whose screen cannot be shown does not hold the turn (its queue stays empty, a box names the colony and the file, and the next one
+  is asked). A question about conquered people on that screen still holds the turn. Data of versions before 1.3 never had some text files
   (`ESTRINGS`, `HESTRNGS`, `KENTEXT1`, `JIMTEXT2`, `RSTRING0`, `BILLTEX2`): a turn runs without all of them, but no game can be
   started or loaded from such data, and the program says so at the start (#1799, [`first-start.md`](first-start.md)).
 - **The original's validation, not the screen's:** the sim accepts exactly what the original's screens can produce

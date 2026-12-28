@@ -109,10 +109,11 @@ constexpr std::array kGerman{
         "dein Spiel Version 1.31 ({1} Dateien weichen von 1.31 ab, zum Beispiel {3}, und {2} Dateien eines "
         "englischen 1.31-Spiels fehlen)."},
     // Version 1.1 and 1.2 without the patch (issue #1799).
-    Template{"note-unplayable",
-             "Deine Kopie ist: {0}. OpenMOO2 kann sie noch nicht spielen: Kein Spiel lässt sich beginnen oder laden, "
-             "weil Dateien fehlen, die erst mit späteren Versionen kamen. Es hilft der offizielle Patch 1.31: Füge ihn "
-             "jetzt oder später als weitere Quelle hinzu, dann wird dein Spiel Version 1.31."},
+    Template{
+        "note-unplayable",
+        "Deine Kopie ist: {0}. OpenMOO2 kann sie noch nicht spielen: Kein Spiel lässt sich beginnen oder laden, "
+        "weil Dateien fehlen, die erst mit späteren Versionen kamen. Es hilft der englische offizielle Patch 1.31: "
+        "Gib ihn dem Import mit dieser Kopie oder später allein, dann wird dein Spiel Version 1.31."},
     // The official patch over an older copy (issue #584).
     Template{"note-patched",
              "Deine Kopie war: {0}. Darüber wurde gelegt: {1} ({2} Dateien ersetzt oder ergänzt). Dein Spiel ist jetzt "

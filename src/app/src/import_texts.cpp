@@ -45,6 +45,7 @@ constexpr ImportLabels kEnglish{
     .hint_keys = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / quit",
     .importing_title = "Importing your copy",
     .done_title = "Your game is ready",
+    .unplayable_title = "Imported, the patch is missing",
     .failed_title = "The import stopped",
     .dialog_folder_title = "Folder of the game",
     .dialog_image_filter = "Disc images",
@@ -86,6 +87,7 @@ constexpr ImportLabels kGerman{
     .hint_keys = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / beenden",
     .importing_title = "Deine Kopie wird importiert",
     .done_title = "Dein Spiel ist bereit",
+    .unplayable_title = "Importiert, der Patch fehlt",
     .failed_title = "Der Import wurde angehalten",
     .dialog_folder_title = "Ordner des Spiels",
     .dialog_image_filter = "Disc-Abbilder",
@@ -164,24 +166,52 @@ std::string needed_files_text(const std::vector<std::string>& missing, Language 
                        names);
 }
 
-std::string outdated_data_text(Language l, bool here) {
+std::string outdated_data_text(Language l, bool here, OldData whose, std::string_view folder) {
+    // Versions 1.1 and 1.2 have English texts only, so only the English patch can be laid over them.
+    if (whose != OldData::imported) {
+        if (here) {
+            return de(l) ? "Der Ordner mit den Spieldaten ist ein installiertes Spiel der Version 1.1 oder 1.2; in ihn "
+                           "lässt sich nichts importieren. Beende, nenne einen leeren Ordner als Datenordner und "
+                           "importiere dieses Spiel mit dem englischen offiziellen Patch 1.31."
+                         : "The data folder is an installed game of version 1.1 or 1.2; nothing can be imported into "
+                           "it. Quit, name an empty folder as data folder and import this game together with the "
+                           "English official patch 1.31.";
+        }
+        const bool settings = whose == OldData::settings_folder;
+        if (de(l)) {
+            return std::format(
+                "Das Spiel kann nicht starten. {} ist ein installiertes Spiel der Version 1.1 oder 1.2, und OpenMOO2 "
+                "kann es noch nicht spielen.\n\nEs hilft der englische offizielle Patch 1.31: {} und importiere dieses "
+                "Spiel zusammen mit dem Patch.",
+                folder,
+                settings ? "Trage in der Konfigurationsdatei bei data_dir einen leeren Ordner ein, starte neu"
+                         : "Starte das Programm mit --import-screen und --data mit einem leeren Ordner");
+        }
+        return std::format(
+            "The game cannot start. {} is an installed game of version 1.1 or 1.2, and OpenMOO2 cannot play it "
+            "yet.\n\nWhat helps is the English official patch 1.31: {} and import this game together with the patch.",
+            folder,
+            settings ? "set data_dir in the configuration file to an empty folder, start again"
+                     : "start the program with --import-screen and --data with an empty folder");
+    }
     if (here) {
         return de(l)
-                   ? "Dein importiertes Spiel ist Version 1.1 oder 1.2, und OpenMOO2 kann es noch nicht spielen: Kein "
-                     "Spiel lässt sich beginnen oder laden. Es hilft der offizielle Patch 1.31: Füge ihn hier hinzu, "
-                     "mit \"Patch 1.31...\" als Archiv, mit \"Ordner...\" entpackt. Deine Kopie wird dabei nicht "
-                     "verändert."
-                   : "Your imported game is version 1.1 or 1.2, and OpenMOO2 cannot play it yet: no game can be "
-                     "started or loaded. What helps is the official patch 1.31: add it here, with \"Patch 1.31...\" "
-                     "as an archive, with \"Folder...\" when it is unpacked. Your copy is not changed by this.";
+                   ? "Dein importiertes Spiel ist Version 1.1 oder 1.2: Kein Spiel lässt sich beginnen oder laden. Es "
+                     "hilft der englische offizielle Patch 1.31: Füge ihn hinzu (\"Ordner...\" oder \"Abbild...\"), "
+                     "wähle dein importiertes Spiel und importiere."
+                   : "Your imported game is version 1.1 or 1.2: no game can be started or loaded. What helps is the "
+                     "English official patch 1.31: add it (\"Folder...\" or \"Disc image...\"), pick your imported "
+                     "game and import.";
     }
-    return de(l) ? "Das Spiel kann nicht starten. Die Spieldaten sind Version 1.1 oder 1.2, und OpenMOO2 kann sie noch "
-                   "nicht spielen: Dateien fehlen, die erst mit späteren Versionen kamen.\n\nEs hilft der offizielle "
-                   "Patch 1.31: Starte das Programm mit --import-screen und füge dein Spiel und den Patch hinzu. Deine "
-                   "Spielstände bleiben."
-                 : "The game cannot start. The game data are version 1.1 or 1.2, and OpenMOO2 cannot play them yet: "
-                   "files that came with later versions are missing.\n\nWhat helps is the official patch 1.31: start "
-                   "the program with --import-screen and add your game and the patch. Your saved games stay.";
+    return de(l)
+               ? "Das Spiel kann nicht starten. Die Spieldaten sind Version 1.1 oder 1.2, und OpenMOO2 kann sie noch "
+                 "nicht spielen: Dateien fehlen, die erst mit späteren Versionen kamen.\n\nEs hilft der englische "
+                 "offizielle Patch 1.31: Starte das Programm noch einmal und zusätzlich mit --import-screen, füge den "
+                 "Patch hinzu, wähle dein importiertes Spiel und importiere. Deine Spielstände bleiben."
+               : "The game cannot start. The game data are version 1.1 or 1.2, and OpenMOO2 cannot play them yet: "
+                 "files that came with later versions are missing.\n\nWhat helps is the English official patch "
+                 "1.31: start the program again with --import-screen added, add the patch, pick your imported game and "
+                 "import. Your saved games stay.";
 }
 
 std::string folder_files_text(const std::vector<std::string>& missing, Language l) {
@@ -210,8 +240,10 @@ std::string late_files_text(const std::vector<content::LateFile>& missing, Langu
         fails += fails.empty() ? "" : "; ";
         switch (use) {
             case content::LateUse::research:
-                fails +=
-                    de(l) ? "bei manchen Völkern die Bilder zur Forschung" : "the pictures of research for some races";
+                fails += de(l) ? "bei manchen Völkern die Bilder zur Forschung (in Classic öffnet sich dann auch die "
+                                 "Wahl eines Forschungsfelds nicht von selbst)"
+                               : "the pictures of research for some races (in Classic the choice of a research field "
+                                 "then does not open by itself either)";
                 break;
             case content::LateUse::audience:
                 fails += de(l) ? "Gespräche mit anderen Reichen" : "talks with other empires";
@@ -296,11 +328,11 @@ std::string describe_upgrade(const content::Detection& d, const EntryUpgrade& up
         return de(l)
                    ? std::format(
                          " Diese Kopie ist Version {}: Daraus lässt sich kein Spiel beginnen oder laden. Es hilft der "
-                         "offizielle Patch 1.31: mit \"Patch 1.31...\" oder \"Ordner...\" hinzufügen.",
+                         "englische offizielle Patch 1.31: mit \"Patch 1.31...\" oder \"Ordner...\" hinzufügen.",
                          d.english_texts)
                    : std::format(
                          " This copy is version {}: no game can be started or loaded from it. What helps is the "
-                         "official patch 1.31: add it with \"Patch 1.31...\" or \"Folder...\".",
+                         "English official patch 1.31: add it with \"Patch 1.31...\" or \"Folder...\".",
                          d.english_texts);
     }
     if (d.pre_131) {
@@ -742,7 +774,7 @@ std::string describe_result(const FlowSnapshot& s, Language l, DataLanguage text
     for (const content::Message& note : r.note_messages) {
         out += "\n" + say(note, l);
     }
-    if (r.detection.pre_131) {
+    if (r.detection.pre_131 && !content::unplayable_version(r.detection)) {
         out += de(l) ? "\nSpäter geht das im Remake so: Einstellungen (F10), Seite \"Anzeige\", \"Andere Kopie des "
                        "Spiels...\"."
                      : "\nTo do that later, in the Remake: settings (F10), page \"Interface\", \"Other copy of the "

@@ -62,7 +62,9 @@ DataState data_state(const fs::path& dir, bool require_manifest, DataLanguage ch
     // settings file names.
     const bool stopped = fs::exists(dir / kUnfinishedName, ec);
     if (!stopped && (!require_manifest || fs::is_regular_file(dir / kManifestName, ec))) {
-        if (older_than_playable(files)) {
+        // Only an imported game can be given the patch on the import screen; an installed game that the settings name
+        // is told so instead of a menu (#1799).
+        if (fs::is_regular_file(dir / kManifestName, ec) && older_than_playable(files)) {
             return DataState::outdated;
         }
         // A folder that lacks most of them is something else: the start says what it lacks instead of a menu.

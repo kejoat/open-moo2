@@ -53,8 +53,11 @@ Du musst nichts installieren, und deine Kopie selbst wird nie verändert.
   eine Kopie mit deutschen Texten; die CD 1.30 aus der Box kann beide nehmen. Französische, italienische und spanische
   Texte bleiben, wie sie auf deiner Kopie sind, denn der offizielle Patch enthält sie nicht.
 - **Die Versionen 1.1 und 1.2 brauchen den Patch.** Ihnen fehlen Dateien, die erst später kamen, daher lässt sich aus ihnen kein Spiel beginnen oder laden.
-  Der Import nimmt sie und sagt es dir; das Programm sagt es bei jedem Start wieder, bis du den Patch hinzufügst.
-- **Ohne den Patch** wird deine Kopie importiert, wie sie ist. Du kannst den Patch später nachholen: Öffne in den
+  Der Import nimmt sie und sagt es dir; das Programm sagt es bei jedem Start wieder, bis du den Patch hinzufügst. Nimm den
+  englischen Patch: Diese Versionen haben nur englische Texte. Bis dahin gibt es kein Hauptmenü und keine Einstellungen;
+  starte das Programm mit `--import-screen`. Hast du ein installiertes Spiel 1.1 oder 1.2 als Datenordner angegeben, nenne
+  einen leeren Ordner und importiere Spiel und Patch dorthin.
+- **Version 1.30 ohne den Patch** wird importiert, wie sie ist. Du kannst den Patch später nachholen: Öffne in den
   Einstellungen (F10) auf der Seite „Anzeige“ die Zeile „Andere Kopie des Spiels...“. Die CD wird dafür nicht mehr gebraucht.
 - **Nur der unveränderte Patch wird benutzt.** Der Import prüft jede seiner Dateien. Fehlt etwas, weicht etwas ab oder
   passt der Patch nicht zu deiner Kopie, sagt er es und lässt den Patch weg.
