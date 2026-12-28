@@ -15,6 +15,7 @@
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/page_buttons.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -1349,14 +1350,17 @@ RulesScreen::Explained RulesScreen::explained() const {
 
 std::string RulesScreen::explained_text() const {
     const Explained e = explained();
-    std::string text{e.text};
+    const auto money = [this](std::string_view ours) {  // the texts are written with BC
+        return art_ ? in_money(std::string{ours}, art_->money) : std::string{ours};
+    };
+    std::string text = money(e.text);
     if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
         // A setting of the galaxy: what the chosen step does stands behind it.
         const sim::GalaxySetting* const setting = setting_of(d);
         const sim::RuleOptionDef* const step = setting != nullptr && !idle(d) ? chosen_step(*setting) : nullptr;
         if (step != nullptr) {
-            text += std::format(" {}", language_ == Language::german ? step->help_de : step->help_en);
+            text += std::format(" {}", money(language_ == Language::german ? step->help_de : step->help_en));
         }
         if (locked(d)) {
             return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), text);

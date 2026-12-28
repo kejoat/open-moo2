@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -685,6 +686,7 @@ Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets
     art->name_bar = l.image(kPatchArchive, 0);
     art->boxes = {l.image(kRaceOptArchive, 1, 0), l.image(kRaceOptArchive, 1, 1), l.image(kRaceOptArchive, 5, 0)};
     art->fonts = l.fonts();
+    art->money = money_unit(assets.language());
     ButtonArt& b = art->button;
     b.faces[0] = blank_face(l.image(kRaceOptArchive, 2, 0), {12, 7, 44, 9}, art->palette);
     b.faces[1] = blank_face(l.image(kRaceOptArchive, 2, 1), {13, 9, 45, 9}, art->palette);
