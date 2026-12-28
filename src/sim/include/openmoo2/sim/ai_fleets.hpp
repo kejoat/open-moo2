@@ -253,10 +253,13 @@ private:
     // ---- data pass part (ai_fleet_data.cpp) ----
     [[nodiscard]] static std::uint16_t u16_at(const ByteTable& t, std::size_t off);
     static void add32(ByteTable& t, std::size_t off, std::uint32_t v);
-    [[nodiscard]] int travel_turns(const Movement& mv, int p, int a, int b, int& lane);  // 0xFFBD6, -1 none
-    [[nodiscard]] int turns_with_stop(int p, int a, int b, bool any_star);               // 0xD3576
-    [[nodiscard]] bool range_ok(int star, int p, int range);                             // 0xFF5F8
-    void stage_points(int p);                                                            // 0xDBE84
+    // Counts already made from one star to another (#2096): empires as fast, with the same zone or none in the way, fly
+    // alike, so each way is flown once. Key: the speed, and whether a zone of others is at the goal.
+    using KnownTrips = std::vector<std::pair<std::uint32_t, int>>;
+    [[nodiscard]] int travel_turns(const Movement& mv, int p, int a, int b, int& lane, KnownTrips& known);  // 0xFFBD6
+    [[nodiscard]] int turns_with_stop(int p, int a, int b, bool any_star);                                  // 0xD3576
+    [[nodiscard]] bool range_ok(int star, int p, int range);                                                // 0xFF5F8
+    void stage_points(int p);                                                                               // 0xDBE84
     [[nodiscard]] int weapon_class(int wid) const;
     [[nodiscard]] int refit_gain(int ship) const;     // 0xD33D1
     [[nodiscard]] int cmp_ships(int a, int b) const;  // 0xD3318
@@ -347,6 +350,11 @@ private:
     int create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star);  // 0xA1762
     void idle_one(int dest, std::vector<int>& free, bool slowed);
     void transport_order(int ship, ByteTable& buf);
+    // The travel table once more in the order turns_with_stop reads it, [empire][from][to] and [empire][to][from]: its
+    // search over all stars read one byte out of every few thousand (#2096). Only while the data tables are built.
+    void line_up_turns();
+    std::vector<std::uint8_t> turns_from_{};
+    std::vector<std::uint8_t> turns_to_{};
     int misc_faults_ = 0;
 
     Ai& ai_;
