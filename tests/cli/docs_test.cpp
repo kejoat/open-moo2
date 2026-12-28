@@ -276,11 +276,14 @@ TEST_CASE("tool save: a Classic game converted has exactly its ticks and what th
     const auto game = save::parse_save(importable_save(), "IN.GAM");
     REQUIRE(game);
     save::Sidecar classic;
+    classic.remake_version = "0.1.0";
     classic.mode = save::SidecarMode::classic;
     classic.ruleset = std::string{save::kClassicRulesetId};
     classic.rules_hash = std::string(64, 'd');
     classic.options = {"fix.colony.base_needs_place"};
-    REQUIRE(save::write_save_with_sidecar(dir / "IN.GAM", *game, classic).empty());
+    const std::string unwritten = save::write_save_with_sidecar(dir / "IN.GAM", *game, classic);
+    INFO(unwritten);
+    REQUIRE(unwritten.empty());
     const std::string out = (dir / "OUT.omsave").generic_string();
     const Run converted = run({"save", "convert", (dir / "IN.GAM").generic_string(), out});
     INFO(converted.err);
