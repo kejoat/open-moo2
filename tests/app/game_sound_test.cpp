@@ -549,3 +549,53 @@ TEST_CASE("game sound: Classic has neither the soft change nor music that steps 
     CHECK(app::features_of(effective_comfort_settings(stored, false)).ducking);
     CHECK(app::features_of(effective_comfort_settings(stored, true)) == app::SoundFeatures{});
 }
+
+TEST_CASE("game sound: the chosen device is taken at once, and the music comes back with a device (#1875)",
+          "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    Heard heard;
+    app::SoundSystem system = heard.system();
+    std::vector<std::string> asked;
+    bool there = true;
+    system.choose = [&](const std::string& name, bool at_once) {
+        CHECK(at_once);
+        asked.push_back(name);
+        if (!there) {  // no device takes the sounds
+            heard.sinks[0]->close();
+        }
+    };
+    app::GameSound out(&files, system, 100, 100);
+    out.choose_device("");
+    CHECK(asked.empty());  // the default is there from the beginning
+    REQUIRE(out.start_music(1, true));
+    out.pass(2s);
+    const std::size_t queued = heard.sinks[0]->samples.size();
+    out.choose_device("Headphones");
+    out.choose_device("Headphones");
+    CHECK(asked == std::vector<std::string>{"Headphones"});
+    CHECK(heard.sinks[0]->samples.size() == queued);
+    CHECK(out.music_playing());
+    there = false;  // pulled out, and no other one
+    out.device_gone();
+    CHECK(asked.back() == "Headphones");
+    CHECK_FALSE(heard.sinks[0]->opened);
+    CHECK(out.music_playing());
+    out.pass(100ms);
+    there = true;
+    out.device_came();
+    CHECK(heard.sinks[0]->opened);
+    CHECK_FALSE(heard.sinks[0]->samples.empty());
+    CHECK(out.music_level() == 100);
+    CHECK(heard.sinks[0]->gain == 100);
+    // Classic has no such choice.
+    CHECK_FALSE(app::sound_of_player(true, true).choose);
+    CHECK_FALSE(app::sound_of_player(false, true).choose);
+    ComfortSettings stored;
+    stored.sound_device = "Headphones";
+    stored.speakers = Speakers::surround_71;
+    CHECK(effective_comfort_settings(stored, false).sound_device == "Headphones");
+    CHECK(effective_comfort_settings(stored, true).sound_device.empty());
+    CHECK(effective_comfort_settings(stored, true).speakers == Speakers::automatic);
+}

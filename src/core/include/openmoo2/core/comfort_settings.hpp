@@ -117,6 +117,9 @@ struct OwnRuleSets {
 // in a mixed order. Battles, talks and the other scenes keep theirs.
 enum class MusicChoice : unsigned char { original, all };
 
+// What the player listens with (#1875), Remake only: for sound that has a place in space. The mix of today is stereo.
+enum class Speakers : unsigned char { automatic, stereo, headphones, surround_51, surround_71 };
+
 struct ComfortSettings {
     Language language = Language::english;
     // False = `auto`: nobody chose a language yet, the own windows follow the language of the game data.
@@ -136,6 +139,8 @@ struct ComfortSettings {
     // Remake, both off at first (#1877): the tracks overlap when the music changes; the music steps back for blasts.
     bool music_crossfade = false;
     MusicChoice music_choice = MusicChoice::original;
+    std::string sound_device{};  // the name of the sound device (UTF-8, #1875); empty = the system's default
+    Speakers speakers = Speakers::automatic;
     bool music_ducking = false;
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.

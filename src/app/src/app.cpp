@@ -5844,6 +5844,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto set_sound = [&] {
         game_sound.set_volumes(volumes_of(comfort));
         game_sound.set_features(features_of(comfort));
+        game_sound.choose_device(comfort.sound_device);
         game_audio.set_volumes(volumes_of(comfort));
         game_audio.set_all_tracks(comfort.music_choice == MusicChoice::all);
     };
@@ -5994,6 +5995,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                      });
                                  },
                              .named = options.pointer.has_value() && !options.pointer_from_config},
+        .sound_devices = [] { return platform::sound_devices(); },
         .other = settings_action,
         .canvas = battle_canvas,
         .over_map = [&stack] { return only_map_open(stack); },

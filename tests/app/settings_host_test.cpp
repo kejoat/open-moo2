@@ -42,7 +42,10 @@ struct Pages {
     app::Session session;
     app::SettingsHost host;
 
-    Pages() : control(device, start(device), {}, {640, 480}), display(control) { host.picture = &picture; }
+    Pages() : control(device, start(device), {}, {640, 480}), display(control) {
+        host.picture = &picture;
+        host.sound_devices = [] { return std::vector<std::string>{"Speakers", "Headphones"}; };
+    }
     static platform::StartPlan start(test::MadeUpDevice& device) {
         const platform::StartPlan plan = platform::plan_start(device.all, {.fullscreen = false});
         device.place(plan.window, false);
@@ -372,4 +375,36 @@ TEST_CASE("settings pages: what the program wrote down while a page was open sta
     CHECK(now.game.last_slot == 7);
     CHECK(now.game.new_game.players == 3);
     CHECK(now.music_volume == 30);
+}
+
+TEST_CASE("settings pages: the sound devices of the moment, by names the fonts can write (#1875)", "[app][settings]") {
+    app::Session session;
+    std::vector<std::string> devices{"Lautsprecher (Realtek High Definition Audio)", "Kopfh\xC3\xB6rer \xE2\x84\xA2"};
+    app::SettingsHost host;
+    host.sound_devices = [&devices] { return devices; };
+    auto rows = app::all_setting_rows(session, host, nullptr);
+    const auto row = std::ranges::find(rows, "sound_device", &ui::SettingRow::key);
+    REQUIRE(row != rows.end());
+    ComfortSettings v;
+    const auto shown = [&] { return ui::setting_choice_label(v, *row).en; };
+    CHECK(shown() == "System default");
+    CHECK(ui::step_setting(v, *row, 0));
+    CHECK(v.sound_device == devices[0]);
+    CHECK(shown() == "Lautsprecher (Realtek High");
+    CHECK(ui::step_setting(v, *row, 0));
+    CHECK(v.sound_device == devices[1]);
+    CHECK(shown() == "Kopfh\xC3\xB6rer");
+    // Pulled out: the choice stays, the page says so; back again.
+    const std::string second = std::exchange(devices, {devices[0]}).back();
+    row->choices = row->refresh();
+    CHECK(v.sound_device == second);
+    CHECK(shown() == "Not connected");
+    devices.push_back(second);
+    row->choices = row->refresh();
+    CHECK(shown() == "Kopfh\xC3\xB6rer");
+    CHECK(ui::step_setting(v, *row, 0));  // round to the first
+    CHECK(v.sound_device.empty());
+    v.sound_device = "never seen";
+    CHECK(ui::step_setting(v, *row, 0));
+    CHECK(v.sound_device.empty());
 }

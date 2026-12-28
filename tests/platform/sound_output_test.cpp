@@ -141,3 +141,31 @@ TEST_CASE("sound output: a stream alone, its volume and its end, and the connect
     music->queue(std::vector<std::uint8_t>(2205, 0x80));
     CHECK(test::wait_until([&] { return music->queued_bytes() == 0; }));
 }
+
+TEST_CASE("sound output: another device is taken while something plays, and one that is missing is the default (#1875)",
+          "[platform][audio]") {
+    const test::SilentDevice device;
+    const std::vector<std::string> names = platform::sound_devices();
+    REQUIRE_FALSE(names.empty());
+    const platform::SoundOutput output;
+    output.choose("no such device");
+    const auto music = output.stream();
+    REQUIRE(music->open({22050, 1}));  // the default
+    music->queue(std::vector<std::uint8_t>(22050 * 20, 0x80));
+    const auto effect = output.stream();
+    REQUIRE(effect->open({22050, 1}));
+    effect->queue(std::vector<std::uint8_t>(22050, 0x80));
+    for (const std::string& name : {names.front(), std::string{}, names.front(), std::string{"gone"}}) {
+        CAPTURE(name);
+        const std::size_t before = music->queued_bytes();
+        output.choose(name);
+        output.move();
+        CHECK(music->is_clock());
+        CHECK(effect->is_clock());
+        CHECK(music->queued_bytes() > before - 11025);  // nothing is lost
+        const std::size_t there = music->queued_bytes();
+        CHECK(test::wait_until([&] { return music->queued_bytes() < there; }));  // and it goes on
+    }
+    CHECK(test::wait_until([&] { return effect->queued_bytes() == 0; }));
+    CHECK(music->queued_bytes() > 22050 * 10);
+}

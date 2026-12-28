@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -47,6 +48,8 @@ struct SoundSystem {
     std::function<platform::SoundAnswer()> ask{};                 // whether a server answers; never waits
     std::function<SoundWatch::Clock::time_point()> now{};
     std::size_t voices = kClassicVoices;
+    // The device by its name; `at_once`: also what plays goes there. Unset in Classic: always the system's default.
+    std::function<void(const std::string& name, bool at_once)> choose{};
 };
 // The devices of the player's computer, or silent ones for --mute and headless runs. Classic: every sound opens the
 // default device for itself, four effects at once. Remake: many on one device, whose limiter keeps their sum whole.
@@ -80,6 +83,8 @@ public:
         set_volumes(audio::Volumes::two(music_percent, effects_percent));
     }
 
+    // The sound device by its name, empty = the system's default (#1875). What plays goes on there.
+    void choose_device(const std::string& name);
     // At once; a change of the music that runs goes on as it began.
     void set_features(const SoundFeatures& features);
     // The player has gone to another window and wants silence there (#1874): everything goes down within a quarter of a
@@ -124,6 +129,9 @@ private:
     void pass_crossfade(std::chrono::microseconds time);
     void pass_ducking(std::chrono::microseconds time);
     [[nodiscard]] bool nearly_over() const;  // a track without a loop ends within the time of a crossfade
+
+    void go_to_device();  // the chosen one, or the default while that is not there
+    void revive_music();  // a track whose device had gone, when there is one again
 
     // A volume with the way to silence in the background, and the same for every sink.
     [[nodiscard]] int heard(int percent) const noexcept;
@@ -174,6 +182,7 @@ private:
     audio::Volumes volumes_{};  // the player's
     bool away_ = false;
     std::chrono::microseconds front_;  // the way back from silence, kFrontWay = as loud as set
+    std::string device_{};
     SoundFeatures features_{};
     std::vector<Leaving> leaving_{};
     std::vector<std::unique_ptr<audio::VolumeSink>> spare_{};  // sinks of tracks that have left
