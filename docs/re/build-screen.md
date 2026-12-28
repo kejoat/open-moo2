@@ -216,7 +216,8 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
 - **DESIGN** switches to a mode (the mouse pointer changes; every design slot of the ship list is then drawn **bright**, also
   the ones that are dim otherwise). A click on a design slot (queue codes -50 .. -99) opens the **ship design screen** on that
   slot (the n-th entry = slot n) and leaves the build screen's working queue in place; CANCEL there returns to the build
-  screen with the mode gone. Clicks on other ship entries and on the building list do nothing in the mode. The remake opens
+  screen with the mode gone. Clicks on other ship entries and on the building list do nothing in the mode. A click on a line of the
+  queue, also an empty one, ends it and picks nothing (0xB2542, as REPEAT BUILD; *verified* 2026-12-28, #2042); only the notice about a bought item leaves it on. The remake opens
   its design screen the same way (`BuildScreen::OpenDesign`); BUILD there stores the design and comes back here (#246).
 - **REFIT** needs the technologies at player +0xDA and +0xDB (both researched, value 3): without them the notice E 0x244
   appears (*verified* 2026-12-24, #920). With them it opens two popups in turn (#208, *verified* pixel for pixel with captures of the original,

@@ -285,6 +285,7 @@ private:
     Transition release_button(BuildButton button);
     Transition click_ship_list(const sim::BuildListEntry& entry);
     Transition click_queue(int slot);
+    BuildNotice slot_clicked(int slot);
     void hover(render::Point at);
     [[nodiscard]] BuildButton button_at(render::Point at) const noexcept;
     [[nodiscard]] bool refit_item(std::int16_t code) const noexcept;
