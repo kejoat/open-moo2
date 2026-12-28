@@ -8,13 +8,16 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <set>
 #include <sstream>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 
 using namespace openmoo2;
@@ -46,6 +49,20 @@ Items queue_of(const app::Session& session, std::uint16_t colony) {
     return {q.begin(), q.begin() + sim::kQueueSlots};
 }
 
+// A game in memory with colonies of empire 0 (a human) and no data: enough for what is forgotten and noted.
+std::shared_ptr<save::SaveFile> small_game() {
+    auto game = std::make_shared<save::SaveFile>();
+    game->players.resize(2);
+    game->players[0].raw[0x28] = 100;  // a human
+    game->colonies.resize(6);
+    game->planets.resize(8);
+    for (std::uint16_t c = 0; c < 3; ++c) {
+        game->colonies[c].owner = 0;
+        game->colonies[c].planet = c;
+    }
+    return game;
+}
+
 }  // namespace
 
 TEST_CASE("build lists: waiting items set again keep their place, so undo sees no change (#1919)",
@@ -59,6 +76,50 @@ TEST_CASE("build lists: waiting items set again keep their place, so undo sees n
     app::set_waiting(s, 3, {});
     REQUIRE(s.build_waits.size() == 1);
     CHECK(s.build_waits.front().colony == 7);
+}
+
+TEST_CASE("build lists: a plan ends with its colony, also with the comfort off (#2073)", "[app][build-lists]") {
+    app::Session session;
+    session.comforts = ComfortFeatures{};
+    session.comforts.build_lists = false;
+    const auto before = small_game();
+    session.save = before;
+    const auto wait_at = [](std::uint16_t colony) {
+        return BuildWait{.empire = 0, .colony = colony, .items = {kListHousing}};
+    };
+    session.build_waits = {wait_at(0), wait_at(1), wait_at(2), wait_at(5)};
+    auto next = std::make_shared<save::SaveFile>(*before);
+    next->colonies[0].owner = 1;   // conquered
+    next->colonies[1].planet = 4;  // another colony in the same record
+    session.save = next;
+    app::forget_lost_waits(session, before.get());          // 5 holds no colony
+    CHECK(session.build_waits == std::vector{wait_at(2)});  // held all the time: it keeps its plan
+
+    next->colonies[0].owner = 0;  // taken back: nothing of the old plan comes back
+    app::forget_lost_waits(session, nullptr);
+    CHECK(session.build_waits == std::vector{wait_at(2)});
+}
+
+TEST_CASE("build lists: who is noted as a new colony (#2073)", "[app][build-lists]") {
+    app::Session session;
+    session.comforts = ComfortFeatures{};
+    auto game = small_game();
+    game->colonies[1].owner = 1;  // of the computer
+    session.save = game;
+    session.comforts.build_lists = false;
+    app::note_joined_colonies(session, {0});
+    CHECK(session.build_waits.empty());  // Classic, or switched off
+    session.comforts.build_lists = true;
+    app::note_joined_colonies(session, {0, 1, 5});
+    REQUIRE(session.build_waits.size() == 1);
+    CHECK(session.build_waits[0] == BuildWait{.empire = 0, .colony = 0, .items = {}, .new_colony = true});
+    CHECK(app::build_wait_lines(session) == std::vector<std::string>{"0 0 new"});
+    // A person at another computer has a switch of his own there.
+    session.build_waits.clear();
+    session.comforts.build_lists = false;
+    session.far_people = {0};
+    app::note_joined_colonies(session, {0});
+    CHECK(session.build_waits.size() == 1);
 }
 
 TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[app][build-lists][data]") {
@@ -187,4 +248,84 @@ TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[a
     }
     CHECK(colonies > 0);
     CHECK(ordered > 0);
+}
+
+TEST_CASE("build lists: natives who join are a new colony for the list (needs MOO2_LBX_DIR, #2073)",
+          "[app][build-lists][data]") {
+    constexpr int kStarSpecial = 0x28, kPlanetSpecial = 0xF, kNatives = 7;
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded.has_value());
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+
+    int joined = 0;
+    for (const std::string& name : saves_of(cases)) {
+        if (joined >= 3) {
+            break;
+        }
+        INFO(name);
+        app::Options options;
+        options.load = name;
+        options.data_dir = dir;
+        app::Session session;
+        session.rules = rules;
+        session.game_mode = save::SidecarMode::modern;
+        session.comforts = ComfortFeatures{};
+        if (!app::open_galaxy_map(options, session) || !session.save ||
+            session.save->header.raw[save::kGameModeOffset] != 0) {
+            continue;
+        }
+        const auto viewer = static_cast<std::uint8_t>(session.viewer);
+        // A star with a free planet where nobody else is: a warship of the viewer finds natives there.
+        const auto ship = std::ranges::find_if(session.save->ships, [&](const save::Ship& s) {
+            return s.used() && s.owner == viewer && s.mode == 0 && s.raw[0x11] == 0;
+        });
+        if (ship == session.save->ships.end()) {
+            continue;
+        }
+        const std::size_t star = ship->star_or_trip;
+        std::optional<std::uint16_t> planet;
+        for (const std::uint16_t p : session.save->stars[star].orbit) {
+            if (p < session.save->planets.size() && session.save->planets[p].colony == 0xFFFF) {
+                planet = p;
+                break;
+            }
+        }
+        if (!planet) {
+            continue;
+        }
+        auto next = std::make_shared<save::SaveFile>(*session.save);
+        auto state = save::to_turn_state(*next, name);
+        REQUIRE(state.has_value());
+        for (const std::uint16_t p : next->stars[star].orbit) {
+            if (p < next->planets.size() && state->planets.u8(p, kPlanetSpecial) == kNatives) {
+                state->planets.w8(p, kPlanetSpecial, 0);
+            }
+        }
+        state->planets.w8(*planet, kPlanetSpecial, kNatives);
+        state->planets.w8(*planet, 4, 3);  // a world to live on
+        state->stars.w8(static_cast<int>(star), kStarSpecial, kNatives);
+        REQUIRE_FALSE(save::apply_turn_state(*next, *state, name));
+        session.save = next;
+        session.build_lists = {{.name = "all", .start = BuildListStart::every, .items = {kListHousing}}};
+        if (!app::end_turn(session).empty()) {
+            continue;
+        }
+        const std::uint16_t colony = session.save->planets[*planet].colony;
+        if (colony >= session.save->colonies.size() || session.save->colonies[colony].owner != viewer) {
+            continue;  // another empire came first, or the ship did not stay
+        }
+        ++joined;
+        CHECK(queue_of(session, colony)[0] == kListHousing);
+        CHECK(app::waiting_at(session, colony) == nullptr);
+        const auto orders = std::ranges::count_if(session.journal, [&](const std::string& line) {
+            return line.find(std::format(" {} ", colony)) != std::string::npos;
+        });
+        CHECK(orders >= 1);  // the order is in the journal
+    }
+    CHECK(joined > 0);
 }

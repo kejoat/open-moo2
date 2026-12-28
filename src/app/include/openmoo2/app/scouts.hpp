@@ -28,6 +28,9 @@ struct ScoutReport {
 // The explore key and button for the marked ships: warships only; when every one of them explores already, the order
 // is taken back, otherwise all of them explore and those that wait at a star leave at once.
 ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& ships);
+// Ships that are gone or in other hands (the slot may hold another one by now) explore no more, of every empire and
+// also with the comfort off.
+void forget_lost_scouts(Session& session);
 // The start of a turn of the viewer: every exploring ship that waits at a star gets its next order.
 ScoutReport run_scouts(Session& session);
 // An order given by hand ends the exploring of its ships (called for every command that was applied).

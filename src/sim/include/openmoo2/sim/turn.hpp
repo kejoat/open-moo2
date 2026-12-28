@@ -219,6 +219,9 @@ struct TurnState {
     std::vector<Draw> draws{};        // every draw of the turn in order (filled by run_turn)
     std::size_t step_first_draw = 0;  // index into `draws` where the running step began
     std::vector<TurnEffect> effects{};
+    // The colonies that came to an empire by natives who join in this turn: the program gives a human's the player's
+    // build list (#2073). Not in a save, no effect on the game.
+    std::vector<std::uint16_t> joined_colonies{};
     std::vector<std::string> notes{};  // unmodelled situations the ports met
 
     // Port shells.

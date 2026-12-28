@@ -61,9 +61,12 @@ struct BuildWait {
     std::uint8_t empire = 0;
     std::uint16_t colony = 0;
     std::vector<std::int16_t> items{};
+    // A colony that came to its empire inside a turn (natives who join): the list for new colonies is still to be put
+    // on it, when its player is at his computer. No items then.
+    bool new_colony = false;
     friend bool operator==(const BuildWait&, const BuildWait&) = default;
 };
-// "<empire> <colony> <item> <item> ..."
+// "<empire> <colony> <item> <item> ..." or "<empire> <colony> new"
 [[nodiscard]] std::string format_build_wait(const BuildWait& wait);
 [[nodiscard]] std::optional<BuildWait> parse_build_wait(std::string_view line);
 

@@ -2697,7 +2697,11 @@ void battle_step(Ctx& c) {
     DiscoveryEffects fx;
     fx.join = [&c](int star, int empire) {
         auto joined = NativesJoin::no_planet;
-        with_ai(c, [&](Ai& ai) { joined = ai.join_colony(star, empire); });
+        int colony = -1;
+        with_ai(c, [&](Ai& ai) { joined = ai.join_colony(star, empire, &colony); });
+        if (joined == NativesJoin::yes) {
+            c.ts.joined_colonies.push_back(static_cast<std::uint16_t>(colony));
+        }
         OPENMOO2_LOG_DEBUG("sim", "turn {}: the natives at star {} join empire {}: {}", turn_text(c.ts.stardate), star,
                            empire, joined == NativesJoin::yes);
         return joined;

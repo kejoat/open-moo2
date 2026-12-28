@@ -293,7 +293,7 @@ public:
     // the first colony slot without a planet, with up to three colonists (the planet's largest population for the
     // owner, at most 3) and a few random growth bits. The original does not ask for a free slot and writes behind
     // its table when all are taken; here nobody joins then (#1474).
-    NativesJoin join_colony(int star, int owner);
+    NativesJoin join_colony(int star, int owner, int* colony = nullptr);  // colony: the one founded
     // Rebuilds the per-empire presence masks (+0x38..+0x40) of a star from its colonies.
     void star_masks(int star);
     // The pass of every AI empire, highest first; returns the ships it took out of service (mode set to free,
