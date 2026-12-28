@@ -279,6 +279,29 @@ TEST_CASE("diplomacy commands: a hostile empire refuses and the penalties still 
     CHECK(s.players.i16(kHuman, dip::kRel0 + 0x10 + 2 * kAi) == -30);
 }
 
+TEST_CASE("diplomacy commands: a refused peace costs less in the small menu of the race pick (#1973)",
+          "[commands][diplomacy]") {
+    // A recorded game: 10 on every part of the human's view; only the full menu takes 20 more from the fourth.
+    const TurnRules rules = classic_rules();
+    for (const int with_pick : {-1, kHuman, kAi}) {
+        INFO("empire with the pick " << with_pick);
+        TurnState s = diplomacy_state();
+        make_hostile(s);
+        s.players.w8(kHuman, dip::kTreaty + kAi, 4);
+        s.players.w8(kAi, dip::kTreaty + kHuman, 4);
+        if (with_pick >= 0) {
+            s.players.w8(with_pick, dip::kPickB2, 1);
+        }
+        const CommandResult r = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 3}));
+        REQUIRE(r.ok());
+        REQUIRE(r.answer == 0);
+        for (int part = 0; part < 4; ++part) {
+            CHECK(s.players.i16(kHuman, dip::kRel0 + dip::kRelStep * part + 2 * kAi) ==
+                  (part == 3 && with_pick < 0 ? -30 : -10));
+        }
+    }
+}
+
 TEST_CASE("diplomacy commands: refusals leave the state untouched", "[commands][diplomacy]") {
     const TurnRules rules = classic_rules();
     TurnState s = diplomacy_state();
