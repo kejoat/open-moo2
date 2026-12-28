@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The runs through campaigns in the folder of the saves (#2103, #2017, docs/design/campaign.md section 24; Remake
+// only): written at every station, so nothing between two maps is lost; going on where the story stands, and beginning
+// again from an earlier station as a new run beside the old one.
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "campaign_start.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/campaign/run_file.hpp"
+
+namespace openmoo2::app {
+
+struct ContinueStep;
+
+// One that is over goes first, then one in which nothing is behind the player, then the one not played for longest.
+inline constexpr std::size_t kMostRuns = 20;
+
+// The way of the running campaign as it stands in its file, or would.
+struct CampaignWay {
+    campaign::RunFile file{};
+    bool on_disk = false;
+};
+
+// A file of the folder.
+struct StoredRun {
+    std::filesystem::path path{};
+    campaign::RunFile file{};
+    WrittenAt written{};
+};
+struct UnreadRun {
+    std::filesystem::path path{};
+    enum class Why : std::uint8_t { damaged, newer, held } why = Why::damaged;
+};
+// All runs of the player, the one written last first; `unread` gets those that cannot be read. They stay as they are.
+[[nodiscard]] std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread = nullptr);
+
+// ---- noting ----
+
+// The names of the running map for the story behind it; none when `run` does not come from there.
+[[nodiscard]] campaign::NamesBehind names_of_map(const Session& session, const campaign::Run& run);
+// The same as a game that holds nothing but names, for the words of the story (Session::story_names).
+[[nodiscard]] std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names,
+                                                                  const std::string& ruler);
+
+struct StationNote {
+    bool go = true;       // he stands there now; false = a mere look at an old save, which moves nothing
+    bool unread = false;  // the result of the map before is still to be read
+    bool always = false;  // write it although nothing is behind him yet: he has played
+    campaign::NamesBehind behind{};
+};
+// The run stands at this station: remembered, and written as soon as a map or a choice is behind the player.
+void note_station(Session& session, const campaign::Package& package, const campaign::Run& run,
+                  const CampaignSeat& seat, StationNote note = {});
+// A turn of the map has ended: from the first one on the run has its file.
+void note_played_turn(Session& session);
+// The map has ended, before anything of it is told (#2017): the next station is noted with the result still to read.
+void note_ended_map(Session& session);
+// The ending was read to its end.
+void note_finished(Session& session);
+// Whether the way of this run is safe on the disk.
+[[nodiscard]] bool run_is_kept(const Session& session, const campaign::Run& run);
+// A new run: nothing of another one is remembered, and it gets a number of its own when the same one is there.
+void forget_way(Session& session);
+[[nodiscard]] std::uint32_t free_number(const Session& session, const campaign::Run& run);
+
+// ---- going on ----
+
+// The save with which the run goes on, when it stands at a map that has one; empty = there is none.
+[[nodiscard]] std::filesystem::path save_of_run(const Session& session, const campaign::RunFile& run);
+// The story goes on where the run stands: its map is loaded, or its station is entered.
+[[nodiscard]] ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run);
+// The same from the station `at` of the run, as a new run beside it.
+[[nodiscard]] ui::Transition start_again_from(const Options& options, Session& session, const StoredRun& run,
+                                              std::size_t at);
+
+// What Continue of the main menu does instead of `step`: a run that was written after everything the step names.
+// `ask`: nobody can say which one is newer, for a clock was wrong.
+struct RunToContinue {
+    StoredRun run{};
+    bool ask = false;
+};
+[[nodiscard]] std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step);
+// The run that goes on behind the ended map of this save; nothing = the save is loaded as ever.
+[[nodiscard]] std::optional<StoredRun> run_behind(const Session& session, const std::filesystem::path& save);
+[[nodiscard]] std::string run_question(const Session& session, const StoredRun& run);
+
+// ---- for the list of the campaigns ----
+
+// The campaign of a run as it is played, from the files the run carries. The error is for the log.
+[[nodiscard]] Expected<std::shared_ptr<const campaign::Package>, std::string> campaign_of_run(
+    const campaign::RunFile& run);
+// Whether the button "Go on" has something to do: the run is not at its end.
+[[nodiscard]] bool can_go_on(const StoredRun& run) noexcept;
+// The window with all stations of these runs.
+[[nodiscard]] ui::Transition open_stations(const Options& options, Session& session,
+                                           const std::vector<StoredRun>& runs);
+
+}  // namespace openmoo2::app

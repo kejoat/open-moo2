@@ -11,6 +11,7 @@
 #include "campaign_story.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/campaign/run_file.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/choice_box.hpp"
@@ -27,8 +28,9 @@ struct CampaignBox {
 [[nodiscard]] ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignBox>& boxes,
                                                  std::function<ui::Transition()> then,
                                                  ui::BoxPlace place = ui::BoxPlace::map);
-// Where the boxes between two maps stand: before the first one the main menu lies below them.
-[[nodiscard]] ui::BoxPlace story_place(const campaign::Run& run) noexcept;
+// Where the boxes between two maps stand: before the first one, and when the run goes on from its file, the main menu
+// lies below them.
+[[nodiscard]] ui::BoxPlace story_place(const Session& session, const campaign::Run& run) noexcept;
 
 // Two texts of the program, the one in the session's language.
 [[nodiscard]] std::string campaign_words(const Session& session, std::string_view english, std::string_view german);
@@ -56,6 +58,17 @@ struct CampaignBox {
 // The map has ended.
 [[nodiscard]] std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame& game,
                                                     const campaign::MapResult& result);
+// The same for a map whose game is not open any more: the player had not read its result when the program ended
+// (#2017).
+[[nodiscard]] std::vector<CampaignBox> last_result_boxes(const Session& session, const campaign::Package& package,
+                                                         const campaign::Run& run);
+// For the list of the campaigns and the window of the stations (#2103): the title of the campaign; "Map 2: The second
+// sun" for a station of a run; what was behind the player there, a line for each map and choice.
+[[nodiscard]] std::string campaign_title(const Session& session, const campaign::Package& package);
+[[nodiscard]] std::string station_words(const Session& session, const campaign::Package& package,
+                                        const campaign::RunFile& file, std::size_t at);
+[[nodiscard]] std::string history_words(const Session& session, const campaign::Package& package,
+                                        const campaign::RunFile& file, std::size_t at);
 // The station `run` stands at is an ending: its epilogue and the sum of the run. `seat` names the player here and
 // below as long as no map was played.
 [[nodiscard]] std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Package& package,

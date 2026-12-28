@@ -42,6 +42,7 @@ struct Decision {
 struct Run {
     std::string campaign{}, version{}, sha256{};  // of the package the run was started with
     std::uint32_t seed = 0;
+    std::uint32_t again = 0;  // begun again from a station of another run: its number, 0 = from the beginning (#2103)
     Level level = Level::normal;
     std::string station{};                  // where the player is
     std::int64_t attempts = 1;              // at this map

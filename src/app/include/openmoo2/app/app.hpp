@@ -154,6 +154,7 @@ struct TurnBox {
 };
 
 struct CampaignGame;
+struct CampaignWay;    // the way through that campaign, as its file has it (app/src/campaign_runs.hpp)
 struct EditorTest;     // a test game of the campaign editor (app/campaign_editor.hpp)
 struct CampaignStart;  // the campaign of the running game (app/campaign_game.hpp)
 struct TurnRecord;     // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
@@ -389,6 +390,11 @@ struct Session {
     // Rooms and clips of the player's data that a campaign wanted to show and that are not there (campaign_story.hpp):
     // each is told once while the program runs.
     std::set<std::string> rooms_missed{};
+    // The way through the running campaign, as its file has it (campaign_runs.hpp, #2103); null = nothing is noted.
+    std::shared_ptr<const CampaignWay> campaign_way{};
+    // Between two maps of a run that goes on from its file: the names of the map before, as a game that holds nothing
+    // else. Null = the map before is still open (`save`).
+    std::shared_ptr<const save::SaveFile> story_names{};
     // The test game of the campaign editor (#1638); null = none was started. It stays while its map begins again.
     std::shared_ptr<const EditorTest> editor_test{};
     // The desk of the campaign editor, while it is open or its test runs: what is not saved there is asked for.

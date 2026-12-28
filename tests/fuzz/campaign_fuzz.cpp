@@ -14,6 +14,7 @@
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/run_file.hpp"
 #include "openmoo2/campaign/script.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/campaign/texts.hpp"
@@ -218,6 +219,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     if (const auto files = campaign::unpack_files(bytes); files && campaign::pack_files(*files).size() != size) {
         __builtin_trap();
+    }
+    // The file of a run (#2103), without its check number: what is read is written and read back.
+    if (const auto file = campaign::read_run_file(bytes, false)) {
+        const auto again = campaign::read_run_file(campaign::write_run_file(*file));
+        const campaign::RunFile beside = campaign::begin_again(*file, file->current, 1);
+        if (!again || !(*again == *file) || beside.entrances.empty()) {
+            __builtin_trap();
+        }
     }
     std::vector<std::string> lines;
     for (std::string_view rest = text; !rest.empty();) {

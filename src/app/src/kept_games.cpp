@@ -68,6 +68,9 @@ GameIdentity identity_of(const save::SaveFile& save, const campaign::Run* run) {
     GameIdentity out;
     if (run != nullptr) {
         out.campaign = std::format("{} {}", run->campaign, run->seed);
+        if (run->again != 0) {  // begun again from a station: a game of its own beside the first one (#2103)
+            out.campaign += std::format(" {}", run->again);
+        }
         return out;
     }
     for (std::size_t i = 0; i < std::min<std::size_t>(save.star_count, save.stars.size()); ++i) {

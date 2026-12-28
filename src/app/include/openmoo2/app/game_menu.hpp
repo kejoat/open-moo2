@@ -68,6 +68,9 @@ struct MainMenuSaves {
     bool can_load = false;
 };
 [[nodiscard]] MainMenuSaves main_menu_saves(const Session& session);
+// Loads this save from the main menu, as a click on its row in the load list does.
+[[nodiscard]] ui::Transition open_saved_game(const Options& options, Session& session,
+                                             const std::filesystem::path& file);
 // One step of Continue (docs/design/save-games.md "What Continue opens"): what it asks, and what it opens when nothing
 // is left to ask. After a YES the save he took is the one the next step compares with, so nothing that may be newer
 // than what is opened goes unnamed.
