@@ -518,6 +518,9 @@ one at once (with `--campaign-choices "race=9,size=1"` also without the windows 
 | List of the campaigns; boxes with a title; the box of a choice | `ui/campaign_list_screen`, `ui/titled_box`, `ui/choice_box` |
 | Start, end of a turn, end of a map, save and load | `app/campaign_game`, the words in `app/campaign_boxes` |
 
+A campaign with a mistake stands in the list under the title of its files (`campaign::title_of`) with a plain "not finished yet"; the
+sentences for who writes the files stand behind DETAILS (#2035).
+
 **What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21 and 23); every condition marked "today" in section 4;
 the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game

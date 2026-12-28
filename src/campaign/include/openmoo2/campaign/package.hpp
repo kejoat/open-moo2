@@ -67,6 +67,10 @@ public:
     EveryProblem& operator=(EveryProblem&&) = delete;
 };
 
+// The title the author gave, in `language` or else the campaign's own, also of a campaign that cannot be played
+// (#2035); empty when the files do not tell it.
+[[nodiscard]] std::string title_of(const PackageFiles& files, std::string_view language);
+
 // Reads and checks the files; the error names every mistake.
 [[nodiscard]] Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(
     PackageFiles files, FilesFrom from = FilesFrom::author);

@@ -18,8 +18,10 @@
 #include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/editor/work.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
@@ -498,4 +500,67 @@ TEST_CASE("campaign: a text names a star of the game's own list (#1208, needs MO
     const campaign::Run run = campaign::start_run(changed, campaign::Level::normal, 5);
     const std::string text = app::campaign_say(o.session, changed, run, run.variables, "title");
     CHECK(text == "To " + (*names)[12] + " and " + (*names)[828]);
+}
+
+// A campaign of one's own whose only goal is one the player "may" reach: the list keeps its title and says it in plain
+// words, what is wrong for who writes the files stands behind DETAILS (#2035).
+TEST_CASE("campaign: an unfinished campaign keeps its title in the list (#2035, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-unfinished", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const fs::path folder = editor::work_folder(root) / "wer_klaut_die_sonne";
+    fs::create_directories(folder / "text");
+    std::ofstream(folder / "campaign.json") << R"({
+  "format_version": "1.0",
+  "package": {"id": "sun", "version": "1.0.0", "title": "title", "authors": [{"name": "A", "role": "author"}],
+              "licence": "CC0-1.0", "languages": ["en"], "default_language": "en"},
+  "start": "map", "player": {"race": 0}, "rules": {"preset": "recommended"},
+  "nodes": [
+    {"id": "map", "kind": "map", "title": "title",
+     "galaxy": {"source": "generated", "seed": 0, "size": 0, "age": 1, "tech_level": 1},
+     "empires": [{"id": "player", "control": "human"}], "places": [], "designs": [], "at_start": [],
+     "briefing": {"pages": [{"text": "map.briefing"}]}, "goals": [], "links": [{"on": "won", "to": "end"}]},
+    {"id": "end", "kind": "ending", "title": "end.title", "result": "victory", "epilogue": [{"text": "end.text"}]}
+  ]})";
+    std::ofstream(folder / "text" / "en.json")
+        << R"({"title": "Who steals the sun", "map.briefing": "Go.", "end.title": "End", "end.text": "Done."})";
+
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared = std::make_shared<content::GameRules>(std::move(*rules));
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        CAPTURE(german);
+        app::Options options;
+        options.headless = true;
+        options.data_dir = dir;
+        options.campaign_dir = content::to_utf8(root);
+        app::Session session;
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        session.rules = shared;
+        session.language = language;
+        session.language_chosen = true;
+        auto list = app::open_campaign_list(options, session);
+        INFO((list ? std::string{} : list.error()));
+        REQUIRE(list.has_value());
+        const auto* screen = dynamic_cast<const ui::CampaignListScreen*>(list->get());
+        REQUIRE(screen != nullptr);
+        REQUIRE(screen->rows().size() == 1);
+        const ui::CampaignRow& row = screen->rows().front();
+        CHECK(row.title == "Who steals the sun");
+        CHECK_FALSE(row.playable);
+        CHECK(row.summary.find(german ? "Noch nicht fertig" : "Not finished yet") == 0);
+        CHECK(row.summary.find("campaign.json") == std::string::npos);
+        CHECK(row.details.find("campaign.json") != std::string::npos);
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.push(std::move(*list));
+        ui::InputEvent d = press(ui::Key::character);
+        d.character = 'd';
+        stack.handle(d);
+        CHECK(read_boxes(stack) == std::vector<std::string>{"Details"});
+    }
 }

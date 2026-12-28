@@ -31,6 +31,8 @@ struct CampaignRow {
     bool level_later = false;                      // the difficulty is chosen in the windows behind the list
     bool own = false;                              // the player has made it with the editor (#1638)
     std::string check{};  // SHA-256 of its files (64 digits), empty when it could not be read (#1713)
+    // What is wrong in the words for who writes the files, for the box behind DETAILS (#2035); empty = no such box.
+    std::string details{};
 };
 
 inline constexpr MetalPanel kCampaignPanel{{62, 22}, {236, 58}};
@@ -96,7 +98,8 @@ private:
     void choose(std::size_t row);
     void take_level(std::size_t level);
     [[nodiscard]] bool level_open(std::size_t level) const noexcept;
-    [[nodiscard]] bool has_check() const noexcept;  // the chosen one has a check number to tell
+    // The chosen one has a check number or what is wrong to tell; both stand at the same place and open with D.
+    [[nodiscard]] bool has_check() const noexcept;
     [[nodiscard]] Transition read_all() const;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 

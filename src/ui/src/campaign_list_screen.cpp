@@ -155,7 +155,7 @@ Transition CampaignListScreen::start() const {
 }
 
 bool CampaignListScreen::has_check() const noexcept {
-    return details_ && chosen_ && !rows_[*chosen_].check.empty();
+    return details_ && chosen_ && (!rows_[*chosen_].check.empty() || !rows_[*chosen_].details.empty());
 }
 
 Transition CampaignListScreen::read_all() const {
@@ -354,6 +354,11 @@ void CampaignListScreen::draw(Surface& surface) {
             constexpr Bilingual kNumber{"Check number ", "Prüfzahl "};
             const std::string shown = std::string{kNumber.in(language_)} + grouped_check_number(number, kCheckShort);
             room -= painter.text(kCheck, {left + kSummaryWidth, panel.at.y + kAboutDown + 2}, shown, TextPlace::right) +
+                    kCheckGap;
+        } else if (!rows_[*chosen_].details.empty()) {
+            constexpr Bilingual kDetails{"Details", "Details"};
+            room -= painter.text(kCheck, {left + kSummaryWidth, panel.at.y + kAboutDown + 2}, kDetails.in(language_),
+                                 TextPlace::right) +
                     kCheckGap;
         }
         painter.text(kDim, {left, panel.at.y + kAboutDown}, shortened(painter, kDim, rows_[*chosen_].about, room));
