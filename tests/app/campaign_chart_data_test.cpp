@@ -219,7 +219,13 @@ TEST_CASE("campaign chart: maps of a campaign with rules of its own are the ones
     p.press(ui::Key::tab);  // START, CHANGE
     p.press(ui::Key::enter);
     editor::Work& work = *p.session.editor_desk.lock()->work;
-    REQUIRE(work.another_galaxy("g", 4711).empty());  // the first map was made under the other rules
+    // The first map was made under the other rules: the chart says so, and the game would refuse it.
+    while (work.look_at_next_map()) {
+    }
+    REQUIRE_FALSE(work.points().empty());
+    REQUIRE(work.points().front().button.en == "Make it anew");
+    REQUIRE(work.repair("g", work.points().front()).fault.en.empty());
+    REQUIRE(work.points().empty());
     for (int n = 0; n < 2; ++n) {
         REQUIRE(work.add_station("m", editor::StationKind::map, std::string_view{"map"}).fault.en.empty());
     }

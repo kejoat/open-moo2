@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "json_parts.hpp"
+#include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/plain_words.hpp"
 
 namespace openmoo2::editor {
@@ -72,6 +74,26 @@ bool only_blank(const campaign::Problem& p) {
            campaign::star_name_fault(trimmed(p.values.front())).empty();
 }
 
+// Whether the file says that the map belongs to another galaxy than the one the game makes: it would be refused. Only
+// fingerprints of one kind can be compared.
+bool other_galaxy(const Plan& plan, const GalaxyFacts& galaxy) {
+    return !plan.fingerprint.empty() && plan.fingerprint != galaxy.fingerprint &&
+           campaign::fingerprint_kind(plan.fingerprint) == campaign::fingerprint_kind(galaxy.fingerprint);
+}
+
+// The way without a condition that is missing behind those with one, where the reader says that the story stops there.
+std::optional<WayRef> last_way(const Chart& chart, const std::string& station, const campaign::Problem& p) {
+    const ChartStation* s = p.fault == Fault::no_way_fits ? chart.find(station) : nullptr;
+    if (s == nullptr) {
+        return std::nullopt;
+    }
+    const std::string result = p.values.empty() ? std::string{} : p.values.front();
+    const WayKind kind = result == "won" ? WayKind::won : result.empty() ? WayKind::next : WayKind::result;
+    const auto spare = std::ranges::find_if(s->ways, [&](const ChartWay& w) { return w.spare && w.kind == kind; });
+    return spare != s->ways.end() ? std::optional{WayRef{s->id, static_cast<std::size_t>(spare - s->ways.begin())}}
+                                  : std::nullopt;
+}
+
 // The ways at which the story stops.
 void open_ways(const Chart& chart, std::vector<Point>& out) {
     const std::vector<bool> can_come = reached(chart);
@@ -129,9 +151,11 @@ void open_ways(const Chart& chart, std::vector<Point>& out) {
             out.push_back({.kind = Advice::Kind::look,
                            .text = {std::format("Nobody ever gets to \"{}\": no way leads there.", title),
                                     std::format("Zu \"{}\" kommt niemand: Kein Weg führt dorthin.", title)},
-                           .station = s.id,
-                           .repair = Point::Repair::remove,
-                           .button = {"Take it out", "Herausnehmen"}});
+                           .station = s.id});
+            if (chart.stations.size() > 1) {  // the last one has to stay
+                out.back().repair = Point::Repair::remove;
+                out.back().button = {"Take it out", "Herausnehmen"};
+            }
         }
     }
 }
@@ -142,6 +166,15 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                              const std::vector<Plan>& plans, const KnownGalaxy& known, std::string_view naming) {
     std::vector<Point> out;
     open_ways(chart, out);
+    // An ending has words: without the file for them none can be made, and the reader says what is wrong with it.
+    if (!ChartEdit{document, chart}.has_words()) {
+        for (Point& p : out) {
+            if (p.repair == Point::Repair::ending) {
+                p.repair = Point::Repair::none;
+                p.button = {};
+            }
+        }
+    }
     std::set<std::string, std::less<>> told;  // stations with a mistake that has its sentence already
     for (const Point& p : out) {
         if (p.kind == Advice::Kind::stop) {
@@ -150,6 +183,22 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
     }
     for (const Plan& plan : plans) {
         const GalaxyFacts* galaxy = known(plan);
+        const bool several = chart.maps > 1;
+        const std::string title = shown_title(chart, plan.map);
+        const auto on_map = [&](const std::string& text) {
+            return several ? std::format("{}: {}", title, text) : text;
+        };
+        if (galaxy != nullptr && other_galaxy(plan, *galaxy)) {
+            Plan again = plan;
+            again.fingerprint = galaxy->fingerprint;
+            out.push_back({.kind = Advice::Kind::stop,
+                           .text = {on_map("This map was made for another galaxy."),
+                                    on_map("Diese Karte wurde für eine andere Galaxie gemacht.")},
+                           .station = plan.map,
+                           .repair = Point::Repair::plan,
+                           .button = {"Make it anew", "Neu machen"},
+                           .plan = std::move(again)});
+        }
         Advice advice = galaxy != nullptr && !plan.title.empty() ? advice_for(plan, *galaxy) : Advice{};
         if (advice.kind == Advice::Kind::fine) {
             continue;
@@ -157,11 +206,6 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         if (advice.kind == Advice::Kind::stop) {
             told.insert(plan.map);
         }
-        const bool several = chart.maps > 1;
-        const std::string title = shown_title(chart, plan.map);
-        const auto on_map = [&](const std::string& text) {
-            return several ? std::format("{}: {}", title, text) : text;
-        };
         out.push_back({.kind = advice.kind,
                        .text = {on_map(advice.text.en), on_map(advice.text.de)},
                        .station = plan.map,
@@ -189,6 +233,19 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .button = {"Take it off", "Wegnehmen"},
                            .plan = std::move(clean)});
             told.insert(station);
+            continue;
+        }
+        const auto way = last_way(chart, station, f.problem);
+        if (way && ChartEdit{document, chart}.has_words()) {
+            // The reader says it once for every people that has no way.
+            if (std::ranges::find(out, way, &Point::way) == out.end()) {
+                out.push_back({.kind = Advice::Kind::stop,
+                               .text = words_of(chart, f.problem),
+                               .station = station,
+                               .way = way,
+                               .repair = Point::Repair::ending,
+                               .button = {"An ending", "Ein Ende"}});
+            }
             continue;
         }
         out.push_back({.kind = f.problem.warning ? Advice::Kind::look : Advice::Kind::stop,
