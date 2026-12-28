@@ -105,6 +105,7 @@ void show_view(Session& session, const SeatView& view) {
     session.log = view.log;  // his own log; nothing of the human before stays
     session.log.set_limit(message_limit(session, session.log.size()));
     session.idle_colony_shown.reset();
+    session.idle_left_out.clear();
     session.command_count = {};  // the recount of the box belongs to the human who opened it
     session.pending_landing.reset();
     session.pending_news.clear();

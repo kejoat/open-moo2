@@ -89,11 +89,14 @@ void add_the_others(app::Session& s, sim::TurnState& state, const std::vector<in
     state.spy_reports[0][4] = 0xFF;
     state.spy_reports[0][5] = static_cast<std::uint8_t>(others[0]);
     state.spy_reports[0][6] = 20;
-    int idle = 0;  // two colonies without orders
+    int idle = 0;  // two colonies without orders, the first of them with conquered people nobody has decided about
     for (int c = 0; c < state.num_colonies && idle < 2; ++c) {
         if (state.colonies.i8(c, 0) == me && state.colonies.u8(c, 6) == 0) {
             state.colonies.w16(c, kQueue, 0xFFFF);
-            ++idle;
+            if (++idle == 1) {
+                state.colonies.w8(c, 0x12F, 4);
+                state.colonies.w32(c, 0x0C, state.colonies.u32(c, 0x0C) | 0x400U);
+            }
         }
     }
     REQUIRE(idle > 0);
@@ -170,6 +173,19 @@ struct Read {
     }
 };
 
+// The build queues of the colonies that have nothing to build: a colony whose screen was never shown keeps them empty.
+std::vector<save_test::Range> empty_queues(const save::Bytes& game) {
+    constexpr std::size_t kColonies = 0x25D, kColony = 0x169, kQueueBytes = 14, kColonyCount = 250;
+    std::vector<save_test::Range> out;
+    for (std::size_t c = 0; c < kColonyCount && kColonies + (c + 1) * kColony <= game.size(); ++c) {
+        const std::size_t at = kColonies + c * kColony + kQueue;
+        if (game[at] == 0xFF && game[at + 1] == 0xFF) {
+            out.push_back({at, at + kQueueBytes, "a colony left without a project"});
+        }
+    }
+    return out;
+}
+
 // Closes the window on top with Escape, else with a click.
 void close_window(Game& g) {
     const ui::Screen* open = g.stack.top();
@@ -241,7 +257,9 @@ Read read_windows(Game& g, const fs::path& away, const fs::path& file) {
     // A colony that was left without a project (#1803) keeps the reports open: it is asked for again after a load.
     const auto state = save::to_turn_state(*s.save, "chain");
     REQUIRE(state);
-    CHECK((save::reports_done(*s.save, s.viewer) || sim::next_idle_colony(*state, s.viewer).has_value()));
+    // So does a question about conquered people that was closed without an answer.
+    CHECK((save::reports_done(*s.save, s.viewer) || sim::next_idle_colony(*state, s.viewer).has_value() ||
+           sim::next_conquered_colony(*state, s.viewer).has_value()));
     auto bytes = save::serialize_save(*s.save, "chain");
     REQUIRE(bytes);
     out.game = *bytes;
@@ -512,7 +530,19 @@ TEST_CASE("window chain: the research choice opens without its scientist, Classi
         const auto window = app::research_window(s);
         CHECK(window.has_value() == !classic);
         CHECK(s.windows_held == classic);
-        CHECK((s.data_notice.find("key S") != std::string::npos) == classic);
+        CHECK((s.data_notice.find("research figures") != std::string::npos) == classic);
+        if (classic) {
+            // The advice works: a click on the research figures of the map opens the box without the scientist.
+            for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                ui::InputEvent click;
+                click.type = type;
+                click.button = ui::MouseButton::left;
+                click.pos = {576, 405};
+                g->stack.handle(click);
+            }
+            g->stack.tick();
+            CHECK(g->stack.top()->name().starts_with("research"));
+        }
     }
     fs::remove_all(folder);
 }
@@ -533,11 +563,25 @@ TEST_CASE("window chain: a colony that builds nothing and cannot be shown does n
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
     auto g = first_game(cases, data, rules, folder);
     REQUIRE(put_windows(*g, false));
+    int idle = 0;  // nobody waits for a decision about conquered people here: that question holds the turn
+    {
+        auto next = std::make_shared<save::SaveFile>(*g->session.save);
+        auto state = save::to_turn_state(*next, "idle");
+        REQUIRE(state);
+        for (int c = 0; c < state->num_colonies; ++c) {
+            state->colonies.w8(c, 0x12F, 0);
+            idle += state->colonies.i8(c, 0) == g->session.viewer && state->colonies.u8(c, 6) == 0 &&
+                    state->colonies.i16(c, kQueue) == -1;
+        }
+        REQUIRE_FALSE(save::apply_turn_state(*next, *state));
+        g->session.save = next;
+    }
+    REQUIRE(idle >= 1);
     const auto date = g->session.save->header.stardate_x10;
     const Read r = read_windows(*g, data / "none.away", data / "none");
-    CHECK(r.of("colony") == 0);
-    CHECK(r.told);
     CHECK_FALSE(g->session.windows_held);
+    CHECK(r.of("colony") == 0);
+    CHECK(r.of("notice-box") >= idle);  // each colony left without a project is told
     // TURN, and whatever it asks first is read: the turn runs.
     for (int n = 0; n < 20 && g->session.save->header.stardate_x10 == date; ++n) {
         if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g->stack.top()); map != nullptr) {
@@ -623,11 +667,9 @@ TEST_CASE("window chain: any file of the data missing, every window still comes 
         }
         // What asks comes as often as with whole data; what only tells comes, or the player hears of it. A colony
         // that builds nothing may be left out with a word (#1803): its queue then stays empty.
-        const bool colony_left = r.of("colony") < whole.of("colony") && r.told;
-        CHECK((r.of("colony") == whole.of("colony") || colony_left));
-        if (!colony_left) {
-            CHECK(save_test::differences(r.game, whole.game, {}) == "");
-        }
+        // The colony with conquered people is always shown in the end: its question waits for the file.
+        CHECK((r.of("colony") == whole.of("colony") || (r.told && r.of("colony") >= 1)));
+        CHECK(save_test::differences(r.game, whole.game, empty_queues(r.game)) == "");
         for (const std::string tells : {"arrival-report", "audience", "leader-notice", "turn-summary"}) {
             CAPTURE(tells);
             CHECK(r.of(tells) <= whole.of(tells));

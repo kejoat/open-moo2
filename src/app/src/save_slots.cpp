@@ -144,6 +144,7 @@ struct RunningGame {
           invader_prices(s.invader_prices),
           viewer(s.viewer),
           idle_shown(s.idle_colony_shown),
+          idle_left_out(s.idle_left_out),
           turn(s.turn),
           seats(s.seats),
           campaign(s.campaign),
@@ -199,6 +200,7 @@ struct RunningGame {
         s.invader_prices = invader_prices;
         s.viewer = viewer;
         s.idle_colony_shown = idle_shown;
+        s.idle_left_out = std::move(idle_left_out);
         s.turn = std::move(turn);
         s.seats = std::move(seats);
         s.campaign = std::move(campaign);
@@ -255,6 +257,7 @@ struct RunningGame {
     decltype(Session::invader_prices) invader_prices;
     decltype(Session::viewer) viewer;
     decltype(Session::idle_colony_shown) idle_shown;
+    decltype(Session::idle_left_out) idle_left_out;
     decltype(Session::turn) turn;
     decltype(Session::seats) seats;
     decltype(Session::campaign) campaign;

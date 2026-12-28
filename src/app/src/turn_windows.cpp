@@ -337,6 +337,23 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
     return format_game_text(std::string{*format}, std::array<FormatArg, 1>{std::string_view{rank}});
 }
 
+// A colony's first word of the build queue, and a value in it that does not count as empty.
+constexpr int kColonyQueueAt = 0x115;
+constexpr std::uint16_t kQueueSeen = 0xFFFE;
+
+// The box about a colony without a project whose screen cannot be shown: its name and what helps.
+void tell_idle_colony(Session& session, std::uint16_t colony, const std::string& error) {
+    OPENMOO2_LOG_WARN("app", "colony {} without a project not shown: {}", colony, error);
+    if (!stops_the_game(session, error) || colony >= session.save->colonies.size()) {
+        return;
+    }
+    const std::uint16_t planet = session.save->colonies[colony].planet;
+    const std::uint16_t star = planet < session.save->planets.size() ? session.save->planets[planet].star : 0;
+    session.data_missing = data_file_of(error);  // the next try looks for it
+    session.pending_reports.push_back(
+        idle_colony_text(session, printed_planet_name(session, star, planet), session.data_missing));
+}
+
 // Checks 3 and 4.
 Window research_window(Session& session) {
     const auto state = open_reports(session);
@@ -589,30 +606,40 @@ Window spy_window(Session& session) {
 }
 
 Window idle_colony_window(Session& session) {
-    const auto state = open_reports(session);
-    const auto colony = state ? sim::next_idle_colony(*state, session.viewer) : std::nullopt;
-    if (!colony) {
-        return std::nullopt;
-    }
-    // Leaving the colony screen fills an empty queue; a colony that is still empty would come again for ever.
-    if (session.idle_colony_shown == *colony) {
-        return skip("colony without a project", std::format("the queue of colony {} stays empty", *colony));
-    }
-    auto screen = open_colony_screen(session, *colony);
-    // Classic: the player has not seen it: it comes when the file is there again. In the Remake a colony that builds
-    // nothing does not hold the turn: the box names the file and the game goes on (#1803).
-    if (!screen && !session.program_is_remake() && hold_question(session, screen.error())) {
-        return std::nullopt;
-    }
-    session.idle_colony_shown = *colony;
-    if (!screen) {
-        if (session.program_is_remake()) {
-            tell_lost_window(session, "colony without a project", screen.error());
-            return std::nullopt;
+    auto state = open_reports(session);
+    while (state) {
+        const auto colony = sim::next_idle_colony(*state, session.viewer);
+        if (!colony) {
+            break;
         }
-        return skip("colony without a project", screen.error());
+        // Leaving the colony screen fills an empty queue; a colony that is still empty would come again for ever.
+        if (session.idle_colony_shown == *colony) {
+            return skip("colony without a project", std::format("the queue of colony {} stays empty", *colony));
+        }
+        if (!session.idle_left_out.contains(*colony)) {
+            auto screen = open_colony_screen(session, *colony);
+            if (screen) {
+                session.idle_colony_shown = *colony;
+                return ui::Transition::push(std::move(*screen));
+            }
+            if (!session.program_is_remake()) {
+                // Classic: the player has not seen it: it comes when the file is there again.
+                if (hold_question(session, screen.error())) {
+                    return std::nullopt;
+                }
+                session.idle_colony_shown = *colony;
+                return skip("colony without a project", screen.error());
+            }
+            // Remake: a colony that builds nothing does not hold the turn (#1803). One whose conquered people wait is
+            // not told here: conquered_window holds the turn and speaks of it.
+            session.idle_left_out.insert(*colony);
+            if (sim::next_conquered_colony(*state, session.viewer) != colony) {
+                tell_idle_colony(session, *colony, screen.error());
+            }
+        }
+        state->colonies.w16(*colony, kColonyQueueAt, kQueueSeen);  // in this copy only: the next one is asked
     }
-    return ui::Transition::push(std::move(*screen));
+    return std::nullopt;
 }
 
 // Check 14: the colony screen asks what to do with the conquered people (it opens with the question, #264). A colony
@@ -731,6 +758,7 @@ void hold_new_ships(Session& session, const ShipsAndEmpires& before, const Ships
 
 void finish_turn_windows(Session& session) {
     session.idle_colony_shown.reset();
+    session.idle_left_out.clear();
     if (open_reports(session)) {
         OPENMOO2_LOG_DEBUG("app", "turn windows of player {} done: reports marked read", session.viewer);
         (void)read(session, Read::all);

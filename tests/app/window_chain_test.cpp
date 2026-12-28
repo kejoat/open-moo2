@@ -38,6 +38,8 @@ using namespace openmoo2::test::saves;
 
 namespace {
 
+constexpr int kPopList = 0x0C, kIntegration = 0x12F;
+constexpr std::uint32_t kConquered = 0x400;
 constexpr int kQueue = 0x115, kArrived = 0x34, kTarget = 0x321, kFirstField = 0xC4;
 
 // The running game becomes a new one of three empires, of which the first `humans` are played by people, at `stardate`.
@@ -409,9 +411,89 @@ TEST_CASE("window chain: a colony without orders is asked for again when its scr
         CHECK_FALSE(g.session.windows_held);
         CHECK(g.session.data_notice.empty());
     }
-    REQUIRE(g.session.pending_reports.size() == 1);
-    CHECK(g.session.pending_reports[0].find(".LBX") != std::string::npos);
-    CHECK(g.session.pending_reports[0].find("Put the file back") != std::string::npos);
+    REQUIRE_FALSE(g.session.pending_reports.empty());
+    for (const std::string& box : g.session.pending_reports) {
+        CHECK(box.find(".LBX") != std::string::npos);
+        CHECK(box.find("builds nothing") != std::string::npos);
+        // No import made this folder, so only the file can come back.
+        CHECK(box.find("Put the file back into the data folder") != std::string::npos);
+        CHECK(box.find("import") == std::string::npos);
+    }
+}
+
+TEST_CASE("window chain: every colony without a project is named, not only the first one asked (#1803)",
+          "[app][chain][reports]") {
+    Game g = played_game("openmoo2-chain-idle-two", save::SidecarMode::modern, 35010);
+    change(g.session, [](sim::TurnState& t) {
+        t.players.w8(0, kTarget, 29);
+        t.players.w8(0, kFirstField, 3);
+        // A second colony of the player: a copy of the first one on the next planet.
+        int home = -1;
+        for (int c = 0; c < t.num_colonies && home < 0; ++c) {
+            home = t.colonies.i8(c, 0) == 0 ? c : -1;
+        }
+        REQUIRE(home >= 0);
+        const int second = t.num_colonies++;
+        for (int at = 0; at < static_cast<int>(save::kColonySize); ++at) {
+            t.colonies.w8(second, at, t.colonies.u8(home, at));
+        }
+        t.colonies.w16(second, 2, t.colonies.u16(home, 2) + 1);
+        for (const int c : {home, second}) {
+            t.colonies.w16(c, kQueue, 0xFFFF);
+        }
+    });
+    CHECK_FALSE(app::idle_colony_window(g.session));
+    CHECK_FALSE(g.session.windows_held);
+    REQUIRE(g.session.pending_reports.size() == 2);
+    CHECK(g.session.pending_reports[0] != g.session.pending_reports[1]);  // each names its colony
+    CHECK_FALSE(app::idle_colony_window(g.session));                      // and each is told once
+    CHECK(g.session.pending_reports.size() == 2);
+}
+
+TEST_CASE("window chain: the question about conquered people holds the turn without the colony screen (#1803)",
+          "[app][chain][reports]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        CAPTURE(mode == save::SidecarMode::classic);
+        Game g = played_game("openmoo2-chain-conquered", mode, 35010);
+        change(g.session, [](sim::TurnState& t) {
+            t.players.w8(0, kTarget, 29);
+            t.players.w8(0, kFirstField, 3);
+            for (int c = 0; c < t.num_colonies; ++c) {
+                if (t.colonies.i8(c, 0) == 0) {  // nothing to build, and its people wait for a decision
+                    t.colonies.w16(c, kQueue, 0xFFFF);
+                    t.colonies.w8(c, kIntegration, 4);
+                    t.colonies.w32(c, kPopList, t.colonies.u32(c, kPopList) | kConquered);
+                }
+            }
+        });
+        CHECK_FALSE(app::idle_colony_window(g.session));
+        if (mode == save::SidecarMode::modern) {
+            CHECK_FALSE(g.session.windows_held);
+            CHECK_FALSE(app::conquered_window(g.session));
+        }
+        CHECK(g.session.windows_held);
+        CHECK_FALSE(g.session.data_notice.empty());
+    }
+}
+
+TEST_CASE("window chain: the research figures are named only where their box can be shown (#1803)",
+          "[app][chain][reports]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const char* figures = language == Language::german ? "Forschungsanzeige" : "research figures";
+        for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+            for (const char* file : {"SR_R1_SC.LBX", "SCIENCE.LBX", "TECHSEL.LBX"}) {
+                CAPTURE(mode == save::SidecarMode::classic, file);
+                Game g = played_game("openmoo2-chain-figures", mode, 35010);
+                g.session.language = language;
+                REQUIRE(app::hold_question(g.session, "archive '" + std::string{file} + "' is not in the data folder",
+                                           true));
+                const bool named = mode == save::SidecarMode::classic && std::string_view{file} != "TECHSEL.LBX";
+                CHECK((g.session.data_notice.find(figures) != std::string::npos) == named);
+                CHECK(g.session.data_notice.find("key S") == std::string::npos);
+                CHECK(g.session.data_notice.find("Taste S") == std::string::npos);
+            }
+        }
+    }
 }
 
 TEST_CASE("window chain: Classic keeps a colony without orders waiting for its screen (#1538, #1803)",

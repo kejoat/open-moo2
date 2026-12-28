@@ -395,7 +395,8 @@ TEST_CASE("missing: a game imported before starts without a file that is read la
           "meets does not go on).");
     CHECK(told({"SR_R5_SC.LBX", "DIPLOMSG.LBX"}, Language::german) ==
           "Das Spiel geht, aber es fehlen Dateien: SR_R5_SC.LBX, DIPLOMSG.LBX. Das wird nicht gehen: bei manchen "
-          "Völkern die Bilder zur Forschung; Gespräche mit anderen Reichen.");
+          "Völkern die Bilder zur Forschung (in Classic öffnet sich dann auch die Wahl eines Forschungsfelds nicht "
+          "von selbst); Gespräche mit anderen Reichen.");
 }
 
 TEST_CASE("missing: data of version 1.1 or 1.2 without the patch cannot be played and say so (#1799)",
@@ -410,6 +411,9 @@ TEST_CASE("missing: data of version 1.1 or 1.2 without the patch cannot be playe
         }
     }
     CHECK(c::older_than_playable(c::DataFiles(data)));
+    // A folder that no import made gets no import screen: nothing could be imported into it.
+    CHECK(c::data_state(data, false) == c::DataState::usable);
+    fx::write_file(data / "import-manifest.json", kHeader);
     CHECK(c::data_state(data, false) == c::DataState::outdated);
     CHECK(app::first_start_wanted(app::Options{}, c::DataState::outdated, false));
     // One of the later files, and it is another case: a copy that lacks files.
@@ -425,7 +429,20 @@ TEST_CASE("missing: data of version 1.1 or 1.2 without the patch cannot be playe
             const std::string text = app::outdated_data_text(language, here);
             CHECK(text.find("1.31") != std::string::npos);
             CHECK(text.find("1.1") != std::string::npos);
+            CHECK(text.find(language == Language::german ? "englische" : "English") != std::string::npos);
         }
+        // An installed game that the settings or --data name: no word of an earlier import, the way is an empty folder.
+        const char* empty = language == Language::german ? "leeren" : "empty folder";
+        for (const bool here : {true, false}) {
+            const std::string text = app::outdated_data_text(language, here, app::OldData::named_folder, "D:/old");
+            CHECK(text.find(empty) != std::string::npos);
+            CHECK(text.find(language == Language::german ? "importiertes Spiel" : "imported game") ==
+                  std::string::npos);
+        }
+        CHECK(app::outdated_data_text(language, false, app::OldData::settings_folder, "D:/old").find("data_dir") !=
+              std::string::npos);
+        CHECK(app::outdated_data_text(language, false, app::OldData::named_folder, "D:/old").find("--data") !=
+              std::string::npos);
     }
 }
 
