@@ -29,7 +29,7 @@ enum class WayKind : std::uint8_t {
     start,   // of the campaign
     won,     // a map
     lost,    // the same; without a target the player tries the map again
-    result,  // another result of a map, written by hand
+    result,  // another result of a map, which one of its events gives
     next,    // a scene goes on
     answer,  // of a choice
 };
@@ -71,7 +71,7 @@ struct Chart {
     std::vector<ChartStation> stations{};  // in the order of the file
     std::vector<ChartWay> start{};         // one, or several with conditions
     std::size_t maps = 0;
-    bool by_hand = false;  // the campaign has parts of its own that no page shows (a script, things it remembers ...)
+    bool by_hand = false;  // the campaign has parts of its own that no page shows (a script ...)
     [[nodiscard]] const ChartStation* find(std::string_view id) const noexcept;
 };
 

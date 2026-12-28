@@ -22,7 +22,9 @@
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/document.hpp"
 #include "openmoo2/editor/galaxy_facts.hpp"
+#include "openmoo2/editor/ids.hpp"
 #include "openmoo2/editor/plan.hpp"
+#include "openmoo2/editor/rule_edit.hpp"
 #include "openmoo2/editor/storage.hpp"
 #include "openmoo2/editor/story.hpp"
 
@@ -97,6 +99,27 @@ public:
     // `named` = where campaign.json names the text (ChartText).
     std::string type_text(std::string step, const Path& named, const std::string& words, const Words& own);
 
+    // ---- goals and events (rules.hpp) ----
+    struct RuleDid {
+        Words fault{};  // why nothing was changed, empty = done
+        Path chosen{};  // the part to look at afterwards, from the map on
+        std::string member{};
+    };
+    // One step on the goals and events of a map, also of one made by hand. `same` = what it is about: the same again
+    // and again is one step, until another change or finish_typing(); "" = always one of its own.
+    RuleDid change_rules(std::string step, std::string_view station,
+                         const std::function<RuleResult(const RuleEdit&)>& make, const std::string& same = {});
+    // The name of a group of ships, of something to remember or of a result, while it is typed: whoever names it
+    // follows. `now` = its id as it is; the result is the new one, or the fault.
+    Expected<std::string, Words> type_id(std::string step, IdKind kind, std::string_view station,
+                                         const std::string& now, const std::string& words);
+    // The name of a place while it is typed; a place gets one with the first letter, and loses it when it is left
+    // empty.
+    std::string type_place(std::string step, std::string_view station, std::string_view place,
+                           const std::string& words);
+    // The mistakes of a map, its worst first.
+    [[nodiscard]] std::vector<Point> points_of_map(std::string_view station) const;
+
     // ---- changing ----
     // The document becomes what `to` says, as one step; numbers and texts nobody has touched follow. The result says
     // why nothing was changed, empty = done.
@@ -156,6 +179,12 @@ private:
     void changed();
     [[nodiscard]] std::optional<Words> make_folder();
     void judge();
+    // What nobody has touched in the words of the map follows its goals, in the step that was just made.
+    void words_follow(const Plan& before);
+    void leave_rules(bool finish = true);
+    // Why an opponent cannot go: something else speaks of it.
+    [[nodiscard]] std::optional<Words> still_named(const std::vector<Command>& commands) const;
+    [[nodiscard]] bool german() const { return plan_.language == "de"; }
 
     Document document_;
     std::filesystem::path campaigns_;
@@ -182,6 +211,14 @@ private:
     bool rescued_ = false;                            // this state lies among the copies
     int waited_ = 0;                                  // milliseconds since the last change
     std::pair<std::string, FieldKind> same_field_{};  // the goal and the field the last step has set
+    std::string same_rule_{};                         // the same for change_rules()
+    struct Naming {
+        IdKind kind{};
+        std::string station{}, first{}, now{};  // the id before the typing, and as it is
+        bool changed = false;                   // the last step is this renaming
+    };
+    std::optional<Naming> renaming_{};
+    std::pair<std::string, std::string> place_{};  // the map and the place whose name is typed
 };
 
 }  // namespace openmoo2::editor

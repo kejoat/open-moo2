@@ -169,6 +169,9 @@ openmoo2_add_module(ui
         src/editor_chart.cpp
         src/editor_chart_draw.cpp
         src/editor_chart_places.cpp
+        src/editor_rules.cpp
+        src/editor_rules_draw.cpp
+        src/editor_rules_places.cpp
         src/chart_art.cpp
         src/chart_ways.cpp
         src/reading_font.cpp

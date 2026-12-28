@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,8 @@ namespace openmoo2::editor {
 [[nodiscard]] bool fair_galaxy(const GalaxyFacts& galaxy);
 // The texts the program writes from the plan, in the language of the campaign.
 [[nodiscard]] std::string own_title(std::string_view language);
+// A name for a star that is none of `taken`.
+[[nodiscard]] std::string own_place_name(bool german, const std::set<std::string>& taken);
 [[nodiscard]] std::string own_begin(const Plan& plan);
 [[nodiscard]] std::string own_end(const Plan& plan);
 

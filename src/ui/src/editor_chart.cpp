@@ -219,9 +219,11 @@ std::string ChartScreen::line_of(const ChartStation& s) const {
 std::string ChartScreen::facts_of(const ChartStation& s) const {
     const editor::Plan* plan = work().plan_of(s.id);
     if (plan == nullptr) {
-        return say({"This map was made by hand. It can be played, moved and joined here; it is changed in its files.",
-                    "Diese Karte wurde von Hand gemacht. Hier lässt sie sich spielen, verschieben und verbinden; "
-                    "geändert wird sie in ihren Dateien."});
+        return say(
+            {"This map was made by hand. It can be played, moved and joined here, and its goals and events "
+             "can be changed; the rest is changed in its files.",
+             "Diese Karte wurde von Hand gemacht. Hier lässt sie sich spielen, verschieben und verbinden, und "
+             "ihre Ziele und Ereignisse lassen sich ändern; der Rest wird in ihren Dateien geändert."});
     }
     constexpr std::array<Bilingual, 4> kSizes{{{"A small galaxy", "Eine kleine Galaxie"},
                                                {"A medium galaxy", "Eine mittlere Galaxie"},
@@ -782,8 +784,18 @@ Transition ChartScreen::change_screen(EditorPage page) {
     return Transition::replace(open_editor_page(art_, names_, desk_, language_, host_));
 }
 
-// The pages of the chosen map; they lead back here.
+// The pages of the chosen map; they lead back here. Goals and events can be changed on every map, the rest not on one
+// that was made by hand.
 Transition ChartScreen::open_map(EditorPage page) {
+    if (page == EditorPage::tasks) {
+        if (place_->rules.station != place_->chart.station) {
+            place_->rules = {};
+            place_->rules.station = place_->chart.station;
+        }
+        place_->rules.from = EditorPage::chart;
+        (void)desk_->work->show_map(place_->chart.station);
+        return change_screen(EditorPage::rules);
+    }
     if (!desk_->work->show_map(place_->chart.station)) {
         tell(say({"This map was made by hand: it is changed in its files.",
                   "Diese Karte wurde von Hand gemacht: Geändert wird sie in ihren Dateien."}));
@@ -792,8 +804,8 @@ Transition ChartScreen::open_map(EditorPage page) {
     place_->from_chart = true;
     place_->guide = EditorPage::chart;
     place_->after_victory = false;
-    if (page == EditorPage::tasks || page == EditorPage::words) {
-        place_->view = page == EditorPage::tasks ? ConsoleView::goals : ConsoleView::words;
+    if (page == EditorPage::words) {
+        place_->view = ConsoleView::words;
         page = EditorPage::console;
     }
     return change_screen(page);

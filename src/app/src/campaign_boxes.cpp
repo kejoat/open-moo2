@@ -415,6 +415,10 @@ std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>
 
 }  // namespace
 
+campaign::NameSource data_names_of(const Session& session) {
+    return names_of(session, nullptr);
+}
+
 std::string campaign_words(const Session& session, std::string_view english, std::string_view german) {
     return std::string{session.language == Language::german ? german : english};
 }

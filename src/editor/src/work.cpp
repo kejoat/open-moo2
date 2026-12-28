@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <system_error>
 
 #include "json_parts.hpp"
@@ -46,6 +47,20 @@ std::string rules_of(const Document& document) {
     const JsonValue* options = out.find("options");
     const bool usual = parts::text_in(out, "preset") != "none" && (options == nullptr || options->items.empty());
     return usual ? std::string{} : write_json(out);
+}
+
+// Where campaign.json names the text with the name of a place; the member may be missing yet. Empty = no such place.
+Path rule_place_name(const Document& document, std::string_view station, std::string_view place) {
+    const JsonValue* nodes = document.find({std::string{parts::kMain}, std::string{parts::kStations}});
+    const std::size_t node = nodes != nullptr ? parts::index_of(nodes->items, station) : parts::kNoIndex;
+    if (node == parts::kNoIndex) {
+        return {};
+    }
+    const std::size_t at = parts::index_of(parts::list_in(nodes->items[node], "places"), place);
+    return at == parts::kNoIndex
+               ? Path{}
+               : Path{std::string{parts::kMain}, std::string{parts::kStations}, node, std::string{"places"}, at,
+                      std::string{"name"}};
 }
 
 }  // namespace
@@ -275,6 +290,7 @@ void Work::changed() {
 }
 
 std::string Work::set_field(std::string step, const Task& value, FieldKind field) {
+    leave_rules();
     // The step before is taken back when it was about the same field, so this one leads from where it began.
     if (same_field_ == std::pair{value.id, field} && document_.undo()) {
         renew();
@@ -365,6 +381,7 @@ Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
 }
 
 std::string Work::change(std::string step, Plan to) {
+    leave_rules();
     same_field_ = {};
     document_.finish_typing();
     own_words_ = {};
@@ -389,6 +406,11 @@ std::string Work::change(std::string step, Plan to) {
     }
     const std::size_t steps = document_.steps();
     auto commands = commands_for(to);
+    if (commands && to.rivals.size() < plan_.rivals.size()) {
+        if (const auto named = still_named(*commands)) {
+            return german() ? named->de : named->en;
+        }
+    }
     const auto done = !commands           ? ChangeResult{Unexpected<std::string>{commands.error()}}
                       : commands->empty() ? ChangeResult{std::monostate{}}
                                           : document_.change(std::move(step), std::move(*commands));
@@ -407,6 +429,7 @@ std::string Work::change(std::string step, Plan to) {
 }
 
 std::string Work::type(Text text, std::string step, const std::string& words, std::string_view place) {
+    leave_rules();
     same_field_ = {};
     OwnText own;
     if (text == Text::title) {
@@ -432,6 +455,7 @@ std::string Work::type(Text text, std::string step, const std::string& words, st
 
 void Work::finish_typing() {
     same_field_ = {};
+    leave_rules();
     // Blanks at the ends of a star's name are no part of it; taking them off belongs to the typing.
     if (std::exchange(naming_, false)) {
         for (const Task& t : std::vector<Task>{plan_.tasks}) {
@@ -496,6 +520,7 @@ std::string Work::galaxy_before(std::string step) {
 // ---- the chart ----
 
 Work::Did Work::done(ChartResult change, std::string step) {
+    leave_rules();
     if (!change) {
         return {.fault = change.error()};
     }
@@ -612,6 +637,173 @@ Work::Did Work::tell_story(std::string step, Story story) {
     return {.station = chart_.start.empty() ? std::string{} : chart_.start.back().to};
 }
 
+// ---- goals and events ----
+
+// Whatever else is done: the next step on a goal or an event is one of its own, and a name that was typed is finished.
+void Work::leave_rules(bool finish) {
+    same_rule_.clear();
+    renaming_.reset();
+    const auto [station, place] = std::exchange(place_, {});
+    if (place.empty() || !finish) {
+        return;
+    }
+    // Blanks at the ends are no part of a star's name, and an empty one is none.
+    const Path named = rule_place_name(document_, station, place);
+    const JsonValue* name = named.empty() ? nullptr : document_.find(named);
+    const Path at = name != nullptr && name->is_string() ? Path{words_file_of(document_), name->string} : Path{};
+    const JsonValue* words = at.empty() ? nullptr : document_.find(at);
+    const std::string said = words != nullptr && words->is_string() ? words->string : std::string{};
+    if (words == nullptr || (!said.empty() && trimmed(said) == said)) {
+        return;
+    }
+    // Both belong to the typing: one step takes all of it back.
+    std::vector<Command> commands;
+    if (const std::string kept = trimmed(said); !kept.empty()) {
+        commands.push_back(set_value(at, text_value(kept)));
+    } else {
+        const std::string text = name->string;
+        commands.push_back(erase_value(named));
+        if (uses_of_text(document_, text) == 1) {
+            erase_text(document_, text, commands);
+        }
+    }
+    (void)document_.join(std::move(commands));
+    renew();
+    changed();
+}
+
+void Work::words_follow(const Plan& before) {
+    if (!has_map_ || before.map != plan_.map || before.begin != own_begin(before)) {
+        return;
+    }
+    Plan after = plan_;
+    after.begin = own_begin(plan_);
+    if (after.ends && before.ends && before.end == own_end(before)) {
+        after.end = own_end(plan_);
+    }
+    if (after == plan_) {
+        return;
+    }
+    auto more = plan_changes(document_, after);
+    if (more && !more->empty() && document_.join(std::move(*more))) {
+        renew();
+    }
+}
+
+Work::RuleDid Work::change_rules(std::string step, std::string_view station,
+                                 const std::function<RuleResult(const RuleEdit&)>& make, const std::string& same) {
+    const std::string map{station};
+    if (!same.empty() && same_rule_ == same) {
+        // The step before was about the same: this one leads from where it began.
+        if (document_.undo()) {
+            renew();
+            changed();
+        }
+    } else {
+        finish_typing();
+    }
+    same_rule_.clear();
+    const Plan before = plan_;
+    auto made = make(RuleEdit{document_, map, galaxy_of_map(map)});
+    if (!made) {
+        return {.fault = made.error()};
+    }
+    if (made->commands.empty()) {
+        return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
+    }
+    if (const auto done = document_.change(std::move(step), std::move(made->commands)); !done) {
+        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error());
+        return {.fault = {done.error(), done.error()}};
+    }
+    renew();
+    words_follow(before);
+    changed();
+    same_rule_ = same;
+    return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
+}
+
+Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::string_view station,
+                                           const std::string& now, const std::string& words) {
+    const std::string map{station};
+    if (!renaming_ || renaming_->kind != kind || renaming_->station != map || renaming_->now != now) {
+        finish_typing();
+        renaming_ = Naming{kind, map, now, now};
+    }
+    const Naming typing = *renaming_;
+    if (typing.changed && document_.undo()) {
+        renew();
+    }
+    renaming_ = Naming{kind, map, typing.first, typing.first};
+    Ids taken = ids_of(document_, kind, map);
+    taken.erase(typing.first);
+    if (kind == IdKind::result) {
+        taken.insert({"won", "lost"});
+    }
+    const std::string to = trimmed(words).empty() ? typing.first : id_from(words, taken);
+    if (to != typing.first) {
+        if (const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step)); !done) {
+            renew();
+            changed();
+            return Unexpected<Words>{Words{done.error(), done.error()}};
+        }
+        renaming_ = Naming{kind, map, typing.first, to, true};
+    }
+    const Naming kept = *renaming_;
+    renew();
+    changed();
+    renaming_ = kept;
+    return kept.now;
+}
+
+std::string Work::type_place(std::string step, std::string_view station, std::string_view place,
+                             const std::string& words) {
+    const std::pair here{std::string{station}, std::string{place}};
+    if (place_ != here) {
+        finish_typing();
+    }
+    same_rule_.clear();
+    renaming_.reset();
+    OwnText own = own_text(document_, rule_place_name(document_, station, place), std::format("place.{}", place));
+    if (own.at.empty()) {
+        return "there is no such place";
+    }
+    if (const auto done = document_.type(std::move(step), std::move(own.at), text_value(words), std::move(own.before));
+        !done) {
+        return done.error();
+    }
+    renew();
+    changed();
+    place_ = here;
+    return {};
+}
+
+std::vector<Point> Work::points_of_map(std::string_view station) const {
+    std::vector<Point> out;
+    std::ranges::copy_if(points_, std::back_inserter(out), [&](const Point& p) { return p.station == station; });
+    return out;
+}
+
+std::optional<Words> Work::still_named(const std::vector<Command>& commands) const {
+    const auto missing = [](const Document& d) {
+        std::size_t out = 0;
+        for (const Finding& f : d.check()) {
+            out += f.problem.fault == campaign::Fault::no_such_empire ||
+                           f.problem.fault == campaign::Fault::speaker_not_on_map
+                       ? std::size_t{1}
+                       : std::size_t{0};
+        }
+        return out;
+    };
+    Document trial = document_;
+    if (!trial.change("trial", commands) || missing(trial) <= missing(document_)) {
+        return std::nullopt;
+    }
+    return Words{
+        "An event or another goal speaks of this opponent. Change that first on the page \"Goals and events\".",
+        "Ein Ereignis oder ein anderes Ziel spricht von diesem Gegner. Ändere das zuerst auf der Seite \"Ziele "
+        "und Ereignisse\"."};
+}
+
 Work::Did Work::repair(std::string step, Point point) {
     switch (point.repair) {
         case Point::Repair::none:
@@ -627,6 +819,11 @@ Work::Did Work::repair(std::string step, Point point) {
         case Point::Repair::again:
             return change_chart(std::move(step),
                                 [&](const ChartEdit& edit) { return edit.lead(point.way.value_or(WayRef{}), {}); });
+        case Point::Repair::rule: {
+            const RuleDid did = change_rules(std::move(step), point.station,
+                                             [&](const RuleEdit& edit) { return edit.remove(point.at); });
+            return {.fault = did.fault, .station = point.station};
+        }
         case Point::Repair::plan:
             if (point.plan && show_map(point.plan->map)) {
                 const std::string fault = change(std::move(step), *point.plan);
@@ -647,6 +844,7 @@ std::string Work::type_title(std::string step, std::string_view station, const s
     if (s == nullptr) {
         return "there is no such station";
     }
+    leave_rules();
     same_field_ = {};
     ChartEdit::OwnTitle own = ChartEdit{document_, chart_}.own_title(station);
     const Words title = own_station_title(chart_, s->kind);
@@ -660,6 +858,7 @@ std::string Work::type_title(std::string step, std::string_view station, const s
 }
 
 std::string Work::type_text(std::string step, const Path& named, const std::string& words, const Words& own) {
+    leave_rules();
     same_field_ = {};
     OwnText text = own_text(document_, named);
     const Path place = text.at;
@@ -676,6 +875,7 @@ std::string Work::type_text(std::string step, const Path& named, const std::stri
 }
 
 bool Work::undo() {
+    leave_rules(false);
     same_field_ = {};
     own_words_ = {};
     if (!document_.undo()) {
@@ -687,6 +887,7 @@ bool Work::undo() {
 }
 
 bool Work::redo() {
+    leave_rules(false);
     same_field_ = {};
     own_words_ = {};
     if (!document_.redo()) {
@@ -828,6 +1029,10 @@ std::string Work::take_outside() {
     if (!storage_) {
         return {};
     }
+    // What is done next begins with the files of the other one: it takes no step of before back.
+    leave_rules(false);
+    same_field_ = {};
+    naming_ = false;
     if (const auto taken = storage_->take_outside(document_, now()); !taken) {
         return taken.error();
     }

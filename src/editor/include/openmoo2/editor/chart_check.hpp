@@ -25,6 +25,7 @@ struct Point {
         remove,  // the station goes
         plan,    // the map becomes `plan`
         again,   // a defeat leads nowhere: the map is tried again
+        rule,    // the part of the map at `at` goes: it speaks of something that is not there
     };
     Advice::Kind kind = Advice::Kind::look;
     Words text{};
@@ -33,6 +34,8 @@ struct Point {
     Repair repair = Repair::none;
     Words button{};
     std::optional<Plan> plan{};
+    Path at{};           // of a mistake in the goals and events: the part it is about, from the map on
+    std::string task{};  // the goal the guide's advice is about
 };
 
 // The galaxy of a plan if it was looked at already, else null.

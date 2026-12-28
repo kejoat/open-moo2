@@ -239,11 +239,6 @@ void EditorScreen::draw_console(Surface& surface) {
         painter.text(kHeading, {at.goals.x + 8, at.goals.y + 8}, say({"What is there to do?", "Was ist zu tun?"}));
         painter.text(kHeading, {at.words.x + 8, at.words.y + 8}, say({"The words", "Der Text"}));
     }
-    if (at.cards_row.w > 0) {
-        const std::string label = say({"Another goal:", "Noch ein Ziel:"});
-        painter.text(kHeading, {at.cards_row.x, at.cards_row.y + 8}, label);
-        heard(painter, kHeading, label, at.cards[0].x - at.cards_row.x - 4);
-    }
     draw_console_status(painter, at);
 
     std::size_t key = 0;

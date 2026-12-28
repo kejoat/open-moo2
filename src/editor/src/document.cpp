@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <map>
 #include <ranges>
 #include <set>
@@ -512,6 +513,16 @@ ChangeResult Document::change(std::string name, std::vector<Command> commands) {
     }
     remember({.name = std::move(name), .back = std::move(back)});
     return std::monostate{};
+}
+
+bool Document::join(std::vector<Command> commands) {
+    std::vector<Command> back;
+    if (done_.empty() || !apply_all(std::move(commands), back)) {
+        return false;
+    }
+    finish_typing();
+    std::ranges::move(back, std::back_inserter(done_.back().back));
+    return true;
 }
 
 void Document::remember(Done step) {

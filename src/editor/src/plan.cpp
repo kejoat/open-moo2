@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <optional>
@@ -101,8 +102,22 @@ const std::vector<JsonValue>& briefing_of(const JsonValue& map) {
     return briefing != nullptr ? list_in(*briefing, "pages") : kNothing;
 }
 
-std::string home_place(std::string_view rival) {
-    return std::format("home_of_{}", rival);
+std::string home_place(const Rival& r) {
+    return r.place.empty() ? std::format("home_of_{}", r.id) : r.place;
+}
+
+// How often a member below a value names this id.
+std::size_t uses_of(const JsonValue& v, std::initializer_list<std::string_view> members, std::string_view id) {
+    std::size_t out = 0;
+    for (const JsonValue& item : v.items) {
+        out += uses_of(item, members, id);
+    }
+    for (const auto& [name, value] : v.members) {
+        const bool named = value.is_string() && value.string == id &&
+                           std::ranges::find(members, std::string_view{name}) != members.end();
+        out += uses_of(value, members, id) + (named ? std::size_t{1} : std::size_t{0});
+    }
+    return out;
 }
 
 // ---- the goals ----
@@ -227,28 +242,58 @@ std::vector<JsonValue> effects_of(const Rival& r) {
             {{"do", text_value("give_money")}, {"who", text_value(r.id)}, {"amount", number_value(kStrongMoney)}}));
         out.push_back(object_of({{"do", text_value("create_ships")},
                                  {"who", text_value(r.id)},
-                                 {"place", text_value(home_place(r.id))},
+                                 {"place", text_value(home_place(r))},
                                  {"design", text_value(kSettlers)}}));
     }
     return out;
 }
 
+// The effects at the start of the map that make this opponent as strong as it is, by their number in the list; empty
+// when not all of them are there.
+std::vector<std::size_t> strength_in(const std::vector<JsonValue>& effects, const Rival& r) {
+    std::vector<std::size_t> out;
+    for (const JsonValue& wanted : effects_of(r)) {
+        for (std::size_t i = 0; i < effects.size(); ++i) {
+            if (same_json(effects[i], wanted) && std::ranges::find(out, i) == out.end()) {
+                out.push_back(i);
+                break;
+            }
+        }
+    }
+    return out.size() == effects_of(r).size() ? out : std::vector<std::size_t>{};
+}
+// The place at which the ships of a strong opponent begin, as the file has it.
+std::string settlers_place(const std::vector<JsonValue>& effects, const std::string& rival) {
+    for (const JsonValue& e : effects) {
+        if (text_in(e, "do") == "create_ships" && text_in(e, "who") == rival && text_in(e, "design") == kSettlers) {
+            return text_in(e, "place");
+        }
+    }
+    return {};
+}
+
 // What a star of the map is needed for.
-struct Site {
+struct NamedSite {
     std::string id{};
     int star = -1;
     std::optional<std::string> name{};
 };
-std::vector<Site> sites_of(const Plan& plan) {
-    std::vector<Site> out;
+std::vector<NamedSite> sites_of(const Plan& plan) {
+    std::vector<NamedSite> out;
     for (const Rival& r : plan.rivals) {
-        if (r.strength == Strength::strong) {
-            out.push_back({.id = home_place(r.id), .star = r.home});
+        if (r.strength == Strength::strong && r.place.empty()) {
+            out.push_back({.id = home_place(r), .star = r.home});
         }
     }
     for (const Task& t : plan.tasks) {
-        if (t.card == Card::settle) {
+        // Two goals may be about one place.
+        if (t.card == Card::settle && std::ranges::find(out, t.place, &NamedSite::id) == out.end()) {
             out.push_back({.id = t.place, .star = t.star, .name = t.name});
+        }
+    }
+    for (const Site& s : plan.places) {
+        if (std::ranges::find(out, s.id, &NamedSite::id) == out.end()) {
+            out.push_back({.id = s.id, .star = s.star});
         }
     }
     return out;
@@ -258,6 +303,17 @@ Words more_than_the_guide() {
     return {"This campaign has more in it than the guide can show. It can be played; it is changed in its files.",
             "In dieser Kampagne steckt mehr, als der Assistent zeigen kann. Spielen geht; geändert wird sie in ihren "
             "Dateien."};
+}
+
+// Whether an effect ends the map with something else than a defeat.
+bool wins_by_event(const JsonValue& v) {
+    if (text_in(v, "do") == "end_map" && !text_in(v, "outcome").empty() && text_in(v, "outcome") != "lost") {
+        return true;
+    }
+    return std::ranges::any_of(v.items, wins_by_event) || std::ranges::any_of(v.members, [](const JsonMember& member) {
+               const auto& [name, value] = member;
+               return wins_by_event(value);
+           });
 }
 
 // The file before anything is chosen.
@@ -489,16 +545,20 @@ private:
     void strengths() {
         const auto same = [](const std::vector<Rival>& list, const Rival& r) {
             const auto found = std::ranges::find(list, r.id, &Rival::id);
-            return found != list.end() && found->strength == r.strength;
+            return found != list.end() && found->strength == r.strength && found->place == r.place;
         };
         const std::vector<JsonValue>& effects = list_in(*parts_.map, "at_start");
         std::size_t left = effects.size();
-        for (std::size_t i = effects.size(); i-- > 0;) {
-            const auto whose = std::ranges::find(from_.rivals, text_in(effects[i], "who"), &Rival::id);
-            if (whose != from_.rivals.end() && !same(to_.rivals, *whose)) {
-                out_.push_back(erase_value(in_map({std::string{"at_start"}, i})));
-                --left;
+        std::vector<std::size_t> gone;
+        for (const Rival& r : from_.rivals) {
+            if (!same(to_.rivals, r)) {
+                std::ranges::copy(strength_in(effects, r), std::back_inserter(gone));
             }
+        }
+        std::ranges::sort(gone, std::greater{});
+        for (const std::size_t i : gone) {  // whatever else an author gives this opponent stays
+            out_.push_back(erase_value(in_map({std::string{"at_start"}, i})));
+            --left;
         }
         const auto strong = [](const Plan& p) {
             return std::ranges::find(p.rivals, Strength::strong, &Rival::strength) != p.rivals.end();
@@ -510,7 +570,9 @@ private:
             out_.push_back(
                 insert_value(in_map({std::string{"designs"}, designs.size()}),
                              object_of({{"id", text_value(kSettlers)}, {"kind", text_value("colony_ship")}})));
-        } else if (!strong(to_) && strong(from_) && design != kNoIndex) {
+        } else if (!strong(to_) && strong(from_) && design != kNoIndex &&
+                   uses_of(*parts_.map, {"design"}, kSettlers) ==
+                       static_cast<std::size_t>(std::ranges::count(from_.rivals, Strength::strong, &Rival::strength))) {
             out_.push_back(erase_value(in_map({std::string{"designs"}, design})));
         }
         for (const Rival& r : to_.rivals) {
@@ -526,15 +588,15 @@ private:
 
     // The stars the goals and the opponents need, with their names.
     void sites() {
-        const std::vector<Site> before = sites_of(from_), now = sites_of(to_);
+        const std::vector<NamedSite> before = sites_of(from_), now = sites_of(to_);
         const std::vector<JsonValue>& places = list_in(*parts_.map, "places");
         std::vector<std::string> order;  // the ids as they stand after the commands so far
         for (const JsonValue& p : places) {
             order.push_back(text_in(p, "id"));
         }
         for (std::size_t i = places.size(); i-- > 0;) {
-            if (std::ranges::find(before, order[i], &Site::id) == before.end() ||
-                std::ranges::find(now, order[i], &Site::id) != now.end()) {
+            if (std::ranges::find(before, order[i], &NamedSite::id) == before.end() ||
+                std::ranges::find(now, order[i], &NamedSite::id) != now.end() || spoken_of(order[i])) {
                 continue;
             }
             out_.push_back(erase_value(in_map({std::string{"places"}, i})));
@@ -544,7 +606,7 @@ private:
                 erase_text(document_, name, out_);
             }
         }
-        for (const Site& s : now) {
+        for (const NamedSite& s : now) {
             const auto at = static_cast<std::size_t>(std::ranges::find(order, s.id) - order.begin());
             if (at == order.size()) {
                 need_list("places");
@@ -558,7 +620,7 @@ private:
                 order.push_back(s.id);
                 continue;
             }
-            const auto was = std::ranges::find(before, s.id, &Site::id);
+            const auto was = std::ranges::find(before, s.id, &NamedSite::id);
             if (was == before.end() || was->star != s.star) {
                 out_.push_back(set_value(in_map({std::string{"places"}, at, std::string{"star"}}),
                                          number_value(std::max(s.star, 0))));
@@ -575,6 +637,18 @@ private:
                 }
             }
         }
+    }
+
+    // Whether an event, or anything else but the goals and opponents of the guide, speaks of a place.
+    [[nodiscard]] bool spoken_of(const std::string& place) const {
+        std::size_t known = 0;
+        for (const Task& t : from_.tasks) {
+            known += t.card == Card::settle && t.place == place ? std::size_t{1} : std::size_t{0};
+        }
+        for (const Rival& r : from_.rivals) {
+            known += r.strength == Strength::strong && home_place(r) == place ? std::size_t{1} : std::size_t{0};
+        }
+        return uses_of(*parts_.map, {"place", "look_at"}, place) > known;
     }
 
     const Document& document_;
@@ -637,7 +711,7 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
         return refuse();
     }
     if (!only(*p.map, {"id", "kind", "title", "at", "galaxy", "empires", "places", "designs", "at_start", "briefing",
-                       "goals", "links"}) ||
+                       "goals", "links", "failures", "triggers", "usual_victory", "medals"}) ||
         !only(*galaxy, {"source", "seed", "size", "age", "tech_level", "fingerprint"}) ||
         text_in(*galaxy, "source") != "generated" || whole_in(*galaxy, "age") != 1 ||
         whole_in(*galaxy, "tech_level") != 1 || page_text(briefing_of(*p.map)).empty()) {
@@ -669,36 +743,41 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
     // The opponents, and what they have at the start: only what one of the three strengths does.
     const std::vector<JsonValue>& effects = list_in(*p.map, "at_start");
     const std::vector<JsonValue>& places = list_in(*p.map, "places");
-    std::size_t known = 0;
     for (std::size_t i = 1; i < empires.size(); ++i) {
         Rival r{.id = text_in(empires[i], "id"), .race = static_cast<int>(whole_in(empires[i], "race").value_or(-1))};
-        std::vector<JsonValue> own;
-        std::ranges::copy_if(effects, std::back_inserter(own),
-                             [&](const JsonValue& e) { return text_in(e, "who") == r.id; });
-        bool found = false;
-        for (const Strength strength : {Strength::weak, Strength::equal, Strength::strong}) {
-            r.strength = strength;
-            found = std::ranges::equal(own, effects_of(r), same_json);
-            if (found) {
-                break;
-            }
+        // One of the three strengths; what an author gives it beside that belongs to the events.
+        const std::string begins = settlers_place(effects, r.id);
+        r.place = begins == home_place(r) ? std::string{} : begins;
+        r.strength = Strength::strong;
+        if (strength_in(effects, r).empty()) {
+            r.strength = Strength::weak;
+            r.strength = strength_in(effects, r).empty() ? Strength::equal : Strength::weak;
         }
-        if (!found) {
-            return refuse();
-        }
-        known += own.size();
-        if (const std::size_t at = index_of(places, home_place(r.id));
-            r.strength == Strength::strong && at != kNoIndex) {
+        if (r.strength != Strength::strong) {
+            r.place.clear();
+        } else if (const std::size_t at = index_of(places, home_place(r)); at != kNoIndex) {
             r.home = static_cast<int>(whole_in(places[at], "star").value_or(-1));
         }
         out.rivals.push_back(std::move(r));
     }
-    if (known != effects.size() || list_in(*p.map, "goals").size() > kMostTasks) {
-        return refuse();
-    }
     for (const JsonValue& goal : list_in(*p.map, "goals")) {
         out.tasks.push_back(task_of(goal, p, text_in(empires.front(), "id"), out.rivals));
     }
+    for (const JsonValue& place : places) {
+        const std::string id = text_in(place, "id");
+        const auto star = whole_in(place, "star");
+        const bool of_goal =
+            std::ranges::any_of(out.tasks, [&](const Task& t) { return t.card == Card::settle && t.place == id; });
+        const bool of_rival = std::ranges::any_of(out.rivals, [&](const Rival& r) {
+            return r.strength == Strength::strong && r.place.empty() && home_place(r) == id;
+        });
+        constexpr std::int64_t kFarthest = 999;
+        if (!id.empty() && star && *star >= 0 && *star <= kFarthest && !of_goal && !of_rival) {
+            out.places.push_back({id, static_cast<int>(*star)});
+        }
+    }
+    out.other_victory =
+        text_in(*p.map, "usual_victory") == "wins_map" || p.file->find("script") != nullptr || wins_by_event(*p.map);
     return out;
 }
 

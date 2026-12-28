@@ -40,6 +40,9 @@ struct CampaignBox {
                                        const campaign::Run& run, const std::vector<std::int64_t>& variables,
                                        std::string_view key);
 
+// The names of the game's data in the player's language, without a map. Only read while the session lives.
+[[nodiscard]] campaign::NameSource data_names_of(const Session& session);
+
 // "map 2, <title>": where a saved campaign stands, UTF-8 in the session's language, for a row of the load list. The
 // names in the title are those of the save. Only the number when its files cannot be read; empty = it is no campaign.
 // `campaign_title` (when given) gets the title of the campaign, when the save has its files.

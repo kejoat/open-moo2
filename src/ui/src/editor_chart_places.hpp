@@ -18,7 +18,7 @@
 
 namespace openmoo2::ui::editor_chart {
 
-inline constexpr std::size_t kAdds = 6, kPageButtons = 4, kMapPages = 4;
+inline constexpr std::size_t kAdds = 6, kPageButtons = 4, kMapPages = 4, kGoalsPage = 2;
 inline constexpr std::int32_t kLabelRows = 13;  // of the word above a field
 inline constexpr std::int32_t kListGap = 4;     // between two lines of the list
 

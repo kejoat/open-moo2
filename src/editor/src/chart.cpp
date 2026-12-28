@@ -155,7 +155,7 @@ struct Reader {
                      : on == "lost"              ? WayKind::lost
                                                  : WayKind::result;
             w.name = w.kind == WayKind::result ? shown_id(on) : std::string{};
-            s.by_hand = s.by_hand || !only(list[i], {"on", "to"}) || w.kind == WayKind::result;
+            s.by_hand = s.by_hand || !only(list[i], {"on", "to"});
             s.ways.push_back(std::move(w));
         }
         // The ways everybody expects: those without a condition.
@@ -360,8 +360,8 @@ Chart read_chart(const Document& document) {
         clean(s.ways);
     }
     const JsonValue* player = read.file->find("player");
-    out.by_hand = out.by_hand || read.file->find("script") != nullptr || !list_in(*read.file, "variables").empty() ||
-                  player == nullptr || !whole_in(*player, "race");
+    out.by_hand =
+        out.by_hand || read.file->find("script") != nullptr || player == nullptr || !whole_in(*player, "race");
     std::vector<Cell> cells = cells_of_file(out, nodes);
     if (cells.empty()) {
         cells = arranged_cells(out);
