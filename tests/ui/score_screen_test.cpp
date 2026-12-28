@@ -52,12 +52,15 @@ TEST_CASE("score screen: a key or a left click goes on, nothing else does", "[ui
     CHECK(followed == 2);
 }
 
-TEST_CASE("hall of fame screen: any key or left click closes it, or goes to the follow-up", "[ui][score]") {
+TEST_CASE("hall of fame screen: any key, a left or a right click closes it, or goes to the follow-up (#1849)",
+          "[ui][score]") {
     ui::HallScreen plain(sim::HallOfFame{}, std::make_shared<ui::HallArt>());
-    CHECK(plain.handle(click(ui::MouseButton::right)).kind == ui::Transition::Kind::stay);
+    CHECK(plain.handle(click(ui::MouseButton::right)).kind == ui::Transition::Kind::pop);
+    CHECK(plain.handle(click(ui::MouseButton::middle)).kind == ui::Transition::Kind::stay);
     CHECK(plain.handle(key()).kind == ui::Transition::Kind::pop);
     ui::HallScreen chained(sim::HallOfFame{}, std::make_shared<ui::HallArt>(), [] { return ui::Transition::quit(); });
     CHECK(chained.handle(click(ui::MouseButton::left)).kind == ui::Transition::Kind::quit);
+    CHECK(chained.handle(click(ui::MouseButton::right)).kind == ui::Transition::Kind::quit);
 }
 
 TEST_CASE("score screen and table: the original's keys in Classic", "[ui][score]") {
@@ -120,6 +123,16 @@ TEST_CASE("score screen and table: a click counts when the button is let go", "[
         CHECK_FALSE(stack.finished());
         stack.handle(up);
         CHECK(stack.finished());
+    }
+    SECTION("table, right button") {
+        for (const auto keys : {ui::EndPageKeys::any_key, ui::EndPageKeys::original}) {
+            stack.reset(std::make_unique<ui::HallScreen>(sim::HallOfFame{}, std::make_shared<ui::HallArt>(),
+                                                         std::function<ui::Transition()>{}, keys));
+            up.button = ui::MouseButton::right;
+            stack.handle(click(ui::MouseButton::right));
+            stack.handle(up);
+            CHECK(stack.finished() == (keys == ui::EndPageKeys::any_key));
+        }
     }
 }
 
