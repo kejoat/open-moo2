@@ -65,7 +65,7 @@ struct TurnSmallRules {
     // What step 31 counts and warns of, and no booking needs, stays at its old place (#2006, #2007).
     bool fix_economy_step_first = false;
     // opt.turn.beaten_at_once: who loses the last colony after the battles, to an exploding star or a rising, leaves
-    // the game in the same turn; 1.31 notices it after the battles of the next one (#2004).
+    // the game in the same turn, unless a colony ship can settle at once; 1.31 looks after the next battles (#2004).
     bool beaten_at_once = false;
     // fix.economy.job_memory: the colony calculation does not remember the job values per race of the last colony it
     // calculated (original-bugs Q12); every calculation starts from the current values.

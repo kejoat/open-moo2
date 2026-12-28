@@ -322,6 +322,29 @@ NativesJoin Ai::join_colony(int star, int owner) {
     return NativesJoin::yes;
 }
 
+// The conditions of colonise_pass() for a ship: the star held, a free planet of some worth, a reserved record.
+bool Ai::colony_ship_has_place(int empire, int num_stars) const {
+    const auto& sh = s_.ships;
+    bool reserved = false;
+    for (int c = 0; c < s_.colonies.count() && !reserved; ++c) {
+        reserved = s_.colonies.i8(c, 1) == empire;
+    }
+    for (int i = 0; i < s_.num_ships && reserved; ++i) {
+        const int star = s16(sh.u16(i, kShTrip));
+        if (sh.u8(i, kShKind) != 1 || sh.i8(i, kShOwner) != empire || sh.i8(i, kShMode) > 4 || ship_held(sh, i) ||
+            star < 0 || star >= num_stars || s_.stars.i8(star, kStController) != empire) {
+            continue;
+        }
+        for (int slot = 0; slot < 5; ++slot) {
+            const int p = s16(s_.stars.u16(star, kStOrbit + 2 * slot));
+            if (p != -1 && s_.planets.u16(p, kPlColony) == 0xFFFF && (free_planet_worth(p, empire) & 0xFFFF) > 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // The step itself; returns the ships used up.
 std::vector<int> Ai::colonise_pass(int num_stars) {
     std::vector<int> removed;

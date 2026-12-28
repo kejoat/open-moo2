@@ -350,6 +350,25 @@ std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, Play
     return w ? std::optional{question_of(ts, *w)} : std::nullopt;
 }
 
+bool colony_ship_has_place(const TurnState& ts, const TurnRules& rules, PlayerId player) {
+    for (int ship = 0; ship < ts.num_ships; ++ship) {
+        const int star = ts.ships.i16(ship, kShipStar);
+        if (ts.ships.u8(ship, mov::kShKind) != kColonyShip || ts.ships.i8(ship, mov::kShOwner) != player ||
+            ts.ships.i8(ship, mov::kShMode) > 4 || star < 0 || star >= ts.num_stars ||
+            ts.stars.i8(star, kStarController) != player) {
+            continue;
+        }
+        for (int k = 0; k < 5; ++k) {
+            const int planet = star_planet(ts.stars, star, k);
+            if (planet >= 0 &&
+                check_target(ts, player, star, planet, false, rules.small.fix_foreign_outpost_safe).ok()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool mark_settled_stars(TurnState& ts, int player, bool settlers_together) {
     return next_star(ts, player, settlers_together, [&ts](int star) { set_star_done(ts, star); }).has_value();
 }
