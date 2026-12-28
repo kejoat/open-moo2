@@ -390,7 +390,25 @@ void ChartScreen::put_focus(int id) {
     }
 }
 
+void ChartScreen::show_way(std::size_t number) {
+    const std::size_t rows = places().ways.size();
+    std::size_t& first = place_->chart.first_way;
+    first = std::min(first, number);
+    if (number >= first + rows) {
+        first = number + 1 - rows;
+    }
+}
+
 void ChartScreen::step_focus(int by) {
+    // The next way may be one that has no room in the panel now.
+    if (const ChartStation* s = chosen(); s != nullptr && place_->focus >= kWay && place_->focus < kWay + 20) {
+        const int next = place_->focus - kWay + by;
+        if (s->kind != StationKind::choice && next >= 0 && next < static_cast<int>(s->ways.size())) {
+            show_way(static_cast<std::size_t>(next));
+            put_focus(kWay + next);
+            return;
+        }
+    }
     const std::vector<Spot> all = spots();
     const auto count = static_cast<int>(all.size());
     int at = static_cast<int>(std::ranges::find(all, place_->focus, &Spot::id) - all.begin());
@@ -476,7 +494,7 @@ void ChartScreen::choose(std::string_view station) {
     }
     desk_->work->finish_typing();
     place_->chart.station = station;
-    place_->chart.page = place_->chart.answer = place_->chart.first_line = 0;
+    place_->chart.page = place_->chart.answer = place_->chart.first_line = place_->chart.first_way = 0;
     place_->edit = TextEdit{};
     show_station();
 }
@@ -585,7 +603,7 @@ void ChartScreen::after(const editor::Work::Did& did, bool look) {
     point_ = 0;
     if (look && chart().find(did.station) != nullptr) {
         place_->chart.station = did.station;
-        place_->chart.page = place_->chart.answer = place_->chart.first_line = 0;
+        place_->chart.page = place_->chart.answer = place_->chart.first_line = place_->chart.first_way = 0;
     }
     keep_in_sight();
     show_station();
@@ -596,11 +614,11 @@ void ChartScreen::after(const editor::Work::Did& did, bool look) {
 }
 
 void ChartScreen::begin_pick(const WayRef& way) {
+    desk_->work->finish_typing();  // the chart may be read anew by it
     const ChartWay* w = editor::find_way(chart(), way);
     if (w == nullptr) {
         return;
     }
-    desk_->work->finish_typing();
     tell({});
     if (!way.station.empty()) {
         choose(way.station);
@@ -628,6 +646,9 @@ void ChartScreen::end_pick() {
             place_->chart.tab = start ? Tab::campaign : Tab::station;
         }
         const int row = (start ? kStart : kWay) + static_cast<int>(pick->way);
+        if (!start) {
+            show_way(pick->way);
+        }
         const std::vector<Spot> all = spots();
         put_focus(std::ranges::find(all, row, &Spot::id) != all.end() ? row : kChart);
         keep_in_sight();
@@ -850,8 +871,9 @@ Transition ChartScreen::press(int id) {
             return Transition::stay();
         }
         case kShow:
+            desk.finish_typing();  // the chart may be read anew by it
+            s = chosen();
             if (s != nullptr && host_.show_box) {
-                desk.finish_typing();
                 const editor::Plan* plan = desk.plan_of(station);
                 std::string text =
                     plan != nullptr ? plan->begin : editor::page_of(desk.document(), *s, place_->chart.page).words;

@@ -592,8 +592,9 @@ void ChartScreen::draw_station(NativePainter& painter, const Places& at) {
     }
     for (std::size_t i = 0; i < at.way_names.size(); ++i) {
         const render::Rect& r = at.way_names[i];
-        const bool plain = s->ways[i].only_if.en.empty() && s->ways[i].kind != WayKind::result;
-        const std::string words = way_name(s->ways[i], false);
+        const ChartWay& way = s->ways[at.first_way + i];
+        const bool plain = way.only_if.en.empty() && way.kind != WayKind::result;
+        const std::string words = way_name(way, false);
         painter.text(kLabelLook, {r.x, r.y + (r.h - 10) / 2 + 1}, shortened(painter, kLabelLook, words, r.w));
         if (plain) {  // the author's own words may be cut, the status line has all of them
             heard(words, painter.width(kLabelLook, words), r.w);

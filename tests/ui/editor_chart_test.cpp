@@ -567,6 +567,64 @@ TEST_CASE("editor, chart: leaving waits for the disk, as the guide does", "[ui][
     CHECK(t.left == 1);
 }
 
+TEST_CASE("editor, chart: a text that is left empty gets words again, whatever is pressed next",
+          "[ui][editor][chart][review]") {
+    const std::vector<std::function<void(Table&)>> next{
+        [](Table& t) { t.click(kWay); },      [](Table& t) { t.click(editor_spot::kShow); },
+        [](Table& t) { t.click(kPageMore); }, [](Table& t) { t.click_card("map"); },
+        [](Table& t) { t.click(kAdd + 2); },  [](Table& t) { t.click(editor_spot::kPlay); },
+        [](Table& t) { t.click(kPart + 2); }, [](Table& t) { t.press(kPageLess - 1); }};
+    for (std::size_t n = 0; n < next.size(); ++n) {
+        INFO("press " << n);
+        Table t({1280, 720});
+        t.click_card("map");
+        t.click(kAdd + 1);
+        const std::string scene = t.of_kind(StationKind::scene);
+        t.click(kPage);
+        t.fields.ctrl('a');
+        t.fields.key(Key::del);
+        REQUIRE(editor::page_of(t.work().document(), *t.work().chart().find(scene)).words.empty());
+        next[n](t);
+        CHECK(editor::page_of(t.work().document(), *t.work().chart().find(scene)).words ==
+              editor::own_page(StationKind::scene, true).en);
+        t.whole();
+    }
+}
+
+TEST_CASE("editor, chart: files changed outside are taken or kept, and nothing is lost",
+          "[ui][editor][chart][review]") {
+    for (const bool take : {true, false}) {
+        INFO("taken: " << take);
+        Table t({1280, 720});
+        t.tab_to(kChart);
+        t.fields.type("s");
+        const std::string scene = t.of_kind(StationKind::scene);
+        REQUIRE(t.work().save_now());
+        // Another program writes a title; here one is typed at the same time.
+        const std::filesystem::path file = t.work().folder() / "text" / "en.json";
+        std::string text = t.work().document().file_text("text/en.json");
+        const std::size_t at = text.find("\"Scene\"");
+        REQUIRE(at != std::string::npos);
+        text.replace(at, 7, "\"Theirs\"");
+        std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+        t.tab_to(kStationTitle);
+        t.fields.type("Mine");
+        for (int n = 0; n < 5 * ScreenStack::kTicksPerSecond; ++n) {
+            t.fields.stack.tick();
+        }
+        REQUIRE(t.work().lamp() == editor::Work::Lamp::outside);
+        CHECK(t.chart().status().starts_with("Another program"));
+        t.click(take ? editor_spot::kTakeIt : editor_spot::kRepair);
+        CHECK(t.work().chart().find(scene)->title == (take ? "Theirs" : "Mine"));
+        CHECK(t.work().save_now());
+        if (take) {  // the own one is one step back
+            t.fields.ctrl('z');
+            CHECK(t.work().chart().find(scene)->title == "Mine");
+        }
+        t.whole();
+    }
+}
+
 TEST_CASE("editor, chart: a story written by hand is shown, and its parts are not changed", "[ui][editor][chart]") {
     Table t;
     const std::filesystem::path sample =
@@ -590,6 +648,56 @@ TEST_CASE("editor, chart: a story written by hand is shown, and its parts are no
     const std::string text = t.work().document().file_text("campaign.json");
     CHECK(text.find("\"needs\": { \"is\": \"flag\", \"variable\": \"full_chest\" }") != std::string::npos);
     CHECK(campaign::open_package(t.work().document().files()).has_value());
+}
+
+TEST_CASE("editor, chart: a scene with many ways by hand has room, and the keys reach all of them",
+          "[ui][editor][chart][review]") {
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{960, 540}, render::Size{1280, 720}}) {
+        INFO("canvas " << canvas.w);
+        Table t(canvas);
+        t.tab_to(kChart);
+        t.fields.type("s");
+        const std::string scene = t.of_kind(StationKind::scene);
+        // Fifteen ways with a condition before the last one.
+        campaign::PackageFiles files = t.work().document().files();
+        const std::string last = "\"links\": [{ \"to\": \"end\" }]";
+        for (auto& [name, text] : files.files) {
+            if (const std::size_t at = text.find(last); at != std::string::npos) {
+                std::string many = "\"links\": [";
+                for (int n = 0; n < 15; ++n) {
+                    many += R"({ "when": { "is": "difficulty", "level": "hard" }, "to": "end" }, )";
+                }
+                text.replace(at, last.size(), many + "{ \"to\": \"end\" }]");
+            }
+        }
+        const std::filesystem::path folder = editor::work_folder(t.root) / "many";
+        for (const auto& [name, text] : files.files) {
+            std::filesystem::create_directories((folder / name).parent_path());
+            std::ofstream(folder / name, std::ios::binary) << text;
+        }
+        auto work = editor::Work::open(folder, t.root, made_up_look());
+        REQUIRE(work.has_value());
+        t.desk->work = std::move(*work);
+        REQUIRE(t.work().chart().find(scene)->ways.size() == 16);
+        t.desk->place.chart = {.tab = ChartPlace::Tab::station, .station = scene};
+        const auto all = t.spots();
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            for (std::size_t k = i + 1; k < all.size(); ++k) {
+                INFO(all[i].id << " and " << all[k].id);
+                CHECK(apart(all[i].rect, all[k].rect));
+            }
+        }
+        t.tab_to(kStationTitle);
+        std::set<int> seen;
+        for (int n = 0; n < 60; ++n) {
+            t.fields.key(Key::tab);
+            if (t.focus() >= kWay && t.focus() < kWay + 16) {
+                CHECK(t.has(t.focus()));
+                seen.insert(t.focus());
+            }
+        }
+        CHECK(seen.size() == 16);
+    }
 }
 
 // ---- the lines ------------------------------------------------------------------------------------------------------

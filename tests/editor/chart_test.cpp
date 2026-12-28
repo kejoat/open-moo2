@@ -444,6 +444,35 @@ TEST_CASE("chart: a campaign of several maps is opened, changed and saved", "[ed
     fs::remove_all(root);
 }
 
+TEST_CASE("chart: a map whose galaxy cannot be made is opened and can be put right", "[editor][chart][review]") {
+    const fs::path root = test::unique_root("chart-no-galaxy");
+    const auto work = new_work(root);
+    const std::string second = added(*work, StationKind::map, "map");
+    REQUIRE(work->save_now());
+    const std::uint32_t bad = work->plan_of(second)->seed;
+    const Work::Look look = [&](const Plan& plan) -> Expected<GalaxyFacts, std::string> {
+        if (plan.seed == bad) {
+            return Unexpected<std::string>{std::string{"no such galaxy"}};
+        }
+        return test::made_up_galaxy(plan);
+    };
+    auto again = Work::open(work->folder(), root, look);
+    REQUIRE(again.has_value());
+    Work& now = **again;
+    for (int n = 0; n < 10; ++n) {
+        (void)now.look_at_next_map();
+    }
+    CHECK_FALSE(now.look_at_next_map());  // asked once, not for ever
+    CHECK(now.galaxy_of_map("map") != nullptr);
+    CHECK(now.galaxy_of_map(second) == nullptr);
+    REQUIRE(now.show_map(second));
+    CHECK(now.galaxy().stars.empty());
+    REQUIRE(now.another_galaxy("g", bad + 1).empty());
+    CHECK_FALSE(now.galaxy().stars.empty());
+    CHECK(now.points().empty());
+    fs::remove_all(root);
+}
+
 TEST_CASE("chart: any steps in any order, then all of them back", "[editor][chart][random]") {
     for (unsigned seed = 0; seed < 12; ++seed) {
         INFO("seed " << seed);

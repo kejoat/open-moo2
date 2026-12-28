@@ -5,6 +5,7 @@
 // writes only into a folder of its own.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -182,4 +183,23 @@ TEST_CASE("campaign chart: every ready-made story can be played to its end (need
             at = s->ways.empty() ? std::string{} : s->ways.front().to;
         }
     }
+}
+
+// How long the galaxy of one map takes, which the chart looks at while nobody does anything. Hidden: run it by its tag.
+TEST_CASE("campaign chart: time for the galaxy of a map (needs MOO2_LBX_DIR)", "[.editor-speed][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = unique_root("campaign-chart-time");
+    Program p(dir, root, save::SidecarMode::modern, Language::english);
+    open_chart(p);
+    editor::Work& work = *p.session.editor_desk.lock()->work;
+    const auto begin = std::chrono::steady_clock::now();
+    constexpr int kSeeds = 20;
+    for (std::uint32_t n = 0; n < kSeeds; ++n) {
+        REQUIRE(work.another_galaxy("g", 5000 + n).empty());
+    }
+    const std::chrono::duration<double, std::milli> all = std::chrono::steady_clock::now() - begin;
+    WARN("a galaxy: " << all.count() / kSeeds << " ms");
 }

@@ -160,6 +160,7 @@ void Work::renew() {
             if (auto facts = galaxy_of(plan)) {
                 facts_ = std::move(*facts);
             } else {
+                facts_ = {};  // the pages show an empty sky, and whatever is wrong can still be changed
                 OPENMOO2_LOG_WARN("editor", "no galaxy: {}", facts.error());
             }
         }
@@ -220,7 +221,7 @@ bool Work::look_at_next_map() {
 void Work::judge() {
     const std::vector<Finding> found = document_.check();
     points_ = points_of(document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); });
-    advice_ = has_map_ ? advice_for(plan_, facts_) : Advice{};
+    advice_ = has_map_ && !facts_.stars.empty() ? advice_for(plan_, facts_) : Advice{};
     if (advice_.kind == Advice::Kind::stop) {
         return;
     }

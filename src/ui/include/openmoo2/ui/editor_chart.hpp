@@ -126,6 +126,7 @@ private:
     Transition chart_key(const InputEvent& event);
     Transition press(int id);
     void put_focus(int id);
+    void show_way(std::size_t number);  // in the panel
     void step_focus(int by);
     bool move_focus(int right, int down);
     void keep_in_sight();
