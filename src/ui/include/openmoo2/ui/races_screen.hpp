@@ -150,7 +150,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kRacesLargest; }
     Transition handle(const InputEvent& event) override;
-    void press_lost() override { mode_held_ = false; }
+    void press_lost() override { mode_held_ = mode_spent_ = false; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return original_letters(key, "ardi");
     }
@@ -161,7 +161,7 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     // Spies carried on the pointer, or a spy mode held: it is ordered for each mode the pointer crosses.
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
-        return state_.carried.has_value() || mode_held_;
+        return state_.carried.has_value() || mode_held_ || mode_spent_;
     }
     void draw(Surface& surface) override;
     void draw_over_held(Surface& surface) override;
@@ -207,6 +207,7 @@ private:
     void put_spies_back();
     void press_button(std::size_t b);  // of kRacesButtons
     bool mode_held_ = false;           // the left button went down on a spy mode button
+    bool mode_spent_ = false;          // the same press after a turned page: orders and clicks nothing more
     // Empire and mode the game refused while the button is held: not asked again at every move of the pointer.
     std::optional<std::pair<std::uint8_t, std::uint8_t>> refused_mode_{};
     sim::RacesView view_;
