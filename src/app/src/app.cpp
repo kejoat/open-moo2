@@ -1330,10 +1330,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game), loaded_progress);
         session.own_files->loaded_from = load_path;
     }
-    std::error_code time_ec;
-    if (const auto written = std::filesystem::last_write_time(load_path, time_ec); !time_ec) {
-        // Another way of this game may stand in the slots (kept-games.md). Never later than now: a clock once wrong.
-        session.own_files->loaded_at = std::min(written, std::filesystem::file_time_type::clock::now());
+    if (std::error_code there; std::filesystem::exists(load_path, there)) {
+        session.own_files->loaded_at = written_at(load_path);  // another way may stand in the slots (kept-games.md)
     }
     if (remake_run) {  // Classic has the lines in its log
         session.surplus_gone = std::move(crowded);
@@ -3750,7 +3748,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     session.invader_prices = state->invaders.prices;
     ++session.revision;
-    if (OwnFiles& own = *session.own_files; !own.declined.empty()) {  // he plays on with the earlier state (#1122)
+    if (OwnFiles& own = *session.own_files; !own.declined.empty()) {  // he plays on: his answers count (#1122)
         session.options.declined_states =
             with_declined(session.options.declined_states, std::exchange(own.declined, {}));
         if (session.remember_options) {

@@ -274,11 +274,17 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     if (!folders.own.empty()) {
         std::vector<Wanted> older;
         for (SlotFiles& slot : slot_files(folders.own, false)) {
+            const fs::path first = slot.first;
             if (!slot.first.empty()) {
                 out.push_back({std::move(slot.first), SaveListKind::own, slot.number, {}});
             }
             if (!slot.second.empty()) {
-                older.push_back({std::move(slot.second), SaveListKind::own_second, slot.number, {}});
+                // Called the older one only when it surely is; else its file name says which one it is (#1853).
+                const bool known = written_order(written_at(slot.second), written_at(first)) < 0;
+                older.push_back({std::move(slot.second),
+                                 known ? SaveListKind::own_second : SaveListKind::others,
+                                 known ? slot.number : 0,
+                                 {}});
             }
         }
         std::ranges::move(older, std::back_inserter(out));

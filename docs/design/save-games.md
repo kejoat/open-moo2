@@ -183,7 +183,7 @@ saving the map is lost.
 ### What Continue opens
 
 **One rule (Remake): of all states the one written last is offered, and nothing newer is passed over without a word** (#1179). Continue has slot 10 or `CLOSED` by itself, whichever
-is newer (`continue_slot`). A time in the future says nothing about when a save was written ([`kept-games.md`](kept-games.md), #1853). Before it opens that one it looks for anything written later (`newer_states`) and asks. YES opens the later one, NO that slot.
+is newer (`continue_slot`). Which of two saves is newer, also after a wrong clock: [`kept-games.md`](kept-games.md) "Which one is newer" (#1853). Before it opens that one it looks for anything that is not surely older (`newer_states`) and asks. YES opens the later one, NO that slot.
 
 | Written later than that slot | Continue |
 |---|---|
@@ -195,8 +195,8 @@ is newer (`continue_slot`). A time in the future says nothing about when a save 
 | an automatic save that is held or damaged | says so, as for slot 10 ([`held-files.md`](held-files.md)) and offers the newest one that can be loaded |
 | no slot 10 and no `CLOSED`, or a damaged one alone | the newest of `RESCUED` and `AUTOSAVE` is offered |
 
-Of several the one written last is offered, so a save of every turn that is newer than `RESCUED` comes before it. After a NO nothing of that game written up to then is asked about any
-more, once the player has played on (`declined_states`). When nothing was written later, a state that is further is still offered ([`kept-games.md`](kept-games.md) "Continue asks"); `RESCUED` is one of those, too.
+Of several the one written last is offered, so a save of every turn that is newer than `RESCUED` comes before it. After a NO the next one that is not covered by it is asked about, at once
+(another game, or a save of a wrong clock); once the player has played on, none of them again (`declined_states`, [`kept-games.md`](kept-games.md)). When nothing was written later, a state that is further is still offered ([`kept-games.md`](kept-games.md) "Continue asks"); `RESCUED` is one of those, too.
 In ordinary play nobody sees a question: leaving writes slot 10 last. The load list shows `RESCUED` under "Saved after an error".
 **Classic** shows it there, too, and continues with slot 10 alone, as the original.
 

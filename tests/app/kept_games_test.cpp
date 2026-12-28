@@ -899,77 +899,24 @@ TEST_CASE("kept games: a folder at any of the names stops no saving and is left 
     }
 }
 
-TEST_CASE("kept games: a save with a time in the future counts as written now (#1122)", "[app][saves][kept]") {
+TEST_CASE("kept games: a kept state has the time of its original, also one of a wrong clock (#1122, #1853)",
+          "[app][saves][kept]") {
     Game g = running_game("openmoo2-kept-clock", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
     other_game(g.session, 1001, 35100);
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, -24 * 365);  // the clock was a year ahead
+    const auto stamp = fs::last_write_time(ten);
     other_game(g.session, 1002, 35010);
     REQUIRE(app::write_auto_save(g.session).empty());
     REQUIRE(kept_dates(g.root) == Dates{35100});
-    CHECK(fs::last_write_time(app::kept_files(g.root).front()) <= fs::file_time_type::clock::now());
+    CHECK(fs::last_write_time(app::kept_files(g.root).front()) == stamp);
     // The game goes on: the later state takes its place, not that of a year from now.
     other_game(g.session, 1001, 35120);
     REQUIRE(app::write_auto_save(g.session).empty());
     other_game(g.session, 1002, 35020);
     REQUIRE(app::write_auto_save(g.session).empty());
     CHECK(kept_dates(g.root) == Dates{35010, 35120});
-}
-
-TEST_CASE("continue: a time from the future counts as now, and no file's time is written (#1853)",
-          "[app][saves][kept]") {
-    Game g = running_game("openmoo2-kept-future", kRemake);
-    const fs::path ten = g.root / "SAVE10.omsave";
-    const fs::path closed = g.root / "CLOSED.omsave";
-    load_state(g.session, 35100);
-    REQUIRE(app::write_auto_save(g.session).empty());
-    put_state(g.session, closed, 35050, "b");
-    played(closed, -24 * 365);  // the clock was a year ahead
-    played(ten, 1);
-    const auto stamp = fs::last_write_time(closed);
-    (void)app::main_menu_saves(g.session);
-    CHECK(fs::last_write_time(closed) == stamp);
-    // Slot 10, whose time is right, is Continue's own; the other one is asked about, not passed over.
-    CHECK(app::continue_slot(g.session, app::read_save_slot(ten, 10)).slot.file == ten);
-    const auto asked = app::newer_states(g.session, ten);
-    REQUIRE(asked.newest);
-    CHECK(asked.newest->state.file == closed);
-    // Shown with the date of today, not with that of next year.
-    const auto shown = app::read_save_slot(closed, 10).time;
-    const auto today = app::read_save_slot(ten, 10).time;
-    REQUIRE(shown);
-    REQUIRE(today);
-    CHECK((shown->year == today->year || (today->month == 12 && shown->month == 1)));
-    // A NO to exactly this file counts, though its time cannot be a right one.
-    g.session.options.declined_states = app::with_declined({}, asked.newest->state.mark);
-    CHECK_FALSE(app::newer_states(g.session, ten).newest);
-    // It covers nothing that is written from now on.
-    put_state(g.session, g.root / "RESCUED.omsave", 35160, "b");
-    REQUIRE(app::newer_states(g.session, ten).newest);
-    CHECK(app::newer_states(g.session, ten).newest->state.file == g.root / "RESCUED.omsave");
-}
-
-TEST_CASE("continue: a save written after one from the future is offered (#1853)", "[app][saves][kept]") {
-    Game g = running_game("openmoo2-kept-future-ten", kRemake);
-    const fs::path ten = g.root / "SAVE10.omsave";
-    load_state(g.session, 35100);
-    REQUIRE(app::write_auto_save(g.session).empty());
-    played(ten, -24 * 365);
-    put_state(g.session, g.root / "RESCUED.omsave", 35150, "a");
-    const auto asked = app::newer_states(g.session, ten);
-    REQUIRE(asked.newest);
-    CHECK(asked.newest->state.file == g.root / "RESCUED.omsave");
-}
-
-TEST_CASE("continue: with a clock from before the program was built no time counts as ahead (#1853)",
-          "[app][saves][kept]") {
-    const auto now = fs::file_time_type::clock::now();
-    const auto today = std::chrono::system_clock::now();
-    const auto later = now + std::chrono::hours(24 * 365);
-    CHECK(app::in_the_future(later, now, today));
-    CHECK_FALSE(app::in_the_future(now, now, today));
-    CHECK_FALSE(app::in_the_future(later, now, std::chrono::system_clock::time_point{}));  // an empty battery
 }
 
 TEST_CASE("kept games: a save whose companion file is not settled is written over by nobody (#992, #1122)",
@@ -1395,7 +1342,7 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
     CHECK(app::further_state_question(g.session, map)
               .ends_with(". Your last save: map 3, attempt 0, stardate 3509.0. Go on with the later one?"));
     // NO, and the program is closed again: the question comes once more. NO and a turn: it does not.
-    g.session.own_files->declined = further->mark;
+    g.session.own_files->declined = app::no_to(further->file, ten);
     CHECK(app::further_state(g.session, ten));
     int remembered = 0;
     g.session.remember_options = [&](const GameOptions&) { ++remembered; };
@@ -1403,12 +1350,19 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
     CHECK(remembered == 1);
     CHECK_FALSE(g.session.options.declined_states.empty());
     CHECK_FALSE(app::further_state(g.session, ten));
-    // Neither for a state that was written before the declined one, wherever it lies and however far it is.
+    // A state that lay there when he said NO is covered, too; one that comes later is a new question, whatever its
+    // time.
     save::SaveFile state = *g.session.save;
     state.header.stardate_x10 = 35220;
-    REQUIRE(app::write_game_save(g.session, state, g.root / "AUTOSAVE.omsave").empty());
-    played(g.root / "AUTOSAVE.omsave", 100);
+    const fs::path every_turn = g.root / "AUTOSAVE.omsave";
+    REQUIRE(app::write_game_save(g.session, state, every_turn).empty());
+    played(every_turn, 100);
+    REQUIRE(app::further_state(g.session, ten));
+    CHECK(app::further_state(g.session, ten)->file == every_turn);
+    const auto before = std::exchange(g.session.options.declined_states, app::no_to(further->file, ten));
     CHECK_FALSE(app::further_state(g.session, ten));
+    g.session.options.declined_states = before;
+    fs::remove(every_turn);
     // One that was written later is a new question, and it is that one, not the furthest.
     state.header.stardate_x10 = 35190;
     REQUIRE(app::write_game_save(g.session, state, g.root / "AUTOSAVE2.omsave").empty());
@@ -1432,6 +1386,14 @@ TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[ap
     CHECK(std::ranges::count(again, ' ') == 9);
     CHECK(again.ends_with(":-36"));
     CHECK(app::with_declined("", "x:1") == "x:1");
+    // The answers for one game add up, the new ones first, forty times at most; several games in one go.
+    CHECK(app::with_declined("a:1:2 b:7", "a:3:1 c:-4:5") == "b:7 a:3:1:2 c:-4:5");
+    std::string many;
+    for (int k = 0; k < 60; ++k) {
+        many = app::with_declined(many, "a:" + std::to_string(k));
+    }
+    CHECK(std::ranges::count(many, ':') == 40);
+    CHECK(many.starts_with("a:59:"));
 }
 
 TEST_CASE("kept games: a backup that cannot be made leaves the oldest one whole (#1532)", "[app][saves][kept]") {

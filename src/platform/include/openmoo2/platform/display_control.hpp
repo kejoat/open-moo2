@@ -77,6 +77,8 @@ private:
     [[nodiscard]] const Monitor* under(const Placement& now) const noexcept;
     void adopt(const Monitor& monitor);
     void move_home(const Monitor& to);
+    // The window to this place; while it is minimised not before it comes back, else it would pop up (#1851).
+    void put(const render::Rect& window);
 
     DisplayDevice& device_;
     std::vector<Monitor> monitors_;
@@ -89,6 +91,7 @@ private:
     bool maximized_;
     bool away_ = false;            // home_ is missing
     render::Rect away_window_;     // where the window waits
+    bool waits_ = false;           // for the player to bring the window back: then it goes to its place
     std::int64_t settled_at_ = 0;  // until then the system moves windows by itself
 };
 
