@@ -831,3 +831,57 @@ TEST_CASE("fleet panel with keys: ships under way begin at the star nearest to t
     REQUIRE(fields.areas.size() == 2);
     CHECK(fields.places.at(fields.areas[1].first).y == 350);
 }
+
+// The strip beside the box goes through all ships of the fleet, so nobody asks for it once for each star.
+TEST_CASE("fleet panel with keys: the strip is asked for once, however many stars are in sight (#1955)",
+          "[ui][fleet-panel][mark]") {
+    int asked = 0;
+    std::vector<std::pair<std::size_t, render::Point>> stars;
+    for (std::size_t i = 0; i < 200; ++i) {
+        stars.emplace_back(
+            i, render::Point{25 + 25 * static_cast<std::int32_t>(i % 20), 25 + 38 * static_cast<std::int32_t>(i / 20)});
+    }
+    ui::FleetPanelHooks hooks;
+    hooks.stars.assign(stars.size(), {"Aa", true});
+    hooks.footer = [&asked](const ui::FleetPanel&, std::optional<std::size_t>) -> std::optional<ui::PanelFooter> {
+        ++asked;
+        return ui::PanelFooter{.size = {210, 40}, .open = [](ui::FleetPanel&) { return ui::Transition::stay(); }};
+    };
+    hooks.star_at = [&stars](render::Point p) -> std::optional<std::size_t> {
+        const auto it = std::ranges::find(stars, p, &std::pair<std::size_t, render::Point>::second);
+        return it == stars.end() ? std::nullopt : std::optional{it->first};
+    };
+    hooks.stars_in_sight = [&stars] { return stars; };
+    int looked = 0;
+    hooks.next_star = [&](std::optional<std::size_t> from, ui::MarkStep,
+                          const std::function<bool(render::Point)>& free) -> std::optional<std::size_t> {
+        std::optional<std::size_t> to;
+        for (const auto& [star, at] : stars) {
+            ++looked;
+            to = free(at) && star != from && !to ? std::optional{star} : to;
+        }
+        return to;
+    };
+    ui::FleetPanel panel(view_with(20), test_art(), render::Point{100, 300}, hooks);
+    const auto strip = panel.footer();
+    REQUIRE(strip);
+    asked = 0;
+    const ui::MarkFields fields = panel.mark_fields();
+    CHECK(asked == 1);
+    // What lies under the box or the strip is still no place; everything else is.
+    constexpr std::int64_t kStarName = 1'000'000;
+    std::size_t under_strip = 0;
+    for (const auto& [star, at] : stars) {
+        INFO("star " << star << " at " << at.x << ", " << at.y);
+        const bool covered = panel.layout().box.contains(at) || strip->second.contains(at);
+        under_strip += strip->second.contains(at) ? std::size_t{1} : std::size_t{0};
+        CHECK(fields.named(kStarName + static_cast<std::int64_t>(star)).has_value() == !covered);
+    }
+    CHECK(under_strip > 0);
+    // One arrow key: the search for the next star asks once, too.
+    panel.set_marked(1, kStarName);
+    asked = 0;
+    CHECK(panel.walk_mark(ui::MarkStep::right));
+    CHECK(looked == 200);
+    CHECK(asked <= 4);
+}

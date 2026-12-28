@@ -25,8 +25,19 @@ std::vector<std::uint16_t> exploring_of(const Session& session, const ui::FleetP
     if (!session.comforts.scouts) {
         return out;  // switched off nobody explores, and STOP could do nothing (#1585)
     }
+    // Asked several times for each picture: with many of both not every ship goes through the whole list (#1955).
+    std::vector<std::uint16_t> exploring;
+    for (const Scout& s : session.scouts) {
+        if (s.empire == session.viewer) {
+            exploring.push_back(s.ship);
+        }
+    }
+    if (exploring.empty()) {
+        return out;
+    }
+    std::ranges::sort(exploring);
     for (const std::uint16_t ship : panel.slots()) {
-        if (is_scout(session, ship)) {
+        if (std::ranges::binary_search(exploring, ship)) {
             out.push_back(ship);
         }
     }
