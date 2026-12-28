@@ -869,10 +869,17 @@ bool FleetsScreen::order_relocation(int from, int to) {
 
 // Ends one star's relocation and says so.
 Transition FleetsScreen::cancel_relocation(int star) {
+    const auto index = static_cast<std::size_t>(star);
+    // Classic orders it in any case, as the original does.
+    if (!hooks_.names_unknown_star && (index >= view_.star_facts.size() || view_.star_facts[index].relocate_to < 0)) {
+        return Transition::stay();
+    }
     if (!order_relocation(star, -1)) {
         return Transition::stay();  // the program says why
     }
-    const std::string_view name{view_.stars[static_cast<std::size_t>(star)].name};
+    const std::string_view name = hooks_.names_unknown_star || view_.star_facts[index].known
+                                      ? std::string_view{view_.stars[index].name}
+                                      : std::string_view{};
     return box(FleetsHooks::Box::warning, art_->texts.format(kHRelocationEnded, {name}));
 }
 
