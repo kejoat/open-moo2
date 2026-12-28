@@ -45,6 +45,7 @@ private:
 
     Session& session_;
     ui::ScreenStack& stack_;
+    std::uint32_t moves_ = 0;  // ScreenStack::moves() at the last mouse event
     bool due_;
     std::function<void(bool yes)> answer_;
     ui::TutorialLayer layer_{};

@@ -76,6 +76,9 @@ bool TutorialOffer::key(const ui::InputEvent& event) {
 }
 
 bool TutorialOffer::mouse(const ui::InputEvent& event) {
+    if (std::exchange(moves_, stack_.moves()) != stack_.moves()) {
+        press_lost();  // the box stands elsewhere now (#1920)
+    }
     if (layer_.second_click(event)) {  // what comes after the answer has buttons there, too
         return true;
     }

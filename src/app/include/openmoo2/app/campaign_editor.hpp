@@ -81,6 +81,7 @@ private:
     const void* art_of_ = nullptr;
     std::optional<std::size_t> held_{};
     bool inside_ = false;
+    std::uint32_t moves_ = 0;  // ScreenStack::moves() at the last mouse event
     bool open_ = true;
 };
 
