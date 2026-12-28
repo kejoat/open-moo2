@@ -776,10 +776,9 @@ TEST_CASE("leaders screen: a taller window puts the bar where its list is (#1920
     const auto scrolled = [](render::Size first, render::Size then) {
         ui::LeadersScreen screen(view_of(100), art());
         screen.set_canvas(first);
-        ui::InputEvent wheel;
-        wheel.type = ui::InputEvent::Type::mouse_wheel;
-        wheel.wheel = -1;
-        screen.handle(wheel);
+        // The arrow below the list, one row down.
+        screen.handle(press({ui::kLeaderScrollDownAt.x + 3, ui::kLeaderScrollDownAt.y + screen.layout().upper() + 5}));
+        REQUIRE(screen.state().first_row == 1);
         screen.set_canvas(then);
         REQUIRE(screen.state().first_row == 1);
         return screen.state().bar.position - screen.state().bar.track;

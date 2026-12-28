@@ -1175,17 +1175,20 @@ TEST_CASE("tactical screen: the guide sends nobody to the radar while a missile 
     constexpr int kCampaignShip = 0x1E;
     auto run = human_run();
     sim::CombatState& c = run->state.combat;
-    for (int i = 1; i < c.count; ++i) {  // every ship far from the first view but the one whose turn it is
-        c.ships.w8(i, sf::grid_x, 60);
-        c.ships.w8(i, sf::grid_y, 30);
+    int target = 0;  // a ship of the computer's side, far from where the player's ships are looked at
+    for (int i = 1; i < c.count; ++i) {
         c.ships.w16(i, kCampaignShip, static_cast<std::uint16_t>(i));
+        if (c.ships.i8(i, sf::owner) != c.attacker_player) {
+            c.ships.w8(i, sf::grid_x, 60);
+            c.ships.w8(i, sf::grid_y, 30);
+            target = target == 0 ? i : target;
+        }
     }
+    REQUIRE(target > 0);
     run->state.step_word = warned ? 1 : 0;
     auto screen = open_screen(std::move(run));
     ticks_to_wait(*screen);
     REQUIRE(screen->waiting());
-    const sim::TacticalState& s = screen->run()->state;
-    const int target = s.current == 1 ? 2 : 1;
     const std::vector<std::uint16_t> ships{static_cast<std::uint16_t>(target)};
     ui::GuideAnswer out;
     screen->guide_place({.part = ui::GuidePart::radar, .ships = ships}, out);
