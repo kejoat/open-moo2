@@ -30,6 +30,7 @@ constexpr int kStopStep = 25;                 // before a film
 constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
 constexpr std::chrono::microseconds kPass{54'925};
 constexpr int kFullLevel = 127;  // the loudest on the card's scale
+constexpr std::chrono::microseconds kFrontWay{250'000};  // to silence in the background, and back
 constexpr std::chrono::microseconds kScreenTick{1'000'000 / ui::ScreenStack::kTicksPerSecond};
 
 // A volume in percent on the card's scale, and back as the original reads it, rounded down both times.
@@ -69,7 +70,11 @@ GameSound::GameSound(content::DataFiles* files, bool silent, const audio::Volume
     : GameSound(files, system_of_player(silent), volumes) {}
 
 GameSound::GameSound(content::DataFiles* files, SoundSystem system, const audio::Volumes& volumes)
-    : files_(files), system_(std::move(system)), music_sink_(make_sink(volumes.music)), volumes_(volumes) {
+    : files_(files),
+      system_(std::move(system)),
+      music_sink_(make_sink(volumes.music)),
+      volumes_(volumes),
+      front_(kFrontWay) {
     for (auto& sink : effect_sinks_) {
         sink = make_sink(volumes.effects);
     }
@@ -78,8 +83,12 @@ GameSound::GameSound(content::DataFiles* files, SoundSystem system, const audio:
 void GameSound::watch_film(audio::AudioSink* film) {
     film_ = film;
     if (film_ != nullptr) {
-        static_cast<void>(film_->set_gain(volumes_.films));
+        static_cast<void>(film_->set_gain(heard(volumes_.films)));
     }
+}
+
+int GameSound::heard(int percent) const noexcept {
+    return static_cast<int>(percent * front_.count() / kFrontWay.count());
 }
 
 // A device for one channel, or a silent one.
@@ -92,13 +101,24 @@ void GameSound::set_volumes(const audio::Volumes& volumes) {
     if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
         const int wanted = level_of(volumes.music);
         level_ = fade_step_ > 0 ? std::min(level_, wanted) : wanted;
-        music_sink_->set_volume(percent_for(level_));
     }
+    apply_volumes();
+}
+
+void GameSound::apply_volumes() {
+    music_sink_->set_volume(heard(percent_for(level_)));
     for (std::size_t c = 0; c < kEffectChannels; ++c) {
-        effect_sinks_[c]->set_volume(volumes.of(audio::group_of_entry(playing_[c].entry)));
+        effect_sinks_[c]->set_volume(heard(volumes_.of(audio::group_of_entry(playing_[c].entry))));
     }
     if (film_ != nullptr) {
-        static_cast<void>(film_->set_gain(volumes.films));
+        static_cast<void>(film_->set_gain(heard(volumes_.films)));
+    }
+}
+
+void GameSound::set_away(bool away) {
+    if (away != away_) {
+        OPENMOO2_LOG_INFO("audio", "{}", away ? "the game is in the background: silent" : "the game is in front again");
+        away_ = away;
     }
 }
 
@@ -214,12 +234,12 @@ void GameSound::fade_music(std::chrono::microseconds passed) {
             }
             return;
         }
-        music_sink_->set_volume(percent_for(level_));
+        music_sink_->set_volume(heard(percent_for(level_)));
     }
 }
 
 int GameSound::music_level() const noexcept {
-    return active_ ? percent_for(level_) : 0;
+    return active_ ? heard(percent_for(level_)) : 0;
 }
 
 void GameSound::tick() {
@@ -238,6 +258,10 @@ void GameSound::tick() {
 void GameSound::pass(std::chrono::microseconds time) {
     if (system_.drop) {
         look_after_connection();
+    }
+    if (front_ != (away_ ? std::chrono::microseconds{0} : kFrontWay)) {
+        front_ = std::clamp(front_ + (away_ ? -time : time), std::chrono::microseconds{0}, kFrontWay);
+        apply_volumes();
     }
     if (active_ && fade_step_ != 0) {
         fade_music(time);
@@ -403,7 +427,7 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     }
     next_effect_ = (pick + 1) % kEffectChannels;
     audio::VolumeSink& sink = *effect_sinks_[pick];
-    sink.set_volume(volumes_.of(audio::group_of_entry(entry)));
+    sink.set_volume(heard(volumes_.of(audio::group_of_entry(entry))));
     const auto rate = static_cast<std::uint32_t>(std::max(1, static_cast<int>(clip->rate) + pitch));
     if (!sink.open({rate, clip->channels})) {
         return false;

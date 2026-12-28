@@ -262,6 +262,10 @@ std::vector<SettingRow> make_rows() {
     rows.push_back(beside_effects_row("films_volume", {"Films", "Filme"},
         {"How loud the films are. Until you set it, as loud as the effects.",
          "Lautstärke der Filme. Bis du sie einstellst, so laut wie die Effekte."}, &ComfortSettings::films_volume));
+    rows.push_back(switch_row("background_mute", {"Silent in the background", "Stumm im Hintergrund"},
+        {"While you work in another window or the game is minimised, nothing is heard. The game itself goes on.",
+         "Solange du in einem anderen Fenster arbeitest oder das Spiel minimiert ist, ist nichts zu hören. Das Spiel selbst läuft weiter."},
+        &ComfortSettings::background_mute));
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
         {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",
