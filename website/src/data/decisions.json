@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q134",
+			"when": "later",
+			"issue": 2116,
+			"title": "Very long games: should the invaders go on attacking?",
+			"asked": "2026-12-28",
+			"about": "When the invaders are switched on, they send fleets again and again. In the original this ends by itself at some point: their attack fleet has a largest size, afterwards they only save up points they cannot spend, and those points stop the next attack. The last fleet comes at about turn 510 to 1,050: at the two hardest levels between about 510 and 840, on the others between about 750 and 1,050. From then on the galaxy is quiet, although the invaders are as strong as never before. We can repair this with a switch for the Remake. It is built and switched off. Classic stays as the original either way. What it means, worked out with a model of the rules (not played): up to about turn 500 nothing changes at all. After that another fleet of up to four large ships comes about every 30 to 50 turns if you destroy them, and about every 18 turns if they get home. They choose their victim as before, large empires more often, people and computer players alike.",
+			"options": [
+				{ "key": "A", "name": "Leave it off, as a switch for whoever wants it", "means": "Long games end as in the original: quiet in the last part. Whoever wants the danger to go on switches it on in the rules." },
+				{ "key": "B", "name": "On in new games of the Remake", "means": "The invaders stay a danger to the end. Games beyond about turn 500 to 1,000 get harder for everybody, also for computer players. Shorter games do not change." }
+			],
+			"recommend": "A",
+			"why": "The difficulty should stay that of the original, and this makes long games harder. Hardly any game lasts that long, so little is lost by leaving it off."
+		},
+		{
 			"id": "Q133",
 			"when": "now",
 			"issue": 2069,
