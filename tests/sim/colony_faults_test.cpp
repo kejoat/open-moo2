@@ -196,6 +196,41 @@ TEST_CASE("faults: a colony ship and an outpost ship at one star, who may settle
         CHECK(settle(s, *rules, 2).ok());
         CHECK_FALSE(next_colonise_question(s, kPlayer, true));
     }
+    SECTION("two planets, two orders: after the first answer the second ship still knows its planet (#2070)") {
+        for (const bool repaired : {false, true}) {
+            CAPTURE(repaired);
+            constexpr int kOrderPlanet = 0x1C, kOrdered = 0x24;
+            TurnState s = one_star({3, 1, 3, 1});
+            put_colony(s, 3, 0, kOther, false);  // the empires' first records stay free
+            s.stars.w8(0, 0x38, 0);
+            put_ship(s, 1, kColonyShip);
+            put_ship(s, 2, kOutpostShip);
+            for (const auto& [ship, planet] : {std::pair{1, 2}, std::pair{2, 1}}) {
+                s.ships.w16(ship, kOrderPlanet, static_cast<std::uint32_t>(planet));
+                s.ships.w16(ship, kOrdered, 1);
+            }
+            s.stars.w8(0, kController, kPlayer);
+            reserve(s);
+            const auto rules = rules_with(repaired ? std::vector<std::string>{"fix.fleets.settlers_together"}
+                                                   : std::vector<std::string>{});
+            const auto first = next_colonise_question(s, kPlayer, repaired);
+            REQUIRE(first);
+            CHECK(first->outpost);
+            CHECK(first->planet == 1);
+            const auto answer = [&](std::uint16_t ship, bool yes) {
+                return apply_command(s, *rules,
+                                     Command{.player = kPlayer, .order = ColoniseShip{.ship = ship, .accept = yes}});
+            };
+            REQUIRE(answer(2, true).ok());
+            const auto second = next_colonise_question(s, kPlayer, repaired);
+            REQUIRE(second);
+            CHECK(second->ship == 1);
+            CHECK(second->planet == (repaired ? 2 : kNoColonisePlanet));  // the original asks with the free choice
+            // A NO takes both orders, in both.
+            REQUIRE((repaired ? answer(1, false) : settle(s, *rules, -1)).ok());
+            CHECK(s.ships.u16(1, kOrdered) == 0);
+        }
+    }
     SECTION("settlers of two empires still block each other") {
         TurnState s = one_star({3, 3});
         put_colony(s, 0, 0, kPlayer, false);
