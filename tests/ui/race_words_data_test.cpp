@@ -20,7 +20,9 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/lettering.hpp"
+#include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/race_words.hpp"
 
@@ -191,6 +193,86 @@ TEST_CASE("race words: ours look like the painted ones with the same word (needs
     titles.draw(*(*art)->title, {10, 10});
     titles.draw(*singular->title, {9, 46});
     picture(titles, {0, 0, 250, 90}, 4, "beside-title");
+}
+
+TEST_CASE("letters on painted buttons: four steps from hard to soft (needs MOO2_LBX_DIR)", "[ui][race_words][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto art = ui::load_race_select_art(assets, rules->race);
+    REQUIRE(art);
+    const auto english = assets.english_e_strings();
+    const auto german = ui::german_race_words(assets);
+    REQUIRE(english);
+    REQUIRE(german);
+    const bool own = assets.language() == static_cast<unsigned>(formats::Language::german);
+    ui::RaceWords words = *german;
+    for (std::size_t r = 0; !own && r + 1 < ui::kRaceButtons; ++r) {
+        words.buttons[r] = std::string{*(*english)->at(645 + r)};
+    }
+    if (!own) {
+        words.buttons.back() = "Custom";
+    }
+    // A row for each button; columns: painted, then the four steps, first dark, then lit.
+    ui::Surface sheet;
+    sheet.set_size({1280, 14 * 47 + 4});
+    sheet.set_palette((*art)->base_palette);
+    sheet.apply(*(*art)->frame_palette);
+    std::array<std::shared_ptr<const ui::RaceSelectArt>, 5> steps{*art};
+    for (std::int32_t s = 0; s <= ui::kSoftest; ++s) {
+        steps.at(static_cast<std::size_t>(s) + 1) = ui::with_race_words(*art, words, s);
+    }
+    for (std::size_t b = 0; b < ui::kRaceButtons; ++b) {
+        for (std::size_t k = 0; k < steps.size(); ++k) {
+            for (std::size_t lit = 0; lit < 2; ++lit) {
+                const render::Point at{static_cast<std::int32_t>(lit * 5 + k) * 126 + 2,
+                                       static_cast<std::int32_t>(b) * 47 + 2};
+                sheet.draw(*steps.at(k)->buttons[b][0], at);
+                if (lit == 1) {
+                    sheet.draw(*steps.at(k)->buttons[b][1], at);
+                }
+            }
+        }
+    }
+    picture(sheet, {0, 0, 1262, 14 * 47 + 2}, 1, own ? "race-steps-de" : "race-steps-en");
+    // The game menu the same way: a column of the panel for each step, and one with a held look of every button.
+    const auto menu = ui::load_game_menu_art(assets, false);
+    REQUIRE(menu);
+    ui::GameMenuSource source;
+    source.panel = ui::to_pixels(*(*menu)->panels[0]);
+    for (std::size_t b = 0; b < source.buttons.size(); ++b) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            source.buttons.at(b).at(f) = ui::to_pixels(*(*menu)->main_buttons[b][f]);
+        }
+    }
+    for (std::size_t k = 0; k < 2; ++k) {
+        const auto dimmed = assets.sprite("GAME.LBX", 27 + k, 0);
+        REQUIRE(dimmed);
+        source.dimmed.at(k) = ui::to_pixels(**dimmed);
+    }
+    const formats::Vga6Palette colours = (*menu)->made_for.value_or((*menu)->palette);
+    for (const Language language : {Language::english, Language::german}) {
+        ui::Surface panels;
+        panels.set_size({4 * 310, 2 * 380});
+        panels.set_palette(colours);
+        for (std::int32_t s = 0; s <= ui::kSoftest; ++s) {
+            const ui::GameMenuPictures made = ui::make_game_menu_pictures(source, colours, language, s);
+            for (std::int32_t held = 0; held < 2; ++held) {
+                panels.draw(*ui::to_sprite(made.panel), {s * 310, held * 380});
+                for (std::size_t b = 0; held == 1 && b < made.buttons.size(); ++b) {
+                    const render::Point at = ui::game_menu_button_at(b);
+                    panels.draw(*ui::to_sprite(made.buttons.at(b).at(static_cast<std::size_t>(ui::MenuLook::active))),
+                                {s * 310 + at.x, 380 + at.y});
+                }
+            }
+        }
+        picture(panels, {0, 0, 4 * 310, 2 * 380}, 1, language == Language::german ? "menu-steps-de" : "menu-steps-en");
+    }
 }
 
 TEST_CASE("race words: German data and the Remake only (needs MOO2_LBX_DIR)", "[ui][race_words][data]") {

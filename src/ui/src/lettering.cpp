@@ -741,11 +741,11 @@ LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int
     return word;
 }
 
-LetterWord heavier_word(const LetterWord& word) {
+LetterWord heavier_word(const LetterWord& word, std::int32_t percent) {
     LetterWord out{.size = {word.size.w + 1, word.size.h}, .above = word.above};
     for (std::int32_t y = 0; y < out.size.h; ++y) {
         for (std::int32_t x = 0; x < out.size.w; ++x) {
-            out.cover.push_back(static_cast<std::uint8_t>(std::max(word.at(x, y), word.at(x - 1, y))));
+            out.cover.push_back(static_cast<std::uint8_t>(std::max(word.at(x, y), word.at(x - 1, y) * percent / 100)));
         }
     }
     return out;

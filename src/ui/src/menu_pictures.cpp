@@ -152,6 +152,8 @@ PixelImage without_word_across(const PixelImage& button, std::int32_t x0, std::i
 struct WordLook {
     Tone body{};
     std::int32_t glow = 0;            // how much lighter that metal is
+    std::int32_t beside_half = 0;     // the same beside a stroke that covers half of its pixel
+    std::int32_t around = 0;          // hard letters only: the light on the other sides
     std::int32_t before = 0;          // sixteenths of a stroke on the pixel left of it
     std::int32_t last = kLetterFull;  // sixteenths that its last pixel keeps
 };
@@ -176,16 +178,22 @@ void write_word(PixelImage& button, const PlacedWord& word, const WordLook& look
             } else if (own < kSolid && left < kSolid) {
                 cover = std::max(own, right * look.before / kLetterFull);
             }
-            const bool lighter =
-                std::max(left, word.cover_at(x, y - 1)) >= kSolid && look.glow > 0 && own < kLetterFull;
+            const std::int32_t near = std::max(left, word.cover_at(x, y - 1));
+            const std::int32_t other = std::max(right, word.cover_at(x, y + 1));
+            std::int32_t light = 0;
+            if (own < kLetterFull) {
+                light = near > kSolid
+                            ? look.glow
+                            : std::max(near == kSolid ? look.beside_half : 0, other > kSolid ? look.around : 0);
+            }
+            const bool lighter = light > 0;
             if (cover == 0 && !lighter) {
                 continue;
             }
             Tone c = paints.tone(under);
             if (lighter) {
                 constexpr std::int32_t kWhite = 252;
-                c = {std::min(c.r + look.glow, kWhite), std::min(c.g + look.glow, kWhite),
-                     std::min(c.b + look.glow, kWhite)};
+                c = {std::min(c.r + light, kWhite), std::min(c.g + light, kWhite), std::min(c.b + light, kWhite)};
             }
             button.set(p.x, p.y, paints.nearest(cover > 0 ? mixed(c, look.body, cover) : c));
         }
@@ -681,15 +689,23 @@ MetalButton metal_button(const GameMenuSource& source, std::size_t model, MenuLo
 }
 
 // The wider button with our word.
-PixelImage lettered(const MetalButton& button, std::string_view word, const Paints& paints) {
+PixelImage lettered(const MetalButton& button, std::string_view word, const Paints& paints, std::int32_t softness) {
     constexpr Tone kDark{0, 12, 0};
     const bool held = button.look == MenuLook::active;
     PixelImage out = button.wide;
     PlacedWord letters = place_menu_word(word, MenuLetters::game_menu, out.size, button.half_top);
     letters.at.x += held ? 1 : 0;
+    // Hard letters had light on all sides, soft ones have it at the right and below.
     constexpr std::int32_t kBefore = 7;
     const std::int32_t glow = held ? 10 : button.look == MenuLook::dimmed ? 5 : 20;
-    write_word(out, letters, {.body = held ? kHeldLetters : kDark, .glow = glow, .before = kBefore}, paints);
+    const std::int32_t hard_glow = std::min(glow, 14);
+    write_word(out, letters,
+               {.body = held ? kHeldLetters : kDark,
+                .glow = softened(hard_glow, glow, softness),
+                .beside_half = softened(0, glow, softness),
+                .around = softened(hard_glow, 0, softness),
+                .before = softened(0, kBefore, softness)},
+               paints);
     return out;
 }
 
@@ -745,7 +761,7 @@ PixelImage with_painted_word(const MetalButton& button, const Paints& paints) {
 }  // namespace
 
 GameMenuPictures make_game_menu_pictures(const GameMenuSource& source, const formats::Vga6Palette& palette,
-                                         Language language) {
+                                         Language language, std::int32_t softness) {
     Paints paints(palette);
     paints.add(source.panel);
     for (const auto& button : source.buttons) {
@@ -769,7 +785,7 @@ GameMenuPictures make_game_menu_pictures(const GameMenuSource& source, const for
             } else {
                 const std::size_t model = kModel.at(i) == kQuitModel ? kNewModel : kModel.at(i);
                 out.buttons.at(i).at(l) =
-                    lettered(metal_button(source, model, look, paints), menu_word(word).in(language), paints);
+                    lettered(metal_button(source, model, look, paints), menu_word(word).in(language), paints, softness);
             }
         }
         paste(out.panel, out.buttons.at(i).at(static_cast<std::size_t>(MenuLook::plain)), game_menu_button_at(i));
@@ -826,7 +842,7 @@ PixelImage options_console(const PixelImage& console, std::string_view title, co
 
 // A button of the console with our word.
 PixelImage console_button(const OptionsSource& source, std::size_t model, std::string_view word, MenuLook look,
-                          const Paints& paints) {
+                          const Paints& paints, std::int32_t softness) {
     struct Word {
         std::int32_t left = 0, right = 0, top = 0;
     };
@@ -840,15 +856,22 @@ PixelImage console_button(const OptionsSource& source, std::size_t model, std::s
     PlacedWord letters = place_menu_word(word, MenuLetters::console, out.size, 2 * at.top + 3 + (held ? 2 : 0));
     letters.at.x += held ? 1 : 0;
     // These painted words have no light beside them.
-    constexpr std::int32_t kBefore = 3, kLast = 10;
-    write_word(out, letters, {.body = held ? kHeldLetters : kDark, .before = kBefore, .last = kLast}, paints);
+    constexpr std::int32_t kBefore = 3, kLast = 10, kHardGlow = 3;
+    const std::int32_t glow = look == MenuLook::plain ? softened(kHardGlow, 0, softness) : 0;
+    write_word(out, letters,
+               {.body = held ? kHeldLetters : kDark,
+                .glow = glow,
+                .around = glow,
+                .before = softened(0, kBefore, softness),
+                .last = softened(kLetterFull, kLast, softness)},
+               paints);
     return out;
 }
 
 }  // namespace
 
 OptionsPictures make_options_pictures(const OptionsSource& source, const formats::Vga6Palette& palette,
-                                      Language language) {
+                                      Language language, std::int32_t softness) {
     Paints paints(palette);
     for (const auto& faces : source.buttons) {
         for (const PixelImage& face : faces) {
@@ -870,7 +893,7 @@ OptionsPictures make_options_pictures(const OptionsSource& source, const formats
                 continue;
             }
             out.buttons.at(i).at(l) =
-                console_button(source, model, menu_word(kOptionsWords.at(i)).in(language), look, paints);
+                console_button(source, model, menu_word(kOptionsWords.at(i)).in(language), look, paints, softness);
         }
     }
     return out;
