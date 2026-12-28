@@ -205,8 +205,8 @@ TEST_CASE("menu words: on the monitor long words are as wide as the painted ones
         return ui::place_menu_word(word, ui::MenuLetters::monitor, {153, 23}).width;
     };
     // The painted words are 127 columns wide.
-    for (const std::string_view word : {"CAMPAIGN", "KAMPAGNE", "OPTIONEN", "FORTSETZEN", "SPIEL LADEN", "NEUES SPIEL",
-                                        "MEHRSPIELER", "RUHMESHALLE"}) {
+    for (const std::string_view word : {"MULTIPLAYER", "CAMPAIGN", "KAMPAGNE", "OPTIONEN", "FORTSETZEN", "SPIEL LADEN",
+                                        "NEUES SPIEL", "MEHRSPIELER", "RUHMESHALLE"}) {
         INFO(word);
         CHECK(width(word) >= 125);
         CHECK(width(word) <= 127);

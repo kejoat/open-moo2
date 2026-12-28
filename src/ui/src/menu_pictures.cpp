@@ -405,10 +405,11 @@ MonitorButtons make_monitor_buttons(const PaintedMenu& painted, const formats::V
         const MainMenuRow& place = kMainMenuRows.at(row);
         const auto own = painted_row(place.word);
         for (std::size_t look = 0; look < kMenuLooks; ++look) {
-            out.at(row).at(look) = own && language == Language::english
-                                       ? painted.at(*own).at(look)
-                                       : monitor_button(painted, menu_word(place.word).in(language),
-                                                        static_cast<MenuLook>(look), place.height, paints);
+            // The painted MULTI PLAYER is two words, ours is one (#1847).
+            const bool same_word = language == Language::english && place.word != MenuWord::multi_player;
+            out.at(row).at(look) = own && same_word ? painted.at(*own).at(look)
+                                                    : monitor_button(painted, menu_word(place.word).in(language),
+                                                                     static_cast<MenuLook>(look), place.height, paints);
         }
     }
     return out;

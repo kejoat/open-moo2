@@ -39,7 +39,7 @@ using PaintedMenu = std::array<MenuFaces<PixelImage>, 6>;
 // menu is kept.
 [[nodiscard]] std::optional<PaintedMenu> load_painted_menu(Assets& assets);
 using MonitorButtons = std::array<MenuFaces<PixelImage>, kMainMenuRows.size()>;  // as kMainMenuRows
-// The nine buttons. English keeps the painted words, German has all words in our letters.
+// The nine buttons. English keeps the painted words but MULTIPLAYER (#1847), German has all words in our letters.
 [[nodiscard]] MonitorButtons make_monitor_buttons(const PaintedMenu& painted, const formats::Vga6Palette& palette,
                                                   Language language);
 // The 640x480 `picture` of the menu or of its opening with the monitor 69 rows higher; `bare` = the painting without

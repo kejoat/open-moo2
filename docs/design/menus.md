@@ -63,6 +63,7 @@ tutorial), and its eight letters fill the button like the words around it.
 - **The load list** stands before the same higher monitor.
 - Lettering: below. **A short word stays short** and stands in the middle: Mods is 65 columns wide, Options 101; Load Game as painted 127.
   Three states as painted: normal, under the pointer, dimmed; the original has no picture of its own for a pressed button here.
+- **MULTIPLAYER is one word** (#1847), in our letters; the painted button of the original has two, and Classic keeps them.
 - The mark of the tutorial (#527) and its free place move with the buttons.
 
 ## Options screen (#539, S79)
