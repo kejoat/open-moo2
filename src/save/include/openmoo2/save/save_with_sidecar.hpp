@@ -47,6 +47,10 @@ struct LoadedSave {
 // them back: no size counts more ships as sent out than are on the map. Once, at the load; a game of this version and
 // every other save are left alone. Returns by how many the counts fell.
 int recount_invaders_home(LoadedSave& loaded);
+// Such a game that was saved in the middle of a turn is left alone, too: that turn must run as it was saved, or its
+// battles would be lost (#439). Then the number it was saved with: the next saves keep it, and the first load without a
+// waiting turn does the recount. Empty = nothing is owed.
+[[nodiscard]] std::optional<std::uint32_t> recount_owed(const LoadedSave& loaded);
 
 // What a writer put on disk: the bytes of the save and, when it has one, the text of its sidecar.
 struct SaveContent {

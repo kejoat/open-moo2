@@ -856,7 +856,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.format_version = session.sidecar->format_version;
     }
     sc.moved_settings = session.game_is_remake() ? kMovedSettings : 0;
-    sc.turn_calculation = session.game_is_remake() ? sim::kTurnCalculation : 0;
+    sc.turn_calculation = session.game_is_remake() ? session.recount_owed.value_or(sim::kTurnCalculation) : 0;
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
@@ -1263,6 +1263,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
+    session.recount_owed = save::recount_owed(*save_read);
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
     // A game from an original save, or a Remake save of before the log, starts with an empty log (#293).
@@ -1635,6 +1636,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                 }
                 session.map_owed = false;
                 arm_turn_windows(session, *galaxy);
+                hide_lines_behind_windows(session, *galaxy);
                 arm_campaign_end(session, *galaxy);  // the map of a campaign has ended: its result comes first
                 session.window_rests = session.turn_rests = true;  // as after the turn itself (#1504)
                 return ui::Transition::replace(std::move(*fresh));

@@ -51,7 +51,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | Tag | Kind | Content |
 |---|---|---|
 | `META` | text, critical | who wrote the game and with which rules (below) |
-| `GAME` | text, critical | named scalars of the game: `stardate` (stardate x 10, u32, required), `save-slot` (u8), `description` (the save's name, UTF-8), `invader-prices` (optional, #223: the invaders' tables as in the sidecar, 19 numbers; older readers keep it as an unknown key) |
+| `GAME` | text, critical | named scalars of the game: `stardate` (stardate x 10, u32, required), `save-slot` (u8), `description` (the save's name, UTF-8), `invader-prices` (optional, #223: the invaders' tables as in the sidecar, 19 numbers; older readers keep it as an unknown key), `turns` (optional: `<number> <stardate>`, the number of the turn's calculation the game has run by, [`replay.md`](replay.md), and the `stardate` it was written at; "The invaders' count" below) |
 | `RAND` | text, critical | the generator: `generator lcg-1.31` (the original's LCG, docs/re/rng.md; another name is refused) and `state` (u32) |
 | `TABL` | binary, critical, repeated | one record table (below) |
 | `BLOB` | binary, critical, repeated | one block of the original's file that the remake does not model as named data yet (below) |
@@ -84,10 +84,14 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009), whose numbers stand in `RULE`: id (at most 80 characters), version, number of its content ([`mods.md`](mods.md) section 7). Without `RULE` the file is refused ("Other rules") | repeatable |
 | `moved-settings` | how many of the settings that became rules `option` speaks for (as the sidecar, #940) | optional: an older game takes them over when it is loaded |
 | `rules-hash` | SHA-256 of the resolved rule set (as the sidecar) | optional: an import without a sidecar does not know it; the program writes it with the next save |
-| `turns` (section `GAME`) | number of the turn's calculation of the program that wrote the file ([`replay.md`](replay.md)). A game with a lower number than 9, or none, gets its invaders back once when it is loaded: no size counts more ships as sent out than are on the map (#1766) | written by the program |
 | `own-rules` | `yes`: the game was saved while the program ran with the player's own rule tables (#936); see "Other rules" | optional; left out with the tables of the program |
 | `origin` | where the game came from: `new-game` (started in the remake), `original-1.31` (imported from an original save of the 1.31 layout, which 1.40b23 shares) | required |
 | `origin-sha256` | SHA-256 of the imported file | only for imports |
+
+**The invaders' count** (`GAME` `turns`, #1766): before number 9 a ship of the invaders that left a star was never counted as home. A game with a lower number, or without the key, is put right once when it is loaded:
+no size counts more ships as sent out than are on the map. Two rules keep that safe. A game saved in the middle of a turn is left as it is, because that turn has to run as it was saved (#439);
+its saves keep the old number until a load without a waiting turn has done the count. And the number holds only for the stardate beside it: an older program does not know the key, writes it back as it
+was and plays on by its own rules, so a date that does not fit means "not counted" (so does a number without a date, as programs from the middle of batch 153 wrote it).
 
 There is no `mode` key: the format is the Remake mode's (Classic keeps the original's files). A Remake game is a
 Remake game for good; [Export](#export-to-the-original) gives the original a copy.

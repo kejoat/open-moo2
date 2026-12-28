@@ -33,5 +33,9 @@ namespace openmoo2::app {
 // The same as a screen that runs the turn when it opens: a loaded game in which every human is done, or one that was
 // saved in the middle of its turn (Session::turn).
 [[nodiscard]] std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name);
+// Behind the windows of the turn Classic draws no line of a fleet under way, as the original (#1780): on every new map
+// after a turn whose windows are armed. Only when windows wait, since it is their prompt that brings the lines back
+// (turn_prompt).
+void hide_lines_behind_windows(const Session& session, ui::Screen& map);
 
 }  // namespace openmoo2::app

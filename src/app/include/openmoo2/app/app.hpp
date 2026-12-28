@@ -341,6 +341,9 @@ struct Session {
     std::vector<save::CrowdedColony> surplus_gone{};
     FileNotices file_notices{};  // files of the player another program holds, shown by the main loop
     bool windows_held = false;
+    // A game of before #1766, loaded in the middle of a turn: its saves keep this number of the turn's calculation
+    // until the invaders have been counted (save::recount_owed).
+    std::optional<std::uint32_t> recount_owed{};
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
     // The announcement of an invader wave, shown before the news: their room or the clip.
@@ -398,6 +401,7 @@ struct Session {
         rules_notice = {};
         surplus_gone.clear();
         windows_held = false;
+        recount_owed.reset();
         council_winner = -1;
         pending_effects.clear();
         game_end.reset();

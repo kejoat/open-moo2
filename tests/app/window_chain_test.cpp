@@ -148,6 +148,26 @@ TEST_CASE("window chain: a file that cannot be written after a turn takes no win
     }
 }
 
+TEST_CASE("window chain: each person sees the map behind the windows of the turn without lines in Classic (#1780)",
+          "[app][chain][turn][classic][hotseat]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO("classic " << classic);
+        Game g = played_game(classic ? "openmoo2-chain-lines-c" : "openmoo2-chain-lines-r", mode, 35004, 2);
+        REQUIRE(app::hotseat_game(g.session));
+        REQUIRE(app::take_seat(g.session, 0, "game"));
+        REQUIRE(app::end_turn(g.session).empty());
+        for (const std::uint16_t person : {std::uint16_t{0}, std::uint16_t{1}}) {
+            INFO("person " << person);
+            auto screen = app::take_seat(g.session, person, "game");
+            REQUIRE(screen);
+            const auto& map = map_of(**screen);
+            CHECK(map.has_start_prompt());
+            CHECK(map.movement_shown() == !classic);
+        }
+    }
+}
+
 TEST_CASE("window chain: every failed save is told to the next person, also after a load (#1540)",
           "[app][chain][turn][reports][hotseat]") {
     Game g = played_game("openmoo2-chain-notices", save::SidecarMode::modern, 35004, 2);
@@ -247,6 +267,23 @@ TEST_CASE("window chain: a map that cannot be shown keeps the windows of the tur
         CHECK(map_of(*t.next).has_start_prompt());
         CHECK(g.session.save->header.stardate_x10 == 35006);
         CHECK_FALSE(g.session.windows_held);
+    }
+    SECTION("Classic draws no line of a fleet under way behind those windows either (#1780)") {
+        Game g = played_game("openmoo2-chain-map-classic", save::SidecarMode::classic, 35005);
+        auto old = app::build_galaxy_map(g.session, "game");
+        REQUIRE(old);
+        auto& map = map_of(**old);
+        ui::ScreenStack stack;
+        stack.push(std::move(*old));
+        CHECK(map.movement_shown());
+        lose(g, file);
+        CHECK(map.press_turn().kind == ui::Transition::Kind::stay);
+        CHECK(g.session.map_owed);
+        find_again(g, file);
+        const ui::Transition t = map.press_turn();
+        REQUIRE(t.next);
+        CHECK(map_of(*t.next).has_start_prompt());
+        CHECK_FALSE(map_of(*t.next).movement_shown());
     }
     SECTION("a run of turns brings the new map and ends") {
         Game g = played_game("openmoo2-chain-map-run", save::SidecarMode::modern, 35005);

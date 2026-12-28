@@ -441,12 +441,27 @@ Expected<LoadedSave, SaveError> load_save_patiently(const std::filesystem::path&
     }
 }
 
+namespace {
+
+// Whether invader ships that left the map may still count as sent out in this game.
+bool counts_from_before(const LoadedSave& loaded) {
+    constexpr std::uint32_t kCountedHomeSince = 9;  // sim::kTurnCalculation of the repair (#1766)
+    return loaded.remake && loaded.mode() == SidecarMode::modern &&
+           loaded.sidecar->turn_calculation < kCountedHomeSince;
+}
+
+}  // namespace
+
+// See the header.
+std::optional<std::uint32_t> recount_owed(const LoadedSave& loaded) {
+    return counts_from_before(loaded) && !loaded.sidecar->turn.empty() ? std::optional{loaded.sidecar->turn_calculation}
+                                                                       : std::nullopt;
+}
+
 // See the header.
 int recount_invaders_home(LoadedSave& loaded) {
-    constexpr std::uint32_t kCountedHomeSince = 9;  // sim::kTurnCalculation of the repair (#1766)
     constexpr int kShipHull = 0x10, kShipOwner = 0x63, kShipMode = 0x64, kFree = 5;
-    if (!loaded.remake || loaded.mode() != SidecarMode::modern ||
-        loaded.sidecar->turn_calculation >= kCountedHomeSince) {
+    if (!counts_from_before(loaded) || recount_owed(loaded)) {
         return 0;
     }
     auto state = to_turn_state(loaded.save);
