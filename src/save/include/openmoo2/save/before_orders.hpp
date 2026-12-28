@@ -26,6 +26,16 @@ namespace openmoo2::save {
 // is there for everybody at once.
 void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
 
+// The Remake only, after note_before_orders (#2099): a sold building that slows other empires' ships near its star (45)
+// keeps doing so until the turn runs, else the next person's own fleets would tell of the sale. The owner's bit in the
+// star's mask stays, and the turns of the others' ships stay as they were before the order.
+// sim::release_held_interdiction lets it take effect.
+void hold_back_interdiction(SaveFile& next, const SaveFile& before, const sim::Command& command);
+
+// The planet type of the colony of a slot as `viewer` sees it: a shield sold in this turn still holds.
+[[nodiscard]] std::uint8_t shown_planet_type(const SaveFile& save, std::size_t slot, sim::PlayerId viewer,
+                                             const sim::ViewOptions& options);
+
 // The notes as lines of a Remake save (section `gone`, docs/design/remake-save.md), and back. A line of another date (a
 // program that does not know the section keeps it) or one that does not fit the game is left out.
 [[nodiscard]] std::vector<std::string> before_orders_lines(const SaveFile& save);

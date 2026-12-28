@@ -235,7 +235,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
         if (p.colony < save.colonies.size() && save.colonies[p.colony].used()) {
             const Colony& other = save.colonies[p.colony];
             line.colony = p.colony;
-            line.planet_type = other.raw[kColonyPlanetTypeOffset];
+            line.planet_type = shown_planet_type(save, p.colony, viewer, options);
             line.owner = other.owner;
             line.own = other.owner == viewer;
             line.outpost = other.raw[kOutpost] != 0;

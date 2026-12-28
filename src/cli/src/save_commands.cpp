@@ -10,12 +10,17 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
@@ -535,6 +540,36 @@ std::string left_behind(const save::RemakeSave& s) {
     return what.empty() ? what : std::format("Not in OUT, because the original's save has no place for it: {}.", what);
 }
 
+// A game of several people saved between their seats holds a sale back until the turn (#2099). The original knows
+// nothing of that, so the exported game gets it now. Returns what went wrong, or "".
+std::string release_held_sales(save::SaveFile& game, const save::RemakeSave& s) {
+    save::read_before_orders(game, s.before_orders);
+    if (game.before_orders.colonies.empty()) {
+        return {};
+    }
+    const auto root = content::find_rule_root(content::executable_dir(), {});
+    if (!root) {
+        return root.error();
+    }
+    const auto rules = content::load_game_rules(*root);
+    if (!rules) {
+        return rules.error();
+    }
+    auto state = save::to_turn_state(game, "export");
+    if (!state) {
+        return state.error().message;
+    }
+    sim::TurnRules turn{};  // the count takes these two tables
+    turn.movement = rules->movement;
+    turn.leaders = rules->leaders;
+    // Without the nebulae of the player's data: a trip through one is counted as if it were not there.
+    for (const save::ColonyBefore& c : game.before_orders.colonies) {
+        sim::release_held_interdiction(*state, turn, c.slot);
+    }
+    const auto failed = save::apply_turn_state(game, *state, "export");
+    return failed ? failed->message : std::string{};
+}
+
 // `save convert IN OUT`: an original save (and its trusted sidecar) into a Remake save, or a Remake save back into the
 // original's file plus a sidecar with its settings (docs/design/remake-save.md "Import" and "Export").
 CommandResult run_convert(const CommandContext& ctx) {
@@ -643,6 +678,9 @@ CommandResult run_convert(const CommandContext& ctx) {
     auto state = save::to_original_save(*remake, files[0]);
     if (!state) {
         return failure("remake-" + std::string{save::to_string(state.error().code)}, state.error().message);
+    }
+    if (const std::string fault = release_held_sales(*state, *remake); !fault.empty()) {
+        return failure("rules", fault);
     }
     const bool with_sidecar = !remake->meta.rules_hash.empty();
     std::string warnings;
