@@ -69,6 +69,9 @@
 //     breakthrough keeps the whole product.
 //  13 2026-12-28, several people at one computer in the Remake (#2099): the sale of the building that slows foreign
 //     ships near its star takes effect when the turn runs, and then changes the turns of the ships the zone slows only.
+//  13 2026-12-28, under a switch which older recordings may hold (fix.events.monster_news): a monster that is still
+//     there after the 50 rounds of a battle is not told as beaten (#2113), one that no empire destroyed is told as
+//     gone (#2115)
 #include <cstdint>
 
 namespace openmoo2::sim {

@@ -741,7 +741,14 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     current_ = star;
     std::vector<int> fa, fd;
     collect_ships(star, attacker, defender, fa, fd);
-    const int r = dispatch(attacker, fa, defender, fd, star, colony, flag);
+    int r = dispatch(attacker, fa, defender, fd, star, colony, flag);
+    if (fix_guardian_must_fall && r == 0 && lay.is(SpecialOwner::guardian, defender)) {
+        // A battle worked out at once in which the guardian falls in the very last round counts as undecided in the
+        // original; by hand the attacker has won it (#2111).
+        std::vector<int> own, left;
+        collect_ships(star, attacker, defender, own, left);
+        r = !own.empty() && left.empty() ? 1 : 0;
+    }
     if (planet != -1) {
         const int before = colony;
         colony = s_.planets.i16(planet, 0);  // read again, as the original: the battle may have destroyed the colony
