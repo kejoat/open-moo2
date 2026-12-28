@@ -12,6 +12,7 @@
 
 #include "json_parts.hpp"
 #include "openmoo2/core/json_write.hpp"
+#include "own_text.hpp"
 
 namespace openmoo2::editor {
 
@@ -309,8 +310,9 @@ std::string replaced(std::string text, std::string_view what, std::string_view w
 // Collects the commands that lead from one plan to another. Each is looked at after those before it.
 class Changes {
 public:
-    Changes(const Parts& parts, const Plan& from, const Plan& to)
-        : parts_(parts),
+    Changes(const Document& document, const Parts& parts, const Plan& from, const Plan& to)
+        : document_(document),
+          parts_(parts),
           from_(from),
           to_(to),
           player_(text_in(list_in(*parts.map, "empires").front(), "id")),
@@ -321,10 +323,10 @@ public:
             put_word(text_in(*parts_.package, "title"), to_.title);
         }
         if (from_.begin != to_.begin) {
-            put_word(page_text(briefing_of(*parts_.map)), to_.begin);
+            put_own(begin_named(document_, to_.map), to_.begin);
         }
         if (from_.end != to_.end && parts_.ending != nullptr) {
-            put_word(page_text(list_in(*parts_.ending, "epilogue")), to_.end);
+            put_own(end_named(document_, to_.map), to_.end);
         }
         if (from_.race != to_.race) {
             out_.push_back(
@@ -355,6 +357,14 @@ private:
     }
     void put_word(const std::string& name, const std::string& text) {
         out_.push_back(set_value({parts_.words_file, name}, text_value(text)));
+    }
+    // A text that another part may share.
+    void put_own(const Path& named, const std::string& text) {
+        OwnText own = own_text(document_, named, {}, &names_);
+        std::ranges::move(own.before, std::back_inserter(out_));
+        if (!own.at.empty()) {
+            out_.push_back(set_value(std::move(own.at), text_value(text)));
+        }
     }
     // A list that a file written by hand may lack.
     void need_list(const std::string& name) {
@@ -530,8 +540,8 @@ private:
             out_.push_back(erase_value(in_map({std::string{"places"}, i})));
             order.erase(order.begin() + static_cast<std::ptrdiff_t>(i));
             if (const std::string name = text_in(places[i], "name");
-                !name.empty() && parts_.words->find(name) != nullptr) {
-                out_.push_back(erase_value({parts_.words_file, name}));
+                !name.empty() && uses_of_text(document_, name) == 1) {
+                erase_text(document_, name, out_);
             }
         }
         for (const Site& s : now) {
@@ -554,11 +564,20 @@ private:
                                          number_value(std::max(s.star, 0))));
             }
             if (was != before.end() && s.name && was->name != s.name) {
-                put_word(text_in(places[index_of(places, s.id)], "name"), *s.name);
+                // The place may have moved in its list by the commands so far.
+                OwnText own = own_text(document_, name_named(document_, s.id, to_.map), {}, &names_);
+                if (!own.before.empty()) {
+                    own.before.front().at = in_map({std::string{"places"}, at, std::string{"name"}});
+                }
+                std::ranges::move(own.before, std::back_inserter(out_));
+                if (!own.at.empty()) {
+                    out_.push_back(set_value(std::move(own.at), text_value(*s.name)));
+                }
             }
         }
     }
 
+    const Document& document_;
     const Parts& parts_;
     const Plan& from_;
     const Plan& to_;
@@ -566,6 +585,7 @@ private:
     Path map_;
     std::vector<Command> out_{};
     std::vector<std::string> made_{};
+    Ids names_{};  // of texts that are made by these commands
 };
 
 }  // namespace
@@ -680,7 +700,7 @@ Expected<std::vector<Command>, std::string> plan_changes(const Document& documen
         return Unexpected<std::string>{from.error().en};
     }
     const Parts parts = parts_of(document, to.map);
-    return Changes{parts, *from, to}.all();
+    return Changes{document, parts, *from, to}.all();
 }
 
 ChangeResult change_plan(Document& document, std::string step, const Plan& to) {
@@ -693,24 +713,31 @@ ChangeResult change_plan(Document& document, std::string step, const Plan& to) {
 
 Path title_path(const Document& document) {
     const Parts p = parts_of(document, {});
-    return p.package != nullptr ? Path{p.words_file, text_in(*p.package, "title")} : Path{};
+    const std::string name = p.package != nullptr ? text_in(*p.package, "title") : std::string{};
+    return p.words_file.empty() || name.empty() ? Path{} : Path{p.words_file, name};
 }
-Path begin_path(const Document& document, std::string_view map) {
+Path begin_named(const Document& document, std::string_view map) {
     const Parts p = parts_of(document, map);
-    return p.map != nullptr ? Path{p.words_file, page_text(briefing_of(*p.map))} : Path{};
+    return p.map != nullptr && !page_text(briefing_of(*p.map)).empty()
+               ? Path{std::string{kMain},   std::string{kStations}, p.map_at,           std::string{"briefing"},
+                      std::string{"pages"}, std::size_t{0},         std::string{"text"}}
+               : Path{};
 }
-Path end_path(const Document& document, std::string_view map) {
+Path end_named(const Document& document, std::string_view map) {
     const Parts p = parts_of(document, map);
-    return p.ending != nullptr ? Path{p.words_file, page_text(list_in(*p.ending, "epilogue"))} : Path{};
-}
-Path name_path(const Document& document, std::string_view place, std::string_view map) {
-    const Parts p = parts_of(document, map);
-    if (p.map == nullptr) {
+    if (p.ending == nullptr) {
         return {};
     }
-    const std::vector<JsonValue>& places = list_in(*p.map, "places");
-    const std::size_t at = index_of(places, place);
-    return at != kNoIndex ? Path{p.words_file, text_in(places[at], "name")} : Path{};
+    const auto at = static_cast<std::size_t>(p.ending - list_in(*p.file, kStations).data());
+    return {std::string{kMain},      std::string{kStations}, at,
+            std::string{"epilogue"}, std::size_t{0},         std::string{"text"}};
+}
+Path name_named(const Document& document, std::string_view place, std::string_view map) {
+    const Parts p = parts_of(document, map);
+    const std::size_t at = p.map != nullptr ? index_of(list_in(*p.map, "places"), place) : kNoIndex;
+    return at != kNoIndex ? Path{std::string{kMain}, std::string{kStations}, p.map_at, std::string{"places"}, at,
+                                 std::string{"name"}}
+                          : Path{};
 }
 
 }  // namespace openmoo2::editor

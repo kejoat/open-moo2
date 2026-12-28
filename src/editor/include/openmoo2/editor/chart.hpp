@@ -41,8 +41,12 @@ struct ChartWay {
     Words only_if{};     // its condition in plain words, empty = none
     std::string to{};    // the id of a station, "" = it leads nowhere
     Path at{};           // the link, the answer or the start; empty = not in the file yet
+    // Others of its kind have conditions: whether the story needs this one, too, only the game's reader can say.
+    bool spare = false;
     // Whether the story stops here.
-    [[nodiscard]] bool open() const noexcept { return to.empty() && kind != WayKind::lost; }
+    [[nodiscard]] bool open() const noexcept { return to.empty() && kind != WayKind::lost && !spare; }
+    // A defeat that leads to a station that is not there.
+    [[nodiscard]] bool broken() const noexcept { return to.empty() && kind == WayKind::lost && !at.empty(); }
 };
 
 // A place in the grid of the chart.
@@ -97,7 +101,8 @@ struct WayRef {
 
 // The texts of a station.
 struct ChartText {
-    Path at{};  // where the words stand; empty = there is no such text
+    Path at{};     // where the words stand; empty = there is no such text
+    Path named{};  // where campaign.json names it
     std::string words{};
     Words only_if{};  // of a page that not everybody sees
 };

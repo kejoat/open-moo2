@@ -86,11 +86,12 @@ struct Plan {
 // Makes the document say what `to` says, as one step with this name; nothing happens when it does already.
 [[nodiscard]] ChangeResult change_plan(Document& document, std::string step, const Plan& to);
 
-// Where the words stand, for Document::type.
+// Where the words of the campaign's title stand.
 [[nodiscard]] Path title_path(const Document& document);
-[[nodiscard]] Path begin_path(const Document& document, std::string_view map);
-[[nodiscard]] Path end_path(const Document& document, std::string_view map);
-[[nodiscard]] Path name_path(const Document& document, std::string_view place, std::string_view map);
+// Where campaign.json names the other texts of a map; empty = there is no such text.
+[[nodiscard]] Path begin_named(const Document& document, std::string_view map);
+[[nodiscard]] Path end_named(const Document& document, std::string_view map);
+[[nodiscard]] Path name_named(const Document& document, std::string_view place, std::string_view map);
 
 // The id for the next thing of a kind: "rival", "rival_2" ...
 [[nodiscard]] std::string free_id(std::string_view base, const std::vector<std::string>& taken);
