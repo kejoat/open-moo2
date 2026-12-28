@@ -723,11 +723,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.events.monster_news", F, true, true, "Every deed of a monster is told",
      "Jede Tat eines Monsters wird gemeldet",
      "1.31: attacks and defeats of wandering monsters are often missing in the news, some name no empire, and nothing "
-     "is told of a monster that dies together with the last defender. Fix: each attack with the name of the empire, "
-     "each defeat and departure. The end of the hydra has a switch of its own.",
+     "is told of a monster that dies together with the last defender. One that is still there after the 50 rounds of a "
+     "battle is called beaten. Fix: each attack with the name of the empire, each defeat and departure, and only a "
+     "real defeat. One that no empire destroyed is told as gone. The end of the hydra has a switch of its own.",
      "1.31: Angriffe und Niederlagen wandernder Monster fehlen oft in den Nachrichten, manche nennen kein Reich, und "
-     "stirbt ein Monster zusammen mit dem letzten Verteidiger, erfährst du es nicht. Behoben: jeder Angriff mit dem "
-     "Namen des Reiches, jede Niederlage und jeder Abzug. Für das Ende der Hydra gibt es einen eigenen Schalter."},
+     "stirbt ein Monster zusammen mit dem letzten Verteidiger, erfährst du es nicht. Eines, das nach den 50 Runden "
+     "eines Kampfes noch da ist, gilt als besiegt. Behoben: jeder Angriff mit dem Namen des Reiches, jede Niederlage "
+     "und "
+     "jeder Abzug, und nur echte Niederlagen. Eines, das kein Reich zerstört hat, wird als verschwunden gemeldet. Für "
+     "das "
+     "Ende der Hydra gibt es einen eigenen Schalter."},
     {"fix.events.no_research_field", F, false, true, "No research event without research",
      "Kein Forschungsereignis ohne Forschung",
      "1.31: a random event can finish or damage your research although you have not chosen a field yet. The news then "
@@ -854,12 +859,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Ihre Preise und Grenzen werden mit dem Spiel gespeichert, und ein neues Spiel beginnt von vorn."},
     {"fix.invaders.waves_go_on", F, false, true, "Invaders never stop attacking", "Invasoren hören nie auf anzugreifen",
      "1.31: the invaders attack only while their fleet is worth a quarter of all they own, points not spent included. "
-     "In very long games the fleet has its largest size, the points pile up, and no attack comes any more: from about "
-     "turn 500 to 1,050 on, earlier on the harder levels. Fix: points for which nothing is left to buy do not count. "
+     "In very long games the fleet has its largest size, the points pile up, and no attack comes for some thousand "
+     "turns: from about turn 500 to 1,050 on, earlier on the harder levels. Fix: points for which nothing is left to "
+     "buy do not count. "
      "Games beyond that turn get harder. Not recommended for now in either mode.",
      "1.31: Die Invasoren greifen nur an, solange ihre Flotte ein Viertel ihres ganzen Besitzes wert ist, nicht "
      "ausgegebene Punkte mitgezählt. In sehr langen Spielen hat die Flotte ihre volle Größe, die Punkte häufen sich, "
-     "und es kommt kein Angriff mehr: etwa ab Spielzug 500 bis 1.050, auf schwereren Stufen früher. Behoben: Punkte, "
+     "und einige tausend Spielzüge lang kommt kein Angriff: etwa ab Spielzug 500 bis 1.050, auf schwereren Stufen "
+     "früher. Behoben: Punkte, "
      "für die es nichts mehr zu kaufen gibt, zählen nicht. Spiele über diesen Spielzug hinaus werden schwerer. Vorerst "
      "in keinem Modus empfohlen."},
     {"fix.leaders.captured_on_the_way", F, true, true, "No leader for a captured ship",

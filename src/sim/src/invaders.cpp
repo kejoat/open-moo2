@@ -114,8 +114,8 @@ void buy(InvaderState& s, const InvaderRules& r, bool attack, int since_start, i
 }
 
 // The points not spent yet that the attack test counts. The original counts all of them: once the attack fleet has its
-// largest size they pile up and no wave leaves any more. fix.invaders.waves_go_on leaves out those for which nothing is
-// left to buy (#2116). The two smallest sizes do not matter here: their time is over long before.
+// largest size they pile up and no wave leaves for some thousand turns. fix.invaders.waves_go_on leaves out those for
+// which nothing is left to buy (#2116). The two smallest sizes do not matter here: their time is over long before.
 [[nodiscard]] int unspent_points(const InvaderState& s, const InvaderRules& r, const InvaderPrices& p) {
     if (!r.fix_waves_go_on) {
         return s.offense_points + s.defense_points;
@@ -142,13 +142,18 @@ void invader_economy(InvaderState& s, const InvaderRules& r, int turn, int civil
     if (since_start > 0 && since_start % r.period == 0) {
         const std::int64_t income =
             (std::int64_t{r.bonus_pct[ix(difficulty_row)]} * (since_start / r.period) + 99) / 100;
-        s.offense_points = s16(s.offense_points + income);
+        // The original adds in 16 bits: above 32,767 points they are below zero, and nothing is bought for over 1,000
+        // turns. With fix.invaders.waves_go_on they stop at the top (#2116).
+        const auto add = [&r](std::int64_t points, std::int64_t more) {
+            return s16(r.fix_waves_go_on ? std::min<std::int64_t>(points + more, 0x7FFF) : points + more);
+        };
+        s.offense_points = add(s.offense_points, income);
         bool home_full = true;
         for (int k = 0; k < kInvaderSizes; ++k) {
             home_full = home_full && (r.max_defense[ix(k)] == 0 || s.defense[ix(k)] >= r.max_defense[ix(k)]);
         }
         std::int16_t& second = home_full ? s.offense_points : s.defense_points;
-        second = s16(second + income);
+        second = add(second, income);
     }
     OPENMOO2_LOG_TRACE("sim", "invaders: turn {}: points attack {}, home {}", turn, s.offense_points, s.defense_points);
     buy(s, r, true, since_start, civilization, difficulty_row);

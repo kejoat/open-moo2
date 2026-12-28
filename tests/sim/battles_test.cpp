@@ -491,13 +491,39 @@ TEST_CASE("battles: the guardian's prize needs a beaten guardian with the repair
                         bs.fix_guardian_must_fall = fix;
                         bs.build_presence();
                         bs.one_battle(0, guardian_attacks ? guardian : 0, guardian_attacks ? 0 : guardian, -1, 0);
-                        const bool lost = guardian_attacks ? result <= 0 : result > 0;
+                        // Undecided and the guardian gone: it fell in the last round of a battle worked out at once.
+                        const bool last_round = !guardian_attacks && result == 0 && falls && fix;
+                        const bool lost = guardian_attacks ? result <= 0 : result > 0 || last_round;
                         const bool prize = lost && (falls || !fix);
                         CHECK(prizes == (prize ? std::vector<int>{0} : std::vector<int>{}));
                         CHECK(s.players.u8(0, kOrionMark) == (prize ? 1 : 0));
+                        if (last_round) {
+                            CHECK(s.ships.u8(0, 0x64) == 0);  // it stays, as after every victory
+                        }
                     }
                 }
             }
         }
     }
+}
+
+TEST_CASE("battles: who falls together with the guardian gets no prize with the repair (#2111)",
+          "[sim][battles][fixes]") {
+    EconomyState s = two_empires(true);
+    const int guardian = kLayout8.code(SpecialOwner::guardian);
+    warship(s, 0, 0, 0);
+    warship(s, 1, guardian, 0);
+    int prizes = 0;
+    BattleEnv env;
+    env.strategic = [&s](const BattleFight&) {
+        s.ships.w8(0, 0x64, 5);
+        s.ships.w8(1, 0x64, 5);
+        return 0;
+    };
+    env.orion_leader = [&prizes](int) { ++prizes; };
+    BattleSearch bs(s, 8, 1, 0, env);
+    bs.fix_guardian_must_fall = true;
+    bs.build_presence();
+    CHECK(bs.one_battle(0, 0, guardian, -1, 0) == 0);
+    CHECK(prizes == 0);
 }

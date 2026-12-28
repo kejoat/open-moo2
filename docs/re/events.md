@@ -29,7 +29,8 @@ Slot 30 and slot 31 are the storage of two other mechanisms (the creation routin
   living colony are counted; the best count is compared with `(phase + 2) x (stars / 2) / 4` (`phase` = signed word +5, -1..2: a save whose slot
   was never used holds -1, so the first mark is a quarter of `stars / 2`; verified, oracle 2026-12-18);
   at phase 2 also with "at least stars/2 - 2 and below stars/2" in normal mode. When it holds enough: state 6, subject =
-  that empire, target = its star count, phase + 1. Stops after phase 3.
+  that empire, target = its star count, phase + 1. Stops after phase 3. With fewer than 8 stars the first mark would be 0 stars
+  and come at once; no galaxy is that small (the original's smallest has 20 stars, the Remake's 10).
 * slot 31 (`0x192CBB`): a 1-in-40 roll (after turn 50, normal mode) sets state 6 and a word (+5) of `rnd(4) - 1`.
 
 Kinds 29, 32, 33, 34 and 35 have no creator in the EXE except small setters (`0x233AB .. 0x233E6`: state 1, subject, kind
