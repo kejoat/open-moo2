@@ -854,3 +854,118 @@ TEST_CASE("one door: a copy with numbers that lead nowhere is not taken (#1971)"
     CHECK_FALSE(rules.empty());
     CHECK(guest.save == held);  // he keeps what he had
 }
+
+TEST_CASE("one door: his seat is one of the game, and the game keeps its tables (#1971)", "[app][one-door][net]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-seat"), 2, {});
+    first_is_done(*t.host);
+    t.table.give_away(1);
+    // Changes what comes back.
+    std::function<void(app::Answer&)> change;
+    const auto guest_of = [&](int person) {
+        auto guest = program(t.data, std::nullopt);
+        guest->door = std::make_shared<app::Door>(
+            [&](const app::Request& r) {
+                app::Answer a = t.table.answer(1, r);
+                if (change) {
+                    change(a);
+                }
+                return std::optional{std::move(a)};
+            },
+            static_cast<sim::PlayerId>(person));
+        return guest;
+    };
+    for (const int person : {12, 7, 4}) {  // no such place, an empty one, a computer player
+        INFO("empire " << person);
+        const auto guest = guest_of(person);
+        CHECK_FALSE(app::sit_down_far(*guest).empty());
+        CHECK(guest->save == nullptr);
+    }
+    const auto guest = guest_of(1);
+    REQUIRE(app::sit_down_far(*guest).empty());
+    const auto tax = [&guest](std::uint8_t percent) {
+        return app::issue_command(*guest, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok();
+    };
+    REQUIRE(tax(10));
+    const auto cuts = std::vector<std::function<void(save::SaveFile&)>>{
+        [](save::SaveFile& g) { g.star_count = static_cast<std::uint16_t>(g.star_count - 1); },
+        [](save::SaveFile& g) { g.player_count = static_cast<std::uint16_t>(g.player_count - 1); },
+    };
+    for (const auto& cut : cuts) {
+        change = [&cut](app::Answer& a) {
+            if (!a.copy.empty()) {
+                auto copy = app::copy_from_bytes(a.copy);
+                REQUIRE(copy.has_value());
+                cut(copy->game);
+                if (const auto bytes = app::copy_to_bytes(copy->game, copy->beside)) {
+                    a.copy = *bytes;
+                }
+            }
+        };
+        const auto held = guest->save;
+        CHECK_FALSE(tax(20));
+        CHECK(guest->save == held);
+        change = {};
+        CHECK_FALSE(tax(30));  // nobody knows what holds until he has sat down again
+        REQUIRE(app::sit_down_far(*guest).empty());
+        CHECK(tax(10));
+    }
+}
+
+TEST_CASE("one door: what the other computer says is no text for the player (#1971)", "[app][one-door][net]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-words"), 2, {});
+    first_is_done(*t.host);
+    t.table.give_away(1);
+    std::function<void(app::Answer&)> change = [](app::Answer& a) {
+        REQUIRE(a.news.has_value());
+        a.news->reports = {"Read this.",
+                           "\x01"
+                           "1|2|Star|Race"};
+    };
+    const auto guest = program(t.data, std::nullopt);
+    guest->door = std::make_shared<app::Door>(
+        [&](const app::Request& r) {
+            app::Answer a = t.table.answer(1, r);
+            if (std::holds_alternative<app::Request::Sit>(r.what)) {
+                change(a);
+            }
+            return std::optional{std::move(a)};
+        },
+        sim::PlayerId{1});
+    REQUIRE(app::sit_down_far(*guest).empty());
+    REQUIRE(guest->pending_reports.size() == 1);
+    CHECK(guest->pending_reports[0].find("Race") != std::string::npos);
+    // A copy that cannot be read: a sentence of this program, the values stand in the log.
+    change = [](app::Answer& a) {
+        const std::string key = "ruleset ";
+        const auto at = std::ranges::search(a.copy, key);
+        REQUIRE_FALSE(at.empty());
+        std::ranges::copy(std::string_view{"zq\x1b!"}, at.end());
+    };
+    const std::string error = app::sit_down_far(*guest);
+    INFO(error);
+    CHECK(error == "the copy of the game cannot be read");
+}
+
+TEST_CASE("one door: the longest notes of 13 people can be saved and read (#1971)", "[app][one-door][save]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-notes"), 2, {});
+    app::Session& host = *t.host;
+    std::size_t bytes_of_notes = 0;
+    for (std::uint16_t e = 0; e < host.notes.size(); ++e) {
+        for (int star = 0; star < 255; ++star) {
+            std::string line = std::format("{} defend x", star);
+            for (int n = 0; n < 238; ++n) {
+                line += "\xE2\x80\xA8";  // a line break, as a save writes it
+            }
+            REQUIRE(host.notes[e].add_line(line + "x"));
+            bytes_of_notes += line.size();
+        }
+    }
+    CHECK(bytes_of_notes > 2'000'000);
+    const auto bytes = app::copy_to_bytes(*host.save, app::make_sidecar(host));
+    INFO((bytes ? std::string{} : bytes.error()));
+    REQUIRE(bytes.has_value());
+    const auto read = app::copy_from_bytes(*bytes);
+    INFO((read ? std::string{} : read.error()));
+    REQUIRE(read.has_value());
+    CHECK(read->beside.map_notes == app::make_sidecar(host).map_notes);
+}

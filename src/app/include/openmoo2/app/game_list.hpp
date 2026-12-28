@@ -67,6 +67,9 @@ struct ListDifference {
     [[nodiscard]] bool refuses() const noexcept { return what != What::data; }
     friend bool operator==(const ListDifference&, const ListDifference&) = default;
 };
+// "1.0.0 build 3f2a91c04d" as the sentence below names a program, and the difference made of two of them.
+[[nodiscard]] std::string program_words(std::string_view version, std::string_view build);
+[[nodiscard]] ListDifference program_difference(std::string host, std::string guest);
 // What differs, in the order of the list; empty = the two can play together.
 [[nodiscard]] std::vector<ListDifference> compare_lists(const GameList& host, const GameList& guest);
 [[nodiscard]] bool can_play_together(std::span<const ListDifference> differences) noexcept;

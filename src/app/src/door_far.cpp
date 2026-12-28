@@ -57,17 +57,37 @@ std::optional<save::BrokenLink> broken_copy(const save::SaveFile& copy) {
     return save::broken_link(shown);
 }
 
-// His session holds the new copy.
+// Whether a copy can take the place of the one the open screens were made of: the same empires, stars and tables. The
+// tables of stars and planets may grow (save::give_planets_room).
+bool same_tables(const save::SaveFile& now, const save::SaveFile& next) {
+    return next.player_count == now.player_count && next.star_count == now.star_count &&
+           next.players.size() == now.players.size() && next.colonies.size() == now.colonies.size() &&
+           next.ships.size() == now.ships.size() && next.stars.size() >= now.stars.size() &&
+           next.planets.size() >= now.planets.size();
+}
+
+// The game an answer brings; null when it has none that this person can go on with.
+std::shared_ptr<const save::SaveFile> game_of(const Session& session, const Answer& answer) {
+    auto copy = copy_from_bytes(answer.copy);
+    if (!copy || (session.save && !same_tables(*session.save, copy->game))) {
+        OPENMOO2_LOG_ERROR("app", "the copy of the game is not taken: {}",
+                           copy ? "its tables are not those of the game" : log::untrusted(copy.error()));
+        return nullptr;
+    }
+    return std::make_shared<const save::SaveFile>(std::move(copy->game));
+}
+
+// His session holds the new copy, when there is one. False: it cannot be taken, and nobody here knows the game any
+// more.
 bool take_copy(Session& session, const Answer& answer) {
     if (answer.copy.empty()) {
+        return true;
+    }
+    auto game = game_of(session, answer);
+    if (!game) {
         return false;
     }
-    auto copy = copy_from_bytes(answer.copy);
-    if (!copy) {
-        OPENMOO2_LOG_ERROR("app", "the copy of the game is not readable: {}", copy.error());
-        return false;
-    }
-    session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
+    session.save = std::move(game);
     ++session.revision;
     return true;
 }
@@ -137,7 +157,11 @@ sim::CommandResult Door::order(Session& session, const sim::Command& command) {
                           sim::command_log_text(command), sim::to_string(answer->result.refusal));
         return result_of(std::move(*answer));
     }
-    if (take_copy(session, *answer)) {
+    if (!take_copy(session, *answer)) {
+        lost_ = true;  // sitting down brings the game as it is
+        return no_answer();
+    }
+    if (session.save != before) {
         count_new_ships(session, *before, *session.save);
     }
     session.undo.ordered(command, answer->drew);
@@ -161,8 +185,8 @@ std::optional<TalkOffer> Door::talk(std::uint8_t other) {
 
 void Door::mark(Session& session, const ScreenMark& mark) {
     const auto answer = ask(Request::Mark{.mark = mark});
-    if (answer && answer->code == Code::ok) {
-        (void)take_copy(session, *answer);
+    if (answer && answer->code == Code::ok && !take_copy(session, *answer)) {
+        lost_ = true;
     }
 }
 
@@ -174,8 +198,9 @@ std::shared_ptr<const save::SaveFile> Door::back(const Session& session, std::ui
     if (answer->copy.empty()) {
         return session.save;  // nothing had changed since
     }
-    auto copy = copy_from_bytes(answer->copy);
-    return copy ? std::make_shared<const save::SaveFile>(std::move(copy->game)) : nullptr;
+    auto game = game_of(session, *answer);
+    lost_ = lost_ || !game;
+    return game;
 }
 
 namespace {
@@ -232,16 +257,25 @@ std::string sit_down_far(Session& session) {
     if (!answer) {
         return answer.error();
     }
+    // What the player reads are words of this program; what came from the other computer stands in the log.
+    const auto refuse = [](std::string_view words, std::string_view why) {
+        OPENMOO2_LOG_ERROR("app", "{}: {}", words, log::untrusted(why));
+        return std::string{words};
+    };
     auto copy = copy_from_bytes(answer->copy);
     if (!copy) {
-        return copy.error();
+        return refuse("the copy of the game cannot be read", copy.error());
     }
     // The numbers of mods have to fit the tables of this program before a game goes by them.
     if (const std::string fault = session.rules ? session.rules.fault(copy->beside.rule_changes) : std::string{};
         !fault.empty()) {
-        return "the rules of the game do not fit: " + fault;
+        return refuse("the rules of the game do not fit this program", fault);
     }
     const sim::PlayerId person = session.door->person();
+    if (std::ranges::none_of(save::living_seats(copy->game),
+                             [person](const save::Seat& seat) { return seat.empire == person; })) {
+        return refuse("the game has no such seat", std::format("empire {}", person));
+    }
     // A program that has just joined or comes back after an end; or the other computer was started anew and may have an
     // older state of the game, in which his numbers mean something else.
     const bool new_here = !session.save || answer->first_time;
@@ -275,7 +309,9 @@ std::string sit_down_far(Session& session) {
     tell_turn_news(session, *state, news.news);
     session.pending_reports.clear();
     for (const std::string& report : news.reports) {
-        session.pending_reports.push_back(lost_planet_words(session, report));
+        if (is_lost_planet_box(report)) {
+            session.pending_reports.push_back(lost_planet_words(session, report));
+        }
     }
     session.pending_summary =
         news.reports_open && !save::messages_shown(*session.save, person) && summary_opens(session, *session.save);

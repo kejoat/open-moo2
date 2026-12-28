@@ -301,3 +301,37 @@ TEST_CASE("channel: what waits to be sent has a limit (#1971)", "[net]") {
     q.here->send(1, Bytes(Channel::kMostBytes + 1), q.now);
     CHECK(q.here->ended() == Ended::too_much);
 }
+
+// Counts what the side that puts a message together looks at, not the time.
+TEST_CASE("channel: to say what is missing costs little, and a message has to become whole (#1971)", "[net]") {
+    const auto any_size = [](std::uint8_t) { return std::optional{Channel::kMostBytes}; };
+    const auto piece = [](std::uint32_t place, std::uint32_t size) {
+        return Stranger::packet_of({.place = place, .piece = 256, .size = size, .data = Bytes(256, 1)});
+    };
+    const auto give = [](Stranger& s, const Bytes& packet) {
+        s.line->send(packet);
+        CHECK_FALSE(s.host->poll(s.now).has_value());
+    };
+    // Every piece of a large message but the first one, and then the same small packet again and again.
+    constexpr std::uint32_t kSize = 6U << 20U, kCount = kSize / 256, kAgain = 500;
+    Stranger s(any_size);
+    for (std::uint32_t n = 1; n < kCount; ++n) {
+        give(s, piece(n, kSize));
+    }
+    REQUIRE(s.host->ended() == Ended::no);
+    const std::uint64_t before = s.host->looks();
+    for (std::uint32_t n = 0; n < kAgain; ++n) {
+        give(s, piece(1, kSize));
+    }
+    CHECK(s.host->ended() == Ended::no);
+    CHECK(s.host->looks() - before <= std::uint64_t{kAgain} * (kCount / 64 + 1));
+    // It does not go on for ever.
+    constexpr std::uint32_t kSmall = 64U << 10U;
+    Stranger other(any_size);
+    std::uint32_t came = 0;
+    for (; came < 100000 && other.host->ended() == Ended::no; ++came) {
+        give(other, piece(1, kSmall));
+    }
+    CHECK(other.host->ended() == Ended::too_much);
+    CHECK(std::size_t{came} * 256 < 33 * std::size_t{kSmall});
+}

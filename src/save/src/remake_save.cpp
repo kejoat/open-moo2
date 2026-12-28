@@ -1070,9 +1070,9 @@ private:
 
     // The notes on the map (#304): UTF-8 lines like the log's; what a line means is the reader's (core/map_notes.hpp).
     std::optional<RemakeError> map_notes(const Section& s) {
-        if (s.payload.size() > kRemakeMaxTextSection) {
+        if (s.payload.size() > kRemakeMaxLogSection) {
             return err(RemakeErrorCode::too_large, s.at,
-                       std::format("map notes of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+                       std::format("map notes of {} bytes, at most {}", s.payload.size(), kRemakeMaxLogSection));
         }
         const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
                                     s.payload.size());
@@ -1738,7 +1738,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     };
     for (const Lines& s :
          {Lines{"TURN", "a waiting turn", save.turn}, Lines{"jrnl", "a journal", save.journal},
-          Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection}, Lines{"note", "map notes", map_notes},
+          Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection},
+          Lines{"note", "map notes", map_notes, kRemakeMaxLogSection},
           Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
           Lines{"nums", "numbers of people", save.person_numbers, kRemakeMaxNumbersSection},
           Lines{"wind", "waiting windows", save.windows}, Lines{"gone", "orders of this turn", save.before_orders}}) {

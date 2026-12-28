@@ -37,9 +37,6 @@ void add(Sha256& sha, int value) {
     sha.update(std::format("{},", value));
 }
 
-std::string program_of(const GameList& list) {
-    return std::format("{} build {}", list.version, list.build);
-}
 std::string part_text(const ListedPart& part) {
     return part.sha256.empty() ? part.version : std::format("{} ({:.8})", part.version, part.sha256);
 }
@@ -53,6 +50,15 @@ const ListedPart* find_part(const std::vector<ListedPart>& parts, std::string_vi
 
 std::span<const std::string_view> needed_switches() noexcept {
     return kNeeded;
+}
+
+std::string program_words(std::string_view version, std::string_view build) {
+    constexpr std::size_t kShown = 16;  // more than any version or build of ours has
+    return std::format("{} build {}", version.substr(0, kShown), build.substr(0, kShown));
+}
+
+ListDifference program_difference(std::string host, std::string guest) {
+    return {.what = ListDifference::What::program, .host = std::move(host), .guest = std::move(guest)};
 }
 
 std::string counted_data_number(const Session& session) {
@@ -135,7 +141,8 @@ std::vector<ListDifference> compare_lists(const GameList& host, const GameList& 
     using What = ListDifference::What;
     std::vector<ListDifference> out;
     if (host.version != guest.version || host.build != guest.build) {
-        out.push_back({.what = What::program, .host = program_of(host), .guest = program_of(guest)});
+        out.push_back(
+            program_difference(program_words(host.version, host.build), program_words(guest.version, guest.build)));
     }
     if (host.ruleset != guest.ruleset || host.rules_hash != guest.rules_hash || host.rules_hash.empty()) {
         out.push_back({.what = What::rules,

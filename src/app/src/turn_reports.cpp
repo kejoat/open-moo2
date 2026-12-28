@@ -503,9 +503,6 @@ constexpr LossWords kDestroyedGerman{
     .between = " ist zerstört: Die Waffe eines Computergegners (",
     .after = ") hat den ganzen Planeten zerbrochen. Nur ein Asteroidenfeld ist übrig."};
 
-// Such a box as numbers and names, for a person at another computer: "<mark><taken 0|1>|<place>|<star>|<race>".
-constexpr char kLostPlanetMark = '\x01';
-
 // The box in the language of the program. The names are in the letters of the game's fonts already.
 std::string loss_text(Session& session, bool taken, const std::string& planet, const std::string& race) {
     const bool german = session.language == Language::german;
@@ -536,6 +533,7 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
         if (session.far_people.contains(static_cast<std::uint16_t>(before)) && planet >= 0 &&
             planet < state.planets.count()) {
             const auto star = static_cast<std::uint16_t>(state.planets.u8(planet, 2));
+            // Numbers and names, for a person at another computer: "<mark><taken 0|1>|<place>|<star>|<race>".
             text = std::format("{}{}|{}|{}|{}", kLostPlanetMark, taken ? 1 : 0,
                                place_of_planet(session, star, static_cast<std::uint16_t>(planet)),
                                star_name(session, star), race);
@@ -571,6 +569,14 @@ void keep_for_news(Session& session, const save::SaveFile& next, const sim::Turn
 
 void tell_mind_control(Session& session, const sim::TurnState& state) {
     tell_lost_planets(session, state, sim::kMindTaken, true);
+}
+
+bool is_lost_planet_box(std::string_view report) noexcept {
+    // "<mark><0|1>|<digit>|" and two names with a sign between them.
+    constexpr std::size_t kNames = 5;
+    return report.size() > kNames && report[0] == kLostPlanetMark && (report[1] == '0' || report[1] == '1') &&
+           report[2] == '|' && report[3] >= '0' && report[3] <= '9' && report[4] == '|' &&
+           report.find('|', kNames) != std::string_view::npos;
 }
 
 std::string lost_planet_words(Session& session, const std::string& report) {

@@ -9,8 +9,8 @@
 // ask Session::door.
 //
 // Nothing here knows a network. A `Line` carries one request and brings its answer; the only one so far is a call
-// inside one program (tests). Requests and answers hold numbers, orders as text and names of the game, never a finished
-// sentence, and nothing that points into the memory of the other side.
+// inside one program (tests). Requests and answers hold numbers, orders as text and names of the game, and nothing that
+// points into the memory of the other side. The one sentence, why an order was refused, is for the log.
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -95,7 +95,7 @@ struct SeatNews {
     bool first_look = false;    // of this turn
     bool reports_open = false;  // the reports of the turn were not through when he sat down
     TurnNews news{};
-    std::vector<std::string> reports{};  // lost_planet_words()
+    std::vector<std::string> reports{};  // is_lost_planet_box(): numbers and names, worded where he sits
     Session::NewShipsCount new_ships{};
 };
 
