@@ -140,7 +140,7 @@ TEST_CASE("turn events: the lines of many new fleets share one view of the galax
         app::Session s = game();
         auto next = std::make_shared<save::SaveFile>(*s.save);
         for (int i = 0; i < fleets; ++i) {
-            const auto star = static_cast<std::uint16_t>(kHome + i);
+            const auto star = static_cast<std::uint16_t>(kHome + static_cast<std::size_t>(i));
             next->stars[star].raw[kStarColonies] = 1;
             save::Ship& ship = next->ships[kShip + static_cast<std::size_t>(i)];
             ship.owner = 1;
