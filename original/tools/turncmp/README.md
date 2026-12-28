@@ -68,12 +68,11 @@ turn's battles, as in the original) and tries the menu rows until the vote store
 
 Seven recorded games are runs of the reference suite (`recorded-game-*`, #1827). `--known 6:orders,11:turn` names differences that are explained, only others give exit code 1.
 
-What differs without being a wrong rule: audiences (random numbers drawn with every picture of the ambassador), a click the original lost or
-took one pixel beside the recorded place, turns ended by a stray click (named as such), and the order of the colonies list, which the running
-original keeps from turn to turn and no save holds. Now and then a lone ship of a computer empire also leaves a star it blocks, or stays,
+What differs without being a wrong rule: a click the original lost, turns ended by a stray click (named as such), and what the running
+original keeps from turn to turn and no save holds: the order of the colonies list, the place in the fleets and leaders lists, a war declared for the end of the turn. Now and then a lone ship of a computer empire also leaves a star it blocks, or stays,
 unlike ours: an unset byte on the original's stack decides it (`docs/re/original-bugs.md` U13). The save loaded fresh into the original gives our result.
 
-The replay waits as long as the recording did where that is more than five seconds (a bombardment plays on), and presses AUTO once per battle
+The replay waits as long as the recording did where that is more than three seconds (a bombardment plays on), and presses AUTO once per battle
 unless the recording shows that the button had gone out.
 
 A recording that ends at the main menu is no fault of the tool: the human has lost the last colony and the game is over (2026-12-23,
