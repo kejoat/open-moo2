@@ -78,6 +78,17 @@ unless the recording shows that the button had gone out.
 A recording that ends at the main menu is no fault of the tool: the human has lost the last colony and the game is over (2026-12-23,
 two games; the remake ends in the same turn).
 
+## again.py: is it our fault or the original's memory? (2026-12-28, #1934)
+
+`again.py` lets the running original do one recorded turn once more from the save alone. Of the 24 turns that differed in four games of 55 to 110 turns seven showed faults of ours this way (the
+original gave the recording again; four faults in all); for the others the original gave **our** result: the recording hung on something no save holds, or a click had been lost.
+
+```
+wsl -d Ubuntu --exec python3 -u .../again.py ID local/tmp/x/series/A local/tmp/x/again 48:orders 60:turn
+```
+
+`openmoo2 --log sim=trace` writes the ranges of all random draws of every step; beside a recording of the original's calls they show where two turns part.
+
 ## session.py: one-action experiments (issue #40)
 
 `session.py` keeps an instance running between calls (`load`, `click`, `move`, `snap`, `fin`, `exp`, `stop`; see its

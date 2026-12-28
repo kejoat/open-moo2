@@ -951,6 +951,74 @@
    "timeout": 3600
   },
   {
+   "id": "recorded-game-parity-player-T1",
+   "why": "83 turns with a human who gives orders; the original loaded fresh gives our result where the order of a list decides, one click lay a pixel beside the recorded place (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/parity-player-T1",
+    "args": [
+     "--known",
+     "61:orders,79:turn",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
+   "id": "recorded-game-parity-player-T2",
+   "why": "71 turns, with battles on AUTO; the original loaded fresh gives our result in the four turns: the order of the lists and what else no save holds (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/parity-player-T2",
+    "args": [
+     "--known",
+     "50:turn,54:turn,59:orders,62:orders",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
+   "id": "recorded-game-parity-player-T3",
+   "why": "110 turns; the original loaded fresh gives our result where the order of a list decides or a click had been lost; one turn was ended by a click (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/parity-player-T3",
+    "args": [
+     "--known",
+     "47:orders,52:orders,57:turn,68:turn,100:orders",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
+   "id": "recorded-game-parity-player-T5",
+   "why": "55 turns; the original loaded fresh gives our result where the order of the colonies list decides or a click had been lost; one turn was ended by a click (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/parity-player-T5",
+    "args": [
+     "--known",
+     "9:orders,31:orders,38:orders,39:orders,47:orders",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
    "id": "orders",
    "why": "",
    "tests": [

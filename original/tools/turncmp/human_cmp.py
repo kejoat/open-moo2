@@ -39,6 +39,9 @@ HELD = 8                       # frames a click is held: Classic's news page see
 SAVE_CLICKS = [('c', 270, 14, 'l'), ('c', 230, 82, 'l'), ('c', 260, 147, 'm'), ('c', 215, 373, 'l')]      # to slot 4
 TURN = ('c', 578, 453, 'turn')
 CLOSE_ALL = [('k', 'ENTER', 0, 'l')] + [('k', 'ESC', 0, 'l')] * 8
+# human_rec's way back to the map from any screen: tried when the program stands in a talk or a list the original had left
+HOME = [s for x, y in ((318, 452), (262, 310), (385, 346), (372, 310), (590, 468), (100, 334), (100, 292), (600, 200), (100, 250), (100, 292),
+                       (600, 200), (100, 208), (100, 166), (100, 187), (100, 229), (100, 292)) for s in (('c', x, y, 'l'), ('k', 'ESC', 0, 'l'))]
 KEYS = {'ESC': 'escape', 'ENTER': 'enter'}
 PLAYER, PLAYER_SIZE, WAR_NEXT_TURN = 0x1AA0E, 0xEA9, 0x897
 LAST_VOTE, NEXT_COUNCIL = 0xE71, 0x32842         # the empire a player voted for, 0xFF nobody; the turn of the next meeting
@@ -48,6 +51,7 @@ ROW_X, ROW_Y, ROW_PITCH, REFUSE = 253, 428, 21, 1
 OPENING = 10                                    # clicks up to the vote menu: opening, speech and up to seven other voters
 SAME = ('EQUAL', 'marks')
 BATTLE = ('battle', 'tact')       # what the recordings call the battle's screen
+AUTO = (300, 373)                 # its button
 
 
 def script(steps: list) -> tuple[str, int]:
@@ -93,11 +97,22 @@ def clicks_of(answers: list) -> list:
 
 def one_auto(answers: list) -> list:
     """AUTO once per battle: the original lost the clicks before the last one, and one more click while AUTO plays stops it. A second
-    click long after the first one is a real one: the recorder waits while the button is lit."""
+    click long after the first one is a real one: the recorder waits while the button is lit. When clicks beside the button are among
+    them, the last one on it counts."""
     def again(x, y):
         """Whether two answers belong to the same battle window."""
         return x[0] in BATTLE and y[0] in BATTLE and not (len(x) > 3 and y[3] - x[3] >= 8)
-    return [x for i, x in enumerate(answers) if i == 0 or not again(answers[i - 1], x)]
+    groups: list[list] = []
+    for x in answers:
+        if groups and again(groups[-1][-1], x):
+            groups[-1].append(x)
+        else:
+            groups.append([x])
+    out = []
+    for g in groups:
+        on = [x for x in g if not isinstance(x[2], str) and abs(x[2][0] - AUTO[0]) + abs(x[2][1] - AUTO[1]) < 9]
+        out.append(on[-1] if 0 < len(on) < len(g) else g[0])
+    return out
 
 
 def council_met(before: bytes, after: bytes) -> bool:
@@ -195,7 +210,11 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     w.mkdir(parents=True, exist_ok=True)
     orders = [tuple(s) for _, steps in rec['orders'] for s in steps] + late(rec['blocked_o'])
     out = {'t': t, 'kinds': [k for k, _ in rec['orders']], 'turned': rec.get('turned', False)}
-    out['orders'] = compare(play(a, before, orders, w / 'orders', []), ordered)
+    crashed = len(a.crashes)
+    ours = play(a, before, orders, w / 'orders', [])
+    if ours is None and len(a.crashes) == crashed:
+        ours = play(a, before, orders + HOME, w / 'orders', [])
+    out['orders'] = compare(ours, ordered)
     error = S.one_turn(a.exe, a.data, a.rules, ordered, w / 'turn.GAM')
     if error:
         a.crashes.append((w.name, f'turn: {error[-200:]}'))
@@ -222,7 +241,10 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
                 early, rest = (clicks_of([x for i, x in enumerate(answers) if i not in talks[:less] and (i < council_at) == part])
                                for part in (True, False))
                 steps = first + named + [TURN] + early + meeting + rest + late(rec['blocked_t']) + CLOSE_ALL
-                ours = play(a, start, steps, w / (f'{name}{less}' if row is None else f'{name}{less}-council{n}'), extra)
+                folder = w / (f'{name}{less}' if row is None else f'{name}{less}-council{n}')
+                ours = play(a, start, steps, folder, extra)
+                if ours is None and less == min(3, len(talks)) and len(a.crashes) == crashed:
+                    ours = play(a, start, steps + HOME, folder, extra)
                 got = compare(ours, after)
                 wrong = row is not None and (ours is None or vote_of(ours.read_bytes()) != vote_of(next_save))
                 rank = (wrong, ours is None, len(got))              # the stored vote first, then a save, then little difference
@@ -238,13 +260,13 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
 
 
 def unexplained(results: list[dict], known: set[tuple[int, str]]) -> list[tuple[int, str]]:
-    """The differences --known does not name, and every turn without a save of ours, named or not."""
+    """The differences --known does not name, and every turn without a save of ours, named or not (but where a click had ended it)."""
     out = []
     for r in results:
         attempts = [r[k] for k in ('turn', 'replay', 'whole') if k in r]
         for kind, good, told in (('orders', r['orders'] in SAME, r['orders']),
                                  ('turn', any(x in SAME for x in attempts), attempts[-1])):
-            if not good and ((r['t'], kind) not in known or told == NO_SAVE):
+            if not good and ((r['t'], kind) not in known or (told == NO_SAVE and not r.get('turned'))):
                 out.append((r['t'], kind))
     return out
 
