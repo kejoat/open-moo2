@@ -509,8 +509,11 @@ TEST_CASE("planets list: re-routing a ship tells no goal nobody has visited (#20
                 Windows planets(app::open_planets_list(game.session));
                 // The new star of the question is another one, so only the old goal can bring the name.
                 const auto& list = planets.top<ui::PlanetsListScreen>();
-                REQUIRE(list.view().planets.at(list.state().list.order.at(0)).star != goal);
-                planets.click({200, 60});  // the first row: its nearest ship is the one on its way
+                std::size_t row = 0;
+                while (list.view().planets.at(list.state().list.order.at(row)).star == goal) {
+                    ++row;
+                }
+                planets.click({200, 60 + ui::kPlanetRowDelta.at(row)});  // its nearest ship is the one on its way
                 const std::string question = planets.top<ui::ConfirmBoxScreen>().text();
                 CHECK((question.find("Zzyzx") != std::string::npos) == (knows != Knows::nothing || !repaired));
             }
