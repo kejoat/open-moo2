@@ -560,7 +560,7 @@ private:
     }
 
     // The results the orders of a map give, but for a defeat.
-    static std::set<std::string> results_of(const Map& m) {
+    std::set<std::string> results_of(const Map& m, const KnownAnswers& known) const {
         std::set<std::string> out;
         const auto look = [&](const std::vector<Effect>& list) {
             for (const Effect& e : list) {
@@ -571,10 +571,14 @@ private:
         };
         look(m.at_start);
         for (const Goal& g : m.goals) {
-            look(g.then);
+            if (truth_of(c_, g.only_if, known) != Truth::no) {
+                look(g.then);
+            }
         }
         for (const Trigger& t : m.triggers) {
-            look(t.then);
+            if (truth_of(c_, t.only_if, known) != Truth::no) {
+                look(t.then);
+            }
         }
         return out;
     }
@@ -589,7 +593,7 @@ private:
                     results.insert(l.on);
                 }
             }
-            for (const std::string& result : results_of(s.map)) {
+            for (const std::string& result : results_of(s.map, known)) {
                 if (results.insert(result).second) {
                     given.insert(result);
                 }
@@ -623,6 +627,16 @@ private:
                          "\"when\" behind them",
                          "trifft kein \"when\" dieser Wege zu, hört die Geschichte hier auf: Setze einen letzten Weg "
                          "ohne \"when\" dahinter");
+                }
+            } else if (given.contains(result) && unsure != nullptr) {
+                // Only a warning: such a campaign opened before. A set of its own, so that it hides no mistake.
+                if (restarts_.insert(unsure).second) {
+                    tell(unsure->line,
+                         "when no \"when\" of these links is true, the map starts again: put a last link without "
+                         "\"when\" behind them",
+                         "trifft kein \"when\" dieser Wege zu, beginnt die Karte von vorn: Setze einen letzten Weg "
+                         "ohne \"when\" dahinter",
+                         true);
                 }
             } else if (given.contains(result)) {
                 // On the race alone it was never a mistake: older campaigns stay playable.
@@ -680,6 +694,7 @@ private:
     std::string station_{};
     std::set<StartOption> used_{};
     std::set<const Link*> stops_{};             // those told as the end of the story
+    std::set<const Link*> restarts_{};          // those told as the map starting again
     std::optional<sim::GalaxyOptions> room_{};  // with the open rules that leave the least room
 };
 

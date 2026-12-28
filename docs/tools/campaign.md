@@ -22,12 +22,12 @@ openmoo2-tool campaign check my-campaign --language de            # the sentence
   with a wrong name.
 - **Three things only the game itself can tell,** for it needs its data: the name of a star that is too wide, a page of the guide that is too long, a star the galaxy does not have.
 
-- **A script** ([`../modding/scripts.md`](../modding/scripts.md)) is run here, in its closed room and without a game: every function, on every map, with made-up answers, in turns 1, 20 and 100
-  and those the script compares a turn with; a battle also without its place or sides, and `goal_reached` once for each goal. A name the campaign does not have, and a fault that comes with every answer, are mistakes; one that comes only with some answers is a warning.
+- **A script** ([`../modding/scripts.md`](../modding/scripts.md)) is run here, in its closed room and without a game: every function, on every map, with made-up answers, in at most 16 turns: 1,
+  20, 100 and the numbers of the script, those on a line with `turn` first (`turns_left_out` in the JSON and a sentence when some were left out); a battle also without its place or sides, and `goal_reached` once for each goal. A name the campaign does not have, and a fault that comes with every answer, are mistakes; one that comes only with some answers is a warning.
   A script that calculates very much is not tried on every map; the command says so.
 
 With `--json`, `data` of a campaign that can be played is `id`, `version`, `title`, `stations`, `sha256`, `script` (`null`, or `bytes`, `events`, `trials`,
-`cut_short` and `most_instructions`) and `warnings` (a list of `file`, `line`, `station`, `text`).
+`cut_short`, `turns_left_out` and `most_instructions`) and `warnings` (a list of `file`, `line`, `station`, `text`).
 
 ## `campaign numbers`
 

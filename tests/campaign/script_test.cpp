@@ -732,3 +732,43 @@ TEST_CASE("campaign script: the first script of the pages passes the check and s
         }
     }
 }
+
+TEST_CASE("campaign script: the turns on a line with a turn are tried first, and left out numbers are said (#1958)",
+          "[campaign][script]") {
+    // Years and presents stand before the turns: they must not take their places.
+    const std::string late =
+        "-- 1996, 1830, 1831, 1832, 1833, 1834, 1835, 1836, 1837\n"
+        "local gifts = { 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33 }\n"
+        "on('turn_end', function(e)\n"
+        "  if e.turn == 5 or e.turn == 12 or e.turn == 40 or e.turn == 55 or e.turn == 90 then\n"
+        "    if e.turn == 90 then act.message('helo') end\n"
+        "  end\nend)";
+    const ScriptReport report = try_script(*opened(scripted(late)));
+    INFO(sentences_of(report.problems));
+    CHECK(report.problems.size() == 1);
+    CHECK(report.turns_left_out);
+    CHECK_FALSE(
+        try_script(*opened(scripted("on('turn_end', function(e) if e.turn == 9 then end end) -- 1 2 3 4 5 6 7 8")))
+            .turns_left_out);
+}
+
+TEST_CASE("campaign script: a map that the script ends on another one only is told (#1961)", "[campaign][script]") {
+    const std::string two = test::with(
+        test::with(with_script(), "\"need\": \"required\"", "\"need\": \"optional\""),
+        "{ \"id\": \"good\", \"kind\": \"ending\"",
+        R"({ "id": "second", "kind": "map", "title": "first.title", "galaxy": { "source": "generated", "seed": 7, "size": 0 },
+"empires": [{ "id": "rival", "control": "computer" }, { "id": "player", "control": "human" }],
+"goals": [{ "id": "wait", "need": "optional", "points": 10, "when": { "is": "turn_reached", "turn": 9 } }],
+"links": [{ "on": "won", "to": "good" }] },
+{ "id": "good", "kind": "ending")");
+    const std::string json = test::with(two, "{ \"on\": \"won\", \"to\": \"good\" }, { \"on\": \"lost\"",
+                                        "{ \"on\": \"won\", \"to\": \"second\" }, { \"on\": \"lost\"");
+    const auto tried = [&](const std::string& script) { return try_script(*opened(scripted(script, json))); };
+    const ScriptReport one =
+        tried("on('turn_end', function() if game.map() == 'first' then act.end_map('won') end end)");
+    INFO(sentences_of(one.problems));
+    REQUIRE(one.problems.size() == 1);
+    CHECK(one.problems[0].warning);
+    CHECK(one.problems[0].station == "second");
+    CHECK(tried("on('turn_end', function() act.end_map('won') end)").problems.empty());
+}

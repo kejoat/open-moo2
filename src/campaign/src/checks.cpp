@@ -343,9 +343,11 @@ private:
                  .file = std::string{file_},
                  .line = line,
                  .station = station_,
-                 .text = std::format("\"{}\" has no \"text\": the player reads only \"A condition of the story\"", id),
-                 .text_de = std::format("\"{}\" hat keinen \"text\": Zu lesen ist nur \"Eine Bedingung der "
-                                        "Geschichte\"",
+                 .text = std::format("\"{}\" has no \"text\": for a part of it the player reads "
+                                     "\"A condition of the story\"",
+                                     id),
+                 .text_de = std::format("\"{}\" hat keinen \"text\": Für einen Teil davon ist \"Eine Bedingung der "
+                                        "Geschichte\" zu lesen",
                                         id)});
         }
     }
@@ -430,9 +432,7 @@ private:
             }
         }
         for (const Goal& g : m.goals) {
-            if (!g.hidden) {
-                without_words(g.id, g.line, g.text, g.when);
-            }
+            without_words(g.id, g.line, g.text, g.when);  // a hidden one is shown when it is reached
             condition(m, g.when);
             true_at_once(g.id, g.line, g.when, g.hold_turns);
             never_again(m, g);
@@ -813,6 +813,48 @@ void check_campaign(const Campaign& campaign, std::string_view file, std::vector
     Checker{campaign, file, problems, from}.run();
 }
 
+std::string lua_code(std::string_view script) {
+    std::string out{script};
+    const auto blank = [&out](std::size_t from, std::size_t to) {
+        for (std::size_t i = from; i < to && i < out.size(); ++i) {
+            out[i] = out[i] == '\n' ? '\n' : ' ';
+        }
+    };
+    // Behind "[[" or "[==[" at `at`: the end of the long comment or text, 0 = none begins there.
+    const auto long_end = [&script](std::size_t at) {
+        std::size_t i = at + 1;
+        while (i < script.size() && script[i] == '=') {
+            ++i;
+        }
+        if (at >= script.size() || script[at] != '[' || i >= script.size() || script[i] != '[') {
+            return std::size_t{0};
+        }
+        const std::string close = "]" + std::string(i - at - 1, '=') + "]";
+        const std::size_t end = script.find(close, i + 1);
+        return end == std::string_view::npos ? script.size() : end + close.size();
+    };
+    for (std::size_t i = 0; i < script.size();) {
+        const char c = script[i];
+        std::size_t end = i + 1;
+        if (c == '-' && i + 1 < script.size() && script[i + 1] == '-') {
+            end = long_end(i + 2);
+            end = end != 0 ? end : std::min(script.find('\n', i), script.size());
+            blank(i, end);
+        } else if (c == '"' || c == '\'') {
+            while (end < script.size() && script[end] != c && script[end] != '\n') {
+                end += script[end] == '\\' ? std::size_t{2} : std::size_t{1};
+            }
+            blank(i + 1, end);
+            ++end;
+        } else if (const std::size_t past = long_end(i); past != 0) {
+            blank(i, past);
+            end = past;
+        }
+        i = end;
+    }
+    return out;
+}
+
 std::set<std::string, std::less<>> script_strings(std::string_view script) {
     std::set<std::string, std::less<>> out;
     for (std::size_t i = 0; i < script.size(); ++i) {
@@ -918,24 +960,39 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                 continue;
             }
             bool late = false, high = false;
+            std::string levels;  // the ones on which it cannot be reached
             for (std::size_t i = 0; i < kLevels; ++i) {
+                if (!campaign.open.levels[i]) {
+                    continue;
+                }
                 const std::int64_t first = first_turn(campaign, g.when, i);
                 const std::int64_t until = g.until_turn.values[i];
                 const std::int64_t hold = std::max<std::int64_t>(g.hold_turns.values[i], 1);
                 high = high || first == kNever;
-                late = late || (first != kNever && until > 0 && first + hold - 1 > until);
+                const bool too_late = first != kNever && until > 0 && first + hold - 1 > until;
+                late = late || too_late;
+                if (first == kNever || too_late) {
+                    constexpr std::array<std::string_view, kLevels> kNames{"easy", "normal", "hard"};
+                    levels += (levels.empty() ? "" : ", ") + std::string{kNames[i]};
+                }
             }
             if (late || high) {
                 warn({.warning = true,
                       .file = std::string{file},
                       .line = g.line,
                       .station = s.id,
-                      .text =
-                          high ? std::format("the goal {} asks for more than the \"max\" of its counter", g.id)
-                               : std::format("the goal {} cannot be reached before its \"until_turn\" is over", g.id),
+                      .text = high
+                                  ? std::format("the goal {} asks for more than the \"max\" of its counter (level: {})",
+                                                g.id, levels)
+                                  : std::format("the goal {} cannot be reached before its \"until_turn\" is over "
+                                                "(level: {})",
+                                                g.id, levels),
                       .text_de =
-                          high ? std::format("das Ziel {} verlangt mehr als das \"max\" seines Zählers", g.id)
-                               : std::format("das Ziel {} ist vor seinem \"until_turn\" nicht zu erreichen", g.id)});
+                          high ? std::format("das Ziel {} verlangt mehr als das \"max\" seines Zählers (Stufe: {})",
+                                             g.id, levels)
+                               : std::format("das Ziel {} ist vor seinem \"until_turn\" nicht zu erreichen "
+                                             "(Stufe: {})",
+                                             g.id, levels)});
             }
         }
         // Without a script check_campaign() tells these two as mistakes.
@@ -943,7 +1000,8 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
             continue;
         }
         const bool required = std::ranges::any_of(m.goals, &Goal::required);
-        if (!required && !m.usual_victory_wins && !ends_well && script->find("end_map") == std::string::npos) {
+        if (!required && !m.usual_victory_wins && !ends_well &&
+            lua_code(*script).find("end_map") == std::string::npos) {
             warn(numbered(Fault::nothing_wins, {}, std::string{file}, s.line, s.id, true));
         }
         for (const Link& l : s.links) {

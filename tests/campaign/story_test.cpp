@@ -654,3 +654,62 @@ TEST_CASE("campaign story: a text that only the script shows is checked in every
     warns(files, "\"help\" is not translated", "nicht übersetzt");
     warns(files, "{empire:nobody}", "{empire:nobody}");
 }
+
+TEST_CASE("campaign story: an event for one race does not warn another of a restart (#1960)", "[campaign][authors]") {
+    std::string json = with(small_campaign(), "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2");
+    json = with(std::move(json), "\"then\": [{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }]",
+                "\"only_if\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, "
+                "\"then\": [{ \"do\": \"end_map\", \"outcome\": \"fled\" }]");
+    const std::string race =
+        "{ \"when\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, \"to\": \"bad\" }";
+    silent(with(json, kWon, std::string{kWon} + ", " + race + ", { \"on\": \"lost\", \"to\": \"bad\" }"),
+           "map would start again");
+}
+
+TEST_CASE("campaign story: links by difficulty after a result of its own get the rule once (#1960)",
+          "[campaign][authors]") {
+    std::string json = with(small_campaign(), "\"race\": 3, \"banner\": 2", "\"race\": \"ask\", \"banner\": 2");
+    json = with(std::move(json), "\"then\": [{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }]",
+                "\"then\": [{ \"do\": \"end_map\", \"outcome\": \"fled\" }]");
+    const std::string hard = "{ \"when\": { \"is\": \"difficulty\", \"level\": \"hard\" }, \"to\": \"bad\" }";
+    json = with(std::move(json), kWon, std::string{kWon} + ", " + hard + ", { \"on\": \"lost\", \"to\": \"bad\" }");
+    const auto opened = open_package(openmoo2::test::small_files(json));
+    REQUIRE(opened);
+    const std::string all = sentences_of((*opened)->warnings);
+    INFO(all);
+    CHECK(contains(all, "the map starts again: put a last link without"));
+    CHECK_FALSE(contains(all, "for the race"));
+    CHECK(std::ranges::count_if((*opened)->warnings, [](const Problem& p) {
+              return contains(p.sentence(false), "the map starts again");
+          }) == 1);
+}
+
+TEST_CASE("campaign story: a level that is not offered brings no warning, a hidden goal gets one (#1959, #1963)",
+          "[campaign][authors]") {
+    const std::string when = "\"when\": { \"is\": \"treasury\", \"who\": \"player\", \"at_least\": 500 }";
+    const std::string counter =
+        "\"text\": \"title\", \"when\": { \"is\": \"counter\", \"variable\": \"trust\", "
+        "\"at_least\": { \"easy\": 5, \"normal\": 10, \"hard\": 20 } }";
+    const std::string levels = with(with(small_campaign(), when, counter), "\"nodes\": [",
+                                    "\"difficulty\": { \"levels\": [\"easy\", \"normal\"] },\n\"nodes\": [");
+    silent(levels, "of its counter");
+    warns(openmoo2::test::small_files(with(small_campaign(), when, counter)), "(level: hard)", "(Stufe: hard)");
+    warns(openmoo2::test::small_files(
+              with(small_campaign(), when, "\"hidden\": true, \"when\": { \"is\": \"flag\", \"variable\": \"met\" }")),
+          "has no \"text\"", "hat keinen");
+}
+
+TEST_CASE("campaign story: a script text that only the other language has says that nothing is shown (#1962)",
+          "[campaign][authors]") {
+    PackageFiles files = openmoo2::test::small_files(
+        with(small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+    files.files.emplace_back("text/de.json", with(openmoo2::test::small_texts(), "{ ", "{ \"help\": \"Hilfe\", "));
+    files.files.emplace_back("script/main.lua", "on('turn_end', function() act.message('help') end)");
+    std::ranges::sort(files.files);
+    const auto opened = open_package(files);
+    REQUIRE(opened);
+    const std::string all = sentences_of((*opened)->warnings);
+    INFO(all);
+    CHECK(contains(all, "A text is missing: \"help\""));
+    CHECK_FALSE(contains(all, "The other language is shown"));
+}
