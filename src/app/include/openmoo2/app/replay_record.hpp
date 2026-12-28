@@ -112,11 +112,27 @@ struct ReplayRecord {
 // The tables the recorded game has at its end.
 [[nodiscard]] ReplayTables last_tables(const ReplayRecord& record);
 
+// The most a recording may have, before it is packed: more is refused when it is read, so more is not written.
+inline constexpr std::size_t kMostReplayBytes = std::size_t{128} << 20U;  // half of the largest Remake save
+inline constexpr std::size_t kMostReplayEntries = 1'000'000;
+
+// A part of a recording as its bytes in a file, packed (core/pack.hpp). In a long game with a battle in most turns the
+// old ones have many megabytes and never change again: each is packed once and then only copied into every save
+// (#1954).
+struct ReplayPack {
+    std::size_t entries =
+        0;                 // the part ends behind so many entries of the record; 0 = it is the beginning, without them
+    std::size_t size = 0;  // not packed
+    ReplayBytes bytes{};
+};
+using ReplayPacks = std::vector<std::shared_ptr<const ReplayPack>>;  // the beginning, then one behind the other
+
 // The recording as bytes of a file, and back.
 [[nodiscard]] ReplayBytes encode_replay(const ReplayRecord& record, const Sha256Digest& end);
 struct ReadReplay {
     ReplayRecord record;
-    Sha256Digest end{};  // the game the recording was saved with
+    Sha256Digest end{};   // the game the recording was saved with
+    ReplayPacks packs{};  // its parts that were packed already
 };
 [[nodiscard]] Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> bytes);
 
@@ -155,8 +171,12 @@ public:
     // the game as it is now, and the part before it stays.
     void rules_changed(const Session& session);
     // For the save `written`, which differs from the running game in its name and slot: the recording ends with the
-    // game as the file holds it. Empty when nothing is recorded.
-    [[nodiscard]] ReplayBytes encode(const Session& session, const save::SaveFile& written) const;
+    // game as the file holds it. `until`: only what was recorded up to there (as after back_to). Empty when nothing is
+    // recorded, and when it is more than anybody would read again (fits).
+    [[nodiscard]] ReplayBytes encode(const Session& session, const save::SaveFile& written,
+                                     const Mark* until = nullptr) const;
+    // Whether the recording still goes into a save; asked after every turn, so the player can be told once.
+    [[nodiscard]] bool fits() const noexcept;
 
     [[nodiscard]] Mark mark() const;
     void back_to(const Mark& mark);
@@ -175,13 +195,21 @@ private:
     // Writes the whole game down once more into `here`.
     void begin_anew(const Session& session, ReplayPart& here);
     void add_part(const Session& session, const ReplayPart& here);
-    // The game after the last entry in the longer tables `session.save` has by now, with the part that says so added to
-    // `record`; null when the two games differ in another way.
-    [[nodiscard]] std::shared_ptr<const save::SaveFile> lengthen(const Session& session, ReplayRecord& record,
-                                                                 std::size_t image_size) const;
+    // The game `anchor` in the longer tables `session.save` has by now, and the part that says so; nothing when the two
+    // games differ in another way.
+    struct Longer {
+        std::shared_ptr<const save::SaveFile> game{};
+        ReplayEntry part{};
+    };
+    [[nodiscard]] std::optional<Longer> lengthen(const Session& session, const save::SaveFile& anchor,
+                                                 std::size_t image_size) const;
+    // Packs the entries that are not packed yet as soon as there are many bytes of them.
+    void pack_old();
 
     std::optional<ReplayRecord> record_{};
     std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry
+    ReplayPacks packs_{};                             // of the beginning of the record; empty = it is short
+    std::size_t bytes_ = 0;                           // of the whole record, not packed, after the last turn
     // The job values somebody has who plays the recording up to here: those of a load after an image of the game, else
     // what the last step left. Not known (nothing) when the recording came out of a save or was taken back.
     bool player_fresh_ = false;

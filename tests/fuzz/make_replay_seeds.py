@@ -48,6 +48,12 @@ def part(tables):
     return out + b"".join(number(n) for n in tables)
 
 
+def packed(plain, zeros):
+    """A long recording's form: its bytes in a part that is not packed, then a packed part of so many zeros (20 to 273)."""
+    step = bytes([0x1F, 0, 1, 0, zeros - 20, 0])  # one plain zero, the others repeat it, and the end
+    return b"RPL4" + number(len(plain)) + number(0) + plain + number(zeros) + number(len(step)) + step
+
+
 SEEDS = {
     "empty-game.seed": record([]),
     "turns.seed": record([entry(ORDER, b"research 0 41 96"), entry(TURN, b"", True),
@@ -55,6 +61,8 @@ SEEDS = {
     "orders.seed": record([entry(ORDER, b"buy 0 2"), entry(ORDER, b"agreed propose 0 1 7 0"),
                            entry(ORDER, b"agreed declined buy 0 2"), entry(ORDER, b"move 0 12 -1 7 8")]),
     "longer-tables.seed": record([entry(PROGRAM, part((365, 73, 0, 250, 500, 80))), entry(TURN, b"", True)]),
+    "packed.seed": packed(record([entry(ORDER, b"buy 0 2"), entry(TURN, b"", True)])[:-32], 32),
+    "packed-too-short.seed": packed(record([])[:-32], 31),
     "field-too-large.seed": record([entry(TURN, b"", True, winner=(1 << 63) - 1)]),
     "patch-too-far.seed": record([entry(CHANGE, patch(1000, b"x"))]),
     "huge-image.seed": record([], image=1 << 40),

@@ -1734,3 +1734,26 @@ TEST_CASE("saves: a file replaced between the check and the write is lost (#580)
     REQUIRE(app::write_game_save(g.session, *g.session.save, slot).empty());
     CHECK(backups_in(g.root).empty());
 }
+
+// Of its files the session keeps the size and the checksum. A Remake save ends with that checksum itself, so another
+// content before the old checksum must not pass, nor another checksum behind the old content (#1954).
+TEST_CASE("saves: one other byte anywhere in the own file is noticed (#580, #1954)", "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    Game g = running_game("openmoo2-one-byte", mode);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const fs::path slot = slot_path(g, "SAVE10");
+    REQUIRE(app::still_holds(g.session, slot));
+    const std::string own = bytes_of(slot);
+    for (const std::size_t at : {std::size_t{0}, own.size() / 2, own.size() - 41, own.size() - 40, own.size() - 33,
+                                 own.size() - 32, own.size() - 1}) {
+        INFO("byte " << at << " of " << own.size());
+        std::string other = own;
+        other[at] = static_cast<char>(other[at] ^ 1);
+        overwrite(slot, other);
+        CHECK_FALSE(app::still_holds(g.session, slot));
+    }
+    overwrite(slot, own + "x");
+    CHECK_FALSE(app::still_holds(g.session, slot));
+    overwrite(slot, own);
+    CHECK(app::still_holds(g.session, slot));
+}
