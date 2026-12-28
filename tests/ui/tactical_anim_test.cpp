@@ -1823,6 +1823,7 @@ TEST_CASE("tactical panel: the tabs are lit through the battle's first ship turn
         return player.front().first_turn;
     };
     player.record({.kind = Kind::panel, .ship = 1}, s);
+    CHECK_FALSE(drawn());  // the battle's first picture is older than the buttons
     CHECK(drawn());
     player.record({.kind = Kind::panel, .ship = 1}, s);  // the screen made again, the same ship
     CHECK(drawn());
