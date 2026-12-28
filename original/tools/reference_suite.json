@@ -41,7 +41,8 @@
    "tests": [
     "languages: every one of the data*",
     "tactical screen: a long weapon name stays in the list of the panel*",
-    "encyclopedia: the names of its list have no blanks at an end*"
+    "encyclopedia: the names of its list have no blanks at an end*",
+    "text fields: every sign that is taken*"
    ],
    "env": {
     "MOO2_LBX_DIR": "install:1.31-fr"
