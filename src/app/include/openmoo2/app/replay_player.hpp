@@ -95,6 +95,9 @@ private:
 
     Session shadow_{};
     ReplayRecord record_{};
+    // What the orders of the running turn hide from the others (#1617): an image does not hold it, and a recording can
+    // begin in the middle of that turn (#1950).
+    std::vector<std::string> before_orders_{};
     std::vector<std::size_t> turn_ends_{};  // the entries that end a turn
     std::vector<Part> parts_{};             // at least one
     std::map<std::size_t, Kept> kept_{};    // by turn: the game as the turn began

@@ -16,6 +16,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/wide_save.hpp"
@@ -74,6 +75,9 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     }
     std::unique_ptr<ReplayPlayer> p(new ReplayPlayer());
     Session& s = p->shadow_;
+    if (running.save) {
+        p->before_orders_ = save::before_orders_lines(*running.save);
+    }
     s.data_language = running.files->language();
     s.files = open_data_files(s, running.files->dir());
     if (!s.files->error().empty()) {
@@ -289,6 +293,7 @@ bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables) {
         return false;
     }
     shadow_.viewer = state->current_player;
+    save::read_before_orders(*parsed, before_orders_);  // only the lines of this very turn are taken
     shadow_.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     ++shadow_.revision;
     return true;
