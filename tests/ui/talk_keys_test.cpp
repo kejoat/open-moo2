@@ -822,3 +822,61 @@ TEST_CASE("set-up for several people with keys: a button that goes takes the mar
     }
     CHECK(stayed > 2);
 }
+
+// The fields read in the original while the second human answers (2026-12-28).
+TEST_CASE("answer to another human: a line takes the click on its whole width (#2060)", "[ui][audience]") {
+    std::vector<int> answers;
+    const auto click = [&](render::Point at) {
+        auto art = std::make_shared<ui::AudienceArt>();
+        art->counter_menu = {"well?", {"accept", "reject", "more"}};
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<ui::HumanAnswerScreen>(
+            sim::AudienceView{}, art, "words", render::Point{500, 300},
+            [&answers](int entry, render::Point) { answers.push_back(entry); }));
+        ui::InputEvent e;
+        e.pos = at;
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            stack.handle(e);
+        }
+    };
+    for (const render::Point at : {render::Point{255, 138}, {220, 158}, {10, 159}, {255, 180}, {10, 181}, {200, 201}}) {
+        click(at);
+    }
+    CHECK(answers == std::vector<int>{0, 0, 0, 1, 2, 2});
+    for (const render::Point at : {render::Point{60, 137}, {256, 145}, {9, 145}, {60, 202}}) {
+        click(at);
+    }
+    CHECK(answers.size() == 6);
+}
+
+TEST_CASE("answer to another human: after a page is turned the line under the pointer is lit (#2060)",
+          "[ui][audience]") {
+    auto art = std::make_shared<ui::AudienceArt>();
+    art->counter_menu.entries.assign(30, "item");
+    art->counter_menu.entries.push_back("cancel");
+    art->next_page = "next";
+    art->previous_page = "previous";
+    std::vector<int> answers;
+    ui::HumanAnswerScreen screen(
+        sim::AudienceView{}, art, "words", render::Point{500, 300},
+        [&answers](int entry, render::Point) { answers.push_back(entry); }, true);
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    const auto line = [](std::int32_t i) { return render::Point{60, 138 + 21 * i + 8}; };
+    e.pos = line(11);  // "next page"; the second page has an item there
+    screen.handle(e);
+    CHECK(screen.lit_line() == 11);
+    e.pos = line(0);  // "previous page"
+    screen.handle(e);
+    CHECK(screen.lit_line() == 0);
+    CHECK(answers.empty());
+    e.pos = line(11);
+    screen.handle(e);
+    screen.handle(e);
+    CHECK(answers == std::vector<int>{21});  // the item that was lit
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = line(3);
+    screen.handle(e);
+    CHECK(screen.lit_line() == 3);
+}

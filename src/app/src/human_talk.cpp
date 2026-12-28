@@ -45,6 +45,7 @@ constexpr std::size_t kHeader = 67, kSurrendered = 13, kWar = 14, kGiftTribute =
                       kDemandStar = 25, kDemandFleet = 26;
 constexpr std::size_t kAnswerHeading = 74, kAccept = 79, kReject = 80, kBetter = 82, kCancel = 46;  // JIMTEXT
 constexpr std::size_t kAcceptHeading = 9, kPickWanted = 4, kWouldLike = 48, kNeedsBetter = 51;      // JIMTEXT2
+constexpr std::size_t kDemandHeading = 0;                                                           // JIMTEXT2
 constexpr std::size_t kSystemHeading = 75, kSystemQuestion = 78;                                    // JIMTEXT
 constexpr std::size_t kColonists = 56, kHomeworld = 57, kStarSystem = 58;                           // JIMTEXT2
 constexpr std::size_t kFirstAppName = 83;
@@ -237,6 +238,21 @@ Expected<SpokenTo, std::string> scene_of(Session& session, std::size_t other, st
     return SpokenTo{.view = std::move(*view), .art = std::move(own)};
 }
 
+// Whether the one who proposes has anything a better offer could add (0x1B35A): a system, a technology of use to the
+// other or money. Without it the other human can only accept or reject.
+bool can_offer_more(Session& session, std::size_t speaker, std::size_t other) {
+    const auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(speaker), other,
+                                             *play_rules(session), session.save_name, session_view_options(session));
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "talk of two humans: what empire {} can add is not known: {}", speaker,
+                          view.error().message);
+        return true;
+    }
+    OPENMOO2_LOG_DEBUG("app", "talk of two humans: empire {} could add {} systems, {} technologies, money {}", speaker,
+                       view->offers.gift_systems.size(), view->offers.gift_techs.size(), view->offers.gift[4]);
+    return !view->offers.gift_systems.empty() || !view->offers.gift_techs.empty() || view->offers.gift[4];
+}
+
 // The scene as the human `other` sees it: the ambassador of the one who speaks, the order as a text, his answers.
 Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, std::size_t other,
                                                               const sim::Command& command,
@@ -259,23 +275,24 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
     const auto exchange = std::get_if<sim::ExchangeTech>(&command.order);
     const auto proposal = std::get_if<sim::ProposeTreaty>(&command.order);
     const bool pays = proposal != nullptr && proposal->pay_kind != 0;
-    if (shown.asks) {  // accept, reject or, for a treaty, ask for more
-        // In the Remake a demand has two answers: the third line meant "no" there, with nothing to ask for (#2040).
-        const bool two = std::holds_alternative<sim::Demand>(command.order) && session.program_is_remake();
-        for (const std::size_t n : {kAnswerHeading, kAccept, kReject, kBetter}) {
-            if (n == kBetter && two) {
-                continue;
-            }
+    if (shown.asks) {  // accept or reject; a proposal lets him ask for more, a demand has a heading of its own
+        std::vector<std::size_t> answers{kAccept, kReject};
+        if (proposal != nullptr && can_offer_more(session, command.player, other)) {
+            answers.push_back(kBetter);
+        }
+        for (const std::size_t n : answers) {
             auto text = jim(n);
             if (!text) {
                 return Unexpected<std::string>{text.error()};
             }
-            if (n == kAnswerHeading) {
-                own->counter_menu.heading = *text;
-            } else {
-                own->counter_menu.entries.push_back(*text);
-            }
+            own->counter_menu.entries.push_back(*text);
         }
+        auto heading = proposal != nullptr ? jim(kAnswerHeading)
+                                           : Expected<std::string, std::string>{filled(session, kDemandHeading, {})};
+        if (!heading) {
+            return Unexpected<std::string>{heading.error()};
+        }
+        own->counter_menu.heading = *heading;
     } else if (pays) {  // the offer he is asked to take, which stays under the words about a better offer
         auto cancel = jim(kCancel);
         if (!cancel) {

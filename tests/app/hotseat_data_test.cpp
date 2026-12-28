@@ -40,6 +40,7 @@
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -369,6 +370,72 @@ TEST_CASE("hotseat: the one who offers a system asks whether the other takes it 
     }
     CHECK(generators[0] == generators[1]);
     CHECK(games[0] == games[1]);
+}
+
+// Seen in the original (2026-12-28) with the same save: a tribute demanded, and a treaty proposed by somebody who has
+// neither money nor a technology nor a system for the other one.
+TEST_CASE("hotseat: a better offer is asked for only where there can be one (#2061, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string talk = content::environment_variable("OPENMOO2_HOTSEAT_TALK_SAVE");
+    if (dir.empty() || talk.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_TALK_SAVE is not set");
+    }
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
+    // The same game with a first human who owns nothing the other one could want.
+    const fs::path folder = test::unique_root("poor-proposer", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(folder);
+    const fs::path poor = folder / "SAVE1.GAM";
+    {
+        auto game = save::read_save_file(content::from_utf8(talk));
+        REQUIRE(game.has_value());
+        constexpr std::size_t kTechs = 0x117, kTechCount = 0xD4, kPromised = 0x67;
+        game->players[0].treasury_bc = 0;
+        for (std::size_t k = 0; k < kTechCount; ++k) {
+            game->players[0].raw[kTechs + k] = game->players[1].raw[kTechs + k];
+        }
+        for (auto& star : game->stars) {
+            star.raw[kPromised] = 1;  // his byte of the star: it is promised to somebody already
+        }
+        REQUIRE(save::write_original_save_file(poor, *game).has_value());
+    }
+    enum class Case : std::uint8_t { proposal, poor_proposal, demand };
+    std::vector<std::string> headings;
+    for (const Case what : {Case::proposal, Case::poor_proposal, Case::demand}) {
+        CAPTURE(static_cast<int>(what));
+        app::Options options;
+        options.data_dir = dir;
+        options.load = what == Case::poor_proposal ? content::to_utf8(poor) : talk;
+        app::Session session;
+        session.rules = shared_rules;
+        session.game_mode = save::SidecarMode::classic;
+        session.program_mode = save::SidecarMode::classic;
+        auto first = app::open_galaxy_map(options, session);
+        INFO((first ? std::string{} : first.error()));
+        REQUIRE(first.has_value());
+        ui::ScreenStack stack;
+        stack.push(std::move(*first));
+        run_step(stack, "click:250,222");  // the first human sits down
+        for (const char* step : {"click:421,447", "click:378,432", "click:60,90", "tick:400"}) {
+            run_step(stack, step);
+        }
+        if (what == Case::demand) {
+            run_step(stack, "click:40,187");
+            run_step(stack, "click:60,208");
+        } else {
+            run_step(stack, "click:80,145");
+            run_step(stack, "click:70,145");
+        }
+        const auto* asked = dynamic_cast<const ui::HumanAnswerScreen*>(stack.top());
+        REQUIRE(asked != nullptr);
+        CHECK(asked->answers().entries.size() == (what == Case::proposal ? 3 : 2));
+        headings.push_back(asked->answers().heading);
+    }
+    CHECK(headings[0] == headings[1]);
+    CHECK(headings[2] != headings[0]);
+    CHECK_FALSE(headings[2].empty());
 }
 
 TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of the others (needs MOO2_LBX_DIR)",

@@ -710,3 +710,103 @@ TEST_CASE("race report: Up and Down move the allies and enemies in the Remake on
         CHECK(walk.stack.finished());
     }
 }
+
+// Looked up in the original (2026-12-28): the windows follow the rule of all others (docs/re/input-fields.md).
+TEST_CASE("windows of several people: what lies under the pointer counts when the button is let go (#2062)",
+          "[ui][hotseat]") {
+    std::vector<int> done;
+    const auto slide = [](ui::ScreenStack& stack, render::Point from, render::Point to) {
+        ui::InputEvent e;
+        for (const auto& [type, at] : {std::pair{ui::InputEvent::Type::mouse_move, from},
+                                       {ui::InputEvent::Type::mouse_down, from},
+                                       {ui::InputEvent::Type::mouse_move, to},
+                                       {ui::InputEvent::Type::mouse_up, to}}) {
+            e.type = type;
+            e.pos = at;
+            stack.handle(e);
+        }
+    };
+    constexpr render::Point kBeside{20, 20};
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        done.clear();
+        ui::ScreenStack seat;
+        seat.set_original_keys([classic] { return classic; });
+        std::vector<ui::SeatRow> rows = seats(4);
+        rows[2].done = true;
+        seat.push(std::make_unique<ui::NextPlayerScreen>(seat_art(4), rows, [&](std::uint16_t who) {
+            done.push_back(who);
+            return ui::Transition::stay();
+        }));
+        const auto fields = seat.top()->held_buttons();
+        REQUIRE(fields.size() == 6);  // a line and a banner for everybody whose turn is open
+        const auto middle = [](const ui::HeldButton& b) {
+            return render::Point{b.field.x + b.field.w / 2, b.field.y + b.field.h / 2};
+        };
+        slide(seat, kBeside, middle(fields[2]));            // from beside onto the second line
+        slide(seat, middle(fields[0]), middle(fields[3]));  // from the first one onto the second banner
+        slide(seat, middle(fields[0]), kBeside);
+        slide(seat, kBeside, {300, middle(fields[2]).y + 36});  // the one who is done
+        CHECK(done == std::vector<int>{1, 1});
+
+        done.clear();
+        auto load = std::make_shared<ui::MultiplayerLoadArt>();
+        load->panel = plain({400, 380}, 2);
+        load->cancel = load->cancel_held = plain({90, 24}, 3);
+        ui::ScreenStack list;
+        list.set_original_keys([classic] { return classic; });
+        list.push(std::make_unique<ui::MultiplayerLoadScreen>(
+            load, ui::MultiplayerLoadScreen::Rows{},
+            [&](std::size_t row) {
+                done.push_back(static_cast<int>(row));
+                return ui::Transition::stay();
+            },
+            [&] {
+                done.push_back(-1);
+                return ui::Transition::stay();
+            }));
+        const auto lines = list.top()->held_buttons();
+        REQUIRE(lines.size() == 1 + ui::kMultiplayerSaveRows);
+        slide(list, middle(lines[4]), kBeside);
+        slide(list, middle(lines[0]), kBeside);
+        CHECK(done.empty());
+        slide(list, kBeside, middle(lines[4]));
+        slide(list, kBeside, middle(lines[0]));
+        CHECK(done == std::vector<int>{3, -1});
+    }
+    done.clear();
+    auto humans = std::make_shared<ui::HotseatSetupArt>();
+    humans->panel = plain({400, 300}, 2);
+    for (auto& faces : humans->buttons) {
+        faces.fill(plain({90, 24}, 4));
+    }
+    ui::ScreenStack box;
+    box.push(std::make_unique<ui::HotseatSetupScreen>(humans, 2, 5, [&](ui::HotseatButton b) {
+        done.push_back(static_cast<int>(b));
+        return ui::Transition::stay();
+    }));
+    const auto buttons = box.top()->held_buttons();
+    REQUIRE(buttons.size() == 3);
+    slide(box, kBeside, {buttons[1].field.x + 5, buttons[1].field.y + 5});
+    slide(box, {buttons[0].field.x + 5, buttons[0].field.y + 5}, kBeside);
+    CHECK(done == std::vector<int>{1});
+
+    auto setup = std::make_shared<ui::MultiplayerSetupArt>();
+    for (auto& faces : setup->modes) {
+        faces.fill(plain({120, 26}, 3));
+    }
+    for (auto& faces : setup->buttons) {
+        faces.fill(plain({90, 24}, 4));
+    }
+    ui::ScreenStack kind;
+    auto owned = std::make_unique<ui::MultiplayerSetupScreen>(
+        setup, ui::MultiplayerMode::network,
+        [](ui::MultiplayerMode, ui::MultiplayerButton) { return ui::Transition::stay(); });
+    const ui::MultiplayerSetupScreen& window = *owned;
+    kind.push(std::move(owned));
+    const render::Rect hotseat = window.held_buttons()[static_cast<std::size_t>(ui::MultiplayerMode::hotseat)].field;
+    slide(kind, {hotseat.x + 5, hotseat.y + 5}, kBeside);
+    CHECK(window.mode() == ui::MultiplayerMode::network);
+    slide(kind, kBeside, {hotseat.x + 5, hotseat.y + 5});
+    CHECK(window.mode() == ui::MultiplayerMode::hotseat);
+}
