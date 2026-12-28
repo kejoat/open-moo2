@@ -89,7 +89,7 @@ TEST_CASE("chart: one map and its ending, and a sample with everything", "[edito
     const Chart chart = read_chart(sample("three-endings"));
     CHECK(chart.stations.size() == 9);
     CHECK(chart.maps == 2);
-    CHECK(chart.by_hand);  // it remembers things
+    CHECK_FALSE(chart.by_hand);  // it remembers things, and events can do that (#2100)
     const ChartStation* crossing = chart.find("crossing");
     REQUIRE(crossing != nullptr);
     CHECK(crossing->kind == StationKind::choice);

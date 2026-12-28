@@ -94,6 +94,35 @@ std::optional<WayRef> last_way(const Chart& chart, const std::string& station, c
                                   : std::nullopt;
 }
 
+// The place of a finding inside of its map; empty = elsewhere.
+Path in_map(const Path& at) {
+    constexpr std::size_t kNode = 3;
+    const auto* list = at.size() > kNode ? std::get_if<std::string>(&at[1]) : nullptr;
+    return list != nullptr && *list == kStations ? Path{at.begin() + kNode, at.end()} : Path{};
+}
+// The condition or effect of a goal, a defeat or an event that a place lies in, with the "not" round it.
+Path part_to_take(Path at) {
+    const auto* list = at.empty() ? nullptr : std::get_if<std::string>(&at.front());
+    constexpr std::array<std::string_view, 4> kLists{"goals", "failures", "triggers", "at_start"};
+    if (list == nullptr || std::ranges::find(kLists, *list) == kLists.end()) {
+        return {};
+    }
+    const auto ends_part = [&] {
+        const auto* name = std::get_if<std::string>(&at.back());
+        return name == nullptr || (*name == "when" && at.size() == 3);
+    };
+    while (!at.empty() && !ends_part()) {
+        at.pop_back();
+    }
+    return at.size() < 2 || (at.size() == 2 && *list != "at_start") ? Path{} : at;
+}
+bool speaks_of_nothing(Fault fault) {
+    constexpr std::array kFaults{Fault::no_such_empire, Fault::no_such_place,    Fault::no_such_goal,
+                                 Fault::no_such_group,  Fault::no_such_design,   Fault::no_such_variable,
+                                 Fault::no_such_scene,  Fault::same_empire_twice};
+    return std::ranges::find(kFaults, fault) != kFaults.end();
+}
+
 // The ways at which the story stops.
 void open_ways(const Chart& chart, std::vector<Point>& out) {
     const std::vector<bool> can_come = reached(chart);
@@ -136,6 +165,9 @@ void open_ways(const Chart& chart, std::vector<Point>& out) {
             } else if (way.kind == WayKind::next) {
                 text = {std::format("After \"{}\" a way or an ending is missing.", title),
                         std::format("Nach \"{}\" fehlt ein Weg oder ein Ende.", title)};
+            } else if (way.kind == WayKind::result) {
+                text = {std::format("The end \"{}\" of \"{}\" leads nowhere yet.", way.name, title),
+                        std::format("Das Ende \"{}\" von \"{}\" führt noch nirgendwohin.", way.name, title)};
             } else {
                 text = {std::format("After a victory on \"{}\" a way or an ending is missing.", title),
                         std::format("Nach einem Sieg auf \"{}\" fehlt ein Weg oder ein Ende.", title)};
@@ -211,7 +243,8 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                        .station = plan.map,
                        .repair = advice.repaired ? Point::Repair::plan : Point::Repair::none,
                        .button = std::move(advice.button),
-                       .plan = std::move(advice.repaired)});
+                       .plan = std::move(advice.repaired),
+                       .task = std::move(advice.task)});
     }
     for (const Finding& f : found) {
         const std::string station = station_of(document, f);
@@ -250,7 +283,14 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         }
         out.push_back({.kind = f.problem.warning ? Advice::Kind::look : Advice::Kind::stop,
                        .text = words_of(chart, f.problem),
-                       .station = station});
+                       .station = station,
+                       .at = in_map(f.at)});
+        // Something that is not there: the part that speaks of it can go.
+        if (const Path part = part_to_take(out.back().at); !part.empty() && speaks_of_nothing(f.problem.fault)) {
+            out.back().at = part;
+            out.back().repair = Point::Repair::rule;
+            out.back().button = {"Take it out", "Herausnehmen"};
+        }
     }
     std::ranges::stable_partition(out, [](const Point& p) { return p.kind == Advice::Kind::stop; });
     return out;

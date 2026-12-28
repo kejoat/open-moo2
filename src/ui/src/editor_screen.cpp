@@ -16,6 +16,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_rules.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 #include "openmoo2/ui/units.hpp"
@@ -101,6 +102,10 @@ std::unique_ptr<Screen> open_editor_page(std::shared_ptr<const EditorArt> art, s
         return std::make_unique<ChartScreen>(std::move(art), std::move(names), std::move(desk), language,
                                              std::move(host));
     }
+    if (desk->place.page == EditorPage::rules) {
+        return std::make_unique<MapRulesScreen>(std::move(art), std::move(names), std::move(desk), language,
+                                                std::move(host));
+    }
     return std::make_unique<EditorScreen>(std::move(art), std::move(names), std::move(desk), language, std::move(host));
 }
 
@@ -185,7 +190,8 @@ std::vector<EditorScreen::Spot> EditorScreen::spots() const {
             console_spots(out);
             return out;
         case EditorPage::chart:
-            return out;  // a screen of its own
+        case EditorPage::rules:
+            return out;  // screens of their own
     }
     if (place_->page == EditorPage::name || place_->page == EditorPage::words) {
         out.push_back({.id = kStory,
@@ -289,7 +295,9 @@ EditorScreen::Sentences EditorScreen::sentences(const Places& at) const {
     const std::vector<std::string> rivals = rival_names();
     constexpr std::int32_t kSpace = 4, kInField = 3;
     std::int32_t y = box.y;
-    for (const editor::Task& t : plan().tasks) {
+    // More of them than have room only the page "goals and events" shows.
+    for (std::size_t n = 0; n < std::min(plan().tasks.size(), editor::kMostTasks); ++n) {
+        const editor::Task& t = plan().tasks[n];
         std::int32_t x = box.x;
         const std::int32_t top = y;
         const auto put = [&](std::int32_t w) {
@@ -325,8 +333,7 @@ EditorScreen::Sentences EditorScreen::sentences(const Places& at) const {
             }
         }
         if (t.card == Card::by_hand) {
-            out.by_hand.push_back({static_cast<std::size_t>(&t - plan().tasks.data()),
-                                   {box.x - 30, top - 2, box.w + 30, y + at.sentence_pitch - top}});
+            out.by_hand.push_back({n, {box.x - 30, top - 2, box.w + 30, y + at.sentence_pitch - top}});
         }
         out.tops.push_back(top);
         y += at.sentence_pitch + at.sentence_gap;
@@ -340,6 +347,7 @@ void EditorScreen::task_spots(std::vector<Spot>& out) const {
     goal_spots(out, at);
     out.push_back({.id = kMap, .kind = Spot::Kind::map, .rect = at.map});
     card_spots(out, at);
+    out.push_back({.id = kRulesPage, .rect = kRulesOfTasks, .label = say({"Events, more", "Ereignisse"})});
     out.push_back({.id = kConsole, .rect = kConsoleOfTasks, .label = say({"All at once", "Alles zugleich"})});
 }
 
@@ -475,6 +483,7 @@ void EditorScreen::go(EditorPage page) {
             break;
         case EditorPage::console:
         case EditorPage::chart:
+        case EditorPage::rules:
             break;  // screens of their own (change_screen)
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(page));
@@ -765,6 +774,12 @@ void EditorScreen::take_star(int star) {
         place_->field = FieldKind::star;
         return;
     }
+    if (t != nullptr && t->card == Card::settle &&
+        std::ranges::find(plan().places, star, &editor::Site::star) != plan().places.end()) {
+        tell(say({"An event speaks of this star already. Choose another one.",
+                  "Von diesem Stern spricht schon ein Ereignis. Wähle einen anderen."}));
+        return;
+    }
     if (t == nullptr || t->card != Card::settle) {
         tell(say({"A star is chosen for the goal SETTLE. Take that card first.",
                   "Einen Stern braucht das Ziel SIEDELN. Nimm zuerst diese Karte."}));
@@ -876,6 +891,13 @@ Transition EditorScreen::press(int id) {
             place_->guide = place_->page;
             place_->view = place_->page == EditorPage::words ? ConsoleView::words : ConsoleView::goals;
             return change_screen(EditorPage::console);
+        case kRulesPage:
+            place_->rules.from = place_->page;
+            if (place_->rules.station != plan().map) {
+                place_->rules = {.from = place_->page};
+                place_->rules.station = plan().map;
+            }
+            return change_screen(EditorPage::rules);
         case kStory:
             if (!place_->from_chart) {
                 place_->chart.from = place_->page;
@@ -1347,6 +1369,13 @@ std::optional<std::pair<std::string, std::string>> EditorScreen::help_of(int id)
               "it again.",
               "Nimmt zurück, was du zuletzt getan hast, Schritt für Schritt, bis zu tausendmal. Strg + Z tut dasselbe, "
               "Strg + Y macht es wieder."}},
+        Help{kRulesPage,
+             kRulesPage,
+             {"Goals and events", "Ziele und Ereignisse"},
+             {"Everything that is to be done and that happens on this map: messages, ships, attacks, new goals. More "
+              "kinds of goals are there, too.",
+              "Alles, was auf dieser Karte zu tun ist und geschieht: Nachrichten, Schiffe, Angriffe, neue Ziele. Dort "
+              "gibt es auch mehr Arten von Zielen."}},
         Help{
             kPlay,
             kPlay,

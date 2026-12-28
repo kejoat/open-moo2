@@ -31,7 +31,7 @@ struct Use {
         return !member.empty() && std::ranges::find(uses, member) != uses.end();
     }
 };
-constexpr std::array<Use, 10> kUses{{
+constexpr std::array<Use, 11> kUses{{
     {IdKind::station, kStations, {"to", "map_of", ""}, ""},
     {IdKind::variable, "variables", {"variable", "", ""}, "counter"},
     {IdKind::empire, "empires", {"who", "whom", "from"}, "empire"},
@@ -42,6 +42,7 @@ constexpr std::array<Use, 10> kUses{{
     {IdKind::failure, "failures", {"", "", ""}, ""},
     {IdKind::trigger, "triggers", {"", "", ""}, ""},
     {IdKind::guide_step, "steps", {"", "", ""}, ""},
+    {IdKind::result, "", {"outcome", "on", ""}, ""},
 }};
 const Use& use_of(IdKind kind) noexcept {
     return kUses[static_cast<std::size_t>(kind) % kUses.size()];
@@ -80,7 +81,7 @@ Path list_path(const Document& d, IdKind kind, std::string_view station) {
             path.emplace_back(std::string{"guide"});
         }
     }
-    if (kind != IdKind::group) {
+    if (kind != IdKind::group && kind != IdKind::result) {
         path.emplace_back(std::string{use_of(kind).list});
     }
     return path;
@@ -190,7 +191,7 @@ private:
 
     // Its own "id".
     void the_part() {
-        if (kind_ == IdKind::group) {
+        if (kind_ == IdKind::group || kind_ == IdKind::result) {
             return;
         }
         const Path list = list_path(d_, kind_, station_);
@@ -388,6 +389,14 @@ Ids ids_of(const Document& document, IdKind kind, std::string_view station) {
     if (list == nullptr) {
         return out;
     }
+    if (kind == IdKind::result) {  // those of the map's own events; every map has these two
+        each_string(*list, path, [&](const JsonMember& m, const Path&) {
+            if (m.key == "outcome" && m.value.string != "won" && m.value.string != "lost") {
+                out.insert(m.value.string);
+            }
+        });
+        return out;
+    }
     if (kind == IdKind::group) {  // a group is there because an effect makes it
         each_string(*list, path, [&](const JsonMember& m, const Path&) {
             if (use_of(kind).names(m.key)) {
@@ -405,7 +414,7 @@ Ids ids_of(const Document& document, IdKind kind, std::string_view station) {
 }
 
 ChangeResult rename_id(Document& document, IdKind kind, std::string_view station, std::string_view from,
-                       std::string_view to) {
+                       std::string_view to, std::string step) {
     const Ids ids = ids_of(document, kind, station);
     if (!ids.contains(from)) {
         return Unexpected{std::format("there is no {}", from)};
@@ -423,7 +432,7 @@ ChangeResult rename_id(Document& document, IdKind kind, std::string_view station
     }
     // Tried on a copy: nothing is left of a renaming that the game does not like.
     Document trial = document;
-    if (auto done = trial.change(std::format("{} is called {}", shown_id(from), shown_id(to)),
+    if (auto done = trial.change(step.empty() ? std::format("{} is called {}", shown_id(from), shown_id(to)) : step,
                                  Renaming{document, kind, station, from, to}.commands());
         !done) {
         return done;

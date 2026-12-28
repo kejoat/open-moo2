@@ -137,7 +137,7 @@ TEST_CASE("guide: a star the author chose stays when only the peoples change", "
     CHECK(work->plan().tasks.back().star == far);
 }
 
-TEST_CASE("guide: more goals than the page has room for are not opened", "[editor][guide][review]") {
+TEST_CASE("guide: more goals than the page has room for are kept by every change", "[editor][guide][review]") {
     const auto work = new_work();
     Plan to = work->plan();
     for (std::size_t n = 0; n < kMostTasks; ++n) {
@@ -145,9 +145,14 @@ TEST_CASE("guide: more goals than the page has room for are not opened", "[edito
     }
     const auto document = new_document(to);
     REQUIRE(document.has_value());
-    CHECK_FALSE(read_plan(*document).has_value());
-    to.tasks.pop_back();
-    CHECK(read_plan(*new_document(to)).has_value());
+    const auto plan = read_plan(*document);
+    REQUIRE(plan.has_value());
+    CHECK(plan->tasks.size() == kMostTasks + 1);
+    Document changed = *document;
+    Plan other = *plan;
+    other.tasks.front().must = false;
+    REQUIRE(change_plan(changed, "c", other).has_value());
+    CHECK(read_plan(changed)->tasks == other.tasks);
 }
 
 TEST_CASE("guide: a blank at the end of a star's name goes, the name stays", "[editor][guide][review]") {

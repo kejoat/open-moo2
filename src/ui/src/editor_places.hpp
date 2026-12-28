@@ -59,7 +59,7 @@ inline constexpr render::Rect kStarNameField{kLeft, 283, 150, 18};
 inline constexpr render::Rect kRemoveTaskButton{kLeft, 308, 176, 20};
 inline constexpr render::Rect kSentences{336, kTop, kRight - 336, 252};
 inline constexpr std::int32_t kSentencePitch = 15, kSentenceGap = 6;
-inline constexpr render::Point kCardsText{336, 326};
+inline constexpr render::Point kCardsText{kLeft, 333};
 [[nodiscard]] constexpr render::Rect card_rect(std::size_t card) noexcept {
     return {kLeft + static_cast<std::int32_t>(card) * 89, 351, 85, 20};
 }
@@ -82,6 +82,8 @@ inline constexpr TextLook kWordsLook{.font = 3, .shade = {0, 14, 0}, .body = {18
 inline constexpr render::Rect kStoryOfName{kLeft, 346, 180, 20}, kStoryOfWords{444, 346, 140, 20};
 // The way to the page "console", on the pages it shows at once.
 inline constexpr render::Rect kConsoleOfTasks{444, 322, 140, 20}, kConsoleOfWords{54, 346, 140, 20};
+// The way to all goals and events.
+inline constexpr render::Rect kRulesOfTasks{288, 322, 140, 20};
 
 // Where the parts are that the guide and the page "console" have both. A part that is not in sight has no size.
 struct Places {
@@ -105,6 +107,7 @@ struct Places {
     render::Rect goals{}, words{};     // the parts of the panel with their headings
     render::Rect open{};               // what the open field asks, and below it how it is answered
     render::Rect cards_row{};
+    render::Rect more_goals{};  // the way to all goals and events
     render::Rect status{};
     render::Point saved{};  // the right end of the lamp's word
 };

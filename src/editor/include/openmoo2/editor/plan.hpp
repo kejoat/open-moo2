@@ -25,7 +25,8 @@ struct Rival {
     std::string id{};
     int race = -1;  // -1 = drawn by lot
     Strength strength = Strength::equal;
-    int home = -1;  // its star; only a strong one needs it, for its ships
+    int home = -1;        // its star; only a strong one needs it, for its ships
+    std::string place{};  // the id of a place of the author's at that star, "" = one of its own
     friend bool operator==(const Rival&, const Rival&) = default;
 };
 inline constexpr std::size_t kMostRivals = 3;
@@ -56,8 +57,15 @@ struct Task {
     sim::TreatyKind treaty = sim::TreatyKind::alliance;
     friend bool operator==(const Task&, const Task&) = default;
 };
-inline constexpr std::size_t kMostTasks = 5;  // as many as the page has room for
+inline constexpr std::size_t kMostTasks = 5;  // as many as the page has room for; the file may have more (rules.hpp)
 inline constexpr int kMostTurns = 999, kMostMoney = 99999, kMostSystems = 72;
+
+// A star that has a name for the campaign, whoever speaks of it but the goals above.
+struct Site {
+    std::string id{};
+    int star = -1;
+    friend bool operator==(const Site&, const Site&) = default;
+};
 
 struct Plan {
     std::string map = "map";      // the id of the station
@@ -70,6 +78,8 @@ struct Plan {
     std::string fingerprint{};
     std::vector<Rival> rivals{};
     std::vector<Task> tasks{};
+    std::vector<Site> places{};  // of events and other parts the guide does not show; they move with the galaxy
+    bool other_victory = false;  // the map can be won by an event, too
     std::string begin{}, end{};  // what stands in the box before the map and after the victory
     friend bool operator==(const Plan&, const Plan&) = default;
 };

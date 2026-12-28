@@ -67,6 +67,9 @@ std::vector<int> taken_stars(const Plan& plan, std::string_view but = {}) {
             out.push_back(t.star);
         }
     }
+    for (const Site& s : plan.places) {  // a star has one name, whoever speaks of it
+        out.push_back(s.star);
+    }
     return out;
 }
 bool free_to_settle(const GalaxyFacts& galaxy, int star) {
@@ -156,6 +159,35 @@ int least_turns(const Task& t, const GalaxyFacts& galaxy) {
     return way + t.hold - 1;
 }
 
+// The star of another galaxy that takes the place of this one: a home stays a home, any other goes to the nearest one
+// at the same place of the picture that nobody has yet.
+int star_like(const GalaxyFacts& before, const GalaxyFacts& now, int star, const std::vector<int>& taken) {
+    if (star < 0 || static_cast<std::size_t>(star) >= before.stars.size()) {
+        return fitting_star(now, taken);
+    }
+    const StarFact& was = before.stars[static_cast<std::size_t>(star)];
+    if (const int home = was.home >= 0 ? home_of(now, was.home) : -1; home >= 0) {
+        return home;
+    }
+    int best = -1;
+    std::int64_t least = 0;
+    for (int s = 0; s < static_cast<int>(now.stars.size()); ++s) {
+        const StarFact& is = now.stars[static_cast<std::size_t>(s)];
+        if (is.home >= 0 || (was.can_be_settled() && !is.can_be_settled()) ||
+            std::ranges::find(taken, s) != taken.end()) {
+            continue;
+        }
+        constexpr std::int64_t kFine = 1000;
+        const std::int64_t x = is.x * kFine / std::max(now.width, 1) - was.x * kFine / std::max(before.width, 1);
+        const std::int64_t y = is.y * kFine / std::max(now.height, 1) - was.y * kFine / std::max(before.height, 1);
+        if (const std::int64_t far = x * x + y * y; best < 0 || far < least) {
+            best = s;
+            least = far;
+        }
+    }
+    return best;
+}
+
 // Whether a star is the same one in both galaxies, whoever lives there.
 bool same_star(const GalaxyFacts& a, const GalaxyFacts& b, int star) {
     if (star < 0 || static_cast<std::size_t>(star) >= std::min(a.stars.size(), b.stars.size())) {
@@ -228,12 +260,10 @@ std::optional<Task> new_task(Card card, const Plan& plan, const GalaxyFacts& gal
                 names.push_back(t.name);
             }
         }
-        for (const TwoWords& words : kPlaceNames) {
-            out.name = pick(german, words.en, words.de);
-            if (std::ranges::find(names, out.name) == names.end()) {
-                break;
-            }
+        for (const Site& s : plan.places) {
+            places.push_back(s.id);
         }
+        out.name = own_place_name(german, {names.begin(), names.end()});
         out.place = free_id("place", places);
     }
     out.until = fitting_until(out, galaxy);
@@ -247,6 +277,22 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
     for (std::size_t i = 0; i < to.rivals.size(); ++i) {
         to.rivals[i].home = to.rivals[i].strength == Strength::strong ? home_of(now, static_cast<int>(i) + 1) : -1;
     }
+    const bool other = before.fingerprint != now.fingerprint;
+    // The places the events speak of go along, one after the other: no two at one star.
+    std::vector<int> taken;
+    for (const Task& t : to.tasks) {
+        if (t.card == Card::settle && same_star(before, now, t.star)) {
+            taken.push_back(t.star);
+        }
+    }
+    for (Site& s : to.places) {
+        const auto at = static_cast<std::size_t>(s.star);
+        const bool home = s.star >= 0 && at < before.stars.size() && before.stars[at].home >= 0;
+        if (other && (home || !same_star(before, now, s.star) || std::ranges::find(taken, s.star) != taken.end())) {
+            s.star = std::max(star_like(before, now, s.star, taken), 0);
+        }
+        taken.push_back(s.star);
+    }
     for (Task& t : to.tasks) {
         const auto was = std::ranges::find(from.tasks, t.id, &Task::id);
         if (was == from.tasks.end()) {
@@ -254,16 +300,28 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
         }
         const bool count_is_ours = t.count == was->count && was->count == fitting_count(*was, from, before);
         const bool until_is_ours = t.until == was->until && was->until == fitting_until(*was, before);
-        if (t.card == Card::settle && !(same_star(before, now, t.star) && free_to_settle(now, t.star)) &&
-            before.fingerprint != now.fingerprint) {
-            const int star = fitting_star(now, taken_stars(to, t.id));
-            t.star = std::max(star, 0);
+        const bool at_home = t.star >= 0 && static_cast<std::size_t>(t.star) < before.stars.size() &&
+                             before.stars[static_cast<std::size_t>(t.star)].home >= 0;
+        if (t.card == Card::settle && other &&
+            (at_home || !(same_star(before, now, t.star) && free_to_settle(now, t.star)))) {
+            const std::vector<int> others = taken_stars(to, t.id);
+            t.star = std::max(at_home ? star_like(before, now, t.star, others) : fitting_star(now, others), 0);
         }
         if (count_is_ours) {
             t.count = fitting_count(t, to, now);
         }
         if (until_is_ours) {
             t.until = fitting_until(t, now);
+        }
+    }
+    // A star that has a place already needs no second one for the ships of a strong opponent.
+    for (Rival& r : to.rivals) {
+        r.place.clear();
+        for (const Site& s : to.places) {
+            r.place = r.home >= 0 && s.star == r.home ? s.id : r.place;
+        }
+        for (const Task& t : to.tasks) {
+            r.place = r.home >= 0 && t.card == Card::settle && t.star == r.home ? t.place : r.place;
         }
     }
     return to;
@@ -326,6 +384,19 @@ bool fair_galaxy(const GalaxyFacts& galaxy) {
 
 std::string own_title(std::string_view language) {
     return language == "de" ? "Meine Kampagne" : "My campaign";
+}
+
+std::string own_place_name(bool german, const std::set<std::string>& taken) {
+    for (const TwoWords& words : kPlaceNames) {
+        if (std::string name = pick(german, words.en, words.de); !taken.contains(name)) {
+            return name;
+        }
+    }
+    for (std::size_t n = kPlaceNames.size() + 1;; ++n) {
+        if (std::string name = std::format("{} {}", pick(german, "Star", "Stern"), n); !taken.contains(name)) {
+            return name;
+        }
+    }
 }
 
 std::string own_begin(const Plan& plan) {
@@ -414,8 +485,8 @@ std::vector<Piece> sentence_of(const Task& t, const Plan& plan, const std::vecto
             break;
         case Card::by_hand:
             out.erase(out.begin(), out.end());
-            say("A goal somebody has written into the file. It stays as it is.",
-                "Ein Ziel, das jemand in die Datei geschrieben hat. Es bleibt, wie es ist.");
+            say("A goal with more in it. The page \"Goals and events\" shows all of it.",
+                "Ein Ziel, in dem mehr steckt. Die Seite \"Ziele und Ereignisse\" zeigt alles.");
             return out;
     }
     field(until, t.until > 0
@@ -490,7 +561,8 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
                 .repaired = std::move(named),
                 .button = {"Name it", "Benennen"}};
     }
-    if (std::ranges::none_of(plan.tasks, &Task::must)) {
+    // The map needs a goal in any case; it need not be one that must be reached when an event can win the map.
+    if (plan.tasks.empty() || (!plan.other_victory && std::ranges::none_of(plan.tasks, &Task::must))) {
         Plan won = plan;
         if (const auto first = std::ranges::find_if(won.tasks, [](const Task& t) { return t.card != Card::by_hand; });
             first != won.tasks.end()) {
@@ -518,14 +590,21 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
                         .button = {"Name it", "Benennen"},
                         .task = t.id};
             }
-            if (!free_to_settle(galaxy, t.star) || std::ranges::count(taken_stars(plan), t.star) > 1) {
+            // Two goals may be about one place, but two places cannot have one star. A home can be conquered.
+            const bool twice =
+                std::ranges::any_of(
+                    plan.tasks,
+                    [&](const Task& o) { return o.card == Card::settle && o.place != t.place && o.star == t.star; }) ||
+                std::ranges::find(plan.places, t.star, &Site::star) != plan.places.end();
+            const bool home = t.star >= 0 && static_cast<std::size_t>(t.star) < galaxy.stars.size() &&
+                              galaxy.stars[static_cast<std::size_t>(t.star)].home >= 0;
+            if (twice || (!home && !free_to_settle(galaxy, t.star))) {
                 Task moved = t;
                 moved.star = fitting_star(galaxy, taken_stars(plan, t.id));
-                const bool twice = free_to_settle(galaxy, t.star);
                 return {.kind = Advice::Kind::stop,
                         .text = twice
-                                    ? Words{"Two goals are about the same star. Choose another one.",
-                                            "Zwei Ziele meinen denselben Stern. Wähle einen anderen."}
+                                    ? Words{"One star has two names here. Choose another one for this goal.",
+                                            "Ein Stern hat hier zwei Namen. Wähle für dieses Ziel einen anderen."}
                                     : Words{std::format("\"{}\" cannot be settled. Choose another star.", t.name),
                                             std::format("\"{}\" lässt sich nicht besiedeln. Wähle einen anderen Stern.",
                                                         t.name)},

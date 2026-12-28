@@ -21,6 +21,7 @@ struct StarFact {
     int bodies = 0;         // planets, asteroids and gas giants: something can be built there
     int good = 0;           // planets whose people can feed themselves
     bool guarded = false;   // a monster is there
+    std::string name{};     // as the game calls it, "" = not known
     [[nodiscard]] bool can_be_settled() const noexcept { return bodies > 0 && spectral != sim::StarClass::black_hole; }
 };
 

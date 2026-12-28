@@ -86,6 +86,8 @@ public:
     // step says ("goal Hold 3 systems deleted"). Refused, with the reason: a place that is not there, and whatever
     // would make a file that cannot be read again (a name twice, too deep, too large, no UTF-8).
     [[nodiscard]] ChangeResult change(std::string name, std::vector<Command> commands);
+    // The same, but it belongs to the step before: both are taken back together.
+    [[nodiscard]] bool join(std::vector<Command> commands);
     // Typing in one field: changes of the same value are one step until finish_typing() or any other change.
     // `before` belongs to the step of the first letter (a text that gets a name of its own).
     [[nodiscard]] ChangeResult type(std::string name, Path at, JsonValue value, std::vector<Command> before = {});

@@ -94,6 +94,7 @@ Places EditorScreen::console_places() const {
         constexpr std::int32_t kLabel = 108, kGap = 4;
         out.cards_row = row;
         const auto count = static_cast<std::int32_t>(out.cards.size());
+        out.more_goals = {row.x + kSocket, row.y + 4, 94, kButtonHeight};  // the way to everything else
         const std::int32_t width = (row.w - kLabel - kSocket - (count - 1) * kGap) / count;
         for (std::int32_t c = 0; c < count; ++c) {
             out.cards[static_cast<std::size_t>(c)] = {row.x + kLabel + c * (width + kGap), row.y + 4, width,
@@ -178,6 +179,7 @@ void EditorScreen::console_spots(std::vector<Spot>& out) const {
     }
     if (at.cards_row.w > 0) {
         card_spots(out, at);
+        out.push_back({.id = kRulesPage, .rect = at.more_goals, .label = say({"Events ...", "Ereignisse"})});
     }
     if (at.words.w > 0) {
         words_spots(out);

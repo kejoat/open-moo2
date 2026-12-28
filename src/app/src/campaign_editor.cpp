@@ -25,6 +25,7 @@
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/editor/plain_words.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/editor/work.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -50,7 +51,7 @@ editor::GalaxyFacts facts_of(const save::SaveFile& game, const sim::GameState& s
     out.height = state.galaxy.height;
     out.fingerprint = std::move(fingerprint);
     for (const sim::Star& s : state.galaxy.stars) {
-        out.stars.push_back({.x = s.x, .y = s.y, .spectral = s.spectral, .size = s.size});
+        out.stars.push_back({.x = s.x, .y = s.y, .spectral = s.spectral, .size = s.size, .name = s.name});
     }
     for (const save::Planet& p : game.planets) {
         if (p.star < out.stars.size() && p.kind != 0) {
@@ -128,6 +129,20 @@ std::shared_ptr<const ui::EditorNames> names_of_races(const Session& session) {
             }
         }
     }
+    // What goals and events speak of, by the numbers of the file.
+    const campaign::NameSource names = data_names_of(session);
+    const auto list = [](const std::function<std::string(int)>& name, int most) {
+        std::vector<std::string> all;
+        for (int n = 0; n <= most; ++n) {
+            all.push_back(name ? name(n) : std::string{});
+        }
+        return all;
+    };
+    constexpr int kHulls = 6;
+    out->technologies = list(names.technology, editor::kMostTechnology);
+    out->buildings = list(names.building, editor::kMostBuilding);
+    out->leaders = list(names.leader, editor::kMostLeader);
+    out->hulls = list(names.hull, kHulls - 1);
     const auto data = content::load_new_game_data(*session.files);
     const auto texts = content::load_race_texts(*session.files, session.assets->language());
     if (data && texts && session.rules) {
