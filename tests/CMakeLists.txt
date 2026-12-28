@@ -270,6 +270,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_picture fuzz/picture_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/picture-seeds)
         openmoo2_add_fuzzer(fuzz_sound fuzz/sound_fuzz.cpp LIBS openmoo2::audio SEEDS tests/fuzz/sound-seeds)
         target_compile_options(openmoo2_flac PRIVATE -fsanitize=fuzzer-no-link)
+        target_compile_options(openmoo2_vorbis PRIVATE -fsanitize=fuzzer-no-link)
         # The same with libFLAC built once more, for this program alone: with the name below it does not look at check
         # sums, which hardly any made-up block would have.
         openmoo2_add_fuzzer(fuzz_flac fuzz/sound_fuzz.cpp LIBS openmoo2::audio SEEDS tests/fuzz/sound-seeds)
