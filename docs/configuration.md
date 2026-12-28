@@ -667,7 +667,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: true or false. Default: true. Example: game_auto_save = false
 #game_auto_save = true
 
-## Save before the end of every turn, to an own file (AUTOSAVE) in the folder of the saved games.
+## Save before the end of every turn, to a file of its own (AUTOSAVE) in the folder of the saved games.
 ## Values: true or false. Default: false. Example: auto_save_every_turn = true
 ## Only in the Remake.
 #auto_save_every_turn = false
@@ -716,42 +716,42 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## --- A run of turns stops at ---
 
-## Running turns stops when one of your ships has arrived at a star.
+## The run stops when one of your ships has arrived at a star.
 ## Values: true or false. Default: true. Example: stop_arrivals = false
 ## Only in the Remake.
 #stop_arrivals = true
 
-## Running turns stops when a fleet of another empire flies to a star with your colony, and when it is there.
+## The run stops when a fleet of another empire flies to a star with your colony, and when it is there.
 ## Values: true or false. Default: true. Example: stop_fleets = false
 ## Only in the Remake.
 #stop_fleets = true
 
-## Running turns stops after a battle, a lost colony or lost ships.
+## The run stops after a battle, a lost colony or lost ships.
 ## Values: true or false. Default: true. Example: stop_battles = false
 ## Only in the Remake.
 #stop_battles = true
 
-## Running turns stops when another empire speaks to you or a treaty changes.
+## The run stops when another empire speaks to you or a treaty changes.
 ## Values: true or false. Default: true. Example: stop_diplomacy = false
 ## Only in the Remake.
 #stop_diplomacy = true
 
-## Running turns stops when a leader reaches a new level, is dismissed or joins you.
+## The run stops when a leader reaches a new level, is dismissed or joins you.
 ## Values: true or false. Default: true. Example: stop_leaders = false
 ## Only in the Remake.
 #stop_leaders = true
 
-## Running turns stops when your spies or those of others report something.
+## The run stops when your spies or those of others report something.
 ## Values: true or false. Default: true. Example: stop_spies = false
 ## Only in the Remake.
 #stop_spies = true
 
-## Running turns stops at a random event, a monster or a wave of invaders.
+## The run stops at a random event, a monster or a wave of invaders.
 ## Values: true or false. Default: true. Example: stop_events = false
 ## Only in the Remake.
 #stop_events = true
 
-## Running turns stops when the turn summary would open by itself.
+## The run stops when the turn summary would open by itself.
 ## Values: true or false. Default: true. Example: stop_summary = false
 ## Only in the Remake.
 #stop_summary = true
@@ -776,7 +776,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #scouts = true
 
-## U takes back the last order of the turn: map, fleet window, colony, lists of colonies and planets, leaders,
+## U takes back the last order of the turn: map, fleet panel, colony, lists of colonies and planets, leaders,
 ## races. Your own keys: key_undo.
 ## Values: true or false. Default: true. Example: undo_orders = false
 ## Only in the Remake.
@@ -859,7 +859,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: true or false. Default: true. Example: game_auto_select_ships = false
 #game_auto_select_ships = true
 
-## A click on a star with an own colony opens the colony at once.
+## A click on a star with one of your colonies opens the colony at once.
 ## Values: true or false. Default: false. Example: game_auto_select_colony = true
 #game_auto_select_colony = false
 
@@ -1099,7 +1099,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #overlay_list_net = false
 
-## Planets list: how far the nearest own colony is, in parsecs.
+## Planets list: how far your nearest colony is, in parsecs.
 ## Values: true or false. Default: false. Example: overlay_distances = true
 ## Only in the Remake.
 #overlay_distances = false
