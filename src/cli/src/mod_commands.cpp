@@ -168,13 +168,14 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     std::string sounds;
     for (const mods::ModSound& s : mod.sounds) {
-        const formats::WavShape& w = s.shape;
-        r.text += std::format("  {}: {} ({:.2f} s, {} Hz, {}, {} bit)\n", s.file, s.place->en, w.seconds(), w.rate,
-                              w.channels == 1 ? "mono" : "stereo", w.bits);
+        const formats::SoundShape& w = s.shape;
+        r.text += std::format("  {}: {} ({:.2f} s, {} Hz, {}, {} bit, {})\n", s.file, s.place->en, w.seconds(), w.rate,
+                              w.channels == 1 ? "mono" : "stereo", w.bits, to_string(w.kind));
         sounds += std::format(
-            "{}{{\"file\": {}, \"what\": {}, \"seconds\": {:.2f}, \"rate\": {}, \"channels\": {}, \"bits\": {}}}",
+            "{}{{\"file\": {}, \"what\": {}, \"seconds\": {:.2f}, \"rate\": {}, \"channels\": {}, \"bits\": {}, "
+            "\"kind\": {}}}",
             sounds.empty() ? "" : ", ", json_quote(s.file), json_quote(s.place->en), w.seconds(), w.rate, w.channels,
-            w.bits);
+            w.bits, json_quote(to_string(w.kind)));
     }
     for (const package::Problem& p : checked->read.problems) {
         r.text += std::format("note: {}\n", p.sentence(Language::english));
@@ -348,14 +349,14 @@ void register_mod_commands(Tool& tool) {
                           "A line shows a row of the table, named by its first number; what rows and columns mean is\n"
                           "written above each table in data/rules/classic-1.31.\n",
               .run = run_rules});
-    tool.add(
-        {.area = "mod",
-         .action = "sounds",
-         .summary = "every piece of music and every sound a WAV file of a mod or of the player can take the place of",
-         .usage = "",
-         .examples = "  openmoo2-tool mod sounds\n"
-                     "The names are those of the files in a mod; docs/modding/sounds.md says what a file must be.\n",
-         .run = run_sounds});
+    tool.add({.area = "mod",
+              .action = "sounds",
+              .summary = "every piece of music and every sound a file of a mod or of the player can take the place of",
+              .usage = "",
+              .examples = "  openmoo2-tool mod sounds\n"
+                          "The names are those of the files in a mod; each may end in .flac instead of .wav.\n"
+                          "docs/modding/sounds.md says what a file must be.\n",
+              .run = run_sounds});
 }
 
 }  // namespace openmoo2::cli

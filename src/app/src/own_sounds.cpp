@@ -31,8 +31,8 @@ constexpr std::size_t kMostEntries = 1000;  // of a folder that are looked at
 constexpr std::size_t kMostTold = 1000, kLongestReason = 300;
 // Kinds of sound that other programs know, so the player hears why nothing happens. Everything else in the folder, a
 // text or a picture, is his own business.
-constexpr std::array<std::string_view, 10> kOtherKinds{".ogg", ".oga", ".opus", ".flac", ".mp3",
-                                                       ".m4a", ".aac", ".wma",  ".aif",  ".aiff"};
+constexpr std::array<std::string_view, 9> kOtherKinds{".ogg", ".oga", ".opus", ".mp3", ".m4a",
+                                                      ".aac", ".wma", ".aif",  ".aiff"};
 // Unpacked pieces stay in memory up to so many bytes of their files, the one played longest ago goes first.
 constexpr std::uint64_t kMostUnpacked = std::uint64_t{64} << 20;
 
@@ -140,12 +140,12 @@ private:
     std::vector<One> all_{};  // the one played last at the end
 };
 
-void add(audio::OwnSounds& out, const formats::SoundPlace& what, const package::PackedPlace& where,
-         const std::string& name, const std::shared_ptr<UnpackedMusic>& unpacked) {
+void add(audio::OwnSounds& out, const formats::SoundPlace& what, formats::SoundKind kind,
+         const package::PackedPlace& where, const std::string& name, const std::shared_ptr<UnpackedMusic>& unpacked) {
     auto& all = what.music ? out.music : out.effects;
     const std::string mark = mark_of(where.file, name);
     const bool packed = !where.packed.empty();
-    audio::OwnSounds::Entry entry{.mark = mark, .packed = packed};
+    audio::OwnSounds::Entry entry{.mark = mark, .packed = packed || kind != formats::SoundKind::wav};
     entry.open = [where, name, mark, unpacked, packed, music = what.music]() -> Opened {
         // Another file than the one of the look, for a mod or a sound was replaced meanwhile: not a word about faults.
         const bool same = mark_of(where.file, name) == mark;
@@ -154,9 +154,9 @@ void add(audio::OwnSounds& out, const formats::SoundPlace& what, const package::
         }
         return open_sound(where, name, music, same);
     };
-    entry.is_damaged = [where, name, mark] {
+    entry.is_damaged = [where, name, mark](const formats::SoundProblem& why) {
         const bool same = mark_of(where.file, name) == mark;
-        refuse(where.file, name, same ? SoundFault::cut_off : SoundFault::unreadable, "damaged: it cannot be unpacked");
+        refuse(where.file, name, same ? why.fault : SoundFault::unreadable, why.en);
     };
     if (packed && what.music) {
         entry.is_ready = [mark, unpacked, size = where.size](const std::shared_ptr<const audio::OwnSound>& sound) {
@@ -188,7 +188,7 @@ void sounds_of_mods(const Options& options, const Session& session, Look& look) 
                 });
     for (const std::size_t i : shelf.order) {
         for (const mods::ModSound& s : shelf.files[i].read.mod->sounds) {
-            add(*look.out, *s.place, s.where, s.file, look.unpacked);
+            add(*look.out, *s.place, s.shape.kind, s.where, s.file, look.unpacked);
         }
     }
 }
@@ -213,13 +213,14 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
     }
     std::ranges::sort(files);
     std::size_t used = 0;
+    std::set<const formats::SoundPlace*> taken;  // of two files with one name the first one that can be played counts
     for (const fs::path& file : files) {
         const std::string ending = small(path_to_text(file.extension()));
         if (std::ranges::find(kOtherKinds, ending) != kOtherKinds.end()) {
-            refuse(file, {}, SoundFault::other_kind, "only WAV files can be played");
+            refuse(file, {}, SoundFault::other_kind, "only WAV and FLAC files can be played");
             continue;
         }
-        if (ending != ".wav") {
+        if (std::ranges::find(formats::kSoundEndings, ending) == formats::kSoundEndings.end()) {
             continue;
         }
         const auto* const place = formats::sound_place(music, small(path_to_text(file.stem())));
@@ -235,10 +236,16 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
         const Opened opened =
             open_sound(where, {}, music, no_time || std::chrono::abs(age) > kStillWritten, look.patience.get());
         look.held = look.held || opened.held;
-        if (opened.sound) {
-            add(*look.out, *place, where, {}, look.unpacked);
-            ++used;
+        if (!opened.sound) {
+            continue;
         }
+        if (!taken.insert(place).second) {  // battle-1.flac and battle-1.wav
+            tell(false,
+                 std::format("own sounds: {} is left out, another file of this name counts", log::path_str(file)));
+            continue;
+        }
+        add(*look.out, *place, opened.sound->shape().kind, where, {}, look.unpacked);
+        ++used;
     }
     if (used > 0) {
         tell(false,

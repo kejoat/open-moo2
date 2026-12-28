@@ -2,16 +2,17 @@
 
 [English](sounds.md)
 
-Eine WAV-Datei mit dem richtigen Namen ersetzt ein Musikstück oder einen Ton des Spiels. Nur im Remake; Classic behält die des Originals.
-OGG, FLAC und MP3 gehen noch nicht: Speichere den Ton als WAV.
+Eine WAV- oder FLAC-Datei mit dem richtigen Namen ersetzt ein Musikstück oder einen Ton des Spiels. Nur im Remake; Classic behält die des Originals.
+FLAC ist derselbe Ton in etwa der halben Größe. OGG und MP3 gehen noch nicht: Speichere den Ton als WAV oder FLAC.
 
 | Wo die Dateien liegen | Wofür |
 |---|---|
-| in einem Mod: `music/battle-1.wav`, `sounds/click.wav` | zum Weitergeben. Alle Dateinamen stehen in den Listen auf der [englischen Seite](sounds.md#music), mit deutscher Erklärung |
+| in einem Mod: `music/battle-1.wav`, `sounds/click.flac` | zum Weitergeben. Alle Dateinamen stehen in den Listen auf der [englischen Seite](sounds.md#music), mit deutscher Erklärung; jeder darf statt auf `.wav` auf `.flac` enden |
 | im Ordner `own-sounds` neben dem Ordner deiner Spielstände: `own-sounds/music/battle-1.wav`, `own-sounds/sounds/click.wav` (Windows `%APPDATA%\OpenMOO2\own-sounds`, Linux `~/.local/share/OpenMOO2/own-sounds`, portable Version `userdata/own-sounds`; hast du selbst einen Ordner für Spielstände gewählt, neben diesem) | für dich selbst, ohne Mod. Lege die Ordner selbst an |
 
 - Deine eigene Datei gewinnt gegen jeden Mod; von zwei Mods gewinnt der untere im Fenster Mods.
 - Ein Ton, für den es keine Datei gibt, bleibt der des Spiels. Du musst nicht alle ersetzen.
+- Eine Datei für jeden Ton: `click.wav` und `click.flac` zusammen sind in einem Mod ein Fehler; in deinen eigenen Ordnern zählt die FLAC-Datei.
 - **Ab wann es zählt:** sofort, wenn du das Fenster Mods schließt, auch im laufenden Spiel; Töne sind nie Teil eines Spielstands. Eine neue Datei in
   deinen eigenen Ordnern zählt ab dem nächsten Start, oder wenn du "Eigene Töne" aus- und wieder einschaltest (Optionen, Seite Audio). Dieser
   Schalter gilt auch für die Töne von Mods.
@@ -20,9 +21,10 @@ OGG, FLAC und MP3 gehen noch nicht: Speichere den Ton als WAV.
 
 | | |
 |---|---|
-| Art | WAV, PCM, 8 oder 16 Bit, ein oder zwei Kanäle, 8.000 bis 48.000 Hz. 16 Bit mit 44.100 Hz ist eine gute Wahl |
+| Art | WAV (PCM, 8 oder 16 Bit) oder FLAC (8 bis 24 Bit), ein oder zwei Kanäle, 8.000 bis 48.000 Hz. 16 Bit mit 44.100 Hz ist eine gute Wahl |
 | Länge | Musik 1 Sekunde bis 10 Minuten, ein Ton höchstens 15 Sekunden |
-| Größe in einem Mod | 32 MiB für ein Musikstück, 4 MiB für einen Ton, 64 MiB für den ganzen Mod. 32 MiB sind 3 Minuten Stereo mit 16 Bit und 44.100 Hz oder 6 Minuten mit 22.050 Hz. In deinen eigenen Ordnern zählt nur die Länge |
+| Größe in einem Mod | 32 MiB für ein Musikstück, 4 MiB für einen Ton, 64 MiB für den ganzen Mod. 32 MiB WAV sind 3 Minuten Stereo mit 16 Bit und 44.100 Hz oder 6 Minuten mit 22.050 Hz; als FLAC meist etwa 6 und 12. In deinen eigenen Ordnern zählt nur die Länge |
+| Notizen und Bilder in der Datei | werden übergangen. Der Ton muss im ersten MiB beginnen; speichere eine Datei mit einem großen Bild ohne das Bild |
 
 - **Tempo:** das der Datei. Manche Töne spielt das Spiel etwas tiefer, etwa Treffer auf große Schiffe; deine auch.
 - **Ort:** In einem Kampf kommt ein Ton von dort, wo er entsteht. Aus den beiden Kanälen einer Stereodatei wird dabei einer.
@@ -42,6 +44,9 @@ unbekannten Namen bleibt nur mit einem Hinweis weg. In deinen eigenen Ordnern st
 weg, das Spiel sagt es einmal, und du hörst den Ton des Spiels.
 
 Baue die Datei des Mods mit `mod pack`: Es lässt die Töne, wie sie sind. Ein anderes Zip-Programm packt sie, und dann beginnt ein langes Stück ein, zwei Sekunden später.
+
+Ein Musikstück als FLAC sieht das Spiel vor dem ersten Abspielen einmal ganz durch: Ist es vollständig, wie lang, wie laut? Darum beginnt es beim ersten Mal einen Moment
+später (weniger als eine Sekunde bei drei Minuten); danach kommt es sofort, bis du das Spiel verlässt.
 
 Ein Beispiel mit einem Skript, das seine Klänge selbst macht: [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md). Nimm nur Töne in
 einen Mod, die du weitergeben darfst.

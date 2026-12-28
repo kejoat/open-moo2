@@ -23,7 +23,7 @@ Its test (`scripts/ci/test_check_libraries.py`) works without the net.
 | Where our version stands | What it holds |
 |---|---|
 | `vcpkg.json`, `builtin-baseline` | the libraries of the program and everything they bring along on Windows and Linux |
-| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Lua, OpenAL Soft #1878, Wuffs #1177, the font Inter #1726, and `wayland`: the header of libdecor, #1578); one that is a preview is compared with previews |
+| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Lua, OpenAL Soft #1878, libFLAC #2091, Wuffs #1177, the font Inter #1726, and `wayland`: the header of libdecor, #1578); one that is a preview is compared with previews |
 | `PINS` in the script, group `KEPT` | files of others kept in the repository (none today) |
 | `website/package-lock.json` | the website's own packages; what those bring along is not listed |
 | `.github/workflows/`, `packaging/`, `scripts/*.ps1` | actions, download addresses, Python, Node.js, clang-format |
@@ -65,6 +65,8 @@ A batch of its own, nothing else in it, one commit for each group (vcpkg, websit
   tests `picture files` in an optimised build of each compiler, also when only a compiler is new (the server runs them with `windows-checked`,
   the build of the Windows setup with `windows-release`): MSVC once dropped a check
   ([`own-pictures.md`](design/own-pictures.md#a-check-that-the-compiler-dropped)).
+  For libFLAC: only what touches `stream_decoder.c` and the files beside it in the recipe counts for us; read the list of changes and the
+  open issues for those, then run `fuzz_sound` and `fuzz_flac` for some minutes and the tests `own sounds`.
   For Inter: the commit of its release and all three hashes ([`reading-font.md`](design/reading-font.md) "A new version"), then look at the letters in every size.
   For OpenAL Soft: nobody publishes security notices for it, so read its list of changes for the mixer, sources, head data and the loopback
   mode; apply the three patches anew (`newer-compilers` and `rooms-with-headphones` are gone when the project's own release has the repairs) and look for new calls of

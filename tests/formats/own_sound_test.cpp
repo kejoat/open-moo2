@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The names of the game's sounds and the reader of a stranger's WAV file (#1883). Made-up tones, no game data.
+// The names of the game's sounds and the look at a stranger's WAV file (#1883). Made-up tones, no game data.
 #include "openmoo2/formats/own_sound.hpp"
 
 #include <algorithm>
@@ -25,7 +25,7 @@ using Bytes = std::vector<std::uint8_t>;
 namespace {
 
 auto shape_of(const Bytes& file, bool music = false) {
-    return formats::read_wav_shape(formats::MemorySource{"test", file}, music);
+    return formats::read_sound_shape(formats::MemorySource{"test", file}, music);
 }
 std::optional<SoundFault> fault_of(const Bytes& file, bool music = false) {
     const auto shape = shape_of(file, music);
@@ -106,9 +106,9 @@ TEST_CASE("own sounds: other parts of the file and the longer form are read over
 }
 
 TEST_CASE("own sounds: what the game cannot play has its reason", "[formats][own]") {
-    CHECK(fault_of({}) == SoundFault::not_a_wav);
-    CHECK(fault_of(Bytes(100, 0)) == SoundFault::not_a_wav);
-    CHECK(fault_of({'O', 'g', 'g', 'S', 0, 0, 0, 0, 0, 0, 0, 0, 0}) == SoundFault::not_a_wav);
+    CHECK(fault_of({}) == SoundFault::not_a_sound);
+    CHECK(fault_of(Bytes(100, 0)) == SoundFault::not_a_sound);
+    CHECK(fault_of({'O', 'g', 'g', 'S', 0, 0, 0, 0, 0, 0, 0, 0, 0}) == SoundFault::other_kind);
     CHECK(fault_of(test::wav({.bits = 24})) == SoundFault::unsupported);
     CHECK(fault_of(test::wav({.channels = 6})) == SoundFault::unsupported);
     CHECK(fault_of(test::wav({.rate = 96000})) == SoundFault::unsupported);

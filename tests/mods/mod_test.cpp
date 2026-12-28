@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../formats/flac_builder.hpp"
 #include "../formats/wav_builder.hpp"
 #include "mod_support.hpp"
 #include "openmoo2/core/rule_changes.hpp"
@@ -164,7 +165,7 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
                "the game has no music of this name"));
     // One of a known name must be playable, or nothing of the mod counts.
     const auto text = [](const std::vector<std::uint8_t>& bytes) { return std::string{bytes.begin(), bytes.end()}; };
-    CHECK(says(mistake(changed("sounds/click.wav", "x")), "sounds/click.wav: the content is no WAV file"));
+    CHECK(says(mistake(changed("sounds/click.wav", "x")), "sounds/click.wav: the content is no WAV and no FLAC file"));
     CHECK(says(mistake(changed("sounds/click.wav", text(test::wav({.bits = 24})))), "24 bit, 1 channels, 22050 Hz"));
     CHECK(says(mistake(changed("music/map-1.wav", text(test::wav({})))), "at least one second"));
     const auto with_sound = changed("sounds/click.wav", text(test::wav({.rate = 44100, .channels = 2})));
@@ -542,6 +543,30 @@ TEST_CASE("mods: the game looks at the head of a packed sound, the tool at all o
     const RuleFile& base = *test::shipped_rules().numbers;
     CHECK(mods::read_mod(**archive, base, test::shipped_limits()).mod);
     CHECK(says(mistake(mods::read_mod(**archive, base, test::shipped_limits(), true)), "sounds/click.wav: damaged"));
+    // A FLAC file: the look at its head sees nothing of a damaged block, the tool goes through it.
+    auto packed = test::flac({});
+    packed[packed.size() / 2] ^= 1;
+    files.back() = {"sounds/click.flac", std::string{packed.begin(), packed.end()}};
+    const auto flac = package::Archive::read_bytes(mods::mod_format(), test::mod_bytes(files), "test");
+    REQUIRE(flac);
+    REQUIRE(mods::read_mod(**flac, base, test::shipped_limits()).mod);
+    CHECK(says(mistake(mods::read_mod(**flac, base, test::shipped_limits(), true)),
+               "sounds/click.flac: the file is damaged"));
+    packed = test::flac({.says_length = false});
+    files.back().second.assign(packed.begin(), packed.end());
+    const auto good = package::Archive::read_bytes(mods::mod_format(), test::mod_bytes(files), "test");
+    REQUIRE(good);
+    const auto whole = mods::read_mod(**good, base, test::shipped_limits(), true);
+    REQUIRE(whole.mod);
+    CHECK(whole.mod->sounds[0].shape.kind == formats::SoundKind::flac);
+    CHECK(whole.mod->sounds[0].shape.frames() == 11025);  // its head does not say it
+    // Two files for one sound: nobody knows which one is meant.
+    files.emplace_back("sounds/click.wav", std::string{wav.begin(), wav.end()});
+    const auto both = package::Archive::read_bytes(mods::mod_format(), test::mod_bytes(files), "test");
+    REQUIRE(both);
+    CHECK(says(mistake(mods::read_mod(**both, base, test::shipped_limits())),
+               "sounds/click.wav: sounds/click.flac is for the same sound"));
+    files.pop_back();
     // A sound of 4 MiB and more is none.
     files.back().second.resize(mods::kMostSoundBytes + 1);
     CHECK_FALSE(test::read_mod(files).mod);

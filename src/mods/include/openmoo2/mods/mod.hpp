@@ -46,8 +46,8 @@ struct NotWith {
 // A piece of music or a sound in place of the game's (#1883).
 struct ModSound {
     const formats::SoundPlace* place = nullptr;
-    formats::WavShape shape{};
-    std::string file{};  // "sounds/click.wav"
+    formats::SoundShape shape{};  // for an author with the true length, else as the head of the file says
+    std::string file{};           // "sounds/click.wav"
     package::PackedPlace where{};
 };
 

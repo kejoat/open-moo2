@@ -4,14 +4,17 @@
 // tones.
 #include "openmoo2/audio/own_sound.hpp"
 
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
 #include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
+#include "../formats/flac_builder.hpp"
 #include "../formats/wav_builder.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 
@@ -119,4 +122,129 @@ TEST_CASE("own sounds: a sound is measured whole, in steps, and one that is know
     known->take_loudness(0.25);
     CHECK(known->state() == audio::OwnSound::State::ready);
     CHECK(known->loudness() == 0.25);
+}
+
+namespace {
+
+using namespace std::chrono_literals;
+
+std::shared_ptr<const audio::OwnSound> packed(const std::vector<std::uint8_t>& bytes, bool music) {
+    const auto sound = audio::OwnSound::open(std::make_shared<formats::MemorySource>("test", bytes), music);
+    REQUIRE(sound);
+    return *sound;
+}
+void make_ready(const audio::OwnSound& sound) {
+    while (sound.prepare(1ms) == audio::OwnSound::State::more) {
+    }
+}
+
+}  // namespace
+
+TEST_CASE("own sounds: a FLAC file gives any place of itself, as a WAV file does", "[audio][own][flac]") {
+    const test::Flac f{.tone = {.channels = 2, .seconds = 1.5, .pitch = 0.4}, .block = 500};
+    const auto wanted = test::flac_samples(f.tone);
+    for (const bool music : {false, true}) {
+        CAPTURE(music);
+        const auto sound = packed(test::flac(f), music);
+        std::vector<float> out{1.0F};
+        CHECK(sound->state() == audio::OwnSound::State::more);
+        CHECK_FALSE(sound->read(0, 10, 1.0F, out));  // nobody has looked at it yet
+        make_ready(*sound);
+        REQUIRE(sound->state() == audio::OwnSound::State::ready);
+        CHECK(sound->problem() == nullptr);
+        const std::uint64_t frames = sound->shape().frames();
+        REQUIRE(frames == wanted.size());
+        CHECK_FALSE(sound->read(frames, 1, 1.0F, out));
+        CHECK_FALSE(sound->read(~std::uint64_t{0}, 2, 1.0F, out));
+        CHECK(out.size() == 1);
+        // Forward, back, a jump, over the edge of a block, to the end and from the beginning again.
+        struct Piece {
+            std::size_t first, count;
+        };
+        const std::size_t end = wanted.size();
+        for (const Piece& p : {Piece{0, 700}, Piece{700, 1}, Piece{701, 4000}, Piece{100, 50}, Piece{20000, 3000},
+                               Piece{end - 7, 7}, Piece{0, 10}, Piece{499, 2}, Piece{0, end}}) {
+            CAPTURE(p.first, p.count);
+            out.clear();
+            REQUIRE(sound->read(p.first, p.count, 0.5F, out));
+            REQUIRE(out.size() == p.count * 2);
+            std::size_t wrong = 0;
+            for (std::size_t n = 0; n < p.count; ++n) {
+                const float sample = static_cast<float>(wanted[p.first + n]) / 32768.0F * 0.5F;
+                wrong += out[n * 2] == sample ? std::size_t{0} : std::size_t{1};
+            }
+            CHECK(wrong == 0);
+        }
+        // A place that is reached bit by bit.
+        sound->go_to(30000);
+        CHECK(sound->state() == (music ? audio::OwnSound::State::more : audio::OwnSound::State::ready));
+        make_ready(*sound);
+        out.clear();
+        REQUIRE(sound->read(30000, 1, 1.0F, out));
+        CHECK(out[0] == static_cast<float>(wanted[30000]) / 32768.0F);
+    }
+}
+
+TEST_CASE("own sounds: a FLAC file is as loud as the same WAV file, and looked at once", "[audio][own][flac]") {
+    const Tone tone{.rate = 44100, .seconds = 5.0};
+    const auto file = test::flac({.tone = tone});
+    const auto first = packed(file, true);
+    CHECK(first->state() == audio::OwnSound::State::more);
+    CHECK(first->loudness() == Approx(own(tone)->loudness()).epsilon(0.001));
+    CHECK(first->state() == audio::OwnSound::State::ready);
+    const auto again = packed(file, true);
+    again->take_loudness(first->loudness());
+    CHECK(again->state() == audio::OwnSound::State::ready);
+    std::vector<float> out;
+    CHECK(again->read(0, std::size_t{5} * 44100, 1.0F, out));
+    // Nobody knows how long this one is before its end, and an effect stays in memory: both are looked at all the same.
+    const auto open_end = packed(test::flac({.tone = tone, .says_length = false}), true);
+    const auto effect = packed(file, false);
+    for (const auto& sound : {open_end, effect}) {
+        sound->take_loudness(0.25);
+        CHECK(sound->state() == audio::OwnSound::State::more);
+        make_ready(*sound);
+        CHECK(sound->shape().frames() == std::size_t{5} * 44100);
+        CHECK(sound->loudness() == first->loudness());
+    }
+    // One that was damaged since it was measured.
+    auto bad = file;
+    bad[bad.size() / 2] ^= 1;
+    const auto changed = packed(bad, true);
+    changed->take_loudness(0.25);
+    out.clear();
+    CHECK_FALSE(changed->read(0, std::size_t{5} * 44100, 1.0F, out));
+    CHECK(out.empty());
+    CHECK(changed->state() == audio::OwnSound::State::damaged);
+    REQUIRE(changed->problem() != nullptr);
+    CHECK(changed->problem()->fault == formats::SoundFault::cut_off);
+}
+
+// How long it takes, for docs/design/own-sounds.md: a hidden measurement.
+TEST_CASE("own sounds: the time a FLAC file takes", "[.measure-flac]") {
+    for (const test::FlacWay way : {test::FlacWay::fixed, test::FlacWay::predicted}) {
+        const auto file =
+            test::flac({.tone = {.rate = 44100, .channels = 2, .seconds = 180.0}, .way = way, .block = 4096});
+        const auto sound = packed(file, true);
+        const auto start = std::chrono::steady_clock::now();
+        auto before = start;
+        std::chrono::steady_clock::duration longest{};
+        int steps = 1;
+        while (sound->prepare(6ms) == audio::OwnSound::State::more) {
+            const auto now = std::chrono::steady_clock::now();
+            longest = std::max(longest, now - before);
+            before = now;
+            ++steps;
+        }
+        const auto looked = std::chrono::steady_clock::now();
+        std::vector<float> out;
+        REQUIRE(sound->read(0, std::size_t{44100} * 2, 1.0F, out));
+        const auto begun = std::chrono::steady_clock::now();
+        const auto ms = [](std::chrono::steady_clock::duration d) {
+            return std::chrono::duration<double, std::milli>(d).count();
+        };
+        WARN("3 minutes, " << file.size() << " bytes: the look " << ms(looked - start) << " ms in " << steps
+                           << " steps, the longest " << ms(longest) << "; two seconds from the beginning "
+                           << ms(begun - looked) << " ms");
+    }
 }

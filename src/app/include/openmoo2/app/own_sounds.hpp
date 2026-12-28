@@ -35,7 +35,7 @@ struct FoundSounds {
 // The first file since the last call that cannot be used; the player hears of one in a run (FileNotices).
 struct RefusedSound {
     std::filesystem::path file{};
-    formats::SoundFault fault = formats::SoundFault::not_a_wav;
+    formats::SoundFault fault = formats::SoundFault::not_a_sound;
 };
 [[nodiscard]] std::optional<RefusedSound> take_refused_sound();
 

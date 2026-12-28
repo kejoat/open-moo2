@@ -194,7 +194,8 @@ TEST_CASE("mod tool: the sounds of a mod, and the names there are (#1883)", "[cl
     write("sounds/clik.wav", {});
     const Run check = run({"mod", "check", folder});
     CHECK(check.code == 0);
-    CHECK(has(check.out, "sounds/click.wav: a click on a line, a star, a switch (0.50 s, 44100 Hz, stereo, 16 bit)"));
+    CHECK(has(check.out,
+              "sounds/click.wav: a click on a line, a star, a switch (0.50 s, 44100 Hz, stereo, 16 bit, WAV)"));
     CHECK(has(check.out, "note: sounds/clik.wav: the game has no sound of this name"));
     CHECK_FALSE(has(check.out, "changes nothing"));
     CHECK(has(run({"--json", "mod", "check", folder}).out,

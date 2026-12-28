@@ -18,6 +18,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/formats/sound_decoder.hpp"
 #include "openmoo2/package/fields.hpp"
 
 namespace openmoo2::mods {
@@ -27,7 +28,7 @@ using package::Place;
 using package::Problem;
 
 const package::Format& mod_format() noexcept {
-    static constexpr std::array<Place, 11> kPlaces{{
+    static constexpr std::array<Place, 13> kPlaces{{
         {.ending = ".json", .only = "mod"},
         {.ending = ".txt", .only = "readme"},
         {.ending = ".txt", .only = "licence"},
@@ -35,8 +36,10 @@ const package::Format& mod_format() noexcept {
         {.folder = "text/", .ending = ".json", .languages = true},
         {.folder = "rules/", .ending = ".json"},
         {.folder = "names/", .ending = ".json", .languages = true},
-        {.folder = "sounds/", .ending = ".wav", .most = kMostSoundBytes},
-        {.folder = "music/", .ending = ".wav", .most = package::kMostEntryBytes},
+        {.folder = "sounds/", .ending = formats::kSoundEndings[0], .most = kMostSoundBytes},
+        {.folder = "sounds/", .ending = formats::kSoundEndings[1], .most = kMostSoundBytes},
+        {.folder = "music/", .ending = formats::kSoundEndings[0], .most = package::kMostEntryBytes},
+        {.folder = "music/", .ending = formats::kSoundEndings[1], .most = package::kMostEntryBytes},
         {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
         // Known only so that a mod with scripts gets a sentence of its own.
         {.folder = "scripts/", .ending = ".lua"},
@@ -247,11 +250,11 @@ private:
         }
     }
 
-    // music/battle-1.wav, sounds/click.wav: its name must be one of ours, and the game must be able to play it.
+    // music/battle-1.wav, sounds/click.flac: its name must be one of ours, and the game must be able to play it.
     void sound_file(const std::string& name) {
         const bool music = name.starts_with("music/");
         const std::size_t begin = name.find('/') + 1;
-        const std::string stem = name.substr(begin, name.size() - begin - 4);  // without ".wav"
+        const std::string stem = name.substr(begin, name.rfind('.') - begin);
         const formats::SoundPlace* const place = formats::sound_place(music, stem);
         if (place == nullptr) {
             package::tell(out_.problems,
@@ -263,6 +266,14 @@ private:
                                     std::format("das Spiel hat {} mit diesem Namen (openmoo2-tool mod sounds zeigt "
                                                 "alle): Die Datei bleibt weg",
                                                 music ? "keine Musik" : "keinen Ton")}});
+            return;
+        }
+        if (const auto other = std::ranges::find(mod_->sounds, place, &ModSound::place); other != mod_->sounds.end()) {
+            package::tell(out_.problems, {.file = name,
+                                          .text = {std::format("{} is for the same {}: keep one of them", other->file,
+                                                               music ? "piece of music" : "sound"),
+                                                   std::format("{} ist für {}: Behalte eine von beiden", other->file,
+                                                               music ? "dasselbe Musikstück" : "denselben Ton")}});
             return;
         }
         if (whole_) {
@@ -278,7 +289,10 @@ private:
             package::tell(out_.problems, std::move(problem));
             return;
         }
-        const auto shape = formats::read_wav_shape(**bytes, music);
+        auto shape = formats::read_sound_shape(**bytes, music);
+        if (shape && whole_) {
+            shape = formats::check_whole_sound(*bytes, *shape, music);
+        }
         if (!shape) {
             package::tell(out_.problems, {.file = name,
                                           .text = {shape.error().en, shape.error().de},

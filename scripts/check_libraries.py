@@ -49,6 +49,7 @@ UPSTREAM = {
     "catch2": "catchorg/Catch2",
     "sdl3": "libsdl-org/SDL",
     "lua": "lua/lua",
+    "flac": "xiph/flac",
     "wuffs": "google/wuffs",
     "inter": "rsms/inter",
     "openal": "kcat/openal-soft",
