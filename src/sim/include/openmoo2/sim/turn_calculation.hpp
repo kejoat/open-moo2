@@ -51,7 +51,8 @@
 //     the same turn (#2003), what an empire's technologies are worth is counted after everything a turn brings
 //     (#2006), and so are the warnings of money, food and freighters (#2007).
 //     Orders: the numbers of the largest design that the build screen makes begin with the colony shown before, the
-//     game's own stay as they were (#1972).
+//     game's own stay as they were (#1972); a refused peace of the small menu costs 10 points of the opinion, not 20
+//     more (#1973).
 #include <cstdint>
 
 namespace openmoo2::sim {
