@@ -19,6 +19,7 @@
 #include "../../src/app/src/turn_run.hpp"
 #include "../../src/app/src/turn_windows.hpp"
 #include "../new_game_input.hpp"
+#include "../test_tmp.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/run_turns.hpp"
@@ -86,13 +87,13 @@ ui::GalaxyMapScreen& map_of(ui::Screen& screen) {
 
 // The data folder opened anew without the file.
 void lose(Game& g, const std::string& file) {
-    fs::rename(g.data / file, g.data / (file + ".away"));
+    test::rename_when_free(g.data / file, g.data / (file + ".away"));
     g.session.assets.reset();
     g.session.files = std::make_unique<content::DataFiles>(g.data);
     app::open_assets(g.session);
 }
 void find_again(const Game& g, const std::string& file) {
-    fs::rename(g.data / (file + ".away"), g.data / file);
+    test::rename_when_free(g.data / (file + ".away"), g.data / file);
 }
 
 void run(ui::ScreenStack& stack, int ticks) {
