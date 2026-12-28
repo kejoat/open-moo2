@@ -7,7 +7,9 @@ It lets a program of ours (the hidden test "[.balance]", tests/app/balance_games
 under several sets of rules, and compares them game by game. Needs the player's data, so it runs on the owner's PC
 only, through local/tmp/heavy.py.
 
-  balance.py run DIR --program openmoo2_tests.exe --plan sum --games 1600      plays (a second call goes on)
+  balance.py batch DIR --program openmoo2_tests.exe [--before DIR2]            the one command for a batch: plays the sum, says
+                                                                               what changed since the batch before, guards
+  balance.py run DIR --program openmoo2_tests.exe --plan groups --games 600    plays a plan (a second call goes on)
   balance.py report DIR [--base O --arm R]                                     differences in percent with their 95 % range
   balance.py report DIR --other DIR2 --base R --arm R                          the same arm of two programs
   balance.py keep DIR --batch 154                                              adds our own numbers to docs/tools/balance.json
@@ -265,6 +267,7 @@ def report(args):
 
 
 # What the guard looks at: the size and the work of the computer empires, and what the person feels.
+KEPT_TOO = ("money", "strength", "largest", "person_colonies", "person_attacks", "person_attacked")
 GUARDED = tuple(("all", k) for k in ("people", "colonies", "industry", "research", "techs", "hulls")) + (
     ("person", "person_people"), ("person", "person_lives"), ("person", "person_taken"))
 KEPT = ROOT / "docs/tools/balance.json"
@@ -281,7 +284,7 @@ def numbers(folder, arm="R"):
     games = read(folder)
     out = defaultdict(dict)
     for (kind, k, t), d in sorted(compare(games, games, "O", arm).items()):
-        if kind == "all" or k.startswith("person_"):
+        if (kind, k) in GUARDED or k in KEPT_TOO and (kind == "all" or k.startswith("person_")):
             out[f"{kind}.{k}"][str(t)] = [round(d[0], 1), round(d[1], 1), d[3]]
     return dict(out)
 
@@ -291,7 +294,7 @@ def keep(args):
     file = Path(args.file)
     kept = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {"accepted": {}, "batches": {}}
     source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
-    kept["batches"][args.batch] = {"switches": recommended(source.read_text(encoding="utf-8")), "sum": numbers(args.dir)}
+    kept["batches"][args.batch] = {"switches": " ".join(recommended(source.read_text(encoding="utf-8"))), "sum": numbers(args.dir)}
     text = json.dumps(kept, indent=1, ensure_ascii=False)
     text = re.sub(r"\[\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(\d+)\s*\]", r"[\1, \2, \3]", text)  # one number of the table a line
     file.write_text(text + "\n", encoding="utf-8", newline="\n")
@@ -304,21 +307,43 @@ def guard(args):
     kept = json.loads(Path(args.file).read_text(encoding="utf-8"))
     last = kept["batches"][max(kept["batches"], key=lambda b: [int(x) for x in re.findall(r"\d+", b)])]
     found = numbers(args.dir) if args.dir else last["sum"]
-    bad = 0
+    bad, unsure = 0, []
     for kind, k in GUARDED:
         for turn, (percent, spread, games) in found.get(f"{kind}.{k}", {}).items():
             accepted = kept["accepted"].get(k, {}).get(turn, 0.0)
             what = verdict(percent, spread, accepted)
             bad += what == "outside"
-            if what != "inside":
+            if what == "open":
+                unsure.append(f"{k} {turn} ({percent:+.1f} +-{spread:.1f})")
+            if what == "outside":
                 print(f"{what:<8} {k} turn {turn}: {percent:+.1f} +-{spread:.1f} percent, accepted {accepted:+.1f}, {games} games")
     source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
     now = set(recommended(source.read_text(encoding="utf-8")))
-    new, gone = sorted(now - set(last["switches"])), sorted(set(last["switches"]) - now)
+    before = set(last["switches"].split())
+    new, gone = sorted(now - before), sorted(before - now)
     if new or gone:
         print(f"not measured yet: new {', '.join(new) or 'none'}; gone {', '.join(gone) or 'none'}")
+    if unsure:
+        print("cannot be told with so few games: " + ", ".join(unsure))
     print(f"{bad} number(s) outside the limit of {LIMIT} percent")
     return 1 if bad else 0
+
+
+def batch(args):
+    """Plays the sum of a batch, compares it with the batch before and guards it."""
+    args.plan, args.group, args.arm_list, args.first, args.turns, args.only = "sum", None, None, 0, 300, None
+    failed = play(args)
+    games = read(args.dir)
+    print("== original -> recommended")
+    result = compare(games, games, "O", "R")
+    print(table(result, "all", ALL))
+    print(table(result, "person", PERSON))
+    if args.before:
+        print("== recommended of the batch before -> recommended now (the same games, so small changes show)")
+        result = compare(read(args.before), games, "R", "R")
+        print(table(result, "all", ALL))
+        print(table(result, "person", PERSON))
+    return max(guard(args), failed)
 
 
 def main():
@@ -339,6 +364,16 @@ def main():
     r.add_argument("--jobs", type=int, default=6)
     r.add_argument("--only", choices=("person", "computer"))
     r.set_defaults(run=play)
+    b = sub.add_parser("batch")
+    b.add_argument("dir")
+    b.add_argument("--program", required=True, help="openmoo2_tests.exe of the batch")
+    b.add_argument("--before", help="folder of the batch before")
+    b.add_argument("--data", default=str(ROOT / "original/install/1.31-en"), help="folder of the player's data")
+    b.add_argument("--source", help="source folder of that program (for its list of switches)")
+    b.add_argument("--games", type=int, default=1200)
+    b.add_argument("--jobs", type=int, default=8)
+    b.add_argument("--file", default=str(KEPT))
+    b.set_defaults(run=batch)
     s = sub.add_parser("report")
     s.add_argument("dir")
     s.add_argument("--other")
