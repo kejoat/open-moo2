@@ -820,6 +820,23 @@ void tell_second_place(Session& session) {
                                 "FORTSETZEN im Hauptmenü findet ihn.")});
 }
 
+// The recording is too large for a save from now on (ReplayRecorder::fits). It is lost with the running program only,
+// and the game itself with nothing: one line in the message list, too.
+void tell_replay_too_large(Session& session) {
+    if (!session.comforts.message_log || !session.save || human_empires(session) != 1) {
+        return;
+    }
+    session.log.add(
+        {.turn = static_cast<std::int32_t>(save::full_stardate(*session.save) + 1 - kFirstStardate),
+         .text = tr(session,
+                    "The recording of this game has become too large to be saved with it. You can watch it "
+                    "until you leave the program; after the next load a new one begins. The game itself is "
+                    "saved as always.",
+                    "Die Aufzeichnung dieses Spiels ist zu groß geworden, um mit ihm gespeichert zu werden. "
+                    "Du kannst sie ansehen, bis du das Programm verlässt; nach dem nächsten Laden beginnt "
+                    "eine neue. Das Spiel selbst wird wie immer gespeichert.")});
+}
+
 // Fills the log and the run's stop list; skipped with several humans or when nobody asks.
 void record_turn_events(Session& session) {
     session.run.pending.clear();

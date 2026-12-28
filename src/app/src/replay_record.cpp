@@ -14,6 +14,7 @@
 #include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/pack.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/wide_save.hpp"
@@ -29,10 +30,12 @@ constexpr std::string_view kMagic = "RPL1";
 constexpr std::string_view kWideMagic = "RPL2";  // of a game for 13 empires; the rest is the same
 // Of a game with more colony and ship slots (#1382): behind the star slots stand these two and whether it is wide.
 constexpr std::string_view kRoomMagic = "RPL3";
+// A long recording: parts of one of the three above, one behind the other, each with its size and its packed size (0 =
+// it is not packed). Only these need it, so a program from before 2026-12-28 still reads every shorter one.
+constexpr std::string_view kPackedMagic = "RPL4";
+constexpr std::size_t kPackFrom = std::size_t{1} << 20U;  // so many bytes of entries are packed together
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
-constexpr std::size_t kMaxEntries = 1'000'000;
 constexpr std::size_t kMaxInTurn = 20'000;  // entries between two ends of a turn: far more than people give orders
-constexpr std::size_t kMaxRecord = std::size_t{128} << 20U;  // half of the largest Remake save
 constexpr std::uint64_t kMaxOptions = 1024;
 constexpr std::uint64_t kAny = 0xFFFF'FFFF;
 constexpr std::uint64_t kMaxEmpires = 16;
@@ -68,6 +71,7 @@ public:
 
     [[nodiscard]] bool ok() const noexcept { return ok_; }
     [[nodiscard]] bool at_end() const noexcept { return pos_ == data_.size(); }
+    [[nodiscard]] std::size_t place() const noexcept { return pos_; }
 
     std::uint64_t number() {
         std::uint64_t value = 0;
@@ -310,8 +314,10 @@ std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data) 
     return in.ok() && in.at_end() ? std::optional{std::move(part)} : std::nullopt;
 }
 
-// The record as bytes, with the digest of the last state.
-ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
+namespace {
+
+// Everything of a recording before the number of its entries.
+ReplayBytes beginning_of(const ReplayRecord& r) {
     const bool room = r.tables.colony_slots != save::kColonySlots || r.tables.ship_slots != save::kShipSlots;
     const std::string_view magic = room ? kRoomMagic : r.tables.wide ? kWideMagic : kMagic;
     ReplayBytes out(magic.begin(), magic.end());
@@ -332,29 +338,61 @@ ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
     put_number(out, r.tables.image_size);
     put_bytes(out, r.start);
     put_text(out, r.invader_prices);
+    return out;
+}
+
+void put_entry(ReplayBytes& out, const ReplayEntry& e) {
+    out.push_back(static_cast<std::uint8_t>(e.kind));
+    put_number(out, e.stardate);
+    put_number(out, e.rng);
+    put_bytes(out, e.data);
+    if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
+        put_number(out, e.options);
+        put_number(out, static_cast<std::uint64_t>(std::int64_t{e.council_winner} + 1));
+        out.push_back(e.over ? 1 : 0);
+        put_text(out, e.invader_prices);
+        out.insert(out.end(), e.after.begin(), e.after.end());
+    }
+}
+
+// How many bytes that has, or a few less.
+std::size_t size_of(const ReplayEntry& e) noexcept {
+    constexpr std::size_t kAround = 10, kOfTurn = 36;  // the numbers of every entry, and what only a turn has
+    const bool turn = e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken;
+    return kAround + e.data.size() + (turn ? kOfTurn + e.invader_prices.size() : 0);
+}
+
+std::shared_ptr<const ReplayPack> packed(const ReplayBytes& bytes, std::size_t entries) {
+    return std::make_shared<const ReplayPack>(
+        ReplayPack{.entries = entries, .size = bytes.size(), .bytes = pack_bytes(bytes)});
+}
+
+Unexpected<std::string> damaged(std::string_view what) {
+    return Unexpected<std::string>{std::format("the recording is damaged ({})", what)};
+}
+
+// Where the parts of a recording lie in its bytes.
+struct ReplayPlaces {
+    std::size_t count = 0;            // the number of its entries, behind the beginning
+    std::vector<std::size_t> ends{};  // of the number, then of each entry
+};
+
+}  // namespace
+
+// The record as bytes, with the digest of the last state.
+ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
+    ReplayBytes out = beginning_of(r);
     put_number(out, r.entries.size());
     for (const ReplayEntry& e : r.entries) {
-        out.push_back(static_cast<std::uint8_t>(e.kind));
-        put_number(out, e.stardate);
-        put_number(out, e.rng);
-        put_bytes(out, e.data);
-        if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
-            put_number(out, e.options);
-            put_number(out, static_cast<std::uint64_t>(std::int64_t{e.council_winner} + 1));
-            out.push_back(e.over ? 1 : 0);
-            put_text(out, e.invader_prices);
-            out.insert(out.end(), e.after.begin(), e.after.end());
-        }
+        put_entry(out, e);
     }
     out.insert(out.end(), end.begin(), end.end());
     return out;
 }
 
-Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> bytes) {
-    const auto damaged = [](std::string_view what) {
-        return Unexpected<std::string>{std::format("the recording is damaged ({})", what)};
-    };
-    if (bytes.size() > kMaxRecord) {
+// One that is not packed. `places` (when given) gets where its parts lie.
+static Expected<ReadReplay, std::string> parse_plain(std::span<const std::uint8_t> bytes, ReplayPlaces* places) {
+    if (bytes.size() > kMostReplayBytes) {
         return damaged("size");
     }
     Reader in(bytes);
@@ -362,6 +400,10 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     const bool wide = in.ok() && std::ranges::equal(magic, kWideMagic);
     const bool room = in.ok() && std::ranges::equal(magic, kRoomMagic);
     if (!in.ok() || (!wide && !room && !std::ranges::equal(magic, kMagic))) {
+        if (in.ok() && magic[3] > kPackedMagic[3] && magic[3] <= '9' &&
+            std::ranges::equal(magic.first(3), kMagic.substr(0, 3))) {
+            return Unexpected<std::string>{"the recording was written by a newer version of OpenMOO2"};
+        }
         return damaged("start");
     }
     ReadReplay out;
@@ -390,9 +432,15 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     r.tables.image_size = in.upto(kMaxImage);
     r.start = in.bytes();
     r.invader_prices = in.text(kMaxPrices);
+    if (places != nullptr) {
+        places->count = in.place();
+    }
     const std::uint64_t count = in.number();
-    if (!in.ok() || count > kMaxEntries) {
+    if (!in.ok() || count > kMostReplayEntries) {
         return damaged("header");
+    }
+    if (places != nullptr) {
+        places->ends.push_back(in.place());
     }
     std::size_t in_turn = 0;
     for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
@@ -426,6 +474,9 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
             return damaged("program");
         }
         r.entries.push_back(std::move(e));
+        if (places != nullptr) {
+            places->ends.push_back(in.place());
+        }
     }
     out.end = in.digest();
     if (!in.ok() || !in.at_end()) {
@@ -434,8 +485,66 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     return out;
 }
 
+Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> bytes) {
+    Reader in(bytes);
+    if (!std::ranges::equal(in.take(kPackedMagic.size()), kPackedMagic)) {
+        return parse_plain(bytes, nullptr);
+    }
+    // All parts unpacked are a recording as before.
+    struct Part {
+        std::size_t begin = 0, end = 0;
+        std::span<const std::uint8_t> packed{};
+    };
+    ReplayBytes plain;
+    std::vector<Part> parts;
+    while (!in.at_end()) {
+        const std::uint64_t size = in.number();
+        const std::uint64_t packed_size = in.number();
+        const std::size_t begin = plain.size();
+        if (!in.ok() || size > kMostReplayBytes - begin) {
+            return damaged("size of a part");
+        }
+        const auto part = in.take(packed_size == 0 ? size : packed_size);
+        if (!in.ok()) {
+            return damaged("a part is cut off");
+        }
+        if (packed_size == 0) {
+            plain.insert(plain.end(), part.begin(), part.end());
+        } else if (unpack_bytes(part, static_cast<std::size_t>(size), plain)) {
+            parts.push_back({.begin = begin, .end = plain.size(), .packed = part});
+        } else {
+            return damaged("a packed part");
+        }
+    }
+    ReplayPlaces places;
+    auto out = parse_plain(plain, &places);
+    if (!out) {
+        return out;
+    }
+    // The parts are kept as they are, when they are the beginning and then whole entries without a gap.
+    std::size_t entries = 0;
+    for (const Part& p : parts) {
+        const bool first = out->packs.empty();
+        if (first ? p.begin != 0 || p.end != places.count : p.begin != places.ends[entries]) {
+            break;
+        }
+        if (!first) {
+            const auto end = std::ranges::lower_bound(places.ends, p.end);
+            if (end == places.ends.end() || *end != p.end) {
+                break;
+            }
+            entries = static_cast<std::size_t>(end - places.ends.begin());
+        }
+        out->packs.push_back(std::make_shared<const ReplayPack>(
+            ReplayPack{.entries = entries, .size = p.end - p.begin, .bytes = {p.packed.begin(), p.packed.end()}}));
+    }
+    return out;
+}
+
 void ReplayRecorder::reset() noexcept {
     record_.reset();
+    packs_.clear();
+    bytes_ = 0;
     anchor_.reset();
     player_fresh_ = false;
     player_jobs_.reset();
@@ -463,6 +572,8 @@ void ReplayRecorder::start(const Session& session) {
         r.invader_prices = format_invader_prices(*session.invader_prices);
     }
     record_ = std::move(r);
+    packs_.clear();
+    bytes_ = 0;
     player_fresh_ = true;
     OPENMOO2_LOG_DEBUG("app", "replay: a recording starts, image {} bytes", r.tables.image_size);
     anchor_ = session.save;
@@ -485,11 +596,13 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
         } else {
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
+            packs_ = std::move(read->packs);
             anchor_ = session.save;
             const bool unsaved = !rule_option_on(session, "fix.invaders.tables_in_save");
             own_tables_ = unsaved;
             take_over(session);
             own_tables_ = own_tables_ || (unsaved && turn_waits(session));
+            pack_old();
             return;
         }
     }
@@ -565,16 +678,16 @@ void ReplayRecorder::rules_changed(const Session& session) {
 
 // A loaded game may get longer tables (#1789). The recording goes on with them: a part of its own holds the game in
 // them, so everything before it can still be watched.
-std::shared_ptr<const save::SaveFile> ReplayRecorder::lengthen(const Session& session, ReplayRecord& record,
+std::optional<ReplayRecorder::Longer> ReplayRecorder::lengthen(const Session& session, const save::SaveFile& anchor,
                                                                std::size_t image_size) const {
-    auto longer = std::make_shared<save::SaveFile>(*anchor_);
+    auto longer = std::make_shared<save::SaveFile>(anchor);
     if (!save::give_planets_room(*longer)) {
-        return nullptr;
+        return std::nullopt;
     }
     (void)save::mend_links(*longer, false);  // as the loaded game: nobody plays an image that names what is not there
     const ReplayBytes image = replay_image(*longer);
     if (image.empty() || image.size() != image_size) {
-        return nullptr;
+        return std::nullopt;
     }
     ReplayPart here{
         .version = this_replay_program(),
@@ -587,12 +700,11 @@ std::shared_ptr<const save::SaveFile> ReplayRecorder::lengthen(const Session& se
     if (session.invader_prices) {
         here.invader_prices = format_invader_prices(*session.invader_prices);
     }
-    record.entries.push_back({.kind = ReplayEntry::Kind::program,
-                              .stardate = save::full_stardate(*longer),
-                              .rng = longer->header.rng_seed,
-                              .data = encode_replay_part(here)});
-    OPENMOO2_LOG_DEBUG("app", "replay: the game has longer tables from entry {} on", record.entries.size());
-    return longer;
+    ReplayEntry part{.kind = ReplayEntry::Kind::program,
+                     .stardate = save::full_stardate(*longer),
+                     .rng = longer->header.rng_seed,
+                     .data = encode_replay_part(here)};
+    return Longer{.game = std::move(longer), .part = std::move(part)};
 }
 
 // Records changes made outside of orders and turns since the last entry.
@@ -613,8 +725,10 @@ void ReplayRecorder::catch_up(const Session& session) {
     ReplayBytes from = replay_image(*anchor_);
     const ReplayBytes to = replay_image(*session.save);
     if (from.size() != to.size() && !to.empty()) {
-        if (auto longer = lengthen(session, *record_, to.size())) {
-            anchor_ = std::move(longer);
+        if (auto longer = lengthen(session, *anchor_, to.size())) {
+            record_->entries.push_back(std::move(longer->part));
+            OPENMOO2_LOG_DEBUG("app", "replay: the game has longer tables from entry {} on", record_->entries.size());
+            anchor_ = std::move(longer->game);
             from = replay_image(*anchor_);
             player_fresh_ = true;  // whoever plays it takes that image and its invaders' tables
             own_tables_ = false;
@@ -702,32 +816,122 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
                        static_cast<int>(entry.kind));
     record_->entries.push_back(std::move(entry));
     anchor_ = session.save;
+    pack_old();
+}
+
+void ReplayRecorder::pack_old() {
+    const std::vector<ReplayEntry>& all = record_->entries;
+    std::size_t begin = packs_.empty() ? 0 : packs_.back()->entries;
+    std::size_t rest = 0;  // bytes of the entries from `begin` on
+    for (std::size_t n = begin; n < all.size(); ++n) {
+        rest += size_of(all[n]);
+    }
+    if (packs_.empty() && rest >= kPackFrom) {
+        packs_.push_back(packed(beginning_of(*record_), 0));
+    }
+    while (rest >= kPackFrom) {
+        ReplayBytes part;
+        std::size_t n = begin;
+        for (; n < all.size() && part.size() < kPackFrom; ++n) {
+            put_entry(part, all[n]);
+            rest -= size_of(all[n]);
+        }
+        packs_.push_back(packed(part, n));
+        OPENMOO2_LOG_DEBUG("app", "replay: entries {} to {} are packed, {} bytes as {}", begin, n - 1, part.size(),
+                           packs_.back()->bytes.size());
+        begin = n;
+    }
+    bytes_ = rest;
+    for (const auto& p : packs_) {
+        bytes_ += p->size;
+    }
+}
+
+bool ReplayRecorder::fits() const noexcept {
+    return !record_ || (bytes_ <= kMostReplayBytes && record_->entries.size() <= kMostReplayEntries);
 }
 
 // The recording to write into a save, brought up to the written state.
-ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile& written) const {
+ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile& written, const Mark* until) const {
     if (!can_record(session) || !record_) {
         return {};
     }
+    const std::vector<ReplayEntry>& all = record_->entries;
+    if (until != nullptr && (until->entries > all.size() || !until->anchor)) {
+        until = nullptr;  // as back_to: no place of this recording
+    }
+    const std::size_t entries = until != nullptr ? until->entries : all.size();
     const ReplayBytes to = replay_image(written);
     // Marks made since the last step and the name of the save go with it, without changing the recorder.
-    ReplayRecord r = *record_;
-    ReplayBytes from = replay_image(*anchor_);
+    std::vector<ReplayEntry> added;
+    const save::SaveFile& anchor = until != nullptr ? *until->anchor : *anchor_;
+    ReplayBytes from = replay_image(anchor);
     if (from.size() != to.size() && !to.empty()) {  // loaded, and saved before anything was done
-        if (const auto longer = lengthen(session, r, to.size())) {
-            from = replay_image(*longer);
+        if (auto longer = lengthen(session, anchor, to.size())) {
+            from = replay_image(*longer->game);
+            added.push_back(std::move(longer->part));
         }
     }
     if (from.size() != to.size() || to.empty()) {
         return {};
     }
     if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
-        r.entries.push_back({.kind = ReplayEntry::Kind::change,
-                             .stardate = save::full_stardate(written),
-                             .rng = written.header.rng_seed,
-                             .data = std::move(patch)});
+        added.push_back({.kind = ReplayEntry::Kind::change,
+                         .stardate = save::full_stardate(written),
+                         .rng = written.header.rng_seed,
+                         .data = std::move(patch)});
     }
-    return encode_replay(r, replay_digest(to));
+    // The packed parts up to that place, then the entries behind them.
+    const auto unusable = std::ranges::find_if(packs_, [&](const auto& p) { return p->entries > entries; });
+    const std::span<const std::shared_ptr<const ReplayPack>> packs(packs_.begin(), unusable);
+    ReplayBytes number;
+    put_number(number, entries + added.size());
+    ReplayBytes tail;
+    for (std::size_t n = packs.empty() ? 0 : packs.back()->entries; n < entries; ++n) {
+        put_entry(tail, all[n]);
+    }
+    for (const ReplayEntry& e : added) {
+        put_entry(tail, e);
+    }
+    const Sha256Digest end = replay_digest(to);
+    tail.insert(tail.end(), end.begin(), end.end());
+    ReplayBytes out;
+    std::size_t size = number.size() + tail.size();
+    if (packs.size() < 2) {  // short: as every program reads it
+        out = beginning_of(*record_);
+        size += out.size();
+        out.insert(out.end(), number.begin(), number.end());
+        out.insert(out.end(), tail.begin(), tail.end());
+    } else {
+        const auto put_part = [&out](std::size_t whole, std::size_t packed_size, const ReplayBytes& bytes) {
+            put_number(out, whole);
+            put_number(out, packed_size);
+            out.insert(out.end(), bytes.begin(), bytes.end());
+        };
+        std::size_t room = 64 + tail.size();
+        for (const auto& p : packs) {
+            room += p->bytes.size() + 16;
+        }
+        out.reserve(room);
+        out.assign(kPackedMagic.begin(), kPackedMagic.end());
+        for (std::size_t k = 0; k < packs.size(); ++k) {
+            size += packs[k]->size;
+            put_part(packs[k]->size, packs[k]->bytes.size(), packs[k]->bytes);
+            if (k == 0) {
+                put_part(number.size(), 0, number);
+            }
+        }
+        put_part(tail.size(), 0, tail);
+    }
+    if (size > kMostReplayBytes || entries + added.size() > kMostReplayEntries) {
+        // No load would take it, and it would only cost the game its room in the file.
+        OPENMOO2_LOG_WARN("app",
+                          "replay: a recording of {} bytes and {} entries is too large for a save (at most {} "
+                          "and {}) and is left out",
+                          size, entries + added.size(), kMostReplayBytes, kMostReplayEntries);
+        return {};
+    }
+    return out;
 }
 
 // mark() and back_to(): an undone order leaves the recording too.
@@ -741,6 +945,9 @@ void ReplayRecorder::back_to(const Mark& mark) {
     }
     OPENMOO2_LOG_TRACE("app", "replay: back to {} entries", mark.entries);
     record_->entries.resize(mark.entries);
+    while (!packs_.empty() && packs_.back()->entries > mark.entries) {
+        packs_.pop_back();
+    }
     anchor_ = mark.anchor;
     player_fresh_ = false;
     player_jobs_.reset();

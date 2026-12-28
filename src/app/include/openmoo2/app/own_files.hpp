@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The save files the session wrote or loaded for the running game, with their content (#580). While a file and its
-// sidecar hold exactly these bytes, the program knows whose game it is and does not take it apart before writing over
-// it (Keeping, kept_games.hpp).
+// The save files the session wrote or loaded for the running game, with the size and the SHA-256 of their content
+// (#580). While a file and its sidecar hold exactly these bytes, the program knows whose game it is and does not take
+// it apart before writing over it (Keeping, kept_games.hpp).
 #include <compare>
 #include <cstdint>
 #include <filesystem>
@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 
 namespace openmoo2::app {
@@ -46,9 +47,18 @@ struct GameProgress {
     friend auto operator<=>(const GameProgress&, const GameProgress&) = default;
 };
 
+// What tells one content of a file from every other: the bytes themselves would stay in memory once for each file, and
+// a save of a long game has many megabytes (#1954).
+struct ContentMark {
+    std::uint64_t size = 0;
+    Sha256Digest digest{};
+    bool own_sum = false;  // the digest is the one a Remake save ends with: about everything before it
+    friend bool operator==(const ContentMark&, const ContentMark&) = default;
+};
 struct OwnFile {
-    save::SaveContent content{};  // the bytes of the file and of its sidecar
-    GameIdentity game{};          // the game they hold
+    ContentMark save{};
+    std::optional<ContentMark> sidecar{};
+    GameIdentity game{};  // the game they hold
     GameProgress progress{};
 };
 
@@ -78,7 +88,7 @@ struct OwnFiles {
     std::set<std::filesystem::path> waited_for{};
     // As the game stood after loading, to see at the end whether anything was played or ordered (nothing_played).
     std::shared_ptr<const save::SaveFile> loaded_game{};
-    std::shared_ptr<const save::Sidecar> loaded_settings{};
+    std::shared_ptr<const save::Sidecar> loaded_settings{};  // of its recording only the digest (settings_mark)
     std::filesystem::path loaded_from{};
     // The game after screens that were only looked at since (note_look), and how many lines its journal had then.
     std::shared_ptr<const save::SaveFile> looked_at{};

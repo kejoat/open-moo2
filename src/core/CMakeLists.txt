@@ -19,6 +19,7 @@ openmoo2_add_module(core SOURCES
     src/log.cpp
     src/scopes.cpp
     src/crash.cpp
+    src/pack.cpp
     src/sha256.cpp
     src/safe_file.cpp
     src/folder_lock.cpp

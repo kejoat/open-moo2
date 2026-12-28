@@ -135,6 +135,40 @@ bool holds(const fs::path& file, const save::SaveContent& content, std::chrono::
                    : !content.sidecar && sidecar.error().why == ReadError::Why::missing;
 }
 
+// A save that was built or read just now ends with its own SHA-256: that is taken over instead of working out another.
+ContentMark mark_of(std::span<const std::uint8_t> bytes) {
+    if (const auto sum = save::remake_save_sum(bytes)) {
+        return {.size = bytes.size(), .digest = *sum, .own_sum = true};
+    }
+    Sha256 sha;
+    sha.update(bytes);
+    return {.size = bytes.size(), .digest = sha.finish()};
+}
+// Whether these are the marked bytes. Of a Remake save the checksum is worked out anew: a file changed from outside may
+// still end with the old one.
+bool are(std::span<const std::uint8_t> bytes, const ContentMark& mark) {
+    if (bytes.size() != mark.size || (mark.own_sum && save::remake_save_sum(bytes) != mark.digest)) {
+        return false;
+    }
+    Sha256 sha;
+    sha.update(mark.own_sum ? bytes.first(bytes.size() - save::kRemakeSumsSize) : bytes);
+    return sha.finish() == mark.digest;
+}
+// The same as holds() for a file of the session.
+bool holds(const fs::path& file, const OwnFile& own) {
+    std::error_code ec;
+    if (fs::file_size(file, ec) != own.save.size || ec) {
+        return false;  // no need to read it
+    }
+    const auto save = read_file_bytes(file, save::kRemakeMaxFileSize);
+    if (!save || !are(*save, own.save)) {
+        return false;
+    }
+    const auto sidecar = read_file_text(save::sidecar_path(file), save::kMaxSidecarFile);
+    return sidecar ? own.sidecar && are(bytes_of(*sidecar), *own.sidecar)
+                   : !own.sidecar && sidecar.error().why == ReadError::Why::missing;
+}
+
 // The number of a kept game; 0 = the name of something else. In any letter case.
 int kept_number(const fs::path& file) {
     const std::string name = content::to_upper_ascii(content::to_utf8(file.stem()));
@@ -605,9 +639,16 @@ bool is_kept_game(const fs::path& file) {
     return kept_number(file) != 0;
 }
 
+OwnFile own_file(const save::SaveContent& content, GameIdentity game, GameProgress progress) {
+    return {.save = mark_of(content.save),
+            .sidecar = content.sidecar ? std::optional{mark_of(bytes_of(*content.sidecar))} : std::nullopt,
+            .game = std::move(game),
+            .progress = progress};
+}
+
 bool still_holds(const Session& session, const fs::path& file) {
     const auto known = session.own_files->files.find(file);
-    return known != session.own_files->files.end() && holds(file, known->second.content);
+    return known != session.own_files->files.end() && holds(file, known->second);
 }
 
 Keeping::Keeping(const Session& session, SaveWriter who, const save::SaveFile& game)
@@ -633,7 +674,7 @@ bool Keeping::make_way(const fs::path& file) {
     if (const auto known = own.files.find(file); known != own.files.end() && !won && known->second.game == running_ &&
                                                  known->second.progress.maps == now_.maps &&
                                                  (classic_ || known->second.progress <= now_) &&
-                                                 holds(file, known->second.content)) {
+                                                 holds(file, known->second)) {
         OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
         own.waited_for.erase(file);
         return true;

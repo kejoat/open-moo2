@@ -94,6 +94,8 @@ inline constexpr std::string_view kRulesOrder = "rules";
 // Whether both name the same file; an empty one names none.
 [[nodiscard]] bool same_file(const std::filesystem::path& a, const std::filesystem::path& b);
 
+// A file of the session with this content: a save that was just written or loaded without a fault.
+[[nodiscard]] OwnFile own_file(const save::SaveContent& content, GameIdentity game, GameProgress progress);
 // Whether a file holds, byte for byte, what the session has written there or loaded from there (#580).
 [[nodiscard]] bool still_holds(const Session& session, const std::filesystem::path& file);
 

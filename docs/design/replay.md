@@ -97,9 +97,39 @@ not end with the same game, a new record starts.
 `app/replay_player.hpp` plays it in a session of its own, without a save folder and without comforts, and compares
 after every step. It keeps the game every 25 turns for going back.
 
+## Long games (#1954)
+
+A turn kept as it was costs little in a small game and about 30 KB in the largest ones. So with many battles by hand the recording is most of the save.
+
+- **Old turns are packed once.** As soon as there is 1 MiB of entries that are not packed, the recorder packs them (`ReplayPack`, `core/pack.hpp`: bytes that stood
+  there before are replaced by the way back to them, laid out much like an LZ4 block; our own code). Every save then only copies the packed parts and adds the rest.
+  Taking an order back, or a save while a window of the turn is unread, goes back in front of a packed part; those entries are then written plain again.
+- **The form:** such a recording begins with `RPL4`. Then come its parts, each with its size, its packed size (0 = it is not packed) and its bytes; unpacked and put
+  together they are a recording that begins with one of the three other marks. A shorter one is written as before, byte for byte. A program from before 2026-12-28
+  takes `RPL4` for damaged, says so in its log and starts a new recording; the game itself loads there.
+- **Too large for a save:** a recording above the limits below is left out of the save, because no load would take it. The log says so at every save, and the
+  player reads it once in the message list (with one person at the computer and the list switched on). It can be watched until the program is left. Before, such
+  a recording was written and then given up at the next load without a word.
+- **In memory** the session keeps of its own files only size and SHA-256 (`ContentMark`), not the content.
+
+Measured on 2026-12-28 (Ryzen PC with 32 threads and an SSD, `windows-checked` build, other programs ran beside it): 13 empires, 254 stars, 600 turns, 366 colonies and 2000
+ships at the end, four of five turns kept as after a battle by hand. The middle one of three rounds.
+
+| | Before | Now |
+|---|---|---|
+| the recording in the save (9.8 MB of entries) | 9.8 MB | 4.7 MB |
+| the save after 12 more turns | 11.0 MB | 6.0 MB |
+| one save into a file of its own | 106 ms | 46 ms |
+| one automatic save into slot 10, with the look at what stands there | 120 ms | 83 ms |
+| memory the program needs more after 12 saves into 12 files | 147 MB | 5 to 9 MB |
+| loading the recording (part of loading the save) | 9 ms | 30 ms |
+
+Most of what is left is the SHA-256 of the file. Between turn 500 and 600 the recording grew by 23 KB a turn before it is packed. If that goes on, a game of 1000 turns has a
+save of about 10 MB (reckoned, not played).
+
 ## Limits
 
-A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet, 255 star, 1275 colony and 2000 ship slots. It
+A recording is, before it is packed, at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet, 255 star, 1275 colony and 2000 ship slots. It
 begins with `RPL1`, for 13 empires with `RPL2`, and with more colony or ship records than the original's with `RPL3`: then these two numbers and whether
 it has 13 empires follow the star slots (#1382). An order has at most 16384 characters (a move of 2000 ships has up to 10 000); between two ends of a turn there are at most 20 000 entries. Size and shape of the recorded game
 at its end are those of the game it belongs to. A recorded game is looked at like a save that is loaded: when its records name others that do not exist (#689), or
@@ -109,7 +139,7 @@ and a new recording starts. In the Remake save the section is plain bytes, so re
 
 Measured (release build, 143 stars, 150 turns without battles): the recording is 40 KB (the game itself is 222 KB),
 writing it takes 0.7 ms and reading it 0.9 ms; playing all 150 turns again takes 0.6 s. A turn kept as it was (battles)
-costs 1.4 KB on average and 3 KB at most, so 150 such turns stay near 0.25 MB: no further limit is needed.
+costs 1.4 KB on average there and 3 KB at most. The largest games need twenty times as much ("Long games").
 
 ## Tests
 
@@ -117,5 +147,5 @@ costs 1.4 KB on average and 3 KB at most, so 150 such turns stay near 0.25 MB: n
 games played for some turns and played again byte for byte, a difference reported, other versions and rules refused.
 `same_game_test.cpp`: the same without data, with other views, other programs and other tables of the invaders. The hidden case `[.replay-games]`
 (`replay_games_test.cpp`, `MOO2_LBX_DIR`) plays whole games through the windows, by lot, with battles by hand, several people, campaigns, saves
-and loads, and watches them with every view and speed. The hidden case `[.replay-perf]` measures size and time. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
+and loads, and watches them with every view and speed. `replay_pack_test.cpp`: long recordings, packed, taken back, damaged and too large. The hidden case `[.replay-perf]` (`replay_perf_test.cpp`) measures size, time and memory. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
 from `tests/fuzz/make_replay_seeds.py`).

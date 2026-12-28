@@ -234,7 +234,7 @@ struct ContinueGame {
 
 // The session knows that `file` holds `content`, a save of `game` (#580): a Keeping does not take it apart while file
 // and sidecar hold exactly that.
-void remember_own_file(const Session& session, const std::filesystem::path& file, save::SaveContent content,
+void remember_own_file(const Session& session, const std::filesystem::path& file, const save::SaveContent& content,
                        GameIdentity game, GameProgress progress);
 
 // The save of every turn (settings `auto_save_every_turn` and `autosave_slots`): `game` goes to AUTOSAVE of `dir`, up
