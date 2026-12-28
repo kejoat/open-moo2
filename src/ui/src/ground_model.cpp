@@ -505,11 +505,14 @@ void GroundModel::shot_sounds(GroundUnit& u) {
     const GroundUnit& t = of(1 - u.side)[static_cast<std::size_t>(u.target)];
     if (u.beam == 5) {
         const bool armour_lost = t.cls == 0 && t.state == UnitState::dying;
-        sounds_.push_back({armour_lost ? audio::Effect::explosion_large : audio::Effect::ground_hit, Kind::play});
+        const render::Point aim = aim_point(t, setup_.alt_armour);
+        sounds_.push_back({.effect = armour_lost ? audio::Effect::explosion_large : audio::Effect::ground_hit,
+                           .spot = audio::EffectSpot{t.x + aim.x, t.y + aim.y, t.side}});
     }
     if (const Rifle* rifle = rifle_of(blocks_[u.side][0x2D]); u.beam == 0 && rifle != nullptr) {
         u.beam_sound = rifle->sound;
-        sounds_.push_back({rifle->sound, Kind::play});
+        const render::Point m = muzzle(u, setup_.alt_armour);
+        sounds_.push_back({.effect = rifle->sound, .spot = audio::EffectSpot{u.x + m.x, u.y + m.y, u.side}});
     }
     if (u.beam == 10 && u.beam_sound) {
         sounds_.push_back({*u.beam_sound, Kind::fade});
@@ -600,7 +603,9 @@ void GroundModel::next_action(GroundUnit& u) {
     }
     keep_on_field(u);
     if (u.state == UnitState::walking && u.cls == 0 && !u.walk_sound) {
-        sounds_.push_back({audio::Effect::engine_start, Kind::play});
+        const GroundAnim a = anim(u);
+        sounds_.push_back(
+            {.effect = audio::Effect::engine_start, .spot = audio::EffectSpot{u.x + a.w / 2, u.y + a.h / 2, u.side}});
         u.walk_sound = true;
     }
 }

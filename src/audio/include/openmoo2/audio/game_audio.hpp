@@ -122,12 +122,32 @@ struct Volumes {
 // Whether the music steps back for this entry (#1877): what blows up, a boarding, the call of a new turn.
 [[nodiscard]] bool music_steps_back_for(std::uint8_t entry) noexcept;
 
+// Where in its scene an effect happens (#1979): pixels of the battlefield, or of the picture of the ground combat,
+// where the two sides move apart in a wide window. The screen makes an EffectPlace of it when the picture is shown.
+struct EffectSpot {
+    int x = 0;
+    int y = 0;
+    int side = 0;
+    friend bool operator==(const EffectSpot&, const EffectSpot&) = default;
+};
+// The same as the player sees it, in percent of half the shown picture: -100 is its left edge, 100 its right one;
+// `away` is how far beyond the nearest edge it is, 0 = in sight.
+struct EffectPlace {
+    int across = 0;
+    int away = 0;
+    friend bool operator==(const EffectPlace&, const EffectPlace&) = default;
+};
+// Of a spot at (x, y) from the picture's corner, `width` by `height` large.
+[[nodiscard]] EffectPlace place_in_picture(int x, int y, int width, int height) noexcept;
+
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {
     enum class Kind : std::uint8_t { play, fade, stop_all };
     Effect effect = Effect::click;
     Kind kind = Kind::play;
-    int pitch = 0;  // played so many samples a second faster or slower
+    int pitch = 0;                     // played so many samples a second faster or slower
+    std::optional<EffectSpot> spot{};  // where it happens; none: a box, a click, something nobody may know the place of
+    std::optional<EffectPlace> place{};  // where that is in the picture; none: in the middle, as in the original
     friend bool operator==(const EffectOrder&, const EffectOrder&) = default;
 };
 // The SOUND.LBX entry of an effect, and names for the log.
@@ -168,6 +188,10 @@ public:
     [[nodiscard]] virtual bool has_track(TrackId /*track*/) const { return true; }
     // `pitch` is added to the sound's rate.
     virtual bool play_effect(std::uint8_t entry, int pitch) = 0;
+    // The same from a place in the picture; a backend without places plays it in the middle.
+    virtual bool play_effect_at(std::uint8_t entry, int pitch, const EffectPlace& /*place*/) {
+        return play_effect(entry, pitch);
+    }
     // The newest sound of the entry that still plays fades out within about half a second.
     virtual void fade_effect(std::uint8_t /*entry*/) {}
     virtual void stop_effects() {}
@@ -207,7 +231,9 @@ public:
     void next_track();
     // A sound device was plugged in: music that could not start before starts now; music that plays goes on.
     void device_came();
-    void effect(Effect e, int pitch = 0);
+    void effect(Effect e, int pitch = 0, const std::optional<EffectPlace>& place = {});
+    // Remake (#1979): effects come from their place. Off, as in Classic, the backend never hears of one.
+    void set_places(bool on) noexcept { places_ = on; }
     void order(const EffectOrder& o);
     // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.
     void tick();
@@ -237,6 +263,7 @@ private:
     int theme_ = 0;
     TrackId track_ = 0;
     bool all_tracks_ = false;
+    bool places_ = false;
     std::vector<TrackId> to_come_{};  // the mixed order, the next one last
     bool pending_follow_ = false;     // the current one-shot track is followed by background music
     bool followed_ = false;           // and that has begun, while the same screen is still in front

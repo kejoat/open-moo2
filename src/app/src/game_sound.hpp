@@ -104,7 +104,10 @@ public:
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
     [[nodiscard]] bool has_track(audio::TrackId track) const override { return find_track(track, false).has_value(); }
-    bool play_effect(std::uint8_t entry, int pitch) override;
+    bool play_effect(std::uint8_t entry, int pitch) override { return play(entry, pitch, nullptr); }
+    bool play_effect_at(std::uint8_t entry, int pitch, const audio::EffectPlace& place) override {
+        return play(entry, pitch, &place);
+    }
     void fade_effect(std::uint8_t entry) override;
     void stop_effects() override;
     // Once for every picture that is drawn. A fade goes by the time since the last call, for a picture can last as
@@ -166,14 +169,15 @@ private:
     std::vector<std::unique_ptr<audio::VolumeSink>> effect_sinks_{};  // one for each voice
     std::size_t next_effect_ = 0;
     [[nodiscard]] std::size_t voice_for_next() const;
+    bool play(std::uint8_t entry, int pitch, const audio::EffectPlace* place);
     void let_fall(std::size_t voice, std::uint64_t a_second);  // to silence within this part of a second
     // What each effect channel plays: a view into the archive kept by files_.
     struct Playing {
         std::uint8_t entry = 0;
         std::span<const std::uint8_t> samples{};
         audio::PcmFormat format{};
-        std::uint64_t number = 0;             // counts the started effects
-        std::vector<std::uint8_t> falling{};  // the end of a sound that was made here; `samples` lies in it
+        std::uint64_t number = 0;          // counts the started effects
+        std::vector<std::uint8_t> made{};  // samples that were made here for this voice alone; `samples` lies in it
     };
     std::vector<Playing> playing_{};
     // Bytes that lay in each queue after the last look or change: the effect channels, then the music.
