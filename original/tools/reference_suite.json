@@ -1074,7 +1074,7 @@
     "series": "refs:recorded-games/player-rest-G1",
     "args": [
      "--known",
-     "12:turn,15:turn,20:orders,20:turn,22:turn,29:turn,36:turn,40:turn,57:orders,62:orders,83:orders,95:orders,95:turn,96:orders,96:turn,97:orders,97:turn,98:orders,98:turn,99:orders,99:turn,100:orders,100:turn,101:orders,101:turn,102:turn,103:turn,104:orders",
+     "12:turn,15:turn,20:orders,20:turn,22:turn,29:turn,36:turn,40:turn,57:orders,62:orders,79:orders,83:orders,95:orders,95:turn,96:orders,96:turn,97:orders,97:turn,98:orders,98:turn,99:orders,99:turn,100:orders,100:turn,101:orders,101:turn,102:turn,103:turn,104:orders",
      "--jobs",
      "4"
     ]
