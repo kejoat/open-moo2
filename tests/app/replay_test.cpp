@@ -639,7 +639,8 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         // A recording of an older program does not say which switches it did not have; it is played with what that
         // program did, and comes out the same (#1030).
         app::ReplayRecord old = *s.replay.record();
-        std::erase_if(old.options, [](const std::string& o) { return o.starts_with('-'); });
+        // The line of the original's way says how this game calculates, not what a program knew: it stays (#1820).
+        std::erase_if(old.options, [](const std::string& o) { return o.starts_with('-') && o != sim::kOriginalWays; });
         CHECK(old.options.size() < s.replay.record()->options.size());
         auto older = app::ReplayPlayer::open(s, old);
         REQUIRE(older.has_value());
