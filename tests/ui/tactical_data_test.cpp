@@ -9,18 +9,26 @@
 // Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles and the panel's text
 // windows, portrait and radar, which the remake does not draw yet (kTextWindows).
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "../sim/tactical_cases.inc"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/tactical_anim.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 using namespace openmoo2;
+namespace sf = sim::sf;
 
 namespace {
 
@@ -43,6 +51,23 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
 std::string read_all(const std::string& path) {
     std::ifstream f(content::from_utf8(path), std::ios::binary);
     return std::string{std::istreambuf_iterator<char>(f), {}};
+}
+
+// OPENMOO2_PICTURES_DIR: the picture as a file there, for looking at it; nothing without it.
+void write_picture(const ui::Surface& surface, const std::string& name) {
+    const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    if (folder.empty()) {
+        return;
+    }
+    const formats::Palette palette = surface.rgb_palette();
+    std::vector<std::uint8_t> rgb;
+    for (const std::uint8_t i : surface.pixels().pixels()) {
+        rgb.insert(rgb.end(), {palette.colors[i].r, palette.colors[i].g, palette.colors[i].b});
+    }
+    const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                             static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+    std::ofstream(content::from_utf8(folder) / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
 }
 
 }  // namespace
@@ -129,4 +154,68 @@ TEST_CASE("tactical screen: the screen equals DOSBox captures of the original (n
         ++checked;
     }
     CHECK(checked > 0);
+}
+
+// The panel of an invented battle through the way the screen draws it, the current ship with eight times the sixth
+// weapon of the list, several pieces, heavy mount, forward arc (#1840). `name` = another name for every technology.
+TEST_CASE("tactical screen: a long weapon name stays in the list of the panel (needs MOO2_LBX_DIR)",
+          "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::CombatRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    const auto parsed = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(parsed.has_value());
+    sim::TacticalState state = parsed->state;
+    state.side_auto = 0;
+    state.combat.players.w8(state.combat.ships.u8(1, sf::owner), sim::pf::control, 0x64);
+    for (int k = 0; k < 8; ++k) {
+        state.combat.ships.w16(1, sf::weapon(k, sf::w_id), 6);
+        state.combat.ships.w16(1, sf::weapon(k, sf::w_mods), 2);
+        state.combat.ships.w8(1, sf::weapon(k, sf::w_arc), 1);
+        state.combat.ships.w8(1, sf::weapon(k, sf::w_count), 12);
+        state.combat.ships.w8(1, sf::weapon(k, sf::w_shots), 12);
+        state.combat.ships.w8(1, sf::weapon(k, sf::w_state), 1);
+    }
+    const ui::TacticalSetup setup = ui::tactical_setup_at(state, 0, {});
+    const auto map = ui::load_tactical_art(assets, setup);
+    REQUIRE(map);
+    const auto panel = ui::load_tactical_panel_art(assets);
+    REQUIRE(panel);
+    const auto drawn = [&](const ui::TacticalPanelArt& art, bool shorten) {
+        const ui::TacticalFrameArt frame{.map = &**map, .panel = &art, .combat = &*rules, .shorten_names = shorten};
+        ui::Surface surface;
+        ui::draw_tactical_state(surface, frame, setup, state, 1, nullptr, {});
+        return surface;
+    };
+    // Whether the two differ right of the list, in its rows.
+    const auto spills = [](const ui::Surface& a, const ui::Surface& b) {
+        for (std::int32_t y = ui::kTacticalList.y1; y <= ui::kTacticalList.y2; ++y) {
+            for (std::int32_t x = ui::kTacticalList.x2 + 1; x < ui::kTacticalList.x2 + 60; ++x) {
+                if (a.pixels().at({x, y}) != b.pixels().at({x, y})) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const auto named = [&](const std::string& name) {
+        ui::TacticalPanelArt art = **panel;
+        art.texts.names = std::make_shared<const std::vector<std::string>>(512, name);
+        return art;
+    };
+    const ui::Surface empty = drawn(named("W"), true);
+    const ui::TacticalPanelArt longest = named("Wwwwwwwwww Wwwwwwwwwww");
+    CHECK(spills(drawn(longest, false), empty));  // the original's way runs out: the test can see it
+    CHECK_FALSE(spills(drawn(longest, true), empty));
+    CHECK_FALSE(spills(drawn(**panel, true), empty));  // the names of these data
+    write_picture(drawn(**panel, true), "weapons.png");
+    write_picture(drawn(**panel, false), "weapons-original.png");
 }

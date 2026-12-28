@@ -35,6 +35,23 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// OPENMOO2_PICTURES_DIR: the picture as a file there, for looking at it; nothing without it.
+void write_picture(const ui::Surface& surface, const std::string& name) {
+    const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    if (folder.empty()) {
+        return;
+    }
+    const formats::Palette palette = surface.rgb_palette();
+    std::vector<std::uint8_t> rgb;
+    for (const std::uint8_t i : surface.pixels().pixels()) {
+        rgb.insert(rgb.end(), {palette.colors[i].r, palette.colors[i].g, palette.colors[i].b});
+    }
+    const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                             static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+    std::ofstream(content::from_utf8(folder) / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+}
+
 // Whether the lines are the value again and no word is cut without a hyphen (#889).
 bool cut_well(const std::vector<std::string>& lines, std::string value) {
     std::erase(value, '\b');
@@ -520,4 +537,58 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
                 .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
         }
     }
+}
+
+// Names of the data with a blank at an end stand where they belong (#1841, French data have one), and a name too wide
+// for the list ends in dots (#1870).
+TEST_CASE("encyclopedia: the names of its list have no blanks at an end and a cut one says so (needs MOO2_LBX_DIR)",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.game_mode = save::SidecarMode::modern;
+    session.sidecar = save::Sidecar{};
+    session.sidecar->mode = save::SidecarMode::modern;
+    const auto book = app::make_book(session);
+    REQUIRE(book.has_value());
+    for (const ui::BookPage& p : (*book)->pages) {
+        INFO('"' << p.name << '"');
+        CHECK_FALSE(p.name.starts_with(' '));
+        CHECK_FALSE(p.name.ends_with(' '));
+    }
+    const auto art = ui::load_metal_art(*session.assets);
+    REQUIRE(art.has_value());
+    ui::Surface surface;
+    surface.set_palette((*art)->palette);
+    ui::EncyclopediaScreen screen(*art, *book, Language::english);
+    screen.draw(surface);
+    write_picture(surface, "encyclopedia.png");
+
+    // Two pages, the long name is that of the one that is not open: only its row of the list differs.
+    const auto drawn = [&art](const std::string& name) {
+        auto two = std::make_shared<ui::Book>();
+        two->pages = {{.name = "Aaa", .key = "Aaa", .text = "a"}, {.name = name, .key = "Www", .text = "b"}};
+        ui::EncyclopediaScreen list(*art, two, Language::english);
+        ui::Surface shown;
+        shown.set_palette((*art)->palette);  // else every colour is the background's
+        list.draw(shown);
+        const auto pixels = shown.pixels().pixels();
+        return std::vector<std::uint8_t>(pixels.begin(), pixels.end());
+    };
+    const auto cut = drawn(std::string(90, 'W'));
+    REQUIRE(drawn("W") != cut);  // the row is on the page
+    bool dots = false;
+    for (std::size_t n = 1; n < 90 && !dots; ++n) {
+        const std::string whole = std::string(n, 'W') + "...";
+        // The same picture, and one that is drawn to its last sign: without that sign it looks different.
+        dots = drawn(whole) == cut && drawn(whole.substr(0, whole.size() - 1)) != cut;
+    }
+    CHECK(dots);
 }
