@@ -514,8 +514,16 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
         case ReplayEntry::Kind::taken:
         case ReplayEntry::Kind::change: {
             ReplayBytes image = replay_image(*shadow_.save);
+            // A change between two seats leaves what the orders of the turn changed at once as it was (#2099).
+            const auto notes = entry.kind == ReplayEntry::Kind::change ? save::before_orders_lines(*shadow_.save)
+                                                                       : std::vector<std::string>{};
             if (!apply_replay_patch(image, entry.data) || !load(image, part.tables)) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
+            }
+            if (!notes.empty()) {
+                auto with = std::make_shared<save::SaveFile>(*shadow_.save);
+                save::read_before_orders(*with, notes);
+                shadow_.save = std::move(with);
             }
             if (entry.kind == ReplayEntry::Kind::taken) {
                 shadow_.invader_prices = parse_invader_prices(entry.invader_prices);

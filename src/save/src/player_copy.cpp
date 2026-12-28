@@ -934,7 +934,7 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
                                   std::format("empire {} is not one of the {} of the game", person, player_count))};
     }
     // What another person's orders have changed in this turn he gets as it was before, and no word about it (#1617).
-    if (view.orders_of_others_hidden && !(before_orders.ships.empty() && before_orders.colonies.empty())) {
+    if (view.orders_of_others_hidden && before_orders != BeforeOrders{}) {
         const SaveFile before = as_seen_by(game, person);
         return copy_for(before, person, view, journal, name);
     }

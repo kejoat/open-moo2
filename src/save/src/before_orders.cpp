@@ -168,6 +168,20 @@ bool read_ship(SaveFile& save, std::string_view rest) {
     save.before_orders.ships.push_back({.slot = static_cast<std::uint16_t>(*slot), .record = std::move(ship)});
     return true;
 }
+bool read_turns(SaveFile& save, std::string_view rest) {
+    const auto slot = take_number(rest, 0xFFFF);
+    const auto empire = slot ? take_number(rest, 0xFF) : std::nullopt;
+    const auto turns = empire ? take_number(rest, 0xFF) : std::nullopt;
+    const auto others = turns ? take_number(rest, 1) : std::nullopt;
+    if (!others || !rest.empty() || *slot >= save.ships.size() || *empire >= save.player_count) {
+        return false;
+    }
+    save.before_orders.turns.push_back({.slot = static_cast<std::uint16_t>(*slot),
+                                        .empire = static_cast<std::uint8_t>(*empire),
+                                        .turns = static_cast<std::uint8_t>(*turns),
+                                        .others = *others != 0});
+    return true;
+}
 bool may_note(const SaveFile& save, std::uint64_t slot) {
     return slot < save.colonies.size() && save.colonies[slot].used() && colony_before(save, slot) == nullptr;
 }
@@ -240,7 +254,24 @@ void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Comma
     }
 }
 
-void hold_back_interdiction(SaveFile& next, const SaveFile& before, const sim::Command& command) {
+void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command) {
+    auto& held = next.before_orders.turns;
+    const std::size_t ships = std::min(next.ships.size(), before.ships.size());
+    for (std::size_t i = 0; i < ships; ++i) {
+        const Ship& was = before.ships[i];
+        const Ship& now = next.ships[i];
+        if (was.star_or_trip != now.star_or_trip || was.mode != now.mode || was.owner != now.owner) {
+            std::erase_if(held, [i](const HeldTurns& h) { return h.slot == i; });  // another trip: nothing old counts
+        } else if (now.owner == command.player && (now.mode == 1 || now.mode == 2) &&
+                   now.trip_turns_left != was.trip_turns_left &&
+                   std::ranges::none_of(held, [i](const HeldTurns& h) { return h.slot == i && h.others; })) {
+            // Only an officer who makes the flight faster or no longer does changes this without a new trip.
+            held.push_back({.slot = static_cast<std::uint16_t>(i),
+                            .empire = command.player,
+                            .turns = was.trip_turns_left,
+                            .others = true});
+        }
+    }
     for (const ColonyBefore& c : next.before_orders.colonies) {
         if (((c.buildings >> kZoneBuilding) & 1U) == 0 || c.slot >= next.colonies.size() ||
             c.slot >= before.colonies.size()) {
@@ -261,14 +292,46 @@ void hold_back_interdiction(SaveFile& next, const SaveFile& before, const sim::C
         if (before.colonies[c.slot].raw[flag] == 0) {
             continue;  // not this order's sale
         }
-        for (std::size_t i = 0; i < next.ships.size() && i < before.ships.size(); ++i) {
-            if (next.ships[i].owner != command.player) {
-                next.ships[i].trip_turns_left = before.ships[i].trip_turns_left;
-                next.ships[i].raw[kShipTripTurnsLeft] = before.ships[i].raw[kShipTripTurnsLeft];
+        for (std::size_t i = 0; i < ships; ++i) {
+            Ship& ship = next.ships[i];
+            if (ship.owner == command.player || ship.trip_turns_left == before.ships[i].trip_turns_left) {
+                continue;
             }
+            std::erase_if(held,
+                          [&](const HeldTurns& h) { return h.slot == i && !h.others && h.empire == command.player; });
+            held.push_back({.slot = static_cast<std::uint16_t>(i),
+                            .empire = command.player,
+                            .turns = ship.trip_turns_left,
+                            .others = false});
+            ship.trip_turns_left = before.ships[i].trip_turns_left;
+            ship.raw[kShipTripTurnsLeft] = before.ships[i].raw[kShipTripTurnsLeft];
         }
         OPENMOO2_LOG_DEBUG("save", "colony {}: the sold building slows the others' ships until the turn runs", c.slot);
     }
+}
+
+std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer) {
+    std::uint8_t out = save.ships.at(slot).trip_turns_left;
+    for (const HeldTurns& h : save.before_orders.turns) {
+        if (h.slot == slot && (h.others ? viewer != h.empire : viewer == h.empire)) {
+            out = h.turns;
+        }
+    }
+    return out;
+}
+
+const SaveFile& with_held_turns(const SaveFile& save, int viewer, std::optional<SaveFile>& copy) {
+    for (const HeldTurns& h : save.before_orders.turns) {
+        if (h.slot >= save.ships.size() || shown_turns(save, h.slot, viewer) == save.ships[h.slot].trip_turns_left) {
+            continue;
+        }
+        if (!copy) {
+            copy = save;
+        }
+        copy->ships[h.slot].trip_turns_left = shown_turns(save, h.slot, viewer);
+        copy->ships[h.slot].raw[kShipTripTurnsLeft] = copy->ships[h.slot].trip_turns_left;
+    }
+    return copy ? *copy : save;
 }
 
 std::uint8_t shown_planet_type(const SaveFile& save, std::size_t slot, sim::PlayerId viewer,
@@ -300,6 +363,9 @@ std::vector<std::string> before_orders_lines(const SaveFile& save) {
         }
         out.push_back(std::move(line));
     }
+    for (const HeldTurns& h : save.before_orders.turns) {
+        out.push_back(std::format("{} turns {} {} {} {}", today, h.slot, h.empire, h.turns, h.others ? 1 : 0));
+    }
     // More than a section of a save holds: the game stays savable, and the last notes are left out.
     std::size_t bytes = 0;
     const auto over = std::ranges::find_if(out, [&bytes](const std::string& line) {
@@ -322,10 +388,11 @@ void read_before_orders(SaveFile& save, const std::vector<std::string>& lines) {
             continue;  // of an earlier turn
         }
         const std::string_view rest = std::string_view{line}.substr(today.size());
-        constexpr std::string_view kShip = "ship ", kPeople = "people ", kColony = "colony ";
+        constexpr std::string_view kShip = "ship ", kPeople = "people ", kColony = "colony ", kTurns = "turns ";
         const bool fitted = rest.starts_with(kShip)     ? read_ship(save, rest.substr(kShip.size()))
                             : rest.starts_with(kPeople) ? read_people(save, rest.substr(kPeople.size()))
                             : rest.starts_with(kColony) ? read_colony(save, rest.substr(kColony.size()))
+                            : rest.starts_with(kTurns)  ? read_turns(save, rest.substr(kTurns.size()))
                                                         : false;
         if (!fitted) {
             OPENMOO2_LOG_WARN("save", "a line about the orders of this turn does not fit the game and is left out: {}",
@@ -400,6 +467,12 @@ Expected<sim::EconomyState, SaveError> to_economy_state_for(const SaveFile& save
 }
 
 SaveFile as_seen_by(SaveFile save, int viewer) {
+    {
+        std::optional<SaveFile> with;
+        if (&with_held_turns(save, viewer, with) != &save) {
+            save.ships = std::move(with->ships);
+        }
+    }
     std::vector<GoneShip> ships;
     for (const GoneShip& g : save.before_orders.ships) {
         if (gone_ship(save, g.slot) != nullptr && g.record.owner != viewer) {

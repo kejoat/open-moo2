@@ -1467,7 +1467,8 @@ std::optional<sim::GalaxyView> session_galaxy_view(const Session& session) {
         return std::nullopt;
     }
     ++session.views_built;
-    auto state = save::to_game_state(*session.save, session.save_name);
+    std::optional<save::SaveFile> held;
+    auto state = save::to_game_state(save::with_held_turns(*session.save, session.viewer, held), session.save_name);
     if (!state) {
         return std::nullopt;
     }
@@ -2050,7 +2051,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (hotseat_game(session)) {
         save::note_before_orders(*next, *session.save, command);  // the others see nothing of it before the turn runs
         if (session.program_is_remake()) {
-            save::hold_back_interdiction(*next, *session.save, command);
+            save::hold_back_orders(*next, *session.save, command);
         }
     }
     session.replay.catch_up(session);
@@ -3578,8 +3579,11 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
         return Unexpected<std::string>{std::format("end turn: {}", error)};
     }
     fill_battle_texts(session, ts);
-    for (const save::ColonyBefore& c : session.save->before_orders.colonies) {
-        sim::release_held_interdiction(ts, *prepared.rules, c.slot);  // sales held back between the seats (#2099)
+    // Sales held back between the seats take effect (#2099). Found by the star's bit, not by the notes, which are only
+    // for what is shown: a recording plays a turn without them. Nothing happens where nothing is held.
+    const bool may_hold = hotseat_game(session) || !session.save->before_orders.colonies.empty();
+    for (int c = 0; may_hold && session.game_is_remake() && c < ts.num_colonies; ++c) {
+        sim::release_held_interdiction(ts, *prepared.rules, c);
     }
     ts.invaders.prices = session.invader_prices;
     if (const int zoom = zoom_of_turn(session); zoom != 0) {

@@ -76,7 +76,7 @@ openmoo2-tool save convert GAME.omsave SAVE2.GAM
 | Code | When |
 |---|---|
 | 0 | ok |
-| 1 | the file is missing (`file-not-found`), too short (`too-short`), has an impossible table count (`count-out-of-range`) or cannot be read (`io`); a Remake save is refused (`remake-<reason>`: `not-remake-save`, `newer-format`, `truncated`, `checksum`, `bad-structure`, `unknown-section`, `bad-value`, `missing`, `newer-layout`, `too-large`, `does-not-fit`, `io`); `convert`: `exists`, `same-file`, `not-original-layout` |
+| 1 | the file is missing (`file-not-found`), too short (`too-short`), has an impossible table count (`count-out-of-range`) or cannot be read (`io`); a Remake save is refused (`remake-<reason>`: `not-remake-save`, `newer-format`, `truncated`, `checksum`, `bad-structure`, `unknown-section`, `bad-value`, `missing`, `newer-layout`, `too-large`, `does-not-fit`, `io`); `convert`: `exists`, `same-file`, `not-original-layout`, `rules` (a held sale needs the rule tables next to the program) |
 | 2 | invalid command line (missing FILE, unknown option or region) |
 
 ## JSON (`--json`)
