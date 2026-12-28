@@ -1,18 +1,18 @@
-# Own music and sounds (issues #1883, #2091)
+# Own music and sounds (issues #1883, #2091, #2123)
 
-Status 2026-12-28: WAV and FLAC files of mods and of the player in place of the game's music and sounds. Remake only; Classic looks into no folder. OGG is
-decided (S171, S174) and comes next: "What OGG needs" below. For authors and players: [`../modding/sounds.md`](../modding/sounds.md). The rest of the sound: [`sound.md`](sound.md).
+Status 2026-12-28: WAV, FLAC and OGG files of mods and of the player in place of the game's music and sounds (S171, S174). Remake only; Classic looks into no
+folder. For authors and players: [`../modding/sounds.md`](../modding/sounds.md). The rest of the sound: [`sound.md`](sound.md).
 
 ## Who does what
 
 | Part | Task |
 |---|---|
-| `formats/own_sound.*` | our own name for each of the 28 pieces and 51 sounds, with one line in both languages; `read_sound_shape` looks at the content, not at the ending: it reads the head of a WAV or FLAC file and says what it is and where the sound lies |
-| `formats/sound_decoder.*`, `formats/src/flac_sound.cpp` | the samples of a FLAC file from its beginning to its end, with the limits looked at after every piece |
+| `formats/own_sound.*` | our own name for each of the 28 pieces and 51 sounds, with one line in both languages; `read_sound_shape` looks at the content, not at the ending: it reads the head of a WAV, FLAC or OGG file and says what it is and where the sound lies |
+| `formats/sound_decoder.*`, `formats/src/flac_sound.cpp`, `ogg_sound.cpp`, `vorbis_reader.c` | the samples of a FLAC or OGG file from its beginning to its end, with the limits looked at after every piece |
 | `package::Archive::look_into`, `place`, `open_packed` | a file of a mod to look into while the mod is read, and again later without the mod in memory |
 | `mods::Mod::sounds` | the files that count, each checked while the mod is read; a bad one is a mistake as a wrong number is, one with an unknown name only a note |
 | `app/own_sounds.*` | the list that counts: the switched-on mods in their order, then `own-sounds/music` and `own-sounds/sounds` beside the folder of the saves. The folder in between is ours alone: beside a save folder of the player's choice, `music` could be his collection, and Windows does not tell `Music` from it |
-| `audio::OwnSound`, `audio::gain_for` | samples as floating point, whatever the file is; loudness; the look at a whole FLAC file |
+| `audio::OwnSound`, `audio::gain_for` | samples as floating point, whatever the file is; loudness; the look at a whole file that is decoded |
 | `app::GameSound` | plays them: `find_track` and `own_effect` ask the list first |
 
 The names are a promise to authors: a name never changes its meaning, new ones may come. The numbers of tracks and entries stay inside the program.
@@ -24,8 +24,8 @@ The names are a promise to authors: a name never changes its meaning, new ones m
   a file in a folder, or an entry of a zip archive that is only stored, as `mod pack` writes it.
 - **An entry that another program has packed** is unpacked when the piece begins, for 6 ms at each pass (`formats::EntrySource`, `GameSound::prepare_own`). Until it is there and its check sum is
   right, the piece is silent and its way up waits. Unpacked pieces stay in memory, 64 MB in all, so it is done once. One that is left before it is ready is let go, for its file is open that long.
-- **FLAC** is described below: "How a FLAC file is played".
-- **Sounds** are read whole when they are first needed (at most 15 seconds) and kept, 32 MB for all of them together. Packed ones, in an archive or as FLAC, are made ready beforehand, at the same 6 ms; one that is played earlier
+- **FLAC and OGG** are described below.
+- **Sounds** are read whole when they are first needed (at most 15 seconds) and kept, 32 MB for all of them together. Packed ones, in an archive or as FLAC or OGG, are made ready beforehand, at the same 6 ms; one that is played earlier
   sounds as the game's own that time.
 - **The look at the mods** reads no more of a sound than its head, and nothing of a mod that is switched off but its `mod.json`. The window Mods looks at the heads of those that are off
   (`ModLook::heads`) and works out their check numbers while it is open; a mod is read to its end before it is switched on. What was read of an archive is kept while its size and time stay
@@ -44,7 +44,7 @@ The names are a promise to authors: a name never changes its meaning, new ones m
 
 | Check | Limit |
 |---|---|
-| content | RIFF WAVE, PCM (also in the longer form), 8 or 16 bit, or FLAC, 8 to 24 bit; 1 or 2 channels, 8,000 to 48,000 Hz, whatever its ending says |
+| content | RIFF WAVE, PCM (also in the longer form), 8 or 16 bit, FLAC, 8 to 24 bit, or OGG Vorbis; 1 or 2 channels, 8,000 to 48,000 Hz, whatever its ending says |
 | whole | the samples lie wholly in the file, the size of a frame fits the form; a file that ends too early is refused, never played in part |
 | length | music 1 to 600 seconds, sounds up to 15 |
 | parts of the file | at most 1000 are looked at, and the sound begins within the first 1 MiB |
@@ -73,7 +73,7 @@ Pictures, notes and marks for jumps never reach it.
 
 | Question | Answer |
 |---|---|
-| Is it whole, how long, how loud? | The way through the whole file that measures the loudness of every own sound (`OwnSound::prepare`) answers all three. It is done once; the next start of the piece is immediate. Only a file whose head leaves its length open is gone through each time |
+| Is it whole, how long, how loud? | The way through the whole file that measures the loudness of every own sound (`OwnSound::prepare`) answers all three. It is done once; the next start of the piece is immediate. Length and loudness are kept for the run |
 | The loop | A new reader begins at the first sample while the last ones still lie in the queue. The piece is never in memory: at most one block of the file, some hundred kilobytes |
 | Another device while it plays | The piece is decoded again up to the place that was heard, in the same steps of 6 ms, and is silent until then (`OwnSound::go_to`) |
 | Effects | Decoded once, kept as samples like those of WAV files |
@@ -91,20 +91,39 @@ A decoded piece in memory was the other way: simpler, but ten minutes are up to 
 its length open; then the end of the file tells. The first fault the library reports ends the reading and its work: it would go on with silence in its place. The work of one step is limited. A block with another speed, form or number of channels than the
 head is a fault, too. So the time for a file is bounded by its size and by ten minutes of sound, the memory by one block.
 
-**Two files for one sound** (`click.wav` and `click.flac`): a mistake in a mod; in the player's folder the first one whose head is good, by the order of the names in small letters, so the FLAC file. If that proves damaged inside, the
+**Two files for one sound** (`click.wav` and `click.flac`): a mistake in a mod; in the player's folder the first one whose head is good, by the order of the names in small letters: FLAC, OGG, WAV. If that proves damaged inside, the
 game's own sound is heard, not the other file.
 
 Tests: `tests/formats/flac_sound_test.cpp` (every way to pack, each cut, each byte changed, heads that lie), `tests/audio/own_sound_test.cpp`, `tests/app/own_sounds_test.cpp`. The files are made by a writer of
 our own from the published description (`tests/formats/flac_builder.hpp`). Fuzz targets: `fuzz_sound`, and `fuzz_flac`, in which the library does not look at check sums, so that made-up blocks get further.
 
-## What OGG needs
+## How an OGG file is played
 
-The door is built for it: a length that only the end of the file tells, the limits while decoding, the look at the whole, loops, places and `mod check` do not know which kind it is. What is missing:
+Everything above about the look at the whole, loops, another device, effects and limits holds for OGG, too: the same code does it. Its head never says how long it is, only its end does.
 
-- one entry more in `SoundKind` and `kSoundEndings`, two lines in `mods::mod_format()`, `.ogg` away from `kOtherKinds`;
-- a look at its head beside `read_flac_shape`, and a class like `FlacDecoder`;
-- only one stream in a file: several at once or one behind the other are refused;
-- the makers' reader for it, with a recipe of our own (S174).
+**The library** is the reader of libvorbis, by the makers of the format (BSD licence). Their last release is of 2020 and lacks repairs, so the recipe `cmake/vcpkg-ports/openmoo2-vorbis` takes one fixed state of
+their repository (2026-08-04), with four small repairs of our own that the project knows of and has not taken in yet (the recipe names its reports). Left out: the writer, and `vorbisfile`, which walks through
+files and jumps in them. Of libogg only the reader of bits is used.
+
+**The pages of the file** we read ourselves (`ogg_sound.cpp`), from the first to the last: one stream, every page with its right number and check sum, the last one marked as the last. Two streams at once or one
+behind the other, a gap, or a kind of sound other than Vorbis are refused, each with a sentence. Notes and pictures never reach the library.
+
+**Its memory is counted** (`vorbis_reader.c`), for a small file can ask for a great deal:
+
+| Limit | Value | What the makers' own writer needs |
+|---|---|---|
+| tables, added up from the header **before** anything of them is built | 1 MiB | below 0.2 MB with everything else (36 files: 8,000 to 48,000 Hz, one and two channels, lowest to highest quality) |
+| all memory of one reader, looked at with each wish | 4 MiB | the same |
+| header with the tables; a packet of sound | 64 KiB each | 4 KB; about 1 KB |
+| the older kind of curve (floor 0) | 64 steps, 1024 points | it cannot write this kind |
+| pages or packets in a row that bring no sound | 16 | one |
+
+So the work of one step is limited, too. At the limit the library stops at once, everything it had is given back, and the file is refused. The same happens if it ever reached a function that only a writer needs.
+
+**Measured** (as above): 3 minutes at 44,100 Hz 0.3 to 0.5 seconds of work for the first look, 10 minutes at 48,000 Hz 2.2 to 2.9; two seconds of sound from the beginning 3 to 7 ms.
+
+Tests: `tests/formats/ogg_sound_test.cpp`; each of the four repairs has one that fails without it. The files are tones of our own (`tests/fuzz/sound-seeds/ogg-*`). `fuzz_sound` and `fuzz_flac` read OGG, too, and
+put the check sums of its pages right, so that changed ones get further.
 
 ## Limits
 

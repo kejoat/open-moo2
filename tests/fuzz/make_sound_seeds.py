@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the seeds of the fuzz targets `sound` and `flac` into tests/fuzz/sound-seeds (#1883, #2091): short made-up tones
 as WAV and FLAC files, whole and with one fault each. Nothing comes from the game, and no program of others packs them.
+The files ogg-*.seed are not made here: they are tones of ours, too, partly packed by the writer of the makers of OGG.
 Run: py -3 -I tests/fuzz/make_sound_seeds.py"""
 import math
 import struct

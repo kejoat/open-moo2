@@ -330,7 +330,8 @@ say).
 ### mod check
 
 `openmoo2-tool --json mod check FILE|FOLDER [--rules DIR]`: whether the game can use a mod. `data`: `id`, `version`, `title`, `sha256` (empty for
-a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds`: `[{"file", "what", "seconds", "rate", "channels", "bits"}]`,
+a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds`: `[{"file", "what", "seconds", "rate", "channels", "bits", "kind"}]`
+(`kind`: WAV, FLAC or OGG; an OGG file has no bits, 16 stand there),
 `warnings`: `[{"warning", "file", "line", "text"}]`. Errors: `bad-mod`
 (the message has every mistake, one to a line), `file-not-found`, `bad-rules`, `rules-not-found`.
 
@@ -346,5 +347,5 @@ a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds
 
 ### mod sounds
 
-`openmoo2-tool --json mod sounds`: every piece of music and every sound a WAV or FLAC file can take the place of. `data`: `sounds`: `[{"file", "music", "what"}]`,
-`file` = its name in a mod (or with `.flac` at its end), `music` = true or false.
+`openmoo2-tool --json mod sounds`: every piece of music and every sound a WAV, FLAC or OGG file can take the place of. `data`: `sounds`: `[{"file", "music", "what"}]`,
+`file` = its name in a mod (or with `.flac` or `.ogg` at its end), `music` = true or false.

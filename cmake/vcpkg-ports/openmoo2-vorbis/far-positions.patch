@@ -1,0 +1,16 @@
+diff --git a/lib/block.c b/lib/block.c
+index fb758cd..5e8cd7f 100644
+--- a/lib/block.c
++++ b/lib/block.c
+@@ -738,6 +738,11 @@ int vorbis_synthesis_blockin(vorbis_dsp_state *v,vorbis_block *vb){
+   if(!vb)return(OV_EINVAL);
+   if(v->pcm_current>v->pcm_returned  && v->pcm_returned!=-1)return(OV_EINVAL);
+ 
++  /* OpenMOO2: a position so far away that the sums below could run over
++     counts as unknown */
++  if(vb->granulepos>((ogg_int64_t)1<<61) || vb->granulepos<-((ogg_int64_t)1<<61))
++    vb->granulepos=-1;
++
+   v->lW=v->W;
+   v->W=vb->W;
+   v->nW=-1;

@@ -1,0 +1,27 @@
+diff --git a/lib/codebook.c b/lib/codebook.c
+index 2945af8..22808b1 100644
+--- a/lib/codebook.c
++++ b/lib/codebook.c
+@@ -146,15 +146,21 @@ int vorbis_staticbook_pack(const static_codebook *c,oggpack_buffer *opb){
+ /* unpacks a codebook from the packet buffer into the codebook struct */
+ int vorbis_decbook_unpack(dec_codebook *c,oggpack_buffer *opb){
+   long i;
++  long dim;
+ 
+   /* make sure alignment is correct */
+   if(oggpack_read(opb,24)!=0x564342)goto _eofout;
+ 
+   /* first the basic parameters */
+-  c->dim=(signed char)oggpack_read(opb,16);
++  dim=oggpack_read(opb,16);
+   c->entries=(ogg_int32_t)oggpack_read(opb,24);
+   if(c->entries==-1)goto _eofout;
+ 
++  /* OpenMOO2: the number as it stands in the file, before it goes into a
++     signed char; no book without dimensions either */
++  if(dim<1 || dim>127)goto _eofout;
++  c->dim=(signed char)dim;
++
+   if(ov_ilog(c->dim)+ov_ilog(c->entries)>24)goto _eofout;
+ 
+   /* codeword ordering.... length ordered or unordered? */

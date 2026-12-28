@@ -28,7 +28,7 @@ using package::Place;
 using package::Problem;
 
 const package::Format& mod_format() noexcept {
-    static constexpr std::array<Place, 13> kPlaces{{
+    static constexpr std::array<Place, 15> kPlaces{{
         {.ending = ".json", .only = "mod"},
         {.ending = ".txt", .only = "readme"},
         {.ending = ".txt", .only = "licence"},
@@ -38,8 +38,10 @@ const package::Format& mod_format() noexcept {
         {.folder = "names/", .ending = ".json", .languages = true},
         {.folder = "sounds/", .ending = formats::kSoundEndings[0], .most = kMostSoundBytes},
         {.folder = "sounds/", .ending = formats::kSoundEndings[1], .most = kMostSoundBytes},
+        {.folder = "sounds/", .ending = formats::kSoundEndings[2], .most = kMostSoundBytes},
         {.folder = "music/", .ending = formats::kSoundEndings[0], .most = package::kMostEntryBytes},
         {.folder = "music/", .ending = formats::kSoundEndings[1], .most = package::kMostEntryBytes},
+        {.folder = "music/", .ending = formats::kSoundEndings[2], .most = package::kMostEntryBytes},
         {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
         // Known only so that a mod with scripts gets a sentence of its own.
         {.folder = "scripts/", .ending = ".lua"},

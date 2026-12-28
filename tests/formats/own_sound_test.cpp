@@ -108,7 +108,7 @@ TEST_CASE("own sounds: other parts of the file and the longer form are read over
 TEST_CASE("own sounds: what the game cannot play has its reason", "[formats][own]") {
     CHECK(fault_of({}) == SoundFault::not_a_sound);
     CHECK(fault_of(Bytes(100, 0)) == SoundFault::not_a_sound);
-    CHECK(fault_of({'O', 'g', 'g', 'S', 0, 0, 0, 0, 0, 0, 0, 0, 0}) == SoundFault::other_kind);
+    CHECK(fault_of({'O', 'g', 'g', 'S', 0, 0, 0, 0, 0, 0, 0, 0, 0}) == SoundFault::cut_off);
     CHECK(fault_of(test::wav({.bits = 24})) == SoundFault::unsupported);
     CHECK(fault_of(test::wav({.channels = 6})) == SoundFault::unsupported);
     CHECK(fault_of(test::wav({.rate = 96000})) == SoundFault::unsupported);

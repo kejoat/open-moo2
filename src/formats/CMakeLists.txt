@@ -4,7 +4,7 @@
 # 256-colour palette, the LBX container reader (#29), pictures/palettes/fonts of the LBX entries (#49) and the disc image readers (ISO 9660, BIN/CUE, IMG; #32), text/record tables and sound entries (#54), PNG (#61, moved from the viewer), Smacker 2 video (#57), zip archives and MDS/MDF images (#63); the other readers come with their work packages.
 openmoo2_add_module(formats SOURCES src/palette.cpp src/lbx.cpp src/disc.cpp src/iso9660.cpp src/gfx_error.cpp src/picture.cpp
                       src/inflate.cpp
-                      src/palette_entry.cpp src/font.cpp src/text.cpp src/sound.cpp src/own_sound.cpp src/sound_decoder.cpp src/flac_sound.cpp src/png.cpp src/zip.cpp src/smk.cpp
+                      src/palette_entry.cpp src/font.cpp src/text.cpp src/sound.cpp src/own_sound.cpp src/sound_decoder.cpp src/flac_sound.cpp src/ogg_sound.cpp src/png.cpp src/zip.cpp src/smk.cpp
                       src/picture_file.cpp src/wuffs_library.cpp
                       DEPS openmoo2::core)
 
@@ -59,4 +59,36 @@ endif()
 target_link_libraries(openmoo2_formats PRIVATE openmoo2_flac)
 if(UNIX)
     target_link_libraries(openmoo2_flac PRIVATE m)
+endif()
+
+# libvorbis reads those that are OGG, the same way: the sources of the reader (cmake/vcpkg-ports/openmoo2-vorbis) and our
+# door in front of it, vorbis_reader.c, used in ogg_sound.cpp alone. DEBUG_MALLOC is the library's own name for "ask
+# somebody else for memory": the door counts it.
+find_path(VORBIS_SOURCE_DIR "openmoo2-vorbis/lib/synthesis.c" REQUIRED)
+set(vorbis_dir "${VORBIS_SOURCE_DIR}/openmoo2-vorbis")
+set(OPENMOO2_VORBIS_SOURCES src/vorbis_reader.c)
+foreach(name IN ITEMS bitwise block codebook floor0 floor1 info lsp mapping0 mdct registry res0 sharedbook synthesis window)
+    list(APPEND OPENMOO2_VORBIS_SOURCES "${vorbis_dir}/lib/${name}.c")
+endforeach()
+add_library(openmoo2_vorbis STATIC ${OPENMOO2_VORBIS_SOURCES})
+target_include_directories(openmoo2_vorbis SYSTEM PRIVATE "${vorbis_dir}" "${vorbis_dir}/lib")
+target_compile_definitions(openmoo2_vorbis PRIVATE DEBUG_MALLOC)
+if(MSVC)
+    target_compile_options(openmoo2_vorbis PRIVATE /w /utf-8)
+    target_compile_definitions(openmoo2_vorbis PRIVATE _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(openmoo2_vorbis PRIVATE -w -fwrapv)
+    target_compile_definitions(openmoo2_vorbis PRIVATE HAVE_ALLOCA_H)
+endif()
+if(OPENMOO2_SANITIZE)
+    if(MSVC)
+        target_compile_options(openmoo2_vorbis PRIVATE /fsanitize=address)
+    else()
+        target_compile_options(openmoo2_vorbis PRIVATE -fsanitize=${OPENMOO2_SANITIZE} -fno-omit-frame-pointer
+                                                       -fno-sanitize-recover=all)
+    endif()
+endif()
+target_link_libraries(openmoo2_formats PRIVATE openmoo2_vorbis)
+if(UNIX)
+    target_link_libraries(openmoo2_vorbis PRIVATE m)
 endif()

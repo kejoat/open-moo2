@@ -52,8 +52,8 @@ constexpr std::chrono::microseconds kDuckMost{1'200'000};  // for one sound, how
 constexpr int kCleanPieces = 1;
 // A file is read from the disk while it plays: so many quarters of a second at each pass, until the lead is there.
 constexpr int kOwnPieces = 8;
-// One that is packed, in an archive or as FLAC, is unpacked and looked at first: so long at each pass, less than half
-// of a picture's time at 60 a second.
+// One that is packed, in an archive, as FLAC or OGG, is unpacked and looked at first: so long at each pass, less than
+// half of a picture's time at 60 a second.
 constexpr std::chrono::microseconds kPrepareTime{6'000};
 // The effects of files that stay in memory; the longest one has 6 MB.
 constexpr std::size_t kMostOwnEffectBytes = std::size_t{32} << 20;
@@ -397,7 +397,7 @@ void GameSound::end_or_next(std::optional<Track> next) {
 void GameSound::measure_track() {
     own_measured_ = true;
     if (!own_state_.empty() && own_->state() == audio::OwnSound::State::ready) {
-        file_loudness_[own_state_] = own_->loudness();
+        measured_files_[own_state_] = own_->measured();
     }
     if (const auto* const entry = own_entry(true, track_id_); entry != nullptr && entry->is_ready) {
         entry->is_ready(own_);
@@ -542,8 +542,8 @@ std::optional<GameSound::Track> GameSound::find_track(audio::TrackId track, bool
     if (!own) {  // the same file is tried again with the next start of the track
         return original;
     }
-    if (const auto known = file_loudness_.find(opened.state); known != file_loudness_.end()) {
-        own->take_loudness(known->second);
+    if (const auto known = measured_files_.find(opened.state); known != measured_files_.end()) {
+        own->take_measured(known->second);
     }
     const auto [wanted, first] = track_loudness_.try_emplace(track, 0.0);
     if (first && original) {

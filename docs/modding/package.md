@@ -7,7 +7,7 @@ busy-yards.ommod
 ├── mod.json                     the head (needed)
 ├── text/en.json, text/de.json   the words of the mod: title, summary (needed for the default language)
 ├── rules/yards.json             numbers; as many files as you like, any name
-├── music/battle-1.wav           music in place of the game's, WAV or FLAC (sounds.md lists the names)
+├── music/battle-1.wav           music in place of the game's, WAV, FLAC or OGG (sounds.md lists the names)
 ├── sounds/click.wav             sounds in place of the game's
 ├── readme.txt, licence.txt      for people; the game does not read them
 ├── names/ pictures/             for later versions of the game: left out with a note
@@ -76,8 +76,10 @@ Each names the file and the line. The most common:
 | `the file is saved as "Unicode" (UTF-16)`, `is not saved as UTF-8` | save the file as UTF-8, with or without BOM |
 | `a comma is missing at the end of this line` | the line named is the one where it is missing. Other slips of the writing (a bracket, a quotation mark) have a sentence that says what to do |
 | `the game has no sound of this name`, `no music of this name` | a note: `openmoo2-tool mod sounds` lists the names |
-| `the file has another form (24 bit, ...)` | save it as WAV or FLAC with 16 bit, mono or stereo, at most 48,000 Hz: [`sounds.md`](sounds.md) |
-| `the content is no WAV and no FLAC file`, `OGG files cannot be played yet` | another kind of sound, whatever its ending says: save it as WAV or FLAC with a sound program |
+| `the file has another form (24 bit, ...)` | save it as WAV or FLAC with 16 bit or as OGG, mono or stereo, at most 48,000 Hz: [`sounds.md`](sounds.md) |
+| `the content is no WAV, FLAC or OGG file` | another kind of sound, whatever its ending says: save it as one of these with a sound program |
+| `an OGG file with something else in it than Vorbis` | the ending `.ogg` can hold several kinds, Opus for example: save it as OGG Vorbis |
+| `there is more than one piece in the file` | an OGG file with several streams: save each one as a file of its own |
 | `... is for the same sound: keep one of them` | `click.wav` and `click.flac`: take one away |
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
 | `"..." is no place of this table` | the message names the first and the last place |
