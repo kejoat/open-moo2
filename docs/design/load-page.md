@@ -14,9 +14,10 @@ three buttons.
 | playthroughs | three in sight: a small map, whose game it is, what is known of it | LOAD, FOLDER, CANCEL |
 | saves | name, star date, time, one or several players; at the right which file it is ("Slot 3", "Quick", "KEPT2", a file's name) | LOAD, FOLDER, CANCEL |
 | places | where the saves come from, see below | CANCEL |
-| folders | the folders and saves of a folder, nothing else | CHOOSE, UP, CANCEL |
+| folders | the folders and saves of a folder, nothing else | OPEN, UP, CANCEL |
 
 - A click on a save loads it, as in the original's list. LOAD takes the bright one: the slot used last, else the save written last.
+- **The save written last stands first,** in every place and at every opening; files of the same time keep the order of the slots. So a list that is still being read only grows at its end.
 - Empty slots have no line; the slot's number stands at the right.
 - CANCEL, Escape and the right button go one page back; from the first page, playthroughs or saves, back to the menu.
 - LOAD GAME of the main menu is never dark: the first game may lie on a stick.
@@ -33,24 +34,25 @@ A place with the saves of two or more games begins with them, the one played las
 - **Lines:** ruler and race, single game and number of stars, empires met, star date and level, time and kind of the newest save, colonies, systems and saves. A campaign has its
   title and the map instead, a game of several people how many they are and where they play.
 - **Not told:** how many empires there are, for the player may have had the number drawn (#705): only those he has met. The size of the galaxy as a word: a save does not hold it, larger
-  galaxies have none; so the number of stars. Of a game of several people no colony, no system, no ruler and no mark on the map (#572).
+  galaxies have none; so the number of stars. Of a game of several people no colony, no system, no ruler and no mark on the map (#572). The lines of its saves name nobody either: under Backups they
+  say how many people, and so does a save that is called after one of them, as the original names it; a name somebody has typed stays.
 - **The small map** is drawn from the star table: places and colours of the stars, which everybody sees on the big map from the first turn, and a green frame round the stars with an own
   colony. No picture of the game is loaded for it.
 - **Other files** come last: damaged ones, those another program holds, those of another version. So no file is out of reach.
-- While the saves are still read the playthroughs come in their final order, for the newest file is read first; LOAD works on those that are there. A list of saves opened meanwhile
-  only grows at its end. When all is read and there is only one playthrough, its saves open by themselves.
+- While the saves are still read the playthroughs come in their final order, for the newest file is read first; those that are there can be opened. **The page never changes by itself:**
+  once the playthroughs were shown they stay, also when it turns out that there is only one, and CANCEL comes back to them. "Other files" appears at the end when all is read.
 
 ## The places
 
-| Place | Files, in this order |
+| Place | Files |
 |---|---|
-| Current Saves | the slots 1 to 10 (of a slot with both formats the newer file), the older files of such slots, then quick, automatic and all other saves, the newest first |
-| Backups | the kept games, then the `.backup` files that hold a game, the one played last first |
+| Current Saves | the slots 1 to 10 (of a slot with both formats the newer file), the older files of such slots, quick, automatic and all other saves |
+| Backups | the kept games and the `.backup` files that hold a game |
 | Original Game | the slots of the original's folder; only when there is one |
 | Last Folder | the folder chosen last (`game_load_folder` in `[remembered]`); only when there is one |
 | Choose Folder | leads to the page with the folders |
 
-A folder the player has chosen shows every save in it, kept ones and backups too, the newest first, each with its file name; of more than 1,000 the newest 1,000, and
+A folder the player has chosen shows every save in it, kept ones and backups too, each with its file name; of more than 1,000 the newest 1,000, and
 the line below says so. The page opens with the current saves every time.
 
 ## The walk through the computer

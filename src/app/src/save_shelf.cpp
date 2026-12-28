@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <optional>
 #include <system_error>
 #include <utility>
@@ -108,6 +109,12 @@ static GameHead head_of(const save::LoadedSave& loaded) {
         out.stars.push_back({.x = s.stars[i].x, .y = s.stars[i].y, .colour = s.stars[i].color});
     }
     if (out.people > 1 || save::game_mode(s) != save::GameMode::single) {
+        for (std::size_t e = 0; e < empires; ++e) {
+            const std::string start =
+                std::format("{}, {}", s.players[e].leader, s.players[e].race).substr(0, kNameLength);
+            out.named_after_one =
+                out.named_after_one || (!s.players[e].leader.empty() && s.header.description.starts_with(start));
+        }
         return out;
     }
     const std::size_t me = human.value_or(0);
@@ -131,6 +138,9 @@ ReadSave SaveHeads::read(const fs::path& file) {
     // A file written again within the same tick of the clock keeps its time: only what is older is remembered.
     constexpr auto kYoung = std::chrono::seconds(3);
     constexpr std::size_t kMostKnown = 4000;
+    if (delay_) {
+        delay_();
+    }
     const Stamp stamp = stamp_of(file);
     {
         const std::scoped_lock lock(mutex_);
@@ -188,7 +198,6 @@ struct Wanted {
     fs::path file{};
     SaveListKind kind = SaveListKind::others;
     int number = 0;
-    std::size_t place = 0;  // in the list
     fs::file_time_type written{};
 };
 
@@ -218,7 +227,7 @@ Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
     return out;
 }
 
-// The files that belong to a place, in the order of the list.
+// The files that belong to a place.
 std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, Errand<Shelf>::Room& room) {
     std::vector<Wanted> out;
     const auto trouble = [&room](Shelf::Trouble t) { room.change([t](Shelf& s) { s.trouble = t; }); };
@@ -232,7 +241,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             room.change([more](Shelf& s) { s.left_out = more; });
         }
         for (auto& [time, file] : listed.files) {
-            out.push_back({std::move(file), SaveListKind::others, 0, 0, {}});
+            out.push_back({std::move(file), SaveListKind::others, 0, {}});
         }
         return out;
     }
@@ -243,7 +252,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             }
             for (SlotFiles& slot : slot_files(dir, true)) {
                 if (!slot.first.empty()) {
-                    out.push_back({std::move(slot.first), SaveListKind::original, slot.number, 0, {}});
+                    out.push_back({std::move(slot.first), SaveListKind::original, slot.number, {}});
                 }
             }
         }
@@ -257,7 +266,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     if (place == SavePlace::backups) {
         for (const fs::path& dir : dirs) {
             for (fs::path& file : kept_files(dir)) {
-                out.push_back({std::move(file), SaveListKind::kept, 0, 0, {}});
+                out.push_back({std::move(file), SaveListKind::kept, 0, {}});
             }
         }
         return out;
@@ -266,10 +275,10 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
         std::vector<Wanted> older;
         for (SlotFiles& slot : slot_files(folders.own, false)) {
             if (!slot.first.empty()) {
-                out.push_back({std::move(slot.first), SaveListKind::own, slot.number, 0, {}});
+                out.push_back({std::move(slot.first), SaveListKind::own, slot.number, {}});
             }
             if (!slot.second.empty()) {
-                older.push_back({std::move(slot.second), SaveListKind::own_second, slot.number, 0, {}});
+                older.push_back({std::move(slot.second), SaveListKind::own_second, slot.number, {}});
             }
         }
         std::ranges::move(older, std::back_inserter(out));
@@ -288,7 +297,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     }
     std::ranges::sort(rest, std::ranges::greater{});
     for (auto& [time, file] : rest) {
-        out.push_back({std::move(file), SaveListKind::others, 0, 0, {}});
+        out.push_back({std::move(file), SaveListKind::others, 0, {}});
     }
     return out;
 }
@@ -307,10 +316,9 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
         const content::NoDriveBoxes quiet;
         std::vector<Wanted> files = files_of_place(place, folders, room);
         // The newest first, so that the playthroughs come in the order they were played.
-        for (std::size_t i = 0; i < files.size(); ++i) {
+        for (Wanted& w : files) {
             std::error_code ec;
-            files[i].place = i;
-            files[i].written = fs::last_write_time(files[i].file, ec);
+            w.written = fs::last_write_time(w.file, ec);
         }
         std::ranges::stable_sort(files, std::ranges::greater{}, &Wanted::written);
         room.change([&](Shelf& s) { s.files = files.size(); });
@@ -321,7 +329,6 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
             ReadSave save = heads->read(w.file);
             save.kind = w.kind;
             save.slot.number = w.number;
-            save.place = w.place;
             // A copy of something that was no save already is none of the player's games; a kept one says so.
             const bool shown = place != SavePlace::backups || is_kept_game(w.file) ||
                                save.slot.state == SlotState::ready || save.slot.state == SlotState::network;

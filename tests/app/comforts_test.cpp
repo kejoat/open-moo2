@@ -16,6 +16,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "../ui/wait_battle.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/load_page.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -25,6 +26,8 @@
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/load_screen.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -284,7 +287,21 @@ TEST_CASE("app: F5 leaves the quick save alone while the player chooses what to 
     CHECK(press(5) == refused);
     comforts.tick();
     CHECK(date() == saved);
-    // The load list of the GAME menu shows the quick save as well; its other pages do not.
+    // The Remake's page LOAD shows the quick save, too, also behind a box over it.
+    {
+        g.session.in_game = true;
+        const std::string before = read_text(path);
+        stack.push(std::make_unique<ui::LoadScreen>(nullptr, app::make_load_host(g.options, g.session, false, false),
+                                                    Language::english));
+        CHECK(press(5) == refused);
+        stack.push(std::make_unique<ui::HelpBoxScreen>(nullptr, "a box", "over it"));
+        CHECK(press(5) == refused);
+        CHECK(read_text(path) == before);
+        stack.request(ui::Transition::pop());
+        stack.request(ui::Transition::pop());
+        REQUIRE(stack.top()->name() == "galaxy-map");
+    }
+    // So does the load list of Classic's GAME menu; its other pages do not.
     for (const auto page : {ui::GameMenuPage::load, ui::GameMenuPage::main, ui::GameMenuPage::save}) {
         ui::GameMenuState start;
         start.page = page;
