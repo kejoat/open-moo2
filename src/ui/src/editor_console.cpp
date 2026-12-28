@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "editor_parts.hpp"
 #include "editor_places.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -15,25 +16,15 @@ namespace openmoo2::ui {
 
 using namespace editor_spot;
 using namespace editor_places;
+using namespace editor_parts;
 using editor::FieldKind;
 
 namespace {
 
-constexpr std::int32_t kEdge = 8;  // free pixels at the sides of a part
-constexpr std::int32_t kButtonHeight = 20;
-constexpr std::int32_t kSocket = 6;        // the metal around a button
-constexpr std::int32_t kHeadingRows = 24;  // rows of a heading or of the tabs
 constexpr std::int32_t kGoalLeft = 32;     // in front of a goal: its switch
 constexpr std::int32_t kGoalEdge = 5;      // between a goal's words and the edge of its box
-constexpr std::int32_t kColumnGap = 10;    // between the two columns of the wide panel
 constexpr std::int32_t kCountRow = 20;     // below the words: how many lines there are
 constexpr std::int32_t kLongestLine = 90;  // letters, about; longer lines are hard to follow
-
-// How large the letters are: larger ones where there is room for them, and with the switch for larger boxes.
-std::int32_t letters_of(render::Size canvas) {
-    const std::int32_t height = canvas.w < 1280 ? 7 : canvas.w < 1920 ? 8 : 9;
-    return height + (!access_look().large_boxes ? 0 : canvas.w < kConsoleMiddle ? 1 : 2);
-}
 
 // The columns of the panel: none, one or two.
 std::int32_t panel_of(std::int32_t width) {

@@ -1,0 +1,500 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The chart of the campaign editor: where everything stands, and the spots that can be clicked or reached with Tab.
+#include "editor_chart_places.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/editor_chart.hpp"
+
+namespace openmoo2::ui {
+
+using namespace chart_spot;
+using namespace editor_chart;
+using namespace editor_parts;
+using namespace editor_spot;
+using editor::ChartStation;
+using editor::StationKind;
+using editor::WayKind;
+
+namespace {
+
+// The columns of the panel: none, one, or two side by side.
+std::int32_t panel_of(std::int32_t width) {
+    if (width < kConsoleMiddle) {
+        return 0;
+    }
+    const std::int32_t more = access_look().large_boxes ? std::min((width - kConsoleMiddle) / 4, 40) : 0;
+    if (width < kConsoleWide) {
+        return (244 + more + (width - kConsoleMiddle) / 5) / 2 * 2;
+    }
+    return 2 * std::clamp(width / 6 + 20 + more, 290 + more, 520) + kColumnGap;
+}
+
+// Puts one part below the other, from the top and from the bottom of a box.
+struct Stack {
+    std::int32_t x, w, top, bottom;
+    render::Rect down(std::int32_t rows, std::int32_t gap = 0) {
+        const render::Rect r{x, top, w, rows};
+        top += rows + gap;
+        return r;
+    }
+    render::Rect up(std::int32_t rows, std::int32_t gap = 0) {
+        bottom -= rows + gap;
+        return {x, bottom, w, rows};
+    }
+    [[nodiscard]] std::int32_t room() const { return bottom - top; }
+};
+
+struct Rows {
+    std::int32_t pitch, field;  // of a line, of a field with one line
+};
+
+// The rows of the ways: a word at the left, the target beside it. Many of them move closer together.
+void put_ways(Places& out, Stack& box, const Rows& rows, std::size_t count, std::int32_t kept) {
+    const auto n = static_cast<std::int32_t>(count);
+    if (n == 0) {
+        return;
+    }
+    const std::int32_t pitch = std::max(std::min(rows.field + 4, (box.room() - kept) / n), rows.field + 1);
+    const std::int32_t fit = std::min(n, std::max(box.room() / pitch, 1));
+    const render::Rect all = box.up(fit * pitch, 4);
+    const std::int32_t name = std::min(all.w * 36 / 100, 150);
+    for (std::int32_t i = 0; i < fit; ++i) {
+        const std::int32_t y = all.y + i * pitch;
+        out.way_names.push_back({all.x, y, name - 6, rows.field});
+        out.ways.push_back({all.x + name, y, all.w - name, rows.field});
+    }
+}
+
+void put_area(Places& out, render::Rect box, const Rows& rows) {
+    out.area_rows = static_cast<std::size_t>(std::max((box.h - 6) / rows.pitch, 1));
+    // Lines that are too long are hard to follow.
+    const std::int32_t longest = 90 * out.font->width("The neighbours claim the gate.") / 30;
+    out.area = {box.x, box.y, std::min(box.w, longest + 8), static_cast<std::int32_t>(out.area_rows) * rows.pitch + 6};
+}
+
+// A picture where there is more room than the rest needs.
+void put_picture(Places& out, Stack& box, std::int32_t kept) {
+    constexpr std::int32_t kLeast = 64, kMost = 240;
+    const std::int32_t rows = std::min({box.room() - kept, kMost, box.w * 6 / 10});
+    if (rows >= kLeast) {
+        out.picture = box.down(rows, 6);
+    }
+}
+
+void put_pages(Places& out, Stack& box) {
+    out.page_row = box.down(kButtonHeight, kSocket);
+    constexpr std::int32_t kWide = 24, kGap = 10;
+    for (std::size_t i = 0; i < kPageButtons; ++i) {
+        const auto from_right = static_cast<std::int32_t>(kPageButtons - i);
+        out.page_buttons[i] = {out.page_row.x + out.page_row.w - kSocket - from_right * kWide - (from_right - 1) * kGap,
+                               out.page_row.y, kWide, kButtonHeight};
+    }
+}
+
+void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s) {
+    box.top += kLabelRows;
+    out.title = box.down(rows.field, 6);
+    if (s.by_hand) {
+        out.by_hand = box.down(2 * rows.pitch, 4);
+    }
+    switch (s.kind) {
+        case StationKind::map: {
+            if (!s.by_hand) {
+                constexpr std::int32_t kGap = 16;
+                const std::int32_t half = (box.w - 2 * kSocket - kGap) / 2;
+                const render::Rect both = box.up(2 * kButtonHeight + 8, kSocket);
+                for (std::int32_t i = 0; i < static_cast<std::int32_t>(kMapPages); ++i) {
+                    out.map_pages[static_cast<std::size_t>(i)] = {both.x + kSocket + i % 2 * (half + kGap),
+                                                                  both.y + i / 2 * (kButtonHeight + 8), half,
+                                                                  kButtonHeight};
+                }
+                box.bottom -= 2;
+            }
+            put_ways(out, box, rows, s.ways.size(), 0);
+            constexpr std::int32_t kFacts = 5;  // lines
+            put_picture(out, box, kFacts * rows.pitch);
+            out.facts = {box.x, box.top, box.w, std::max(box.room(), 0)};
+            break;
+        }
+        case StationKind::scene:
+        case StationKind::ending: {
+            if (s.kind == StationKind::ending) {
+                const render::Rect both = box.down(17, 6);
+                out.results = {{{both.x, both.y, both.w / 2 - 4, both.h},
+                                {both.x + both.w / 2, both.y, both.w - both.w / 2, both.h}}};
+            }
+            put_ways(out, box, rows, s.ways.size(), 6 * rows.pitch);
+            constexpr std::int32_t kPageLines = 9;
+            put_picture(out, box, kPageLines * rows.pitch + kButtonHeight + 2 * kSocket);
+            put_pages(out, box);
+            put_area(out, {box.x, box.top, box.w, box.room()}, rows);
+            break;
+        }
+        case StationKind::choice: {
+            const auto count = static_cast<std::int32_t>(s.ways.size());
+            const render::Rect buttons = box.up(kButtonHeight, kSocket);
+            constexpr std::int32_t kGap = 16;
+            const std::int32_t half = (box.w - 2 * kSocket - kGap) / 2;
+            out.answer_more = {buttons.x + kSocket, buttons.y, half, kButtonHeight};
+            out.answer_less = {out.answer_more.x + half + kGap, buttons.y, half, kButtonHeight};
+            box.bottom -= kSocket;
+            // An answer has two lines, its words and where it leads, or both beside each other.
+            const auto needs = [&](std::int32_t lines, std::int32_t question) {
+                return 2 * kLabelRows + question * rows.pitch + 12 + count * (lines * (rows.field + 1) + 4);
+            };
+            constexpr std::int32_t kBeside = 420;
+            const std::int32_t lines = box.w < kBeside && needs(2, 2) <= box.room() ? 2 : 1;
+            const std::int32_t question = std::clamp((box.room() - needs(lines, 0)) / rows.pitch, 1, 4);
+            put_picture(out, box, needs(lines, 4));
+            box.top += kLabelRows;
+            put_area(out, box.down(question * rows.pitch + 6, 6), rows);
+            out.answers_top = box.top;
+            box.top += kLabelRows;
+            const std::int32_t pitch = std::min(lines * (rows.field + 1) + 4, box.room() / std::max(count, 1));
+            for (std::int32_t i = 0; i < count; ++i) {
+                const std::int32_t y = box.top + i * pitch;
+                const std::int32_t words = lines == 2 ? box.w : box.w * 56 / 100;
+                const std::int32_t left = lines == 2 ? 28 : words + 20;
+                out.answers.push_back({box.x, y, words, rows.field});
+                out.ways.push_back({box.x + left, lines == 2 ? y + rows.field + 1 : y, box.w - left, rows.field});
+            }
+            break;
+        }
+        case StationKind::unknown:
+            break;
+    }
+}
+
+void put_campaign(Places& out, Stack box, const Rows& rows, std::size_t starts) {
+    box.top += kLabelRows;
+    out.campaign_title = box.down(rows.field, 6);
+    box.top += kLabelRows;
+    constexpr std::size_t kMostStarts = 4;  // the others are chosen on the chart
+    for (std::size_t i = 0; i < std::min(starts, kMostStarts); ++i) {
+        out.starts.push_back(box.down(rows.field, 4));
+    }
+    box.top += 2;
+    out.guide = box.up(kButtonHeight, kSocket);
+    out.guide = {out.guide.x + kSocket, out.guide.y, std::min(out.guide.w - 2 * kSocket, 200), kButtonHeight};
+    out.stories_top = box.top;
+    box.top += kLabelRows + 2;
+    const bool beside = box.w >= 400;
+    const std::int32_t button = beside ? 150 : box.w * 44 / 100;
+    const std::int32_t height = std::max((beside ? 1 : 2) * rows.pitch, kButtonHeight + 6);
+    for (std::size_t i = 0; i < editor::kStories; ++i) {
+        const render::Rect row = box.down(height, 2);
+        out.stories[i] = {row.x + kSocket, row.y + (height - kButtonHeight) / 2, button - 2 * kSocket, kButtonHeight};
+        out.story_words[i] = {row.x + button + 4, row.y, row.w - button - 4, height};
+    }
+    box.top += 4;
+    out.campaign_note = {box.x, box.top, box.w, std::max(box.room() - kSocket, 0)};
+}
+
+}  // namespace
+
+Places ChartScreen::places() const {
+    Places out;
+    const render::Size canvas{std::max(canvas_width(), kScreenSize.w), std::max(canvas_height(), kScreenSize.h)};
+    out.frame = {canvas, panel_of(canvas.w)};
+    const ReadingFont font(letters_of(canvas));
+    out.font = font;
+    const Rows rows{font.pitch(), font.pitch() + 4};
+    const bool narrow = out.frame.panel == 0, wide = canvas.w >= kConsoleWide;
+    const Tab tab = place_->chart.tab;
+
+    render::Rect work = out.frame.work();
+    const std::int32_t status = 2 * rows.pitch + 6;
+    out.status = {work.x, work.y + work.h - status, work.w, status};
+    const std::int32_t in_status = out.status.y + (status - kButtonHeight) / 2;
+    constexpr std::int32_t kWide = 130, kNarrow = 96;
+    out.repair = {work.x + work.w - kEdge - kWide, in_status, kWide, kButtonHeight};
+    out.show_me = {out.repair.x - 14 - kNarrow, in_status, kNarrow, kButtonHeight};
+    work.h -= status;
+
+    const render::Rect side = narrow ? work : out.frame.side();
+    const std::int32_t tabs = narrow ? 3 : wide ? 0 : 2;
+    const std::int32_t tab_width = narrow ? 112 : std::min((side.w - 2 * kEdge - 6 - 62) / 2, 100);
+    for (std::int32_t i = 0; i < tabs; ++i) {
+        out.tabs.push_back({side.x + kEdge + i * (tab_width + 6), side.y + 5, tab_width, kButtonHeight});
+    }
+    out.saved = {side.x + (wide ? (side.w - kColumnGap) / 2 : side.w) - kEdge, side.y + 5};
+
+    if (!narrow || tab == Tab::chart) {
+        constexpr std::int32_t kRow = kButtonHeight + 8, kLabel = 74, kGap = 4;
+        render::Rect box = work;
+        if (narrow) {
+            box.y += kHeadingRows + 6;
+            box.h -= kHeadingRows + 6;
+        }
+        box.h -= kRow;
+        out.chart = box;
+        out.list = narrow;
+        out.adds_row = {work.x + kEdge, box.y + box.h, work.w - 2 * kEdge, kRow};
+        const auto count = static_cast<std::int32_t>(kAdds);
+        const std::int32_t width =
+            std::min((out.adds_row.w - kLabel - kSocket - (count - 1) * (kGap + 6)) / count, 110);
+        for (std::int32_t i = 0; i < count; ++i) {
+            out.adds[static_cast<std::size_t>(i)] = {out.adds_row.x + kLabel + i * (width + kGap + 6),
+                                                     out.adds_row.y + 4, width, kButtonHeight};
+        }
+    }
+    const bool campaign = wide || tab == Tab::campaign,
+               station = wide || (tab == Tab::station || (!narrow && !campaign));
+    const auto stack = [&](render::Rect box) {
+        return Stack{box.x + kEdge, box.w - 2 * kEdge, box.y + kHeadingRows + 8, box.y + box.h - 4};
+    };
+    if (station) {
+        out.station = {side.x, side.y, wide ? (side.w - kColumnGap) / 2 : side.w, side.h};
+        if (const ChartStation* s = chosen()) {
+            put_station(out, stack(out.station), rows, *s);
+        }
+    }
+    if (campaign) {
+        const std::int32_t left = wide ? side.x + (side.w + kColumnGap) / 2 : side.x;
+        out.campaign = {left, side.y, side.x + side.w - left, side.h};
+        put_campaign(out, stack(out.campaign), rows, chart().start.size());
+    }
+    return out;
+}
+
+// The drawing for this place; made anew when the campaign, the place or the kind of cards has changed.
+const View& ChartScreen::view(const Places& at) const {
+    View& v = *view_;
+    if (v.version != work().version() || v.pick != place_->chart.pick) {
+        v.pick = place_->chart.pick;
+        v.closed = v.pick ? editor::before(chart(), v.pick->station) : std::set<std::string, std::less<>>{};
+    }
+    if (v.version == work().version() && v.area == at.chart && v.detail == place_->chart.detail) {
+        return v;
+    }
+    v.version = work().version();
+    v.area = at.chart;
+    v.detail = place_->chart.detail;
+    if (at.list) {
+        v.order = editor::in_order(chart());
+        const std::vector<editor::Cell> cells = editor::arranged_cells(chart());
+        v.indent.clear();
+        for (const std::size_t i : v.order) {
+            constexpr int kDeepest = 6;
+            v.indent.push_back(std::min(cells[i].row, kDeepest));
+        }
+        return v;
+    }
+    // The largest cards with which everything has room, else such whose names can be read.
+    constexpr std::size_t kReadable = 2;
+    for (std::size_t d = v.detail >= 0 ? static_cast<std::size_t>(v.detail) : 0;; ++d) {
+        v.shown = std::min(d, kChartDetails.size() - 1);
+        v.drawing = draw_chart(chart(), kChartDetails[v.shown]);
+        if (v.detail >= 0 || d >= kReadable || (v.drawing.size.w <= at.chart.w && v.drawing.size.h <= at.chart.h)) {
+            break;
+        }
+    }
+    return v;
+}
+
+// ---- the spots ------------------------------------------------------------------------------------------------------
+
+std::vector<ChartScreen::Spot> ChartScreen::spots() const {
+    std::vector<Spot> out;
+    const Places at = places();
+    if (at.chart.w > 0) {
+        out.push_back({.id = kChart, .kind = Spot::Kind::map, .rect = at.chart});
+        constexpr std::array<Bilingual, kAdds> kNames{{{"Map", "Karte"},
+                                                       {"Scene", "Szene"},
+                                                       {"Choice", "Entscheidung"},
+                                                       {"Ending", "Ende"},
+                                                       {"Overview", "Übersicht"},
+                                                       {"Tidy up", "Ordnen"}}};
+        for (std::size_t i = 0; i < kAdds; ++i) {
+            // In the list every station has a line, so there is nothing to zoom or to tidy up.
+            const bool adds = i < 4;
+            out.push_back({.id = kAdd + static_cast<int>(i),
+                           .rect = at.adds[i],
+                           .label = say(kNames[i]),
+                           .on = i == 4 && !at.list && view(at).shown + 1 == kChartDetails.size(),
+                           .enabled = adds || !at.list});
+        }
+    }
+    constexpr std::array<Bilingual, 3> kTabs{{{"Story", "Bild"}, {"Station", "Station"}, {"Campaign", "Kampagne"}}};
+    const std::size_t first = kTabs.size() - at.tabs.size();
+    for (std::size_t i = 0; i < at.tabs.size(); ++i) {
+        const auto tab = static_cast<Tab>(first + i);
+        out.push_back({.id = kPart + static_cast<int>(first + i),
+                       .rect = at.tabs[i],
+                       .label = say(kTabs[first + i]),
+                       .on = (tab == Tab::chart     ? at.chart.w
+                              : tab == Tab::station ? at.station.w
+                                                    : at.campaign.w) > 0});
+    }
+    if (at.station.w > 0) {
+        station_spots(out, at);
+    }
+    if (at.campaign.w > 0) {
+        campaign_spots(out, at);
+    }
+    status_spots(out, at);
+    key_spots(out, at);
+    return out;
+}
+
+void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const {
+    const ChartStation* s = chosen();
+    if (s == nullptr) {
+        return;
+    }
+    const auto way = [&](std::size_t i) {
+        out.push_back({.id = kWay + static_cast<int>(i),
+                       .kind = Spot::Kind::field,
+                       .rect = at.ways[i],
+                       .label = way_target(s->ways[i]),
+                       .on = place_->chart.pick == editor::WayRef{s->id, i}});
+    };
+    out.push_back({.id = kStationTitle, .kind = Spot::Kind::text, .rect = at.title});
+    if (s->kind == StationKind::ending) {
+        constexpr std::array<Bilingual, 2> kNames{{{"a good end", "ein gutes Ende"}, {"a defeat", "eine Niederlage"}}};
+        for (std::size_t i = 0; i < kNames.size(); ++i) {
+            out.push_back({.id = kResult + static_cast<int>(i),
+                           .kind = Spot::Kind::lamp,
+                           .rect = at.results[i],
+                           .label = say(kNames[i]),
+                           .on = s->victory == (i == 0)});
+        }
+    }
+    if (at.page_row.w > 0) {
+        const std::size_t page = std::min(place_->chart.page, s->pages > 0 ? s->pages - 1 : 0);
+        const std::array<std::pair<std::string_view, bool>, kPageButtons> buttons{
+            {{"<", page > 0}, {">", page + 1 < s->pages}, {"+", true}, {"-", s->pages > 1}}};
+        for (std::size_t i = 0; i < buttons.size(); ++i) {
+            out.push_back({.id = kPageBefore + static_cast<int>(i),
+                           .rect = at.page_buttons[i],
+                           .label = std::string{buttons[i].first},
+                           .enabled = buttons[i].second});
+        }
+    }
+    if (at.area.w > 0) {
+        out.push_back({.id = kPage, .kind = Spot::Kind::area, .rect = at.area});
+    }
+    for (std::size_t i = 0; i < at.answers.size(); ++i) {
+        out.push_back({.id = kReply + static_cast<int>(i), .kind = Spot::Kind::text, .rect = at.answers[i]});
+        way(i);
+    }
+    if (s->kind == StationKind::choice) {
+        out.push_back({.id = kAnswerMore,
+                       .rect = at.answer_more,
+                       .label = say({"Add answer", "Noch eine"}),
+                       .enabled = s->ways.size() < editor::kMostAnswers});
+        out.push_back({.id = kAnswerLess,
+                       .rect = at.answer_less,
+                       .label = say({"Remove it", "Diese weg"}),
+                       .enabled = s->ways.size() > editor::kFewestAnswers});
+        return;
+    }
+    for (std::size_t i = 0; i < at.ways.size(); ++i) {
+        way(i);
+    }
+    if (at.map_pages[0].w > 0) {
+        constexpr std::array<Bilingual, kMapPages> kNames{
+            {{"Who plays", "Wer spielt"}, {"Galaxy", "Galaxie"}, {"Goals", "Ziele"}, {"Words", "Text"}}};
+        for (std::size_t i = 0; i < kNames.size(); ++i) {
+            out.push_back({.id = kMapPage + static_cast<int>(i), .rect = at.map_pages[i], .label = say(kNames[i])});
+        }
+    }
+}
+
+void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const {
+    out.push_back({.id = kCampaignTitle, .kind = Spot::Kind::text, .rect = at.campaign_title});
+    for (std::size_t i = 0; i < at.starts.size(); ++i) {
+        out.push_back({.id = kStart + static_cast<int>(i),
+                       .kind = Spot::Kind::field,
+                       .rect = at.starts[i],
+                       .label = way_target(chart().start[i]),
+                       .on = place_->chart.pick == editor::WayRef{{}, i}});
+    }
+    constexpr std::array<Bilingual, editor::kStories> kNames{{{"One map", "Eine Karte"},
+                                                              {"Two maps", "Zwei Karten"},
+                                                              {"A choice", "Entscheidung"},
+                                                              {"Three acts", "Drei Akte"},
+                                                              {"Last stand", "Letzte Wacht"}}};
+    // A ready-made story takes the place of all stations: what was made by hand must not go that way.
+    const bool by_hand = chart().by_hand || std::ranges::any_of(chart().stations, &ChartStation::by_hand);
+    for (std::size_t i = 0; i < kNames.size(); ++i) {
+        out.push_back({.id = kReadyStory + static_cast<int>(i),
+                       .rect = at.stories[i],
+                       .label = say(kNames[i]),
+                       .enabled = !by_hand});
+    }
+    out.push_back({.id = kGuide,
+                   .rect = at.guide,
+                   .label = say({"To the guide", "Zum Assistenten"}),
+                   .enabled = work().guide_fits()});
+}
+
+void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
+    if (work().lamp() == editor::Work::Lamp::outside) {
+        out.push_back({.id = kTakeIt, .rect = at.show_me, .label = say({"Take it", "Nehmen"})});
+        out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
+        return;
+    }
+    if (const auto& pick = place_->chart.pick) {
+        const editor::ChartWay* way = editor::find_way(chart(), *pick);
+        out.push_back({.id = kShowMe, .rect = at.show_me, .label = say({"Cancel", "Lassen"})});
+        if (way != nullptr && way->kind == WayKind::lost && !way->to.empty()) {
+            out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Try again", "Noch einmal"})});
+        }
+        return;
+    }
+    if (const editor::Point* p = note_.empty() ? point() : nullptr) {
+        if (!p->station.empty()) {
+            out.push_back({.id = kShowMe, .rect = at.show_me, .label = say({"Show me", "Zeigen"})});
+        }
+        if (p->repair != editor::Point::Repair::none) {
+            out.push_back({.id = kRepair, .rect = at.repair, .label = said(p->button)});
+        }
+    }
+}
+
+void ChartScreen::key_spots(std::vector<Spot>& out, const Places& at) const {
+    const ChartStation* s = chosen();
+    struct LargeKey {
+        int id;
+        Bilingual word;
+        bool enabled;
+    };
+    const bool words = s != nullptr && s->kind != StationKind::unknown;
+    const std::array<LargeKey, kConsoleKeys> keys{
+        {{kBack, {"Back", "Zurück"}, true},
+         {kUndo, {"Undo", "Rückgängig"}, !work().undo_name().empty()},
+         {kRedo, {"Redo", "Erneut"}, !work().redo_name().empty()},
+         {kRemoveTask, {"Remove", "Entfernen"}, s != nullptr && chart().stations.size() > 1},
+         {kShow, {"Show it", "Zeigen"}, words},
+         {kHelp, {"Help", "Hilfe"}, true}}};
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        out.push_back({.id = keys[i].id,
+                       .kind = Spot::Kind::key,
+                       .rect = at.frame.key(i),
+                       .label = say(keys[i].word),
+                       .enabled = keys[i].enabled});
+        if (i == 2) {
+            for (std::size_t z = 0; z < size_room_.size(); ++z) {
+                out.push_back({.id = kZoom + static_cast<int>(z),
+                               .kind = Spot::Kind::key,
+                               .rect = at.frame.zoom(z),
+                               .label = z == 0 ? "+" : "-",
+                               .enabled = size_room_[z]});
+            }
+        }
+    }
+    const std::vector<editor::Point>& points = work().points();
+    out.push_back({.id = kPlay,
+                   .kind = Spot::Kind::key,
+                   .rect = at.frame.go(),
+                   .label = say({"Play", "Spielen"}),
+                   .enabled = points.empty() || points.front().kind != editor::Advice::Kind::stop});
+}
+
+}  // namespace openmoo2::ui

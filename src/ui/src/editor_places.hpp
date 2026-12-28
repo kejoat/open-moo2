@@ -12,6 +12,7 @@
 #include "openmoo2/ui/console_frame.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/reading_font.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui::editor_places {
@@ -78,6 +79,8 @@ inline constexpr TextLook kHeading{.font = 3, .shade = {20, 20, 22}, .body = {41
 inline constexpr TextLook kWordsLook{.font = 3, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 
 // The way to the page "console", on the pages it shows at once.
+// The way to the chart, on the first and the last page.
+inline constexpr render::Rect kStoryOfName{kLeft, 346, 180, 20}, kStoryOfWords{444, 346, 140, 20};
 inline constexpr render::Rect kConsoleOfTasks{444, 322, 140, 20}, kConsoleOfWords{54, 346, 140, 20};
 
 // Where the parts are that the guide and the page "console" have both. A part that is not in sight has no size.

@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What is missing in a campaign, as a list for its author (#1948): each point says it in one sentence, knows its
+// station, and has a repair where one is safe. The game's own reader is the judge; the chart adds what the reader can
+// only say in the words of the file, and the guide's advice for the maps whose galaxy is known.
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/editor/advice.hpp"
+#include "openmoo2/editor/chart.hpp"
+#include "openmoo2/editor/document.hpp"
+
+namespace openmoo2::editor {
+
+struct Point {
+    enum class Repair : std::uint8_t {
+        none,
+        ending,  // the way gets an ending
+        begin,   // the story begins with `station`
+        remove,  // the station goes
+        plan,    // the map becomes `plan`
+    };
+    Advice::Kind kind = Advice::Kind::look;
+    Words text{};
+    std::string station{};  // "" = the whole campaign
+    std::optional<WayRef> way{};
+    Repair repair = Repair::none;
+    Words button{};
+    std::optional<Plan> plan{};
+};
+
+// The galaxy of a plan if it was looked at already, else null.
+using KnownGalaxy = std::function<const GalaxyFacts*(const Plan&)>;
+
+// `found` = what the reader says, `plans` = the maps the guide can show. What stops the campaign comes first.
+[[nodiscard]] std::vector<Point> points_of(const Document& document, const Chart& chart,
+                                           const std::vector<Finding>& found, const std::vector<Plan>& plans,
+                                           const KnownGalaxy& known);
+
+}  // namespace openmoo2::editor
