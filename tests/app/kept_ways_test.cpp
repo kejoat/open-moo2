@@ -261,10 +261,11 @@ std::pair<bool, Cost> cost_of(const Moment& s, const std::vector<Moment>& rest, 
     return {ended || !again, least.value_or(Cost{})};
 }
 
-// Whether the documented rule says that `a` lies on the way to `b`. Without orders only a state of the same date.
+// Whether the documented rule says that `a` lies on the way to `b`. Without orders only a state of the same date; the
+// very same state is kept once, with the time of the file that was kept first.
 bool covers(const Written& b, const Written& a, bool cut) {
     return cut ? a.moment.game == b.moment.game && a.moment.run == b.moment.run && a.moment.date == b.moment.date &&
-                     a.time <= b.time
+                     (a.time <= b.time || a.moment == b.moment)
                : passed(a.moment, b.moment);
 }
 

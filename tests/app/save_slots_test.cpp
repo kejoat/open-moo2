@@ -653,7 +653,7 @@ TEST_CASE("saves: the newer file stands in a slot that has both formats, other f
     CHECK(lists[1].slots[4].name == "original");
     CHECK(lists[2].kind == app::SaveListKind::others);
     CHECK(lists[2].slots[0].name == "original");
-    fs::last_write_time(g.root / "SAVE5.GAM", now + std::chrono::hours(1));
+    fs::last_write_time(g.root / "SAVE5.omsave", now - std::chrono::hours(2));
     lists = app::list_saves(g.session);
     CHECK(lists[0].slots[4].name == "original");
 }
