@@ -166,3 +166,29 @@ TEST_CASE("defence: a weak empire keeps its last threatened star and still sends
     CHECK(f.star_marks()[0] == 0);
     CHECK(w.s.ships.u8(0, 0x7F) == 5);  // never covered: the stale "first covered" byte (0xFF) lets it go
 }
+
+// Seen in the original on 2026-12-28: after a visit of the colonies list the byte is larger than the trip, and the ship
+// stays (#2049).
+TEST_CASE("defence: with the bytes of the colonies list the defender of a weak empire stays at home (#2049)",
+          "[ai][fleets]") {
+    CHECK(AiFleets::bytes_after_colonies_list().size() == static_cast<std::size_t>(kStarSlotCount));
+    constexpr int kStar = 21;
+    for (const bool seen : {false, true}) {
+        INFO("list seen " << seen);
+        World w(kStar);
+        const EconomyRules econ = classic_economy_rules();
+        const AiRules rules = classic_ai_rules();
+        Ai ai(w.s, econ, rules);
+        ai.strengths().assign(8, 0);
+        ai.strengths()[0] = 100;
+        w.threat(500, 50, ai.data());
+        const AiFleetEnv plain{.num_stars = kStar + 2};
+        AiFleets f(ai, w.ms, w.mr, w.lr, w.fd, plain);
+        if (seen) {
+            f.set_defence_stale_bytes(AiFleets::bytes_after_colonies_list());
+        }
+        f.set_empire(1);
+        f.defence();
+        CHECK(w.s.ships.u8(0, 0x64) == (seen ? 0 : 2));  // in orbit still, or on its way
+    }
+}

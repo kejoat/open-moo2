@@ -93,6 +93,7 @@ struct AiFleetEnv {
     int galaxy_height = 0;
     int map_scale = 0;
     std::function<void(int, int)> declare_war{};  // Diplomacy::declare_war(a, b); empty: only the effect is recorded
+    bool colonies_list_seen = false;  // what stands in the bytes nobody writes (AiFleets::set_defence_stale_bytes)
     bool recalculate = true;  // false: a governor's leaving does not recalculate his empire (TurnHooks::battles_alone)
 };
 
@@ -174,7 +175,9 @@ public:
     [[nodiscard]] static int compare_ratios(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d);
     // The 72 stack bytes (one per star slot) the original reads as "first covered turn" of a record it never covers
     // while the empire is weak (an undefined value of the original; docs/re/ai-fleet-planner.md section 5). Default
-    // 0xFF: defenders go.
+    // 0xFF: defenders go. After a visit of the colonies list they are always the same (bytes_after_colonies_list,
+    // #2049).
+    [[nodiscard]] static std::span<const std::uint8_t> bytes_after_colonies_list() noexcept;
     void set_defence_stale_bytes(std::span<const std::uint8_t> b) { copy_padded(defence_stale_, b, 0xFF); }
     // The planner's empire and star marks, for running one part alone (tests, case comparisons).
     void set_empire(int p) { p_ = p; }

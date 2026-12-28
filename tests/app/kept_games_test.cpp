@@ -1506,17 +1506,18 @@ std::vector<sim::Command> every_order(std::index_sequence<N...> /*all*/) {
 TEST_CASE("a look at a save: every order counts as playing but those a screen gives when it opens (#1684)",
           "[app][saves][kept][look]") {
     using Order = decltype(sim::Command::order);
-    static_assert(std::variant_size_v<Order> == 38, "a new order: does a screen give it by itself (given_by_opening)?");
+    static_assert(std::variant_size_v<Order> == 39, "a new order: does a screen give it by itself (given_by_opening)?");
     const auto all = every_order(std::make_index_sequence<std::variant_size_v<Order>>{});
     int by_opening = 0;
     for (const sim::Command& command : all) {
         INFO(sim::to_text(command));
         const bool screen = std::holds_alternative<sim::OpenBuildScreen>(command.order) ||
+                            std::holds_alternative<sim::SeeColoniesList>(command.order) ||
                             std::holds_alternative<sim::LeaderOrders>(command.order);
         CHECK(app::given_by_opening(command) == screen);
         by_opening += screen ? 1 : 0;
     }
-    CHECK(by_opening == 2);
+    CHECK(by_opening == 3);
     // With a step it is the player's visit.
     CHECK_FALSE(app::given_by_opening(
         {.player = 0, .order = sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::pool, .leader = 3}}}}));

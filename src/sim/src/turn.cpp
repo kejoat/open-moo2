@@ -604,6 +604,7 @@ AiFleetEnv fleet_env(Ctx& c) {
     e.num_planets = ts.num_planets;
     e.num_stars = ts.num_stars;
     e.recalculate = !c.hooks.battles_alone;
+    e.colonies_list_seen = ts.colonies_list_seen;
     e.event9_running = ts.diplomacy.flux_state == 2 || ts.diplomacy.flux_state == 4 || ts.diplomacy.flux_state == 6;
     e.design = &c.r.design;
     e.combat = &c.r.combat;

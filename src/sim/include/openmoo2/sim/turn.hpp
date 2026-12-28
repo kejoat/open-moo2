@@ -230,6 +230,8 @@ struct TurnState {
     EconomyState economy_shell{};
     // The job memory a turn started with (set by the caller, else empty) and left behind (fix.economy.job_memory off).
     JobMemory job_memory{};
+    // The colonies list was opened since the last turn (set by the caller, Classic only, #2049).
+    bool colonies_list_seen = false;
     ResearchState research_shell{};
     MovementState movement_shell{};  // nebula pictures (not in a save) go into movement_shell.nebulae
     // AI data of the turn: the data pass (step 5) fills `ai_data`, the needs pass (step 12) `ai_needs`; both are

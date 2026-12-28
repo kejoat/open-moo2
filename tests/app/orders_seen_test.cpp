@@ -347,6 +347,8 @@ std::vector<Line> table() {
                                                                    .options = {std::string{sim::kOriginalWays}}};
                                        return sim::OpenBuildScreen{};
                                    }),
+        line<sim::SeeColoniesList>(Seen::nothing, "opens a screen",
+                                   [](Game&) -> Order { return sim::SeeColoniesList{}; }),
     };
 }
 

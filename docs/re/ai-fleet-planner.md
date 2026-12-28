@@ -300,10 +300,16 @@ redirected. Every other defender gets the move order (0xFFD08) and the fleet ind
   needs the same byte: with it set by a patch in the memory of the running original (3, before the empire's planner runs) and the recorded answers, the
   original gives the recorded save again with every compared byte equal, random state included (*verified* 2026-12-23). What still differed in the remake was
   our own fault in another step: a technology captured with a colony in step 25 ([combat.md](combat.md) "Ownership change").
-  *2026-12-28, verified in the running original (English 1.31, #2049)*: these bytes decide real turns. When the player has opened the colonies list before TURN, positive values stand
-  there, a parked defender stays and can be sent to attack; from a fresh load without that visit the turn goes as ours with 0xFF, although the saved games before it are equal byte for byte.
-  Nine turns were played both ways. A trial with a fixed value from 1 to 100 gave the original's turn in every byte, with 0, 200 and 255 not; one turn wants 1 and not 10, others 10 and not 1.
-  Which values stand there per star is *open*.
+  *2026-12-28, verified in the running original (English 1.31, #2049)*, the 72 bytes read at every entry of 0xD9A7E in 15 runs of four games:
+  - **The colonies list was opened since the last turn:** always the same 72 small numbers (1 for the stars 0 to 16, then 1 to 7), whatever game it is and whatever screens came after the list
+    (planets, fleets, leaders, races, info, a build screen or a colony out of the list). A parked defender whose trip is shorter stays, and may be sent to attack.
+  - **Started or loaded afresh and not opened:** 0 everywhere, the defenders go as with 0xFF. Five other screens change nothing.
+  - **A later turn without the list:** left over from the turn before (parts of addresses), no rule: *open*.
+  **Classic** follows the first case (`AiFleets::bytes_after_colonies_list`): the list gives the order `SeeColoniesList` once a turn, the journal beside the save keeps it, the original's file
+  knows nothing of it (recordings hold games of the Remake only). In the two others it takes 0xFF. A game loaded with our notes remembers the visit; what the original's stack holds after loading in a running program was not looked at.
+  **The Remake** always takes 0xFF: what the player looks at must not change the plans of the computer empires. Proof: the same save played with and without the visit, each equal in every byte
+  to the original, and fifteen recorded turns that nobody could explain before: series G1 turns 12, 15, 20, 22 and 36 and A2b turn 11 equal from the recorded clicks,
+  G1 turns 95 to 103 with the visit added to the save after the orders. Still not: G1 turns 29 and 40 (the third case), G2 78, T2 50 and 54, T3 57.
 - A defender between stars (no star at its position) clears fleet index entry -1 of its empire, which is the previous
   empire's last entry; for empire 0 the original writes two bytes in front of the table (left out in model and port).
 - The rounds drop the last record, not the uncovered one; monsters on their way count from turn 0.
