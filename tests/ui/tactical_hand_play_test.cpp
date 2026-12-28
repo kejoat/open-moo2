@@ -1186,7 +1186,7 @@ TEST_CASE("tactical screen: the guide sends nobody to the radar while a missile 
     REQUIRE(screen->waiting());
     const sim::TacticalState& s = screen->run()->state;
     const int target = s.current == 1 ? 2 : 1;
-    const std::vector<int> ships{target};
+    const std::vector<std::uint16_t> ships{static_cast<std::uint16_t>(target)};
     ui::GuideAnswer out;
     screen->guide_place({.part = ui::GuidePart::radar, .ships = ships}, out);
     REQUIRE_FALSE(out.done);

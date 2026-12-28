@@ -42,12 +42,13 @@ const Rules& classic() {
 }
 
 // The tactical screen with a person playing one side.
-std::unique_ptr<ui::TacticalScreen> human_screen() {
+std::unique_ptr<ui::TacticalScreen> human_screen(std::shared_ptr<const ui::TacticalPanelArt> panel = nullptr) {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = file->state;
     run->pictures = file->pictures;
+    run->panel = std::move(panel);
     run->combat = &classic().combat;
     run->rules = &classic().tactical;
     sim::CombatState& c = run->state.combat;
@@ -213,14 +214,24 @@ TEST_CASE("tactical options: the grid draws a line every 20 pixels over the map"
 }
 
 TEST_CASE("tactical options: nothing under the enlarged panel is explained (#1920)", "[ui][tactical][help]") {
-    auto screen = human_screen();
+    // Made-up pictures: a plain panel for the options, so that the enlarged one is painted.
+    auto plate = std::make_shared<render::Sprite>();
+    plate->size = {180, 110};
+    plate->coding = render::Sprite::Coding::raw;
+    plate->bytes.assign(180 * 110, 5);
+    auto options = std::make_shared<ui::TacticalOptionsArt>();
+    options->background = plate;
+    auto panel = std::make_shared<ui::TacticalPanelArt>();
+    panel->fonts = std::make_shared<render::FontSet>();
+    panel->options = options;
+    auto screen = human_screen(panel);
     open_panel(*screen);
     ui::Surface surface;
     const auto explained = [&] {
         screen->draw(surface);
         std::vector<render::Point> out;
-        for (std::int32_t y = 370; y < 480; y += 8) {
-            for (std::int32_t x = 150; x < 320; x += 8) {
+        for (std::int32_t y = 360; y < 480; y += 4) {
+            for (std::int32_t x = 0; x < 640; x += 4) {
                 if (screen->help().record_at({x, y})) {
                     out.push_back({x, y});
                 }
