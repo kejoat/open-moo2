@@ -158,7 +158,7 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
     constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
                                                      "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
-    constexpr std::array<std::string_view, 21> kOfOneScreen{
+    constexpr std::array<std::string_view, 26> kOfOneScreen{
         "Texts of the game (T)",  // on the button of the import page
         "Texte des Spiels (T)",
         "Click here or press R to read all of it.",  // the list of campaigns' own key (#1866)
@@ -179,7 +179,12 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
         "Auch Taste K.",
         "Enter or A keeps the changes, Esc, F10 or C takes them all back, D sets",
         "Enter oder U übernimmt die Änderungen, Esc, F10 oder A",
-        "macht alle rückgängig, S setzt diese Seite"};
+        "macht alle rückgängig, S setzt diese Seite",
+        "F8 goes to the next one.",
+        "F8 geht zur nächsten.",
+        "arrows, Enter, M for a map, S for a scene, C for a choice, E for",
+        "Pfeile, Enter, M für eine",
+        "Karte, S für eine Szene, C für eine Entscheidung, E für ein Ende, Entf."};
     std::size_t texts = 0;
     for (const std::string_view part : {"ui/src", "app/src", "core/src", "core/include"}) {
         const auto folder = std::filesystem::path(OPENMOO2_SOURCE_DIR) / "src" / part;
