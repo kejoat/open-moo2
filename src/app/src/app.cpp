@@ -1465,6 +1465,7 @@ std::optional<sim::GalaxyView> session_galaxy_view(const Session& session) {
     if (!session.save) {
         return std::nullopt;
     }
+    ++session.views_built;
     auto state = save::to_game_state(*session.save, session.save_name);
     if (!state) {
         return std::nullopt;

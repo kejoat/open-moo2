@@ -134,6 +134,43 @@ TEST_CASE("turn events: a fleet that was seen on its way is told again when it i
     CHECK(fleet_lines(s).empty());
 }
 
+// A view of the galaxy costs some milliseconds, and a war turn brings many new fleets (#2096).
+TEST_CASE("turn events: the lines of many new fleets share one view of the galaxy (#2096)", "[app][log]") {
+    const auto recorded = [](int fleets) {
+        app::Session s = game();
+        auto next = std::make_shared<save::SaveFile>(*s.save);
+        for (int i = 0; i < fleets; ++i) {
+            const auto star = static_cast<std::uint16_t>(kHome + i);
+            next->stars[star].raw[kStarColonies] = 1;
+            save::Ship& ship = next->ships[kShip + static_cast<std::size_t>(i)];
+            ship.owner = 1;
+            ship.mode = i % 2 == 0 ? 0 : 1;  // in orbit, or on its way
+            ship.star_or_trip = static_cast<std::uint16_t>(i % 2 == 0 ? star : 500 + star);
+            ship.x = next->stars[i % 2 == 0 ? star : kFar].x;
+            ship.y = next->stars[i % 2 == 0 ? star : kFar].y;
+        }
+        s.save = std::move(next);
+        s.comforts.message_log = true;
+        app::record_turn_events(s);
+        const std::uint64_t views = s.views_built;
+        int lines = 0;
+        for (const TurnEvent& told : s.log.events()) {
+            if (told.place != EventPlace::fleet) {
+                continue;
+            }
+            ++lines;
+            TurnEvent alone = told;
+            app::anchor_place(s, alone);  // one message by itself
+            CHECK(alone.anchor == told.anchor);
+            CHECK(alone.owner == told.owner);
+            CHECK(told.anchor >= 0);
+        }
+        CHECK(lines >= fleets);
+        return views;
+    };
+    CHECK(recorded(4) == recorded(1));
+}
+
 // A turn without any window to read has its reports marked as read when it ends (sim::update_reports_done).
 TEST_CASE("turn events: a turn without a window tells of foreign fleets, too", "[app][log]") {
     app::Session s = game();
