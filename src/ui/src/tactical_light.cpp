@@ -298,7 +298,7 @@ void TacticalScreen::add_weapon_places(MarkFields& out) const {
         }
     }
     for (const BattleTilePlace& tile : plan.tiles) {
-        constexpr std::int32_t kTabY = 361, kTabRows = 14, kSide = 8;
+        constexpr std::int32_t kTabY = 361, kTabRows = 14, kIndent = 8;
         const BattleContent open = open_tabs_.open(tile);
         if (tile.tabs.size() > 1) {
             for (const BattleTab& t : battle_tabs(tile, open, run_->language)) {
@@ -310,15 +310,16 @@ void TacticalScreen::add_weapon_places(MarkFields& out) const {
             continue;
         }
         if (open == BattleContent::weapons) {
-            weapons(tile.from + kSide, tile.width() - 2 * kSide);
+            weapons(tile.from + kIndent, tile.width() - 2 * kIndent);
         } else if (open == BattleContent::initiative && s.initiative == 0) {  // else their order is fixed
             const std::vector<int> ships = battle_ships_to_move(s, setup_.viewer);
             const std::size_t top = battle_list_scrolled(ships.size(), waiting_.at(s.current), 0);
             for (std::size_t row = 0; row < kBattleWindowRows; ++row) {
                 if (const auto entry = battle_list_entry(ships.size(), top, row)) {
-                    out.add({tile.from + kSide, kTacticalRowY + static_cast<std::int32_t>(row) * kTacticalRowH + down(),
-                             tile.width() - 2 * kSide, kTacticalRowH},
-                            kShipName + ships[*entry]);
+                    out.add(
+                        {tile.from + kIndent, kTacticalRowY + static_cast<std::int32_t>(row) * kTacticalRowH + down(),
+                         tile.width() - 2 * kIndent, kTacticalRowH},
+                        kShipName + ships[*entry]);
                 }
             }
         }
