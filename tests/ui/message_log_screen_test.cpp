@@ -377,3 +377,8 @@ TEST_CASE("message log window: the explanation shows all of the longest message 
         }
     }
 }
+
+TEST_CASE("message log window: a part that goes on does not end in a comma and a full stop (#1843)", "[ui][log]") {
+    const TurnEvent e{.place = EventPlace::star, .text = "Technologies captured: A, B,"};
+    CHECK(ui::log_message_help(e, Language::english) == "Technologies captured: A, B, ... Click: go to the star.");
+}
