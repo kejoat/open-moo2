@@ -78,6 +78,13 @@ std::int32_t draw_read_line(NativePainter& painter, const ReadingFont& font, ren
 std::size_t draw_read_lines(NativePainter& painter, const ReadingFont& font, const TypedField& field,
                             const std::string& text, const TextEdit& edit, std::size_t first, bool typing);
 
+// The frame as it was put together last.
+struct FramePicture {
+    ConsoleFrame frame{};
+    std::int32_t title = -1;
+    std::optional<std::size_t> held{};
+    WideFrame picture{};
+};
 // The frame with its title and the star field, each put together once and kept until its place or its words change.
 class Backdrop {
 public:
@@ -86,13 +93,7 @@ public:
                     std::string_view title, std::optional<std::size_t> held);
 
 private:
-    struct Frame {
-        ConsoleFrame frame{};
-        std::int32_t title = -1;
-        std::optional<std::size_t> held{};
-        WideFrame picture{};
-    };
-    std::optional<Frame> frame_{};
+    std::optional<FramePicture> frame_{};
     render::Rect sky_at_{};
     render::Framebuffer8 sky_{};
 };
