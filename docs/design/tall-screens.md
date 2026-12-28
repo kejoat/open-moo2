@@ -277,7 +277,7 @@ has functions of its own: small diffs, no waiting.
 | scales between the original's four | the star and fleet pictures of the next scale further away (at a scale below 20 they were too small in a large window; at 480 rows nothing changes) |
 | boxes of a star or a fleet | `map_frame_shift(canvas, point)` gives columns and rows: the frame moves up or down so that the star has the free rows of its frame |
 | help areas, tooltips, tutorial | get the size of the canvas instead of its width |
-| replay | the bar stands at the bottom edge, the map uses the rows |
+| replay | its bar stands in the place of the map's own (`ReplayBarPlaces::for_map`), the map uses the rows |
 | scrolling at the window's edge (#437) | needed nothing: it looks at the window, and the view ends at the galaxy's last row |
 
 ## What step 5 built

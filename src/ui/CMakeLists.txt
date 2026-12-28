@@ -148,6 +148,7 @@ openmoo2_add_module(ui
         src/research_advisor.cpp
         src/research_list.cpp
         src/research_screen.cpp
+        src/replay_bar.cpp
         src/rules_screen.cpp
         src/rules_change_screen.cpp
         src/screen_stack.cpp

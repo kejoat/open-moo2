@@ -11,6 +11,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/replay_bar.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -49,13 +50,15 @@ public:
     // The line above the buttons.
     [[nodiscard]] std::string status() const;
     [[nodiscard]] render::Rect button(ReplayButton b) const;
+    [[nodiscard]] std::string label(ReplayButton b) const;
+    // The map below the bar, null when it could not be built.
+    [[nodiscard]] ui::Screen* map() const noexcept { return map_.get(); }
     void press(ReplayButton b);
 
 private:
     ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art, std::uint16_t viewer);
     void refresh();
     void renew_buttons();  // which of them can be pressed now
-    [[nodiscard]] std::string label(ReplayButton b) const;
     [[nodiscard]] bool enabled(ReplayButton b) const;
     void look_at_language();  // the words follow the player's choice while the window is open (#1296)
     // A sentence of the player that nobody has read yet, as a box; stay() without one.
@@ -77,6 +80,8 @@ private:
     bool leaving_ = false;
     bool notice_told_ = false;  // the sentence before the start was shown
     std::string told_{};        // the last stop that was told in a box
+    ui::ReplayBarPlaces places_{};
+    ui::PixelImage bar_{};  // the metal of the bar at this canvas, made at the first drawing
     ui::ButtonRow row_;
     ui::LiveLanguage language_;
 };

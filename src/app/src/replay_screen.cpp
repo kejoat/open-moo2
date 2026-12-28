@@ -15,34 +15,29 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
 
-// Layout of the bar at the bottom and the play speeds.
-constexpr std::int32_t kBarHeight = 52;
-constexpr std::int32_t kStatusDown = 6;
-constexpr std::int32_t kButtonsDown = 26;
-constexpr std::array<std::int32_t, kReplayButtons> kWidths{104, 46, 40, 40, 46, 88, 132, 90};
-constexpr std::int32_t kGap = 4;
-constexpr ui::TextLook kStatus{.font = 2, .shade = {0, 14, 0}, .body = {30, 54, 24}};
+// The status line, in the colours of the date at the top of the map's right panel, and the play speeds.
+constexpr ui::TextLook kStatus{
+    .font = 2, .shade = {20, 20, 22}, .body = {46, 46, 49}, .outline = 1, .outline_colour = {0, 0, 0}};
+constexpr std::int32_t kStatusDown = 1;                                // from the top of the field's dark inside
 constexpr std::array<int, kReplaySpeeds> kSpeedTicksTenths{15, 5, 1};  // a turn every 1.5 s, 0.5 s, 0.1 s
 
-// The buttons in a centred row.
-std::vector<render::Rect> rects(render::Size canvas) {
-    std::int32_t total = -kGap;
-    for (const std::int32_t w : kWidths) {
-        total += w + kGap;
-    }
-    std::vector<render::Rect> out;
-    std::int32_t x = (canvas.w - total) / 2;
-    for (const std::int32_t w : kWidths) {
-        out.push_back({x, canvas.h - kBarHeight + kButtonsDown, w, ui::kMetalButtonHeight});
-        x += w + kGap;
-    }
-    return out;
+static_assert(kReplayButtons == ui::kReplayBarButtons);
+
+// Where the bar and its buttons are on this canvas.
+ui::ReplayBarPlaces places_on(render::Size canvas) {
+    return ui::ReplayBarPlaces::for_map(ui::MapLayout::for_canvas(canvas));
+}
+
+// The buttons of these places.
+ui::ButtonRow row_of(const ui::ReplayBarPlaces& places) {
+    return ui::ButtonRow({places.buttons.begin(), places.buttons.end()});
 }
 
 }  // namespace
@@ -83,7 +78,8 @@ ReplayScreen::ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr
     : player_(std::move(player)),
       art_(std::move(art)),
       view_(viewer),
-      row_(rects(ui::kScreenSize)),
+      places_(places_on(ui::kScreenSize)),
+      row_(row_of(places_)),
       language_(player_->session().language) {
     refresh();
 }
@@ -102,7 +98,9 @@ Expected<std::unique_ptr<ReplayScreen>, std::string> ReplayScreen::open(const Se
 }
 
 void ReplayScreen::canvas_changed() {
-    row_ = ui::ButtonRow(rects({canvas_width(), canvas_height()}));
+    places_ = places_on({canvas_width(), canvas_height()});
+    row_ = row_of(places_);
+    bar_ = {};  // drawn anew from the frame picture
     refresh();
 }
 
@@ -375,14 +373,22 @@ void ReplayScreen::draw(ui::Surface& surface) {
         map_->draw(surface);
     }
     ui::NativePainter painter(surface, art_->palette, art_->fonts.get());
-    const std::int32_t width = canvas_width();
-    const std::int32_t top = canvas_height() - kBarHeight;
-    surface.pixels().fill_rect({0, top, width, kBarHeight}, painter.colour({0, 3, 4}));
-    surface.pixels().fill_rect({0, top, width, 1}, painter.colour({0, 30, 0}));
-    painter.text(kStatus, {width / 2, top + kStatusDown}, status(), ui::TextPlace::centre);
+    // The metal is that of the map's own bar, so it joins the frame above and beside it.
+    const auto* galaxy = dynamic_cast<const ui::GalaxyMapScreen*>(map_.get());
+    if (bar_.empty() && galaxy != nullptr && galaxy->art() != nullptr && galaxy->art()->frame) {
+        bar_ = ui::make_replay_bar(*galaxy->art()->frame, ui::MapLayout::for_canvas({canvas_width(), canvas_height()}));
+    }
+    if (bar_.empty()) {  // no map to stand on: a plain field, so that the words can be read
+        surface.pixels().fill_rect(places_.bar, 0);
+    }
+    ui::draw_replay_bar(surface, bar_, places_);
+    painter.text(kStatus, {places_.line.x + places_.line.w / 2, places_.line.y + kStatusDown},
+                 ui::shortened(painter, kStatus, status(), places_.line.w), ui::TextPlace::centre);
     for (std::size_t i = 0; i < kReplayButtons; ++i) {
         const render::Rect r = row_.rect(i);
-        ui::draw_socket(painter, *art_, r);
+        if (i + 1 < kReplayButtons) {  // the last one stands in the recess of the map's TURN button
+            ui::draw_socket(painter, *art_, r);
+        }
         ui::draw_button(painter, art_->button, r, label(static_cast<ReplayButton>(i)), row_.held() == i,
                         row_.enabled(i));
     }
