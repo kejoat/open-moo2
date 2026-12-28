@@ -319,7 +319,6 @@ std::string sit_down_far(Session& session) {
         note_known_fleets(session);
     } else {
         forget_lost_waits(session, previous.get());
-        forget_lost_scouts(session);
         take_new_colonies(session, person);
     }
 
