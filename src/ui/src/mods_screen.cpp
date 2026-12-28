@@ -65,6 +65,11 @@ render::Rect mods_button_rect(ModsButton button) noexcept {
     return kModsPanel.button(kFirst + static_cast<std::int32_t>(button) * kPitch, kWidth);
 }
 
+render::Rect mods_text_rect() noexcept {
+    return {kModsPanel.at.x + kSwitchLeft, kModsPanel.at.y + kLinesDown, kLineWidth,
+            static_cast<std::int32_t>(kLines) * kLinePitch};
+}
+
 render::Rect mods_check_rect() noexcept {
     return {kModsPanel.at.x + kSwitchLeft + kLineWidth - kCheckWide, kModsPanel.at.y + kAboutDown - 2, kCheckWide,
             kLinesDown - kAboutDown - 2};
@@ -143,6 +148,13 @@ Transition ModsScreen::press(ModsButton button) {
     return Transition::stay();
 }
 
+Transition ModsScreen::read_all() const {
+    if (!cut_ || !read_) {
+        return Transition::stay();
+    }
+    return chosen_ ? read_(rows_[*chosen_].title, rows_[*chosen_].text) : read_({}, nothing_);
+}
+
 bool ModsScreen::has_check() const noexcept {
     return chosen_ && !rows_[*chosen_].check.empty();
 }
@@ -182,6 +194,8 @@ Transition ModsScreen::key(const InputEvent& e) {
         case Key::character:
             if (e.character == '+' || e.character == '-') {
                 move(e.character == '+');
+            } else if (e.character == 'r') {
+                return read_all();
             } else if (e.character == 'd') {
                 return press(ModsButton::details);
             }
@@ -213,6 +227,9 @@ Transition ModsScreen::handle(const InputEvent& e) {
     }
     if (e.button != MouseButton::left) {
         return Transition::stay();
+    }
+    if (cut_ && mods_text_rect().contains(e.pos)) {
+        return read_all();
     }
     if (const auto row = row_at(e.pos)) {
         if (mod_switch_rect(*row - scroller_.first()).contains(e.pos)) {
@@ -272,9 +289,24 @@ void ModsScreen::draw(Surface& surface) {
 
     // The chosen one: who made it, what it does.
     const auto paragraph = [&](const TextLook& look, std::string_view text) {
-        const auto lines = wrap_paragraphs(painter, look, text, kLineWidth);
-        for (std::size_t i = 0; i < lines.size() && i < kLines; ++i) {
-            painter.line(look, {left, panel.at.y + kLinesDown + static_cast<std::int32_t>(i) * kLinePitch}, lines[i]);
+        auto lines = wrap_paragraphs(painter, look, text, kLineWidth);
+        const auto row = [&](std::size_t i) {
+            return render::Point{left, panel.at.y + kLinesDown + static_cast<std::int32_t>(i) * kLinePitch};
+        };
+        cut_ = lines.size() > kLines;
+        if (cut_) {  // the last row says that there is more, and how to read it (#2001)
+            lines.resize(kLines - 1);
+            std::string& last = lines.back();
+            while (!last.empty() && painter.line_width(look, last + " ...") > kLineWidth) {
+                last.pop_back();
+            }
+            last += " ...";
+            constexpr Bilingual kMore{"Click here or press R to read all of it.",
+                                      "Ein Klick hier oder die Taste R zeigt alles."};
+            painter.text(kChosen, row(kLines - 1), kMore.in(language_));
+        }
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            painter.line(look, row(i), lines[i]);
         }
     };
     if (chosen_) {

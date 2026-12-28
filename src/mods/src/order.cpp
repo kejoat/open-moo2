@@ -133,7 +133,14 @@ private:
         const Mod& own = *wish_[i];
         const auto n = std::ranges::find(own.not_with, wish_[k]->head.id, &NotWith::id);
         const auto why = [&](std::string_view language) {
-            return n->why.empty() ? std::string{} : ": " + own.words.find(n->why, language, own.head.default_language);
+            if (n->why.empty()) {
+                return std::string{};
+            }
+            std::string text = own.words.find(n->why, language, own.head.default_language);
+            if (text.ends_with('.')) {
+                text.pop_back();  // the sentence around it has its own (#2001)
+            }
+            return ": " + text;
         };
         leave(i, std::format("it does not go together with {}{}", title(k, "en"), why("en")),
               std::format("er verträgt sich nicht mit {}{}", title(k, "de"), why("de")));

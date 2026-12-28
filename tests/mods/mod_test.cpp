@@ -412,3 +412,47 @@ TEST_CASE("mods: numbers that do not go together are found in the mod (#1658)", 
     CHECK(nobody.problem.line == 0);
     CHECK(says(nobody.problem.text.en, "do not go together: 'council.interval': no"));
 }
+
+TEST_CASE("mods: an empty title is a mistake, signs the game cannot show are a warning (#2001)", "[mods]") {
+    const auto read = [](const std::string& en, const std::string& de) {
+        test::ModFiles files = test::mod_files("t.a", R"("council.interval": 20)");
+        for (auto& [name, text] : files) {
+            if (name == "text/en.json") {
+                text = R"({"title": ")" + en + "\"}";
+            } else if (name == "text/de.json") {
+                text = R"({"title": ")" + de + "\"}";
+            }
+        }
+        return test::read_mod(files);
+    };
+    for (const auto& [en, de] : {std::pair{"", "Titel"}, std::pair{"Title", "   "}, std::pair{"", ""}}) {
+        INFO('"' << en << "\" \"" << de << '"');
+        const auto empty = read(en, de);
+        CHECK_FALSE(empty.mod);
+        CHECK(says(mistake(empty), "the text \"title\" is empty"));
+    }
+    const auto cyrillic = read("\xD0\x9C\xD0\xBE\xD0\xB4", "Sch\xC3\xB6ner Titel");
+    CHECK(cyrillic.mod);
+    REQUIRE(std::ranges::count_if(cyrillic.problems, [](const package::Problem& p) { return p.warning; }) == 1);
+    const auto warning = std::ranges::find(cyrillic.problems, true, &package::Problem::warning);
+    CHECK(warning->file == "text/en.json");
+    CHECK(says(warning->sentence(Language::english), "do not have"));
+}
+
+TEST_CASE("mods: the full stop of a reason is not doubled (#2001)", "[mods]") {
+    const auto told = [](const std::string& reason) {
+        test::ModFiles other = test::mod_files("t.b", "");
+        test::ModFiles files = test::mod_files("t.a", "", R"("not_with": [{"id": "t.b", "why": "why"}])");
+        for (auto& [name, text] : files) {
+            if (name.starts_with("text/")) {
+                text = R"({"title": "A", "why": ")" + reason + "\"}";
+            }
+        }
+        const Wish wish{test::read_mod(files).mod, test::read_mod(other).mod};
+        const mods::LoadOrder order = mods::load_order(wish);
+        REQUIRE(order.left_out.size() == 1);
+        return order.left_out[0].why.en;
+    };
+    CHECK(told("Both change ships.") == told("Both change ships"));
+    CHECK(told("Both change ships.").ends_with("Both change ships"));
+}

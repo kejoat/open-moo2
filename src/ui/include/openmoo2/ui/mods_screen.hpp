@@ -44,6 +44,8 @@ inline constexpr std::size_t kModsButtons = 4;
 [[nodiscard]] render::Rect mods_button_rect(ModsButton button) noexcept;
 // The short check number of the chosen mod, at the right of its author and version (#1713).
 [[nodiscard]] render::Rect mods_check_rect() noexcept;
+// The text of the chosen mod below the list; a click on a cut one opens it (#2001).
+[[nodiscard]] render::Rect mods_text_rect() noexcept;
 
 class ModsScreen final : public Screen {
 public:
@@ -56,6 +58,11 @@ public:
     ModsScreen(std::shared_ptr<const MetalArt> art, std::vector<ModRow> rows, std::string nothing, Language language,
                Actions actions);
 
+    // The boxes with the whole text of the chosen mod: a text that does not fit ends in "..." over a line that says so;
+    // a click on it, or R, opens them (#2001).
+    using Read = std::function<Transition(const std::string& title, const std::string& text)>;
+    void offer_read(Read read) { read_ = std::move(read); }
+    [[nodiscard]] bool cut() const noexcept { return cut_; }  // the text shown does not fit (known once drawn)
     [[nodiscard]] std::string_view name() const noexcept override { return "mods"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -82,6 +89,7 @@ private:
     void move(bool down);
     void take(std::vector<ModRow> rows);
     [[nodiscard]] bool has_check() const noexcept;  // the chosen one has a check number
+    [[nodiscard]] Transition read_all() const;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
@@ -89,6 +97,8 @@ private:
     std::string nothing_;
     Language language_;
     Actions actions_;
+    Read read_{};
+    bool cut_ = false;
     ListScroller scroller_;
     ButtonRow buttons_;
     std::optional<std::size_t> chosen_{};

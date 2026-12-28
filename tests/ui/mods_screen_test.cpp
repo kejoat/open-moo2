@@ -10,6 +10,9 @@
 
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -197,4 +200,41 @@ TEST_CASE("window Mods: the short check number can be clicked for the whole one"
     (void)screen.handle(key(Key::down));  // no number: nothing there, a right click goes back as everywhere
     CHECK(screen.click_sound(on_it) == ClickSound::none);
     CHECK(screen.handle(mouse(InputEvent::Type::mouse_down, number, MouseButton::right)).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("window Mods: a long text ends in dots and opens whole (needs MOO2_LBX_DIR)", "[ui][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    Assets assets(files);
+    const auto art = load_metal_art(assets);
+    REQUIRE(art);
+    std::string words;
+    while (words.size() < 1000) {
+        words += "another word ";
+    }
+    std::vector<ModRow> rows{{.title = "Long", .text = words}, {.title = "Short", .text = "Short."}};
+    ModsScreen screen{*art, std::move(rows), "nothing", Language::english, {}};
+    std::string read;
+    screen.offer_read([&read](const std::string&, const std::string& text) {
+        read = text;
+        return Transition::stay();
+    });
+    Surface surface;
+    surface.set_palette((*art)->palette);
+    screen.draw(surface);
+    CHECK(screen.cut());
+    (void)screen.handle(key(Key::character, 'r'));
+    CHECK(read == words);
+    read.clear();
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, mods_text_rect()));
+    CHECK(read == words);
+    read.clear();
+    (void)screen.handle(key(Key::down));
+    screen.draw(surface);
+    CHECK_FALSE(screen.cut());
+    (void)screen.handle(key(Key::character, 'r'));
+    CHECK(read.empty());
 }
