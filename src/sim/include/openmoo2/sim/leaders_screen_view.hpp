@@ -60,6 +60,7 @@ struct LeaderRow {
     std::vector<std::int8_t> travel{};
     std::vector<LeaderSkillLine> skills{};  // in the printing order: the kind's own skills first, then the common ones
     LeaderGifts gifts{};                    // of a leader on offer; only the Remake shows them on the screen
+    bool no_place = false;                  // on offer and all places taken: a game with a mod's numbers (#2117)
 };
 
 // The colony leader at a star (the star line of the colony page) and the star map entry of the star.

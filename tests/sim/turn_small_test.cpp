@@ -582,3 +582,20 @@ TEST_CASE("turn small: the hold mark goes when an empire is alone at the star (#
     CHECK(t.stars.u8(0, kHold) == 0);
     CHECK(t.stars.u8(1, kHold) == 1);
 }
+
+TEST_CASE("turn small: a mod's divisor of the training skill keeps the trainer's point (#2117)", "[sim][turn]") {
+    TurnRules r = classic_rules();
+    for (const int skill : r.small.crew_training_skills) {
+        r.leaders.skills[static_cast<std::size_t>(skill)][3] = 32768;
+    }
+    TurnState t = free_ships_state(2);
+    set_ship(t, 0, 0, 4, 0);
+    t.ships.w16(0, 0x72, 10);
+    t.leaders.w8(0, 0x23, 1);
+    t.leaders.w8(0, 0x39, 1);
+    t.leaders.w8(0, 0x37, 0);
+    t.leaders.w8(0, 0x3A, 0);
+    t.leaders.w32(0, 0x2A, 0x40);
+    crew_training(t, r.small, r.leaders);
+    CHECK(t.ships.u16(0, 0x72) == 10 + 1 + 1);
+}

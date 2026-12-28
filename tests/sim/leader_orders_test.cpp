@@ -6,6 +6,7 @@
 #include "openmoo2/sim/leader_orders.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <utility>
@@ -13,6 +14,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/leaders.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -456,4 +458,129 @@ TEST_CASE("leader orders: the text form round-trips and names what does not fit"
     CHECK(parse_command("leaders 0 assign 3").error().find("needs 2") != std::string::npos);
     CHECK(parse_command("leaders 0 hire 67").error().find("leader \"67\"") != std::string::npos);
     CHECK(parse_command("leader-offer 0 2").error().find("answer \"2\"") != std::string::npos);
+}
+
+namespace {
+
+// Empire 0 with `serving` colony leaders in service and record 15 waiting for its answer.
+TurnState crowded(int serving) {
+    TurnState s = state();
+    constexpr std::array<int, 4> kGovernors{kGovernor, kGovernor2, 13, 14};
+    s.leaders.w8(kGovernor, 0x39, 0xFF);
+    s.leaders.w8(kGovernor, 0x3A, 0xFF);
+    s.leaders.w8(kGovernor2, 0x39, 0xFF);
+    s.leaders.w8(kGovernor2, 0x3A, 0xFF);
+    s.stars.w8(1, 0x42, 0xFF);
+    for (int k = 0; k < serving; ++k) {
+        leader(s, kGovernors[static_cast<std::size_t>(k)], 1, 0, 0, 0xFFFF);
+    }
+    leader(s, 15, 1, 0xFF, 0, 0xFFFF);
+    s.players.w8(0, 0x5A1, 15);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("leader orders: with numbers of its own nobody pays for a leader who has no place (#2117)",
+          "[leaders][commands]") {
+    TurnRules rules = classic_rules();
+    rules.leaders.stop_sums = true;
+    for (const bool accept : {true, false}) {
+        CAPTURE(accept);
+        TurnState s = crowded(4);
+        const auto r = apply_command(s, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = accept}});
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(r.bc == 0);
+        CHECK(s.players.u32(0, 0x32) == 1000);
+        CHECK(s.players.u8(0, 0x5A1) == 0xFF);
+        CHECK(s.leaders.u8(15, 0x39) == 0xFF);
+        CHECK(s.leaders.u8(15, 0x3A) == 0xFF);  // free for a later offer
+    }
+    // The offer on the list cannot be hired either.
+    TurnState full = crowded(4);
+    const TurnState before = full;
+    CHECK(apply_command(full, rules, orders({{LeaderAction::hire, kOffer}})).refusal == CommandRefusal::not_possible);
+    CHECK(same_tables(full, before));
+    // With one place free the older offer goes and the hire works.
+    TurnState room = crowded(3);
+    const auto r = apply_command(room, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}});
+    REQUIRE(r.ok());
+    CHECK(r.bc > 0);
+    CHECK(room.leaders.u8(15, 0x39) == 0);
+    CHECK(room.leaders.u8(kOffer, 0x3A) == 0xFF);
+    // With the shipped numbers the original stays: the price is paid and nobody joins (docs/re/leaders.md, section 4).
+    TurnState shipped = crowded(4);
+    shipped.leaders.w8(kOffer, 0x39, 0xFF);
+    shipped.leaders.w8(kOffer, 0x3A, 0xFF);
+    const auto paid =
+        apply_command(shipped, classic_rules(), {.player = 0, .order = AnswerLeaderOffer{.accept = true}});
+    REQUIRE(paid.ok());
+    CHECK(paid.bc > 0);
+    CHECK(shipped.leaders.u8(15, 0x39) == 0xFF);
+}
+
+TEST_CASE("leader rules: a computer empire with no place pays nothing and lets the leader go (#2117)", "[leaders]") {
+    LeaderRules rules = classic_rules().leaders;
+    rules.stop_sums = true;
+    TurnState t = crowded(4);
+    LeaderState s;
+    s.leaders = t.leaders;
+    s.players = t.players;
+    s.ships = t.ships;
+    s.stars = t.stars;
+    s.num_players = 1;
+    s.players.w8(0, 0x28, 1);      // the computer's
+    s.leaders.w8(15, 0x27, 0x03);  // a skill it wants
+    Leaders(s, rules).ai_offers();
+    CHECK(s.players.u32(0, 0x32) == 1000);
+    CHECK(s.leaders.u8(15, 0x3A) == 0xFF);
+    CHECK(s.players.u8(0, 0x5A1) == 0xFF);
+    // A person who was not asked: the turn frees the leader.
+    s.players.w8(0, 0x28, 100);
+    s.players.w8(0, 0x5A1, 15);
+    s.leaders.w8(15, 0x3A, 0);
+    Leaders(s, rules).ai_offers();
+    CHECK(s.leaders.u8(15, 0x3A) == 0xFF);
+    CHECK(s.players.u8(0, 0x5A1) == 0xFF);
+}
+
+TEST_CASE("leader rules: a start with many offers stays within the places of the screen (#2117)", "[leaders]") {
+    LeaderRules rules = classic_rules().leaders;
+    rules.offers_per_empire = 9;
+    LeaderState s;
+    s.num_players = 2;
+    for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
+        s.leaders.w8(lid, 0x23, lid % 3 == 0 ? 0 : 1);
+        s.leaders.w8(lid, 0x39, 0xFF);
+        s.leaders.w8(lid, 0x3A, 0xFF);
+    }
+    s.rng.set_seed(7);
+    Leaders leaders(s, rules);
+    leaders.initial_offers();
+    for (int p = 0; p < 2; ++p) {
+        CAPTURE(p);
+        CHECK(leaders.count_kind(p, 0) <= 4);
+        CHECK(leaders.count_kind(p, 1) <= 4);
+        CHECK(leaders.count_kind(p, 0) + leaders.count_kind(p, 1) == 8);
+    }
+}
+
+TEST_CASE("leader rules: with numbers of its own the price and the hero's discount stop at 32767 (#2117)",
+          "[leaders]") {
+    LeaderRules rules = classic_rules().leaders;
+    rules.cost_scale = 1000;
+    rules.hero_value_a = 10000;
+    rules.hero_divisor = 1;
+    rules.stop_sums = true;
+    LeaderState s;
+    s.leaders.w16(0, 0x32, 100);  // hire value
+    s.leaders.w8(0, 0x3A, 0xFF);
+    const Leaders price(s, rules);
+    CHECK(price.officer_cost(0, 0) == 32767);
+    s.leaders.w8(1, 0x3A, 0);  // a famous hero of empire 0 at the top
+    s.leaders.w8(1, 0x39, 0);
+    s.leaders.w16(1, 0x24, 30000);
+    s.leaders.w32(1, 0x26, 0x40);
+    CHECK(price.famous_bonus(0) == 32767);
 }

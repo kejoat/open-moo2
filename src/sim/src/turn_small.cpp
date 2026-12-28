@@ -348,8 +348,10 @@ void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr
                 if (level == 4 && e >= lr.level_start[5] && ts.players.u8(emp, kPlPickFamous) != 0) {
                     level = 5;
                 }
-                const int steps = s16((row[3] - 1) + s16(level + 1)) / row[3];
-                value = s16(steps) * row[2] / 10;
+                // level + 1 divided by the divisor, rounded up: as the panel works it out, also with a mod's divisor,
+                // which does not fit the 16 bits of the original's sum (#2117).
+                const int steps = 1 + level / row[3];
+                value = steps * row[2] / 10;
                 break;
             }
         }

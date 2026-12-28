@@ -3,6 +3,7 @@
 // Remake (#1872): a right click on a skill line of a leader opens a box about it, on the offer, the notice and the
 // leaders screen; by keys with Shift + Enter. Classic sets no box. No game data.
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "field_stack.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leader_words.hpp"
@@ -136,4 +138,60 @@ TEST_CASE("leaders screen: a right click on a skill line of a panel explains it 
         const render::Point name{spot.x, screen.layout().leader_field(1).y + 2};
         CHECK(screen.layout().portrait_field(1).contains(screen.explained_at(name)));
     }
+}
+
+TEST_CASE(
+    "leaders screen: the hire box explains skills, the panel counts a mod's offer lifetime (#2117, "
+    "needs MOO2_LBX_DIR)",
+    "[ui][leaders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::LeaderRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+
+    // The panel of an offer with `timer` turns of age, drawn with this lifetime.
+    const auto picture = [&](int lifetime, int timer) {
+        sim::LeadersView view;
+        view.treasury = 1000;
+        view.rows[1] = {leader()};
+        view.rows[1][0].timer = static_cast<std::int8_t>(timer);
+        sim::LeaderRules changed = *rules;
+        changed.offer_lifetime = lifetime;
+        auto art = ui::load_leaders_art(assets, view, changed);
+        REQUIRE(art);
+        ui::LeadersScreen screen(std::move(view), *art);
+        ui::Surface surface;
+        screen.draw(surface);
+        const auto shown = surface.pixels().pixels();
+        return std::vector<std::uint8_t>(shown.begin(), shown.end());
+    };
+    CHECK(picture(2, 0) == picture(29, 27));  // three turns left, both
+    CHECK(picture(2, 0) != picture(29, 0));   // thirty
+
+    Boxes boxes;
+    sim::LeadersView view;
+    view.treasury = 1000;
+    view.rows[1] = {leader()};
+    auto art = ui::load_leaders_art(assets, view, *rules);
+    REQUIRE(art);
+    ui::LeadersScreen screen(std::move(view), *art);
+    ui::LeadersHost host;
+    host.assets = &assets;
+    host.skill_help = boxes.help();
+    screen.set_host(std::move(host));
+    const render::Rect portrait = screen.layout().portrait_field(0);
+    ui::InputEvent click = right_click(portrait);
+    click.button = ui::MouseButton::left;
+    ui::Transition opened = screen.handle(click);
+    REQUIRE(opened.kind == ui::Transition::Kind::push);
+    auto* box = dynamic_cast<ui::LeaderOfferScreen*>(opened.next.get());
+    REQUIRE(box != nullptr);
+    CHECK(box->mark_fields().places.size() == 4);  // REJECT, HIRE and the two skills
 }
