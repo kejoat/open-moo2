@@ -859,3 +859,30 @@ TEST_CASE("lost press: GAME menu and warning box (#1507)", "[ui][lost-press]") {
     lost_press::check<ui::WarningBoxScreen>(
         [] { return std::make_unique<ui::WarningBoxScreen>(nullptr, nullptr, "?"); });
 }
+
+TEST_CASE("game menu: a key that turns the page takes a held press with it in the Remake", "[ui][game-menu]") {
+    Log log;
+    auto owned = std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), actions(log, 3));
+    const ui::GameMenuScreen& menu = *owned;
+    ui::ScreenStack stack;
+    stack.push(std::move(owned));
+    const auto send = [&stack](ui::InputEvent::Type type) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = row_at(0);
+        e.button = ui::MouseButton::left;
+        stack.handle(e);
+    };
+    send(ui::InputEvent::Type::mouse_down);
+    ui::InputEvent load;
+    load.type = ui::InputEvent::Type::key_down;
+    load.key = ui::Key::character;
+    load.character = 'l';
+    stack.handle(load);
+    for (int k = 0; k < 60; ++k) {
+        stack.tick();
+    }
+    REQUIRE(menu.state().page == ui::GameMenuPage::load);
+    send(ui::InputEvent::Type::mouse_up);
+    CHECK(log.calls.empty());
+}
