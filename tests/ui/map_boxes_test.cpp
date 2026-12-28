@@ -62,8 +62,10 @@ TEST_CASE("tax box: every choice is ordered at once, only ACCEPT and Escape clos
         const render::Rect r = ui::kTaxChoiceFields[k];
         CHECK(click(box, {r.x + 5, r.y + 5}).kind == Kind::stay);
         CHECK(box.percent() == static_cast<int>(k) * 10);
-        CHECK(box.click_sound({r.x + 5, r.y + 5}) == ui::ClickSound::button);
+        CHECK(box.click_sound({r.x + 5, r.y + 5}) == ui::ClickSound::field);  // read in the original (#1827)
     }
+    CHECK(box.click_sound({ui::kTaxAcceptField.x + 3, ui::kTaxAcceptField.y + 3}) == ui::ClickSound::button);
+    CHECK(box.click_sound({20, 20}) == ui::ClickSound::none);
     CHECK(ordered == std::vector<int>{30, 0, 10, 20, 30, 40, 50});
     // Not a rate, not a button.
     CHECK(box.handle(key(ui::Key::character, '6')).kind == Kind::stay);
