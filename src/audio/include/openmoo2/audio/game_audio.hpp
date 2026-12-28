@@ -218,7 +218,8 @@ public:
     // background track is never restarted by `background`.
     void request_music(MusicCue cue, int theme = 0);
     // The music of the screen in front (cue_for_screen). A screen without a cue keeps what plays; after a film, which
-    // plays without music, the background music is back at once, as in the original (#872).
+    // plays without music, the background music is back at once, as in the original (#872), and so after a room in
+    // which somebody of a campaign speaks (#1937).
     void follow_screen(std::string_view screen_name, int theme = 0);
     // A screen was in front, perhaps only until its next clock tick, which may open another one: a box that comes then
     // gets its music, not that of the closed screen before it. Nothing starts before follow_screen.
@@ -246,6 +247,7 @@ private:
     struct Wish {
         MusicCue cue = MusicCue::silence;
         int theme = 0;
+        bool alone = false;  // the music ends with the screen
     };
     void start(const MusicPlan& plan, MusicCue cue);
     [[nodiscard]] TrackId draw_track();  // the next of the mixed order
@@ -259,7 +261,7 @@ private:
     MusicCue requested_ = MusicCue::silence;  // what the screens asked for last
     std::optional<Wish> passed_{};            // of the last screen passed since follow_screen
     bool left_ = false;                       // one of them had other music than the screen before
-    bool after_film_ = false;                 // the last screen with a cue was a film
+    bool alone_ended_ = false;                // the last screen with a cue was a film or a room of a campaign
     int theme_ = 0;
     TrackId track_ = 0;
     bool all_tracks_ = false;

@@ -64,6 +64,26 @@ private:
     std::vector<std::string> opens_;
 };
 
+// A window of a story: a click lets the next one take its place, a room fades as the real one does.
+class Told final : public ui::Screen {
+public:
+    explicit Told(std::vector<std::string> names) : names_(std::move(names)) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return names_.front(); }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type != ui::InputEvent::Type::mouse_down) {
+            return ui::Transition::stay();
+        }
+        const bool room = names_.front().starts_with("room-");
+        std::vector<std::string> rest(names_.begin() + 1, names_.end());
+        auto next = rest.empty() ? ui::Transition::pop() : ui::Transition::replace(std::make_unique<Told>(rest));
+        return std::move(next).fading(room, room);
+    }
+    void draw(ui::Surface& /*surface*/) override {}
+
+private:
+    std::vector<std::string> names_;
+};
+
 // The screens and the music, driven as the main loop does it.
 struct Loop {
     Tracks tracks;
@@ -139,4 +159,48 @@ TEST_CASE("menus: F10 opens nothing over a film, which it ends like every key", 
         stack.push(std::make_unique<Named>(name));
         CHECK(app::settings_may_open(stack) == opens);
     }
+}
+
+TEST_CASE("music of screens: the music of a campaign's room ends with the room, help over it changes nothing",
+          "[app][audio]") {
+    const bool fades = GENERATE(false, true);
+    Loop loop;
+    if (!fades) {
+        loop.stack.set_fade_speed(0);
+    }
+    const auto go_on = [&] {
+        loop.pass(true);
+        for (int n = 0; n < 200; ++n) {
+            loop.pass();
+        }
+    };
+    loop.stack.push(std::make_unique<Named>("galaxy-map"));
+    loop.pass();
+    CHECK(loop.tracks.started == std::vector<int>{1});
+    loop.stack.push(
+        std::make_unique<Told>(std::vector<std::string>{"room-invaders", "titled-box", "portrait-box", "room-news"}));
+    loop.pass();
+    CHECK(loop.tracks.started == std::vector<int>{1, 120});
+    // Help over the room, for a while.
+    loop.stack.push(std::make_unique<Named>("key-help"));
+    for (int n = 0; n < 5; ++n) {
+        loop.pass();
+    }
+    REQUIRE(loop.top() == "key-help");
+    CHECK(loop.tracks.started == std::vector<int>{1, 120});
+    go_on();
+    REQUIRE(loop.top() == "room-invaders");
+    CHECK(loop.tracks.started == std::vector<int>{1, 120});
+    go_on();
+    REQUIRE(loop.top() == "titled-box");
+    CHECK(loop.tracks.started == std::vector<int>{1, 120, 1});
+    go_on();
+    REQUIRE(loop.top() == "portrait-box");
+    CHECK(loop.tracks.started == std::vector<int>{1, 120, 1});  // it goes on
+    go_on();
+    REQUIRE(loop.top() == "room-news");
+    REQUIRE(loop.tracks.started.size() == 4);
+    go_on();
+    REQUIRE(loop.top() == "galaxy-map");
+    CHECK(loop.tracks.started.back() == 1);
 }

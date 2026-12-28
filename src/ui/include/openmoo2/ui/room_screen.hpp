@@ -44,7 +44,8 @@ struct RoomArt {
 [[nodiscard]] Expected<std::shared_ptr<const RoomArt>, std::string> load_room_art(Assets& assets, RoomPlace place,
                                                                                   int race = -1);
 
-// What somebody says, in the codes of the fonts; `who` may be empty.
+// What somebody says, in the codes of the fonts; `who` may be empty. A name that takes more than one row stands before
+// the words, else on a row of its own on every page.
 struct SpokenLine {
     std::string who{};
     std::string text{};
@@ -60,6 +61,9 @@ struct SpokenPage {
 inline constexpr std::size_t kRoomLines = 4;
 [[nodiscard]] std::vector<SpokenPage> spoken_pages(const render::FontSet& fonts, RoomPlace place,
                                                    const std::vector<SpokenLine>& lines, bool larger = false);
+
+// Whether the name of who speaks has room on one row, also in letters of double size; `portrait`: beside a portrait.
+[[nodiscard]] bool speaker_fits(const render::FontSet& fonts, bool portrait, std::string_view who);
 
 // Where a talk goes from a window: `then` behind its last page, `leave` with Escape (empty = as `then`).
 struct TalkHooks {

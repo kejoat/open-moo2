@@ -19,6 +19,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -409,6 +410,63 @@ TEST_CASE("campaign rooms: two who wait speak one after the other, a save betwee
     CHECK(other.times("room-invaders") == 0);
     CHECK(other.times("room-council") == 1);
     CHECK(other.session.campaign->state.scenes.empty());
+}
+
+TEST_CASE("campaign rooms: a scene without a line for now is not announced and goes away (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir, test::unique_root("campaign-rooms-silent") / "saves", Language::english};
+    p.start();
+    p.listen();
+    p.turn();
+    const auto announced = [&] {
+        return std::ranges::any_of(app::collect_turn_events(p.session).events, [](const app::CollectedEvent& e) {
+            return e.event.text.find("Somebody speaks to you") != std::string::npos;
+        });
+    };
+    CHECK(app::somebody_speaks(p.session));
+    CHECK(announced());
+    // Every line of the scene that waits now asks for a flag that is not set.
+    auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
+    auto package = std::make_shared<campaign::Package>(*game->package);
+    game->state.variables = {0};
+    for (campaign::TalkLine& line : package->campaign.scenes.at(1).talk) {
+        line.when = {campaign::Condition{.kind = sim::ConditionKind::flag, .ref = "listened"}};
+    }
+    game->package = package;
+    p.session.campaign = game;
+    CHECK(app::scene_waits(p.session));
+    CHECK_FALSE(app::somebody_speaks(p.session));
+    CHECK_FALSE(announced());
+    p.show_map();
+    p.listen();
+    CHECK(p.times("room-invaders") == 0);
+    CHECK_FALSE(app::scene_waits(p.session));
+}
+
+TEST_CASE("campaign rooms: without the picture of the box the rooms are shown all the same (needs MOO2_LBX_DIR)",
+          "[app][campaign][damage][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-rooms-box", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    Program p{content::to_utf8(data_without(dir, root, {"TEXTBOX.LBX"}, false)), root / "saves", Language::english};
+    p.start();
+    p.listen();
+    CHECK(p.times("room-news") == 1);
+    CHECK(p.times("room-audience") == 1);
+    CHECK(p.times("titled-box") == 0);
+    p.turn();
+    p.listen();
+    CHECK(p.times("room-invaders") == 1);
+    CHECK(p.heard("guest.two"));
+    CHECK_FALSE(app::scene_waits(p.session));
+    std::error_code ec;
+    fs::remove_all(root, ec);
 }
 
 TEST_CASE("campaign rooms: Escape leaves the whole sequence, and a talk on the map (needs MOO2_LBX_DIR)",

@@ -312,7 +312,7 @@ Three texts go with it: `visit.one`, `visit.two` and the name `visit.clerk`.
 | no `room` at all | the usual box |
 
 `by` says who speaks: an empire of the map, `{ "leader": 12 }`, or `{ "name": "visit.clerk" }` for somebody of your own, whose name stands in the file of texts. Without it only the words are
-shown. Any key goes on, Escape leaves the talk. More, also for the time between two maps: [somebody speaks](campaign-start-guide.md#10-somebody-speaks). To copy from: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
+shown. Any key goes on, Escape leaves the talk. If a room is missing in the player's game data, the words come in the usual box, and the player reads once why; a missing clip is left out, its text stays. More, also for the time between two maps: [somebody speaks](campaign-start-guide.md#10-somebody-speaks). To copy from: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
 
 ## Which number is what
 
