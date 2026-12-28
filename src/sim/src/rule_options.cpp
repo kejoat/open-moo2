@@ -117,7 +117,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: in the plans of the computer players a ship with a strength above 32767 counts as below zero. They stop "
      "arming against the strongest ships and send colony ships with far too weak an escort. Fix: every strength "
      "counts as it is.",
-     "1.31: In den Plänen der Computergegner zählt ein Schiff mit einer Stärke über 32767 als weniger als nichts. "
+     "1.31: In den Plänen der Computergegner zählt ein Schiff mit einer Stärke über 32.767 als weniger als nichts. "
      "Sie rüsten gegen die stärksten Schiffe nicht mehr und schicken Kolonieschiffe mit viel zu schwachem Geleit. "
      "Behoben: Jede Stärke zählt, wie sie ist."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
@@ -1701,13 +1701,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Alle Reiche zusammen haben höchstens 500 Schiffe und 250 Kolonien, und die letzten freien Plätze bekommst "
      "zuerst du. Option: Ein neues Spiel ab 72 Sternen, mit mehr als 256 Planeten, mit breiter Galaxie oder mehr als 8 "
      "Reichen hat Platz "
-     "für 2000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
+     "für 2.000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
      "Kleinere Spiele bleiben, wie sie sind. Nur Remake-Spielstände."},
     {"opt.research.dearer_late_fields", O, false, true, "Late technologies cost more", "Teurere späte Technologien",
      "1.31: the last field of a branch can be researched again and again, for 15000 points and 10000 more each time. "
      "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",
-     "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15000 Punkte und jedes Mal 10000 "
-     "mehr. Option: Jede Stufe kostet 10000 mehr, die erste also 25000, bei jedem Reich. Späte Spiele dauern länger."},
+     "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15.000 Punkte und jedes Mal 10.000 "
+     "mehr. Option: Jede Stufe kostet 10.000 mehr, die erste also 25.000, bei jedem Reich. Späte Spiele dauern "
+     "länger."},
     {"opt.research.keep_surplus", O, false, true, "Surplus research is kept", "Überschüssige Forschung bleibt",
      "1.31: a breakthrough uses up all collected research points, also those beyond the cost of the field. Option: "
      "these "
@@ -1719,7 +1720,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: a race gets one technology of a field and can no longer research the others. Option: the field stays open "
      "until the race has all of them. Every breakthrough gives one, then you choose anew. Each costs as much as the "
      "whole field. "
-     "A race that cannot choose gets the next one by lot. Races that get everything at once and the six start fields "
+     "A race that cannot choose gets the next one at random. Races that get everything at once and the six start "
+     "fields "
      "stay as they are.",
      "1.31: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Option: Das "
      "Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. Jede kostet so "
@@ -1731,7 +1733,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: a race gets one technology of a field and can no longer research the others. Option: the field stays open "
      "until the race has all of them. Every breakthrough gives one, then you choose anew. The first costs as much as "
      "the whole field, every further one half of it. "
-     "A race that cannot choose gets the next one by lot. Races that get everything at once and the six start fields "
+     "A race that cannot choose gets the next one at random. Races that get everything at once and the six start "
+     "fields "
      "stay as they are.",
      "1.31: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Option: Das "
      "Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. Die erste kostet "
@@ -1831,7 +1834,7 @@ constexpr std::array<RuleChoice, 4> kChoices{{
      "the field stays open until the race has all of them. Every breakthrough gives one, then you choose anew. The "
      "first "
      "costs as much as the whole field, every further one the same or half of it. A race that cannot choose gets the "
-     "next one by lot. Races that get everything at once stay as they are. Click for the next way.",
+     "next one at random. Races that get everything at once stay as they are. Click for the next way.",
      "Original: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Voller "
      "oder "
      "halber Preis: Das Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. "

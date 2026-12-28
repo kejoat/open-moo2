@@ -333,7 +333,7 @@ std::string own_begin(const Plan& plan) {
     std::string out = plan.rivals.size() > 1
                           ? pick(german, "We are not alone. Others have found these stars as we have.",
                                  "Wir sind nicht allein. Auch andere haben diese Sterne gefunden.")
-                          : pick(german, "We are not alone. Another people has found these stars as we have.",
+                          : pick(german, "We are not alone. Another race has found these stars as we have.",
                                  "Wir sind nicht allein. Auch ein anderes Volk hat diese Sterne gefunden.");
     for (const CardWords* words : story_of(plan)) {
         out += "\n\n" + pick(german, words->begin.en, words->begin.de);
@@ -358,6 +358,11 @@ std::vector<Piece> sentence_of(const Task& t, const Plan& plan, const std::vecto
     const auto rival_name = [&] {
         const auto found = std::ranges::find(plan.rivals, t.rival, &Rival::id);
         const auto at = static_cast<std::size_t>(found - plan.rivals.begin());
+        // A race that is left open is a thing of the sentence, not the word of the lamp: "with a random race".
+        if (at < plan.rivals.size() && plan.rivals[at].race < 0) {
+            return pick(german, "a random race",
+                        t.card == Card::ally ? "einem zufälligen Volk" : "ein zufälliges Volk");
+        }
         return at < rivals.size() ? rivals[at] : std::string{"?"};
     };
     const auto turns = [&](int n) {

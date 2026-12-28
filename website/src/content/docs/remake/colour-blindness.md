@@ -28,7 +28,7 @@ There is no OpenMOO2 release to download yet (as of 2026-12-24). This page descr
 | No colours | you see only light and dark | on | off: blue and orange are equally bright; the dashes help |
 
 There are two kinds of red-green blindness. Both need the same help, so you do not have to know which one you have. You
-can change the two switches below the choice one by one; the line then says **Own choice**.
+can change the two switches below the choice one by one; the line then says **Custom**.
 
 ## What the signs show
 
