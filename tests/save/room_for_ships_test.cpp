@@ -311,7 +311,7 @@ TEST_CASE("room for ships: a number for every map, to compare two programs", "[.
                 const auto empires = static_cast<std::uint8_t>(
                     std::min(wished, sim::most_empires(size, sim::galaxy_options_from(options))));
                 for (const std::uint32_t seed : {1U, 77U, 0x13572468U, 0xBADF00DU}) {
-                    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{3}}) {
+                    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{2}}) {
                         auto s = sim::new_game_galaxy_settings(test::make_input(empires, size, tech, seed).settings,
                                                                test::make_input(empires, size, tech, seed).start,
                                                                test::rules().leaders, seed);
