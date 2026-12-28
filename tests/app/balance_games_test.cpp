@@ -77,6 +77,9 @@ struct Arm {
     int battles = 0;           // of empires among each other, the person's too
     int changed_hands = 0;     // colonies of all empires that got another owner
     std::vector<int> owners{};
+    // Each empire's money since the start: what a turn booked, what finished projects paid back, and the industry of
+    // the colonies that were on trade goods when a turn booked.
+    std::vector<std::int64_t> purse{}, booked{}, paid_back{}, trading{};
 };
 
 bool alive(const TurnState& ts, int p) {
@@ -222,7 +225,8 @@ void count_lost_colonies(Arm& arm, const TurnState& ts) {
 
 // One line for each empire. The strength of the fleets is always worked out by the original's rules, so that a switch
 // that changes the computer players' own idea of it does not change the measure.
-void look_at_empires(const TurnState& ts, const sim::TurnRules& plain, const std::string& head, std::ostream& out) {
+void look_at_empires(const Arm& arm, const TurnState& ts, const sim::TurnRules& plain, const std::string& head,
+                     std::ostream& out) {
     constexpr int kPeople = 0xA6, kFood = 0xA8, kIndustry = 0xAA, kResearch = 0xAC, kGross = 0xAE, kNet = 0xB2;
     constexpr int kTechnologies = 0x117, kKnownCost = 0x224, kPower = 0x5EC, kTreasury = 0x32;
     TurnState rated = ts;
@@ -256,7 +260,35 @@ void look_at_empires(const TurnState& ts, const sim::TurnRules& plain, const std
             << outposts << ' ' << t.u16(p, kFood) << ' ' << t.u16(p, kIndustry) << ' ' << t.u16(p, kResearch) << ' '
             << t.u16(p, kGross) << ' ' << t.i16(p, kNet) << ' ' << known << ' ' << t.u32(p, kKnownCost) << ' '
             << warships << ' ' << hulls << ' ' << (foes > 0 ? power / foes : 0) << ' '
-            << static_cast<std::int32_t>(t.u32(p, kTreasury)) << ' ' << wars << '\n';
+            << static_cast<std::int32_t>(t.u32(p, kTreasury)) << ' ' << wars;
+        const auto at = static_cast<std::size_t>(p);
+        out << ' ' << arm.booked[at] << ' ' << arm.paid_back[at] << ' ' << arm.trading[at] << '\n';
+    }
+}
+
+// Before (`after` false) and after the two steps that move money by themselves: the colony step and the booking.
+void look_at_money(Arm& arm, const TurnState& ts, int step, bool after) {
+    if (step != sim::kStepTurnColonyStep && step != sim::kStepTurnPlayerEconomyStep) {
+        return;
+    }
+    constexpr int kTreasury = 0x32, kIndustry = 0xE9, kQueue = 0x115, kTradeGoods = 0xFFFE;
+    const auto n = static_cast<std::size_t>(ts.num_players);
+    for (auto* list : {&arm.purse, &arm.booked, &arm.paid_back, &arm.trading}) {
+        list->resize(n, 0);
+    }
+    for (std::size_t p = 0; p < n; ++p) {
+        const std::int64_t now = static_cast<std::int32_t>(ts.players.u32(static_cast<int>(p), kTreasury));
+        if (after) {
+            (step == sim::kStepTurnColonyStep ? arm.paid_back : arm.booked)[p] += now - arm.purse[p];
+        }
+        arm.purse[p] = now;
+    }
+    for (int c = 0; !after && step == sim::kStepTurnPlayerEconomyStep && c < ts.num_colonies; ++c) {
+        const int owner = ts.colonies.i8(c, 0);
+        if (owner >= 0 && owner < ts.num_players && ts.colonies.i16(c, 2) >= 0 &&
+            ts.colonies.u16(c, kQueue) == kTradeGoods) {
+            arm.trading[static_cast<std::size_t>(owner)] += ts.colonies.u16(c, kIndustry);
+        }
     }
 }
 
@@ -302,8 +334,10 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
         if (with_bonus(step)) {
             ts.players.w8(0, dip::kCtl, kPlanner);
         }
+        look_at_money(arm, ts, step, false);
     };
     h.after_step = [&job, &set, &arm, &plain, &out, with_bonus](TurnState& ts, const sim::StepRun& run) {
+        look_at_money(arm, ts, run.step, true);
         if (with_bonus(run.step)) {
             ts.players.w8(0, dip::kCtl, kPerson);
         }
@@ -311,7 +345,7 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
             count_lost_colonies(arm, ts);
             if (arm.turn % kLookEvery == 0) {
                 const std::string head = job.id + ' ' + set.name + ' ' + std::to_string(arm.turn);
-                look_at_empires(ts, plain, "at " + head, out);
+                look_at_empires(arm, ts, plain, "at " + head, out);
                 out << "so-far " << head << ' ' << arm.first_attack << ' ' << arm.attacks << ' ' << arm.taken << ' '
                     << arm.razed << ' ' << arm.battles << ' ' << arm.changed_hands << '\n';
             }
