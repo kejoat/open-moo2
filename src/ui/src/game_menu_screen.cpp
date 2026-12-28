@@ -299,6 +299,9 @@ void GameMenuScreen::turn_list(bool forward) {
 void GameMenuScreen::open_page(GameMenuPage page) {
     state_.page = page;
     forget_mark();
+    if (remake_input()) {
+        holding_ = false;  // a key has turned the page under a held button: its release presses nothing here
+    }
     OPENMOO2_LOG_DEBUG("ui", "game menu: page {}", static_cast<int>(page));
     state_.pressed.reset();
     state_.active.reset();
