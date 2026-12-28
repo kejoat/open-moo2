@@ -408,7 +408,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.combat.sphere_reach: Aim and blast of sphere weapons
 ##    fix.combat.system_exact_damage: Devices break at their last point
 ##    fix.combat.turn_missile_warning: Missile warning when turning
-##    fix.design.largest_class_simple: Simple battles: the largest ships too
+##    fix.design.largest_class_simple: Without tactical battles: the largest ships too
 ##  * fix.design.miniaturization_loop: No hang while a ship is designed
 ##    fix.design.own_prices: Computer players design ships at their own prices
 ##  * fix.design.refit_condition: Refit as soon as warships can be built
@@ -506,7 +506,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.race_traits_all: All traits of a race in the statistics
 ##  * fix.ui.redraw_bounds_checks: No crashes while drawing
 ##  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
-##  * fix.ui.relocate_unexplored: All relocations to an unexplored star
+##  * fix.ui.relocate_unexplored: No new ships to unexplored stars
 ##  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 ##  * fix.ui.research_turns: Right number of turns until a breakthrough
 ##  * fix.ui.right_button_after_load: Right button after loading the automatic save
