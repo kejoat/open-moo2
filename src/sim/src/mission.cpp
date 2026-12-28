@@ -562,7 +562,8 @@ std::int64_t condition_amount(const MissionState& state, const MissionCondition&
     }
     constexpr std::int64_t kWhole = 100;  // per cent
     const std::int64_t* start = entry(state.bases, condition.base);
-    return start == nullptr ? 0 : (*start * condition.amount + kWhole - 1) / kWhole;
+    // At least one: "twice as many" of nothing is not there from the first turn on.
+    return start == nullptr ? 1 : std::max<std::int64_t>((*start * condition.amount + kWhole - 1) / kWhole, 1);
 }
 
 bool owns_star(const TurnState& game, int empire, int star) {
@@ -721,7 +722,9 @@ MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionSta
         return step;
     }
     std::size_t done = 0;
-    count_turn(game, state.counts);
+    if (mission.counts) {
+        count_turn(game, state.counts);
+    }
     tidy_ship_marks(game);
     run_triggers(game, mission, state, step, done, rules);
     judge_goals(game, mission, state, step, done, rules);
