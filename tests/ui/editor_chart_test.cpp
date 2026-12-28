@@ -21,6 +21,7 @@
 #include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/editor_rules.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -357,7 +358,13 @@ TEST_CASE("editor, chart: the pages of a map lead back to it", "[ui][editor][cha
             t.click_card(map);
             t.click(kMapPage + n);
             CHECK(t.work().plan().map == map);
-            CHECK(t.page().page() == (n < 2 ? static_cast<EditorPage>(n + 1) : EditorPage::console));
+            if (n == 2) {  // goals and events have a page of their own (#2100)
+                auto* rules = dynamic_cast<MapRulesScreen*>(t.fields.stack.top());
+                REQUIRE(rules != nullptr);
+                CHECK(rules->where().station == map);
+            } else {
+                CHECK(t.page().page() == (n < 2 ? static_cast<EditorPage>(n + 1) : EditorPage::console));
+            }
             t.fields.key(Key::escape);
             CHECK(t.chart().station() == map);
         }
@@ -372,13 +379,19 @@ TEST_CASE("editor, chart: the pages of a map lead back to it", "[ui][editor][cha
     CHECK(t.spot(editor_spot::kWhich + 1).enabled);
     t.fields.key(Key::escape);
     // Undo on a page until the map is gone: the chart shows the rest.
-    t.click_card(second);
-    t.click(kMapPage + 1);
-    for (int n = 0; n < 20 && dynamic_cast<ChartScreen*>(t.fields.stack.top()) == nullptr; ++n) {
-        t.fields.ctrl('z');
+    for (const int page : {1, 2}) {
+        t.click_card(second);
+        t.click(kMapPage + page);
+        for (int n = 0; n < 20 && dynamic_cast<ChartScreen*>(t.fields.stack.top()) == nullptr; ++n) {
+            t.fields.ctrl('z');
+        }
+        CHECK(t.work().chart().find(second) == nullptr);
+        CHECK(t.chart().station() == "map");
+        for (int n = 0; n < 20; ++n) {
+            t.fields.ctrl('y');
+        }
+        REQUIRE(t.work().chart().find(second) != nullptr);
     }
-    CHECK(t.work().chart().find(second) == nullptr);
-    CHECK(t.chart().station() == "map");
 }
 
 TEST_CASE("editor, chart: another canvas keeps what is typed and chosen in sight", "[ui][editor][chart]") {
