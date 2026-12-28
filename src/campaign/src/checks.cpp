@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <limits>
 #include <map>
 #include <set>
 #include <utility>
@@ -286,6 +287,29 @@ private:
         }
     }
 
+    // A flag, a counter, a goal or the difficulty has no sentence of the game: without "text" the player reads only that
+    // there is a condition. Only a warning.
+    void without_words(const std::string& id, std::uint32_t line, const std::string& text, const Condition& when) {
+        const auto unsaid = [](const auto& self, const Condition& c) -> bool {
+            if (c.asks == Asks::game && (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter ||
+                                         c.kind == ConditionKind::goal || c.kind == ConditionKind::difficulty)) {
+                return true;
+            }
+            return std::ranges::any_of(c.parts, [&](const Condition& part) { return self(self, part); });
+        };
+        if (text.empty() && unsaid(unsaid, when) && room_for(problems_, true)) {
+            problems_.push_back(
+                {.warning = true,
+                 .file = std::string{file_},
+                 .line = line,
+                 .station = station_,
+                 .text = std::format("\"{}\" has no \"text\": the player reads only \"A condition of the story\"", id),
+                 .text_de = std::format("\"{}\" hat keinen \"text\": Zu lesen ist nur \"Eine Bedingung der "
+                                        "Geschichte\"",
+                                        id)});
+        }
+    }
+
     // Whether the effect ends the map, itself or by a goal it reaches; `seen` = the goals looked at, each once.
     static bool ends_map(const Map& m, const Effect& e, std::set<std::string_view>& seen) {
         if (e.kind != CampaignOrderKind::end_goal) {
@@ -366,12 +390,16 @@ private:
             }
         }
         for (const Goal& g : m.goals) {
+            if (!g.hidden) {
+                without_words(g.id, g.line, g.text, g.when);
+            }
             condition(m, g.when);
             true_at_once(g.id, g.line, g.when, g.hold_turns);
             never_again(m, g);
             effects(m, g.then);
         }
         for (const Failure& f : m.failures) {
+            without_words(f.id, f.line, f.text, f.when);
             condition(m, f.when);
             true_at_once(f.id, f.line, f.when, f.hold_turns);
         }
@@ -736,6 +764,147 @@ std::string_view nearest(std::string_view wrong, std::span<const std::string_vie
 
 void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from) {
     Checker{campaign, file, problems, from}.run();
+}
+
+std::set<std::string, std::less<>> script_strings(std::string_view script) {
+    std::set<std::string, std::less<>> out;
+    for (std::size_t i = 0; i < script.size(); ++i) {
+        const char quote = script[i];
+        if (quote != '"' && quote != '\'') {
+            continue;
+        }
+        const std::size_t from = i + 1;
+        std::size_t end = from;
+        while (end < script.size() && script[end] != quote && script[end] != '\n') {
+            end += script[end] == '\\' ? std::size_t{2} : std::size_t{1};
+        }
+        if (end < script.size() && script[end] == quote) {
+            out.emplace(script.substr(from, end - from));
+            i = end;
+        }
+    }
+    return out;
+}
+
+namespace {
+constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::max();
+
+// The first turn end at which the condition can be true on this level, as far as turns and counters tell: 1 when
+// nothing tells, kNever when a counter does not get so far.
+std::int64_t first_turn(const Campaign& c, const Condition& when, std::size_t level) {
+    if (when.asks != Asks::game) {
+        return 1;
+    }
+    const std::int64_t amount = when.amount.values[level];
+    switch (when.kind) {
+        case ConditionKind::turn_reached:
+            return std::max<std::int64_t>(amount, 1);
+        case ConditionKind::counter: {
+            const int at = index_of(c.variables, when.ref);
+            return at >= 0 && amount > c.variables[static_cast<std::size_t>(at)].max ? kNever : 1;
+        }
+        case ConditionKind::all:
+        case ConditionKind::any:
+        case ConditionKind::some: {
+            std::vector<std::int64_t> parts;
+            for (const Condition& part : when.parts) {
+                parts.push_back(first_turn(c, part, level));
+            }
+            if (parts.empty()) {
+                return 1;
+            }
+            std::ranges::sort(parts);
+            const std::size_t needed = when.kind == ConditionKind::all ? parts.size()
+                                       : when.kind == ConditionKind::any
+                                           ? 1
+                                           : static_cast<std::size_t>(std::clamp<std::int64_t>(
+                                                 amount, 1, static_cast<std::int64_t>(parts.size())));
+            return parts[needed - 1];
+        }
+        default:
+            return 1;
+    }
+}
+
+// Every list of effects of a map.
+template <class F>
+void each_effects(const Map& m, F&& use) {
+    use(m.at_start);
+    for (const Goal& g : m.goals) {
+        use(g.then);
+    }
+    for (const Trigger& t : m.triggers) {
+        use(t.then);
+    }
+}
+}  // namespace
+
+void check_ends(const Campaign& campaign, const std::string* script, std::string_view file,
+                std::vector<Problem>& problems) {
+    const std::set<std::string, std::less<>> words =
+        script != nullptr ? script_strings(*script) : std::set<std::string, std::less<>>{};
+    const auto warn = [&](Problem p) {
+        if (room_for(problems, true)) {
+            problems.push_back(std::move(p));
+        }
+    };
+    for (const Station& s : campaign.stations) {
+        if (s.kind != StationKind::map) {
+            continue;
+        }
+        const Map& m = s.map;
+        std::set<std::string_view> results{sim::kMissionWon, sim::kMissionLost};
+        std::set<std::string_view> ended;  // goals that an effect reaches, whatever their "when" says
+        bool ends_well = false;
+        each_effects(m, [&](const std::vector<Effect>& list) {
+            for (const Effect& e : list) {
+                if (e.kind == CampaignOrderKind::end_map) {
+                    results.insert(e.text);
+                    ends_well = ends_well || e.text != sim::kMissionLost;
+                } else if (e.kind == CampaignOrderKind::end_goal && e.state == sim::GoalState::reached) {
+                    ended.insert(e.ref);
+                }
+            }
+        });
+        for (const Goal& g : m.goals) {
+            if (ended.contains(g.id) || (script != nullptr && words.contains(g.id))) {
+                continue;
+            }
+            bool late = false, high = false;
+            for (std::size_t i = 0; i < kLevels; ++i) {
+                const std::int64_t first = first_turn(campaign, g.when, i);
+                const std::int64_t until = g.until_turn.values[i];
+                const std::int64_t hold = std::max<std::int64_t>(g.hold_turns.values[i], 1);
+                high = high || first == kNever;
+                late = late || (first != kNever && until > 0 && first + hold - 1 > until);
+            }
+            if (late || high) {
+                warn({.warning = true,
+                      .file = std::string{file},
+                      .line = g.line,
+                      .station = s.id,
+                      .text = high ? std::format("the goal {} asks for more than the \"max\" of its counter", g.id)
+                                   : std::format("the goal {} cannot be reached before its \"until_turn\" is over",
+                                                 g.id),
+                      .text_de = high ? std::format("das Ziel {} verlangt mehr als das \"max\" seines Zählers", g.id)
+                                      : std::format("das Ziel {} ist vor seinem \"until_turn\" nicht zu erreichen",
+                                                    g.id)});
+            }
+        }
+        // Without a script check_campaign() tells these two as mistakes.
+        if (script == nullptr) {
+            continue;
+        }
+        const bool required = std::ranges::any_of(m.goals, &Goal::required);
+        if (!required && !m.usual_victory_wins && !ends_well && script->find("end_map") == std::string::npos) {
+            warn(numbered(Fault::nothing_wins, {}, std::string{file}, s.line, s.id, true));
+        }
+        for (const Link& l : s.links) {
+            if (!l.on.empty() && !results.contains(l.on) && !words.contains(l.on)) {
+                warn(numbered(Fault::no_such_result, {l.on}, std::string{file}, l.line, s.id, true));
+            }
+        }
+    }
 }
 
 namespace {

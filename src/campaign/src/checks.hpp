@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Checks shared by the readers of a campaign's files (not part of the public interface).
+#include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +32,13 @@ struct What {
 
 [[nodiscard]] bool is_text_key(std::string_view s) noexcept;
 [[nodiscard]] bool is_language(std::string_view s) noexcept;
+
+// The words between quotation marks in a script, each once: what it may name as a result, a goal or a text.
+[[nodiscard]] std::set<std::string, std::less<>> script_strings(std::string_view script);
+// Warnings about goals that cannot be reached in time and, with a script, about maps and ways that nothing but a
+// script could save (check_campaign() cannot know what the script says). `script` = its text, null = not there.
+void check_ends(const Campaign& campaign, const std::string* script, std::string_view file,
+                std::vector<Problem>& problems);
 
 // The text keys of one station, each once.
 [[nodiscard]] std::vector<TextUse> station_texts(const Station& station);
