@@ -11,6 +11,7 @@
 #include "../test_tmp.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/editor/advice.hpp"
 #include "openmoo2/editor/work.hpp"
 
 using namespace openmoo2;
@@ -93,6 +94,24 @@ TEST_CASE("guide: too many systems to hold are told without a wrong plural", "[e
     CHECK(work->advice().text.en.starts_with("Systems you can settle in this galaxy: "));
     CHECK(work->advice().text.de.starts_with("Besiedelbare Systeme in dieser Galaxie: "));
     CHECK(work->advice().text.de.ends_with("Das Ziel verlangt 72."));
+}
+
+// An open race reads as words of the sentence, not as "with random" (review of #1936).
+TEST_CASE("guide: a treaty with a race that is left open reads as a sentence", "[editor][guide][review]") {
+    Plan plan;
+    plan.rivals = {{.id = "r", .race = -1}};
+    Task t;
+    t.card = Card::ally;
+    t.rival = "r";
+    const auto words = [&](bool german) {
+        std::string out;
+        for (const Piece& p : sentence_of(t, plan, {"random"}, german)) {
+            out += p.text + " ";
+        }
+        return out;
+    };
+    CHECK(words(false).find("with a random race") != std::string::npos);
+    CHECK(words(true).find("mit einem zufälligen Volk") != std::string::npos);
 }
 
 TEST_CASE("guide: a star the author chose stays when only the peoples change", "[editor][guide][review]") {

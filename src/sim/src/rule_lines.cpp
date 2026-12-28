@@ -512,7 +512,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "At an average start every empire knows all technologies up to 250 research points.",
      "Beim durchschnittlichen Start kennt jedes Reich alle Technologien bis 250 Forschungspunkte."},
     {"opt.newgame.room_for_ships", "Large new games have room for 2000 ships and a colony on every planet.",
-     "Große neue Spiele haben Platz für 2000 Schiffe und eine Kolonie auf jedem Planeten."},
+     "Große neue Spiele haben Platz für 2.000 Schiffe und eine Kolonie auf jedem Planeten."},
     {"opt.research.dearer_late_fields",
      "Every level of the last research fields costs 10,000 points more, for every empire.",
      "Jede Stufe der letzten Gebiete kostet 10.000 Punkte mehr, bei jedem Reich."},

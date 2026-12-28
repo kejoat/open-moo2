@@ -2032,10 +2032,10 @@
 					"when": "Refit, above all with one form of government",
 					"want": "Shown sum",
 					"de": {
-						"see": "Nachrüsten kostet etwas anderes als angezeigt",
-						"when": "Beim Nachrüsten, vor allem unter einer bestimmten Regierung",
+						"see": "Umrüsten kostet etwas anderes als angezeigt",
+						"when": "Beim Umrüsten, vor allem unter einer bestimmten Regierung",
 						"want": "Der angezeigte Preis",
-						"note": "Das Fenster nennt den Preis eines neuen Schiffs, nicht den der Nachrüstung"
+						"note": "Das Fenster nennt den Preis eines neuen Schiffs, nicht den der Umrüstung"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
@@ -2051,9 +2051,9 @@
 					"want": "No profit",
 					"de": {
 						"see": "Aus dem Rabatt einer Regierung lässt sich Gewinn machen",
-						"when": "Du wechselst zwischen Aufträgen und Nachrüstungen hin und her",
+						"when": "Du wechselst zwischen Aufträgen und Umrüstungen hin und her",
 						"want": "Kein Gewinn",
-						"note": "Kein Gewinn gefunden; ein Wechsel der Regierung macht das Nachrüsten nur billig"
+						"note": "Kein Gewinn gefunden; ein Wechsel der Regierung macht das Umrüsten nur billig"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
@@ -2159,10 +2159,10 @@
 					"when": "Pre-warp game without the first drive",
 					"want": "Refit possible",
 					"de": {
-						"see": "Schiffe lassen sich nicht nachrüsten",
+						"see": "Schiffe lassen sich nicht umrüsten",
 						"when": "In einem Spiel, das noch ohne den ersten Antrieb beginnt",
-						"want": "Nachrüsten geht",
-						"note": "Nach einem frühen Start verlangt das Nachrüsten ein zweites Forschungsprojekt, obwohl du schon Kriegsschiffe bauen kannst"
+						"want": "Umrüsten geht",
+						"note": "Nach einem frühen Start verlangt das Umrüsten ein zweites Forschungsprojekt, obwohl du schon Kriegsschiffe bauen kannst"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
