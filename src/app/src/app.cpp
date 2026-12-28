@@ -1405,7 +1405,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     if (const auto width = save::fleet_panel_width(*save)) {
         *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
     }
-    restore_seat_logs(session);  // a hot seat: the log of every human
+    restore_seat_logs(session);      // a hot seat: the log of every human
+    tell_replay_too_large(session);  // going on with a recording can add a whole game to it
     restore_person_numbers(session);
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     OPENMOO2_LOG_INFO("app", "{}: game of player {} loaded, hot seat={}",
@@ -3766,11 +3767,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (!decided && !rules.small.fix_job_memory) {
         session.replay.jobs(session, jobs_before, fresh_jobs, state->job_memory);
     }
-    const bool fitted = session.replay.fits();
     session.replay.turned(session, std::move(recorded), *before);
-    if (fitted && !session.replay.fits()) {
-        tell_replay_too_large(session);
-    }
+    tell_replay_too_large(session);
     // The original plays only the button's click here (recorded, docs/re/game-audio.md); the sound is the Remake's own.
     if (session.program_is_remake()) {
         session.pending_effects.push_back({.effect = audio::Effect::new_turn});

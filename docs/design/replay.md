@@ -105,10 +105,11 @@ A turn kept as it was costs little in a small game and about 30 KB in the larges
   there before are replaced by the way back to them, laid out much like an LZ4 block; our own code). Every save then only copies the packed parts and adds the rest.
   Taking an order back, or a save while a window of the turn is unread, goes back in front of a packed part; those entries are then written plain again.
 - **The form:** such a recording begins with `RPL4`. Then come its parts, each with its size, its packed size (0 = it is not packed) and its bytes; unpacked and put
-  together they are a recording that begins with one of the three other marks. A shorter one is written as before, byte for byte. A program from before 2026-12-28
+  together they are a recording that begins with one of the three other marks. At most 1000 parts are packed, and none is empty. A shorter one is written as before, byte for byte. A program from before 2026-12-28
   takes `RPL4` for damaged, says so in its log and starts a new recording; the game itself loads there.
 - **Too large for a save:** a recording above the limits below is left out of the save, because no load would take it. The log says so at every save, and the
-  player reads it once in the message list (with one person at the computer and the list switched on). It can be watched until the program is left. Before, such
+  player reads it once in the message list, after the turn or the load that made it too large (with one person at the computer, and with the list and
+  "Record the game" switched on). It can be watched until the program is left. Before, such
   a recording was written and then given up at the next load without a word.
 - **In memory** the session keeps of its own files only size and SHA-256 (`ContentMark`), not the content.
 
