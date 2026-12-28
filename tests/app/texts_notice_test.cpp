@@ -5,7 +5,9 @@
 #include "openmoo2/app/texts_notice.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <filesystem>
+#include <string>
 
 #include "../content/older_copy_fixture.hpp"
 #include "openmoo2/content/data_language.hpp"
@@ -125,6 +127,67 @@ TEST_CASE("texts notice: who gets another language without having chosen is told
     c::DataFiles chosen = folder("chosen", all, "2");
     chosen.choose_language(DataLanguage::spanish);
     CHECK_FALSE(app::changed_texts_notice(chosen, DataLanguage::spanish, false, Language::english));
+}
+
+// The reason of the notice is true in every combination of a German and a French that are whole, partly, without their
+// font file or gone, beside a whole English.
+TEST_CASE("texts notice: whoever gets another language than before is told the true reason (#1980)",
+          "[app][classic][language]") {
+    const fs::path root = o::scratch("notice-reason");
+    const auto name_of = [](DataLanguage l, Language words) {
+        const openmoo2::DataLanguageWord& w = openmoo2::data_language_word(l);
+        return std::string{words == Language::german ? w.german : w.english};
+    };
+    for (unsigned set = 0; set < 16; ++set) {
+        const fs::path dir = root / std::to_string(set);
+        unsigned bits = set;
+        for (const DataLanguage language : {DataLanguage::english, DataLanguage::german, DataLanguage::french}) {
+            unsigned state = 0;  // whole, partly, no font, gone
+            if (language != DataLanguage::english) {
+                state = bits & 3U;
+                bits >>= 2U;
+            }
+            const c::LanguageFiles& f = c::language_files(language);
+            for (const std::string_view file :
+                 {f.e_strings, f.h_strings, f.fonts, f.others[0], f.others[1], f.others[2]}) {
+                if (state != 3 && !(state == 1 && file == f.others[0]) && !(state == 2 && file == f.fonts)) {
+                    o::write_file(dir / file, "x");
+                }
+            }
+        }
+        for (const char* computer : {"en", "de", "fr", "it"}) {
+#if defined(_WIN32)
+            _putenv_s("OPENMOO2_LANGUAGE", computer);
+#else
+            setenv("OPENMOO2_LANGUAGE", computer, 1);
+#endif
+            const c::DataFiles files(dir);
+            const DataLanguage before =
+                c::language_before_the_choice([&files](std::string_view n) { return files.file_path(n).has_value(); });
+            for (const Language words : {Language::english, Language::german}) {
+                const auto text = app::changed_texts_notice(files, DataLanguage::automatic, false, words);
+                INFO("set " << set << ", computer " << computer << ": " << text.value_or("(nothing)"));
+                CHECK(text.has_value() == (files.language() != before));
+                if (!text) {
+                    continue;
+                }
+                const bool german = words == Language::german;
+                if (files.language_reason() == c::LanguageReason::computer) {
+                    CHECK(files.language() == openmoo2::data_language_of(computer));
+                    CHECK(text->find(german ? "dein Computer" : "of your computer") != std::string::npos);
+                } else {
+                    const std::string part = german ? "Die Texte auf " + name_of(before, words) + " hat deine Kopie"
+                                                    : "only a part of the texts in " + name_of(before, words);
+                    CHECK(text->find(part) != std::string::npos);
+                }
+            }
+        }
+    }
+#if defined(_WIN32)
+    _putenv_s("OPENMOO2_LANGUAGE", "");
+#else
+    unsetenv("OPENMOO2_LANGUAGE");
+#endif
 }
 
 TEST_CASE("texts notice: a settings file from before the choice does not know of it, a new player's does (#1588)",

@@ -232,7 +232,7 @@ Read read_windows(Game& g, const fs::path& away, const fs::path& file) {
         if (map != nullptr && s.windows_held) {
             ++out.held;
             if (out.held > 1 && fs::exists(away)) {
-                fs::rename(away, file);  // the first TURN finds it still away
+                test::rename_when_free(away, file);  // the first TURN finds it still away
             }
             REQUIRE(out.held < 10);
             CHECK(map->press_turn().kind == ui::Transition::Kind::stay);
@@ -270,7 +270,7 @@ Read read_windows(Game& g, const fs::path& away, const fs::path& file) {
 void forget_data(Game& g, const fs::path& data, const fs::path& gone = {}) {
     g.session.assets.reset();
     if (!gone.empty()) {
-        fs::rename(gone, gone.string() + ".away");
+        test::rename_when_free(gone, gone.string() + ".away");
     }
     g.session.files = std::make_unique<content::DataFiles>(data);
     app::open_assets(g.session);
@@ -280,11 +280,11 @@ void forget_data(Game& g, const fs::path& data, const fs::path& gone = {}) {
 std::vector<std::string> files_read(Game& g, const fs::path& data, const std::vector<std::string>& names) {
     std::vector<std::string> out;
     for (const std::string& name : names) {
-        fs::rename(data / name, data / (name + ".away"));
+        test::rename_when_free(data / name, data / (name + ".away"));
         if (g.session.files->archive(name)) {
             out.push_back(name);
         }
-        fs::rename(data / (name + ".away"), data / name);
+        test::rename_when_free(data / (name + ".away"), data / name);
     }
     return out;
 }
@@ -762,7 +762,7 @@ TEST_CASE("window chain: any file of the data missing, every window still comes 
         forget_data(*g, data, file);
         const Read r = read_windows(*g, away, file);
         if (fs::exists(away)) {
-            fs::rename(away, file);
+            test::rename_when_free(away, file);
         }
         // What asks comes as often as with whole data; what only tells comes, or the player hears of it. A colony
         // that builds nothing may be left out with a word (#1803): its queue then stays empty.

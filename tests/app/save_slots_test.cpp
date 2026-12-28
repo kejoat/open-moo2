@@ -391,12 +391,12 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
         s.assets.reset();  // the pictures are read anew
         s.files = std::make_unique<content::DataFiles>(g.data);
         away = g.data / "BUFFER0.LBX";
-        fs::rename(*away, g.data / "away");
+        test::rename_when_free(*away, g.data / "away");
     }
     REQUIRE(save::load_save_with_sidecar(file).has_value());  // it can be read
     const auto loaded = app::load_game(g.options, s, file);
     if (away) {
-        fs::rename(g.data / "away", *away);
+        test::rename_when_free(g.data / "away", *away);
     }
     REQUIRE_FALSE(loaded.has_value());
     INFO(loaded.error());
@@ -768,7 +768,7 @@ TEST_CASE("leaving the program saves the running game in slot 10; Continue and L
     CHECK(app::main_menu_saves(g.session).can_load);
     CHECK(app::continue_game(g.options, g.session).kind == ui::Transition::Kind::restart);
     SECTION("only another slot: Load, but no Continue") {
-        fs::rename(g.root / "SAVE10.omsave", g.root / "SAVE2.omsave");
+        test::rename_when_free(g.root / "SAVE10.omsave", g.root / "SAVE2.omsave");
         CHECK_FALSE(app::main_menu_saves(g.session).can_continue);
         CHECK(app::main_menu_saves(g.session).can_load);
     }
@@ -1105,11 +1105,11 @@ TEST_CASE("the end of a game whose pictures are missing says so, and TURN shows 
         CHECK(g.session.end_scores.size() == scores);
         // A second file is missing: the notice names that one.
         write_end_pictures(g.data);
-        fs::rename(g.data / "RACEICON.LBX", g.data / "RACEICON.away");
+        test::rename_when_free(g.data / "RACEICON.LBX", g.data / "RACEICON.away");
         CHECK(map->press_turn().kind == ui::Transition::Kind::stay);
         CHECK(g.session.data_notice.find("RACEICON.LBX") != std::string::npos);
         // All are back: the end comes, of the same turn.
-        fs::rename(g.data / "RACEICON.away", g.data / "RACEICON.LBX");
+        test::rename_when_free(g.data / "RACEICON.away", g.data / "RACEICON.LBX");
         const ui::Transition shown = map->press_turn();
         CHECK(shown.kind == ui::Transition::Kind::replace);
         REQUIRE(shown.next);
@@ -1302,9 +1302,9 @@ TEST_CASE("saves: another game's file is kept once before a slot is written over
         // That game saving again does not touch it; under the name of the slot it is the old save again.
         REQUIRE(app::save_to_slot(g.session, 10, "again").empty());
         CHECK(backups_in(g.root)[kept_name] == second);
-        fs::rename(g.root / kept_name, slot);
+        test::rename_when_free(g.root / kept_name, slot);
         if (classic) {
-            fs::rename(g.root / "KEPT1.GAM.openmoo2", save::sidecar_path(slot));
+            test::rename_when_free(g.root / "KEPT1.GAM.openmoo2", save::sidecar_path(slot));
         }
         const auto back = save::load_save_with_sidecar(slot);
         REQUIRE(back.has_value());

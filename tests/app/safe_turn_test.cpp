@@ -52,7 +52,7 @@ save::Bytes bytes_of_game(const app::Session& s) {
 class Hidden {
 public:
     explicit Hidden(fs::path file) : file_(std::move(file)), away_(file_.string() + ".away") {
-        fs::rename(file_, away_);
+        test::rename_when_free(file_, away_);
     }
     ~Hidden() { back(); }
     Hidden(const Hidden&) = delete;
@@ -62,7 +62,7 @@ public:
     void back() {
         std::error_code ec;
         if (fs::exists(away_, ec)) {
-            fs::rename(away_, file_, ec);
+            (void)test::try_rename_when_free(away_, file_);
         }
     }
 
