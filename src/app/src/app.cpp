@@ -2105,9 +2105,9 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
             }
             return out;
         };
-        hooks.next_star = [&map](std::size_t from, ui::MarkStep step,
+        hooks.next_star = [&map](std::optional<std::size_t> from, ui::MarkStep step,
                                  const std::function<bool(render::Point)>& free) -> std::optional<std::size_t> {
-            const auto to = map.walk(static_cast<std::int64_t>(from), step, true,
+            const auto to = map.walk(from ? static_cast<std::int64_t>(*from) : ui::GalaxyMapScreen::kNoSpot, step, true,
                                      [&free](const ui::GalaxyMapScreen::Spot& s) { return !s.seen || free(s.at); });
             return to ? std::optional{static_cast<std::size_t>(*to)} : std::nullopt;
         };
@@ -2123,6 +2123,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.reopen = [&session, &map, shown] {
         refresh_map(session, map);
         map.set_selected_fleet(std::nullopt);
+        map.light_star(std::nullopt);  // the panel that comes back begins at its ships, or there is none
         const auto now = shown->ship ? save::fleet_of_slot(*session.save, map.view(), *shown->ship) : std::nullopt;
         ui::Transition panel = now ? box_at_once(map.open_fleet(*now)) : ui::Transition::stay();
         if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
