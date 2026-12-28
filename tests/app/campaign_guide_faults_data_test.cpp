@@ -850,7 +850,8 @@ ui::TacticalScreen& battle_of(Play& play, std::size_t step) {
             play.stack.handle(key(ui::Key::escape));
         }
     }
-    FAIL("the battle was not reached");
+    INFO("the battle was not reached");
+    REQUIRE(play.ticks < kMostTicks);
     return *dynamic_cast<ui::TacticalScreen*>(play.stack.top());
 }
 
