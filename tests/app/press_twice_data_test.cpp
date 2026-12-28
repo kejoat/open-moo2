@@ -817,12 +817,15 @@ std::vector<Listed> windows_with_lists() {
 }
 
 // The program's picture with the mark or without it.
-render::Framebuffer8 picture_of(World& w, bool marked) {
+render::Framebuffer8 picture_of(World& w, bool marked, formats::Vga6Palette* colours = nullptr) {
     w.stack.allow_mark(marked);
     ui::Surface surface;
     surface.set_size(w.stack.picture_size());
     w.stack.draw(surface);
     w.stack.allow_mark(true);
+    if (colours != nullptr) {
+        *colours = surface.palette();
+    }
     return surface.pixels();
 }
 
@@ -862,18 +865,32 @@ void check_line(World& w, bool open_ground) {
         }
     }
     const render::Framebuffer8 plain = picture_of(w, false);
-    const render::Framebuffer8 lit = picture_of(w, true);
+    formats::Vga6Palette colours{};
+    const render::Framebuffer8 lit = picture_of(w, true, &colours);
+    // The ground of the lit line: its most frequent colour. What stays as it was and is brighter than that is a letter
+    // or a picture, however much of the line a long name takes (German research names, #1925).
+    const auto brightness = [&colours](std::uint8_t index) {
+        const formats::Vga6& c = colours.at(index);
+        return int{c.r} + int{c.g} + int{c.b};
+    };
+    std::array<std::int32_t, 256> used{};
+    for (std::int32_t y = row.y; y < row.y + row.h; ++y) {
+        for (std::int32_t x = row.x; x < row.x + row.w; ++x) {
+            ++used.at(lit.at({x, y}));
+        }
+    }
+    const int ground = brightness(static_cast<std::uint8_t>(std::ranges::max_element(used) - used.begin()));
     std::int32_t dark = 0;
     std::int32_t beside = 0;
     for (std::int32_t y = 0; y < plain.height(); ++y) {
         for (std::int32_t x = 0; x < plain.width(); ++x) {
             const bool changed = plain.at({x, y}) != lit.at({x, y});
-            dark += row.contains({x, y}) && !changed ? 1 : 0;
+            dark += row.contains({x, y}) && !changed && brightness(plain.at({x, y})) <= ground ? 1 : 0;
             beside += changed && !row.contains({x, y}) ? 1 : 0;
         }
     }
     CHECK(beside == 0);
-    CHECK(dark * 4 <= row.w * row.h);  // only letters and pictures that are bright already
+    CHECK(dark * 4 <= row.w * row.h);  // beside bright letters and pictures little stays as it was
     if (open_ground) {
         return;
     }
