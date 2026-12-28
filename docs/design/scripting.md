@@ -67,7 +67,8 @@ is dropped with a line in the log.
 the campaign; `who` and `whom` are empires. A question about something that does not exist is an error of the script. An
 order gives `true`, or `false` and the reason when the game would refuse it now (also for a name the campaign does not have) or the turn has had too many of them.
 The script gets fixed words for that; what the game itself says about it stands in the log, once per event.
-`act.end_map` is the last order of an event: every order after it gives `false`.
+`act.end_map` is the last order of an event: every order after it gives `false`. It gives `false` itself when no link of the map leads on for this
+outcome, or only links that hang on a flag or a counter.
 Orders take effect after the function has ended, so a question after an order still gives the old value.
 Before the end of turn 1 no order ends the map, neither by itself nor through a goal, as with the campaign's own events (#1215). After the orders of an event the campaign
 looks whether the last required goal is reached or one has failed; then the map ends with this turn.
@@ -107,7 +108,7 @@ and in no save, so a loaded game would give another answer.
 | `act.end_goal(goal, state)` | state: one of reached, failed | ends a goal |
 | `act.set_flag(variable, value)` | value: true or false | sets a flag |
 | `act.add(variable, amount)` | amount: a whole number from -1000000 to 1000000 | adds to a counter |
-| `act.end_map(outcome)` |  | ends the map; `false` when no link of the map leads on for this outcome, or only links that hang on a flag or a counter |
+| `act.end_map(outcome)` |  | ends the map |
 | `act.give_money(who, amount)` | amount: a whole number from -1000000 to 1000000 | gives BC, or takes them |
 | `act.give_technology(who, number)` | number: a whole number from 0 to 999 | gives a technology |
 | `act.give_leader(who, number)` | number: a whole number from 0 to 999 | gives a leader |

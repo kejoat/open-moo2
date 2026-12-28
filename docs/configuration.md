@@ -1260,6 +1260,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: a folder, or empty. Default: empty. Example: game_load_folder = D:\Games\OpenMOO2
 #game_load_folder =
 
+## The scripts of campaigns that you have allowed to run, by the check number of their text; every other one
+## asks first.
+## Values: written by the program, or empty. Default: empty. Example: campaign_scripts_allowed =
+## 0123456789abcdef0123456789abcdef
+#campaign_scripts_allowed =
+
 ## The last new game: its level, from the easiest (0) to the hardest (4).
 ## Values: a whole number 0 to 4. Default: 0. Example: new_game_difficulty = 2
 #new_game_difficulty = 0
