@@ -204,7 +204,9 @@ TEST_CASE("many empires: the council votes in rounds of six, the human in the la
             CHECK(round() == last);
         }
         REQUIRE(screen.state().stage == ui::CouncilStage::answer_menu);
-        screen.handle(key(ui::Key::enter));
+        ui::InputEvent accept = key(ui::Key::character);  // Enter refuses here (#1970)
+        accept.character = '1';
+        screen.handle(accept);
         for (int figure = 0; figure <= voters; ++figure) {
             REQUIRE(screen.state().stage == ui::CouncilStage::ceremony);
             CHECK(screen.state().ceremony_step == static_cast<std::size_t>(figure));
