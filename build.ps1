@@ -69,6 +69,20 @@ function Invoke-Step([string]$exe, [string[]]$argv) {
     if ($LASTEXITCODE -ne 0) { throw "$exe $($argv[0]) failed with exit code $LASTEXITCODE" }
 }
 
+# Takes over the lines NAME=VALUE that `set` prints. A line with an empty value is left alone: Windows PowerShell 5.1
+# removes a variable that is set to nothing, and git then fails on an empty GIT_CONFIG_VALUE_n (#1935).
+function Set-VsVariables([string[]]$lines) {
+    foreach ($l in $lines) { if ($l -match '^([^=]+)=(.+)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] } }
+}
+
+# What to say before the build about a tools/cache folder with a long path, or nothing. The libraries of vcpkg put deep
+# trees below it and Windows programs stop at 260 characters; 60 leaves them 200 (#1935).
+function Get-LongFolderWarning([string]$dir) {
+    if ($dir.Length -le 60) { return }
+    "the folder for tools and caches has a long path ($($dir.Length) characters: $dir); the libraries of vcpkg may not " +
+    "build below more than 60. Set OPENMOO2_LOCAL_DIR to a short folder, for example C:\om2local; see docs/building.md"
+}
+
 # Takes over the environment of vcvars64.bat, unless this shell has it already.
 function Import-VsEnvironment {
     if ($env:VSCMD_VER) { Write-Verbose "VS environment already loaded ($env:VSCMD_VER)"; return }
@@ -85,7 +99,7 @@ function Import-VsEnvironment {
     Write-Verbose "loading $vcvars"
     $lines = cmd /c "`"$vcvars`" >nul && set"
     if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed ($LASTEXITCODE)" }
-    foreach ($l in $lines) { if ($l -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] } }
+    Set-VsVariables $lines
 }
 
 # Clones and bootstraps vcpkg on first use and points its caches into local\.
@@ -119,6 +133,8 @@ try {
         Write-Host "removed $dir"
         return
     }
+    $long = Get-LongFolderWarning $Local
+    if ($long) { Write-Warning $long }
     Import-VsEnvironment
     Initialize-Vcpkg
     if ($Action -in 'all', 'configure') {
