@@ -722,11 +722,11 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
 | `ships` | `group` | in the fleet box exactly these ships are to be chosen: the next one whose choice is wrong is marked |
 | `line` | `number` or `place` | a technology, a race, something to build (codes of the build list), or a colony; on the banners all colours |
 | `planet` | `place`, `orbit` | in the list of the planets, or in the box that asks whom to attack |
-| `empire` | `who` | its portrait |
+| `empire` | `who` | its portrait; on another page of the races the button that leads there |
 | `colonist`, `job` | `job`: `farmer`, `worker`, `scientist` | the last one with this work; the row to put him down |
 | `ship`, `near_ship` | `group` | in a battle: a ship; the free cell the current ship reaches that is nearest to it |
 | `current` | - | the ship whose turn it is |
-| `radar` | `group` | in a battle: its dot on the radar, until the ship itself is in sight |
+| `radar` | `group` | in a battle: its dot on the radar, until the ship itself is in sight. While a missile warning stands in the place of the radar nothing is marked, locked or clicked: the player answers it |
 | `anywhere` | - | the screen goes on with a click |
 
 On `landing` the button `accept` is that of the question for the star's name, which stands on the scene after the click (#1097).

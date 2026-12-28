@@ -517,11 +517,23 @@ void RacesScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         out.done = state_.mode == RacesMode::declare_war;
         give(out, buttons, 3);
     }
-    for (std::size_t k = 0; k < std::min(view_.rows.size(), sim::kRacePanels); ++k) {
-        if (ask.part == GuidePart::empire && static_cast<int>(view_.rows[k].empire) == ask.empire) {
+    if (ask.part != GuidePart::empire) {
+        return;
+    }
+    // Only the page in sight has panels; for an empire on another page the button that leads to it is marked (#1920).
+    for (std::size_t i = 0; i < view_.rows.size(); ++i) {
+        if (static_cast<int>(view_.rows[i].empire) != ask.empire) {
+            continue;
+        }
+        const std::size_t page = i / sim::kRacePanels;
+        if (page == state_.page) {
+            const std::size_t k = i % sim::kRacePanels;
             give(out, TutorialMarkKind::planet, races_portrait_rect(k, state_.places));
             out.keep.push_back(races_field_rect(k, state_.places));
+        } else {
+            give(out, TutorialMarkKind::planet, races_page_button(page > state_.page ? 1 : 0, state_.places));
         }
+        return;
     }
 }
 
@@ -696,6 +708,11 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     const bool in_sight = seen.w == enemy.w && seen.h == enemy.h;
     if (ask.part == GuidePart::radar || !in_sight) {  // first it must be in sight
         out.done = in_sight;
+        // A missile warning stands where the radar is: a click there would ignore it (#1920).
+        if (!in_sight && s.step_word == 1 && tactical_human_ship(s)) {
+            out.players_choice = true;
+            return;
+        }
         if (!in_sight && waiting() && !options_.shown()) {
             // A cell is one and a half pixels there.
             const TacticalPanelPlaces panel =

@@ -19,6 +19,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/sim/build_time.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 
@@ -504,7 +505,7 @@ TEST_CASE("refit popup 2: the price of the refit is named only with the option (
     v.refit_ships.resize(1);
     v.refit_ships[0].price = {748, -1, -1, -1, -1};
     CHECK(ui::refit_price_line(v, 0, 0).empty());  // as the original
-    v.refit_price_words = "costs {} production";
+    v.refit_price_words = {"costs {} production", "kostet {} Produktion"};
     CHECK(ui::refit_price_line(v, 0, 0) == "costs 748 production");
     CHECK(ui::refit_price_line(v, 0, 1).empty());  // another hull class
     CHECK(ui::refit_price_line(v, 3, 0).empty());
@@ -1393,4 +1394,15 @@ TEST_CASE("refit with keys: every ship, a design, and Classic without it (#1970)
     }
     CHECK(chosen.empty());
     CHECK(designs.size() == 1);
+}
+
+TEST_CASE("build screen: the refit price is in the language chosen while the popup is open (#1920)", "[ui][build]") {
+    sim::BuildScreenView v;
+    v.refit_ships.resize(1);
+    v.refit_ships[0].price = {748, -1, -1, -1, -1};
+    v.refit_price_words = {"costs {} production", "kostet {} Produktion"};
+    CHECK(ui::refit_price_line(v, 0, 0) == "costs 748 production");
+    ui::set_access_look({}, Language::german);
+    CHECK(ui::refit_price_line(v, 0, 0) == "kostet 748 Produktion");
+    ui::set_access_look({});
 }

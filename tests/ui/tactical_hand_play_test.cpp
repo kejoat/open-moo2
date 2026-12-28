@@ -25,6 +25,7 @@
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -1270,4 +1271,35 @@ TEST_CASE("tactical screen: Escape under a press on the options panel gives no o
     send(ui::InputEvent::Type::mouse_down, *ship);
     send(ui::InputEvent::Type::mouse_up, *ship);
     CHECK(looked == 1);
+}
+
+TEST_CASE("tactical screen: the guide sends nobody to the radar while a missile warning stands there (#1920)",
+          "[ui][tactical]") {
+    const bool warned = GENERATE(false, true);
+    INFO("warning " << warned);
+    constexpr int kCampaignShip = 0x1E;
+    auto screen = open_screen(human_run());
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    // The test's own ship is moved after the battle has come to rest, far from what is looked at.
+    auto& s = const_cast<sim::TacticalState&>(screen->run()->state);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    sim::CombatState& c = s.combat;
+    int target = 0;
+    for (int i = 1; i < c.count && target == 0; ++i) {
+        if (i != s.current && c.ships.u8(i, sf::removed) == 0) {
+            target = i;
+        }
+    }
+    REQUIRE(target > 0);
+    const int x = c.ships.u8(s.current, sf::grid_x), y = c.ships.u8(s.current, sf::grid_y);
+    c.ships.w8(target, sf::grid_x, x < sim::kTacticalGridW / 2 ? sim::kTacticalGridW - 4 : 1);
+    c.ships.w8(target, sf::grid_y, y < sim::kTacticalGridH / 2 ? sim::kTacticalGridH - 4 : 1);
+    c.ships.w16(target, kCampaignShip, 7);
+    s.step_word = warned ? 1 : 0;
+    const std::vector<std::uint16_t> ships{7};
+    ui::GuideAnswer out;
+    screen->guide_place({.part = ui::GuidePart::radar, .ships = ships}, out);
+    REQUIRE_FALSE(out.done);
+    CHECK(out.players_choice == warned);
+    CHECK(out.mark.has_value() != warned);
 }

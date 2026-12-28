@@ -12,6 +12,7 @@
 #include "../sim/tactical_cases.inc"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
@@ -41,12 +42,13 @@ const Rules& classic() {
 }
 
 // The tactical screen with a person playing one side.
-std::unique_ptr<ui::TacticalScreen> human_screen() {
+std::unique_ptr<ui::TacticalScreen> human_screen(std::shared_ptr<const ui::TacticalPanelArt> panel = nullptr) {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = file->state;
     run->pictures = file->pictures;
+    run->panel = std::move(panel);
     run->combat = &classic().combat;
     run->rules = &classic().tactical;
     sim::CombatState& c = run->state.combat;
@@ -209,4 +211,40 @@ TEST_CASE("tactical options: the grid draws a line every 20 pixels over the map"
     CHECK(surface.pixels().at({5, 5}) == 0);
     CHECK(surface.pixels().at({21, 21}) == 0);
     CHECK(surface.pixels().at({5, 360}) == 0);  // the panel's rows are left alone
+}
+
+TEST_CASE("tactical options: nothing under the enlarged panel is explained (#1920)", "[ui][tactical][help]") {
+    // Made-up pictures: a plain panel for the options, so that the enlarged one is painted.
+    auto plate = std::make_shared<render::Sprite>();
+    plate->size = {180, 110};
+    plate->coding = render::Sprite::Coding::raw;
+    plate->bytes.assign(180 * 110, 5);
+    auto options = std::make_shared<ui::TacticalOptionsArt>();
+    options->background = plate;
+    auto panel = std::make_shared<ui::TacticalPanelArt>();
+    panel->fonts = std::make_shared<render::FontSet>();
+    panel->options = options;
+    auto screen = human_screen(panel);
+    open_panel(*screen);
+    ui::Surface surface;
+    const auto explained = [&] {
+        screen->draw(surface);
+        std::vector<render::Point> out;
+        for (std::int32_t y = 360; y < 480; y += 4) {
+            for (std::int32_t x = 0; x < 640; x += 4) {
+                if (screen->help().record_at({x, y})) {
+                    out.push_back({x, y});
+                }
+            }
+        }
+        return out.size();
+    };
+    const std::size_t plain = explained();
+    AccessSettings large;
+    large.large_boxes = true;
+    ui::set_access_look(large);
+    const std::size_t enlarged = explained();
+    ui::set_access_look({});
+    CHECK(enlarged < plain);
+    CHECK(explained() == plain);
 }

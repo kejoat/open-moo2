@@ -568,6 +568,7 @@ private:
     render::Point pointer_{};
     std::optional<formats::Vga6Palette> left_palette_{};
     void look();  // takes the viewport and the parallax from the camera
+    [[nodiscard]] bool in_window(std::size_t star) const;
     // The seamless zoom (#600). The camera holds the goal, the glide what is shown on the way there.
     [[nodiscard]] bool seamless() const noexcept {
         return camera_ != nullptr && (visit_ || (seamless_ != nullptr && *seamless_));

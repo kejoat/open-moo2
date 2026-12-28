@@ -1443,3 +1443,25 @@ TEST_CASE("screen stack: a held button that a key has changed clicks nothing", "
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
     CHECK(screen.clicks == (original && !gone ? 2 : 1));
 }
+
+TEST_CASE("screen stack: a button held while the picture changes its size clicks nothing in the Remake (#1920)",
+          "[ui][screens][wide]") {
+    const bool original = GENERATE(false, true);
+    INFO("original " << original);
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    auto screen = std::make_unique<Buttoned>();
+    Buttoned& s = *screen;
+    s.group = true;  // one of a group counts wherever it is let go
+    stack.push(std::move(screen));
+    using Type = ui::InputEvent::Type;
+    stack.handle(mouse_at(Type::mouse_down, {125, 55}));
+    stack.set_canvas({960, 540}, {});
+    stack.handle(mouse_at(Type::mouse_up, {300, 200}));
+    CHECK(s.clicks.size() == (original ? 1U : 0U));
+    // the next press is one of the new picture
+    stack.handle(mouse_at(Type::mouse_down, {105, 55}));
+    stack.set_canvas({960, 540}, {});  // the same size again: nothing is forgotten
+    stack.handle(mouse_at(Type::mouse_up, {105, 55}));
+    CHECK(s.clicks.size() == (original ? 2U : 1U));
+}

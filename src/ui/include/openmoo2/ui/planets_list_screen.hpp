@@ -303,8 +303,10 @@ public:
     // Off (the original): after each order the kind of ship is chosen anew (planets_list_keep_choice).
     void set_keep_send_choice(bool on) noexcept { keep_send_choice_ = on; }
     // What the box says after a click on an unexplored star of the small map (fix.ui.unexplored_star_name); empty = the
-    // original's sentence, which tells the star's name.
-    void set_unexplored_text(std::string text) { unexplored_text_ = std::move(text); }
+    // original's sentence, which tells the star's name. Both languages: F10 may change it while the list is open.
+    void set_unexplored_text(std::string english, std::string german) {
+        unexplored_text_ = {std::move(english), std::move(german)};
+    }
     // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
     void keep_choices(std::shared_ptr<PlanetsListChoices> kept);
     // Classic: the table the boxes over the list look into; called last, when the ships of the view are set.
@@ -362,8 +364,8 @@ private:
     std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
     bool keep_send_choice_ = false;
-    bool had_rows_ = false;  // the list has shown a row since it was opened
-    std::string unexplored_text_{};
+    bool had_rows_ = false;                         // the list has shown a row since it was opened
+    std::array<std::string, 2> unexplored_text_{};  // English, German
     bool check_buttons_ = false;     // a row was clicked: the SEND buttons are set again once the list is on top
     render::Point pointer_{-1, -1};  // where the last mouse event was
     const OverlaySettings* overlays_ = nullptr;

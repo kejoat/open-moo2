@@ -1421,10 +1421,8 @@ bool GalaxyMapScreen::visit(std::size_t star) {
     }
     look();
     const MapExtent whole = extent();
-    const render::ClipRect a = map_layout_.area();
     const sim::StarSight& s = view_.stars[star];
-    const render::Point at = viewport_.to_screen(s.x, s.y);
-    visit_whole_ = at.x <= a.x1 || at.x >= a.x2 || at.y <= a.y1 || at.y >= a.y2;
+    visit_whole_ = !in_window(star);
     const FineView from = fine_view(*camera_, whole, map_layout_);
     visit_.emplace(star, FinePoint{static_cast<double>(s.x), static_cast<double>(s.y)}, from,
                    visit_whole_ ? fine_view({}, whole, map_layout_) : from);
@@ -1556,7 +1554,27 @@ Transition GalaxyMapScreen::zoom(int direction) {
 void GalaxyMapScreen::canvas_changed() {
     map_layout_ = MapLayout::for_canvas({canvas_width(), canvas_height()});
     wide_frame_.reset();
+    if (!visit_) {
+        look();
+        return;
+    }
+    // A look at a star is over at once; a star that the new window does not show gives the whole galaxy (#1920).
+    const std::size_t star = visit_->star();
+    const bool whole = visit_whole_;
     look();
+    visit_whole_ = whole || !in_window(star);
+    if (visit_whole_) {
+        *camera_ = {};
+        look();
+    }
+}
+
+// Whether the star lies inside the map window as it is shown now.
+bool GalaxyMapScreen::in_window(std::size_t star) const {
+    const render::ClipRect a = map_layout_.area();
+    const sim::StarSight& s = view_.stars[star];
+    const render::Point at = viewport_.to_screen(s.x, s.y);
+    return at.x > a.x1 && at.x < a.x2 && at.y > a.y1 && at.y < a.y2;
 }
 
 bool GalaxyMapScreen::ends_turn_at(render::Point at) const {

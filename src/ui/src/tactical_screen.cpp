@@ -2212,6 +2212,10 @@ ScreenHelp TacticalScreen::help() const {
         }
         add_battle_tiles_help(out, plan, open_tabs_, lines, systems, parts.down, listed_.at(shown));
     }
+    // An enlarged options panel hides more than the original's: nothing under it is explained (#1920).
+    if (options_.is_open() && options_zoom_) {
+        out.own.push_back(box_scale().to_whole(options_zoom_->dest));
+    }
     return out;
 }
 
