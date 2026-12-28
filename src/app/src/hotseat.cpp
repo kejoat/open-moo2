@@ -396,6 +396,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     auto map = build_galaxy_map(session, name);
     if (map) {
         arm_loaded_reports(session, **map);
+        if (first_look) {
+            hide_lines_behind_windows(session, **map);
+        }
         arm_turn_box(session, **map);
         if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get()); galaxy != nullptr && hotseat_game(session)) {
             show_done_banners(session, *galaxy);

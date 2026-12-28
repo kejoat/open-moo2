@@ -46,6 +46,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.settlers_wait = {4};
         s.rules_notice = {"rules", "Regeln"};
         s.windows_held = true;
+        s.recount_owed = 8U;
         s.council_winner = 1;
         s.game_end.emplace();
         s.end_scores.resize(2);
@@ -95,6 +96,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK(s.rules_notice[0].empty());
         CHECK(s.rules_notice[1].empty());
         CHECK_FALSE(s.windows_held);
+        CHECK_FALSE(s.recount_owed.has_value());
         CHECK(s.council_winner == fresh.council_winner);
         CHECK_FALSE(s.game_end.has_value());
         CHECK(s.end_scores.empty());
