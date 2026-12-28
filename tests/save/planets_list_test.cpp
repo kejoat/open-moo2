@@ -527,21 +527,26 @@ TEST_CASE("the planets list and its questions name only a guard in sight, or any
     ship_at(1, 13, 1);  // one that moves: the scanners show it
     ship_at(2, 0, 1);   // the viewer's ship on the same spot
     // The list has the world of an unvisited star only for who knows the galaxy; the questions ask for every star.
-    const auto check = [&bytes](std::vector<std::string> switches, int owner, bool listed = false) {
+    const auto check = [&bytes](std::vector<std::string> switches, int owner, int classic, bool listed = false) {
         const auto file = save::parse_save(bytes, "crafted");
         REQUIRE(file);
-        const auto options = sim::view_options_from(switches);
-        CHECK(save::known_guard(*file, 0, 2, "crafted", options) == owner);
-        if (!listed) {
-            return;
+        for (const bool remake : {false, true}) {
+            CAPTURE(remake);
+            auto options = sim::view_options_from(switches);
+            options.guard_in_sight_only = remake;
+            const int named = remake ? owner : classic;
+            CHECK(save::known_guard(*file, 0, 2, "crafted", options) == named);
+            if (listed) {
+                const sim::PlanetsListView view = view_of(bytes, 0, options);
+                REQUIRE(find(view, 5) != nullptr);
+                CHECK(find(view, 5)->guard_owner == named);
+            }
         }
-        const sim::PlanetsListView view = view_of(bytes, 0, options);
-        REQUIRE(find(view, 5) != nullptr);
-        CHECK(find(view, 5)->guard_owner == owner);
     };
-    check({}, 13);
-    check({"fix.ui.unseen_guard"}, 13);
+    // Classic: as before, the first of the table as soon as any monster is seen (not looked at in the original).
+    check({}, 13, 14);
+    check({"fix.ui.unseen_guard"}, 13, 14);
     bytes[player_at(0) + 0xE75] = 1;  // an officer who knows the galaxy
-    check({}, 13, true);
-    check({"fix.ui.unseen_guard"}, 14, true);
+    check({}, 13, 14, true);
+    check({"fix.ui.unseen_guard"}, 14, 14, true);
 }

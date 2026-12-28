@@ -142,6 +142,10 @@ struct ViewOptions {
     // the letters of a star's name (#1614), the line of a fleet (#1615), nor the damage bar of a ship (#1616). The
     // original tells them.
     bool unmet_hidden = false;
+    // Remake, no option: the planets list and its questions name a monster only when its own owner is in sight (#1911).
+    // Classic keeps naming the first of the ship table as soon as any monster is seen at the star; which one the
+    // original names has not been looked at.
+    bool guard_in_sight_only = false;
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 
