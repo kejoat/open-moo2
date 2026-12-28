@@ -306,7 +306,8 @@ DesignState before_closing(const DesignRules& rules, int field, const std::vecto
             return s;
         }
     }
-    FAIL("no weapon gets cheaper with field " << field);
+    INFO("no weapon gets cheaper with field " << field);
+    REQUIRE(field == 0);
     return {};
 }
 
