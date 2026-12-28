@@ -240,7 +240,7 @@ std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
 
 Transition LoadScreen::tick() {
     if (host_->changed()) {
-        refresh();  // never another page: the player may be about to click
+        refresh();  // never another page: the player may be about to click. One exception: a lost playthrough (#2095)
     }
     return Transition::stay();
 }

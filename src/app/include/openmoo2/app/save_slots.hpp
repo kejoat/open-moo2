@@ -50,6 +50,7 @@ enum class SaveTrouble : std::uint8_t {
     damaged,        // damaged, cut off or no save at all
     held,           // it or its sidecar is there and cannot be read now: another program has it for itself
     other_version,  // a whole file of another version of the original
+    too_long,       // its sidecar's path is too long to open here (#2094)
 };
 
 // One line of a load or save list.

@@ -257,6 +257,8 @@ std::string_view to_string(SaveErrorCode code) noexcept {
             return "newer-program";
         case SaveErrorCode::held:
             return "held";
+        case SaveErrorCode::path_too_long:
+            return "path-too-long";
     }
     return "unknown";
 }

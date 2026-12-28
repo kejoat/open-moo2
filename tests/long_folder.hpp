@@ -7,7 +7,30 @@
 #include <filesystem>
 #include <string>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace openmoo2::test {
+
+// What Windows itself says about its switch, read only. A test that skips asks: with the switch on, a program that
+// cannot use long paths has lost its manifest.
+inline bool windows_has_long_paths() noexcept {
+#if defined(_WIN32)
+    DWORD value = 0, size = sizeof(value);
+    return ::RegGetValueW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\FileSystem", L"LongPathsEnabled",
+                          RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS &&
+           value == 1;
+#else
+    return false;
+#endif
+}
 
 inline std::filesystem::path long_folder(const std::filesystem::path& base) {
     // Umlauts, Cyrillic, Greek and Japanese: 40 letters each.
