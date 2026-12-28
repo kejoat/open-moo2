@@ -108,7 +108,14 @@ Files of mods and of the player can take the place of a piece or a sound: [`own-
 The Remake plays on the device the player has chosen by its name (`sound_device`). SDL moves only what stands on the default device by itself, so `GameSound` asks
 `SoundOutput::move` when a device came or went: the streams go to the device that counts now, with all that is queued in them. A missing one is the default until it is
 back. Where nothing can be opened, the streams are closed, the time of the track goes on in silence, and it is heard again when a device comes; a film takes its sound up
-again the same way (`VideoPlayer::sound_device_came`). On Linux a device that goes leads to a new connection (`SoundWatch`), which opens the right one.
+again the same way (`VideoPlayer::sound_device_came`). On Linux a device that goes leads to a new connection (`SoundWatch`), which opens the right one. Music that finds no device as the game starts, because the sound server
+starts late, asks for the server in the same way (#2166). While a connection counts as dead nothing is asked of the device: rooms, speakers and files that changed count with the new one (#2170).
+
+## Another piece
+
+Next piece of music chooses only among pieces that the player's data can play; without another one the running piece goes on (#2168). In the Remake a volume that is turned down while a piece
+fades out is heard at once (#2167). The way to silence in the background goes by the time also
+without music (#2169).
 
 ## Less hiss
 
