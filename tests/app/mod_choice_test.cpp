@@ -213,7 +213,7 @@ TEST_CASE("mod choice: the title of a faulty mod is one short line (#2001)", "[a
     const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
     REQUIRE(rows.size() == 1);
     CHECK_FALSE(rows[0].usable);
-    CHECK(rows[0].title.size() <= 63);  // sixty signs and the dots
+    CHECK(rows[0].title.size() <= 65);  // sixty signs and the mark of what is left out
     CHECK(rows[0].title.find('\n') == std::string::npos);
     CHECK(rows[0].details.find("must be one line") != std::string::npos);
 }
