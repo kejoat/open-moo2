@@ -139,7 +139,7 @@ Schiffe, Kolonien und Schiffsgruppen gehören nicht zu den Befehlen. Lass das Sk
 ## Was von Lua selbst da ist
 
 `assert error ipairs next pairs pcall xpcall select type tostring tonumber rawequal rawget rawset rawlen getmetatable setmetatable print` und das meiste aus
-`string`, `table`, `utf8` und `math`. `print` schreibt in das Protokoll des Programms.
+`string`, `table`, `utf8` und `math`. `print` schreibt in die Logdatei des Programms.
 
 - Es gibt **kein** `require`, `load`, `io`, `os`, `debug`, keine Coroutinen und keine Zufallszahlen. Ein Skript kommt an keine Datei, kein Netzwerk und kein anderes
   Programm.
@@ -161,7 +161,7 @@ Sie liegen weit über dem, was eine Geschichte braucht. Ein Skript von 19 KB mit
 ## Wenn etwas nicht klappt
 
 - Zuerst `openmoo2-tool campaign check`.
-- Im Protokoll des Programms (`openmoo2.log`) stehen der Fehler mit seiner Zeile (`main.lua:12:`), der Grund jedes abgelehnten Befehls und was `print` schreibt.
+- In der Logdatei des Programms (`openmoo2.log`) stehen der Fehler mit seiner Zeile (`main.lua:12:`), der Grund jedes abgelehnten Befehls und was `print` schreibt.
 - **Du änderst das Skript, während jemand mitten in deiner Kampagne ist:** Der Spielstand läuft mit dem Skript weiter, mit dem er begonnen hat. Das neue gilt ab
   dem nächsten Start.
 - **Ein Spielstand aus einer anderen Version des Programms:** Zählt sie die Arbeit eines Skripts anders, geht das Spiel ohne das Skript weiter und sagt das.

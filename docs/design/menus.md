@@ -371,6 +371,32 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 The rule options themselves (177 fixes, 72 changes, among them two ways of two rules each, four steps of one rule and 42 steps of the eleven settings of the galaxy, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
+## Words: one thing, one word (#1936)
+
+For the texts that the program and the website write themselves. Names that come from the player's game data stay as they are.
+
+| Thing | German | English | Not |
+|---|---|---|---|
+| the people of an empire | Volk | race | Rasse |
+| an empire the computer plays | Computergegner | computer player | Computerspieler |
+| the machine | Computer | computer | Rechner |
+| the whole map of stars | Galaxie | galaxy | Galaxis |
+| what research goes into | Forschungsgebiet (the box on the map's panel: Forschungsfeld) | research field | |
+| a turn of the game | Spielzug | turn | Zug |
+| the turn of one ship in a battle | Zug | turn | |
+| a fight | Kampf | battle | Schlacht (in a story it may stand) |
+| a battle without the battle screen | berechneter Kampf | computed battle | Schnellkampf, automatischer, einfacher Kampf |
+| the setting with Tactical Combat off | ohne taktische Kämpfe | without tactical battles | einfache Kämpfe |
+| the Enter key | Enter | Enter | Eingabe |
+| the file the program writes about itself | Logdatei | log file | Protokoll |
+| the list of the game's messages | Protokoll | message log | |
+| the window where rules and repairs are switched | Fenster der Regeln | rules window | Menü der Korrekturen, Fehlermenü |
+| weapons that fire at missiles and fighters | Punktabwehr | point defence | Nahabwehr |
+| to take a leader into service | anheuern | hire | anwerben |
+| one screen of the game | Bildschirm | screen | Schirm |
+| the hole in space | Schwarzes Loch | black hole | schwarzes Loch |
+| money | the unit of the player's data: MC with German data, else BC (`ui::money_unit`); our texts write BC and it is put in when they are shown | | |
+
 ## Open
 
 1. The owner compares the letters on large pictures; what changes is a number or a stroke in `menu_letters.cpp`.

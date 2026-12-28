@@ -291,17 +291,17 @@ TEST_CASE("campaign counts: the sentences of goals and failures in both language
         std::string_view json, goal_en, goal_de, fact_en, fact_de;
     };
     const std::vector<Case> cases{
-        {R"({ "is": "battle_won", "who": "player" })", "Win a battle", "Eine Schlacht gewinnen",
-         "You have won a battle", "Du hast eine Schlacht gewonnen"},
+        {R"({ "is": "battle_won", "who": "player" })", "Win a battle", "Einen Kampf gewinnen", "You have won a battle",
+         "Du hast einen Kampf gewonnen"},
         {R"({ "is": "battle_won", "who": "player", "whom": "rival", "place": "gate", "count": 3 })",
          "Win 3 battles against the empire Rivals in the system Sol",
-         "3 Schlachten gegen das Reich Rivals im System Sol gewinnen",
+         "3 Kämpfe gegen das Reich Rivals im System Sol gewinnen",
          "You have won at least 3 battles against the empire Rivals in the system Sol",
-         "Du hast mindestens 3 Schlachten gegen das Reich Rivals im System Sol gewonnen"},
+         "Du hast mindestens 3 Kämpfe gegen das Reich Rivals im System Sol gewonnen"},
         {R"({ "is": "battle_lost", "who": "rival", "whom": "player", "count": 2 })",
-         "Rivals: Lose 2 battles against you", "Rivals: 2 Schlachten gegen dich verlieren",
+         "Rivals: Lose 2 battles against you", "Rivals: 2 Kämpfe gegen dich verlieren",
          "The empire Rivals has lost at least 2 battles against you",
-         "Das Reich Rivals hat mindestens 2 Schlachten gegen dich verloren"},
+         "Das Reich Rivals hat mindestens 2 Kämpfe gegen dich verloren"},
         {R"({ "not": { "is": "ships_lost", "who": "player" } })", "Lose no ship", "Kein Schiff verlieren",
          "You have lost no ship", "Du hast kein Schiff verloren"},
         {R"({ "not": { "is": "ships_lost", "who": "player", "hull": 2, "count": 3 } })",
@@ -350,10 +350,9 @@ TEST_CASE("campaign counts: the sentences of goals and failures in both language
          "Jede Kolonie mit eigener Nahrung versorgen", "All colonies of yours grow the food they eat",
          "Alle Kolonien deines Reiches versorgen sich selbst mit Nahrung"},
         {R"({ "some": [{ "is": "battle_won", "who": "player" }, { "is": "ships", "who": "player", "count": 9 }], "count": 1 })",
-         "At least 1 of these: Win a battle; Have 9 ships",
-         "Mindestens 1 davon: Eine Schlacht gewinnen; 9 Schiffe haben",
+         "At least 1 of these: Win a battle; Have 9 ships", "Mindestens 1 davon: Einen Kampf gewinnen; 9 Schiffe haben",
          "At least 1 of these: You have won a battle; You have at least 9 ships",
-         "Mindestens 1 davon: Du hast eine Schlacht gewonnen; Du hast mindestens 9 Schiffe"},
+         "Mindestens 1 davon: Du hast einen Kampf gewonnen; Du hast mindestens 9 Schiffe"},
     };
     for (const Case& c : cases) {
         const Campaign campaign = read(asks(c.json));

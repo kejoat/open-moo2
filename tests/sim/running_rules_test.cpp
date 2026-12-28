@@ -5,6 +5,7 @@
 #include "openmoo2/sim/running_rules.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <vector>
@@ -57,6 +58,24 @@ TEST_CASE("rules: every switch has one short sentence in both languages (S150)",
         CHECK(rule_line(d.id)->en.ends_with('.'));
         CHECK(rule_line(d.id)->de.ends_with('.'));
         CHECK(rule_line(d.id)->en.size() <= 92);
+    }
+}
+
+// One thing, one word (docs/design/menus.md, "Words"): no rule text brings back the other ones (#1936).
+TEST_CASE("rule texts: a thing has one name in every switch", "[sim][rules]") {
+    constexpr std::array<std::string_view, 12> kNot{"Schnellkampf",        "schnellen Kampf", "schnellen Kämpfen",
+                                                    "einfachen Kämpfen",   "Einfache Kämpfe", "einfache Kämpfe",
+                                                    "automatischen Kampf", "Schlacht",        "Computerspieler",
+                                                    "schwarzes Loch",      "quick battle",    "automatic battle"};
+    for (const RuleOptionDef& d : rule_option_registry()) {
+        const RuleLine* const line = rule_line(d.id);
+        REQUIRE(line != nullptr);
+        for (const std::string_view text : {d.name_en, d.name_de, d.help_en, d.help_de, line->en, line->de}) {
+            for (const std::string_view word : kNot) {
+                INFO(d.id << ": " << text);
+                CHECK(text.find(word) == std::string_view::npos);
+            }
+        }
     }
 }
 

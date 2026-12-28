@@ -30,12 +30,12 @@ std::string minefield_help(const sim::CombatRules& rules, const std::array<std::
            chances +
            own(german
                    ? std::format(". Ein Treffer macht in einem selbst gespielten Kampf {} bis {} Schaden in Schlägen "
-                                 "zu {}, und der Schild schwächt jeden Schlag. In einem automatischen Kampf sind es "
+                                 "zu {}, und der Schild schwächt jeden Schlag. In einem berechneten Kampf sind es "
                                  "{} bis {}, und der Schild hilft nicht.",
                                  least, most, sim::kMinefieldBlow, sim::kMinefieldAutomatic.least,
                                  sim::kMinefieldAutomatic.most)
                    : std::format(". A hit in a battle you play does {} to {} damage in blows of {}, and the shield "
-                                 "weakens every blow. In an automatic battle it does {} to {}, and the shield does "
+                                 "weakens every blow. In a computed battle it does {} to {}, and the shield does "
                                  "not help.",
                                  least, most, sim::kMinefieldBlow, sim::kMinefieldAutomatic.least,
                                  sim::kMinefieldAutomatic.most));
