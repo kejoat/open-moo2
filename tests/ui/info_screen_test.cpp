@@ -333,10 +333,11 @@ TEST_CASE("information screen: the keys of the curves are the Remake's (#1560)",
         const auto& state = made->state();
         openmoo2::test::KeyWalk walk(std::move(made), classic);
         const int before = state.lit;
-        for (const Key k : {Key::right, Key::down, Key::page_down}) {
-            walk.press({k});
-            CHECK((state.lit == before) == classic);
-        }
+        walk.press({Key::page_down});
+        CHECK((state.lit == before) == classic);
+        const int after = state.lit;
+        walk.press({Key::right, Key::down, Key::up});  // the arrows belong to the mark (#1970)
+        CHECK(state.lit == after);
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
     }
@@ -370,4 +371,140 @@ TEST_CASE("information screen: the Remake's income line reads like the lines bel
     // A long word of a language: first closer letters, then thousands, then without the unit; the word stays whole.
     CHECK(checked(32767, " BC EINKOMMENSTEUER").word == "EINKOMMENSTEUER");
     CHECK(checked(32767, " BC ABCDEFGHIJKLMNOPQ").amount.starts_with("32k"));
+}
+
+namespace {
+
+// The information screen in a stack; `state` is what it shows.
+struct InfoWalk {
+    int colony = -1;
+    const ui::InfoScreen* screen = nullptr;
+    openmoo2::test::KeyWalk keys;
+    explicit InfoWalk(ui::InfoPage page, std::size_t empires = 2, bool classic = false,
+                      const std::shared_ptr<const ui::InfoArt>& art = hand_made_art())
+        : keys(make_screen(page, empires, art), classic) {}
+    [[nodiscard]] const ui::InfoState& state() const { return screen->state(); }
+
+private:
+    std::unique_ptr<ui::Screen> make_screen(ui::InfoPage page, std::size_t empires,
+                                            const std::shared_ptr<const ui::InfoArt>& art) {
+        sim::InfoView view = view_on(page, empires);
+        view.graph_empires.resize(empires);
+        auto made = std::make_unique<ui::InfoScreen>(view, art);
+        made->set_colony_handler([this](int n) {
+            colony = n;
+            return ui::Transition::stay();
+        });
+        screen = made.get();
+        return made;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("information screen with keys: the five pages, graphs and RETURN (#1970)", "[ui][info][mark]") {
+    using ui::Key;
+    InfoWalk w(ui::InfoPage::history, 9);
+    w.keys.press({Key::tab});
+    CHECK(w.keys.area() == 0);
+    w.keys.press({Key::tab, Key::enter});  // the name beside the first curve
+    CHECK(w.state().lit == 0);
+    w.keys.press({Key::tab, Key::right, Key::enter});
+    CHECK(w.state().graphs == std::array<bool, 4>{true, true, false, false});
+    w.keys.to_area(0);
+    for (const ui::InfoPage page :
+         {ui::InfoPage::technology, ui::InfoPage::races, ui::InfoPage::summary, ui::InfoPage::reference}) {
+        w.keys.press({Key::down, Key::enter});
+        CHECK(w.state().page == page);
+        CHECK(openmoo2::test::arrows_reach_areas(w.screen->mark_fields()));
+    }
+    w.keys.press({Key::tab, Key::tab, Key::enter});
+    CHECK(w.keys.stack.finished());
+}
+
+TEST_CASE("information screen with keys: up and down go through all pages of the messages (#1970)",
+          "[ui][info][mark]") {
+    using ui::Key;
+    InfoWalk w(ui::InfoPage::summary);
+    w.keys.to_area(1);
+    CHECK(w.state().chosen_messages == std::vector<int>{0});
+    w.keys.press({Key::down, Key::enter});
+    CHECK(w.colony == 7);
+    w.keys.press({Key::down});
+    CHECK(w.state().summary_page == 1);
+    CHECK(w.state().chosen_messages == std::vector<int>{1, 2});
+    w.keys.press({Key::down});  // round the end
+    CHECK(w.state().summary_page == 0);
+    w.keys.press({Key::up});
+    CHECK(w.state().summary_page == 1);
+    w.keys.press({Key::page_up});
+    CHECK(w.state().summary_page == 0);
+    CHECK(w.keys.area() == 1);
+    CHECK(w.keys.stack.marked_place().has_value());
+}
+
+TEST_CASE("information screen with keys: the reference and back to the row it came from (#1970)", "[ui][info][mark]") {
+    using ui::Key;
+    InfoWalk w(ui::InfoPage::reference);
+    w.keys.to_area(1);
+    w.keys.press({Key::down, Key::up, Key::enter});
+    REQUIRE(w.state().category == 0);
+    w.keys.press({Key::down});
+    CHECK(w.state().chosen_entry == 1);
+    w.keys.press({Key::down});
+    CHECK(w.state().category_page == 1);
+    CHECK(w.state().chosen_entry == 2);
+    w.keys.press({Key::tab, Key::enter});  // BACK
+    CHECK(w.state().category == -1);
+    CHECK(w.state().hovered == 0);
+    w.keys.press_quickly(Key::enter);  // not RETURN, and not at once
+    CHECK(w.state().category == -1);
+    CHECK_FALSE(w.keys.stack.finished());
+    w.keys.press({Key::right, Key::down, Key::enter});
+    CHECK(w.state().topic == 1);
+    CHECK(w.keys.stack.marked_place()->x == 386);  // a text: only BACK and RETURN
+    w.keys.press({Key::enter});
+    CHECK(w.state().topic == -1);
+    CHECK(w.state().hovered == ui::kInfoTopicHover + 1);
+}
+
+TEST_CASE("information screen with keys: the technologies, tab by tab (#1970)", "[ui][info][mark]") {
+    using ui::Key;
+    auto art = std::make_shared<ui::InfoArt>(*hand_made_art());
+    for (auto& tab : art->technology.tabs) {
+        tab = {picture(60, 16), picture(60, 16)};
+    }
+    for (std::size_t g = 0; g < 4; ++g) {
+        art->technology.lists[0].push_back({"h", std::vector<ui::ReportEntry>(10)});
+    }
+    art->technology.lists[1].push_back({"h", std::vector<ui::ReportEntry>(2)});
+    InfoWalk w(ui::InfoPage::technology, 2, false, art);
+    w.keys.to_area(1);
+    for (int n = 0; n < 20; ++n) {
+        w.keys.press({Key::down});
+    }
+    CHECK(w.state().technology.page[0] == 2);
+    CHECK(w.state().technology.chosen[0] == 20);
+    w.keys.press({Key::page_up});
+    CHECK(w.state().technology.page[0] == 1);
+    CHECK(w.state().technology.chosen[0] == 0);
+    w.keys.press({Key::tab, Key::right, Key::enter});
+    CHECK(w.state().technology.tab == 1);
+    w.keys.press({Key::tab, Key::tab, Key::down});
+    CHECK(w.state().technology.chosen[1] == 1);
+}
+
+TEST_CASE("information screen with keys: Classic knows none of it (#1970)", "[ui][info][mark][classic]") {
+    using ui::Key;
+    for (const ui::InfoPage page : {ui::InfoPage::history, ui::InfoPage::technology, ui::InfoPage::races,
+                                    ui::InfoPage::summary, ui::InfoPage::reference}) {
+        InfoWalk w(page, 9, true);
+        w.keys.press({Key::tab, Key::down, Key::right, Key::page_down, Key::space, Key::tab, Key::up, Key::enter});
+        CHECK_FALSE(w.keys.stack.marked_place());
+        CHECK(w.state().page == page);
+        CHECK(w.state().category == -1);
+        CHECK(w.state().summary_page == 0);
+        CHECK(w.state().lit == -1);
+        CHECK(w.keys.stack.size() == 1);
+    }
 }

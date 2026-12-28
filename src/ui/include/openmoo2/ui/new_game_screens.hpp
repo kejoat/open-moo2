@@ -190,6 +190,7 @@ public:
     void set_art_source(std::function<std::shared_ptr<const MainMenuArt>()> source) { source_ = std::move(source); }
     // The Remake's button under a point, dimmed ones too; its word is what the tooltip explains.
     [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
+    [[nodiscard]] std::optional<render::Point> lit_point() const override;  // Remake: the middle of the lit button
 
 protected:
     void canvas_changed() override;

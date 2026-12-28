@@ -740,7 +740,7 @@ struct Listed {
     std::string_view name;     // of the window
     Start start = Start::map;  // where the way begins
     // The letters that lead there; `=` is Enter, `<` Escape, `>` an arrow down, `(` one to the left, `_` Space, `|`
-    // Tab, `#` the last race.
+    // Tab, `^` Shift + Tab, `#` the last race.
     std::string_view way{};
     std::vector<Key> keys{Key::down, Key::down};
     bool after_turn = false;   // it has lines only when a turn was played; the way begins behind it
@@ -762,6 +762,9 @@ std::vector<Step> steps_of(std::string_view way) {
             step.key = Key::space;
         } else if (c == '|') {
             step.key = Key::tab;
+        } else if (c == '^') {
+            step.key = Key::tab;
+            step.shift = true;
         } else if (c == '#') {
             step.place = ui::kRaceButtons - 1;  // CUSTOM
         } else if (c != '=') {
@@ -790,6 +793,12 @@ std::vector<Listed> windows_with_lists() {
         {.name = "turn-summary", .after_turn = true},
         {.name = "find", .way = "j"},
         {.name = "encyclopedia", .way = "h"},
+        {.name = "encyclopedia", .way = "h", .keys = {Key::tab, Key::tab, Key::down}, .open_ground = true},
+        {.name = "tech-tree", .way = "h^=", .open_ground = true},
+        {.name = "ship-design", .way = "d", .open_ground = true},
+        {.name = "ship-design", .way = "d==", .open_ground = true},
+        {.name = "info", .way = "i", .open_ground = true},
+        {.name = "report", .way = "rr=", .open_ground = true},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab}},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab, Key::down, Key::down}},
         {.name = "build-list-edit",

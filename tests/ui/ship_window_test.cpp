@@ -381,3 +381,28 @@ TEST_CASE("ship window: the field of a centred name takes clicks and marks where
     f.type("x");
     CHECK(*window.typing() == "Oldx");
 }
+
+TEST_CASE("ship window with keys: the name, and a click's end for the others (#1970)", "[ui][ship-window][mark]") {
+    using ui::Key;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        std::string renamed;
+        openmoo2::test::KeyWalk walk(std::make_unique<ui::ShipWindowScreen>(
+                                         ship("Old"), art_with(5), [&renamed](const std::string& n) { renamed = n; }),
+                                     classic);
+        walk.press({Key::tab});
+        CHECK(walk.stack.marked_place().has_value() == !classic);
+        if (classic) {
+            continue;  // Enter clicks at the pointer there
+        }
+        walk.press({Key::enter});
+        REQUIRE(walk.stack.top()->takes_text());
+        walk.letter('N');
+        walk.press({Key::enter, Key::escape});
+        CHECK(walk.stack.finished());
+        CHECK(renamed.find('N') != std::string::npos);
+    }
+    openmoo2::test::KeyWalk fixed(std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5)));
+    fixed.press({Key::enter});
+    CHECK(fixed.stack.finished());
+}

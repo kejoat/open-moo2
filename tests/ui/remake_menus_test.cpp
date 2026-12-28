@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -639,4 +640,34 @@ TEST_CASE("game menu of the Remake: a window that opens keeps the choice of the 
     stack.push(std::make_unique<ui::OptionsScreen>(options_art(), nullptr, nullptr));
     stack.request(ui::Transition::pop());
     CHECK(menu.state().active == 9U);
+}
+
+TEST_CASE("main menu: Shift + Enter explains the lit button and does not press it (#1970)", "[ui][menus][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        int pressed = 0;
+        std::vector<MenuWord> explained;
+        auto made = std::make_unique<ui::MainMenuScreen>(main_art(!classic), [&](ui::MenuButton) {
+            ++pressed;
+            return ui::Transition::stay();
+        });
+        made->set_explain([&](MenuWord w) {
+            explained.push_back(w);
+            return ui::Transition::stay();
+        });
+        const auto& menu = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        while (!classic && menu.state().hover != ui::MenuButton::options) {
+            walk.press({Key::down});
+        }
+        walk.explain();
+        CHECK(pressed == 0);
+        CHECK(explained.size() == (classic ? 0U : 1U));
+        if (!classic) {
+            CHECK(menu.state().hover == ui::MenuButton::options);
+            walk.press({Key::enter});
+            CHECK(pressed == 1);
+        }
+    }
 }

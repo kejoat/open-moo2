@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -265,25 +266,27 @@ std::optional<std::pair<std::size_t, std::size_t>> chosen_entry(const ReportArt&
     return std::nullopt;
 }
 
-int entry_at(const ReportArt& art, const ReportState& state, render::Point pos) {
+std::vector<ReportEntryPlace> entry_places(const ReportArt& art, const ReportState& state) {
     const auto& groups = art.lists[state.tab];
     const ReportPaging paging = page_report_groups(counts_of(groups), state.places.down);
-    int counted = 0;
+    std::vector<ReportEntryPlace> out;
     for (std::size_t g = 0; g < groups.size(); ++g) {
         const ReportGroupPlace& place = paging.groups[g];
-        for (std::size_t i = 0; i < groups[g].entries.size(); ++i, ++counted) {
-            if (state.places.shown_page(place.page) != state.page[state.tab]) {
-                continue;
-            }
-            const render::Rect field{kListX + kEntryIndent + state.places.column_x(state.places.column_of(place.page)),
-                                     place.y + kHeadingHeight + static_cast<std::int32_t>(i) * kEntryPitch,
-                                     kEntryRight - kListX - kEntryIndent, kEntryPitch};
-            if (field.contains(pos)) {
-                return counted;
-            }
+        const std::int32_t x = kListX + kEntryIndent + state.places.column_x(state.places.column_of(place.page));
+        for (std::size_t i = 0; i < groups[g].entries.size(); ++i) {
+            out.push_back({state.places.shown_page(place.page),
+                           {x, place.y + kHeadingHeight + static_cast<std::int32_t>(i) * kEntryPitch,
+                            kEntryRight - kListX - kEntryIndent, kEntryPitch}});
         }
     }
-    return -1;
+    return out;
+}
+
+int entry_at(const ReportArt& art, const ReportState& state, render::Point pos) {
+    const std::vector<ReportEntryPlace> all = entry_places(art, state);
+    const auto found = std::ranges::find_if(
+        all, [&](const ReportEntryPlace& e) { return e.page == state.page[state.tab] && e.field.contains(pos); });
+    return found == all.end() ? -1 : static_cast<int>(found - all.begin());
 }
 
 std::string load_technology_lists(Assets& assets, const std::array<std::vector<sim::ReportGroup>, kReportTabs>& tabs,
@@ -688,6 +691,56 @@ bool click_technology_lists(const ReportArt& art, ReportState& state, render::Po
     return false;
 }
 
+namespace {
+// Names of the entries for the mark: the tab times this and the number of the entry.
+constexpr std::int64_t kEntriesPerTab = 10'000;
+}  // namespace
+
+void add_technology_entries(const ReportArt& art, const ReportState& state, MarkFields& out) {
+    const std::vector<ReportEntryPlace> all = entry_places(art, state);
+    const int page = state.page[state.tab];
+    const std::size_t begin = out.places.size();
+    for (std::size_t k = 0; k < all.size(); ++k) {
+        if (all[k].page != page) {
+            continue;
+        }
+        if (out.places.size() == begin) {
+            out.begin_area();
+        }
+        if (static_cast<int>(k) == state.chosen[state.tab]) {
+            out.areas.back().first = out.places.size();
+        }
+        out.add(all[k].field, static_cast<std::int64_t>(state.tab) * kEntriesPerTab + static_cast<std::int64_t>(k));
+        out.lit_rows.push_back(all[k].field);
+    }
+    if (page > 1) {
+        out.page_up = render::Rect{kArrowUp.x + state.places.list, kArrowUp.y, kArrowUp.w, kArrowUp.h};
+    }
+    if (!all.empty() && page < all.back().page) {
+        out.page_down = render::Rect{kArrowDown.x + state.places.list, kArrowDown.y + state.places.down, kArrowDown.w,
+                                     kArrowDown.h};
+    }
+}
+
+void add_technology_tabs(const ReportArt& art, const ReportState& state, MarkFields& out) {
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        out.add_button(held_button(art.tabs[t][0], {kTabX[t], kTabY + state.places.down}).field);
+    }
+}
+
+std::optional<std::int64_t> next_technology_entry(const ReportArt& art, ReportState& state, std::int64_t name,
+                                                  MarkStep step) {
+    const std::vector<ReportEntryPlace> all = entry_places(art, state);
+    const std::int64_t base = static_cast<std::int64_t>(state.tab) * kEntriesPerTab;
+    const bool down = step == MarkStep::down;
+    if (name < base || name >= base + std::ssize(all) || (!down && step != MarkStep::up)) {
+        return std::nullopt;
+    }
+    const auto next = static_cast<std::size_t>(name - base + (down ? 1 : std::ssize(all) - 1)) % all.size();
+    state.page[state.tab] = all[next].page;
+    return base + static_cast<std::int64_t>(next);
+}
+
 int list_pulse_red(int step) noexcept {
     constexpr int kRed[kListPulseSteps] = {39, 31, 23, 15, 9, 17, 25, 33};
     return kRed[((step % kListPulseSteps) + kListPulseSteps) % kListPulseSteps];
@@ -886,6 +939,33 @@ Transition ReportScreen::handle(const InputEvent& event) {
         }
     }
     return Transition::stay();
+}
+
+MarkFields ReportScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::green;
+    add_technology_entries(*art_, state_, out);
+    if (!art_->relations.empty()) {
+        out.begin_area();
+        for (const render::Rect& arrow : relation_arrows(state_.places.down)) {
+            out.add_step(arrow);
+        }
+    }
+    out.begin_area();
+    add_technology_tabs(*art_, state_, out);
+    out.areas.back().first = out.places.size();
+    out.add_button(
+        {kReturnField.x + state_.places.extra, kReturnField.y + state_.places.down, kReturnField.w, kReturnField.h});
+    out.first = out.areas.front().first;
+    return out;
+}
+
+bool ReportScreen::walk_mark(MarkStep step) {
+    const auto next = next_technology_entry(*art_, state_, marked_name().value_or(-1), step);
+    if (next) {
+        set_marked(0, next);
+    }
+    return next.has_value();
 }
 
 // The chosen entry's colour pulses.

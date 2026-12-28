@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <utility>
 
 #include "metal_list.hpp"
@@ -240,6 +241,101 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
         }
     }
     return Transition::stay();
+}
+
+namespace {
+constexpr std::int64_t kLinesPerBranch = 10'000;  // names of the lines: the branch times this and the line
+}
+
+MarkFields TechTreeScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    out.begin_area();
+    bool unfinished = false;
+    for (std::size_t b = first_; b < std::min(first_ + layout_.columns, branches_.size()) && open_page_; ++b) {
+        const std::vector<TreeLine>& lines = branches_[b].lines;
+        for (std::size_t i = scroll_.first(); i < std::min(scroll_.first() + layout_.rows, lines.size()); ++i) {
+            if (!lines[i].page) {
+                continue;
+            }
+            // It begins at what is in research, else at the first step still to do.
+            if (lines[i].kind == TreeLineKind::researching || (lines[i].unfinished && !unfinished)) {
+                out.areas.back().first = out.places.size();
+                unfinished = true;
+            }
+            const render::Rect line{layout_.body.x + static_cast<std::int32_t>(b - first_) * layout_.column_width,
+                                    layout_.body.y + static_cast<std::int32_t>(i - scroll_.first()) * kTreeLine,
+                                    layout_.column_width - 6, kTreeLine};
+            out.add(line, static_cast<std::int64_t>(b) * kLinesPerBranch + static_cast<std::int64_t>(i));
+            out.lit_rows.push_back(line);
+        }
+    }
+    if (out.places.empty()) {  // no such line in sight: the area stays, and an arrow leads to one
+        out.add_button({layout_.body.x + layout_.body.w / 2, layout_.body.y + layout_.body.h / 2, 1, 1});
+    }
+    out.list = layout_.body;
+    out.lines = static_cast<std::int32_t>(layout_.rows);
+    // LEFT and RIGHT stay places at the end of the tree, where they do nothing: the mark must not jump away.
+    out.begin_area();
+    for (std::size_t b = 0; b < buttons_.count(); ++b) {
+        if (b == 0 || b == 2) {
+            out.add_step(buttons_.rect(b));
+        } else {
+            out.add_button(buttons_.rect(b));
+        }
+    }
+    out.first = out.areas.front().first;
+    return out;
+}
+
+// Up and down to the next line with a page, left and right to the nearest one of the next branch, round the ends.
+bool TechTreeScreen::walk_mark(MarkStep step) {
+    const MarkFields now = mark_fields();
+    const std::int64_t name = marked_name().value_or(now.names.front());
+    const auto at = now.named(name);
+    if (!open_page_ || !at || now.area_of(*at) != 0) {
+        return false;
+    }
+    const bool none = name < 0;  // nothing was in sight
+    std::size_t branch = none ? first_ : static_cast<std::size_t>(name / kLinesPerBranch);
+    const std::size_t row = none ? scroll_.first() : static_cast<std::size_t>(name % kLinesPerBranch);
+    const std::size_t count = branches_.size();
+    std::optional<std::size_t> to;
+    if (step == MarkStep::up || step == MarkStep::down) {
+        const std::vector<TreeLine>& lines = branches_[branch].lines;
+        for (std::size_t n = 1; n < lines.size() && !to; ++n) {
+            const std::size_t i = (row + (step == MarkStep::down ? n : lines.size() - n)) % lines.size();
+            to = lines[i].page ? std::optional{i} : std::nullopt;
+        }
+    } else {
+        for (std::size_t n = 1; n < count && !to; ++n) {
+            branch = (branch + (step == MarkStep::right ? 1 : count - 1)) % count;
+            const std::vector<TreeLine>& lines = branches_[branch].lines;
+            const auto far = [row](std::size_t i) { return i > row ? i - row : row - i; };
+            for (std::size_t i = 0; i < lines.size(); ++i) {
+                to = lines[i].page && (!to || far(i) < far(*to)) ? std::optional{i} : to;
+            }
+        }
+    }
+    if (!to) {
+        return true;  // nowhere to go
+    }
+    if (branch < first_) {
+        turn(static_cast<std::int32_t>(branch) - static_cast<std::int32_t>(first_));
+    } else if (branch >= first_ + layout_.columns) {
+        turn(static_cast<std::int32_t>(branch - first_ - layout_.columns) + 1);
+    }
+    constexpr std::size_t kHeads = 2;  // the field and its cost above its first line
+    scroll_.show(*to - std::min(*to, kHeads));
+    scroll_.show(*to);
+    set_marked(0, static_cast<std::int64_t>(branch) * kLinesPerBranch + static_cast<std::int64_t>(*to));
+    return true;
+}
+
+std::int32_t TechTreeScreen::scroll_list(std::int32_t lines) {
+    const auto before = static_cast<std::int32_t>(scroll_.first());
+    scroll_.scroll_by(lines);
+    return static_cast<std::int32_t>(scroll_.first()) - before;
 }
 
 ClickSound TechTreeScreen::click_sound(render::Point at) const {
