@@ -115,7 +115,8 @@ with the partner), **3 / 4** pays a tribute of 5% / 10% (usable only while no tr
 **6** gives a technology (list: what the partner knows and the human may get, valued by the human, best first, the heading
 is 53), **7** gives a system (the stars the empire may hand over, picked on the map), **8** removes its fleets from the human's systems (usable while a
 ship of the partner is in orbit at a star of the human that the partner does not share). Pickers show eleven items a page,
-"previous page" first after the first page and "next page" last, then cancel.
+"previous page" first after the first page and "next page" last, then cancel. Only the list of an empire that offers an exchange (message 0x65)
+shows eight a page (0x19F26, the last word on the stack; *verified* 2026-12-28 with ten technologies, #2041).
 
 Order of effects: the answer routine (below) with five refusal penalties of the human's view at its start (-50 on every
 component), then **one more** refusal penalty by the handler (so -60 even when accepted), then the effect when accepted:
