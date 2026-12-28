@@ -165,3 +165,4 @@ keep the table in memory only). Each mode has its own (S145, #1313):
   turn goes on by itself because no human is left, and the page is the first human's. Played on 2026-12-26 with two turns ended by hand: the clip runs to its end (387 frames), then the page of the one who ended the turn last.
 - **The invaders' home with Tactical Combat off:** the battle's report over the map (no film was seen before it), then the invaders' clip and the winning clip, the page with
   250 points for the home, box and table. The same battle in the remake: same losses, same score; a lost one leaves a save that differs in two marks only.
+  *Verified* once more 2026-12-28 (#2102, 80 prepared ships, English 1.31): the films, the page and the message, every pixel of the last two equal but for the pointer.
