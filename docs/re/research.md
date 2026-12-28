@@ -113,7 +113,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
 the saved record).** The dialog has **eight columns** (one per research branch), shown in the order of columns 4, 2, 6, 8, 7, 1, 3,
 5. Column *c* starts at a fixed field (table `tbl_research_chain_start`: column 1 to 8 = fields 18, 55, 57, 29, 7, 22, 28, 10). For each
 column the dialog walks the chain (next field, +8) from that start and takes **the first field that is researchable (state 2) and is
-not the current target field**; a column with no such field stays empty. It lists that field's **selectable apps** (state 1, at most
+not the current target field** (a repeatable target is cleared when the dialog opens, so it is listed: [`research-screen.md`](research-screen.md)); a column with no such field stays empty. It lists that field's **selectable apps** (state 1, at most
 4, in slot order) with the remaining cost (`max(cost - acc, 0)`); a field with no selectable app shows one placeholder entry (app 0);
 a repeatable field (>= 0x4B) shows its one app (field + 0x81). The list does **not** look at the Tactical Combat flag. A pick stores
 the **field of the column** in +0x321 and the chosen app in +0x322 (the points collected so far are kept). So the human sees at most

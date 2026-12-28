@@ -302,10 +302,10 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
 - **Wishes `ai_wish` (0x501CA)**, from the message chooser when nothing else was chosen, not at war: first the **gate** (0x2736E): score
   10 - relation0 / 20 - reputation / 20 + attitude / 20 - officer / 15 + 3 x (+0x827) + 4 x difficulty - personality bias / 5, minus 4 / 8 when the other side
   has a pact / an alliance with the AI, minus 5 when the other knows technology #200, clamped to 0..40; the wish is voiced when rnd(100) <= (+0x817 wish pressure) /
-  (score^2 / 50 + 1). Then three draws of rnd(20), each can set the wish, the last one stays: 1..5 tech swap offer, 6..9 alliance request (only without any treaty),
-  10..12 trade (attitude >= 0, none yet), 13..15 research treaty (attitude >= 0, none yet), 16..18 upgrade of a non-aggression pact, 19..20 (not allied, 1 in 3,
-  attitude >= 0) a wish that has no handler. Outcomes: the alliance request (message 0x61) and the pact upgrade (0x62) come when rnd(500 - 50 x difficulty + 2 x
-  bias) (350 for the pact) is at least the strength ratio; trade (0x63) and research treaty (0x64) when ratio + 1 + 50 x difficulty - 2 x bias (16 bit, minus 25 with a
+  (score^2 / 50 + 1). Then three draws of rnd(20), each can set the wish, the last one stays: 1..5 tech swap offer, 6..9 request for a non-aggression pact (only without any treaty),
+  10..12 trade (attitude >= 0, none yet), 13..15 research treaty (attitude >= 0, none yet), 16..18 the pact becomes an alliance, 19..20 (not allied, 1 in 3,
+  attitude >= 0) a wish that has no handler. Outcomes: the request for a pact (message 0x61) and for an alliance (0x62) come when rnd(500 - 50 x difficulty + 2 x
+  bias) (350 for the alliance) is at least the strength ratio; trade (0x63) and research treaty (0x64) when ratio + 1 + 50 x difficulty - 2 x bias (16 bit, minus 25 with a
   pact, 50 with an alliance) is at most rnd(300) (ratio = upkeep of the AI x 100 / (the other's upkeep + 1), resp. the same with the empire scores); the tech swap
   offer (`gift_tech`, 0x2720F, message 0x65): the AI picks one of the better half of the techs the other knows (value x 2, one draw), asks value x willingness / 100
   (0x26FBA: a draw 1..150 + reputation - 25 x difficulty + 50 (pick +0x8B3) + 50 (technology #200) + bias; positive: +100, negative: 10000 / (100 - v)) and only

@@ -596,7 +596,7 @@ exceeds them (4th maximum 2 -> 3 at turn 29).
 empire has none): with five empires each gets 20 (first index 0, 20, 40, 60, 80; capacity 20; count at 0x32836). A record starts with `kind` (u8, 0 .. 22) and `priority` (u8; a full queue
 replaces the lowest priority); bytes +2 .. +9 depend on the kind, kind 0 has the planet in +2 and a subtype in +3 (all kinds:
 [`../turn-reports.md`](../turn-reports.md) section 4); the other bytes are 0. The records are what the turn summary lists. A bit of
-`msgs_shown_mask` is set when the empire has seen its list, which a loaded game takes as given (*verified*, 2026-12-19). The spy report list (50 x 19 bytes, 0x31C12) is emptied at every turn start; its records are described under "Spy reports" in part 4.
+`msgs_shown_mask` is set when the empire has seen its list; when it counts after loading: [`../turn-reports.md`](../turn-reports.md) "When the list opens by itself". The spy report list (50 x 19 bytes, 0x31C12) is emptied at every turn start; its records are described under "Spy reports" in part 4.
 
 ### Player record map (static access sites, #77)
 

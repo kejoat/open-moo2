@@ -1066,7 +1066,7 @@ For a player:
   that settles the star's last free planet stays listed; the next click on it adds the entry below.
 - New ships are counted and leave for their relocation star after the last message of the turn.
 - YES / NO boxes ignore Escape. The boxes of refit are only left with CANCEL (318, 451).
-- Council: the lines of the vote are at (253, 415 + 21 k), the refusal at (230, 436).
+- Council: line k of a menu answers from y 417 + 21 k to 437 + 21 k, x 217 to 400: (253, 425) the first line, the refusal is the second one at (253, 446). An earlier note had (230, 436) for the refusal, which is still the first line, "yes".
 - War declared on the races screen and an accepted demand act at the end of the turn and are dropped by a load.
 - Undefined bytes: the AI defence planner reads stack leftovers (U13): 2 of the recorded turns differ for that reason only.
 - Turn 95 of that game (#410, *verified* 2026-12-23): with one unset byte forced to 3 in the running original it gives the recorded save again in every compared byte. A

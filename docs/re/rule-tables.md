@@ -206,7 +206,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   1 climate change on a colony, 2 comet (colony, countdown (Random + 10 + difficulty) x 10 turns-like units), 3 event needing a
   victim stat >= 10, 4 and 5 two events with another player in contact (relation level <= 3), 6 event with the amount
   `(turn / 20) x 100 + 100`, 7 colony event, 8 ship event, 9 hyperspace flux, 10 industrial accident (needs a colony),
-  11 mineral depletion, 12 mineral deposit, 13 ship event, 14 pirate activity (needs 4+ colonies), 15 treasury theft (reserve
+  11 mineral depletion, 12 mineral deposit, 13 ship event, 14 pirate activity (needs 4+ freighters), 15 treasury theft (reserve
   >= 100 BC; amount = reserve x (29 + rnd(21)) / 100), 16 plague on a colony (research loss), 17 population boom (colony
   below its maximum), 18 -, 19 Amoeba, 20 Crystal, 21 Dragon, 22 Eel, 23 Hydra (types 19..23 = monster owner 10..14), 24 star event
   with a research sum, 25 space anomaly at a star, 26 warp beast, 27 ship event, 28 wormhole.
@@ -219,7 +219,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   flux 9, pirate activity 14 (star bit test), plague 16, population boom 17, space anomaly 25, warp beast 26 (a running slot has state 2, 4
   or 6); the monster update routine maps owners 10..14 to types 19..23 (Amoeba, Crystal, Dragon, Eel, Hydra); the colony pickers belong to
   1 climate change, 10 industrial accident, 11 mineral depletion, 12 mineral deposit; type 15 needs the victim's reserve (player +0x32) >= 100;
-  type 14 needs 4 or more colonies (player +0x36); types 4 and 5 need a contact with relation level <= 3; types 8, 26, 27 need a ship; 28
+  type 14 needs 4 or more freighters (player +0x36); types 4 and 5 need a contact with relation level <= 3; types 8, 26, 27 need a ship; 28
   needs a wormhole target. Slots 29..35 are message-only events (race eliminated 29, Orion discovered 32, race 13 defeated 33, surrender 34,
   rebel assimilation 35). Live (2026-12-13, 1.31 EN, headless): with the last-event stardate poked to 0 and the stardate to 35300 a turn started
   type 11 (mineral depletion, the news screen named a colony whose mineral class was lowered); events are shown as a news screen that
@@ -232,7 +232,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   event is cancelled.
 - **Event-luck races** (the Event-luck pick, player byte +0x8b9): a counter (player +0xe73) rises every turn; `rnd(1000) <= counter / D`
   triggers an event for that player (counter reset, victim fixed, only good types): D = 6 with random events on, 8 with events
-  on and the option byte at data 0x191caf set, 10 / 12 with events off; event-luck events also ignore the 50-turn gate.
+  on and the option byte at data 0x191caf set, 10 / 12 with events off; the 50-turn gate holds for them, too ([`events.md`](events.md) "Order in a turn").
 - **Status messages:** `rnd(40) == 1` (after turn 50, no council running) posts a general status message variant
   `rnd(4) - 1`; a separate check warns when a player holds a growing share of the stars (levels 0..2).
 

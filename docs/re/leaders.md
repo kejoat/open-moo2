@@ -122,9 +122,9 @@ again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1
 
 At the start of the turn the AI (control byte not 100), highest empire first, decides about its pending offer: it **wants** the
 leader when the record has any of: wealth skill (common bits 0x100 / 0x200), research skill (0x1000 / 0x2000, only while the
-empire's `+0x59D` is 0), spy attack (0x4000 / 0x8000) or defence (special bits 0x10000 / 0x20000), spy hunting (0x01 / 0x02),
-famous hero (0x40 / 0x80), command points (0x400 / 0x800), the two espionage-strength bits 0x40000 / 0x80000 (only without the
-pick +0x8B2), or, for a ship officer, helm (special 0x40 / 0x80) or weapons (0x4000 / 0x8000). A wanted leader is **hired** (the
+empire's `+0x59D` is 0), spy attack (0x4000 / 0x8000) or spy defence (0x10000 / 0x20000), the common bits 0x01 / 0x02,
+famous hero (0x40 / 0x80), command points (0x400 / 0x800), the trade treaties 0x40000 / 0x80000 (only without the
+pick +0x8B2, whose empire has none), or, for a ship officer, helm (special 0x40 / 0x80) or weapons (0x4000 / 0x8000). A wanted leader is **hired** (the
 cost is paid) when `cost + 50 < treasury`; otherwise the leader stays offered (status 4) and the AI never comes back to it.
 Then every star whose special is 0x50 + an AI empire rescues the marooned hero there (section 7). Idle hired leaders are
 assigned afterwards (section 11): an officer goes to the best unassigned ship of the empire (stronger hull, range, armour,
