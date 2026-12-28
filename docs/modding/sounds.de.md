@@ -25,7 +25,7 @@ OGG, FLAC und MP3 gehen noch nicht: Speichere den Ton als WAV.
 | Größe in einem Mod | 32 MiB für ein Musikstück, 4 MiB für einen Ton, 64 MiB für den ganzen Mod. 32 MiB sind 3 Minuten Stereo mit 16 Bit und 44.100 Hz oder 6 Minuten mit 22.050 Hz. In deinen eigenen Ordnern zählt nur die Länge |
 
 - **Tempo:** das der Datei. Manche Töne spielt das Spiel etwas tiefer, etwa Treffer auf große Schiffe; deine auch.
-- **Ort:** In einer Schlacht kommt ein Ton von dort, wo er entsteht. Aus den beiden Kanälen einer Stereodatei wird dabei einer.
+- **Ort:** In einem Kampf kommt ein Ton von dort, wo er entsteht. Aus den beiden Kanälen einer Stereodatei wird dabei einer.
 - **Lautstärke:** Das Spiel macht deine Datei so laut wie den Ton, den sie ersetzt, damit niemand erschrickt; eine leise wird höchstens doppelt so laut.
   Laute und leise Stellen in einer Datei bleiben, wie sie sind. Die Regler der Optionen gelten wie für die Töne des Spiels.
 - **Musik wiederholt sich** ohne Lücke vom Ende zum Anfang. Beides soll zusammenpassen; lass am Ende keine Stille. Nur `science` spielt einmal.
