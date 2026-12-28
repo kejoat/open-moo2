@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the pages of the campaign editor have in common (editor_screen.hpp, editor_chart.hpp): a text that is typed in a
+// field, and the parts of the large pages: their sizes, their colours, fields, and the frame with the star field.
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/editor/advice.hpp"
+#include "openmoo2/editor/work.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/console_frame.hpp"
+#include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/reading_font.hpp"
+#include "openmoo2/ui/star_map.hpp"
+#include "openmoo2/ui/text_edit.hpp"
+
+namespace openmoo2::ui::editor_parts {
+
+// ---- typing ---------------------------------------------------------------------------------------------------------
+
+// Where a text is typed. With `lines` it has rows, of which `rows` are in sight from `first` on; else it is one line.
+struct TypedField {
+    render::Rect rect{};
+    TextWidth width{};
+    bool lines = false;
+    std::int32_t pitch = 1;
+    std::size_t rows = 1;
+
+    [[nodiscard]] std::vector<TextLine> all_lines(std::string_view text) const;
+    // Scrolls so far that the cursor is in sight.
+    void show_cursor(std::string_view text, const TextEdit& edit, std::size_t& first) const;
+    // The place in the text under a point.
+    [[nodiscard]] std::size_t place_at(const std::string& text, const TextEdit& edit, std::size_t first,
+                                       render::Point at) const;
+    // A key inside the text; `nothing` = the key is not the text's.
+    TextEdit::Did key(std::string& text, TextEdit& edit, const InputEvent& event, const TextRule& rule,
+                      const TextTools* tools) const;
+};
+
+// ---- the large pages ------------------------------------------------------------------------------------------------
+
+inline constexpr std::int32_t kEdge = 8;  // free pixels at the sides of a part
+inline constexpr std::int32_t kButtonHeight = 20;
+inline constexpr std::int32_t kSocket = 6;        // the metal around a button
+inline constexpr std::int32_t kHeadingRows = 24;  // rows of a heading or of the tabs
+inline constexpr std::int32_t kColumnGap = 10;    // between the two columns of the wide panel
+
+// How high a small x is: larger letters where there is room for them, and with the switch for larger boxes.
+[[nodiscard]] std::int32_t letters_of(render::Size canvas);
+
+// Texts on the dark ground of the panel.
+inline constexpr formats::Vga6 kWords{45, 49, 55}, kFieldWords{58, 60, 63}, kAnswer{32, 60, 28}, kQuiet{30, 33, 38};
+inline constexpr formats::Vga6 kWarn{62, 60, 26}, kWrong{63, 34, 26};
+inline constexpr formats::Vga6 kPanelGround{0, 3, 4}, kStripGround{2, 4, 7}, kBoxGround{1, 4, 7},
+    kChosenGround{3, 8, 18}, kAreaGround{1, 2, 4};
+inline constexpr formats::Vga6 kFieldGround{3, 7, 22}, kOpenGround{8, 17, 46}, kLitGround{14, 30, 62};
+inline constexpr formats::Vga6 kEdgeDark{5, 6, 8}, kEdgeLight{22, 25, 32}, kChosenEdge{30, 38, 56};
+
+// A sunken field with a thin edge.
+void draw_field_ground(NativePainter& painter, render::Rect r, formats::Vga6 ground, formats::Vga6 light);
+// A piece of a text that is typed, with its part of the marking and with the cursor when that stands in it: a line
+// under its place, as the fields of the game have it.
+void draw_read_part(NativePainter& painter, ReadingInk& ink, render::Point at, const std::string& text,
+                    const TextEdit& edit, TextLine part, bool cursor);
+// One line in its field; a long one shows the part with the cursor. Returns the width that is drawn.
+std::int32_t draw_read_line(NativePainter& painter, const ReadingFont& font, render::Rect field,
+                            const std::string& text, const TextEdit& edit, bool typing);
+// The lines of a text in its field; returns the line behind the last one in sight.
+std::size_t draw_read_lines(NativePainter& painter, const ReadingFont& font, const TypedField& field,
+                            const std::string& text, const TextEdit& edit, std::size_t first, bool typing);
+
+// The frame with its title and the star field, each put together once and kept until its place or its words change.
+class Backdrop {
+public:
+    void draw_sky(NativePainter& painter, const StarMapArt& art, render::Rect area);
+    void draw_frame(Surface& surface, NativePainter& painter, const ConsoleFrameArt& art, const ConsoleFrame& frame,
+                    std::string_view title, std::optional<std::size_t> held);
+
+private:
+    struct Frame {
+        ConsoleFrame frame{};
+        std::int32_t title = -1;
+        std::optional<std::size_t> held{};
+        WideFrame picture{};
+    };
+    std::optional<Frame> frame_{};
+    render::Rect sky_at_{};
+    render::Framebuffer8 sky_{};
+};
+
+// The word of the lamp "saved".
+[[nodiscard]] Bilingual lamp_words(editor::Work::Lamp lamp) noexcept;
+
+}  // namespace openmoo2::ui::editor_parts
