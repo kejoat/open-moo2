@@ -246,6 +246,9 @@ struct Session {
     // Classic: the corner of the star box drawn last, as long as the program runs
     // (StarSystemPopup::open_like_original).
     std::shared_ptr<render::Point> star_box_corner = std::make_shared<render::Point>();
+    // The colony whose screen (or build screen, landing, ground combat) was open last, as long as the program runs: the
+    // original starts the numbers for the build screen's largest design from it (sim::OpenBuildScreen).
+    std::uint16_t shown_colony = 0;
     // The command points the command summary counted: the map's panel shows them from then on, until an order or a turn
     // makes another save (`of`) with its own sums (docs/re/galaxy-map.md "The boxes behind the panel values").
     struct CommandCount {

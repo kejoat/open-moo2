@@ -338,6 +338,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
                        q.colony, q.replay.seed, q.replay.screen_seed);
     // The turn goes on only after the screen: the screen below it asks for the next event when it gets its turn again.
     reply(kNoBattleAnswer);
+    session.shown_colony = static_cast<std::uint16_t>(q.colony);
     auto screen = std::make_unique<ui::GroundScreen>(
         std::move(*art), ui::ground_texts(**e, facts), std::move(lines), q.replay, [] { return ui::Transition::pop(); },
         [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); });
@@ -592,6 +593,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
                                        : !tech   ? tech.error()
                                                  : namer.error()};
     }
+    session.shown_colony = static_cast<std::uint16_t>(q.colony);
     const std::string planet = planet_name_of(session, *q.tables, q.colony);
     BombTexts texts{.bombed_by = table_text(**e, kEBombedBy),
                     .pops = table_text(**e, kEPopsKilled),

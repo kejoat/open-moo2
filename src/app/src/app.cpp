@@ -3307,6 +3307,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     }
     ui::LandingTexts texts = ui::landing_texts(**e, facts);
     auto sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
+    session.shown_colony = colony;
     OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
                       planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
     return ui::Transition::push(
@@ -4909,8 +4910,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     if (session.save && session.rules && session.game_is_classic() &&
         session.save->header.raw.at(save::kTacticalOffOffset) != 0 &&
         !rule_option_on(session, "fix.design.largest_class_simple")) {
-        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::OpenBuildScreen{}});
+        (void)issue_command(session, sim::Command{.player = session.viewer,
+                                                  .order = sim::OpenBuildScreen{.seed_colony = session.shown_colony}});
     }
+    session.shown_colony = colony;
     auto loaded = load_build_screen(session, colony, from_colonies_list);
     if (!loaded) {
         return Unexpected<std::string>{loaded.error()};
