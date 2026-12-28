@@ -7,6 +7,7 @@ sidebar:
 
 import PageNotes from '../../../components/PageNotes.astro';
 import Screenshot from '../../../components/Screenshot.astro';
+import HeldBack from '../../../components/HeldBack.astro';
 
 OpenMOO2 plays the same game in two ways.
 
@@ -51,8 +52,8 @@ A game of Classic that you load in the Remake keeps exactly the repairs you had 
 | Preset | Classic | Remake |
 | --- | --- | --- |
 | None | the original with all its mistakes | the same |
-| Recommended (at first) | repairs that change a game only where the original goes wrong | all repairs but five, and the suggested rule changes |
-| All | every repair | not offered: each of the five repairs that "Recommended" leaves out can be switched on by itself |
+| Recommended (at first) | repairs that change a game only where the original goes wrong | all repairs but <HeldBack what="count" />, and the suggested rule changes |
+| All | every repair | not offered: each of the <HeldBack what="count" /> repairs that "Recommended" leaves out can be switched on by itself |
 | Custom | your own choice | your own choice; it is kept while you try another preset |
 | Preset 1, 2, 3 | not offered | three places for choices of your own |
 
