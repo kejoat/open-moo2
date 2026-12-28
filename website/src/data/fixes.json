@@ -9916,7 +9916,7 @@
 				}
 			},
 			"issue": 2004,
-			"commit": null,
+			"commit": "d4ad21657",
 			"built": "2026-12-28",
 			"history": [
 				{
