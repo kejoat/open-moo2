@@ -486,6 +486,8 @@ public:
     [[nodiscard]] const std::vector<Spot>& spots() const;
     // The stars alone, for a fleet that looks for its goal: there a star wins over the icon beside it.
     [[nodiscard]] const std::vector<Spot>& star_spots() const;
+    // How often the last search for them compared a point with the icon of a fleet (for the tests, #1956).
+    [[nodiscard]] std::size_t spot_compares() const noexcept { return spot_compares_; }
     // The nearest of them that way from `from`; when it lies near the edge of the window or outside, the map moves
     // along. `free` says which count; none = there is nothing that way.
     std::optional<std::int64_t> walk(std::int64_t from, MarkStep step, bool stars_only,
@@ -625,6 +627,7 @@ private:
     mutable std::optional<SpotsOf> spots_of_{};
     mutable std::vector<Spot> spots_{};
     mutable std::vector<Spot> star_spots_{};
+    mutable std::size_t spot_compares_ = 0;
     std::uint32_t view_number_ = 0;
     std::optional<std::size_t>* light_ = nullptr;
     std::optional<std::size_t> home_{};
