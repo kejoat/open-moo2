@@ -255,6 +255,7 @@ to the page of the guide it was opened from as long as there is one map, else to
 - **Made by hand** is what this page cannot show: conditions, flags, counts, scripts, events, a part of a newer version. It stays word for word, also when its station is moved or its way gets another target. Conditions are told in plain words where
   that is possible. Ready-made stories are not offered then, because they would throw such parts away.
 - **Keys:** the arrows walk from card to card, Enter opens, M, S, C and E add, Delete removes, Page Up and Page Down change between picture, station and campaign, F5 plays, F1 explains.
+- **Measured** (2026-12-28, hidden tests `[.editor-speed]`): with 60 stations a picture takes 7 ms at 960 x 540 and 15 ms at 2560 x 720, a typed letter 4 ms; with 200 stations 9, 17 and 19 ms. The galaxy of a map takes 3 ms.
 - **Not in it:** conditions on ways and flags of one's own, free notes and colours (extended view), copying stations between campaigns, finding a station by its name, playing from a station (E9). A test always begins at the beginning.
 
 ## 4. Windows that were not drawn yet
