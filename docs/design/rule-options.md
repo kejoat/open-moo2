@@ -45,7 +45,7 @@ notes. Without changed numbers everything is the same object as before.
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 249 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 255 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -497,12 +497,27 @@ half of them began with nothing and was ticked by hand; there the new switch is 
 **From the settings (#540, #1691, Remake):** the page Gameplay opens the same window, or the Galaxy window first. Outside a game it changes `last_rules_remake`, so what the next new
 game is offered first; in a running game it shows that game's rules (`RulesUse`, `open_rules_of_settings`).
 
+## Picks for your own race (#1887)
+
+`opt.newgame.race_picks_0` to `_30` are the ways of one rule (`RuleChoice`: 10 is off, then 15, 20, 25, 30, 0, 5). Remake only, in no preset.
+
+- **The sheet** of a new game opens with that budget (`sim::race_limits_of`, `app/src/new_game.cpp`), for every person at the computer. Weak sides still give at most 10 back. A premade race that is chosen
+  with its picture, and the race kept from the last game, keep their picks: when they are more than the budget, ACCEPT refuses until picks are taken away (the original's message). Ready-made races
+  without the sheet and computer players are not touched.
+- **A campaign** does not offer the rule (`campaign::rule_is_open`): its author sets the number (`own_race.picks`).
+- **Score:** as with 10 picks, so the same race scores the same whatever the budget: 100 % plus 10 % for each of 10 picks that is not spent, never below 100 %. The final score has always been counted
+  from 10 (`endgame.pick_budget`); the sheet shows the same number.
+- **Race picks chosen again** (technology of the game): still 4 picks, on top of what the race left of the smaller of the budget and 10 (`pending_picks_again`). The same holds, without the rule, for a race that spent more than 10
+  (a campaign, a mod's prices, a save without its settings): it gets the 4 alone, never fewer. The window shows the score the end counts. It has no other way out than ACCEPT, so a refused ACCEPT of a race that clicks cannot bring
+  back begins again with the owned race (`PicksAgain::begin_again_if_stuck`; never with the original's numbers).
+- It counts while a game is made; in a running game it is locked (`game_made`).
+
 ## Rules of a running game (#1094, S130)
 
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
 **The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 175 today) or locked with one of three reasons:
-`game_made` (it counts only while a game is made, 59), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
+`game_made` (it counts only while a game is made, 65), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
 In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. The hidden test `[.running-rules]` (below) has to pass.

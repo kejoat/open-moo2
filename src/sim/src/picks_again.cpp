@@ -72,7 +72,45 @@ std::array<std::int8_t, kPickBytes> record_of_race(const PicksAgainRules& rules,
 // The score percentage the picks left give.
 
 int PicksAgain::score_percent(const RaceRules& rules) const noexcept {
-    return std::max(0, 100 + 10 * picks_left(rules));
+    // As the final score counts: the original's 10 and the 4, whatever budget the race was made with.
+    const int counted = picks_left(rules) + kCustomRaceBudget - now_.limits.picks;
+    if (now_.limits.score_from_original) {
+        return 100 + 10 * std::max(0, counted);  // never below 100 %, as the final score
+    }
+    return std::max(0, 100 + 10 * counted);
+}
+
+bool PicksAgain::way_back(const RaceRules& rules) const noexcept {
+    PicksAgain copy = *this;
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        if (copy.now_.ability[a] && !owned_.ability[a] && rules.ability_cost[a] >= 0) {
+            (void)copy.click_ability(rules, a);
+        }
+    }
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        if (copy.now_.stat[g] != 0 && copy.now_.stat[g] != owned_.stat[g]) {
+            (void)copy.click_stat(rules, g, copy.now_.stat[g] - 1U);
+        }
+    }
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        if (!copy.now_.ability[a] && owned_.ability[a] && rules.ability_cost[a] < 0) {
+            (void)copy.click_ability(rules, a);
+        }
+    }
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        if (owned_.stat[g] != 0 && copy.now_.stat[g] != owned_.stat[g] && rules.stat_cost[g][owned_.stat[g] - 1U] < 0) {
+            (void)copy.click_stat(rules, g, owned_.stat[g] - 1U);
+        }
+    }
+    return copy.acceptable(rules);
+}
+
+bool PicksAgain::begin_again_if_stuck(const RaceRules& rules) noexcept {
+    if (acceptable(rules) || way_back(rules)) {
+        return false;
+    }
+    now_ = owned_;
+    return true;
 }
 // Which options the screen offers on top of the picks owned.
 
@@ -209,7 +247,19 @@ std::optional<CustomRace> pending_picks_again(const TurnState& state, const Pick
         bytes[k] = static_cast<std::int8_t>(state.players.i8(me, kPicks + static_cast<int>(k)));
     }
     bytes[0] = static_cast<std::int8_t>(bytes[0] & 0xE);  // an advanced government counts as its first form
-    return race_of_record(rules, bytes);
+    CustomRace owned = race_of_record(rules, bytes);
+    // Another budget than the original's (the rule, a campaign, a mod's prices): a race keeps what it left of it,
+    // never more than of 10 picks, and one that spent more has nothing left, not less than nothing. Without that the
+    // screen, which has no other way out, could not be accepted. The original's races spend 10 at most.
+    const int spent = kCustomRaceBudget - owned.picks_left(rules.race);
+    if (rules.creation_picks || spent > kCustomRaceBudget) {
+        const int budget = std::min(rules.creation_picks.value_or(kCustomRaceBudget), kCustomRaceBudget);
+        owned.limits.picks = std::max(spent, budget);
+        owned.limits.score_from_original = true;
+    }
+    // What the race gave back can be taken back again (a campaign allows more than the original's 10).
+    owned.limits.give_back = std::max(kCustomRacePenaltyLimit, owned.penalties(rules.race));
+    return owned;
 }
 // The order: checks the picks and stores them for the next turn.
 
@@ -226,7 +276,8 @@ CommandResult apply_picks_again(TurnState& ts, const TurnRules& rules, PlayerId 
     if (!owned) {
         return no(CommandRefusal::not_possible, std::format("empire {} cannot choose race picks now", me));
     }
-    const CustomRace wanted = CustomRace::from_picks(order.picks);
+    CustomRace wanted = CustomRace::from_picks(order.picks);
+    wanted.limits = owned->limits;  // the order carries the picks alone
     if (wanted.to_picks() != order.picks || !picks_again_possible(r.race, *owned, wanted, r.fix_owned_price)) {
         return no(CommandRefusal::bad_picks,
                   std::format("the screen does not offer these race picks to empire {} (picks left {})", me,

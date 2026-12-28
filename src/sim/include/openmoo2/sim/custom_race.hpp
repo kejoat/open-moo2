@@ -7,6 +7,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <string>
 
 #include "openmoo2/sim/race_rules.hpp"
 
@@ -23,6 +25,9 @@ struct RaceLimits {
     // The race that is accepted keeps to `give_back` as a whole; the original only refuses clicks beyond it, so a race
     // of the game whose picks the sheet begins with may have more.
     bool strict = false;
+    // The rule "picks for your own race" (opt.newgame.race_picks_*) changed `picks`: the score then counts as with
+    // the original's 10, so the same race scores the same whatever the budget.
+    bool score_from_original = false;
     // Closed options, a bit each: per stat group and for the government by index, for the abilities by number.
     std::array<std::uint8_t, kStatGroups> stat{};
     std::uint8_t government = 0;
@@ -33,6 +38,11 @@ struct RaceLimits {
     void close(int pick, std::optional<int> option) noexcept;
     friend bool operator==(const RaceLimits&, const RaceLimits&) = default;
 };
+
+// The picks the rule opt.newgame.race_picks_* gives a race that is put together; none = the rule is off (10).
+[[nodiscard]] std::optional<int> chosen_race_picks(std::span<const std::string> enabled) noexcept;
+// The limits of the custom race screen of a new game of the Remake with these switches.
+[[nodiscard]] RaceLimits race_limits_of(std::span<const std::string> enabled) noexcept;
 
 // Whether any race keeps to these limits: a government that is not closed, paid by the picks and by weak sides within
 // `give_back`.
@@ -57,7 +67,8 @@ struct CustomRace {
 
     // Picks left: the budget minus the cost of everything taken (negative = overspent).
     [[nodiscard]] int picks_left(const RaceRules& rules) const noexcept;
-    // The score the screen shows in percent: 100 plus 10 for every pick left, never below 0.
+    // The score the screen shows in percent: 100 plus 10 for every pick left, never below 0. With the rule's budget:
+    // 100 plus 10 for every one of the original's 10 picks that is not spent, never below 100 (as the final score).
     [[nodiscard]] int score_percent(const RaceRules& rules) const noexcept;
 
     // An option looks closed when it costs more than the picks left (`bonus` = picks beyond the normal budget), when it

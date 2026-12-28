@@ -31,6 +31,9 @@ struct PicksAgainRules {
     // A player record holds the amount of a stat pick, not its value: entry 3 * pick + value (newgame.pick_remap).
     std::array<std::int32_t, kPickBytes> amount{};
     bool fix_owned_price = false;  // fix.newgame.mutation_choices: see PicksAgain
+    // The budget of opt.newgame.race_picks_*; none = the original's. The mutation then gives its 4 picks on top of
+    // what the race left of the smaller of this budget and 10 (pending_picks_again).
+    std::optional<int> creation_picks{};
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<PicksAgainRules, std::string> from_rule_file(const RuleFile& file);
@@ -80,6 +83,12 @@ public:
                                  CustomRace* applied = nullptr) noexcept;
     CustomRace::Click click_ability(const RaceRules& rules, std::size_t index, CustomRace* applied = nullptr) noexcept;
     [[nodiscard]] bool acceptable(const RaceRules& rules) const noexcept { return picks_left(rules) >= 0; }
+    // Whether clicks lead from here to a race that may be accepted: what was added is taken off again, what gives
+    // picks is fetched back.
+    [[nodiscard]] bool way_back(const RaceRules& rules) const noexcept;
+    // After a refused ACCEPT: the screen has no other way out, so a race without a way back (prices of a mod, a race
+    // that gave more back than clicks may) begins again as owned. True when it did. Never with the original's numbers.
+    bool begin_again_if_stuck(const RaceRules& rules) noexcept;
 
     friend bool operator==(const PicksAgain&, const PicksAgain&) = default;
 

@@ -288,8 +288,12 @@ ui::Transition choose_picks(const Options& options, Session& session, const sim:
     if (!art) {
         return cannot_open(session, art.error());
     }
+    sim::CustomRace opened = sim::CustomRace::from_picks(start);
+    if (!session.program_is_classic()) {
+        opened.limits = sim::race_limits_of(session.new_game_rule_options);
+    }
     auto sheet = std::make_unique<ui::CustomRaceScreen>(
-        std::move(*art), sim::CustomRace::from_picks(start),
+        std::move(*art), opened,
         [&options, &session, settings, humans, picture, again](const std::array<std::int8_t, sim::kPickBytes>& picks,
                                                                const std::string& name) -> ui::Transition {
             return choose_ruler(options, session, settings, humans, picture,

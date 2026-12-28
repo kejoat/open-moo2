@@ -829,3 +829,15 @@ TEST_CASE("campaign start: limits that no own race meets", "[campaign][sim]") {
     }
     CHECK_FALSE(sim::any_race_fits(rules, first));
 }
+
+TEST_CASE("start: a campaign never offers the rule for the picks of an own race (#1887)", "[campaign][start]") {
+    Campaign all;
+    all.open.open_rules_all = true;
+    Campaign named;
+    named.open.open_rules = {"opt.newgame.race_picks_30"};
+    for (const std::string_view id : {"opt.newgame.race_picks_0", "opt.newgame.race_picks_30"}) {
+        CHECK_FALSE(rule_is_open(all, id));
+        CHECK_FALSE(rule_is_open(named, id));
+    }
+    CHECK(rule_is_open(all, "opt.newgame.post_warp_start"));
+}
