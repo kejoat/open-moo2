@@ -6,7 +6,9 @@
 //   MOO2_LBX_DIR=<data folder> OPENMOO2_BALANCE="JOBS OUT" openmoo2_tests "[.balance]"
 // JOBS has one game a line: ID EMPIRES SIZE LEVEL SEED TURNS FLAGS ARM [ARM ...]
 //   FLAGS  "-" or a list with commas: tactical, person (seat 0 is a person), plain (the person gets no bonus of a
-//          computer empire), classic (the game is one of Classic), and options every arm has (opt.galaxy...)
+//          computer empire), classic (the game is one of Classic), idle (no person, but the turn in the turn that a
+//          person's plan needs, without a step: the game must stay the same to the last number, or that turn leaves
+//          something behind), and options every arm has (opt.galaxy...)
 //   ARM    NAME=none|rec[,+ID][,-ID][,dice]: the original's rules or the recommended ones of the Remake, with switches
 //          more or less; dice draws a few random numbers more, which tells how much chance alone changes.
 // The person's plan is the same in every arm: colonies, research and fleets as the planners of the original order them,
@@ -64,7 +66,7 @@ struct Job {
     std::string id;
     int empires = 0, size = 0, level = 0, turns = 0;
     std::uint32_t seed = 0;
-    bool tactical = false, person = false, plain = false, classic = false;
+    bool tactical = false, person = false, plain = false, classic = false, idle = false;
     std::vector<ArmRules> arms{};
 };
 
@@ -137,6 +139,7 @@ Job read_job(const std::string& line) {
         job.person = job.person || flag == "person";
         job.plain = job.plain || flag == "plain";
         job.classic = job.classic || flag == "classic";
+        job.idle = job.idle || flag == "idle";
         if (flag.starts_with("opt.") || flag.starts_with("fix.")) {
             REQUIRE(sim::find_rule_option(sim::rule_option_registry(), flag) != nullptr);
             every_arm.push_back(flag);
@@ -160,12 +163,31 @@ void run_steps(TurnState& ts, const sim::TurnRules& rules, const Wanted& wanted)
     }
     const auto date = ts.stardate;
     const auto jobs = ts.job_memory;
+    // The turn around this one has set these two for itself, and the end of this one clears them.
+    const auto jobs_of_turn = ts.economy_shell.job_memory;
+    const bool pays_back = ts.economy_shell.completion_pays_back;
     const std::size_t effects = ts.effects.size(), notes = ts.notes.size();
     (void)sim::run_turn(ts, rules, hooks);
     ts.stardate = date;
     ts.job_memory = jobs;
+    ts.economy_shell.job_memory = jobs_of_turn;
+    ts.economy_shell.completion_pays_back = pays_back;
     ts.effects.resize(effects);
     ts.notes.resize(notes);
+}
+
+// A turn in the turn without any step, with the control bytes a person's plan sets: nothing may change.
+void idle_turn(TurnState& ts, const sim::TurnRules& plan) {
+    std::vector<int> control;
+    for (int p = 0; p < ts.num_players; ++p) {
+        control.push_back(ts.players.u8(p, dip::kCtl));
+        ts.players.w8(p, dip::kCtl, p == 0 ? kPlanner : kPerson);
+    }
+    run_steps(ts, plan, [](int) { return false; });
+    for (int p = 0; p < ts.num_players; ++p) {
+        ts.players.w8(p, dip::kCtl, control[static_cast<std::size_t>(p)]);
+    }
+    ts.rng.set_log(&ts.draws);  // of the turn that waits
 }
 
 // The person's orders before a turn ends (see the head of the file). The planners take the other empires for people and
@@ -327,6 +349,9 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
             } else if (arm.turn == 1) {
                 ts.players.w8(0, dip::kCtl, kPlanner);
             }
+            if (job.idle && !job.person) {
+                idle_turn(ts, plain);
+            }
         }
         if (set.dice && step == sim::kStepAiComputeData && arm.turn >= kDiceFrom && arm.turn <= kDiceTo) {
             (void)ts.rng.rnd(100);
@@ -373,9 +398,9 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
     return h;
 }
 
-// Plays one game with one set of rules to its last turn, also when a person's game would be over: the numbers of a turn
-// are then of all games, not only of those that last long.
-void play(const Job& job, const ArmRules& set, const std::string& data,
+// Plays one game with one set of rules to its last turn; false when it does not get there. It goes on also when a
+// person's game would be over: the numbers of a turn are then of all games, not only of those that last long.
+bool play(const Job& job, const ArmRules& set, const std::string& data,
           const std::shared_ptr<const content::GameRules>& tables, const fs::path& folder, std::ostream& out) {
     Game g;
     g.options.data_dir = data;
@@ -400,8 +425,16 @@ void play(const Job& job, const ArmRules& set, const std::string& data,
     const std::string head = job.id + ' ' + set.name;
     if (!map) {
         out << "nogame " << head << ' ' << map.error() << '\n';
-        return;
+        INFO(map.error());
+        CHECK(map);
+        return false;
     }
+    // The switches this program really plays with: balance.py keeps them with the numbers.
+    out << "rules " << head << ' ';
+    for (const std::string_view id : app::active_rule_options(g.session)) {
+        out << id << ',';
+    }
+    out << '\n';
     const auto rules = app::play_rules(g.session);
     const auto plain = app::rules_of_file(g.session, {}, app::active_rule_changes(g.session), !job.classic);
     Arm arm;
@@ -430,7 +463,9 @@ void play(const Job& job, const ArmRules& set, const std::string& data,
         << arm.razed << ' ' << arm.battles << ' ' << arm.changed_hands << ' ' << static_cast<int>(seconds * 1000) << ' '
         << over << ' ' << why << " | " << reason << '\n';
     out.flush();
-    CHECK_FALSE(why.starts_with("error"));
+    INFO(why);
+    CHECK(why == "turns");
+    return why == "turns";
 }
 
 }  // namespace
@@ -459,11 +494,12 @@ TEST_CASE("balance: whole games under several sets of rules (#2069)", "[.balance
         INFO("job " << job.id);
         const fs::path folder = test::unique_root("openmoo2-balance-" + job.id);
         fs::create_directories(folder);
+        bool whole = true;
         for (const ArmRules& set : job.arms) {
             INFO("arm " << set.name);
-            play(job, set, data, tables, folder, out);
+            whole = play(job, set, data, tables, folder, out) && whole;
         }
-        out << "done " << job.id << '\n';
+        out << (whole ? "done " : "broken ") << job.id << '\n';  // only a whole game counts
         out.flush();
         fs::remove_all(folder);
     }

@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the difficulty measurement (balance.py) with made-up games."""
+import argparse
+import contextlib
+import io
+import json
 import sys
 import tempfile
 import unittest
@@ -53,17 +57,113 @@ class Balance(unittest.TestCase):
         self.assertGreater(balance.difference([(100, 150), (100, 50)])[1], 50)
         self.assertIsNone(balance.difference([(0, 1), (0, 1)]))
 
-    def test_reads_complete_games_only(self):
+    def test_reads_whole_games_only(self):
         with tempfile.TemporaryDirectory() as folder:
             text = "\n".join([line("O", 50, 0, 10), line("O", 50, 1, 30), "so-far g0 O 50 0 0 0 0 4 2",
                               line("R", 50, 0, 20), line("R", 50, 1, 99, 0), "so-far g0 R 50 0 0 0 0 4 2"])
             Path(folder, "g0.out").write_text(text + "\n", encoding="utf-8")
-            self.assertEqual(balance.read(folder), {})
+            with self.assertRaises(SystemExit):  # nothing whole there: never an empty answer
+                balance.read(folder)
             Path(folder, "g0.out").write_text(text + "\ndone g0\n", encoding="utf-8")
             arms = balance.read(folder)["g0"][1]
             self.assertEqual(balance.measures(arms["O"][50], False)["people"], 20)
             fallen = balance.measures(arms["R"][50], False)  # a beaten empire counts as nothing
             self.assertEqual((fallen["people"], fallen["living"]), (10, 0.5))
+
+    def test_a_broken_game_is_never_whole(self):
+        end = "end g0 O 300 0 0 0 0 1 1 900 0 turns | -"
+        self.assertTrue(balance.is_whole("g0", f"{end}\ndone g0\n"))
+        self.assertFalse(balance.is_whole("g0", ""))
+        self.assertFalse(balance.is_whole("g0", end + "\n"))
+        self.assertFalse(balance.is_whole("g0", f"{end}\nbroken g0\n"))
+        self.assertFalse(balance.is_whole("g0", "nogame g0 O no room\ndone g0\n"))
+        self.assertFalse(balance.is_whole("g0", "end g0 O 7 0 0 0 0 1 1 900 0 error end turn: x | -\ndone g0\n"))
+
+    def test_a_folder_belongs_to_one_program(self):
+        with tempfile.TemporaryDirectory() as root:
+            one, two, folder = Path(root, "one"), Path(root, "two"), Path(root, "games")
+            one.write_bytes(b"1")
+            two.write_bytes(b"2")
+            balance.begin(folder, one, ["O=none", "R=rec"], 300, [0, 1])
+            balance.begin(folder, one, ["O=none", "R=rec"], 300, [1, 2])
+            self.assertEqual(balance.record_of(folder)["games"], [0, 1, 2])
+            for program, arms, turns in ((two, ["O=none", "R=rec"], 300), (one, ["O=none"], 300), (one, ["O=none", "R=rec"], 50)):
+                with self.assertRaises(SystemExit):
+                    balance.begin(folder, program, arms, turns, [0])
+            Path(root, "g0.out").write_text("done g0\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):  # games there, but nobody knows of which program
+                balance.begin(Path(root), one, ["O=none", "R=rec"], 300, [0])
+
+    def folder_of(self, root, people=20, taken=8, games=30, turns=balance.TURNS):
+        """A folder with made-up whole games; PEOPLE and TAKEN are those of the recommended rules."""
+        program = Path(root, "program")
+        program.write_bytes(b"1")
+        folder = Path(root, "games")
+        balance.begin(folder, program, ["O=none", "R=rec"], 300, range(games))
+        for n in range(games):
+            empire = "1 {} " + " ".join(["9"] * (len(balance.FIELDS) - 2))
+            text = [f"rules g{n} O ", f"rules g{n} R fix.ai.design_rival,opt.galaxy.half_more_stars,"]
+            for arm, many, lost in (("O", 20, 8), ("R", people, taken)):
+                for t in turns:
+                    text += [f"at g{n} {arm} {t} {p} {empire.format(many)}" for p in (0, 1)] + [f"so-far g{n} {arm} {t} 1 5 {lost} 0 6 7"]
+                text.append(f"end g{n} {arm} 300 1 5 {lost} 0 6 7 900 0 turns | -")
+            Path(folder, f"g{n}.out").write_text("\n".join([*text, f"done g{n}", ""]), encoding="utf-8")
+        return folder
+
+    def guarded(self, folder, kept=None):
+        """What the guard says and its exit code."""
+        file = Path(folder).parent / "kept.json"
+        file.write_text(json.dumps(kept or {"accepted": {}, "batches": {}}), encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = balance.guard(argparse.Namespace(dir=str(folder), file=str(file), source=None))
+        return code, said.getvalue()
+
+    @unittest.mock.patch.object(balance, "ENOUGH", 30)
+    def test_guard_says_fine_only_with_every_game(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = self.folder_of(root)
+            code, said = self.guarded(folder)
+            self.assertEqual(code, 0, said)
+            self.assertIn("30 games", said)
+            Path(folder, "g7.out").unlink()
+            with self.assertRaisesRegex(SystemExit, "g7"):
+                self.guarded(folder)
+        with tempfile.TemporaryDirectory() as root:  # no folder, no record, too few games, no number at a turn
+            with self.assertRaises(SystemExit):
+                self.guarded(Path(root, "mistyped"))
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(SystemExit, "only 29 games"):
+                self.guarded(self.folder_of(root, games=29))
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(SystemExit, "turn 300"):
+                self.guarded(self.folder_of(root, turns=balance.TURNS[:-1]))
+
+    @unittest.mock.patch.object(balance, "ENOUGH", 30)
+    def test_guard_sees_a_change(self):
+        with tempfile.TemporaryDirectory() as root:
+            code, said = self.guarded(self.folder_of(root, people=21))
+            self.assertEqual(code, 1)
+            self.assertRegex(said, r"outside\s+people turn 300: \+5\.0")
+
+    @unittest.mock.patch.object(balance, "ENOUGH", 30)
+    def test_keep_takes_the_switches_of_the_program(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder, file = self.folder_of(root), Path(root, "kept.json")
+            with contextlib.redirect_stdout(io.StringIO()):
+                balance.keep(argparse.Namespace(dir=str(folder), file=str(file), batch="156"))
+                kept = json.loads(file.read_text(encoding="utf-8"))
+                self.assertEqual(kept["batches"]["156"]["switches"], "fix.ai.design_rival")
+                self.assertEqual(kept["batches"]["156"]["games"], 30)
+                # the source has other switches than those measured: that is not "fine"
+                self.assertEqual(balance.guard(argparse.Namespace(dir=None, file=str(file), source=None)), 2)
+
+    def test_batch_refuses_the_same_program_as_the_one_before(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = self.folder_of(root, games=3)
+            args = argparse.Namespace(dir=str(Path(root, "new")), before=str(folder), program=str(Path(root, "program")), games=3, jobs=1)
+            with self.assertRaisesRegex(SystemExit, "same program"):
+                balance.batch(args)
 
     def test_rare_things_are_not_guarded(self):
         def look(people, taken):
@@ -73,15 +173,28 @@ class Balance(unittest.TestCase):
                            {"O": {t: look(20, n % 9 == 0) for t in balance.TURNS}, "R": {t: look(21, 0) for t in balance.TURNS}})
                  for n in range(60)}
         with unittest.mock.patch.object(balance, "read", return_value=games):
-            found = balance.numbers("-")
+            found, rare = balance.numbers("-")
         self.assertEqual(found["all.people"]["50"], [5.0, 0.0, 60])
         self.assertNotIn("person.person_taken", found)  # 7 colonies in 60 games
+        self.assertIn("person_taken 50 (7 and 0 times)", rare)  # but it is named
+
+    def test_a_rare_thing_that_becomes_frequent_is_seen(self):
+        for before, sign in ((0, None), (1, 900)):
+            def look(taken):
+                empire = dict.fromkeys(balance.FIELDS, 1)
+                return [{0: empire, 1: empire}, dict.fromkeys(balance.SO_FAR, 1) | {"taken": taken}]
+            games = {f"g{n}": (["g", "2", "0", "0", "1", "300", "person"],
+                               {"O": {t: look(before) for t in balance.TURNS}, "R": {t: look(10) for t in balance.TURNS}}) for n in range(50)}
+            with unittest.mock.patch.object(balance, "read", return_value=games):
+                found = balance.numbers("-")[0]["person.person_taken"]["300"]
+            self.assertEqual(found[0], sign)
 
     def test_verdict(self):
         self.assertEqual(balance.verdict(1.0, 0.5), "inside")
         self.assertEqual(balance.verdict(1.0, 1.5), "open")
         self.assertEqual(balance.verdict(-5.0, 1.5), "outside")
-        self.assertEqual(balance.verdict(-5.0, 1.0, accepted=-5.5), "inside")
+        self.assertEqual(balance.verdict(-5.0, 2.0), "open")  # 19 in 20 is not enough among 50 numbers
+        self.assertEqual(balance.verdict(-5.0, 0.8, accepted=-5.5), "inside")
 
 
 if __name__ == "__main__":
