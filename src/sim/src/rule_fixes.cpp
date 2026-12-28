@@ -136,6 +136,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
     rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");
     rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
+    rules.small.beaten_at_once = on("opt.turn.beaten_at_once");
     rules.small.fix_job_memory = on("fix.economy.job_memory");
     rules.small.fix_invader_bomb_arc = on("fix.invaders.bomb_arc");
     // The reported faults of colonies, production and research (#766).
@@ -178,6 +179,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_monster_news = on("fix.events.monster_news");
     // With the second rule every breakthrough leaves an empire without a field until it chooses again (#1692).
     rules.events.fix_no_research_field = on("fix.events.no_research_field") || one_by_one_on(enabled);
+    rules.events.research_comes_first = on("fix.turn.economy_step_first");
     rules.events.come_again = on("opt.events.come_again");
     rules.events.fix_order_of_people = on("fix.turn.order_of_people");
     rules.events.fix_large_empires = on("fix.events.large_empires");

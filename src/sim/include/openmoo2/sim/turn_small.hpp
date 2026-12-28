@@ -62,7 +62,11 @@ struct TurnSmallRules {
     // fix.turn.economy_step_first: the turn runs the player economy step (31) right before the colony step (22), as
     // 1.40b23 does; the ten steps in between keep their order. A completed building, freighter fleet or spy then pays
     // no money back (EconomyState::completion_pays_back); here the remake differs from 1.40b23 on purpose (#495).
+    // What step 31 counts and warns of, and no booking needs, stays at its old place (#2006, #2007).
     bool fix_economy_step_first = false;
+    // opt.turn.beaten_at_once: who loses the last colony after the battles, to an exploding star or a rising, leaves
+    // the game in the same turn; 1.31 notices it after the battles of the next one (#2004).
+    bool beaten_at_once = false;
     // fix.economy.job_memory: the colony calculation does not remember the job values per race of the last colony it
     // calculated (original-bugs Q12); every calculation starts from the current values.
     bool fix_job_memory = false;

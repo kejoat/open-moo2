@@ -104,6 +104,9 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"opt.council.as_early_as_usual", [](const TurnRules& r) { return r.council.as_early_as_usual; }},
         {"opt.combat.computer_destroys_planets", [](const TurnRules& r) { return r.combat.computer_destroys_planets; }},
         {"fix.ui.settlers_lost", [](const TurnRules& r) { return r.small.fix_settlers_lost; }},
+        {"opt.turn.beaten_at_once", [](const TurnRules& r) { return r.small.beaten_at_once; }},
+        {"fix.turn.economy_step_first",
+         [](const TurnRules& r) { return r.small.fix_economy_step_first && r.events.research_comes_first; }},
         {"fix.diplomacy.demand_dear_tech", [](const TurnRules& r) { return r.diplomacy.fix_demand_dear_tech; }},
         {"fix.diplomacy.exchange_demanded_tech",
          [](const TurnRules& r) { return r.diplomacy.fix_exchange_demanded_tech; }},
@@ -697,6 +700,37 @@ TEST_CASE("event fixes: no event about research for an empire without a field (#
     }
     CHECK(hit(*on, true) == hit(*off, true));  // nobody with a field notices the switch
     CHECK(hit(*on, true)[3] > 0);
+}
+
+TEST_CASE("event fixes: no lucky event completes a field that was finished just before (#2003)", "[sim][fixes]") {
+    constexpr int kPending = 0x30, kPoints = 0x1EB, kField = 0x321, kOrdinary = 7, kRepeatable = 0x4B;
+    // How often the two events about research come in 4000 turns.
+    const auto hit = [](const TurnRules& r, int field, bool finished) {
+        std::map<int, int> out;
+        for (std::uint32_t seed = 1; seed <= 4000; ++seed) {
+            auto w = galaxy(seed * 104729U, 300);
+            for (int p = 0; p < 3; ++p) {
+                w->players.w32(p, kPoints, 500);
+                w->players.w8(p, kField, field);
+                w->players.w8(p, kPending, finished ? 1 : 0);
+            }
+            Events(*w, r.events).determine_event();
+            for (const int kind : {3, 18}) {
+                out[kind] += w->events.u8(kind, kState) == ev_new ? 1 : 0;
+            }
+        }
+        return out;
+    };
+    const auto original = with({});
+    const auto first = with({"fix.turn.economy_step_first"});
+    for (const int field : {kOrdinary, kRepeatable}) {
+        CAPTURE(field);
+        CHECK(hit(*original, field, true)[18] > 0);  // there the mark is one turn old and means nothing
+        auto after = hit(*first, field, true);
+        CHECK(after[18] == 0);
+        CHECK(after[3] > 0);  // points can be stolen as before
+        CHECK(hit(*first, field, false) == hit(*original, field, false));
+    }
 }
 
 namespace {

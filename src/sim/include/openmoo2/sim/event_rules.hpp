@@ -81,6 +81,7 @@ struct EventRules {
     bool fix_traveller_survives = false;     // fix.leaders.traveller_survives: not aboard, not lost (#1426)
     bool fix_monster_news = false;           // fix.events.monster_news: every deed of a monster is told once (#825)
     bool fix_no_research_field = false;      // fix.events.no_research_field: no research, no event about it (#1285)
+    bool research_comes_first = false;       // fix.turn.economy_step_first: this turn's breakthrough is over (#2003)
     bool come_again = false;                 // opt.events.come_again: a kind that is over is free again later (#1284)
     bool fix_order_of_people = false;        // fix.turn.order_of_people: whom any human knows, not the last one (#1460)
     bool fix_large_empires = false;          // fix.events.large_empires: the lead of a victim counts in full (#1793)

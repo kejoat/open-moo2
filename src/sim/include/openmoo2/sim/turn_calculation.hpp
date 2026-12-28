@@ -44,10 +44,13 @@
 //     go by where it is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the
 //     lasting mood and the reputation stop at their limits (#1832), no diplomatic event names two people, and the lucky
 //     event of a research keeps the surplus (#1826).
+//  11 2026-12-28, under the switch fix.turn.economy_step_first, which older recordings may hold: no lucky event
+//     completes a field that was finished in the same turn (#2003), what an empire's technologies are worth is counted
+//     after everything a turn brings (#2006), and so are the warnings of money, food and freighters (#2007).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 10;
+inline constexpr std::uint32_t kTurnCalculation = 11;
 
 }  // namespace openmoo2::sim

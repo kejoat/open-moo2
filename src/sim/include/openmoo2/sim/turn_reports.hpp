@@ -145,6 +145,17 @@ struct EmpireEnd {
 };
 // Those of the turn just played, read from its effects, in the order in which they left.
 [[nodiscard]] std::vector<EmpireEnd> empires_ended(const TurnState& state);
+// A colony that went with its star in the events of a turn (#2005): the news of the same turn still name its place.
+struct GoneColony {
+    int colony = 0;
+    int planet = 0;
+    friend bool operator==(const GoneColony&, const GoneColony&) = default;
+};
+// Those of the turn just played, read from its effects.
+[[nodiscard]] std::vector<GoneColony> colonies_gone(const TurnState& state);
+// The planet a story tells of when its colony is gone; nothing while the colony of the story is still there.
+[[nodiscard]] std::optional<int> gone_planet(const NewsItem& item, std::span<const GoneColony> gone,
+                                             const RecordTable& planets);
 // Remake (#1437): the event table has one slot for beaten empires (29) and one for those that gave themselves up (34),
 // so of several in one turn the original tells the last one only. This adds a story for each of the others, behind the
 // one of the slot. Without a random number: the wording follows from the slot's story, so the game stays the same.

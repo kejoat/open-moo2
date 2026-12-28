@@ -203,6 +203,33 @@ std::vector<EmpireEnd> empires_ended(const TurnState& state) {
 }
 
 // See the header.
+std::vector<GoneColony> colonies_gone(const TurnState& state) {
+    std::vector<GoneColony> out;
+    for (const TurnEffect& e : state.effects) {
+        if (std::string_view{e.source} == kColonyGone && e.v.size() == 2) {
+            out.push_back({.colony = static_cast<int>(e.v[0]), .planet = static_cast<int>(e.v[1])});
+        }
+    }
+    return out;
+}
+
+// See the header.
+std::optional<int> gone_planet(const NewsItem& item, std::span<const GoneColony> gone, const RecordTable& planets) {
+    constexpr int kClimate = 1, kNoColony = 0xFFFF;
+    if (!item.args.colony) {
+        return std::nullopt;
+    }
+    // This story counts by planets; the others by colonies, and somebody may have settled anew in the free record.
+    if (item.kind == kClimate) {
+        return *item.args.colony == kNoColony && item.target < planets.count() ? std::optional{item.target}
+                                                                               : std::nullopt;
+    }
+    const auto it = std::ranges::find(gone, *item.args.colony, &GoneColony::colony);
+    return it != gone.end() && it->planet >= 0 && it->planet < planets.count() ? std::optional{it->planet}
+                                                                               : std::nullopt;
+}
+
+// See the header.
 void add_empire_ends(std::vector<NewsItem>& items, std::span<const EmpireEnd> ended, bool broadcast) {
     constexpr int kBeaten = 29, kGaveUp = 34, kWordings = 4;
     for (const int kind : {kBeaten, kGaveUp}) {
