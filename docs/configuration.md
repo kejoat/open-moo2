@@ -316,8 +316,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #sound_device = auto
 
-## What you listen with, for sound that has a place in space. The game has none yet: today everything is played
-## in stereo.
+## What you listen with. Nothing uses it yet: everything is played for two speakers, also the places of
+## sound_places.
 ## Values: auto, stereo, headphones, 5.1 or 7.1. Default: auto. Example: speakers = headphones
 ## Only in the Remake.
 #speakers = auto

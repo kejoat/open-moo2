@@ -228,6 +228,14 @@ void SoundOutput::choose(std::string name) const {
     device_->wanted = std::move(name);
 }
 
+bool SoundOutput::lost() const {
+    if (device_->id == 0 || device_->on == kDefaultPlayback) {
+        return false;
+    }
+    const std::vector<NamedDevice> all = devices_now();
+    return std::ranges::find(all, device_->on, &NamedDevice::id) == all.end();
+}
+
 void SoundOutput::move() const {
     if (device_->id == 0 || device_->target() == device_->on) {
         return;

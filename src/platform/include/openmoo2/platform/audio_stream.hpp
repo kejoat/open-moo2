@@ -31,6 +31,9 @@ public:
     // To the device that counts now, after choose() or when one came or went: what is queued goes on there. Where no
     // device can be opened every stream is closed (is_clock() is false then).
     void move() const;
+    // Whether the sounds stand on a device of the player's choice that is gone: SDL moves only those on the default
+    // device by itself. False when they are on the default because the chosen one was never there. Opens nothing.
+    [[nodiscard]] bool lost() const;
 
     struct Device;  // of audio_stream.cpp
 

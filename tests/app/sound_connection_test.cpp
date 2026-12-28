@@ -279,12 +279,12 @@ TEST_CASE("game sound: a sound that stays where it is, is tried more and more se
 }
 
 TEST_CASE("game sound: a film whose chosen device was pulled out gets a new connection (#1875)", "[app][audio]") {
-    for (const bool there : {true, false}) {  // another device went, or the chosen one
+    for (const bool there : {true, false}) {  // the film stands on another device than the one that went, or on it
         CAPTURE(there);
         Play p;
         app::SoundSystem system = p.system();
         system.choose = [](const std::string&, bool) {};
-        system.has = [there](const std::string&) { return there; };
+        system.lost = [there] { return !there; };
         app::GameSound sound{p.files.get(), system, 100, 100};
         sound.choose_device("Headphones");
         MadeUpSink film(p.server);

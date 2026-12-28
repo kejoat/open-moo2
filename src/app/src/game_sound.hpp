@@ -51,8 +51,8 @@ struct SoundSystem {
     std::function<platform::SoundAnswer()> ask{};                 // whether a server answers; never waits
     std::function<SoundWatch::Clock::time_point()> now{};
     std::size_t voices = kClassicVoices;
-    // Whether the system has a device of that name now; asks nobody who could hang.
-    std::function<bool(const std::string& name)> has{};
+    // Whether what plays stands on a chosen device that has gone; asks nobody who could hang.
+    std::function<bool()> lost{};
     // The device by its name; `at_once`: also what plays goes there. Unset in Classic: always the system's default.
     std::function<void(const std::string& name, bool at_once)> choose{};
 };
@@ -77,9 +77,10 @@ public:
     // game does (#1579), and its music goes on where it was. What the window hears of the devices:
     void device_came();
     void device_gone();
-    // Never while this sink of a film plays: its sound could not go on. Its volume is set here, too.
+    // No new connection while this sink of a film plays, for its sound breaks off then; only when it goes nowhere
+    // because the chosen device has gone, and then the film is told to take it up again. Its volume is set here, too.
     void watch_film(audio::AudioSink* film);
-    // True once after a new connection while no track ran.
+    // True once after a new connection while no track ran, or while a film waits for its sound.
     [[nodiscard]] bool take_reconnected() { return std::exchange(reconnected_, false); }
 
     // Volumes in percent, applied to the running sinks.

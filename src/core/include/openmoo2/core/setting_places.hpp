@@ -70,7 +70,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"sound", "Music", "music_ducking"},
 
     {"sound", "Output", "sound_device"},
-    {"sound", "Output", "speakers", "without effect until sounds come from a place in space"},
+    {"sound", "Output", "speakers", "without effect: everything is played for two speakers"},
     {"sound", "Output", "sound_places"},
     {"sound", "Output", "clean_sound"},
 

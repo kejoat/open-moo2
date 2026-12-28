@@ -30,6 +30,7 @@ loudness of the two sides: at the edge 60 percent of the way to one side, both t
 
 - No place, so in the middle: clicks, boxes (raid, boarding), landings, music, films, and everything about a cloaked ship the player does not see.
 - A stereo effect becomes one point. An effect exactly in the middle of the view sounds as loud as without a place.
+- A beam that is thrown back sounds the other way round: the shot at the field, the hit at the ship that fired.
 - A sound keeps the place where it began: the engine of a ship that crosses the screen does not move with it.
 - Classic: `GameAudio` hands no place on, so its backend gets the same calls as before.
 

@@ -84,10 +84,7 @@ SoundSystem sound_of_player(bool silent, bool classic) {
                 output.move();
             }
         };
-        system.has = [](const std::string& name) {
-            const std::vector<std::string> all = platform::sound_devices();
-            return std::ranges::find(all, name) != all.end();
-        };
+        system.lost = [output] { return output.lost(); };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -624,7 +621,7 @@ void GameSound::device_gone() {
         go_to_device();
     }
     // SDL moves only what plays on the default device by itself.
-    film_lost_device_ = film_lost_device_ || (system_.drop && system_.has && !device_.empty() && !system_.has(device_));
+    film_lost_device_ = film_lost_device_ || (system_.drop && system_.lost && system_.lost());
     if (system_.drop && !asking_) {
         watch_.device_gone();
     }
