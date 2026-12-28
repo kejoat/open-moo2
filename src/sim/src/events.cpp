@@ -25,7 +25,7 @@ constexpr int colOwner = 0, colPlanet = 2, colDead = 6, colPop = 0x0A, colBuildi
 constexpr int plColony = 0, plStar = 2, plType = 8, plRich = 0x0A, plFood = 0x0B;
 constexpr int pElim = 0x24, pTreasury = 0x32, pThreat = 0x36, pStrength = 0x3C, pPop = 0xA6, pResearchAcc = 0x1EB,
               pResearchTarget = 0x321, pContact = 0x584, pTreaty = 0x627, pPollutionProof = 0x8B6,
-              pEventLuckPick = 0x8B9, pEventLuckCount = 0xE73;
+              pEventLuckPick = 0x8B9, pEventLuckCount = 0xE73, pBreakthrough = 0x30;
 constexpr int shOwner = 0x63, shMode = 0x64, shStar = 0x65, shCount = 0x10, shLeader = 0x74;
 
 [[nodiscard]] constexpr int u16(std::int64_t v) noexcept {
@@ -758,6 +758,12 @@ void Events::determine_event() {
         }
         // The original gives and steals the research of a field nobody has chosen.
         if (r_.fix_no_research_field && (kind == 3 || kind == 0x12) && pl.u8(victim, pResearchTarget) == 0) {
+            kind = -1;
+        }
+        // Research was done before the events: a field finished in this turn stays the target until the next choice,
+        // and completing it once more would raise a repeatable field twice or give all its other technologies (#2003).
+        if (r_.research_comes_first && kind == 0x12 && pl.u8(victim, pResearchTarget) != 0 &&
+            pl.u8(victim, pBreakthrough) != 0) {
             kind = -1;
         }
         if (kind == 0xF && treasury(victim) < r_.min_treasury) {

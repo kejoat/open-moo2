@@ -3699,7 +3699,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     const bool seats = hotseat_game(session);
     if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
-        collect_turn_reports(session, *state, sim::empires_ended(*state));
+        collect_turn_reports(session, *state, sim::empires_ended(*state), sim::colonies_gone(*state));
     }
     std::vector<std::string> notices;  // shown like the other reports of the turn, never lost silently
     if (!auto_save_error.empty()) {
@@ -3723,7 +3723,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (seats) {
         // Hot seat: the next round of seats begins.
         begin_seats(*next);
-        keep_empire_ends(session, *next, *state);
+        keep_for_news(session, *next, *state);
         session.pending_reports.clear();
         keep_notices(session, std::move(notices));
     } else {

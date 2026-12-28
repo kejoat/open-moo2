@@ -164,6 +164,9 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
   `fix.turn.economy_step_first` they are 2609 (the start-of-turn income 9) and 6409. There the remake does **not** copy
   1.40b23: with the income booked first nothing was taken for a new building, freighter fleet or spy, so their
   completion pays no money back (#495; 1.40b23 keeps the payment, static: the step only moves).
+- **What else moves with the step** (static, 2026-12-28; our program did the same until #2003, #2006 and #2007): the count of what the known technologies are worth, so finds, conquests and gifts of the same turn are missing
+  in the graph and the ranking of the news; the warning of a nearly empty treasury and the mark for missing food or freighters, which then judge by the turn before; and a lucky research event can meet a field that was
+  finished a moment earlier in the turn. The remake leaves the first two at the place of 1.31 and draws another event in the third case.
   **Mapping:** "Credit cheat fix" and "Credit cheat rule change" (B1, B7).
 
 ### 13. Home system planet minimum (0x7b12d, 0x7b1f6)

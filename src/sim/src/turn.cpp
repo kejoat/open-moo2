@@ -1428,6 +1428,11 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
                     c.count(MapCountKind::colony_lost, ts.colonies.i8(v(0), kColonyOwner));
                 }
             }
+            {
+                EventLendBack back(ts);
+                constexpr int kColonyPlanet = 2;
+                c.effect(kColonyGone, {v(0), ts.colonies.i16(v(0), kColonyPlanet)});
+            }
             with_event_fleets(c, [&v](AiFleets&, ColonyLoss& loss) { loss.destroy_colony(v(0), v(1)); });
             break;
         case EventEffectKind::ship_lost_of: {
@@ -1570,6 +1575,35 @@ void clear_new_ai_ships(TurnState& ts) {
     }
 }
 
+// The end of step 31 for one empire: the warning of an empty treasury and the mark that something needs a look.
+void warn_of_shortages(Ctx& c, int p) {
+    TurnState& ts = c.ts;
+    if (ts.players.i16(p, kNetIncome) < 0 && static_cast<std::int32_t>(ts.players.u32(p, kTreasury)) < 50) {
+        c.message(p, make_message(MessageKind::treasury)
+                         .w(2, static_cast<int>(ts.players.u32(p, kTreasury) & 0xFFFF))
+                         .w(4, ts.players.i16(p, kNetIncome)));
+    }
+    // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
+    if (p < static_cast<int>(ts.interesting.size()) && (ts.players.i16(p, 0xB0) < 0 || ts.players.i16(p, 0x38) < 0)) {
+        ts.interesting[static_cast<std::size_t>(p)] = 1;
+    }
+}
+
+// fix.turn.economy_step_first, at the place step 31 has in 1.31: what it counts and warns of goes by the colonies and
+// technologies of the end of the turn (#2006, #2007). The money and the research were booked before.
+void close_early_booking(Ctx& c) {
+    TurnState& ts = c.ts;
+    for (int p = ts.num_players - 1; p >= 0; --p) {
+        if (eliminated(ts, p)) {
+            continue;
+        }
+        with_research(c, [&c, p](Research& r) {
+            c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
+        });
+        warn_of_shortages(c, p);
+    }
+}
+
 // Step 31, the empires from the last to the first: sale at a deficit, income, empire sums, the research check with its
 // gains, the warning of an empty treasury.
 void player_economy_step(Ctx& c) {
@@ -1604,15 +1638,8 @@ void player_economy_step(Ctx& c) {
             // the gain: with Tactical Combat on, an AI designs its five warship classes (the draws of step 31).
             with_research_designs(c, check);
         }
-        if (ts.players.i16(p, kNetIncome) < 0 && static_cast<std::int32_t>(ts.players.u32(p, kTreasury)) < 50) {
-            c.message(p, make_message(MessageKind::treasury)
-                             .w(2, static_cast<int>(ts.players.u32(p, kTreasury) & 0xFFFF))
-                             .w(4, ts.players.i16(p, kNetIncome)));
-        }
-        // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
-        if (p < static_cast<int>(ts.interesting.size()) &&
-            (ts.players.i16(p, 0xB0) < 0 || ts.players.i16(p, 0x38) < 0)) {
-            ts.interesting[static_cast<std::size_t>(p)] = 1;
+        if (!c.r.small.fix_economy_step_first) {
+            warn_of_shortages(c, p);
         }
     }
     clear_new_ai_ships(ts);
@@ -2404,6 +2431,35 @@ private:
     EconomyState& st_;
 };
 
+// Empires without a colony leave the game, with a story in the news. `after_events`: the second look after the risings
+// (opt.turn.beaten_at_once), when the events of the turn are over and the news slot takes its last state itself.
+void eliminate_beaten(Ctx& c, bool after_events) {
+    TurnState& ts = c.ts;
+    with_ai(c, [&c, &ts, after_events](Ai& ai) {
+        BattleEnv be;
+        be.eliminate = [&c, &ts, after_events](int empire) {
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} is eliminated", turn_text(ts.stardate), empire);
+            c.effect("battles", {kBattleEffectBeaten, empire});
+            if (c.hooks.battles_alone) {
+                return;
+            }
+            Lend back;  // the loop's tables come back from the economy shell for the elimination
+            lend_economy(back, ts);
+            ts.rng = ts.economy_shell.rng;
+            with_endgame(c, [empire](Endgame& body) { body.empire_eliminate(empire); });
+            constexpr int kNewsSlot = 29;  // event slot: empire, state 1 (news)
+            // One that fell in the battles of this turn keeps the slot; the news name the others from the effects.
+            if (!after_events || ts.events.u8(kNewsSlot, 1) != ev_done_news) {
+                ts.events.w8(kNewsSlot, 0, empire);
+                ts.events.w8(kNewsSlot, 1, after_events ? ev_done_news : ev_new);
+            }
+            ts.economy_shell.rng = ts.rng;
+        };
+        BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
+        bs.eliminated_players();
+    });
+}
+
 // Step 25: find the battles star by star and fight them (BattleSearch asks through BattleEnv), send the losers home,
 // the discoveries at stars reached, then the empires that have nothing left.
 void battle_step(Ctx& c) {
@@ -2613,27 +2669,8 @@ void battle_step(Ctx& c) {
         }
     };
     star_discoveries(ts, c.r.small, presence, fx);
-    // Empires without colonies and ships are out.
-    with_ai(c, [&c, &ts](Ai& ai) {
-        BattleEnv be;
-        be.eliminate = [&c, &ts](int empire) {
-            OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} is eliminated", turn_text(ts.stardate), empire);
-            c.effect("battles", {kBattleEffectBeaten, empire});
-            if (c.hooks.battles_alone) {
-                return;
-            }
-            Lend back;  // the loop's tables come back from the economy shell for the elimination
-            lend_economy(back, ts);
-            ts.rng = ts.economy_shell.rng;
-            with_endgame(c, [empire](Endgame& body) { body.empire_eliminate(empire); });
-            constexpr int kNewsSlot = 29;  // event slot: empire, state 1 (news)
-            ts.events.w8(kNewsSlot, 0, empire);
-            ts.events.w8(kNewsSlot, 1, 1);
-            ts.economy_shell.rng = ts.rng;
-        };
-        BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
-        bs.eliminated_players();
-    });
+    // Empires without a colony are out.
+    eliminate_beaten(c, false);
 }
 
 // Step 22: every colony's growth, ground troops and production. An abandoned colony loses its buildings with all that
@@ -3067,6 +3104,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 case kStepEconColonyPass:
                 case kStepEconColonyPassSecond:
                     with_economy(c, [](Economy& e) { e.all_colony_calculations(); });
+                    if (info.number == kStepEconColonyPass && rules.small.fix_economy_step_first) {
+                        close_early_booking(c);
+                    }
                     break;
                 case kStepTurnPlayerEconomyStep:
                     player_economy_step(c);
@@ -3098,6 +3138,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             }
                         }
                     });
+                    if (rules.small.beaten_at_once && !hooks.battles_alone) {
+                        eliminate_beaten(c, true);
+                    }
                     break;
                 case kStepShipsDriveUpgrade: {
                     PerEmpire<int> drive{};

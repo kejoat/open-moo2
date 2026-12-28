@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Several empires leave the game in one turn (#1437): whole turns of made-up games, played with app::end_turn. The
 // Remake's news and message log name every one of them, Classic the one its event slot keeps, as the original does. And
-// a hero whom an empire finds in the turn in which it falls (#1438).
+// a hero whom an empire finds in the turn in which it falls (#1438), the last colony lost with its star (#2004), and
+// what else befell a colony in the turn its star explodes (#2005).
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -26,9 +27,11 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -46,13 +49,17 @@ const std::shared_ptr<const content::GameRules>& tables() {
     return kRules;
 }
 
-// Made-up data whose stories are "beaten N: RACE" (entries 124 to 127) and "handed N: RACE to RACE" (144 to 147).
+// Made-up data whose stories are "beaten N: RACE" (entries 124 to 127) and "handed N: RACE to RACE" (144 to 147);
+// "climate at COLONY" (12), "comet at COLONY" (18, 19) and "quake at COLONY" (36, 37).
 fs::path data_with_stories(const std::string& name) {
     const fs::path dir = test::make_galaxy_data(name);
     std::vector<formats::Bytes> entries;
     for (int k = 0; k < 160; ++k) {
         const std::string text = k >= 124 && k < 128   ? "beaten " + std::to_string(k - 124) + ": \x85."
                                  : k >= 144 && k < 148 ? "handed " + std::to_string(k - 144) + ": \x85 to \x8A."
+                                 : k == 12             ? std::string{"climate at \x80."}
+                                 : k == 18 || k == 19  ? std::string{"comet at \x80."}
+                                 : k == 36 || k == 37  ? std::string{"quake at \x80."}
                                                        : "story " + std::to_string(k);
         entries.push_back(test::make_table(1, 200, text));
     }
@@ -379,13 +386,151 @@ TEST_CASE("leaders who only offered themselves do not die with a falling empire 
 
 TEST_CASE("waiting windows: the empires that left the game keep their lines (#1437)", "[app][save]") {
     const std::vector<app::WaitingWindows> windows{
-        {.empire = 1, .ended = {{.empire = 3}, {.empire = 12, .master = 5}}}};
+        {.empire = 1,
+         .ended = {{.empire = 3}, {.empire = 12, .master = 5}},
+         .gone = {{.colony = 7, .planet = 41}, {.colony = 300, .planet = 1000}}}};
     const auto lines = app::format_waiting_windows(windows);
-    CHECK(lines == std::vector<std::string>{"empire 1", "ended 3 -", "ended 12 5"});
+    CHECK(lines == std::vector<std::string>{"empire 1", "ended 3 -", "ended 12 5", "gone 7 41", "gone 300 1000"});
     const auto back = app::parse_waiting_windows(lines);
     REQUIRE(back.size() == 1);
     CHECK(back[0].ended == windows[0].ended);
+    CHECK(back[0].gone == windows[0].gone);
     // Lines that are none are left out.
-    CHECK(
-        app::parse_waiting_windows(std::vector<std::string>{"empire 1", "ended 13 -", "ended 2", "ended x 1"}).empty());
+    CHECK(app::parse_waiting_windows(
+              std::vector<std::string>{"empire 1", "ended 13 -", "ended 2", "ended x 1", "gone 1", "gone x 2"})
+              .empty());
+}
+
+namespace {
+
+constexpr int kClimate = 1, kComet = 2, kQuake = 7, kNova = 24;
+
+// The home of an empire: its colony, the planet and the star.
+struct Home {
+    int colony = -1, planet = -1, star = -1;
+};
+Home home_of(const sim::TurnState& s, int empire) {
+    Home h;
+    for (int c = 0; c < s.num_colonies && h.colony < 0; ++c) {
+        if (s.colonies.i8(c, 0) == empire) {
+            h = {.colony = c, .planet = s.colonies.i16(c, 2), .star = s.planets.u8(s.colonies.i16(c, 2), 2)};
+        }
+    }
+    REQUIRE(h.colony >= 0);
+    return h;
+}
+
+// An event of the kind for the empire, due in this turn.
+void put_event(sim::TurnState& s, int kind, int state, int empire, int target, int value) {
+    s.events.w8(kind, 0, empire);
+    s.events.w8(kind, 1, state);
+    s.events.w8(kind, 2, 1);
+    s.events.w16(kind, 3, target);
+    s.events.w16(kind, 5, value);
+    s.events.w16(kind, 7, value);
+}
+
+// The home star of the empire explodes at the end of the turn; with `more` a comet, an earthquake and a change of the
+// climate come over the home first.
+Home doom(save::SaveFile& g, int empire, bool more, std::uint32_t seed) {
+    auto state = save::to_turn_state(g, "ends");
+    REQUIRE(state.has_value());
+    const Home home = home_of(*state, empire);
+    put_event(*state, kNova, sim::ev_running, empire, home.star, 30000);
+    if (more) {
+        put_event(*state, kClimate, sim::ev_new, empire, home.planet, 0);
+        put_event(*state, kComet, sim::ev_running, empire, home.colony, 30000);
+        put_event(*state, kQuake, sim::ev_new, empire, home.colony, 0);
+    }
+    state->rng.set_seed(seed);
+    REQUIRE_FALSE(save::apply_turn_state(g, *state, "ends").has_value());
+    return home;
+}
+
+}  // namespace
+
+TEST_CASE("news: what befell a colony before its star exploded is told with its name (#2005)",
+          "[app][reports][log][hotseat]") {
+    const fs::path data = data_with_stories("openmoo2-gone-colony");
+    for (const bool classic : {false, true}) {
+        for (const std::size_t people : {std::size_t{1}, std::size_t{2}}) {
+            CAPTURE(classic, people);
+            bool shaken = false;  // an earthquake that breaks nothing is no news
+            for (std::uint32_t seed = 1; seed <= 40 && !shaken; ++seed) {
+                save::SaveFile start = game(people);
+                const Home home = doom(start, 3, true, seed * 7919U);
+                const std::string star = start.stars[static_cast<std::size_t>(home.star)].name;
+                REQUIRE_FALSE(star.empty());
+                Program p(data, std::move(start), classic);
+                p.end_turn();
+                const auto after = save::to_turn_state(*p.s.save, "ends");
+                REQUIRE(after.has_value());
+                REQUIRE(after->colonies.i16(home.colony, 2) == -1);
+                if (after->events.u8(kQuake, 1) != sim::ev_done_news) {
+                    continue;
+                }
+                shaken = true;
+                const auto all_told = [&star, classic](const Program& q) {
+                    for (const std::string word : {"climate at ", "comet at ", "quake at "}) {
+                        CAPTURE(word);
+                        const auto told = q.stories(word);
+                        // Classic: no change of the climate, and the others without the name of the place.
+                        CHECK(told.size() == (classic && word == "climate at " ? 0U : 1U));
+                        CHECK(names(told, word + star) == !classic);
+                        CHECK(q.logged(word + star) == (classic ? 0 : 1));
+                    }
+                };
+                if (people == 1) {
+                    all_told(p);
+                    continue;
+                }
+                p.sit(0);
+                all_told(p);
+                if (classic) {
+                    continue;
+                }
+                // The other one reads them after loading, when the first one has settled anew in the free record.
+                const std::vector<std::string> lines = app::waiting_window_lines(p.s);
+                save::SaveFile saved(*p.s.save);
+                const auto settled = static_cast<std::size_t>(home_of(*after, 0).colony);
+                saved.colonies[static_cast<std::size_t>(home.colony)] = saved.colonies[settled];
+                Program again(data, std::move(saved), classic);
+                again.s.loaded_windows = app::parse_waiting_windows(lines);
+                again.sit(1);
+                all_told(again);
+            }
+            CHECK(shaken);
+        }
+    }
+}
+
+TEST_CASE("the last colony goes with its star: the empire and its seat are gone in the same turn (#2004)",
+          "[app][reports][hotseat][fixes]") {
+    const fs::path data = data_with_stories("openmoo2-last-star");
+    for (const bool at_once : {false, true}) {
+        CAPTURE(at_once);
+        const std::vector<std::string> rules =
+            at_once ? std::vector<std::string>{"opt.turn.beaten_at_once"} : std::vector<std::string>{};
+        {  // one of two people at one computer
+            save::SaveFile start = game(2);
+            doom(start, 1, false, 1);
+            Program p(data, std::move(start), false, rules);
+            p.end_turn();
+            CHECK(save::living_seats(*p.s.save).size() == (at_once ? 1U : 2U));
+            CHECK_FALSE(p.s.game_end.has_value());
+            p.sit(0);
+            CHECK(names(p.stories("beaten"), "Blues.") == at_once);
+        }
+        {  // the only person: the game is over
+            save::SaveFile start = game(1);
+            doom(start, 0, false, 1);
+            Program p(data, std::move(start), false, rules);
+            p.end_turn();
+            CHECK(p.s.game_end.has_value() == at_once);
+            if (!at_once) {
+                p.end_turn();
+                CHECK(p.s.game_end.has_value());
+            }
+        }
+    }
 }
