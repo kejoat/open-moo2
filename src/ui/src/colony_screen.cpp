@@ -14,6 +14,7 @@
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/pop_icons.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::ui {
@@ -639,14 +640,15 @@ std::string colony_hover_text(const ColonyScreenArt& art, const ColonyHover& hov
 // What is under a point: a colonist, a garrison group, a satellite or a building.
 ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at) {
     for (std::size_t k = 0; k < art.pops.size() && art.panel; ++k) {
-        // The icons of a row overlap when it is squeezed: the last one whose picture starts left of the pointer.
+        // The icons of a row overlap when it is squeezed: the first one whose slot ends at or right of the pointer, as
+        // the click on it (pop_under).
         const PlacedSprite& s = art.pops[k];
         if (at.y < s.at.y || at.y >= s.at.y + kPopRowPitch || at.x < s.at.x ||
             at.x >= kPopRowX + art.places.colonists_x() + kPopFieldWidth + art.places.colonists) {
             continue;
         }
         const bool last = k + 1 == art.pops.size() || art.pops[k + 1].at.y != s.at.y;
-        if (last || at.x < art.pops[k + 1].at.x) {
+        if (last || at.x <= art.pops[k + 1].at.x) {
             return {ColonyHover::Kind::pop, art.pop_index[k], 0};
         }
     }
@@ -1214,21 +1216,19 @@ Transition ColonyScreen::click(render::Point at) {
             }
             return next;
         }
-        // The icon whose slot ends right of the pointer, the last one when the pointer is right of all.
         const std::vector<std::uint8_t> in_row = population_row(view_, static_cast<std::uint8_t>(row));
         if (in_row.empty() || !actions_.pick_up) {
             return Transition::stay();
         }
-        const std::int32_t pitch = pop_pitch(places_, in_row.size());
-        const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - pops_x) / pitch));
-        Actions::Picked picked = actions_.pick_up(colony, in_row[slot]);
+        const std::uint8_t pop = pop_under(in_row, pops_x, pop_pitch(places_, in_row.size()), at.x).value();
+        Actions::Picked picked = actions_.pick_up(colony, pop);
         frame_.carrying = picked.carrying;
         carried_from_ = static_cast<std::uint8_t>(row);
         if (picked.carrying) {
             forget_mark();  // the places are others now
         }
-        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: colonist {} of row {} picked up: {}", colony, in_row[slot],
-                           row, picked.carrying);
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: colonist {} of row {} picked up: {}", colony, pop, row,
+                           picked.carrying);
         return covered(std::move(picked.next));
     }
     const ColonyHover under = colony_hover_at(*art_, at);
