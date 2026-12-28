@@ -43,12 +43,13 @@ inline constexpr std::int32_t kEarlierWidth = 5400, kEarlierHeight = 2160, kEarl
         scale == 10 || scale == 12 || scale == 14 || scale == 15 || scale == 18 || scale == 20 || scale == 30;
     return known && width <= kOriginalWidth && height <= kOriginalHeight;
 }
-// Whether this is one of the original's four maps. Only a game on one of them can be given back to the original, and
-// only such a game is played by Classic (#1816).
+// Whether the original has such a map: one of its four sizes at one of its four scales (its saves hold other pairs of
+// the two than the new game makes). Only such a game can be given back to the original, and only such a one is played
+// by Classic (#1822).
 [[nodiscard]] constexpr bool is_original_map(int width, int height, int scale) noexcept {
-    return (width == 506 && height == 400 && scale == 10) || (width == 759 && height == 600 && scale == 15) ||
-           (width == 1012 && height == 800 && scale == 20) ||
-           (width == kOriginalWidth && height == kOriginalHeight && scale == kOriginalMapScale);
+    const bool size = (width == 506 && height == 400) || (width == 759 && height == 600) ||
+                      (width == 1012 && height == 800) || (width == kOriginalWidth && height == kOriginalHeight);
+    return size && (scale == 10 || scale == 15 || scale == 20 || scale == kOriginalMapScale);
 }
 // The same for a save with a larger star table.
 [[nodiscard]] constexpr bool fits_larger_tables(int width, int height, int scale) noexcept {
