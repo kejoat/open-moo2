@@ -155,13 +155,16 @@ SoundGroup group_of_entry(std::uint8_t entry) noexcept {
     return click ? SoundGroup::clicks : SoundGroup::effects;
 }
 
+bool is_blast(std::uint8_t entry) noexcept {
+    constexpr std::array kBlasts{Effect::explosion_small, Effect::explosion_large, Effect::explosion_long,
+                                 Effect::blast_8,         Effect::blast_20,        Effect::blast_25,
+                                 Effect::blast_47,        Effect::monster_62,      Effect::monster_63,
+                                 Effect::monster_64,      Effect::monster_65,      Effect::monster_66};
+    return std::ranges::any_of(kBlasts, [entry](Effect e) { return effect_entry(e) == entry; });
+}
+
 bool music_steps_back_for(std::uint8_t entry) noexcept {
-    constexpr std::array kImportant{Effect::explosion_small, Effect::explosion_large, Effect::explosion_long,
-                                    Effect::blast_8,         Effect::blast_20,        Effect::blast_25,
-                                    Effect::blast_47,        Effect::monster_62,      Effect::monster_63,
-                                    Effect::monster_64,      Effect::monster_65,      Effect::monster_66,
-                                    Effect::boarding,        Effect::new_turn};
-    return std::ranges::any_of(kImportant, [entry](Effect e) { return effect_entry(e) == entry; });
+    return is_blast(entry) || entry == effect_entry(Effect::boarding) || entry == effect_entry(Effect::new_turn);
 }
 
 std::string_view cue_name(MusicCue c) noexcept {

@@ -68,9 +68,10 @@ enum class EventType : std::uint8_t {
     mouse_up,
     mouse_wheel,
     mouse_leave,
-    focus_lost,        // after its mouse_leave: a mouse button held now may be let go in another window
-    sound_device,      // one was plugged in
-    sound_device_gone  // one was pulled out, or its server has ended
+    focus_lost,         // after its mouse_leave: a mouse button held now may be let go in another window
+    sound_device,       // one was plugged in
+    sound_device_gone,  // one was pulled out, or its server has ended
+    sound_speakers      // one has another number of speakers, or another one has become the default
 };
 
 // Modifier bits of Event::modifiers (either side of the keyboard).

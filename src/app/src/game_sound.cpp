@@ -109,6 +109,9 @@ SoundSystem sound_of_player(bool silent, bool classic) {
         };
         system.lost = [output] { return output.lost(); };
         system.listen = [output](std::optional<audio::Listening> how) { output.listen(how); };
+        system.music = [output] { return output.music_stream(); };
+        system.music_to_rear = [output](std::optional<audio::Listening> how) { output.music_to_rear(how); };
+        system.look_at_speakers = [output] { output.look_at_speakers(); };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -118,12 +121,30 @@ SoundSystem sound_of_player(bool silent, bool classic) {
     return system;
 }
 
-std::optional<audio::Listening> listening_of(const ComfortSettings& in_use) noexcept {
-    if (!in_use.sound_places) {
-        return std::nullopt;
+namespace {
+audio::Listening wish_of(Speakers speakers) noexcept {
+    switch (speakers) {
+        case Speakers::stereo:
+            return audio::Listening::speakers;
+        case Speakers::headphones:
+            return audio::Listening::headphones;
+        case Speakers::surround_51:
+            return audio::Listening::surround_51;
+        case Speakers::surround_71:
+            return audio::Listening::surround_71;
+        case Speakers::automatic:
+            break;
     }
-    // More than two speakers get the sound of two until #1879.
-    return in_use.speakers == Speakers::headphones ? audio::Listening::headphones : audio::Listening::speakers;
+    return audio::Listening::by_device;
+}
+}  // namespace
+
+std::optional<audio::Listening> listening_of(const ComfortSettings& in_use) noexcept {
+    return in_use.sound_places ? std::optional{wish_of(in_use.speakers)} : std::nullopt;
+}
+
+std::optional<audio::Listening> rear_music_of(const ComfortSettings& in_use) noexcept {
+    return in_use.music_rear ? std::optional{wish_of(in_use.speakers)} : std::nullopt;
 }
 
 audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept {
@@ -142,7 +163,7 @@ GameSound::GameSound(content::DataFiles* files, bool silent, const audio::Volume
 GameSound::GameSound(content::DataFiles* files, SoundSystem system, const audio::Volumes& volumes)
     : files_(files),
       system_(std::move(system)),
-      music_sink_(make_sink(volumes.music)),
+      music_sink_(make_music_sink(volumes.music)),
       volumes_(volumes),
       front_(kFrontWay) {
     const std::size_t voices = std::max<std::size_t>(system_.voices, 1);
@@ -168,6 +189,10 @@ int GameSound::heard(int percent) const noexcept {
 // A device for one channel, or a silent one.
 std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
     return std::make_unique<audio::VolumeSink>(system_.stream(), percent);
+}
+
+std::unique_ptr<audio::VolumeSink> GameSound::make_music_sink(int percent) const {
+    return system_.music ? std::make_unique<audio::VolumeSink>(system_.music(), percent) : make_sink(percent);
 }
 
 void GameSound::set_volumes(const audio::Volumes& volumes) {
@@ -201,6 +226,18 @@ void GameSound::listen(std::optional<audio::Listening> how) {
     listening_ = how;
     if (system_.listen && !dead_) {  // else with the new connection
         system_.listen(how);
+    }
+}
+
+void GameSound::music_to_rear(std::optional<audio::Listening> how) {
+    if (system_.music_to_rear) {
+        system_.music_to_rear(how);
+    }
+}
+
+void GameSound::look_at_speakers() {
+    if (system_.look_at_speakers && !dead_) {
+        system_.look_at_speakers();
     }
 }
 
@@ -361,7 +398,7 @@ void GameSound::let_leave() {
     const double share = whole > 0 ? static_cast<double>(level_) / whole : 0.0;
     leaving_.push_back({.sink = std::move(music_sink_), .share = share, .passed = {}, .length = kCrossfade});
     if (spare_.empty()) {
-        music_sink_ = make_sink(0);
+        music_sink_ = make_music_sink(0);
     } else {
         music_sink_ = std::move(spare_.back());
         spare_.pop_back();
@@ -762,6 +799,7 @@ void take_sound_settings(GameSound& sound, audio::GameAudio& music, const Comfor
     sound.set_volumes(volumes_of(in_use));
     sound.set_features(features_of(in_use));
     sound.listen(listening_of(in_use));
+    sound.music_to_rear(rear_music_of(in_use));
     const bool other_device = sound.choose_device(in_use.sound_device);
     music.set_volumes(volumes_of(in_use));
     music.set_all_tracks(in_use.music_choice == MusicChoice::all);
@@ -1007,6 +1045,8 @@ bool GameSound::play(std::uint8_t entry, int pitch, const audio::EffectPlace* pl
     }
     Playing sound{.entry = entry, .samples = samples, .format = format};
     if (place != nullptr) {
+        audio::EffectPlace from = *place;
+        from.blast = audio::is_blast(entry);
         const auto make = [&sound](const std::vector<float>& of, std::uint32_t channels) {
             const std::span<const std::uint8_t> bytes = bytes_of(of);
             sound.made.assign(bytes.begin(), bytes.end());
@@ -1014,11 +1054,11 @@ bool GameSound::play(std::uint8_t entry, int pitch, const audio::EffectPlace* pl
             sound.format = {sound.format.rate, channels, audio::SampleKind::f32};
         };
         // The library makes the sides, or we do when there is none.
-        if (sink.open_at({format.rate, 1, audio::SampleKind::f32}, *place)) {
-            sound.place = *place;
+        if (sink.open_at({format.rate, 1, audio::SampleKind::f32}, from)) {
+            sound.place = from;
             make(audio::point_sound(samples, format), 1);
         } else {
-            make(audio::placed_sound(samples, format, audio::gains_at(*place)), 2);
+            make(audio::placed_sound(samples, format, audio::gains_at(from)), 2);
         }
     }
     if (!sound.place && !sink.open(sound.format)) {

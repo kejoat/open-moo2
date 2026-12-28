@@ -339,6 +339,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                 case platform::EventType::resized:
                 case platform::EventType::sound_device:
                 case platform::EventType::sound_device_gone:
+                case platform::EventType::sound_speakers:
                     break;
             }
         }

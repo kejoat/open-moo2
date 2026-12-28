@@ -71,11 +71,11 @@ private:
     audio::EffectPlace place_{};
 };
 
-// The largest step from one sample of a side to its next.
-float steepest(std::span<const float> mix) {
+// The largest step from one sample of a speaker to its next.
+float steepest(std::span<const float> mix, std::size_t channels) {
     float most = 0.0F;
-    for (std::size_t i = 2; i < mix.size(); ++i) {
-        most = std::max(most, std::abs(mix[i] - mix[i - 2]));
+    for (std::size_t i = channels; i < mix.size(); ++i) {
+        most = std::max(most, std::abs(mix[i] - mix[i - channels]));
     }
     return most;
 }
@@ -89,30 +89,32 @@ TEST_CASE("sound library: an effect that begins to fade or is stopped makes no t
     }
     content::DataFiles files = tones();
     REQUIRE(files.error().empty());
-    for (const Listening how : {Listening::speakers, Listening::headphones}) {
+    const std::uint8_t blast = audio::effect_entry(audio::Effect::explosion_large);  // also in the deep speaker (#1879)
+    for (const Listening how :
+         {Listening::speakers, Listening::headphones, Listening::surround_51, Listening::surround_71}) {
         const auto mixer = SpatialMixer::open(file, how);
         REQUIRE(mixer);
         app::GameSound out(&files, {.stream = [&mixer] { return std::make_unique<VoiceSink>(*mixer); }, .voices = 8},
                            100, 100);
         const auto next = [&mixer](std::size_t frames) {
-            std::vector<float> mix(frames * 2);
+            std::vector<float> mix(frames * mixer->channels());
             mixer->render(mix);
             return mix;
         };
         // One wave has 240 samples: the fade begins at twelve different points of it.
         for (std::size_t point = 0; point < 12; ++point) {
             for (const bool fade : {true, false}) {
-                CAPTURE(how == Listening::headphones, point, fade);
-                REQUIRE(out.play_effect_at(24, 0, {.across = -40}));
+                CAPTURE(static_cast<int>(how), point, fade);
+                REQUIRE(out.play_effect_at(blast, 0, {.across = -40}));
                 static_cast<void>(next(4800 + 20 * point));
-                const float usual = steepest(next(480));
+                const float usual = steepest(next(480), mixer->channels());
                 if (fade) {
-                    out.fade_effect(24);
+                    out.fade_effect(blast);
                 } else {
                     out.stop_effects();
                 }
                 const std::vector<float> after = next(480);
-                CHECK(steepest(after) < 2.0F * usual);
+                CHECK(steepest(after, mixer->channels()) < 2.0F * usual);
                 CHECK(std::ranges::max(after) > 0.02F);  // it goes on, falling
                 out.stop_effects();
                 static_cast<void>(next(4800));

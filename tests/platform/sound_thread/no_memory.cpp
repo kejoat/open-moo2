@@ -12,6 +12,7 @@
 #include <span>
 #include <vector>
 
+#include "openmoo2/audio/rear_music.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/spatial_mixer.hpp"
 
@@ -66,16 +67,17 @@ using namespace openmoo2;
 TEST_CASE("sound thread: the mix of 32 sounds with a place asks for no memory (#1878)", "[platform][audio]") {
     const std::filesystem::path file = platform::spatial_library_file(content::executable_dir());
     REQUIRE(std::filesystem::exists(file));
-    for (const audio::Listening how : {audio::Listening::speakers, audio::Listening::headphones}) {
+    for (const audio::Listening how : {audio::Listening::speakers, audio::Listening::headphones,
+                                       audio::Listening::surround_51, audio::Listening::surround_71}) {
         const auto mixer = platform::SpatialMixer::open(file, how);
         REQUIRE(mixer);
         const std::vector<float> sound(22050, 0.25F);
         std::vector<std::unique_ptr<platform::SpatialMixer::Voice>> voices;
         for (int i = 0; i < 32; ++i) {
             voices.push_back(mixer->voice());
-            REQUIRE(voices.back()->play(sound, 22050, {.across = 10 * i - 160}, 100));
+            REQUIRE(voices.back()->play(sound, 22050, {.across = 10 * i - 160, .blast = i % 2 == 0}, 100));
         }
-        std::vector<float> out(960);
+        std::vector<float> out(480 * mixer->channels());
         const int before = asked;
         for (int call = 0; call < 200; ++call) {  // two seconds: the sounds end meanwhile
             mixer->render(out);
@@ -92,4 +94,11 @@ TEST_CASE("sound thread: the mix of 32 sounds with a place asks for no memory (#
         }
     }
     CHECK(asked > 0);  // it does count
+    // The music from behind.
+    audio::RearMusic music;
+    const std::vector<float> stereo(960, 0.5F);
+    std::vector<float> out(480 * 8);
+    const int before = asked;
+    music.process(stereo, out, 8);
+    CHECK(asked == before);
 }

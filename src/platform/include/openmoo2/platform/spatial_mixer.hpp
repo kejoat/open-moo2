@@ -25,7 +25,7 @@ namespace openmoo2::platform {
 class SpatialMixer {
 public:
     static constexpr std::uint32_t kRate = 48000;  // what render() gives, whatever the sound card wants
-    static constexpr std::size_t kChannels = 2;
+    static constexpr std::size_t kMostChannels = 8;
 
     // Null when the file is missing or not what it should be, with one line in the log; never a box of the system.
     [[nodiscard]] static std::unique_ptr<SpatialMixer> open(const std::filesystem::path& file, audio::Listening how);
@@ -34,10 +34,12 @@ public:
     SpatialMixer& operator=(const SpatialMixer&) = delete;
 
     [[nodiscard]] audio::Listening listening() const noexcept;
+    [[nodiscard]] std::size_t channels() const noexcept;  // of what render() gives: audio::channels_of(listening())
     // Another way to listen; what plays goes on. Nobody may be in render() meanwhile. False: the library refuses, and
     // nothing can be said about what it does from now on.
     [[nodiscard]] bool listen(audio::Listening how);
-    // The next samples, the channels interleaved. For the sound thread: no lock, no memory, no log.
+    // The next samples, the channels interleaved in the order of audio::channels_of. For the sound thread: no lock, no
+    // memory, no log.
     void render(std::span<float> out) noexcept;
 
     struct Impl;
@@ -60,11 +62,15 @@ public:
 
     private:
         void apply_volume() const;
+        void play_deep(std::span<const float> samples, std::uint32_t rate);
         Impl& mixer_;
         unsigned source_ = 0;
         unsigned buffer_ = 0;
+        unsigned deep_source_ = 0;  // of a blast, for the speaker for deep sounds; made when it is first needed
+        unsigned deep_buffer_ = 0;
         std::size_t length_ = 0;
         float loud_ = 1.0F;  // of its place
+        float deep_loud_ = 1.0F;
         int percent_ = 100;
     };
     [[nodiscard]] std::unique_ptr<Voice> voice();

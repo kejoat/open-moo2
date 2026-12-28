@@ -7,6 +7,7 @@
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/alext.h>
+#include <AL/efx.h>
 
 #include <filesystem>
 
@@ -39,6 +40,19 @@ struct SpatialLibrary {
     LPALSOURCEPLAY play = nullptr;
     LPALSOURCESTOP stop = nullptr;
     LPALGETSTRINGISOFT text_at = nullptr;  // may be missing
+    // Effects of the library (#1879); one of them missing = none of them is used.
+    LPALGENEFFECTS new_effects = nullptr;
+    LPALDELETEEFFECTS delete_effects = nullptr;
+    LPALEFFECTI effect_int = nullptr;
+    LPALGENAUXILIARYEFFECTSLOTS new_slots = nullptr;
+    LPALDELETEAUXILIARYEFFECTSLOTS delete_slots = nullptr;
+    LPALAUXILIARYEFFECTSLOTI slot_int = nullptr;
+    LPALGENFILTERS new_filters = nullptr;
+    LPALDELETEFILTERS delete_filters = nullptr;
+    LPALFILTERI filter_int = nullptr;
+    LPALFILTERF filter_float = nullptr;
+    LPALSOURCE3I set_three = nullptr;
+    bool effects = false;
 };
 
 // Null with one line in the log when the file is missing, is no library for this system or lacks something. A library

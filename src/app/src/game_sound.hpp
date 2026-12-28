@@ -47,6 +47,8 @@ struct SoundFeatures {
 
 // How the player hears the places of sounds; none = there are no places.
 [[nodiscard]] std::optional<audio::Listening> listening_of(const ComfortSettings& in_use) noexcept;
+// The speakers among which music may also come from behind; none = the player does not want it.
+[[nodiscard]] std::optional<audio::Listening> rear_music_of(const ComfortSettings& in_use) noexcept;
 
 // So many effects sound at once: as in the original, and in the Remake (#1876).
 inline constexpr std::size_t kClassicVoices = 4;
@@ -67,6 +69,11 @@ struct SoundSystem {
     // Sounds with a place come from the library from now on (#1878), for this way to listen. Unset in Classic and where
     // nothing is played: the library is never loaded there.
     std::function<void(std::optional<audio::Listening>)> listen{};
+    // More than two speakers (#1879), the Remake's as well: a device for the music, unset = `stream`; whether it also
+    // comes from behind; and a look at how many speakers there are, after a device has changed.
+    std::function<std::unique_ptr<audio::AudioSink>()> music{};
+    std::function<void(std::optional<audio::Listening>)> music_to_rear{};
+    std::function<void()> look_at_speakers{};
 };
 // The devices of the player's computer, or silent ones for --mute and headless runs. Classic: every sound opens the
 // default device for itself, four effects at once. Remake: many on one device, whose limiter keeps their sum whole.
@@ -106,6 +113,10 @@ public:
     bool choose_device(const std::string& name);
     // How the player hears the places of sounds, none = there are no places. At once, also for what plays.
     void listen(std::optional<audio::Listening> how);
+    // Music softly from behind, too, where these speakers are there; at once.
+    void music_to_rear(std::optional<audio::Listening> how);
+    // A device has another number of speakers, or another one is the default now.
+    void look_at_speakers();
     // At once; a change of the music that runs goes on as it began.
     void set_features(const SoundFeatures& features);
     // The files in place of the game's sounds; null = none (#1883). A piece that plays and now has another file begins
@@ -144,6 +155,7 @@ public:
 private:
     // A sink for one channel.
     [[nodiscard]] std::unique_ptr<audio::VolumeSink> make_sink(int percent) const;
+    [[nodiscard]] std::unique_ptr<audio::VolumeSink> make_music_sink(int percent) const;
     // Tracks on their way out while the next one plays already (crossfade); what they need is in their queue.
     struct Leaving {
         std::unique_ptr<audio::VolumeSink> sink{};

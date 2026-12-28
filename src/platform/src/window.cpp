@@ -694,6 +694,11 @@ std::vector<Event> Window::poll_events() {
                     events.push_back({.type = EventType::sound_device_gone});
                 }
                 break;
+            case SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED:
+                if (!e.adevice.recording) {
+                    events.push_back({.type = EventType::sound_speakers});
+                }
+                break;
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 OPENMOO2_LOG_DEBUG("platform", "window resized, output {}x{} pixels", output_size().w, output_size().h);
                 events.push_back({.type = EventType::resized});

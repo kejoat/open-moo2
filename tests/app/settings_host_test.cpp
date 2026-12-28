@@ -45,6 +45,7 @@ struct Pages {
     Pages() : control(device, start(device), {}, {640, 480}), display(control) {
         host.picture = &picture;
         host.sound_devices = [] { return std::vector<std::string>{"Speakers", "Headphones"}; };
+        host.sound_channels = [] { return 8; };
     }
     static platform::StartPlan start(test::MadeUpDevice& device) {
         const platform::StartPlan plan = platform::plan_start(device.all, {.fullscreen = false});
@@ -407,4 +408,54 @@ TEST_CASE("settings pages: the sound devices of the moment, by names the fonts c
     v.sound_device = "never seen";
     CHECK(ui::step_setting(v, *row, 0));
     CHECK(v.sound_device.empty());
+}
+
+TEST_CASE("settings pages: only the speakers that the sound device has (#1879)", "[app][settings]") {
+    app::Session session;
+    int channels = 2;
+    app::SettingsHost host;
+    host.sound_channels = [&channels] { return channels; };
+    const auto find = [](std::vector<ui::SettingRow>& rows, std::string_view key) {
+        return std::ranges::find(rows, key, &ui::SettingRow::key);
+    };
+    auto rows = app::all_setting_rows(session, host, nullptr);
+    CHECK(find(rows, "music_rear") == rows.end());
+    const auto row = find(rows, "speakers");
+    REQUIRE(row != rows.end());
+    const auto labels = [&row] {
+        std::string out;
+        for (const ui::SettingChoice& choice : row->refresh()) {
+            out += std::string{choice.label.en} + "|";
+        }
+        return out;
+    };
+    CHECK(labels() == "As the device|Two speakers|Headphones|");
+    ComfortSettings v;
+    const auto shown = [&] {
+        row->choices = row->refresh();
+        return ui::setting_choice_label(v, *row).en;
+    };
+    CHECK(shown() == "As the device");
+    // Chosen where there were more: the choice stays, and the page says that it is not so now.
+    v.speakers = Speakers::surround_71;
+    CHECK(shown() == "Not with this device");
+    channels = 6;
+    CHECK(labels() == "As the device|Two speakers|Headphones|5.1|");
+    CHECK(shown() == "Not with this device");
+    channels = 8;
+    CHECK(shown() == "7.1");
+    CHECK(ui::step_setting(v, *row, 0));
+    CHECK(v.speakers == Speakers::automatic);
+    // Music from behind.
+    auto more = app::all_setting_rows(session, host, nullptr);
+    const auto rear = find(more, "music_rear");
+    REQUIRE(rear != more.end());
+    CHECK_FALSE(app::lock_by_setting(v, *rear));
+    v.speakers = Speakers::headphones;
+    CHECK(app::lock_by_setting(v, *rear));
+    v.speakers = Speakers::surround_51;
+    CHECK_FALSE(app::lock_by_setting(v, *rear));
+    CHECK_FALSE(v.music_rear);
+    CHECK(ui::step_setting(v, *rear, 0));
+    CHECK(v.music_rear);
 }

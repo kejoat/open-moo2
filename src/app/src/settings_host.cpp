@@ -272,6 +272,29 @@ ui::SettingRow sound_device_row(const SettingsHost& host) {
     return row;
 }
 
+// What the player listens with (#1879): only what the device of the moment has.
+constexpr std::string_view kSpeakersKey = "speakers";
+constexpr std::string_view kRearKey = "music_rear";
+
+// The row of ui/settings_rows.cpp has them all, 5.1 and 7.1 last.
+std::span<const ui::SettingChoice> speakers_for(std::span<const ui::SettingChoice> all, int channels) {
+    return all.first(all.size() - (channels >= 8 ? 0U : channels >= 6 ? 1U : 2U));
+}
+
+void fit_speaker_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& host) {
+    const auto channels = [&host] { return host.sound_channels ? host.sound_channels() : 2; };
+    if (channels() < 6) {
+        std::erase_if(rows, [](const ui::SettingRow& row) { return row.key == kRearKey; });
+    }
+    const auto row = std::ranges::find(rows, kSpeakersKey, &ui::SettingRow::key);
+    if (row != rows.end()) {
+        const auto all = row->choices;
+        row->choices = speakers_for(all, channels());
+        row->other = ui::Bilingual{"Not with this device", "Nicht mit diesem Gerät"};
+        row->refresh = [all, channels] { return speakers_for(all, channels()); };
+    }
+}
+
 // Settings of the program itself that the player can change while it runs.
 void add_program_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& host) {
     const auto get = [](const SettingsHost::ProgramSwitch& what) {
@@ -486,6 +509,7 @@ std::vector<ui::SettingRow> all_setting_rows(const Session& session, const Setti
     }
     rows.push_back(data_language_row(session));
     rows.push_back(sound_device_row(host));
+    fit_speaker_rows(rows, host);
     add_program_rows(rows, host);
     add_rules_rows(rows, session);
     return rows;
@@ -533,6 +557,9 @@ std::optional<ui::Bilingual> lock_by_setting(const ComfortSettings& values, cons
         return ui::Bilingual{"Not while \"No fades\" is on (page Accessibility): screens then change at once.",
                              "Nicht, solange \"Keine Überblendungen\" an ist (Seite Barrierefreiheit): Bildschirme "
                              "wechseln dann sofort."};
+    }
+    if (row.key == kRearKey && (values.speakers == Speakers::stereo || values.speakers == Speakers::headphones)) {
+        return ui::Bilingual{"Not with two speakers or headphones.", "Nicht mit zwei Lautsprechern oder Kopfhörern."};
     }
     return picture_size_lock(values, row);
 }

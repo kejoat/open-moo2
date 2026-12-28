@@ -46,10 +46,13 @@ constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Wid
 constexpr std::array<SettingChoice, 2> kMusicChoices{
     {{static_cast<int>(MusicChoice::original), {"As in the original", "Wie im Original"}},
      {static_cast<int>(MusicChoice::all), {"All, mixed", "Alle, gemischt"}}}};
-// What works today; 5.1 and 7.1 come with #1879.
-constexpr std::array<SettingChoice, 2> kSpeakerChoices{
-    {{static_cast<int>(Speakers::stereo), {"Two speakers", "Zwei Lautsprecher"}},
-     {static_cast<int>(Speakers::headphones), {"Headphones", "Kopfhörer"}}}};
+// app/settings_host.cpp leaves away the last ones where the device has fewer speakers (#1879).
+constexpr std::array<SettingChoice, 5> kSpeakerChoices{
+    {{static_cast<int>(Speakers::automatic), {"As the device", "Wie das Gerät"}},
+     {static_cast<int>(Speakers::stereo), {"Two speakers", "Zwei Lautsprecher"}},
+     {static_cast<int>(Speakers::headphones), {"Headphones", "Kopfhörer"}},
+     {static_cast<int>(Speakers::surround_51), {"5.1", "5.1"}},
+     {static_cast<int>(Speakers::surround_71), {"7.1", "7.1"}}}};
 constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
@@ -290,14 +293,16 @@ std::vector<SettingRow> make_rows() {
         {"The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.",
          "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
         &ComfortSettings::music_ducking));
+    rows.push_back(switch_row("music_rear", {"Music also from behind", "Musik auch von hinten"},
+        {"With 5.1 or 7.1 speakers the music also comes softly from behind. In front it stays as it is. Films and clicks stay in front.",
+         "Mit 5.1- oder 7.1-Lautsprechern kommt die Musik auch leise von hinten. Vorne bleibt sie, wie sie ist. Filme und Klicks bleiben vorne."},
+        &ComfortSettings::music_rear));
     rows.push_back({"speakers", SettingKind::choice, {"Speakers", "Lautsprecher"},
-        {"Headphones: the sounds of a battle lie around your head. Switch off the spatial sound of Windows for it (Windows Sonic, Dolby Atmos). Needs \"Sound from its place\".",
-         "Kopfhörer: Die Klänge eines Kampfes liegen rund um deinen Kopf. Schalte dafür den Raumklang von Windows aus (Windows Sonic, Dolby Atmos). Braucht \"Klang vom Ort des Geschehens\"."},
-        [](const ComfortSettings& v) {
-            return static_cast<int>(v.speakers == Speakers::headphones ? Speakers::headphones : Speakers::stereo);
-        },
+        {"What you listen with; 5.1 and 7.1 only stand here when the device has them. With headphones switch off the spatial sound of Windows. Needs \"Sound from its place\".",
+         "Womit du hörst; 5.1 und 7.1 stehen nur da, wenn das Gerät sie hat. Schalte bei Kopfhörern den Raumklang von Windows aus. Braucht \"Klang vom Ort des Geschehens\"."},
+        [](const ComfortSettings& v) { return static_cast<int>(v.speakers); },
         [](ComfortSettings& v, int kind) {
-            v.speakers = kind == static_cast<int>(Speakers::headphones) ? Speakers::headphones : Speakers::stereo;
+            v.speakers = static_cast<Speakers>(std::clamp(kind, 0, static_cast<int>(Speakers::surround_71)));
         },
         kSpeakerChoices});
     rows.back().reset = [](ComfortSettings& v) { v.speakers = Speakers::automatic; };

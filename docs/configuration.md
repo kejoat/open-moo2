@@ -308,6 +308,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #music_ducking = false
 
+## With 5.1 or 7.1 speakers the music also comes softly from behind. In front it stays as it is; films and
+## clicks stay in front.
+## Values: true or false. Default: false. Example: music_rear = true
+## Only in the Remake.
+#music_rear = false
+
 ## --- Output ---
 
 ## The device that plays the sound, by its full name in the system. Easiest is to choose it in the settings
@@ -316,9 +322,10 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #sound_device = auto
 
-## What you listen with. headphones = with sound_places the sounds of a battle lie around your head; switch off
-## the spatial sound of Windows then (Windows Sonic, Dolby Atmos), both together sound wrong. All others are
-## two speakers for now, also 5.1 and 7.1.
+## What you listen with; the sounds of sound_places come from there. auto = as many speakers as the device has.
+## headphones = around your head; switch off the spatial sound of Windows then (Windows Sonic, Dolby Atmos),
+## both together sound wrong. 5.1 and 7.1 = around you, blasts also from the speaker for deep sounds; a device
+## with fewer speakers plays what it has.
 ## Values: auto, stereo, headphones, 5.1 or 7.1. Default: auto. Example: speakers = headphones
 ## Only in the Remake.
 #speakers = auto

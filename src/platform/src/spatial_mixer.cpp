@@ -8,6 +8,7 @@
 #include <numbers>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "spatial_library.hpp"
@@ -19,6 +20,10 @@ namespace {
 constexpr float kListener = 4.0F;
 // Its head data make a sound quieter than two speakers do: by 5 to 6.6 dB, measured with noise (tests/platform).
 constexpr float kHeadphones = 2.0F;
+// So that more speakers are together as loud as two: they were 3 dB quieter, measured the same way.
+constexpr float kSurround = std::numbers::sqrt2_v<float>;
+// A blast in the speaker for deep sounds: amplifiers play that channel 10 dB louder than all others.
+constexpr float kDeepLoud = 0.5F;
 
 // Where a source stands, on a circle around the listener.
 struct Source {
@@ -42,6 +47,26 @@ Source between_speakers(const audio::EffectPlace& place) {
             .loud = both / (1.0F + 2.0F * k * std::sqrt(1.0F - sine * sine))};
 }
 
+// For the log.
+const char* name_of(audio::Listening how) {
+    switch (how) {
+        case audio::Listening::headphones:
+            return "headphones";
+        case audio::Listening::surround_51:
+            return "5.1 speakers";
+        case audio::Listening::surround_71:
+            return "7.1 speakers";
+        case audio::Listening::speakers:
+        case audio::Listening::by_device:
+            break;
+    }
+    return "two speakers";
+}
+
+bool is_surround(audio::Listening how) {
+    return audio::channels_of(how) > 2;
+}
+
 }  // namespace
 
 struct SpatialMixer::Impl {
@@ -51,12 +76,22 @@ struct SpatialMixer::Impl {
     audio::Listening wanted = audio::Listening::speakers;
     bool around_head = false;  // the library does it, too
     int resampler = -1;        // the best it has; -1 = its default
+    // The way to the speaker for deep sounds (#1879), and the filter that lets nothing go to the others.
+    ALuint deep_effect = 0;
+    ALuint deep_slot = 0;
+    ALuint nothing = 0;
 
     Impl() = default;
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
     ~Impl() {
         if (context != nullptr) {
+            if (deep_slot != 0) {
+                use();
+                al->delete_slots(1, &deep_slot);
+                al->delete_effects(1, &deep_effect);
+                al->delete_filters(1, &nothing);
+            }
             al->make_current(nullptr);
             al->destroy_context(context);
         }
@@ -65,26 +100,36 @@ struct SpatialMixer::Impl {
         }
     }
 
+    [[nodiscard]] const char* sounds_like() const {
+        const bool no_head = wanted == audio::Listening::headphones && !around_head;
+        return name_of(no_head ? audio::Listening::speakers : wanted);
+    }
+
     // Every order goes to the context that was made current last.
     void use() const { al->make_current(context); }
 
-    // Floating point for two ears or two speakers, without the library's own limiter: ours comes after the sum of all.
+    // Floating point for these ears or speakers, without the library's own limiter: ours comes after the sum of all.
     [[nodiscard]] static std::array<ALCint, 15> format(audio::Listening how) {
         const bool head = how == audio::Listening::headphones;
+        const bool more = is_surround(how);
         return {ALC_FREQUENCY,
                 static_cast<ALCint>(kRate),
                 ALC_FORMAT_CHANNELS_SOFT,
-                ALC_STEREO_SOFT,
+                how == audio::Listening::surround_71   ? ALC_7POINT1_SOFT
+                : how == audio::Listening::surround_51 ? ALC_5POINT1_SOFT
+                                                       : ALC_STEREO_SOFT,
                 ALC_FORMAT_TYPE_SOFT,
                 ALC_FLOAT_SOFT,
                 ALC_HRTF_SOFT,
                 head ? ALC_TRUE : ALC_FALSE,
                 ALC_OUTPUT_MODE_SOFT,
-                head ? ALC_STEREO_HRTF_SOFT : ALC_STEREO_BASIC_SOFT,
+                head   ? ALC_STEREO_HRTF_SOFT
+                : more ? ALC_ANY_SOFT
+                       : ALC_STEREO_BASIC_SOFT,
                 ALC_OUTPUT_LIMITER_SOFT,
                 ALC_FALSE,
                 ALC_MAX_AUXILIARY_SENDS,
-                0,  // rooms (#1880) will need one
+                more ? 1 : 0,  // the speaker for deep sounds; rooms (#1880) will need one always
                 0};
     }
     // What the library made of it.
@@ -95,6 +140,32 @@ struct SpatialMixer::Impl {
         around_head = head != ALC_FALSE;
         if (how == audio::Listening::headphones && !around_head) {
             OPENMOO2_LOG_WARN("platform", "the sound library has no data of a head: sounds go from left to right only");
+        }
+        if (is_surround(how) && deep_slot == 0) {
+            find_deep();
+        }
+    }
+    // The way to the speaker for deep sounds. Without it blasts sound like everything else.
+    void find_deep() {
+        if (!al->effects || al->has_extension(device, "ALC_EXT_EFX") == ALC_FALSE ||
+            al->has_extension(device, "ALC_EXT_DEDICATED") == ALC_FALSE) {
+            OPENMOO2_LOG_INFO("platform", "the sound library has nothing for the speaker for deep sounds");
+            return;
+        }
+        static_cast<void>(al->error());
+        al->new_effects(1, &deep_effect);
+        al->new_slots(1, &deep_slot);
+        al->new_filters(1, &nothing);
+        al->effect_int(deep_effect, AL_EFFECT_TYPE, AL_EFFECT_DEDICATED_LOW_FREQUENCY_EFFECT);
+        al->slot_int(deep_slot, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(deep_effect));
+        al->filter_int(nothing, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+        al->filter_float(nothing, AL_LOWPASS_GAIN, 0.0F);
+        if (const ALenum error = al->error(); error != AL_NO_ERROR) {
+            OPENMOO2_LOG_WARN("platform", "no way to the speaker for deep sounds: error {:#x}", error);
+            al->delete_slots(1, &deep_slot);
+            al->delete_effects(1, &deep_effect);
+            al->delete_filters(1, &nothing);
+            deep_slot = deep_effect = nothing = 0;
         }
     }
     void find_resampler() {
@@ -133,7 +204,7 @@ std::unique_ptr<SpatialMixer> SpatialMixer::open(const std::filesystem::path& fi
     impl->look(how);
     const char* const version = impl->al->text(AL_VERSION);
     OPENMOO2_LOG_INFO("platform", "sounds with a place: {} ({}), {}", file.filename().string(),
-                      version != nullptr ? version : "no version", impl->around_head ? "headphones" : "two speakers");
+                      version != nullptr ? version : "no version", impl->sounds_like());
     static_cast<void>(impl->al->error());
     return std::unique_ptr<SpatialMixer>(new SpatialMixer(std::move(impl)));
 }
@@ -142,23 +213,27 @@ audio::Listening SpatialMixer::listening() const noexcept {
     return impl_->wanted;
 }
 
+std::size_t SpatialMixer::channels() const noexcept {
+    return audio::channels_of(impl_->wanted);
+}
+
 bool SpatialMixer::listen(audio::Listening how) {
     if (how == impl_->wanted) {
         return true;
     }
+    impl_->use();
     const auto format = Impl::format(how);
     if (impl_->al->reset_device(impl_->device, format.data()) == ALC_FALSE) {
-        OPENMOO2_LOG_WARN("platform", "the sound library does not change to {}",
-                          how == audio::Listening::headphones ? "headphones" : "two speakers");
+        OPENMOO2_LOG_WARN("platform", "the sound library does not change to {}", name_of(how));
         return false;
     }
     impl_->look(how);
-    OPENMOO2_LOG_INFO("platform", "sounds with a place: now {}", impl_->around_head ? "headphones" : "two speakers");
+    OPENMOO2_LOG_INFO("platform", "sounds with a place: now {}", impl_->sounds_like());
     return true;
 }
 
 void SpatialMixer::render(std::span<float> out) noexcept {
-    impl_->al->render(impl_->device, out.data(), static_cast<ALCsizei>(out.size() / kChannels));
+    impl_->al->render(impl_->device, out.data(), static_cast<ALCsizei>(out.size() / channels()));
     for (float& sample : out) {
         // From an exchanged library: one value that is no number would silence our limiter for good.
         sample = std::isfinite(sample) ? sample : 0.0F;
@@ -183,6 +258,26 @@ SpatialMixer::Voice::~Voice() {
     stop();
     mixer_.al->delete_sources(1, &source_);
     mixer_.al->delete_buffers(1, &buffer_);
+    if (deep_source_ != 0) {
+        mixer_.al->delete_sources(1, &deep_source_);
+        mixer_.al->delete_buffers(1, &deep_buffer_);
+    }
+}
+
+// The deep part of a blast, only for its own speaker.
+void SpatialMixer::Voice::play_deep(std::span<const float> samples, std::uint32_t rate) {
+    const SpatialLibrary& al = *mixer_.al;
+    if (deep_source_ == 0) {
+        al.new_sources(1, &deep_source_);
+        al.new_buffers(1, &deep_buffer_);
+        al.set_int(deep_source_, AL_SOURCE_RELATIVE, AL_TRUE);
+        al.set_int(deep_source_, AL_DIRECT_FILTER, static_cast<ALint>(mixer_.nothing));
+    }
+    const std::vector<float> deep = audio::deep_part(samples, rate);
+    al.give_samples(deep_buffer_, AL_FORMAT_MONO_FLOAT32, deep.data(),
+                    static_cast<ALsizei>(deep.size() * sizeof(float)), static_cast<ALsizei>(rate));
+    al.set_int(deep_source_, AL_BUFFER, static_cast<ALint>(deep_buffer_));
+    al.set_three(deep_source_, AL_AUXILIARY_SEND_FILTER, static_cast<ALint>(mixer_.deep_slot), 0, AL_FILTER_NULL);
 }
 
 bool SpatialMixer::Voice::play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
@@ -197,13 +292,24 @@ bool SpatialMixer::Voice::play(std::span<const float> samples, std::uint32_t rat
     if (mixer_.around_head) {
         const audio::HeadPlace head = audio::head_place(place);
         at = {.degrees = head.degrees, .loud = head.loud * kHeadphones};
+    } else if (is_surround(mixer_.wanted)) {
+        const audio::HeadPlace ring = audio::ring_place(place);
+        at = {.degrees = ring.degrees, .loud = ring.loud * kSurround};
+    }
+    const bool deep = place.blast && is_surround(mixer_.wanted) && mixer_.deep_slot != 0;
+    if (deep) {
+        play_deep(samples, rate);
     }
     const float turn = at.degrees * std::numbers::pi_v<float> / 180.0F;
     al.set_point(source_, AL_POSITION, std::sin(turn), 0.0F, -std::cos(turn));
     loud_ = at.loud;
+    deep_loud_ = audio::ring_place(place).loud * kDeepLoud;
     percent_ = percent;
     apply_volume();
     al.play(source_);
+    if (deep) {
+        al.play(deep_source_);
+    }
     if (const ALenum error = al.error(); error != AL_NO_ERROR) {
         OPENMOO2_LOG_WARN("platform", "the sound library refuses a sound of {} samples, {} Hz: error {:#x}",
                           samples.size(), rate, error);
@@ -238,12 +344,19 @@ void SpatialMixer::Voice::set_volume(int percent) {
 void SpatialMixer::Voice::apply_volume() const {
     const float share = static_cast<float>(std::clamp(percent_, 0, 100)) / 100.0F;
     mixer_.al->set_float(source_, AL_GAIN, std::min(loud_ * share / kListener, 1.0F));
+    if (deep_source_ != 0) {
+        mixer_.al->set_float(deep_source_, AL_GAIN, std::min(deep_loud_ * share / kListener, 1.0F));
+    }
 }
 
 void SpatialMixer::Voice::stop() {
     mixer_.use();
     mixer_.al->stop(source_);
     mixer_.al->set_int(source_, AL_BUFFER, 0);
+    if (deep_source_ != 0) {
+        mixer_.al->stop(deep_source_);
+        mixer_.al->set_int(deep_source_, AL_BUFFER, 0);
+    }
     length_ = 0;
 }
 
