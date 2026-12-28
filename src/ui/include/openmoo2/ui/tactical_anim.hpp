@@ -189,6 +189,7 @@ private:
     std::optional<OldFacing> old_facing_{};
     int first_ship_ = -1;      // the ship of the battle's first turn, as the first panel names it (#1781)
     bool first_over_ = false;  // a panel was made for another ship since
+    bool opened_ = false;      // the battle has shown a picture
     int turned_ = -1;          // the ship that has just turned a step where it is; stacks that reach it hit it now
     std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();  // fields that run on over battles
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before

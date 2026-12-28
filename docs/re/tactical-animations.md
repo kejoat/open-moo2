@@ -64,7 +64,7 @@ Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (s
   player's ship after one of the computer has no tabs in it, the computer's ship after one of the player with AUTO still has them once.
   **The first ship turn of a battle** has the lit tab also when the computer plays it, unless AUTO is on for the side of the player at the screen. Reason: every picture draws the buttons whose
   click fields exist (0x11E718, called by 0x124ECB). The routine that makes them (0x465D0) leaves them out for a computer's ship and with AUTO; the battle calls it once before a ship
-  is named (0x48A43) and next with the second ship's turn. *Verified* 2026-12-28 (#1781: the number of fields and the tab's pixels at every picture of the first two turns; two recorded battles with AUTO).
+  is named (0x48A43) and next with the second ship's turn. The pictures before that call (the first one, two when a ship of the player begins) are without them. *Verified* 2026-12-28 (#1781: the number of fields and the tab's pixels at every picture of the first two turns; two recorded battles with AUTO).
 - **No ring** round the ship.
 - **Radar** (0x2f172): it belongs to the panel, so all blobs keep their places from when the screen was made. Each picture then draws the
   current ship's pulsing blob where the ship is now (0x2f4ee), so after a flight there are two blobs until the screen is made again. The old
