@@ -1712,6 +1712,17 @@
    }
   },
   {
+   "id": "player-copy-clicks",
+   "why": "the same with the clicks of everything that opens from the screens, a run of its own for its time (#1567, #472)",
+   "tests": [
+    "player copy: every screen and click of a person looks the same from his copy"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "player-copy",
    "why": "every screen of a person looks the same from his copy of the game, and a secret of the others changes no byte of it (#1567)",
    "tests": [
