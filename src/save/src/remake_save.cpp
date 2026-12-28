@@ -266,6 +266,13 @@ std::string latin1_to_utf8(std::string_view latin1) {
     return out;
 }
 
+// The name of a save as the text value it becomes: a line break, which only a damaged or edited original has, is a
+// blank. Else the game could never be saved in the Remake's format.
+std::string on_one_line(std::string text) {
+    std::ranges::replace_if(text, [](char c) { return c == '\n' || c == '\r'; }, ' ');
+    return text;
+}
+
 // A text value is valid UTF-8 without line breaks or NUL, at most one line long.
 bool is_text_value(std::string_view s) {
     return s.size() < kRemakeMaxLine && s.find_first_of(std::string_view{"\n\r\0", 3}) == std::string_view::npos &&
@@ -1907,7 +1914,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     out.stardate_x10 = get32(b, kStardateOffset);
     out.save_slot = b[kSaveSlotOffset];
     out.rng_state = get32(b, kRngOffset);
-    out.description = latin1_to_utf8(save.header.description);
+    out.description = on_one_line(latin1_to_utf8(save.header.description));
     // Cut the flat image into the tables, the header and the tail.
     for (const OriginalTable& t : kOriginalTables) {
         RemakeTable table;
@@ -2036,8 +2043,9 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
     const auto old_text = std::ranges::find(b.begin() + kDescriptionOffset,
                                             b.begin() + kDescriptionOffset + kDescriptionSize, std::uint8_t{0});
     // Rewritten only when changed: an original's text may fill all 37 bytes without a NUL, a new one holds 36.
-    if (!std::equal(b.begin() + kDescriptionOffset, old_text, latin1.begin(), latin1.end(),
-                    [](std::uint8_t x, char y) { return x == static_cast<std::uint8_t>(y); })) {
+    if (!std::equal(b.begin() + kDescriptionOffset, old_text, latin1.begin(), latin1.end(), [](std::uint8_t x, char y) {
+            return x == static_cast<std::uint8_t>(y) || (y == ' ' && (x == '\n' || x == '\r'));
+        })) {
         if (latin1.size() > kDescriptionSize - 1) {
             return unfit(std::format("the description \"{}\" has {} characters, the original holds {}",
                                      save.description, latin1.size(), kDescriptionSize - 1));
