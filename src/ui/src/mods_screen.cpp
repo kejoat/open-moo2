@@ -246,7 +246,7 @@ ClickSound ModsScreen::click_sound(render::Point at) const {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
     const bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at)) ||
-                       (has_check() && mods_check_rect().contains(at));
+                       (has_check() && mods_check_rect().contains(at)) || (cut_ && mods_text_rect().contains(at));
     return field ? ClickSound::field : ClickSound::none;
 }
 

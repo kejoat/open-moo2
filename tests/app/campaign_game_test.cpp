@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 
@@ -32,6 +33,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -970,4 +972,33 @@ TEST_CASE("campaign: a map that took one turn says so in the box of the end (#18
     INFO(said(Language::english));
     CHECK(said(Language::english).find(": 1 turn, 1 point\n") != std::string::npos);
     CHECK(said(Language::german).find(": 1 Spielzug, 1 Punkt\n") != std::string::npos);
+}
+
+TEST_CASE("campaign list: a title of blanks gives the folder's name (needs MOO2_LBX_DIR)", "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::filesystem::path root = test::unique_root("campaign-blank-title");
+    std::filesystem::create_directories(root / "nameless" / "text");
+    auto files = test::small_files();
+    files.files[1].second = test::with(files.files[1].second, "\"title\": \"Small\"", "\"title\": \"   \"");
+    for (const auto& [name, text] : files.files) {
+        std::ofstream(root / "nameless" / name, std::ios::binary) << text;
+    }
+    app::Options options;
+    options.data_dir = dir;
+    options.campaign_dir = content::to_utf8(root);
+    options.rules_dir = content::to_utf8(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    app::open_assets(session);
+    const auto list = app::open_campaign_list(options, session);
+    REQUIRE(list.has_value());
+    const auto* screen = dynamic_cast<const ui::CampaignListScreen*>(list->get());
+    REQUIRE(screen != nullptr);
+    REQUIRE_FALSE(screen->rows().empty());
+    CHECK(screen->rows().front().title == "nameless");
+    std::filesystem::remove_all(root);
 }

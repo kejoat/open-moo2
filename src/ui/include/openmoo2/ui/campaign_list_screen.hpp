@@ -87,6 +87,7 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> chosen() const noexcept { return chosen_; }
     [[nodiscard]] std::size_t level() const noexcept { return level_; }
+    [[nodiscard]] const std::vector<CampaignRow>& rows() const noexcept { return rows_; }
 
 private:
     Transition key(const InputEvent& event);

@@ -354,9 +354,11 @@ render::Point draw_help_box(Surface& surface, const NativePainter& painter, cons
 // The title of that box as font text, in as many lines as the box's width asks for.
 [[nodiscard]] std::vector<std::string> help_title_lines(const NativePainter& painter, std::string_view title);
 
-// NativePainter::wrap for a text of several paragraphs: a line break (\n) begins a new line.
+// NativePainter::wrap for a text of several paragraphs: a line break (\n) begins a new line. With `keep_empty` two of
+// them leave a line without words, else it is left out.
 [[nodiscard]] std::vector<std::string> wrap_paragraphs(const NativePainter& painter, const TextLook& look,
-                                                       std::string_view text, std::int32_t width);
+                                                       std::string_view text, std::int32_t width,
+                                                       bool keep_empty = false);
 
 // Takes the last character off a UTF-8 text, with all its bytes; an empty text stays empty.
 void drop_last_character(std::string& text);
