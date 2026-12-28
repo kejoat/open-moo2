@@ -81,22 +81,22 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         const bool asks = state_ == LeaderOfferState::question;
-        return original_letters(key, asks ? "rh" : "ny", asks && reject_help_ != nullptr);
+        return original_letters(key, asks ? "rh" : "ny", false);
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }
     void set_brings(GiftWords brings) { brings_ = std::move(brings); }
-    // Classic: Escape at the question opens the help of REJECT, a text with the leader's name and price (seen in the
-    // original 2026-12-27, #1560). `open` makes the box.
-    using RejectHelp = std::function<std::unique_ptr<Screen>(std::string title, std::string text)>;
-    void set_reject_help(RejectHelp open) { reject_help_ = std::move(open); }
+    // Classic: a right click on a button of the question opens its help, a text with the leader's name and price.
+    // `open` makes the box.
+    using ButtonHelp = std::function<std::unique_ptr<Screen>(std::string title, std::string text)>;
+    void set_button_help(ButtonHelp open) { button_help_ = std::move(open); }
 
 private:
     Transition decide(bool hire);
     Transition close(bool hire);
-    Transition explain_reject() const;
+    Transition explain(bool hire) const;
     std::shared_ptr<const LeaderOfferArt> art_;
     sim::LeaderRow row_;
     std::size_t kind_;
@@ -105,7 +105,7 @@ private:
     GiftWords brings_{};
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
-    RejectHelp reject_help_{};
+    ButtonHelp button_help_{};
     // HIRE and REJECT held down, in the colours of the screen below (made by draw()).
     std::array<std::shared_ptr<const render::Sprite>, 2> pressed_{};
 };
