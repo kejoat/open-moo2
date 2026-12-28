@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -34,6 +35,7 @@
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -126,6 +128,26 @@ bool contains(std::string_view text, std::string_view part) {
 // The small campaign, never lost by time.
 std::string patient() {
     return test::with(test::small_campaign(), ", \"until_turn\": { \"easy\": 30, \"normal\": 20, \"hard\": 10 }", "");
+}
+
+// The same, won after two turns, with a second map behind the first one.
+std::string two_maps() {
+    std::string json =
+        test::with(patient(), "\"is\": \"owns_systems\", \"who\": \"player\", \"count\": 3 }, \"hold_turns\": 2",
+                   "\"is\": \"turn_reached\", \"turn\": 2 }");
+    json = test::with(json, "\"to\": \"good\"", "\"to\": \"second\"");
+    return test::with(json, "{ \"id\": \"good\"", R"({ "id": "second", "kind": "map", "title": "first.title",
+"galaxy": { "source": "generated", "seed": 7, "size": 0 },
+"empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
+"goals": [{ "id": "go", "need": "required", "points": 1, "when": { "is": "turn_reached", "turn": 5 } }],
+"links": [{ "on": "won", "to": "good" }] },
+{ "id": "good")");
+}
+
+// The date of a save in the game's folder, 0 = there is none.
+int date_in(const Game& g, const std::string& name) {
+    const fs::path file = g.session.save_dir / (name + ".omsave");
+    return fs::exists(file) ? static_cast<int>(app::read_save_slot(file, 1).stardate_x10) : 0;
 }
 
 }  // namespace
@@ -970,4 +992,62 @@ TEST_CASE("campaign: a map that took one turn says so in the box of the end (#18
     INFO(said(Language::english));
     CHECK(said(Language::english).find(": 1 turn, 1 point\n") != std::string::npos);
     CHECK(said(Language::german).find(": 1 Spielzug, 1 Punkt\n") != std::string::npos);
+}
+
+TEST_CASE("campaign game: the state before a won map stays when the won one is saved (#2002)",
+          "[app][campaign][saves][kept]") {
+    Game g = running_game("campaign-won-kept", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    REQUIRE(app::end_turn(g.session).empty());  // 3500.0: the auto-save before the turn
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::campaign_map_ended(g.session));
+    REQUIRE(date_in(g, "SAVE10") == 35000);
+    CHECK(app::close_program(g.options, g.session, true) == nullptr);  // the X at the result
+    CHECK(date_in(g, "SAVE10") == 35002);
+    CHECK(date_in(g, "KEPT1") == 35000);  // the map can still be won better
+}
+
+TEST_CASE("campaign game: a next map that cannot start takes neither the won map nor the state before (#2002)",
+          "[app][campaign][saves]") {
+    const bool saved = GENERATE(true, false);  // whether the campaign allows saving
+    CAPTURE(saved);
+    Game g = running_game(saved ? "campaign-no-next" : "campaign-no-next-never", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, saved ? two_maps()
+                                  : test::with(two_maps(), "\"start\": \"first\",",
+                                               "\"start\": \"first\", \"saving\": \"never\","));
+    app::install_campaigns(g.options, g.session);  // the made-up data makes no second map
+    g.session.in_game = true;
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::campaign_map_ended(g.session));
+    g.session.pending_reports.clear();
+    g.session.pending_news.clear();
+    auto map = app::build_galaxy_map(g.session, "end");
+    REQUIRE(map.has_value());
+    app::arm_campaign_end(g.session, **map);
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    stack.push(std::move(*map));
+    std::string title;
+    for (int n = 0; n < 60 && title != "Campaign"; ++n) {
+        stack.tick();
+        if (const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(stack.top()); box != nullptr) {
+            title = box->title();
+            if (title != "Campaign") {
+                ui::InputEvent enter;
+                enter.type = ui::InputEvent::Type::key_down;
+                enter.key = ui::Key::enter;
+                stack.next_key_counts();  // no player: the test does not wait
+                stack.handle(enter);
+            }
+        }
+    }
+    INFO(title);
+    REQUIRE(title == "Campaign");  // why the next map cannot start; the program may end while it stands
+    CHECK(date_in(g, "SAVE10") == (saved ? 35002 : 0));
+    CHECK(date_in(g, "KEPT1") == (saved ? 35000 : 0));
+    CHECK(date_in(g, "CLOSED") == 0);
 }
