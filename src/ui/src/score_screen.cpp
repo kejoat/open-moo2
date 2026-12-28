@@ -627,9 +627,12 @@ Transition HallScreen::tick() {
     return Transition::stay();
 }
 
-// A click or key goes on.
+// A click or key goes on. The original does nothing at a right click (seen 2026-12-28); in the Remake it leaves, too,
+// as it does elsewhere (#1849).
 Transition HallScreen::handle(const InputEvent& event) {
-    if (!goes_on(event, keys_, false)) {
+    const bool right = keys_ == EndPageKeys::any_key && event.type == InputEvent::Type::mouse_down &&
+                       event.button == MouseButton::right;
+    if (!right && !goes_on(event, keys_, false)) {
         return Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("ui", "hall of fame: done");
