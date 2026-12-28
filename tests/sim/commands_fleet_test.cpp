@@ -167,6 +167,18 @@ TEST_CASE("fleet orders: a ship gets a new name", "[commands][fleet-orders]") {
     CHECK(s.ships.u32(1, 4) == 0);
     CHECK(parse_command("rename-ship 0 1").error().find("needs a player") != std::string::npos);
     CHECK(!parse_command("rename-ship 0 1 A%2").has_value());
+    // A control character would hide the rest of the name on the screen (#2146).
+    for (const std::string_view text :
+         {"rename-ship 0 1 Alpha%15Beta", "rename-ship 0 1 A%0AB", "rename-ship 0 1 A%00B", "rename-ship 0 1 A%7F"}) {
+        CAPTURE(text);
+        const auto bad = parse_command(text);
+        REQUIRE(bad.has_value());
+        CHECK(apply_command(s, classic_rules(), *bad).refusal == CommandRefusal::bad_name);
+        CHECK(s.ships.u32(1, 0) == 0x0077654E);
+    }
+    const auto good = parse_command("rename-ship 0 1 A%20%23%25%FC");
+    REQUIRE(good.has_value());
+    CHECK(apply_command(s, classic_rules(), *good).ok());
 }
 
 TEST_CASE("fleet orders: scrapping pays a quarter of the cost at an own colony and frees the officer",
