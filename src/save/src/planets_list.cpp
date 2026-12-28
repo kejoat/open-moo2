@@ -297,9 +297,21 @@ Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::P
                           .max_population = economy.max_population(planet, viewer)};
 }
 
+void plan_list_trip(const SaveFile& save, const sim::PlanetsListView& view, sim::PlanetsListShip& ship,
+                    std::size_t star) {
+    if (view.hyperspace_flux && !view.flies_through_flux) {  // the trip planner refuses every trip
+        ship.eta[star] = kNoEta;
+        ship.blocked[star] = 0;
+        return;
+    }
+    const TripPlan plan = plan_trip(save, ship.slot, star);
+    ship.eta[star] = plan.ok ? plan.eta : kNoEta;
+    ship.blocked[star] = plan.blocked ? 1 : 0;
+}
+
 Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
                                                                const sim::EconomyRules& rules, std::string_view name,
-                                                               const sim::ViewOptions& options) {
+                                                               const sim::ViewOptions& options, ListTrips trips) {
     auto state = to_economy_state_for(save, viewer, options, name);
     if (!state) {
         return Unexpected{state.error()};
@@ -334,7 +346,6 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     out.map_scale = galaxy->whole_galaxy_scale;
     out.hyperspace_flux = game->hyperspace_flux;
     out.flies_through_flux = me.raw[kPlayerFastShipsOffset] != 0;
-    const bool held = out.hyperspace_flux && !out.flies_through_flux;  // the trip planner refuses every trip
     const MapShift shift = small_map_shift(*galaxy);
 
     // The small map's stars.
@@ -458,10 +469,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         }
         entry.eta.assign(star_count, 255);
         entry.blocked.assign(star_count, 0);
-        for (std::size_t s = 0; s < star_count; ++s) {
-            const TripPlan plan = plan_trip(save, slot, s);
-            entry.eta[s] = plan.ok && !held ? plan.eta : kNoEta;
-            entry.blocked[s] = plan.blocked && !held ? 1 : 0;
+        for (std::size_t s = 0; s < star_count && trips == ListTrips::planned; ++s) {
+            plan_list_trip(save, out, entry, s);
         }
         out.ships.push_back(std::move(entry));
     }

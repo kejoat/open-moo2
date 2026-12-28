@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The planets list in a galaxy of 254 stars with 80 own stars, an ally and 20 colony ships (#1516): what is in reach is
 // the same as with the plain search in the original's order, and a hidden test measures how long the list takes to
-// open:
+// open with 100 of them (#1957):
 //   MOO2_LBX_DIR=<data folder> openmoo2_tests "[.planets-perf]"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -28,6 +28,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/trip_planner.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -44,7 +45,7 @@ constexpr std::uint8_t kAlliance = 2;
 
 // The game: 213 stars of the generator, the others beside the first ones, every ninth of them a black hole. The own
 // stars are spread over the galaxy, the ally has every tenth star.
-save::SaveFile large_game() {
+save::SaveFile large_game(int settlers = kSettlers) {
     auto in = test::make_input(8, 3, 1, 0x1516'0254);
     auto settings = sim::new_game_galaxy_settings(in.settings, in.start, test::rules().leaders, 0x1516'0254);
     settings.options = sim::galaxy_options_from({"opt.galaxy.triple_stars"});
@@ -121,7 +122,7 @@ save::SaveFile large_game() {
         }
     }
     REQUIRE(settler >= 0);
-    for (int k = 1; k < kSettlers; ++k) {
+    for (int k = 1; k < settlers; ++k) {
         const int ship = state->num_ships++;
         for (int at = 0; at < ships.record_size(); ++at) {
             ships.w8(ship, at, ships.u8(settler, at));
@@ -266,7 +267,7 @@ TEST_CASE("planets list: how long it takes to open with 254 stars (#1516)", "[.p
     beside.rules_hash = loaded->rules_hash;
     beside.options =
         sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
-    save::SaveFile game = large_game();
+    save::SaveFile game = large_game(100);
     game.players[0].raw[kTreaty + 1] = kAlliance;
     game.players[1].raw[kTreaty] = kAlliance;
     const std::string error = save::write_remake_game(root / "a.omsave", game, beside, save::kOriginNewGame, "");
@@ -296,4 +297,63 @@ TEST_CASE("planets list: how long it takes to open with 254 stars (#1516)", "[.p
         std::cout << "planets list: opened in " << list << " ms, the view alone " << view << " ms\n";
     }
     fs::remove_all(root);
+}
+
+// The list plans each trip once, and who needs none of them asks for none.
+TEST_CASE("planets list: the trips of a ship to all stars at once are those to each star (#1957)",
+          "[app][planets][large]") {
+    save::SaveFile game = large_game();
+    auto state = save::to_turn_state(game, "planets");
+    REQUIRE(state.has_value());
+    std::vector<std::uint16_t> settlers;
+    for (std::size_t s = 0; s < game.ship_count; ++s) {
+        if (game.ships[s].owner == 0 && game.ships[s].raw[kShipKind] == 1) {
+            settlers.push_back(static_cast<std::uint16_t>(s));
+        }
+    }
+    REQUIRE(settlers.size() == static_cast<std::size_t>(kSettlers));
+    const auto file =
+        content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto turn = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(turn.has_value());
+    const auto all_equal = [&](const std::vector<std::uint16_t>& ships) {
+        const auto plans = sim::plan_moves(*state, *turn, 0, ships);
+        REQUIRE(plans.size() == static_cast<std::size_t>(kStars));
+        std::size_t going = 0;
+        for (std::size_t star = 0; star < plans.size(); ++star) {
+            INFO("star " << star);
+            CHECK(plans[star] == sim::plan_move(*state, *turn, 0, ships, static_cast<std::uint8_t>(star)));
+            going += plans[star] && plans[star]->ok ? std::size_t{1} : std::size_t{0};
+        }
+        CHECK(going > 0);
+    };
+    all_equal({settlers.front()});
+    all_equal(settlers);
+    CHECK(sim::plan_moves(*state, *turn, 1, {settlers.front()}).empty());  // of another empire
+    CHECK(sim::plan_moves(*state, *turn, 0, {}).empty());
+
+    const auto with = save::to_planets_list_view(game, 0, test::rules().economy, "planets", {});
+    auto without = save::to_planets_list_view(game, 0, test::rules().economy, "planets", {}, save::ListTrips::left_out);
+    REQUIRE((with && without));
+    REQUIRE(without->ships.size() == with->ships.size());
+    REQUIRE(without->planets.size() == with->planets.size());
+    for (std::size_t p = 0; p < with->planets.size(); ++p) {
+        CHECK(without->planets[p].planet == with->planets[p].planet);
+        CHECK(without->planets[p].guarded == with->planets[p].guarded);
+        CHECK(without->planets[p].colony_label == with->planets[p].colony_label);
+        CHECK(without->planets[p].in_range == with->planets[p].in_range);
+    }
+    CHECK(without->colony_ship == with->colony_ship);
+    CHECK(without->outpost_ship == with->outpost_ship);
+    for (std::size_t n = 0; n < with->ships.size(); ++n) {
+        sim::PlanetsListShip& ship = without->ships[n];
+        CHECK(ship.free == with->ships[n].free);
+        CHECK(std::ranges::all_of(ship.eta, [](std::uint8_t turns) { return turns == save::kNoEta; }));
+        for (std::size_t star = 0; star < ship.eta.size(); ++star) {
+            save::plan_list_trip(game, *without, ship, star);
+        }
+        CHECK(ship.eta == with->ships[n].eta);
+        CHECK(ship.blocked == with->ships[n].blocked);
+    }
 }
