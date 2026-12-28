@@ -42,6 +42,7 @@ struct TacticalFrame {
     std::shared_ptr<const TacticalScene> under{};
     std::int32_t under_tick = 0;
     bool list_empty = false;  // the list of weapons is a black box (the first picture of a ship that breaks up)
+    bool first_turn = false;  // of the battle's first ship turn: its buttons are there, too, for the computer (#1781)
     // The panel still shows the ship as it was before the order (null: as in `scene`).
     std::shared_ptr<const TacticalScene> panel{};
     std::shared_ptr<const TacticalScene> status{};  // the ship's portrait and its bars alone are from here
@@ -186,7 +187,9 @@ private:
         int facing = 0;
     };
     std::optional<OldFacing> old_facing_{};
-    int turned_ = -1;  // the ship that has just turned a step where it is; stacks that reach it hit it now
+    int first_ship_ = -1;      // the ship of the battle's first turn, as the first panel names it (#1781)
+    bool first_over_ = false;  // a panel was made for another ship since
+    int turned_ = -1;          // the ship that has just turned a step where it is; stacks that reach it hit it now
     std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();  // fields that run on over battles
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
@@ -236,6 +239,7 @@ struct TacticalFrameArt {
     std::int32_t clock = 0;     // the time of day for the tremble of fighters, hundredths of a second
     TacticalFrameWindows windows{};
     BoxScale boxes{};            // the boarding box over a battle with smaller dots (#454)
+    bool first_turn = false;     // see TacticalFrame::first_turn
     bool hide_cloaked = false;   // the Remake: the panel tells nothing of a hidden enemy ship that has its turn
     bool shorten_names = false;  // the Remake: a name too wide for the panel's list ends in "..." (#1840)
     render::Size canvas{};       // moments recorded for another one are fitted to it; empty = drawn as they are
