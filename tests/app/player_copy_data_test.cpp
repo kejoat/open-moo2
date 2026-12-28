@@ -96,11 +96,14 @@ void alone(save::SaveFile& g) {
 
 }  // namespace
 
+// A test of its own, so that the comparison can run it beside the others: it takes longer than all of them (#472).
+TEST_CASE("player copy: every screen and click of a person looks the same from his copy", "[app][hotseat][data]") {
+    const Given given;
+    compare(given, 0, secrets::prepare, true);
+}
+
 TEST_CASE("player copy: every screen of a person looks the same from his copy", "[app][hotseat][data]") {
     const Given given;
-    SECTION("the first human, with clicks") {
-        compare(given, 0, secrets::prepare, true);
-    }
     SECTION("the second human") {
         compare(given, 1, secrets::prepare);
     }
