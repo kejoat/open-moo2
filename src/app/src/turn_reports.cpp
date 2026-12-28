@@ -298,13 +298,15 @@ NewsNames names_of(const Session& session, const sim::TurnState& state, const si
 }  // namespace
 
 // Right after a turn: invader notice and news stories with their draws from the turn's generator.
-void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended) {
+void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended,
+                          std::span<const sim::GoneColony> gone) {
     session.pending_reports.clear();
-    const TurnNews news = gather_turn_news(session, state, ended);
+    const TurnNews news = gather_turn_news(session, state, ended, gone);
     tell_turn_news(session, state, news);
 }
 
-TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended) {
+TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended,
+                          std::span<const sim::GoneColony> gone) {
     TurnNews out;
     out.invaders = sim::invader_notice(sim::layout_of(state.players), state.ships, state.num_ships, state.stars,
                                        state.stardate, state.invaders.last_attack, session.viewer, state.rng);
@@ -324,7 +326,19 @@ TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<con
     }
     const auto rules = play_rules(session);
     for (sim::NewsItem& it : items) {
+        // Its colony is gone since the event: the planet still has the name, and the log leads to the star.
+        const auto planet =
+            session.program_is_remake() ? sim::gone_planet(it, gone, state.planets) : std::optional<int>{};
+        if (planet) {
+            it.args.colony.reset();
+            it.args.star = state.planets.u8(*planet, 2);
+        }
         NewsTold told{.names = names_of(session, state, it.args)};
+        if (planet) {
+            const auto star = static_cast<std::uint16_t>(state.planets.u8(*planet, 2));
+            told.names.colony_star = star_name(session, star);
+            told.names.colony_place = place_of_planet(session, star, static_cast<std::uint16_t>(*planet));
+        }
         if (it.kind == sim::kRankingNews && rules) {
             for (const int empire : sim::news_ranking(state, rules->economy, it.a)) {
                 const bool known = empire >= 0 && static_cast<std::size_t>(empire) < session.save->players.size();
@@ -365,12 +379,13 @@ TurnNews only_what_is_told(Session& session, TurnNews news) {
         args.subject = says({0x85, 0x8F, 0x90}) ? args.subject : -1;
         args.second = says({0x8A, 0x91, 0x92}) ? args.second : -1;
         drop_unless(says({0x80}), args.colony);
+        const bool at_star = says({0x80}) && !args.colony;  // of a colony that is gone the star is left
         drop_unless(says({0x81, 0x83, 0x87, 0x8C}), args.n1);
         drop_unless(says({0x82, 0x84}), args.n2);
         drop_unless(says({0x86}), args.field);
         drop_unless(says({0x88}), args.leader_empire);
         drop_unless(says({0x89}), args.leader_record);
-        drop_unless(says({0x8B}), args.star);
+        drop_unless(says({0x8B}) || at_star, args.star);
         drop_unless(says({0x8D}), args.tech1);
         drop_unless(says({0x8E}), args.tech2);
         drop_unless(args.subject >= 0, told.names.subject_race);
@@ -378,8 +393,8 @@ TurnNews only_what_is_told(Session& session, TurnNews news) {
         drop_unless(args.leader_empire.has_value(), told.names.leader_of_empire);
         drop_unless(args.leader_record.has_value(), told.names.leader_record);
         drop_unless(args.star.has_value(), told.names.star);
-        drop_unless(args.colony.has_value(), told.names.colony_star);
-        drop_unless(args.colony.has_value(), told.names.colony_place);
+        drop_unless(says({0x80}), told.names.colony_star);
+        drop_unless(says({0x80}), told.names.colony_place);
     }
     return news;
 }
@@ -539,15 +554,19 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
 
 }  // namespace
 
-void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::TurnState& state) {
+void keep_for_news(Session& session, const save::SaveFile& next, const sim::TurnState& state) {
     const std::vector<sim::EmpireEnd> ended = sim::empires_ended(state);
-    if (session.game_is_classic() || ended.empty()) {
+    const std::vector<sim::GoneColony> gone = sim::colonies_gone(state);
+    if (session.game_is_classic() || (ended.empty() && gone.empty())) {
         return;
     }
     for (const save::Seat& seat : save::living_seats(next)) {
-        waiting_block(session, seat.empire).ended = ended;
+        WaitingWindows& block = waiting_block(session, seat.empire);
+        block.ended = ended;
+        block.gone = gone;
     }
-    OPENMOO2_LOG_DEBUG("app", "{} empires left the game: kept for whoever sits down", ended.size());
+    OPENMOO2_LOG_DEBUG("app", "{} empires left the game, {} colonies went with their star: kept for whoever sits down",
+                       ended.size(), gone.size());
 }
 
 void tell_mind_control(Session& session, const sim::TurnState& state) {

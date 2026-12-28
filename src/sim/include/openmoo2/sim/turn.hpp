@@ -313,6 +313,9 @@ inline constexpr const char* kMindTaken = "mind-control";
 inline constexpr const char* kPlanetDestroyed = "planet-destroyed";
 // First value of the "battles" effect of an empire without a colony that leaves the game; the empire follows.
 inline constexpr int kBattleEffectBeaten = 9;
+// Source of the effects about colonies that went with their star: colony, planet (the news still name the place,
+// #2005).
+inline constexpr const char* kColonyGone = "colony gone";
 // The cost of all buildings of each empire: the second graph, and the news' ranking by production.
 [[nodiscard]] PerEmpire<std::uint32_t> building_worth(const TurnState& state, const EconomyRules& economy);
 

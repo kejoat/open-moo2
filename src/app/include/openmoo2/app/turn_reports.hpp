@@ -22,7 +22,8 @@ namespace openmoo2::app {
 // back: the news draws from the generator like the original's screens do). Missing texts are logged, the item is left
 // out. `ended`: the empires that left the game in the turn; the Remake tells every one of them, Classic only the one
 // its event slot names (#1437).
-void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended);
+void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended,
+                          std::span<const sim::GoneColony> gone);
 
 // The same in two steps, for a person at another computer (#1722): what the turn tells him as numbers, with the names
 // that stand in the game, and then his windows, in the language of his data.
@@ -42,7 +43,8 @@ struct TurnNews {
     std::vector<NewsTold> items{};
 };
 // Draws as collect_turn_reports; changes nothing in the session.
-[[nodiscard]] TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended);
+[[nodiscard]] TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended,
+                                        std::span<const sim::GoneColony> gone);
 // Fills `session.pending_news`, `pending_invaders` and the events for the log. `state` is the game the numbers belong
 // to.
 void tell_turn_news(Session& session, const sim::TurnState& state, const TurnNews& news);
@@ -53,9 +55,9 @@ void tell_turn_news(Session& session, const sim::TurnState& state, const TurnNew
 // A box about a lost planet for a person at another computer stands in `WaitingWindows::reports` as a line of numbers
 // and names; the sentence is made where he sits. Any other text comes back as it is.
 [[nodiscard]] std::string lost_planet_words(Session& session, const std::string& report);
-// Several humans at one computer: keeps the empires that left the game in the turn just ended for every human of
-// `next` until he sits down. Nothing in Classic.
-void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::TurnState& state);
+// Several humans at one computer: keeps the empires that left the game in the turn just ended, and the colonies that
+// went with their star, for every human of `next` until he sits down. Nothing in Classic.
+void keep_for_news(Session& session, const save::SaveFile& next, const sim::TurnState& state);
 
 // Puts the records of the turn summary into the message queue of `next`, the save the turn ends in, and notes in the
 // session whether the summary opens by itself.

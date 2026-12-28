@@ -47,7 +47,9 @@
 //  11 2026-12-28, under switches which older recordings may hold, the plans of the computer empires: the threat of a
 //     star stops at the top of 32 bits and a colony worth above 32,767 counts (fix.ai.strong_ships, #1735), a warship
 //     on order above 32,767 counts as such (fix.ai.ships_on_order, #1737), the wish for spies stops at 255
-//     (fix.ai.spy_groups, #1738).
+//     (fix.ai.spy_groups, #1738); fix.turn.economy_step_first: no lucky event completes a field that was finished in
+//     the same turn (#2003), what an empire's technologies are worth is counted after everything a turn brings
+//     (#2006), and so are the warnings of money, food and freighters (#2007).
 //     Orders: the numbers of the largest design that the build screen makes begin with the colony shown before, the
 //     game's own stay as they were (#1972).
 #include <cstdint>

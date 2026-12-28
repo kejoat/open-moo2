@@ -5869,6 +5869,33 @@
 						"en": "A new ship of a computer player takes its command points from the next booking on. Before, it was free for one booking more.",
 						"de": "Ein neues Schiff eines Computergegners braucht seine Kommandopunkte ab der nächsten Buchung. Vorher war es eine Buchung länger frei."
 					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2003,
+					"note": {
+						"en": "A lucky event no longer completes a research project that was finished earlier in the same turn.",
+						"de": "Ein Glücksfall schließt kein Forschungsprojekt mehr ab, das im selben Spielzug schon fertig wurde."
+					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2006,
+					"note": {
+						"en": "Technologies gained later in the turn count in the graph and in the ranking of the news at once.",
+						"de": "Technologien, die später im Spielzug dazukommen, zählen sofort im Diagramm und in der Rangliste der Nachrichten."
+					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2007,
+					"note": {
+						"en": "The warnings of an empty treasury and of missing food or freighters go by the end of the turn again. Before, they came a turn late.",
+						"de": "Die Warnungen vor einer leeren Kasse und vor fehlender Nahrung oder fehlenden Frachtern richten sich wieder nach dem Ende des Spielzugs. Vorher kamen sie einen Spielzug zu spät."
+					}
 				}
 			]
 		},
@@ -9835,6 +9862,66 @@
 					"date": "2026-12-26",
 					"event": "built",
 					"issue": 1284,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "opt.turn.beaten_at_once",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Beaten in the same turn",
+				"de": "Sofort besiegt"
+			},
+			"sees": {
+				"en": "An empire has lost its last colony, but it is still in the game: you get the map back with nothing on it, and victory or defeat comes one turn late.",
+				"de": "Ein Reich hat seine letzte Kolonie verloren und ist trotzdem noch dabei: Du bekommst die Karte zurück und besitzt nichts mehr, und Sieg oder Niederlage kommen einen Spielzug zu spät."
+			},
+			"when": {
+				"en": "When the last colony goes with an exploding star or in a rising of conquered people. Both come after the battles, and only there does the game look for beaten empires.",
+				"de": "Wenn die letzte Kolonie mit einem explodierenden Stern oder in einem Aufstand eroberter Bewohner verloren geht. Beides kommt nach den Kämpfen, und nur dort sucht das Spiel nach besiegten Reichen."
+			},
+			"right": {
+				"en": "Whoever has no colony left is out, as after a battle.",
+				"de": "Wer keine Kolonie mehr hat, ist draußen, wie nach einem Kampf."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The game looks for beaten empires a second time after the risings. Remake only: Classic keeps the order of the original.",
+				"de": "Das Spiel sucht nach den Aufständen ein zweites Mal nach besiegten Reichen. Nur im Remake: Classic behält die Reihenfolge des Originals."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-28",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R194",
+				"note": {
+					"en": "The order of the steps was checked with the original's own routines; the case itself was not played.",
+					"de": "Die Reihenfolge der Schritte wurde mit den Routinen des Originals geprüft; der Fall selbst wurde nicht gespielt."
+				}
+			},
+			"issue": 2004,
+			"commit": null,
+			"built": "2026-12-28",
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2004
+				},
+				{
+					"date": "2026-12-28",
+					"event": "built",
+					"issue": 2004,
 					"commit": null
 				}
 			]

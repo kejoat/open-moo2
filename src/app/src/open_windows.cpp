@@ -22,6 +22,7 @@ namespace {
 constexpr int kMostKind = 255, kMostLine = 255;
 constexpr int kMostPlanet = 0xFFFE;          // the word behind it means "none"
 constexpr std::size_t kMostNews = 100;       // far more than a turn has
+constexpr std::size_t kMostGone = 100;       // one star explodes in a turn, with five colonies at most
 constexpr std::size_t kLongestText = 1900;   // as written; two of them fit a line of the save (4,096 bytes)
 constexpr std::string_view kEscaped = "%|";  // besides everything that is not printable ASCII
 
@@ -136,6 +137,14 @@ bool parse_line(std::string_view line, WaitingWindows& out) {
         }
         return empire && master;
     }
+    if (word == "gone") {
+        const auto colony = number(take(line, ' '), kMostPlanet);
+        const auto planet = number(line, kMostPlanet);
+        if (colony && planet && out.gone.size() < kMostGone) {
+            out.gone.push_back({.colony = *colony, .planet = *planet});
+        }
+        return colony && planet;
+    }
     out.summary = out.summary || word == "summary";
     return word == "summary";
 }
@@ -190,6 +199,9 @@ void format_block(const WaitingWindows& w, std::vector<std::string>& lines) {
     for (const sim::EmpireEnd& end : w.ended) {
         lines.push_back(end.master < 0 ? std::format("ended {} -", end.empire)
                                        : std::format("ended {} {}", end.empire, end.master));
+    }
+    for (const sim::GoneColony& g : w.gone) {
+        lines.push_back(std::format("gone {} {}", g.colony, g.planet));
     }
     for (const std::string& notice : w.notices) {
         lines.push_back(std::format("notice {}", escape(notice)));

@@ -213,7 +213,8 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next, Se
         const sim::Rng luck = state->rng;
         const auto own = std::ranges::find(session.loaded_windows, session.viewer, &WaitingWindows::empire);
         const auto ended = own != session.loaded_windows.end() ? own->ended : std::vector<sim::EmpireEnd>{};
-        TurnNews of_turn = gather_turn_news(session, *state, ended);
+        const auto gone = own != session.loaded_windows.end() ? own->gone : std::vector<sim::GoneColony>{};
+        TurnNews of_turn = gather_turn_news(session, *state, ended, gone);
         session.pending_reports.clear();
         tell_turn_news(session, *state, of_turn);
         if (told != nullptr) {
