@@ -156,7 +156,7 @@ TEST_CASE("ai fleet data: warship list, fleet index, sighting and ship turns of 
 TEST_CASE("ai fleet data: the threat of a star does not begin again at 0 (#1735)", "[ai][fleets][fixes]") {
     const Rules r = classic_rules();
     const EconomyRules er = test::classic_economy_rules();
-    constexpr int kWarships = 100, kStrength = 65535;
+    constexpr int kWarships = 200, kStrength = 65535;
     for (const bool fix : {false, true}) {
         INFO("repaired " << fix);
         AiRules ar = test::classic_ai_rules();
@@ -177,13 +177,25 @@ TEST_CASE("ai fleet data: the threat of a star does not begin again at 0 (#1735)
                 s.stars.w16(k, 0x4A + 2 * j, 0xFFFF);
             }
         }
-        // The computer's colony at star 0, and the human's warships there.
+        // The computer's colony at star 0 and the human's warships there; the human's colony at star 1 gives the
+        // ships a range.
+        s.players.w16(0, 0x324, 20);
+        s.players.w8(0, 0x5A0, 3);  // speed
+        s.players.w8(1, 0x5A0, 3);
+        s.stars.w16(1, 0x4A, 5);
+        s.stars.w8(1, 0x38, 0x01);
+        s.planets.w16(5, 0, 1);
+        s.planets.w8(5, 2, 1);
+        s.planets.w8(5, 4, 3);
         s.stars.w16(0, 0x4A, 0);
         s.stars.w8(0, 0x38, 0x02);
         s.planets.w16(0, 0, 0);
         s.planets.w8(0, 2, 0);
         s.planets.w8(0, 4, 3);
-        s.num_colonies = 1;
+        s.num_colonies = 2;
+        s.colonies.w8(1, 0, 0);
+        s.colonies.w16(1, 2, 5);
+        s.colonies.w8(1, 0x0A, 8);
         s.colonies.w8(0, 0, 1);
         s.colonies.w16(0, 2, 0);
         s.colonies.w8(0, 0x0A, 8);
@@ -194,15 +206,15 @@ TEST_CASE("ai fleet data: the threat of a star does not begin again at 0 (#1735)
         }
         Ai ai(s, er, ar);
         ai.set_num_stars(stars);
-        ai.set_num_planets(1);
+        ai.set_num_planets(6);
         ai.data_pass(stars, r.movement.black_hole_radius);
-        ai.data().planet_base_worth[static_cast<std::size_t>(ai.data().planet_slots)] = 0xFFFF;  // empire 1, planet 0
+        ai.data().planet_base_worth[static_cast<std::size_t>(ai.data().planet_slots)] = 0x7FFF;  // empire 1, planet 0
         ai.strengths().assign(AiRows{}.at(kWarships, 0), kStrength);
         MovementState ms;
         AiFleetData fd;
         AiFleetEnv around;
         around.num_stars = stars;
-        around.num_planets = 1;
+        around.num_planets = 6;
         AiFleets fleets(ai, ms, r.movement, r.leaders, fd, around);
         fleets.data_tables();
         const auto u32_of = [](const ByteTable& t, std::size_t at) {
