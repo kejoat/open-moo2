@@ -57,52 +57,11 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
-ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Package>& package,
-                     const campaign::Run& run);
-
-// The player says no to the script of the next map: the finished one is saved, then the main menu comes. When it cannot
-// be saved the player is asked, as on every other way out of a game; a no there comes back to the script.
-ui::Transition leave_before_map(Session& session, const std::shared_ptr<const campaign::Package>& package,
-                                const campaign::Run& run) {
-    if (campaign_forbids_saving(session)) {
-        return leave_campaign(session);
-    }
-    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
-    const std::string error = write_auto_save(session);
-    if (error.empty()) {
-        return leave_campaign(session);
-    }
-    OPENMOO2_LOG_WARN("app", "campaign: the finished map is not saved: {}", error);
-    auto art = session.assets ? ui::load_confirm_box_art(*session.assets)
-                              : Unexpected<std::string>{std::string{"no data is open"}};
-    auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no data is open"}};
-    if (!art || !fonts) {
-        return leave_campaign(session);
-    }
-    const std::string text = std::format("{} {}", auto_not_saved_text(session),
-                                         campaign_words(session, "Leave anyway?", "Trotzdem beenden?"));
-    auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, render::utf8_to_font_text(text), nullptr,
-                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
-    question->set_beside_game();
-    question->set_follow_up(
-        [&session, package, run](bool yes) { return yes ? leave_campaign(session) : enter(session, package, run); });
-    return ui::Transition::push(std::move(question));
-}
-
-// The next station of a run: a map begins, an ending is told. For the callbacks after a map. Its script may be one the
-// player has not said yes to: it did not run on this map any more, so nobody has asked. A no keeps the finished map in
-// the slot of the automatic save, where CONTINUE finds it.
+// The next station of a run: a map begins, an ending is told. For the callbacks after a map.
 ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Package>& package,
                      const campaign::Run& run) {
     if (!session.enter_station) {
         return ui::Transition::stay();
-    }
-    const campaign::Station* const station = package->campaign.station(run.station);
-    if (station != nullptr && station->kind == campaign::StationKind::map && !script_allowed(session, *package)) {
-        auto question = ask_for_script(session, *package, [&session, package, run](bool yes) {
-            return yes ? enter(session, package, run) : leave_before_map(session, package, run);
-        });
-        return question ? std::move(*question) : stop_campaign_with(session, question.error());
     }
     auto next = session.enter_station(package, run);
     return next ? std::move(*next) : stop_campaign_with(session, next.error());
@@ -492,6 +451,25 @@ ui::Transition ask_to_leave(const Options& options, Session& session, const camp
     return ui::Transition::push(std::move(question));
 }
 
+Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
+                                                    const std::shared_ptr<const campaign::Package>& package,
+                                                    const campaign::Run& run, const CampaignSeat& seat);
+
+// A map behind another one, whose script the player has not said yes to: it did not run on the map before, so nobody
+// has asked. A no keeps the finished map in the slot of the automatic save, where CONTINUE finds it; when it cannot be
+// saved the player is asked, and a no there comes back to the script.
+Expected<ui::Transition, std::string> ask_before_map(const Options& options, Session& session,
+                                                     const std::shared_ptr<const campaign::Package>& package,
+                                                     const campaign::Run& run, const CampaignSeat& seat) {
+    const auto go_on = [&options, &session, package, run, seat] {
+        auto entered = enter_station(options, session, package, run, seat);
+        return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+    };
+    return ask_for_script(session, *package, [&options, &session, go_on](bool yes) {
+        return yes ? go_on() : leave_saved(options, session, [&session] { return leave_campaign(session); }, go_on);
+    });
+}
+
 // Enters the station the run stands at; the campaign is settled (campaign/start.hpp).
 Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
                                                     const std::shared_ptr<const campaign::Package>& package,
@@ -501,7 +479,10 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         return Unexpected<std::string>{std::format("the campaign has no station {}", run.station)};
     }
     if (station->kind == campaign::StationKind::map) {
-        return start_map(options, session, package, run, seat);
+        // Before the first map the question has been asked (start_campaign).
+        const bool later = !run.results.empty() || run.attempts > 1;
+        return later && !script_allowed(session, *package) ? ask_before_map(options, session, package, run, seat)
+                                                           : start_map(options, session, package, run, seat);
     }
     session.campaign_start.reset();
     if (run.results.empty()) {
