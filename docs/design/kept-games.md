@@ -170,8 +170,8 @@ save today says why; closing the window goes to `CLOSED`, as today. Nothing else
 
 ## Where the player finds them
 
-- **Remake:** a page of its own in the load list, "kept" ("aufgehoben"), after "quick, auto". It is there only when there is something on it. Each row: the name of the
-  file, ruler and race, the date in the game, the day it was played. In a campaign the map stands there instead of the ruler, who is the same in all its states: "KEPT1: map 2, The second sun" (#1688). Loading works as everywhere.
+- **Remake:** under FOLDER, "Backups" on the page LOAD ([`load-page.md`](load-page.md)). Each row: ruler and race, the name of the file, the date in the game, the day it was
+  played. In a campaign the map stands there instead of the ruler, who is the same in all its states: "map 2, The second sun" (#1688); of a game of several people how many they are. Loading works as everywhere.
 - **Classic:** no page, no box, no other look; its load list leaves `KEPT` files out, as it left the backups out. A Classic player finds a kept game where he finds a
   backup today: in the folder of the saves (until now `SAVE10.GAM.backup`, from now on `KEPT1.GAM` and so on). The log of Classic names file, slot and date whenever it
   keeps one; the page of the Remake shows them all with their file names, and only to look at it changes nothing. The way back is one: he closes the game and copies the two files `KEPT2.GAM`
@@ -195,7 +195,7 @@ question. Classic asks nothing, its log says it.
 
 ## What lies in the folders today
 
-- **Backups of versions before this one** (`SAVE10.omsave.backup`, `SAVE3.GAM.backup` with `SAVE3.GAM.openmoo2.backup`): the page "kept" lists those that are saves behind the kept
+- **Backups of versions before this one** (`SAVE10.omsave.backup`, `SAVE3.GAM.backup` with `SAVE3.GAM.openmoo2.backup`): "Backups" on the page LOAD lists those that are saves among the kept
   games, and they load with their companion file. The program never writes over them, renames or removes them, and they take none of the ten places.
 - **What gets a backup** (a damaged file, a state of another game on the way to a kept one, the eleventh game) has `.backup` behind its name; when a backup with another content is there already, `.backup-2` and so
   on up to ten. Then the oldest of these makes room, never the first one, which may be a game of an older version; the log says it. The page lists those that are saves.

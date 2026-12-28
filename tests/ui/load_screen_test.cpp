@@ -145,7 +145,7 @@ TEST_CASE("load page: FOLDER leads to the places, and one of them to the folders
     CHECK(told.last() == "up");
     page->handle(key(Key::backspace));
     CHECK(told.calls.size() == 5);
-    SECTION("CHOOSE takes the folder") {
+    SECTION("OPEN takes the folder") {
         click(*page, load_button_rect(0));
         CHECK(told.last() == "take");
         CHECK(page->page() == LoadPage::saves);
@@ -183,6 +183,18 @@ TEST_CASE("load page: the letters follow the words of the buttons", "[ui][load-p
     REQUIRE(page->page() == LoadPage::places);
     page->handle(key(Key::character, 'a'));  // Abbrechen
     CHECK(page->page() == LoadPage::saves);
+    // No letter stands for two buttons of a page.
+    const auto english = make(told);
+    english->handle(key(Key::character, 'f'));
+    click(*english, load_row_rect(LoadPage::places, 2));
+    REQUIRE(english->page() == LoadPage::folders);
+    told.calls.clear();
+    english->handle(key(Key::character, 'c'));  // Cancel
+    CHECK(told.calls.empty());
+    CHECK(english->page() == LoadPage::places);
+    click(*english, load_row_rect(LoadPage::places, 2));
+    english->handle(key(Key::character, 'o'));  // Open
+    CHECK(told.last() == "take");
 }
 
 TEST_CASE("load page: the second half of a double click that opened a page does nothing on it", "[ui][load-page]") {
@@ -307,18 +319,27 @@ TEST_CASE("playthroughs: another place begins with its own ones (#1802)", "[ui][
     CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::pop);
 }
 
-TEST_CASE("playthroughs: when all is read and there is only one its saves open by themselves (#1802)",
-          "[ui][load-page]") {
+TEST_CASE("playthroughs: once shown they stay, also when there is only one after all (#1802)", "[ui][load-page]") {
     Told told{.games = 1, .reading = true};
     const auto page = make(told);
-    CHECK(page->page() == LoadPage::games);
-    told.more = true;
-    page->tick();
-    CHECK(page->page() == LoadPage::games);
-    told.reading = false;
-    told.more = true;
-    page->tick();
-    CHECK(page->page() == LoadPage::saves);
+    REQUIRE(page->page() == LoadPage::games);
+    SECTION("the page does not change under his hand") {
+        told.reading = false;
+        told.more = true;
+        page->tick();
+        CHECK(page->page() == LoadPage::games);
+        CHECK(click(*page, load_row_rect(LoadPage::games, 0)).kind == Transition::Kind::stay);
+        CHECK(told.calls.empty());  // no save has slipped under the click
+    }
+    SECTION("CANCEL comes back to them, so other files stay in reach") {
+        click(*page, load_button_rect(0));
+        REQUIRE(page->page() == LoadPage::saves);
+        told.reading = false;
+        told.more = true;
+        page->tick();
+        CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::stay);
+        CHECK(page->page() == LoadPage::games);
+    }
 }
 
 TEST_CASE("playthroughs: with keys alone (#1802)", "[ui][load-page][marks]") {

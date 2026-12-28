@@ -59,6 +59,7 @@ TEST_CASE("play by keys: new game, a turn, a choice of research, save and load w
     }
     const auto folder = test::unique_root("openmoo2-play-by-keys");
     Menu game(dir, save::SidecarMode::modern);
+    game.options.headless = true;  // the page LOAD waits until every save is read
     game.session.save_dir = folder / "saves";
     std::filesystem::create_directories(game.session.save_dir);
     app::GameMenuHost host;

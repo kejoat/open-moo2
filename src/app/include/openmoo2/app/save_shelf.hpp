@@ -8,9 +8,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/errand.hpp"
@@ -48,6 +50,8 @@ struct GameHead {
     // Of the only human, else 0: they would tell one player about another (#572).
     int met = 0, colonies = 0, systems = 0;
     std::array<std::string, 2> campaign{};  // title of the campaign, by Language, UTF-8
+    // A game of several people whose save is called after one of them, as the original does it: "<ruler>, <race>, ...".
+    bool named_after_one = false;
 };
 
 // What is known of a save.
@@ -56,7 +60,6 @@ struct ReadSave {
     SaveListKind kind = SaveListKind::others;
     std::array<std::string, 2> map_words{};  // of a campaign, by Language: "map 2, <title>", UTF-8
     GameHead head{};
-    std::size_t place = 0;  // in the order of the list (read_shelf)
     std::filesystem::file_time_type written{};
 };
 
@@ -65,6 +68,8 @@ struct ReadSave {
 class SaveHeads {
 public:
     [[nodiscard]] ReadSave read(const std::filesystem::path& file);
+    // For tests: called before a file is read, as if the drive took its time.
+    void set_delay(std::function<void()> delay) { delay_ = std::move(delay); }
     [[nodiscard]] std::size_t files_read() const;  // for tests: how many were really opened
 
 private:
@@ -77,9 +82,10 @@ private:
     mutable std::mutex mutex_{};
     std::map<std::filesystem::path, std::pair<Stamp, ReadSave>> known_{};
     std::size_t read_ = 0;
+    std::function<void()> delay_{};
 };
 
-// The saves of a place as they are read, the newest first.
+// The saves of a place as they are read: the one written last first, always, so a list only grows at its end.
 struct Shelf {
     enum class Trouble : std::uint8_t { none, unreadable, missing };
     std::vector<ReadSave> saves{};
@@ -88,8 +94,8 @@ struct Shelf {
     Trouble trouble = Trouble::none;
 };
 inline constexpr std::size_t kMostShelfSaves = 1000;
-// The order of the list (ReadSave::place): current: the slots 1 to 10, the older files of slots with both formats, the
-// others, the newest first. backups: as kept_files. original: its slots. folder: the newest first.
+// current: the slots, the older files of slots with both formats and all others of the own folder. backups: the kept
+// games and the .backup files. original: its slots. folder: every save in it. Files of the same time keep this order.
 [[nodiscard]] Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<SaveHeads> heads);
 
 // What a folder holds: its folders and its saves by name, nothing else.

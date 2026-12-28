@@ -611,11 +611,11 @@ void Comforts::open(ui::ComfortAction action) {
     stack_.push(std::move(*screen));
 }
 
-// The question of F9 or the load list of the GAME menu, also with something over them: both tell what the file of the
-// quick save held when they opened.
+// The question of F9, the page LOAD of the Remake or the load list of Classic's GAME menu, also with something over
+// them: all of them tell what the file of the quick save held when they opened.
 bool Comforts::chooses_a_save() const {
     const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(stack_.find("game-menu"));
-    return !load_question_.expired() || !load_now_.empty() ||
+    return !load_question_.expired() || !load_now_.empty() || stack_.has("load-list") ||
            (menu != nullptr && menu->state().page == ui::GameMenuPage::load);
 }
 
