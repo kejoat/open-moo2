@@ -411,6 +411,33 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
         CHECK(read_on(q) == "confirm-box");
     };
     {
+        // A no that cannot save says so and asks; a no there comes back to the script, with the map still there.
+        Program held(dir, root);
+        for (const char* name : {"SAVE10.omsave", "CLOSED.omsave"}) {
+            fs::remove_all(root / name);
+            fs::create_directories(root / name / "in-the-way");
+        }
+        finish(held, "SAVE3");
+        const auto asked = [&held] {
+            const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(held.stack.top());
+            return box != nullptr ? box->text() : std::string{};
+        };
+        const std::string script = asked();
+        held.press(ui::Key::escape);
+        CHECK(asked().find("could not be saved") != std::string::npos);
+        held.press(ui::Key::escape);
+        CHECK(asked() == script);
+        REQUIRE(held.session.campaign);
+        CHECK(app::campaign_map_ended(held.session));
+        held.press(ui::Key::escape);
+        held.press(ui::Key::enter);  // leave all the same
+        CHECK(held.shown() == "main-menu");
+        CHECK_FALSE(held.session.campaign);
+        for (const char* name : {"SAVE10.omsave", "CLOSED.omsave"}) {
+            fs::remove_all(root / name);
+        }
+    }
+    {
         Program no(dir, root);
         finish(no, "SAVE3");
         no.press(ui::Key::escape);
