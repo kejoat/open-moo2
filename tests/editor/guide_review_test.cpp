@@ -84,6 +84,17 @@ TEST_CASE("guide: less time than the way takes is no promise", "[editor][guide][
     CHECK(work->advice().kind == Advice::Kind::fine);
 }
 
+// The count of systems may be 1: the sentence names the number behind the thing (#1936).
+TEST_CASE("guide: too many systems to hold are told without a wrong plural", "[editor][guide][review]") {
+    const auto work = new_work();
+    Plan to = work->plan();
+    to.tasks = {{.id = "hold", .card = Card::hold, .count = 72, .hold = 1, .until = 400}};
+    REQUIRE(work->change("c", to).empty());
+    CHECK(work->advice().text.en.starts_with("Systems you can settle in this galaxy: "));
+    CHECK(work->advice().text.de.starts_with("Besiedelbare Systeme in dieser Galaxie: "));
+    CHECK(work->advice().text.de.ends_with("Das Ziel verlangt 72."));
+}
+
 TEST_CASE("guide: a star the author chose stays when only the peoples change", "[editor][guide][review]") {
     const auto work = new_work();
     REQUIRE(work->change("c", with(*work, Card::settle)).empty());
