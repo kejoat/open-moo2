@@ -98,8 +98,9 @@ std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std
     return box;
 }
 
-ui::Transition question(Session& session, std::string text, const std::function<ui::Transition()>& yes) {
-    auto box = question_box(session, std::move(text), yes);
+ui::Transition question(Session& session, std::string text, const std::function<ui::Transition()>& yes,
+                        const std::function<ui::Transition()>& no = {}) {
+    auto box = question_box(session, std::move(text), yes, no);
     return box ? ui::Transition::push(std::move(box)) : yes();  // without the box the player gets what was asked for
 }
 
@@ -416,10 +417,11 @@ ui::Transition leave_program(const Options& options, Session& session) {
     return leave_saved(options, session, [&session] { return quit_program(session); });
 }
 
-ui::Transition leave_saved(const Options& options, Session& session, const std::function<ui::Transition()>& then) {
+ui::Transition leave_saved(const Options& options, Session& session, const std::function<ui::Transition()>& then,
+                           const std::function<ui::Transition()>& stay) {
     return save_the_game_left(options, session).empty() || !session.assets
                ? then()
-               : question(session, leave_words(session), then);
+               : question(session, leave_words(session), then, stay);
 }
 
 namespace {

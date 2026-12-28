@@ -74,8 +74,10 @@ struct MainMenuSaves {
 [[nodiscard]] ui::Transition leave_program(const Options& options, Session& session);
 
 // The same on another way out of a running game: saved first, then `then`; when it cannot be saved the player is asked.
+// `stay` = what a no to that does; without it the question only closes.
 [[nodiscard]] ui::Transition leave_saved(const Options& options, Session& session,
-                                         const std::function<ui::Transition()>& then);
+                                         const std::function<ui::Transition()>& then,
+                                         const std::function<ui::Transition()>& stay = {});
 
 // QUIT where no game runs: at once, but for a campaign in the editor that could not be saved (#1638), which is asked
 // for.

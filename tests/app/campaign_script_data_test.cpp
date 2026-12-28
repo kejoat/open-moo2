@@ -5,6 +5,7 @@
 // tests.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <memory>
 #include <set>
@@ -323,8 +324,9 @@ TEST_CASE(
 }
 
 namespace {
-// Two maps; the script fails on the first one, which is won after two turns, and greets on the second.
-std::shared_ptr<const campaign::Package> two_maps() {
+// Two maps, with `story` something told between them; the script fails on the first one, which is won after two turns,
+// and greets on the second.
+std::shared_ptr<const campaign::Package> two_maps(bool story) {
     auto files = campaign::read_folder(kSamples / "one-map");
     REQUIRE(files.has_value());
     for (auto& [name, text] : files->files) {
@@ -344,7 +346,12 @@ std::shared_ptr<const campaign::Package> two_maps() {
                    next + R"(" }] },
 )";
         };
-        text = text.substr(0, from) + map("one", "two") + map("two", "home") + text.substr(to);
+        const std::string told =
+            R"({ "id": "told", "kind": "sequence", "title": "colony.title", "steps": [{ "show": "text", "text": "colony.title" }],
+"links": [{ "to": "two" }] },
+)";
+        text = text.substr(0, from) + map("one", story ? "told" : "two") + (story ? told : "") + map("two", "home") +
+               text.substr(to);
         text = test::with(text, "\"start\": \"colony\"", "\"start\": \"one\"");
         text = test::with(text, "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": [");
     }
@@ -381,9 +388,11 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
+    const bool story = GENERATE(false, true);  // whether the campaign tells something between the maps (#1778)
+    CAPTURE(story);
     const fs::path root = test::unique_root("campaign-script-maps");
     fs::create_directories(root);
-    const auto package = two_maps();
+    const auto package = two_maps(story);
     {
         Program p(dir, root);
         app::allow_script(p.session, *package, false);
