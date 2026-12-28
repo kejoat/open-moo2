@@ -154,6 +154,7 @@ public:
 private:
     void open(LoadPage page);
     void refresh();
+    void light_taken();
     [[nodiscard]] std::size_t line_count() const noexcept;
     Transition back();
     Transition press(std::size_t button);
@@ -178,6 +179,7 @@ private:
     bool through_games_ = false;                // the page with the playthroughs was shown: CANCEL leads back to it
     LoadGames games_{};
     std::size_t chosen_ = 0;                // the playthrough LOAD opens
+    bool owes_taken_ = false;               // back on the playthroughs, the one he was in is not read again yet
     std::optional<std::size_t> clicked_{};  // the one clicked last: the second click of a double click opens it
     LoadLines saves_{};
     std::vector<LoadPlace> places_{};
