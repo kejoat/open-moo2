@@ -510,3 +510,38 @@ TEST_CASE("the box of a guarded black hole shows its guard to who knows the gala
         CHECK(box.monster_guard == repaired);
     }
 }
+
+TEST_CASE("the planets list and its questions name only a guard in sight, or any to who knows the galaxy (#1911)",
+          "[save][planets][fleets]") {
+    save::Bytes bytes = crafted_save();
+    const auto ship_at = [&bytes](std::size_t slot, std::uint8_t owner, std::uint8_t parsecs) {
+        const std::size_t ship = save::kShipOffset + slot * save::kShipSize;
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(ship), save::kShipSize, std::uint8_t{0});
+        bytes[ship] = 'M';
+        bytes[ship + 0x14] = parsecs;
+        bytes[ship + 0x63] = owner;
+        put16(bytes, ship + 0x65, 2);
+        put16(bytes, ship + 0x74, 0xFFFF);
+    };
+    ship_at(0, 14, 0);  // stands guard at star 2, which nobody has visited: not in sight, and first in the table
+    ship_at(1, 13, 1);  // one that moves: the scanners show it
+    ship_at(2, 0, 1);   // the viewer's ship on the same spot
+    // The list has the world of an unvisited star only for who knows the galaxy; the questions ask for every star.
+    const auto check = [&bytes](std::vector<std::string> switches, int owner, bool listed = false) {
+        const auto file = save::parse_save(bytes, "crafted");
+        REQUIRE(file);
+        const auto options = sim::view_options_from(switches);
+        CHECK(save::known_guard(*file, 0, 2, "crafted", options) == owner);
+        if (!listed) {
+            return;
+        }
+        const sim::PlanetsListView view = view_of(bytes, 0, options);
+        REQUIRE(find(view, 5) != nullptr);
+        CHECK(find(view, 5)->guard_owner == owner);
+    };
+    check({}, 13);
+    check({"fix.ui.unseen_guard"}, 13);
+    bytes[player_at(0) + 0xE75] = 1;  // an officer who knows the galaxy
+    check({}, 13, true);
+    check({"fix.ui.unseen_guard"}, 14, true);
+}

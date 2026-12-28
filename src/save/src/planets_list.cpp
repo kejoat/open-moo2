@@ -130,18 +130,19 @@ bool enemy_at(const Context& c, std::size_t s) {
     });
 }
 
-// The name of a monster in orbit at the star, if the viewer sees one there. Monsters are seen only at visited stars;
-// `unseen`: whoever knows the planets of an unvisited star is told of its monster too.
+// The monster in orbit at the star that the viewer may be told of: the first of the ship table whose owner he sees in
+// orbit there. Monsters are seen only at visited stars or by scanners; `unseen`: whoever knows the planets of an
+// unvisited star is told of any monster there.
 const Ship* monster_at(const SaveFile& save, const sim::GalaxyView& view, bool all_seeing, std::size_t s, bool unseen) {
-    const bool seen = std::any_of(view.fleets.begin(), view.fleets.end(), [&](const sim::FleetSight& f) {
-        return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
-               view.layout.special(f.owner);
-    });
-    if (!seen && !(unseen && all_seeing)) {
-        return nullptr;
-    }
+    const auto in_sight = [&](int owner) {
+        return std::ranges::any_of(view.fleets, [&](const sim::FleetSight& f) {
+            return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
+                   f.owner == owner;
+        });
+    };
     for (const Ship& ship : save.ships) {
-        if (ship.used() && ship.mode == 0 && view.layout.special(ship.owner) && ship.star_or_trip == s) {
+        if (ship.used() && ship.mode == 0 && view.layout.special(ship.owner) && ship.star_or_trip == s &&
+            ((unseen && all_seeing) || in_sight(ship.owner))) {
             return &ship;
         }
     }
