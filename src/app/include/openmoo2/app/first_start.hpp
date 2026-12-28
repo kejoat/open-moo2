@@ -6,6 +6,7 @@
 // on their own (the smoke tests and the comparisons start the program without data); `--import-screen` asks for it.
 #include <cstdint>
 #include <filesystem>
+#include <string>
 
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/content/first_start.hpp"
@@ -27,6 +28,11 @@ enum class FirstStart : std::uint8_t {
 
 // The folder the import goes to: `--data`, else the default (portable or per-user) folder.
 [[nodiscard]] std::filesystem::path first_start_data_dir(const Options& options);
+
+// The sentence over the list of the import screen: what is wrong with the settings file, else with the data folder.
+// Empty = the usual introduction. One fault only, the screen has four lines (#2164).
+[[nodiscard]] std::string first_start_warning(const Options& options, const std::filesystem::path& data_dir,
+                                              content::DataState state, Language language, DataLanguage texts);
 
 // Opens the import screen if it is wanted (or requested with --import-screen), runs it with its own window and returns
 // what happened. Needs the language the player works in. With `access` (Modern), the last page offers the

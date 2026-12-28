@@ -140,6 +140,37 @@ std::filesystem::path first_start_data_dir(const Options& o) {
     return data_folder(o);
 }
 
+std::string first_start_warning(const Options& options, const std::filesystem::path& data_dir, content::DataState state,
+                                Language language, DataLanguage texts) {
+    // Without its settings the program does not know the right folder, so what is wrong with the usual one says little.
+    if (options.settings_unread) {
+        return settings_unread_import_text(
+            content::from_utf8(options.settings_fault.empty() ? options.settings_file : options.settings_fault),
+            language);
+    }
+    if (options.settings_refused) {
+        return settings_refused_import_text(content::from_utf8(options.settings_fault), language);
+    }
+    std::string warning = state == content::DataState::no_data
+                              ? data_folder_import_text(data_dir, options.data_dir_from_config, language)
+                              : std::string{};
+    const auto add = [&warning](const std::string& text) { warning += (warning.empty() ? "" : "\n") + text; };
+    std::error_code ec;
+    if (state == content::DataState::outdated) {
+        add(outdated_data_text(language, true));
+    } else if (!std::filesystem::exists(data_dir / content::kManifestName, ec) &&
+               content::older_than_playable(content::DataFiles(data_dir))) {
+        // Asked for with --import-screen over an installed game of version 1.1 or 1.2: nothing goes into it.
+        add(outdated_data_text(language, true, OldData::named_folder));
+    }
+    if (state == content::DataState::incomplete) {
+        content::DataFiles files(data_dir);
+        files.choose_language(texts);
+        add(needed_files_text(content::needed_files_missing(files), language, true));
+    }
+    return warning;
+}
+
 // Runs the import screen until the player imports or leaves.
 FirstStart run_first_start(const Options& options, Language language, AccessSettings* access, DataLanguage* texts) {
     const DataLanguage chosen_texts = texts != nullptr ? *texts : DataLanguage::automatic;
@@ -223,29 +254,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
             return std::nullopt;
         };
     }
-    if (options.settings_unread) {
-        host.warning = settings_unread_import_text(
-            content::from_utf8(options.settings_fault.empty() ? options.settings_file : options.settings_fault),
-            language);
-    } else if (options.settings_refused) {
-        host.warning = settings_refused_import_text(content::from_utf8(options.settings_fault), language);
-    } else if (state == content::DataState::no_data) {
-        host.warning = data_folder_import_text(data_dir, options.data_dir_from_config, language);
-    }
-    std::error_code manifest_error;
-    if (state == content::DataState::outdated) {
-        host.warning += (host.warning.empty() ? "" : "\n") + outdated_data_text(language, true);
-    } else if (!std::filesystem::exists(data_dir / content::kManifestName, manifest_error) &&
-               content::older_than_playable(content::DataFiles(data_dir))) {
-        // Asked for with --import-screen over an installed game of version 1.1 or 1.2: nothing goes into it.
-        host.warning += (host.warning.empty() ? "" : "\n") + outdated_data_text(language, true, OldData::named_folder);
-    }
-    if (state == content::DataState::incomplete) {
-        content::DataFiles files(data_dir);
-        files.choose_language(chosen_texts);
-        host.warning += (host.warning.empty() ? "" : "\n") +
-                        needed_files_text(content::needed_files_missing(files), language, true);
-    }
+    host.warning = first_start_warning(options, data_dir, state, language, chosen_texts);
     if (access != nullptr) {
         host.access = *access;
         host.keep_access = [access](const AccessSettings& chosen) { *access = chosen; };

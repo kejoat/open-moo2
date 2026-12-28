@@ -4,13 +4,18 @@
 #include "openmoo2/app/file_notices.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <set>
 #include <string>
 #include <utility>
 
+#include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/first_start.hpp"
+#include "openmoo2/app/options.hpp"
 #include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -150,5 +155,73 @@ TEST_CASE("file notices: over a film they wait, the small one of an event too, a
         app::show_settings_notice(session, stack, lines);
         CHECK(session.file_notices.empty());
         CHECK_FALSE(lines.waits);
+    }
+}
+
+TEST_CASE("start without data: a person reads which folder has none, a run by a machine reads nothing (#2160)",
+          "[app][files]") {
+    app::Options person;
+    person.data_dir = "Q:/games of mine/openmoo2/the imported data that are gone";
+    app::Options machine = person;
+    machine.headless = true;
+    for (const Language language : {Language::english, Language::german}) {
+        const auto text = app::no_data_screen_text(person, language);
+        REQUIRE(text);
+        CHECK(text->find("that are gone") != std::string::npos);
+        CHECK(text->find("--import-screen") != std::string::npos);
+        // Drawn as the screen draws it: 46 letters a line, above the hint at row 400.
+        const auto lines = render::plain_wrap(*text, 560, 2).size();
+        CHECK(120 + static_cast<int>(lines) * render::kPlainLineHeight * 2 <= 400);
+        CHECK_FALSE(app::no_data_screen_text(machine, language));
+    }
+}
+
+TEST_CASE("start without data: the first window follows the computer when no language is chosen (#2162)",
+          "[app][files]") {
+    for (const bool german : {true, false}) {
+        const char* computer = german ? "de" : "en";
+#if defined(_WIN32)
+        _putenv_s("OPENMOO2_LANGUAGE", computer);
+#else
+        setenv("OPENMOO2_LANGUAGE", computer, 1);  // NOLINT(concurrency-mt-unsafe): one thread
+#endif
+        CHECK(app::language_without_data(std::nullopt) == (german ? Language::german : Language::english));
+        CHECK(app::language_without_data(Language::english) == Language::english);
+        CHECK(app::language_without_data(Language::german) == Language::german);
+    }
+#if defined(_WIN32)
+    _putenv_s("OPENMOO2_LANGUAGE", "");
+#else
+    unsetenv("OPENMOO2_LANGUAGE");  // NOLINT(concurrency-mt-unsafe): one thread
+#endif
+}
+
+TEST_CASE("import screen: every text over the list fits its four lines, also with two faults at once (#2164)",
+          "[app][files]") {
+    using State = content::DataState;
+    const std::filesystem::path empty = test::unique_root("openmoo2-warning");
+    std::filesystem::create_directories(empty);
+    const std::filesystem::path deep = empty / std::string(120, 'a') / std::string(120, 'b');
+    for (const Language language : {Language::english, Language::german}) {
+        for (const State state :
+             {State::no_data, State::unfinished, State::incomplete, State::outdated, State::usable}) {
+            for (const int fault : {0, 1, 2}) {
+                app::Options o;
+                o.settings_file = "openmoo2.ini";
+                o.settings_fault = "openmoo2.ini";
+                o.settings_unread = fault == 1;
+                o.settings_refused = fault == 2;
+                o.data_dir_from_config = true;
+                const std::string text = app::first_start_warning(o, empty, state, language, {});
+                INFO(text);
+                CHECK(render::plain_wrap(text, 608, 1).size() <= 4);
+                if (fault != 0) {
+                    CHECK(text.starts_with("openmoo2.ini "));
+                }
+            }
+        }
+        const std::string long_name = app::data_folder_import_text(deep, true, language);
+        CHECK(long_name.find(std::string(60, 'b')) != std::string::npos);
+        CHECK(render::plain_wrap(long_name, 608, 1).size() <= 4);
     }
 }

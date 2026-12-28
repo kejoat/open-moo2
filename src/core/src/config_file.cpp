@@ -724,14 +724,18 @@ void add_program_keys(std::vector<Key>& t) {
                    [](auto& c) -> auto& { return c.program.mode; }));
     t.push_back(language_key());
     t.push_back(data_language_key());
-    t.push_back(folder_key("data_dir",
-                           "The folder with the imported game data; empty = the program's own folder. --data and "
-                           "OPENMOO2_DATA_DIR win.",
-                           [](auto& c) -> auto& { return c.program.data_dir; }));
-    t.push_back(folder_key("save_dir",
-                           "The folder of the saved games, never that of the original game; empty = the program's own "
-                           "folder. --save-dir wins.",
-                           [](auto& c) -> auto& { return c.comfort.save_dir; }));
+    t.push_back(
+        folder_key("data_dir",
+                   "The folder with the imported game data; empty = the program's own folder. --data and "
+                   "OPENMOO2_DATA_DIR win. Write the full path: a relative one counts from the folder the program is "
+                   "started in.",
+                   [](auto& c) -> auto& { return c.program.data_dir; }));
+    t.push_back(
+        folder_key("save_dir",
+                   "The folder of the saved games, never that of the original game; empty = the program's own "
+                   "folder. --save-dir wins. Write the full path: a relative one counts from the folder the program "
+                   "is started in.",
+                   [](auto& c) -> auto& { return c.comfort.save_dir; }));
     t.push_back(
         flag_key("skip_intro", "No videos at the start.", [](auto& c) -> auto& { return c.comfort.skip_intro; }));
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Linux: the terminal the game was started from is closed (#1581).
+// The terminal or console window the game was started from is closed (#1581, #2161).
 #include <catch2/catch_test_macros.hpp>
 
 #if !defined(_WIN32)
@@ -53,5 +53,30 @@ TEST_CASE("closed terminal: the game is asked to end, so that it is saved (#1581
 TEST_CASE("closed terminal: a program that was told to stay stays (nohup)", "[platform]") {
     const Hangup told(SIG_IGN);
     CHECK(asked_to_end() == 0);
+}
+#endif
+
+#if defined(_WIN32)
+#include <algorithm>
+
+#include "openmoo2/platform/platform.hpp"
+#include "openmoo2/platform/window.hpp"
+
+using namespace openmoo2;
+
+TEST_CASE("closed console window: the game is asked to end, so that it is saved (#2161)", "[platform]") {
+    constexpr std::uint32_t kCtrlC = 0, kBreak = 1, kClose = 2;  // as Windows numbers them
+    CHECK_FALSE(platform::console_asks_to_end(kClose));          // no program runs yet
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    static_cast<void>(window.poll_events());
+    CHECK_FALSE(platform::console_asks_to_end(kCtrlC));  // SDL's own
+    for (const std::uint32_t signal : {kClose, kBreak}) {
+        CHECK(platform::console_asks_to_end(signal));
+        const auto events = window.poll_events();
+        CHECK(std::ranges::count_if(events, [](const platform::Event& e) {
+                  return e.type == platform::EventType::quit && e.by_system;
+              }) == 1);
+    }
 }
 #endif
