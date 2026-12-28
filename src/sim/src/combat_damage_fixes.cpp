@@ -174,8 +174,17 @@ void Combat::fighters_home(int m) {
     int units = exact ? K.i16(m, mf::count) : K.i16(m, mf::count) / kPerBay;
     for (int k = 0; units != 0 && k < 8; ++k) {
         const int bays = S.u8(sh, sf::weapon(k, sf::w_count));
-        if (S.i16(sh, sf::weapon(k, sf::w_id)) != K.i16(m, mf::weapon) || S.i16(sh, sf::weapon(k, sf::w_ammo)) != 0 ||
-            (exact && bays == 0)) {
+        const bool loaded = S.i16(sh, sf::weapon(k, sf::w_ammo)) != 0;
+        if (S.i16(sh, sf::weapon(k, sf::w_id)) != K.i16(m, mf::weapon) || (loaded && !exact) || (exact && bays == 0)) {
+            continue;
+        }
+        if (loaded) {  // another stack is back already: this one takes the room that is left (#1990)
+            const HangarLoad load = hangar_load(s_, sh, k);
+            const int in = std::min(units, load.room - load.aboard);
+            if (in > 0) {
+                s_.fighters_aboard[{sh, k}] = load.aboard + in;
+                units -= in;
+            }
             continue;
         }
         S.w16(sh, sf::weapon(k, sf::w_ammo), 1);
