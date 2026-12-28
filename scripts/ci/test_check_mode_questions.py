@@ -31,7 +31,7 @@ class ModeQuestions(unittest.TestCase):
 
     def test_one_more_place_in_a_listed_function_is_told(self):
         once = "    a(session.game_is_remake());\n"
-        listed = "std::string end_turn(Session& session) {\n"
+        listed = "void prepare_end_of_game(Session& session) {\n"
         self.assertEqual([], self.found(listed + once + "}\n"))
         found = self.found(listed + once + once + "}\n")
         self.assertEqual(1, len(found))
