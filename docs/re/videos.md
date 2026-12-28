@@ -126,7 +126,7 @@ All three: Escape ends a film and so does the left button, but the film loop pol
 
 ## Open points
 
-- All endings ran live on 2026-12-23 ([`hall-of-fame.md`](hall-of-fame.md) section 1), the one over the race 13 homeworld with the mark set in the save, not after a real battle. The three
+- All endings ran live on 2026-12-23 ([`hall-of-fame.md`](hall-of-fame.md) section 1), the one over the race 13 homeworld with the mark set in the save, since 2026-12-24 also after a real battle with Tactical Combat off; with it on only the film before the battle was seen (2026-12-28, #2102), the battle was not played to its end. The three
   battle events (#260) were run live in 1.31 EN only; German data: remake side only, the original's German side is open.
 - The planet that survives a side 10 bombing turns barren: not seen live (every colony prepared for it was destroyed).
 - 1.40b23 start-up sequence and its `SIMTEX` handling not compared; edition differences for the clips themselves:
