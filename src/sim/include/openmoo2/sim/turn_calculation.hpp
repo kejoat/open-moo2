@@ -47,6 +47,8 @@
 //  11 2026-12-28, under switches which older recordings may hold, the plans of the computer empires: the threat of a
 //     star stops at the top of 32 bits (fix.ai.strong_ships, #1735), a warship on order above 32,767 counts as such
 //     (fix.ai.ships_on_order, #1737), the wish for spies stops at 255 (fix.ai.spy_groups, #1738).
+//     Orders: the numbers of the largest design that the build screen makes begin with the colony shown before, the
+//     game's own stay as they were (#1972).
 #include <cstdint>
 
 namespace openmoo2::sim {
