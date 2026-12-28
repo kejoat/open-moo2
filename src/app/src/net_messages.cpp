@@ -43,7 +43,7 @@ constexpr std::int64_t kMostEmpire = sim::kMostEmpires - 1;
 constexpr std::size_t kMostName = 64;       // of an empire, star, leader
 constexpr std::size_t kMostSentence = 512;  // of a refusal, a box of the turn
 constexpr std::size_t kMostId = 80, kMostVersion = 32, kHash = 64;
-constexpr std::size_t kMostMods = 64, kMostSwitches = 512;
+constexpr std::size_t kMostMods = 200, kMostSwitches = 512;  // as many mods as the window lists
 constexpr std::size_t kMostTechs = 1000, kMostOffers = 512;
 constexpr std::size_t kMostOwnLines = 8192;  // of each kind, as HostTable takes them
 

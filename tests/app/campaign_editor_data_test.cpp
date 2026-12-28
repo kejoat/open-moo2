@@ -146,6 +146,19 @@ TEST_CASE("campaign editor: ten turns further, and no save (needs MOO2_LBX_DIR)"
     CHECK_FALSE(fs::exists(root / "saves"));
 }
 
+TEST_CASE("campaign editor: the mods of a new game that was left do not describe its peoples (needs MOO2_LBX_DIR)",
+          "[app][editor][mods][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-editor-mods");
+    Program p(dir, root, save::SidecarMode::modern, Language::english);
+    p.session.new_game_mods.changes = RuleChangeLines{{"council.interval 0 0 20"}};
+    REQUIRE(app::open_campaign_list(p.options, p.session).has_value());
+    CHECK(p.session.new_game_mods.changes.empty());
+}
+
 TEST_CASE("campaign editor: Classic has no way in (needs MOO2_LBX_DIR)", "[app][editor][classic][data]") {
     const std::string dir = data_dir();
     if (dir.empty()) {

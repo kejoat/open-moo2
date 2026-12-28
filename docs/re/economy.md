@@ -364,7 +364,8 @@ for the colony's planet, the colony is destroyed (effect).
 
 - **Cost** (s16): buildings by id from a table of BC (60, 150, 1000, ... see `BUILDING_COST`), with discounts (id 8: -400 with
   building 40; 23: -200 with building 24, else -80 with building 28; 24: -80 with building 28; 41: -1000 with building 8, else
-  -400 with building 40; 44: + 250 per terraform step); freighters / spies / pops 50 or 100; some items 100 / 500 with the
+  -400 with building 40; 44: + 250 per terraform step; each amount taken off is the price of the replaced building, and the remake takes it
+  from the price table, so a mod's or an own table's price counts, #2178); freighters / spies / pops 50 or 100; some items 100 / 500 with the
   government discount (government 0: (2c + 2) / 3, 1: (c + 2) / 3); a ship's cost from its record, a design's from the player
   record.
 - Trade goods and the empty code (0xFFFE, 0xFFFF) do nothing (progress stays, no cost). **Housing** (0xFFFD) completes when

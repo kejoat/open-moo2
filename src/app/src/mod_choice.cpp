@@ -32,6 +32,7 @@ namespace {
 
 using package::Said;
 
+// So many files of the folder are listed, and so long is the remembered list as long as anything in it is off.
 constexpr std::size_t kMostMods = 200, kDigits = 8;
 // What a box may hold of a stranger's words, so that it always fits the screen: so many lines of a kind, and letters.
 // A sentence of the program (kLongestTold) is long enough for every one of ours, so none loses its middle (#1785); what
@@ -455,12 +456,17 @@ void settle(ModShelf& shelf, const RulesOfGame& rules) {
         shelf.contests.push_back(std::move(c));
     }
     // Two mods with a file for the same sound: the later one has it.
-    std::map<const formats::SoundPlace*, std::size_t> has;
+    std::map<const formats::SoundPlace*, std::vector<std::pair<std::size_t, std::string_view>>> has;
     for (const std::size_t m : order.order) {
         for (const mods::ModSound& s : wish[m]->sounds) {
-            if (const auto [at, first] = has.try_emplace(s.place, m); !first) {
-                shelf.contests.push_back({.place = s.file, .loser = file_of[at->second], .winner = file_of[m]});
-                at->second = m;
+            has[s.place].emplace_back(m, s.file);
+        }
+    }
+    for (const auto& [place, who] : has) {  // every other one loses against the last one (#2157)
+        const auto& [last, file] = who.back();
+        for (const auto& [m, own] : who) {
+            if (m != last) {
+                shelf.contests.push_back({.place = std::string{file}, .loser = file_of[m], .winner = file_of[last]});
             }
         }
     }
@@ -510,9 +516,14 @@ std::vector<std::string> wishes_of(const ModShelf& shelf) {
     }
     for (const std::vector<ModWish>* lost : {&shelf.gone, &shelf.changed, &shelf.unseen}) {
         for (const ModWish& w : *lost) {
-            if (out.size() < kMostMods) {
-                out.push_back(w.text());
-            }
+            out.push_back(w.text());
+        }
+    }
+    // What is switched off says little more than its place: it is given up first, from the end. What the player has
+    // switched on is never dropped, also when the list grows longer (#2157).
+    for (std::size_t i = out.size(); i-- > 0 && out.size() > kMostMods;) {
+        if (out[i].starts_with('-')) {
+            out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
         }
     }
     return out;
@@ -858,14 +869,18 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             const auto loses = std::ranges::count_if(
                 shelf.contests, [&](const mods::Contest& c) { return c.winner == k && c.loser == i; });
             const std::string other = title_of(shelf.files[k], language);
+            // What others need, and hints, go before the order of the list: then the one above can count later (#2157).
             if (loses > 0) {
-                line(german ? std::format("{} steht tiefer und bestimmt {} davon.", other, loses)
-                            : std::format("{} stands lower and decides {} of them.", other, loses));
+                const std::string where = k > i ? own("stands lower", "steht tiefer")
+                                                : own("counts after this one", "zählt nach diesem hier");
+                line(german ? std::format("{} {} und bestimmt {} davon.", other, where, loses)
+                            : std::format("{} {} and decides {} of them.", other, where, loses));
             }
             if (wins > 0) {
-                line(german
-                         ? std::format("{} ändert auch {} davon; dieser hier steht tiefer und bestimmt.", other, wins)
-                         : std::format("{} also changes {} of them; this one stands lower and decides.", other, wins));
+                const std::string where =
+                    i > k ? own("stands lower", "steht tiefer") : own("counts after it", "zählt danach");
+                line(german ? std::format("{} ändert auch {} davon; dieser hier {} und bestimmt.", other, wins, where)
+                            : std::format("{} also changes {} of them; this one {} and decides.", other, wins, where));
             }
         }
         const std::string summary = head.summary.empty()

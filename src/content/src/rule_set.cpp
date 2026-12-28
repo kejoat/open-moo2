@@ -4,6 +4,7 @@
 #include "openmoo2/content/rule_set.hpp"
 
 #include <algorithm>
+#include <format>
 #include <system_error>
 
 #include "openmoo2/content/paths.hpp"
@@ -132,7 +133,34 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
     return out;
 }
 
+std::string new_numbers_fault(const RuleFile& base, RuleFile numbers) {
+    std::vector<sim::KeptNumber> own_beyond;
+    {
+        const sim::KeptNumbers running(&own_beyond);
+        (void)game_rules_of(RuleFile{base});
+    }
+    if (own_beyond.empty()) {
+        const auto read = game_rules_of(std::move(numbers));
+        return read ? std::string{} : read.error();
+    }
+    std::vector<sim::KeptNumber> all;
+    const sim::KeptNumbers running(&all);
+    const auto limited = game_rules_of(std::move(numbers));
+    if (!limited) {
+        return limited.error();
+    }
+    for (const sim::KeptNumber& n : all) {
+        const bool owns = std::ranges::any_of(
+            own_beyond, [&n](const sim::KeptNumber& o) { return o.where == n.where && o.value == n.value; });
+        if (!owns) {
+            return std::format("{}: {} is outside {}..{}", n.where, n.value, n.lowest, n.highest);
+        }
+    }
+    return {};
+}
+
 sim::RuleLimits rule_limits(const RuleFile& numbers) {
+    const sim::KeptNumbers running;  // every table is read, also behind a number beyond its limit (#2078)
     sim::RuleLimits out;
     const sim::RuleLimitsNote note(out);
     (void)game_rules_of(numbers);

@@ -38,8 +38,10 @@ and DETAILS in the window name them.
 ## Order
 
 1. A mod counts when it is switched on, without a mistake, and everything it needs counts, too.
-2. Of two mods that do not go together the one that says so (`not_with`) is left out. When both say so, the upper one in the list stays.
-3. What others need comes first, then the hints in `after`, then the player's order in the window.
+2. Of two mods that do not go together the one that says so (`not_with`) is left out. When both say so, the upper one in the list stays. A mod is never
+   left out because of one that does not count itself: with A not with B and B not with C, only B is left out. In a circle of such mods the upper one stays.
+3. What others need comes first, then the hints in `after`, then the player's order in the window. So a mod that needs another one counts after it, also
+   when the player has put it above.
 4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for sounds, file by file.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
 
