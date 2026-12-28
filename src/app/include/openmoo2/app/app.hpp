@@ -387,6 +387,8 @@ struct Session {
     std::shared_ptr<const CampaignGame> campaign{};
     // The one that is being started on the screens of a new game; null = none.
     std::shared_ptr<const CampaignStart> campaign_start{};
+    // Of the game whose replay this session plays (date_shift): it knows no campaign.
+    int replay_date_shift = 0;
     // Rooms and clips of the player's data that a campaign wanted to show and that are not there (campaign_story.hpp):
     // each is told once while the program runs.
     std::set<std::string> rooms_missed{};
@@ -594,6 +596,8 @@ struct Session {
 // the colonies without a project; docs/re/turn-reports.md section 1). Does nothing for other screens or when nothing
 // waits.
 void arm_research_prompt(Session& session, ui::Screen& map);
+// The galaxy map shows the session's game as it is now, after a change that no order of its own made.
+void refresh_map_view(Session& session, ui::Screen& map);
 // Lists the data folder and says which language of its texts the player wants. Look at error() of the result.
 [[nodiscard]] std::unique_ptr<content::DataFiles> open_data_files(const Session& session,
                                                                   const std::filesystem::path& dir);

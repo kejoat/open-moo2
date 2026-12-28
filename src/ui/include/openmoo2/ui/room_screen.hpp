@@ -3,8 +3,9 @@
 #pragma once
 // Somebody speaks in a room of the game (#1937, docs/design/campaign.md section 23; Remake only): the audience room of
 // a race, the news studio, the hall of the invaders or the council, with words of a campaign at the bottom. The
-// pictures are those of the real screens and move as there; nobody can be answered here. A leader speaks in a box with
-// his portrait. Any key and a click go on, Escape leaves everything that would follow.
+// pictures are those of the real screens and move as there. What the player answers (#2101) he chooses in a box over
+// the room. A leader speaks in a box with his portrait. Any key and a click go on, Escape leaves everything that would
+// follow.
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -67,16 +68,23 @@ inline constexpr std::size_t kRoomLines = 4;
 
 // Where a talk goes from a window: `then` behind its last page, `leave` with Escape (empty = as `then`).
 struct TalkHooks {
+    // Tells a room where the talk goes on once the box over it is closed.
+    using GoOn = std::function<void(std::function<Transition()>)>;
     std::function<Transition()> then{};
     std::function<Transition()> leave{};
+    // A room only: the box with a question, which opens over it behind the last page, also with Escape. The box calls
+    // `go_on` and closes. Empty = nothing is asked.
+    std::function<std::unique_ptr<Screen>(GoOn go_on)> ask{};
     [[nodiscard]] Transition over(bool left) const;
 };
 
 class RoomScreen final : public Screen {
 public:
     // `animated` = the settings' animations are on; else the room stands still as the player would see it at the end.
+    // `there` = the talk goes on in the room that was seen before: nobody comes in again, and no picture fades. Without
+    // `lines` the question comes at once.
     RoomScreen(std::shared_ptr<const RoomArt> art, const std::vector<SpokenLine>& lines, TalkHooks hooks,
-               bool animated = true, bool larger = false);
+               bool animated = true, bool larger = false, bool there = false);
 
     [[nodiscard]] std::string_view name() const noexcept override;
     [[nodiscard]] bool reads_on() const noexcept override { return true; }
@@ -94,15 +102,21 @@ public:
     [[nodiscard]] const std::vector<SpokenPage>& pages() const noexcept { return pages_; }
     [[nodiscard]] std::size_t page() const noexcept { return page_; }
     [[nodiscard]] std::size_t frame() const noexcept { return frame_; }
+    [[nodiscard]] bool there_already() const noexcept { return there_; }
 
 private:
     void next_frame();
     void draw_frame();
+    Transition open_question();
 
     std::shared_ptr<const RoomArt> art_;
     TalkHooks hooks_;
     bool animated_ = true;
     bool larger_ = false;
+    bool there_ = false;
+    bool only_asks_ = false;  // no words before the question
+    bool asking_ = false;     // the question lies over the room; it says the last words itself
+    std::shared_ptr<std::function<Transition()>> go_on_ = std::make_shared<std::function<Transition()>>();
     std::vector<SpokenPage> pages_{};
     std::size_t page_ = 0;
     render::Framebuffer8 picture_{kScreenSize};

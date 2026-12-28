@@ -6,7 +6,7 @@
 //
 // The files come from strangers: every size is limited, every mistake is a sentence with file, line, station and value,
 // and nothing in them can crash the program. What the format knows but this version cannot play yet (pictures and
-// films of the author, answers in a talk, some conditions and effects) is refused with a sentence of its own.
+// films of the author, some conditions and effects) is refused with a sentence of its own.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -35,7 +35,7 @@ inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks 
                              kMaxTriggers = 200, kMaxPlaces = 64, kMaxEffects = 64, kMaxParts = 16,
                              kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 13,
                              kMaxDesigns = 40, kMaxGroups = 64, kMaxSteps = 100, kFewestForkOptions = 2,
-                             kMostForkOptions = 6, kMaxScenes = 200, kMaxTalk = 40;
+                             kMostForkOptions = 6, kMaxScenes = 200, kMaxTalk = 40, kMaxAnswers = 6;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
 inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
@@ -133,11 +133,26 @@ struct TalkLine {
     std::vector<Condition> when{};
     std::uint32_t line = 0;
 };
-// A talk that is only listened to. An event of a map (the effect "scene") or a step of a sequence shows it.
+// What the player can say at the end of a talk (#2101). On a map it is an order of his, carried out at once; `then` has
+// everything an event has. Between two maps only flags and counters change, and `needs` asks only for the story.
+struct SceneAnswer {
+    std::string id{};
+    std::string text{};              // text key
+    std::vector<Condition> needs{};  // none or one; not true = the answer is shown and cannot be given
+    std::string needs_text{};        // text key, may be empty
+    std::vector<TalkLine> reply{};
+    std::vector<Effect> then{};
+    bool again = false;  // behind the reply the question comes back without this answer
+    std::string to{};    // the scene the talk goes on with; it stands later in the list, so every talk ends
+    std::uint32_t line = 0;
+};
+// A talk. An event of a map (the effect "scene"), a step of a sequence or a briefing shows it. Without answers it is
+// only listened to.
 struct Scene {
     std::string id{};
     Room room{};
     std::vector<TalkLine> talk{};
+    std::vector<SceneAnswer> answers{};
     std::uint32_t line = 0;
 };
 // The clips of the player's data a step can show, by our own names.
@@ -184,6 +199,9 @@ struct Place {
 
 inline constexpr int kOthersAsChosen = -1;
 
+// The stardate x 10 with which the rules count, and what a map can show instead: 1000.0 to 9000.0.
+inline constexpr int kUsualDate = 35000, kFirstDate = 10000, kLastDate = 90000;
+
 // A map from the galaxy generator with what is to be done on it.
 struct Map {
     std::optional<std::uint32_t> seed{};  // none = another galaxy in every run
@@ -201,11 +219,16 @@ struct Map {
     std::vector<Design> designs{};
     std::vector<Effect> at_start{};
     std::vector<Page> briefing{};
+    std::string first_scene{};  // told before the briefing; empty = none
+    std::uint32_t first_scene_line = 0;
+    int date = kUsualDate;  // the stardate x 10 its start shows; only shown, the rules know nothing of it
     std::vector<Goal> goals{};
     std::vector<std::string> left_out_goals{};  // those that the answers at the start took away (settled())
     std::vector<Failure> failures{};
     std::vector<Trigger> triggers{};
     Guide guide{};  // empty = none
+    // Every effect of an answer in a scene of this map (fill_answer_effects), beside those above.
+    std::vector<Effect> answer_effects{};
     bool usual_victory_wins = false;
     Number gold_turns{}, silver_turns{};  // 0 = no such medal
 };
@@ -344,8 +367,13 @@ struct FormatVersion {
 };
 [[nodiscard]] std::optional<FormatVersion> format_version(const JsonValue& file);
 
-// The scenes that the station shows, by its steps or by the effects of its map: places in Campaign::scenes, each once.
+// The scenes that the station shows, by its steps, its briefing or the effects of its map, and those a talk goes on
+// with: places in Campaign::scenes, each once.
 [[nodiscard]] std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station);
+[[nodiscard]] std::vector<std::size_t> scenes_on(const Campaign& campaign, const Map& map);
+
+// Fills Map::answer_effects; the reader does it once everything is read.
+void fill_answer_effects(Campaign& campaign);
 
 // All text keys the campaign uses, each once, with the line of the first use.
 struct TextUse {

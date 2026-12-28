@@ -260,6 +260,12 @@ public:
         // A scene stays, also without a line: effects and saves know it by its place.
         for (Scene& s : out.scenes) {
             settle_all(s.talk);
+            for (SceneAnswer& a : s.answers) {
+                settle_all(a.reply);
+                if (!settle(a.needs)) {
+                    a.needs = {Condition{.asks = Asks::never, .line = a.line}};
+                }
+            }
         }
         for (Station& s : out.stations) {
             if (s.kind == StationKind::map) {
@@ -482,8 +488,11 @@ bool any_asks_pick(const std::vector<Condition>& list) noexcept {
 
 bool asks_picks(const Campaign& campaign) noexcept {
     const auto when = [](const auto& e) { return any_asks_pick(e.when); };
-    if (std::ranges::any_of(campaign.start_ways, when) ||
-        std::ranges::any_of(campaign.scenes, [&](const Scene& s) { return std::ranges::any_of(s.talk, when); })) {
+    if (std::ranges::any_of(campaign.start_ways, when) || std::ranges::any_of(campaign.scenes, [&](const Scene& s) {
+            return std::ranges::any_of(s.talk, when) || std::ranges::any_of(s.answers, [&](const SceneAnswer& a) {
+                       return any_asks_pick(a.needs) || std::ranges::any_of(a.reply, when);
+                   });
+        })) {
         return true;
     }
     return std::ranges::any_of(campaign.stations, [&](const Station& s) {

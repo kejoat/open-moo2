@@ -369,7 +369,7 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
             const std::size_t from = at + kBegin.size();
             blocks.push_back(page.substr(from, page.find(kEnd, from) - from));
         }
-        REQUIRE(blocks.size() == 8);
+        REQUIRE(blocks.size() == 9);
         const std::string text_file = std::format("text/{}.json", language);
         // Step 1: one map.
         const auto opened = [&](const std::string& campaign, const std::string& texts) {
@@ -426,5 +426,16 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
         INFO(sentences_of((*talks)->warnings));
         CHECK((*talks)->warnings.size() == 1);  // the other language
         CHECK((*talks)->campaign.scenes.size() == 1);
+        // And the player answers.
+        const auto answers = opened(
+            with(rooms, "\n    }\n  ],\n  \"nodes\"", ",\n" + blocks[8] + "\n    }\n  ],\n  \"nodes\""),
+            with(more, "\n}",
+                 ",\n" + blocks[5] +
+                     ",\n\"visit.one\": \"1\", \"visit.two\": \"2\", \"visit.clerk\": \"3\", \"visit.why\": \"4\", "
+                     "\"visit.because\": \"5\", \"visit.pact\": \"6\", \"visit.no\": \"7\"\n}"));
+        INFO((answers ? std::string{} : sentences_of(answers.error())));
+        REQUIRE(answers);
+        CHECK((*answers)->warnings.size() == 1);
+        CHECK((*answers)->campaign.scenes.front().answers.size() == 3);
     }
 }

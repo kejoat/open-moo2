@@ -8,6 +8,7 @@
 
 #include "game_inputs.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -35,7 +36,7 @@ ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
     }
     const save::Player& me = session.save->players[session.viewer];
     auto art = ui::load_turn_note_art(*session.assets, shown_race(session, me), me.raw[save::kPlayerColourOffset],
-                                      map.view().stardate_x10);
+                                      map.view().stardate_x10 + static_cast<std::uint32_t>(date_shift(session)));
     if (!art) {
         return cannot_open(session, art.error());
     }

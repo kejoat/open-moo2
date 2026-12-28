@@ -20,7 +20,13 @@ struct Session;
 // The language whose units and dates our own texts use: the data's, as on the map; before data are open the program's.
 [[nodiscard]] unsigned unit_language(const Session& session);
 
-// A stardate (x 10) in a text of our own, as the map writes it (#873).
+// What is added to every date that is shown of the running game: a map of a campaign may begin with another one
+// (#2101). The rules and the saves know nothing of it. 0 = none, as in every other game.
+[[nodiscard]] int date_shift(const Session& session) noexcept;
+
+// A stardate (x 10) of the running game in a text of our own, as the map writes it (#873).
 [[nodiscard]] std::string stardate_text(const Session& session, std::int64_t stardate_x10);
+// The same for a date of another game, a saved one, with what its own map adds.
+[[nodiscard]] std::string stardate_text(const Session& session, std::int64_t stardate_x10, int shift);
 
 }  // namespace openmoo2::app

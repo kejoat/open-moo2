@@ -40,7 +40,7 @@ struct Condition {
     Asks asks = Asks::game;
     std::vector<int> values{};  // chosen: the values (`number` = the option); race_pick: the options (`number` = pick)
     std::string who{}, whom{}, place{};
-    std::string ref{};  // the variable, the goal or the ship group
+    std::string ref{};  // the variable, the goal, the ship group, the event or the scene
     int number = -1;
     std::vector<int> also{};  // building: one of these does as well
     int hull = -1;

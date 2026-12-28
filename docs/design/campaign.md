@@ -519,10 +519,10 @@ one at once (with `--campaign-choices "race=9,size=1"` also without the windows 
 A campaign with a mistake stands in the list under the title of its files (`campaign::title_of`) with a plain "not finished yet"; the
 sentences for who writes the files stand behind DETAILS (#2035).
 
-**What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21 and 23); every condition marked "today" in section 4;
+**What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21, 23 and 24); every condition marked "today" in section 4;
 the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
-cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, answers in a scene, `map_of`, `bring`, hand-made galaxies,
+cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, `map_of`, `bring`, hand-made galaxies,
 pictures, flags and counters in `only_if` and `start`, the other effects. What the player chooses at the start, and what
 depends on his race, is built since #994: [`campaign-start.md`](campaign-start.md), for authors [`../campaign-start-guide.md`](../campaign-start-guide.md). The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
@@ -838,11 +838,10 @@ real screens: those are tied to a talk, a vote or the stories of a turn. They dr
 game and draws no random number. The program shows what waits behind the news and the reports (`turn_prompt`), behind the briefing at the start of a map, and before the result when the map has ended. A scene is taken away when
 it is over or left, not when it opens, so a save made in it holds it (`scene <n> <turn>` in `MISN`), and one made behind it does not. A run of turns stops for it as for a message, but only when a line will be said: a scene whose lines all wait for something else goes away silently. Only the viewer whose campaign it is hears it.
 
-**For step 4** (answers): the scene that waits is in the state of the map already; `Scene` gets its answers, an answer becomes a command, and the turn must not end while a question waits. Today nothing hangs on a scene, so it is
-shown also when the empire that speaks is gone.
+A scene that only tells something is shown also when the empire that speaks is gone. What the player answers: section 25.
 
 **When something is missing** in the player's data, `campaign_story` puts the same lines into the usual box; the log names each missing thing once, and the player reads one sentence once while the program runs. A clip that cannot
-be played is left out, its text stays. Without the picture of the box itself rooms and clips are still shown. A name of who speaks that needs more than one row stands before the words; the log tells the author. Without animations a room stands still with the one who speaks in it. "Larger boxes" gives the rooms letters of double size, on more pages, and makes the box with the portrait larger.
+be played is left out, its text stays. Without the picture of the box itself the words stand in a plain dark one of our own (`plain_notice_box_art`). A name of who speaks that needs more than one row stands before the words; the log tells the author. Without animations a room stands still with the one who speaks in it. "Larger boxes" gives the rooms letters of double size, on more pages, and makes the box with the portrait larger.
 
 **Escape** leaves everything a sequence still has to tell, since this step also its plain boxes; `then` of the station happens. The boxes of a briefing, a result and an epilogue go on with Escape as with every key.
 
@@ -886,3 +885,35 @@ with the reason. **Twenty** runs (`kMostRuns`): a finished one goes first, then 
 **Not built:** beginning again with the new version of a campaign that was changed; the chart of the run with its unseen stations.
 
 **Tests:** `tests/app/campaign_crash_data_test.cpp` ends the program after every single write of two runs played in turn, with a right clock, one far ahead and one far behind, also when it changes in between, with three saves of one map, and looks where Continue and "Go on" lead.
+
+## 25. The player answers; dates; playing on (#2101, step 4 of [`campaign-next.md`](campaign-next.md))
+
+For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 10. Sample: [`the-visitors`](campaign-format/the-visitors/campaign.json).
+
+**Where it is.** `Scene::answers` is the model. For the rules of a map each scene becomes a `sim::MissionTalk` (`Mission::talks`), and only the scenes that this map can show, by its briefing, its effects or an answer in one of them (`scenes_on`). `sim::answer_scene()` checks an answer and carries it out;
+`app/campaign_talk` has the talks of the program, on a map and in a sequence; `ui/room_screen` lets the question lie over the room, `ui/choice_box` is the box, the same as for a choice between maps.
+
+**A talk always ends.** `to`, and a scene that an answer shows, must stand later in the list; `again` uses its answer up; one answer has neither `needs` nor `again`. The reader demands all three, also of the files in a save, and `answer_scene()` takes no way back by itself. The fuzz target answers whatever is
+asked and stops when a talk goes on for too long.
+
+**An answer is an order of the player,** but no `sim::Command`: it needs the state of the map, and an order knows only the game. `answer_campaign()` checks it, carries it out at once on a copy, writes `campaign_answer <empire> <scene> <answer>` and the orders that follow into the journal, and ends the chain of UNDO. The
+recording holds what it changed as a change of the game, as it does with everything a campaign does. What an answer tells (a message, a goal) comes behind the talk with the reports. Goals are judged at the end of the turn; `end_map` ends the map behind the talk.
+
+**While a question waits the turn does not end.** `end_turn()` refuses, TURN brings the talk again, a run of turns stops. Escape or CLOSE puts the question off, so that the player can look at the map; that is not in a save, and a load asks at once. Before the briefing (its pages may hang on the answer) and behind
+the end of the map there is no putting off, and the box shows no CLOSE. In a sequence Escape at the question asks whether to leave the campaign, as at a choice; Escape in what is told before it goes on to the question. With `--turns` nobody is there: `answer_by_itself()` takes the first answer that can be given and
+ends the talk. Quick clicks answer nothing: the box rests, as at every choice.
+
+**Somebody who is gone:** a scene with a question in which every empire that speaks has been destroyed is dropped at the end of the turn, and logged.
+
+**A scene before the briefing** (`Map::first_scene`) waits from the start on with `before`, as does a scene its answers lead to.
+
+**In a save** (`MISN`): `talk <scene> <turn> <answers used, a bit each> <answer whose reply is told, or -1> <before the briefing 0/1>` in the place of `scene`, which stays for a scene that only waits; `reached <goal> <turn>` and `shown <scene> <turn>` when a condition `after` asks for them, `asked <a bit for each empire>`
+when one asks for `asked_for`, `play_on offered|chosen <turn of the victory>`, `date <stardate x 10>` for the list of the saved games. A map that uses none of it is written as before. A program from before this step takes a save with such a line for damaged.
+
+**The date.** The rules, the saves, the journal and the log go on counting from 3500.0. `date_shift()` says what is added, `stardate_text()` adds it for our own words, and the views carry it: the map, the information screen with its graph, the council, the audience, the summary, the note of a quiet turn, the lists of saved
+games, a replay. The stamp in a crash report is that of the rules.
+
+**Playing on.** `evaluate_mission()` notes at a victory by goals whether a goal that is shown and not required is still open (`PlayOn::offered`); the program asks. Who plays on has no result any more, and from then on every end of the map is a victory: a failure, the end of the empire, `end_map` with whatever name.
+The turns after the victory cost neither silver nor points; gold still asks for the other goals within its turns. A victory of the game's own kind (council, all others destroyed) does not ask, for the game is over there.
+
+**Not built:** an answer in a script; portraits beside the answers; a talk in the campaign editor (E8).

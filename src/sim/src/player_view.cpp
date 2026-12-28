@@ -620,6 +620,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
     v.width = state.galaxy.width;
     v.height = state.galaxy.height;
     v.stardate_x10 = state.stardate_x10;
+    v.date_shift = options.date_shift;
     v.hyperspace_flux = state.hyperspace_flux;
     v.stars.reserve(state.galaxy.stars.size());
     const Empire none{};

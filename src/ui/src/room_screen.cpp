@@ -306,14 +306,29 @@ Expected<std::shared_ptr<const RoomArt>, std::string> load_room_art(Assets& asse
     return std::shared_ptr<const RoomArt>{std::move(art)};
 }
 
+namespace {
+// The picture fades when a talk leaves its room, as between the screens of the game, and not while it goes on there.
+Transition out_of_room(Transition next) {
+    const auto* room = dynamic_cast<const RoomScreen*>(next.next.get());
+    const bool fades = room == nullptr || !room->there_already();
+    return std::move(next).fading(fades, fades);
+}
+}  // namespace
+
 RoomScreen::RoomScreen(std::shared_ptr<const RoomArt> art, const std::vector<SpokenLine>& lines, TalkHooks hooks,
-                       bool animated, bool larger)
-    : art_(std::move(art)), hooks_(std::move(hooks)), animated_(animated), larger_(larger) {
+                       bool animated, bool larger, bool there)
+    : art_(std::move(art)),
+      hooks_(std::move(hooks)),
+      animated_(animated),
+      larger_(larger),
+      there_(there),
+      only_asks_(lines.empty()) {
     pages_ = spoken_pages(*art_->fonts, art_->place, lines, larger_);
     draw_frame();
-    // Without animations somebody is there all the same: the entrance is over at once.
+    // Without animations somebody is there all the same: the entrance is over at once. So it is when he was there
+    // before.
     const bool enters = art_->place == RoomPlace::audience || art_->place == RoomPlace::invaders;
-    while (!animated_ && enters && frame_ < art_->loop && frame_ + 1 < art_->frames.size()) {
+    while ((!animated_ || there_) && enters && frame_ < art_->loop && frame_ + 1 < art_->frames.size()) {
         next_frame();
     }
     OPENMOO2_LOG_DEBUG("ui", "{}: opened with {} pages, race {}", name(), pages_.size(), art_->race);
@@ -364,16 +379,31 @@ void RoomScreen::next_frame() {
 }
 
 Transition RoomScreen::tick() {
+    if (*go_on_) {  // the question over the room is answered or left
+        const std::function<Transition()> go = std::exchange(*go_on_, {});
+        return out_of_room(in_my_place(go()));
+    }
     if (animated_ && step_due(clock_)) {
         next_frame();
     }
-    return Transition::stay();
+    return only_asks_ && !asking_ && hooks_.ask ? open_question() : Transition::stay();
 }
 
-// Goes on to the next page, or out of the room; the picture fades then, as between the screens of the game.
+// The box with the question; the room stays below it. The words under it go: the box says them.
+Transition RoomScreen::open_question() {
+    asking_ = true;
+    auto box = hooks_.ask([go = std::weak_ptr{go_on_}](std::function<Transition()> next) {
+        if (const auto room = go.lock()) {
+            *room = std::move(next);
+        }
+    });
+    return box ? Transition::push(std::move(box)) : out_of_room(hooks_.over(false));
+}
+
+// Goes on to the next page, to the question, or out of the room.
 Transition RoomScreen::handle(const InputEvent& event) {
     const Heard what = heard(event);
-    if (what == Heard::nothing) {
+    if (what == Heard::nothing || asking_) {
         return Transition::stay();
     }
     if (what == Heard::next && page_ + 1 < pages_.size()) {
@@ -382,7 +412,7 @@ Transition RoomScreen::handle(const InputEvent& event) {
     }
     OPENMOO2_LOG_DEBUG("ui", "{}: {} at page {} of {}", name(), what == Heard::leave ? "left" : "heard", page_ + 1,
                        pages_.size());
-    return hooks_.over(what == Heard::leave).fading(true, true);
+    return hooks_.ask ? open_question() : out_of_room(hooks_.over(what == Heard::leave));
 }
 
 void RoomScreen::draw(Surface& surface) {
@@ -391,7 +421,9 @@ void RoomScreen::draw(Surface& surface) {
     if (art_->palette) {
         surface.apply(*art_->palette);
     }
-    draw_words(surface, *art_, pages_[page_], larger_);
+    if (!asking_) {
+        draw_words(surface, *art_, pages_[page_], larger_);
+    }
 }
 
 // ---- a leader ----

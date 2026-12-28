@@ -297,7 +297,8 @@
             "won_council", "beat_guardian", "beat_invaders", "flag", "counter", "goal", "difficulty",
             "group_alive", "group_lost", "group_at", "battle_won", "battle_lost", "battle_fought", "ships_lost",
             "ships_destroyed", "colonies_lost", "thefts", "spies_lost", "spies_caught", "hungry_turns", "technologies",
-            "ships", "ships_moving", "troops_at", "self_fed", "guard_gone", "chance", "chosen", "race_pick"
+            "ships", "ships_moving", "troops_at", "self_fed", "guard_gone", "asked_for", "after", "chance", "chosen",
+            "race_pick"
           ]
         },
         "who": { "$ref": "#/$defs/id" },
@@ -306,6 +307,9 @@
         "goal": { "$ref": "#/$defs/id" },
         "group": { "$ref": "#/$defs/id" },
         "variable": { "$ref": "#/$defs/id" },
+        "event": { "$ref": "#/$defs/id", "description": "after: the id of one of the \"triggers\"." },
+        "scene": { "$ref": "#/$defs/id", "description": "after: one of the \"scenes\"." },
+        "turns": { "$ref": "#/$defs/number", "description": "after: at least so many turns ago." },
         "state": { "enum": ["open", "reached", "failed"] },
         "treaty": { "enum": ["non_aggression", "alliance", "trade", "research"] },
         "level": { "enum": ["easy", "normal", "hard"] },
@@ -484,7 +488,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "talk"],
-      "description": "A talk; the effect \"scene\" or a step \"scene\" shows it. \"answers\" belong to a later version.",
+      "description": "A talk; the effect \"scene\", a step \"scene\" or \"scene\" of a briefing shows it. Without \"answers\" it is only listened to.",
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "room": {
@@ -498,22 +502,34 @@
             "leader": { "$ref": "#/$defs/leader" }
           }
         },
-        "talk": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 40,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["text"],
-            "properties": {
-              "by": { "$ref": "#/$defs/speaker" },
-              "text": { "$ref": "#/$defs/textKey" },
-              "when": { "$ref": "#/$defs/condition" }
-            }
-          }
-        },
-        "answers": { "type": "array" }
+        "talk": { "type": "array", "minItems": 1, "maxItems": 40, "items": { "$ref": "#/$defs/talkLine" } },
+        "answers": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/answer" } }
+      }
+    },
+    "talkLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "by": { "$ref": "#/$defs/speaker" },
+        "text": { "$ref": "#/$defs/textKey" },
+        "when": { "$ref": "#/$defs/condition" }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "description": "What the player can say. One of them must have neither \"needs\" nor \"again\". Between two maps \"needs\" asks only for the story, and \"then\" has only set_flag and add.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "$ref": "#/$defs/textKey" },
+        "needs": { "$ref": "#/$defs/condition" },
+        "needs_text": { "$ref": "#/$defs/textKey" },
+        "reply": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/talkLine" } },
+        "then": { "$ref": "#/$defs/effects" },
+        "again": { "type": "boolean", "description": "Behind the reply the question comes back without this answer." },
+        "to": { "$ref": "#/$defs/id", "description": "The talk goes on with this scene, which stands later in the list." }
       }
     },
     "steps": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/step" } },
@@ -792,6 +808,12 @@
         "map_of": { "$ref": "#/$defs/id", "description": "Uses galaxy, empires and places of this other map station." },
         "title": { "$ref": "#/$defs/textKey" },
         "at": { "$ref": "#/$defs/at" },
+        "date": {
+          "type": "integer",
+          "minimum": 10000,
+          "maximum": 90000,
+          "description": "The stardate x 10 that the player sees at the start, 35000 when it is left out. Only shown: conditions count the turns of the map."
+        },
         "galaxy": { "$ref": "#/$defs/galaxy" },
         "game": {
           "type": "object",
@@ -812,8 +834,9 @@
         "briefing": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["pages"],
+          "anyOf": [{ "required": ["pages"] }, { "required": ["scene"] }],
           "properties": {
+            "scene": { "$ref": "#/$defs/id", "description": "One of the \"scenes\", told before the pages." },
             "pages": {
               "type": "array",
               "minItems": 1,

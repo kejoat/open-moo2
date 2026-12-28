@@ -16,6 +16,7 @@
 #include "event_films.hpp"
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/own_pictures.hpp"
@@ -690,10 +691,10 @@ std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState&
     }
     const char separator = ui::stardate_separator(session.assets->language());  // as the map writes the date
     for (const sim::SettlerGroup& group : sim::settlers_under_way(state, session.viewer)) {
-        out.push_back(
-            {.text = ui::settler_row(printed_planet_name(session, group.star, group.planet), group.count, group.turns,
-                                     state.stardate, separator, group.colony >= 0, session.language),
-             .colony = group.colony});
+        out.push_back({.text = ui::settler_row(printed_planet_name(session, group.star, group.planet), group.count,
+                                               group.turns, state.stardate + date_shift(session), separator,
+                                               group.colony >= 0, session.language),
+                       .colony = group.colony});
     }
     OPENMOO2_LOG_DEBUG("app", "settler_rows: {} rows about colonists under way", out.size());
     return out;

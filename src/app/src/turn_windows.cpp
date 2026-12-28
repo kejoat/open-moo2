@@ -20,6 +20,7 @@
 #include "battle_questions.hpp"
 #include "game_inputs.hpp"
 #include "leader_offers.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -257,8 +258,8 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
         const std::size_t n = kFirstApplicationName + static_cast<std::size_t>(byte(0x7AF));
         view.facts[0x89] = n < (*names)->size() ? (**names)[n] : std::string{};
     }
-    view.facts[0x8E] =
-        std::format("{}{}{}", state.stardate / 10, session.assets->language() == 0 ? '.' : ',', state.stardate % 10);
+    const std::int64_t date = state.stardate + date_shift(session);
+    view.facts[0x8E] = std::format("{}{}{}", date / 10, session.assets->language() == 0 ? '.' : ',', date % 10);
     view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
 }
 

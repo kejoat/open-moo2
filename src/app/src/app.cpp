@@ -1770,6 +1770,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             arm_turn_windows(session, *self);
             return ui::Transition::stay();
         }
+        if (question_waits(session)) {
+            // Somebody still waits for the player's answer (#2101): he speaks once more, and the turn does not end.
+            OPENMOO2_LOG_DEBUG("app", "TURN waits: a question of the campaign has no answer yet");
+            ask_again(session);
+            arm_turn_windows(session, *self);
+            return ui::Transition::stay();
+        }
         if (session.undo.research_back() && research_choice_waits(session)) {
             // The player took back the choice he made after the last turn: he is asked again, as he was then (#1229).
             OPENMOO2_LOG_DEBUG("app", "TURN waits: the research choice was taken back");
@@ -2592,7 +2599,11 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return tell(next_turn_report(session));  // the news of the turn, one box after the other
     }
     if (scene_waits(session)) {  // behind the messages of the campaign, which stand among the reports
-        return show(show_waiting_scenes(session));
+        return show(show_waiting_scenes(session, [&session, &map] {
+            refresh_map(session, map);  // an answer may have changed the game
+            arm_campaign_end(session, map);
+            return ui::Transition::stay();
+        }));
     }
     if (auto window = research_window(session)) {
         return show(std::move(*window));
@@ -3379,6 +3390,12 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
 
 }  // namespace
 
+void refresh_map_view(Session& session, ui::Screen& map) {
+    if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map)) {
+        refresh_map(session, *galaxy);
+    }
+}
+
 // Sets the map's start prompt when something waits for the player (reports, windows, a colonise question).
 void arm_research_prompt(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
@@ -3629,6 +3646,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     if (session.door) {
         return "end turn: the game runs at another computer, here is only a copy";
+    }
+    if (session.campaign && sim::question_waits(session.campaign->mission, session.campaign->state)) {
+        return "end turn: a question of the campaign waits for its answer";
     }
     auto prepared = prepare_turn(session);
     const auto turn_started = std::chrono::steady_clock::now();
@@ -4108,6 +4128,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     const ui::InfoScreen::Keep keep = keep_info_screen(session);
     const std::vector<sim::MessageRecord> messages = save::queued_messages(*session.save, session.viewer);
     sim::InfoView view = sim::make_info_view(*turn, session.viewer, messages, session.assets->language() == 4);
+    view.date_shift = date_shift(session);
     show_names(session, view);
     const std::vector<ui::SummaryRow> settlers = settler_rows(session, *turn);
     auto art = ui::load_info_art(*session.assets, view, settlers);
@@ -5128,6 +5149,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
         return Unexpected<std::string>{"council screen: no data folder is open"};
     }
     sim::CouncilView view = sim::council_view(meeting, rules);
+    view.stardate_x10 += date_shift(session);  // it only shows it
     show_names(session, view);
     std::shared_ptr<const ui::OwnHalls> halls = own_pictures(session, OwnPicture::council);
     auto art = ui::load_council_art(*session.assets, view, halls != nullptr);
@@ -5808,6 +5830,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             nobody.council_vote = [](const auto&, const auto&) { return sim::kCouncilNobody; };
             for (std::int64_t t = 0; t < options.turns; ++t) {
                 OPENMOO2_LOG_DEBUG("app", "--turns: turn {} of {}", t + 1, options.turns);
+                answer_by_itself(session);
+                if (campaign_map_ended(session)) {
+                    break;  // an answer has ended it
+                }
                 if (const std::string err = end_turn(session, nobody); !err.empty()) {
                     report_option_error(err);
                     return 1;
