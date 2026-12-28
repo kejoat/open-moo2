@@ -310,7 +310,10 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
         if (run.step == sim::kStepHistoryRecord) {
             count_lost_colonies(arm, ts);
             if (arm.turn % kLookEvery == 0) {
-                look_at_empires(ts, plain, "at " + job.id + ' ' + set.name + ' ' + std::to_string(arm.turn), out);
+                const std::string head = job.id + ' ' + set.name + ' ' + std::to_string(arm.turn);
+                look_at_empires(ts, plain, "at " + head, out);
+                out << "so-far " << head << ' ' << arm.first_attack << ' ' << arm.attacks << ' ' << arm.taken << ' '
+                    << arm.razed << ' ' << arm.battles << ' ' << arm.changed_hands << '\n';
             }
         }
     };
@@ -336,7 +339,8 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
     return h;
 }
 
-// Plays one game with one set of rules to its last turn. A person's game ends with him or with his last rival.
+// Plays one game with one set of rules to its last turn, also when a person's game would be over: the numbers of a turn
+// are then of all games, not only of those that last long.
 void play(const Job& job, const ArmRules& set, const std::string& data,
           const std::shared_ptr<const content::GameRules>& tables, const fs::path& folder, std::ostream& out) {
     Game g;
@@ -365,7 +369,8 @@ void play(const Job& job, const ArmRules& set, const std::string& data,
     const auto rules = app::play_rules(g.session);
     const auto plain = app::rules_of_file(g.session, {}, app::active_rule_changes(g.session), !job.classic);
     Arm arm;
-    std::string why = "turns";
+    std::string why = "turns", reason = "-";
+    int over = 0;  // the turn in which a person's game would have ended
     const auto start = std::chrono::steady_clock::now();
     for (int t = 1; t <= job.turns; ++t) {
         arm.turn = t;
@@ -378,18 +383,16 @@ void play(const Job& job, const ArmRules& set, const std::string& data,
         g.session.pending_news.clear();
         g.session.pending_effects.clear();
         g.session.pending_invaders.reset();
-        const bool over = job.person && g.session.game_end.has_value();
-        const std::string reason = over ? g.session.game_end->reason : std::string{};
-        g.session.game_end.reset();
-        if (over) {
-            why = "over " + reason;
-            break;
+        if (job.person && over == 0 && g.session.game_end) {
+            over = t;
+            reason = g.session.game_end->reason;
         }
+        g.session.game_end.reset();
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     out << "end " << head << ' ' << arm.turn << ' ' << arm.first_attack << ' ' << arm.attacks << ' ' << arm.taken << ' '
         << arm.razed << ' ' << arm.battles << ' ' << arm.changed_hands << ' ' << static_cast<int>(seconds * 1000) << ' '
-        << why << '\n';
+        << over << ' ' << why << " | " << reason << '\n';
     out.flush();
     CHECK_FALSE(why.starts_with("error"));
 }
