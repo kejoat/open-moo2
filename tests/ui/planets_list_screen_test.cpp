@@ -1094,3 +1094,63 @@ TEST_CASE("planets list: the warning of an unexplored star is in the language of
     ui::set_access_look({});
     CHECK(screen.state().warning == "unbekannt");
 }
+
+// Looked up in the original (2026-12-28) with a sort button, a restriction and RETURN below the box.
+TEST_CASE("planets list: the click that closes the red box presses nothing below it (#2054)", "[ui][planets]") {
+    const auto picture = [](std::int32_t w, std::int32_t h) {
+        return std::make_shared<const render::Sprite>(render::Sprite{.size = {w, h}});
+    };
+    sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    art->return_button = art->return_pressed = picture(156, 25);
+    art->sort_normal.fill(picture(57, 24));
+    art->sort_held = art->sort_normal;
+    art->filter_on.fill(picture(183, 20));
+    art->filter_off = art->filter_on;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<ui::PlanetsListScreen>(view, art));
+        const auto& screen = dynamic_cast<const ui::PlanetsListScreen&>(*stack.top());
+        const auto click = [&](render::Point at) {
+            ui::InputEvent e;
+            e.button = ui::MouseButton::left;
+            e.pos = at;
+            for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                e.type = type;
+                stack.handle(e);
+            }
+        };
+        const auto sort = screen.state().sort;
+        const auto filters = screen.state().filters;
+        for (const render::Point below : {render::Point{580, 210}, {500, 300}, {500, 370}, {530, 450}}) {
+            CAPTURE(below.x, below.y);
+            click(ui::map_star_at(view, 7));
+            REQUIRE(screen.state().warning_open);
+            click(below);
+            REQUIRE_FALSE(stack.finished());
+            CHECK_FALSE(screen.state().warning_open);
+            CHECK(screen.state().sort == sort);
+            CHECK(screen.state().filters.in_range == filters.in_range);
+            CHECK(screen.state().filters.no_enemy == filters.no_enemy);
+        }
+        // F1 closes it, too (#2055); a letter only in the Remake.
+        click(ui::map_star_at(view, 7));
+        stack.handle(key(ui::Key::character, 'x'));
+        CHECK(screen.state().warning_open == classic);
+        ui::InputEvent f1 = key(ui::Key::function);
+        f1.number = 1;
+        stack.handle(f1);
+        CHECK_FALSE(screen.state().warning_open);
+        click({580, 210});  // the next click counts again
+        CHECK(screen.state().sort != sort);
+    }
+}

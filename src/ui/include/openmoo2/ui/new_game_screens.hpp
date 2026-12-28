@@ -876,8 +876,12 @@ public:
     }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        if (!state_.warning.empty()) {
+            return one_field_key(key, true);  // no letter closes the refusal, and none reaches the sheet
+        }
         return key.key == Key::enter && !state_.editing_name ? KeyUse::click : KeyUse::own;
     }
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     // Every line of the sheet, the name, CLEAR and ACCEPT; none while a warning is open.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;

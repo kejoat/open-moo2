@@ -259,7 +259,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void press_lost() override { bar_hold_.let_go(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return state_.warning_open ? one_field_key(key) : original_letters(key, "12345co+-");
+        return state_.warning_open ? one_field_key(key, true) : original_letters(key, "12345co+-");
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

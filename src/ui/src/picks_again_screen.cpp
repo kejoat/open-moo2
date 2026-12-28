@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -98,6 +99,12 @@ MarkFields PicksAgainScreen::mark_fields() const {
     const render::Size size = art_->sheet->buttons[1]->size;
     out.places.push_back({kCustomAcceptAt.x, kCustomAcceptAt.y, size.w, size.h});
     return out;
+}
+
+// The introduction and a refusal are one field with the key Escape; the sheet has no key.
+ClickSound PicksAgainScreen::key_sound(const InputEvent& event) const {
+    const bool box = introduction_ || !warning_.empty();
+    return box && field_key(event) == kEscapeKey ? ClickSound::field : ClickSound::none;
 }
 
 // The introduction or a warning first; then picks and the accept button.

@@ -572,13 +572,17 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
-// CONTINUE stands there only with a game to go on with.
+// CONTINUE stands there only with a game to go on with, LOAD only with a save: a grey line has no field.
 ClickSound MainMenuScreen::key_sound(const InputEvent& event) const {
-    const auto go_on = static_cast<std::size_t>(MenuButton::continue_game);
-    const bool there = std::ranges::any_of(buttons_, [&](const MainMenuButtonPlace& b) {
-        return b.button == MenuButton::continue_game && state_.enabled[go_on];
-    });
-    return state_.opening || (field_key(event) == 'c' && !there) ? ClickSound::none : Screen::key_sound(event);
+    const auto there = [this](MenuButton button) {
+        return std::ranges::any_of(buttons_, [&](const MainMenuButtonPlace& b) {
+            return b.button == button && state_.enabled[static_cast<std::size_t>(button)];
+        });
+    };
+    const char key = field_key(event);
+    const bool grey =
+        (key == 'c' && !there(MenuButton::continue_game)) || (key == 'l' && !there(MenuButton::load_game));
+    return state_.opening || grey ? ClickSound::none : Screen::key_sound(event);
 }
 
 // The original's hot keys; the Remake has three more (A, O, and D for Mods: M is taken), and the arrows with Enter.
@@ -2641,10 +2645,18 @@ ClickSound CustomRaceScreen::click_sound(render::Point at) const {
                                                           : ClickSound::none;
 }
 
+// The refusal is one field with the key Escape; what lies under it hears no key.
+ClickSound CustomRaceScreen::key_sound(const InputEvent& event) const {
+    if (!state_.warning.empty()) {
+        return field_key(event) == kEscapeKey ? ClickSound::field : ClickSound::none;
+    }
+    return Screen::key_sound(event);
+}
+
 std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
     std::vector<HeldButton> out;
     if (!state_.warning.empty()) {
-        return out;
+        return {held_everywhere()};  // the click that closes the box takes no option below it
     }
     for (const CustomOption& o : custom_options()) {
         out.push_back({.field = custom_option_field(o)});

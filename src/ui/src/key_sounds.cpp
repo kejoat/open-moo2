@@ -49,6 +49,7 @@ constexpr std::array kKeySounds{
     KeySounds{"help-box", "", "\x1b"},
     KeySounds{"titled-box", "", "\x1b"},
     KeySounds{"notice-box", "", "\x1b"},
+    KeySounds{"warning-box", "", "\x1b"},
     KeySounds{"summary-box", "", "\x1b"},
     KeySounds{"battle-attacked", "", "\x1b"},
     KeySounds{"combat-report", "", "\x1b"},

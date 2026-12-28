@@ -189,7 +189,7 @@ public:
             return KeyUse::own;
         }
         if (!warning_.empty() || !notice_.empty()) {
-            return one_field_key(key);
+            return one_field_key(key, !warning_.empty());
         }
         return original_letters(key, weapon_ ? "bmosa+-" : special_ ? "+-" : box_open() ? "" : "lb");
     }
