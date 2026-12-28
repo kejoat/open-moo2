@@ -41,7 +41,7 @@ Checks in this order; the first that fits ends the order with a box (E string nu
 | the target is an outpost | 0x1FD |
 | the last colonist would leave | 0x241 *verified* |
 | a conquered colonist (bit 0x400), restful or not | 0x20E *verified* |
-| too few free freighters | 0x184 *verified* |
+| fewer freighters than 5 for every colonist under way and this one (all of the empire count, also those that carry food: 0xFEE4C, *read* 2026-12-28) | 0x184 *verified* |
 | 25 transports are under way | 0x24D |
 
 A blockade of the **goal** refuses nothing, it is one more line of the report (0x84); an event at the goal's star is not told at all, and

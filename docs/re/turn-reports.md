@@ -243,7 +243,8 @@ are R strings 70 .. 149 in a fixed order (own names: `rmsg_N`, N = the R string 
 (shortage) and 9 (rising) always, the other subtypes only while the switch at settings +0xC (0x191BE8) is 0, subtypes 6 .. 8 never;
 kinds 8 and 16 never; kind 9 when the first word is not -1 and the victim byte is set; kind 17 when the first empire differs from the
 viewer and the switch is 0; the others while the switch is 0. The shown mask (save 0x3283E, one bit per empire) is set when the list
-opens, and a loaded game counts as shown, so a saved game never opens it again (*verified*).
+opens and is saved. A loaded game of one human opens no window of the turn before, whatever the mask says (*verified* 2026-12-19, and 2026-12-28 with the masks cleared). With several humans at one computer the mask decides: after loading the summary opens for the human
+who sits down when it was not shown to him, and does not when it was (*verified* 2026-12-28, English 1.31, the same save with both masks).
 
 **Producers** (every row compared with recorded turns of the original where "records" says so: 1471 turns, 2952 records equal byte by
 byte except the bytes the original leaves unset, where the saved queue holds stack contents and the remake writes 0: two of kind 9 without

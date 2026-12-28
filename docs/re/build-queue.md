@@ -104,12 +104,11 @@ behind (*static*, 0x145EA and 0xB1E19 do not touch +0x12C): the next item gets i
 At the end of the turn the carry is added to the progress and cleared ([`economy.md`](economy.md) "Production")
 (*verified*: the bought spy completed in the next turn with progress 0 + 100 + 6 industry - 100 = 6 left).
 
-## Not examined yet
+## Where the rest stands
 
-The pictures, texts and layout of the build screen are in [`build-screen.md`](build-screen.md) (issue #193). Still open:
-the refit and design buttons, the next / previous colony arrows, the repeat marker in a running game and the confirmation
-for special pops above the population limit. The ship items (record creation in mode 6, release with an officer,
-completion) are in build-screen.md "Ships in the queue" (#195).
+The pictures, texts and layout of the build screen are in [`build-screen.md`](build-screen.md) (issue #193). So are
+the refit and design buttons, the keys for the next and the previous colony, the repeat marker, the question for special pops
+above the population limit and the ship items ("Ships in the queue", #195).
 
 ## Code labels (own names, `labels.csv`)
 
