@@ -316,6 +316,22 @@ TEST_CASE("playthroughs: coming back the one he was in is bright, also when anot
     CHECK(told.last() == "game 1");
 }
 
+TEST_CASE("playthroughs: the one he was in becomes bright when it is read again only later (#1802)",
+          "[ui][load-page]") {
+    Told told{.games = 3};
+    const auto page = make(told);
+    click(*page, load_button_rect(0));
+    REQUIRE(page->page() == LoadPage::saves);
+    told.taken.reset();  // the folder is still being read
+    click(*page, load_button_rect(2));
+    REQUIRE(page->page() == LoadPage::games);
+    told.taken = 2;
+    told.more = true;
+    page->tick();
+    click(*page, load_button_rect(0));
+    CHECK(told.last() == "game 2");
+}
+
 TEST_CASE("playthroughs: another place begins with its own ones (#1802)", "[ui][load-page]") {
     Told told{.games = 2};
     const auto page = make(told);
