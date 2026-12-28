@@ -175,8 +175,8 @@ left corner** at (x, y).
   one that stands, else one that walks; with none left an explosion is queued at (x + 15, y + 15).
 - **Reinforcements** (0xB87CD): up to 10 per pass, from x = -10 or 640, y like at the start but at most 480 - picture height.
 - **Top line** (0xB77A6): 1 when the grid cells 0, 6, 1 or 7 are occupied, else 2 for 12, 2, 13, 8 or 14, else 3. It reads the grid **before** the
-  screen fills it, i.e. what the last colony picture drawn since the program start left there (*static*; all empty: 3, as in the captures).
-  The remake always uses 3: the state of an unrelated picture is no rule, and no colony's field reaches the front cells.
+  screen fills it, i.e. what the last colony, build or ground combat screen since the program start left there (all empty: 3, also after a ground combat, whose own houses begin at the back).
+  *Verified* 2026-12-28 (#2142, two fights with and without a look at a colony before TURN). Classic keeps the line (`Session::ground_horizon`), the Remake always uses 3.
 
 **Beams** (0xB8F5F, 0xB90BA): from the muzzle of the shooter to the body of the target (offsets by side, class and armour pictures), `distance / 5 x beam counter`
 along the line, as long as the rifle's beam: 70 / 100 / 20 / 70 / 1 pixels for the rifle technologies 0x49 / 0x65 / 0x80 / 0x8A / 0x91. Each rifle has its
@@ -204,7 +204,8 @@ The remake plays them through `audio::EffectOrder` (start, fade, stop all). Its 
 
 ## 8. Not examined in the running original
 
-Rebels (an enemy landing on the player's own colony is: section 9), the line of byte +0x33, a colony leader as the officer, the horizon lines 0 to 2, the sounds of armour units and the fade as a picture sequence (both *static*),
+**Rebels never stand on this screen**: a rising is only calculated (section 1), and no other fight has troops of their class. A **colony leader** with the troop skill counts in the fight, no line names him
+([`original-bugs.md`](original-bugs.md) V181; two fights with one compared 2026-12-28, 26 pictures equal). Not examined: horizon line 0, a lost tank, the fade as a picture sequence (*static*),
 the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond its end in the original when the other armour pictures
 walk (12 frames); the remake uses 0, which equals the captures.
 

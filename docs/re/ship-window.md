@@ -34,6 +34,8 @@ drive's damage (0 at a third of damage), and the damage stands as it is stored. 
 best equipment of its owner (`0x5794B`). The attack, defence and evasion come from `0x54E5B`. *Verified* with twelve ships, with Tactical
 Combat on and off.
 
+**A new name in the record** (*verified* 2026-12-28): the text and one 0 byte are written, what stood behind them in the 16 bytes stays. The remake clears the rest; no screen shows it.
+
 `0x36470` triples the drive's hit points for special **0x1B** (not 0x1F, as the remake had it). *Verified*: the window shows them.
 
 **A ship without a drive ends the program** (*verified* 2026-12-25, #1047: two right clicks in the running game; in the oracle the division at 0x4CF97 stops, with the drives back it does not): the speed is

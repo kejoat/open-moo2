@@ -767,7 +767,7 @@ TEST_CASE("colonies list screen: after a box Classic's colonists in hand are at 
     }
 }
 
-TEST_CASE("colonies list screen: no notice about a journey shows the colonists in hand (#2126)", "[ui][colonies]") {
+TEST_CASE("colonies list screen: no refusal of a journey shows the colonists in hand (#2126)", "[ui][colonies]") {
     // Stands for a box by its name; the list asks for nothing else.
     struct Named final : ui::Screen {
         explicit Named(std::string_view n) : called(n) {}

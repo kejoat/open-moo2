@@ -91,7 +91,7 @@ After three A rounds only blanks grow. Double blanks count twice. The last line 
 broken word (soft hyphen) gets one pixel less.
 
 **Too long list lines** are squeezed: first the blank gets narrower (down to a limit per font: 0, 1, 1, 1, 2, 3 pixels for fonts 0 .. 5), then the letter
-spacing (down to 1), then a smaller font is used (*static*, no text needs it; not built).
+spacing (down to 1), then the next smaller font is used (*verified* 2026-12-28: one entry each of the French, Italian and Spanish reference needs it, #2140).
 
 **Soft hyphens.** Byte 8 in a description marks a place where a word may break. It has no width; when the line breaks there, a hyphen is
 printed. German texts use it often.
@@ -150,10 +150,6 @@ Main page: two plates, categories at the left (heading message 10) and topics at
 Built in `sim/info_view.*` (values), `sim/summary_messages.*` (records to texts), `save/message_queue.*` (the queue of a save) and `ui/info_*.cpp` (drawing, input). The
 screen opens with the INFO button, with the key I ([`../design/comfort-features.md`](../design/comfort-features.md)) and with the start option `--info N` (page 0 .. 4). The mouse wheel
 turns the pages of the lists.
-
-| Differs from the original | Why |
-|---|---|
-| No smaller font for lines that do not fit after squeezing | no known text needs it |
 
 The list that opens after a turn takes its texts from the same composer.
 
