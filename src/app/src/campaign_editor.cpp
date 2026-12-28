@@ -13,9 +13,12 @@
 #include "campaign_boxes.hpp"
 #include "campaign_script.hpp"
 #include "campaign_start.hpp"
+#include "game_inputs.hpp"
+#include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -295,15 +298,35 @@ bool reach_goal_of_test(Session& session) {
     if (!goal || !state) {
         return false;
     }
-    // Goals of the guide have no effects, so the game itself does not change here, only what the campaign knows.
-    const std::string refused = sim::apply_campaign_order(
+    // A goal written by hand may have orders of its own (#1778): they follow as in a turn, whose names and rules they
+    // need. A script does not hear of it.
+    for (auto* fill : {&fill_ship_texts, &fill_ship_names}) {
+        if (const std::string error = fill(session, *state); !error.empty()) {
+            OPENMOO2_LOG_WARN("app", "campaign editor: goal {} not reached: {}", *goal, error);
+            return false;
+        }
+    }
+    sim::MissionStep step;
+    const std::string refused = sim::carry_out_order(
         *state, after->mission, after->state,
-        {.kind = sim::CampaignOrderKind::end_goal, .index = static_cast<int>(*goal), .state = sim::GoalState::reached});
+        {.kind = sim::CampaignOrderKind::end_goal, .index = static_cast<int>(*goal), .state = sim::GoalState::reached},
+        step, play_rules(session).get());
     if (!refused.empty()) {
         OPENMOO2_LOG_WARN("app", "campaign editor: goal {} not reached: {}", *goal, refused);
         return false;
     }
-    if (map.goals[*goal].required && !open_goal(true)) {
+    if (step.game_changed) {
+        auto next = std::make_shared<save::SaveFile>(*session.save);
+        if (const auto fault = save::apply_turn_state(*next, *state, session.save_name)) {
+            OPENMOO2_LOG_WARN("app", "campaign editor: goal {} not reached: {}", *goal, fault->message);
+            return false;
+        }
+        const auto before = session.save;
+        session.save = std::move(next);
+        keep_jobs(session, before);
+        ++session.revision;
+    }
+    if (map.goals[*goal].required && !open_goal(true) && !after->map_ended()) {
         (void)sim::apply_campaign_order(
             *state, after->mission, after->state,
             {.kind = sim::CampaignOrderKind::end_map, .text = std::string{sim::kMissionWon}});

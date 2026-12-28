@@ -270,6 +270,60 @@ TEST_CASE("choice box: the second half of a double click on NO is no answer", "[
     CHECK(chosen == std::vector<std::size_t>{0});
 }
 
+TEST_CASE("choice box: quick clicks read through a long text and answer nothing at its end", "[ui][box][campaign]") {
+    std::vector<std::size_t> chosen;
+    auto made = std::make_unique<ui::ChoiceBoxScreen>(
+        nullptr, std::make_shared<render::FontSet>(test_fonts()),
+        ui::ChoiceBoxScreen::Words{.title = "T", .text = words(700)}, kThree,
+        ui::ChoiceBoxScreen::Hooks{.choose =
+                                       [&](std::size_t option) {
+                                           chosen.push_back(option);
+                                           return ui::Transition::pop();
+                                       },
+                                   .leave = [] { return ui::Transition::stay(); }});
+    const ui::ChoiceBoxScreen& box = *made;
+    const std::size_t last = box.pages().size() - 1;
+    REQUIRE(last >= 2);
+    test::KeyWalk walk(std::move(made));
+    walk.wait(60);
+    // The text has no buttons to aim at, so every click goes to the place of the first answer of the last page.
+    std::size_t options_from = 0;
+    while (std::ranges::none_of(box.pages()[options_from], [](const ui::ChoiceLine& l) { return l.option >= 0; })) {
+        ++options_from;
+    }
+    REQUIRE(options_from >= 2);
+    int clicks = 0;
+    const auto click = [&](render::Point at) {
+        ++clicks;
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = at;
+            e.clicks = clicks;
+            if (!walk.stack.finished()) {
+                walk.stack.handle(e);
+            }
+        }
+    };
+    while (box.page() < options_from) {
+        const std::size_t before = box.page();
+        click({320, 200});
+        REQUIRE(box.page() == before + 1);
+    }
+    std::optional<render::Rect> answer;
+    for (std::size_t option = 0; option < kThree.size() && !answer; ++option) {
+        answer = box.option_rect(option);
+    }
+    REQUIRE(answer.has_value());
+    walk.wait(20);
+    click({answer->x + 5, answer->y + 5});  // still the same series
+    CHECK(chosen.empty());
+    REQUIRE_FALSE(walk.stack.finished());
+    clicks = 0;
+    click({answer->x + 5, answer->y + 5});
+    CHECK(chosen.size() == 1);
+}
+
 TEST_CASE("choice box: Enter alone reads to the options", "[ui][box][campaign]") {
     Box box(words(500));
     for (std::size_t n = 0; n < 10 && box.screen->next_rect(); ++n) {
