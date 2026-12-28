@@ -714,6 +714,22 @@ void BattleSearch::update_needs(int star, int a, int b) {
     }
 }
 
+// The original asks only for the battle's result: when the rounds run out the guardian counts as beaten, although it is
+// still there, and turns into the prize undamaged (#2111).
+void BattleSearch::guardian_beaten(int star, int guardian, int empire) {
+    if (fix_guardian_must_fall) {
+        std::vector<int> left, others;
+        collect_ships(star, guardian, empire, left, others);
+        if (!left.empty()) {
+            OPENMOO2_LOG_DEBUG("sim", "battle at star {}: the rounds are over and the guardian stands, no prize for {}",
+                               star, empire);
+            return;
+        }
+    }
+    s_.players.w8(empire, kPlOrion, 1);
+    env_.orion_leader(empire);
+}
+
 // One attack on a side or a planet's colony, and everything that follows from its result.
 int BattleSearch::one_battle(int star, int attacker, int side, int planet, int flag) {
     const EmpireLayout& lay = layout_of(s_.players);
@@ -762,8 +778,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
         }
         // Winning against or as the guardian (side 9) and winning at the extra star set the story marks.
         if (lay.is(SpecialOwner::guardian, attacker)) {
-            s_.players.w8(defender, kPlOrion, 1);
-            env_.orion_leader(defender);
+            guardian_beaten(star, attacker, defender);
         }
         if (r < 0) {
             collect_ships(star, attacker, defender, fa, fd);
@@ -777,8 +792,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
         }
     } else {
         if (lay.is(SpecialOwner::guardian, defender)) {
-            s_.players.w8(attacker, kPlOrion, 1);
-            env_.orion_leader(attacker);
+            guardian_beaten(star, defender, attacker);
         }
         if (star == num_stars_) {
             s_.players.w8(attacker, kPlAntares, 1);

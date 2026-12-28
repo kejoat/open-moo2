@@ -37,6 +37,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_bombing_loads = on("fix.combat.bombing_loads");
     rules.fix_minefield_winner = on("fix.combat.minefield_winner");
     rules.fix_lost_colony_retreat = on("fix.combat.lost_colony_retreat");
+    rules.fix_guardian_must_fall = on("fix.combat.guardian_must_fall");
     rules.fix_monster_news = on("fix.events.monster_news");
     rules.fix_waste_for_all = on("fix.events.waste_for_all");
     rules.computer_destroys_planets = on("opt.combat.computer_destroys_planets");
@@ -188,6 +189,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_large_empires = on("fix.events.large_empires");
     rules.small.invaders.fix_large_empires = on("fix.events.large_empires");
     rules.small.invaders.fix_counts_less = on("fix.invaders.counts_less");
+    rules.small.invaders.fix_waves_go_on = on("fix.invaders.waves_go_on");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
     rules.small.fix_guardian_technologies = on("fix.ui.guardian_technologies");
     rules.council.no_orion = on("opt.galaxy.no_orion");
