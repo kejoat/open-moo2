@@ -7,7 +7,9 @@
 namespace openmoo2::audio {
 
 std::optional<Room> room_of_screen(std::string_view screen_name) noexcept {
-    if (screen_name == "council" || screen_name == "audience" || screen_name == "invader-room") {
+    // Also the rooms in which somebody of a campaign speaks (#1937).
+    if (screen_name == "council" || screen_name == "audience" || screen_name == "invader-room" ||
+        screen_name == "room-council" || screen_name == "room-audience" || screen_name == "room-invaders") {
         return Room::hall;
     }
     if (screen_name == "ground-combat" || screen_name == "landing") {

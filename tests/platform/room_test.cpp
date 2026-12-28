@@ -97,13 +97,14 @@ std::array<double, 4> dies_away(SpatialMixer& mixer, Room room, float strong, bo
 
 TEST_CASE("rooms: which screen is which room, and what sounds in it (#1880)", "[audio]") {
     using audio::SoundGroup;
-    for (const char* const name : {"council", "audience", "invader-room"}) {
+    for (const char* const name :
+         {"council", "audience", "invader-room", "room-council", "room-audience", "room-invaders"}) {
         CHECK(audio::room_of_screen(name) == Room::hall);
     }
     for (const char* const name : {"ground-combat", "landing"}) {
         CHECK(audio::room_of_screen(name) == Room::planet);
     }
-    for (const char* const name : {"tactical", "galaxy-map", "main-menu", "colonies-list"}) {
+    for (const char* const name : {"tactical", "galaxy-map", "main-menu", "colonies-list", "room-news"}) {
         CHECK(audio::room_of_screen(name) == Room::bridge);
     }
     for (const char* const name : {"video", "event-clip"}) {
