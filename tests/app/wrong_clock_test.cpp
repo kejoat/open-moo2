@@ -120,7 +120,7 @@ const std::array<std::string, 4> kAnswers{"N", "Y", "YN", "NY"};
 // Rows of the table: each of six saves is absent or has a right, an equal or a future time or one of an empty battery;
 // `two_games`: RESCUED and SAVE3 are of another game. For every way to answer: each state that may be newer than the
 // one opened was named, each at most once, and nothing is dropped.
-void walk_the_table(std::size_t first, std::size_t step, std::size_t ways) {
+void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::size_t end = kTableRows) {
     enum class Time { absent, right, equal, ahead, behind };
     struct Save {
         std::string name;
@@ -147,7 +147,7 @@ void walk_the_table(std::size_t first, std::size_t step, std::size_t ways) {
         fs::rename(g.root, ready.at(two_games ? 1 : 0));
     }
     const auto now = fs::file_time_type::clock::now();
-    for (std::size_t turn = 0, row = first; row < kTableRows; row += step, ++turn) {
+    for (std::size_t turn = 0, row = first; row < end; row += step, ++turn) {
         for (std::size_t way = 0; way < ways; ++way) {
             const std::size_t chosen_way = ways == 8 ? way : turn % 8;
             const std::string& answers = kAnswers.at(chosen_way % 4);
@@ -266,13 +266,13 @@ TEST_CASE("wrong clock: whatever may be newer is named once, with every way to a
     walk_the_table(1, 101, 1);  // no divisor of a row's columns, so each save comes with each time
 }
 
-// All 15,624 rows with eight ways to answer, about an hour on eight cores: after a change of the rule, one process for
-// each part (`-c "part 3"`).
+// All 15,624 rows with eight ways to answer, about two hours on eight cores: after a change of the rule. In blocks of
+// 125 rows, so that several processes share them and a stopped run goes on (`-c "block 3"`).
 TEST_CASE("wrong clock: the same with every row of the table and every way", "[.][wrong-clock-all]") {
-    constexpr std::size_t kParts = 8;
-    for (std::size_t part = 0; part < kParts; ++part) {
-        DYNAMIC_SECTION("part " << part) {
-            walk_the_table(part == 0 ? kParts : part, kParts, 8);
+    constexpr std::size_t kBlock = 125;
+    for (std::size_t block = 0; block < kTableRows / kBlock; ++block) {
+        DYNAMIC_SECTION("block " << block) {
+            walk_the_table(std::max<std::size_t>(block * kBlock, 1), 1, 8, (block + 1) * kBlock);
         }
     }
 }
