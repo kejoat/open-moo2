@@ -3,7 +3,9 @@
 // Reading WAV data and the silent audio device, with made-up entries (text_builder.hpp). No player data, no sound card.
 #include "openmoo2/audio/audio.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 
 #include "../formats/text_builder.hpp"
 
@@ -57,4 +59,16 @@ TEST_CASE("the silent device follows the length of the clip and plays nothing", 
     dev.stop();
     CHECK_FALSE(dev.playing());
     CHECK(dev.clips_started() == 2);
+}
+
+TEST_CASE("pcm_from_wav gives whole samples only: a stray last byte does not silence a stereo clip (#1915)",
+          "[audio]") {
+    for (const auto& [channels, bits, bytes, whole] :
+         {std::array<std::uint16_t, 4>{2, 8, 5, 4}, {1, 8, 5, 5}, {2, 16, 11, 8}, {1, 16, 5, 4}, {2, 8, 1, 0}}) {
+        CAPTURE(channels, bits, bytes);
+        const auto wav = test::make_wav(channels, 22050, bits, bytes);
+        const auto clip = audio::pcm_from_wav(wav);
+        REQUIRE(clip.has_value());
+        CHECK(clip->data.size() == whole);
+    }
 }

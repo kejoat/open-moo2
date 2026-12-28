@@ -38,7 +38,8 @@ Expected<PcmClip, std::string> pcm_from_wav(std::span<const std::uint8_t> entry,
             if (start > entry.size()) {
                 break;
             }
-            const std::size_t len = std::min<std::size_t>(c.size, entry.size() - start);
+            std::size_t len = std::min<std::size_t>(c.size, entry.size() - start);
+            len -= len % (std::size_t{info->channels} * info->bits / 8);  // a part of a sample would refuse the whole
             return PcmClip{info->channels, info->rate, info->bits, entry.subspan(start, len)};
         }
         pos += 8 + c.size + (c.size & 1U);
