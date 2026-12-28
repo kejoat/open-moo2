@@ -50,6 +50,7 @@ UPSTREAM = {
     "sdl3": "libsdl-org/SDL",
     "lua": "lua/lua",
     "flac": "xiph/flac",
+    "vorbis": "xiph/vorbis",
     "wuffs": "google/wuffs",
     "inter": "rsms/inter",
     "openal": "kcat/openal-soft",
@@ -75,6 +76,7 @@ BUILD, WEBSITE, RESEARCH = "build and packages", "website", "tools for the origi
 PINS = (
     Pin(BUILD, "clang-format", ".github/workflows/ci.yml", r"clang-format~=([\d.]+)", "pypi:clang-format"),
     Pin(BUILD, "Python (server)", ".github/workflows/ci.yml", r'python-version: "([\d.]+)"', "python"),
+    Pin("own port of vcpkg", "libogg", "cmake/vcpkg-ports/openmoo2-vorbis/portfile.cmake", r"libogg-([\d.]+)\.tar", "github:xiph/ogg"),
     Pin(WEBSITE, "Node.js (server)", ".github/workflows/pages.yml", r'node-version: "([\d.]+)"', "node"),
     Pin(RESEARCH, "unicorn", "original/tools/oracle/requirements.txt", r"unicorn==([\d.]+)", "pypi:unicorn"),
     Pin(RESEARCH, "Gradle", "original/tools/ghidra/build-lx-loader.ps1", r"\$GradleVer = '([\d.]+)'",
@@ -250,6 +252,10 @@ def vcpkg_rows(root: pathlib.Path, fetch: Fetch | None) -> list[Row]:
         version = next((port[k] for k in ("version", "version-semver", "version-date", "version-string") if k in port), "")
         plain = re.sub(r"^openmoo2-", "", name)
         kind = "gitlab" if plain in GITLAB_PROJECTS else "preview" if PREVIEW.search(version) else "github"
+        recipe = root / "cmake/vcpkg-ports" / name / "portfile.cmake"
+        state = re.search(r"^\s*REF ([0-9a-f]{40})\s*$", recipe.read_text(encoding="utf-8"), re.M) if recipe.exists() else None
+        if state and kind == "github":  # no release, but one state of the project's repository
+            version, kind = state.group(1), "commit"
         origin = GITLAB_PROJECTS.get(plain) or UPSTREAM.get(plain, "")
         rows.append(Row("own port of vcpkg", name, version, f"{kind}:{origin}"))
     group, more = "vcpkg", "vcpkg, brought along"

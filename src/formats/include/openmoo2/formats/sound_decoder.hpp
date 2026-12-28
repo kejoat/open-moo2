@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The samples of a packed sound (FLAC, #2091, docs/design/own-sounds.md): from its beginning to its end, piece by
-// piece, never by a jump inside the file. The head of a stranger's file may lie, so the limits are looked at again with
-// every piece: what comes out is never longer than the head says, nor than the game takes.
+// The samples of a packed sound (FLAC and OGG, #2091, #2123, docs/design/own-sounds.md): from its beginning to its end,
+// piece by piece, never by a jump inside the file. The head of a stranger's file may lie, so the limits are looked at
+// again with every piece: what comes out is never longer than the head says, nor than the game takes.
 #include <cstddef>
 #include <cstdint>
 #include <memory>

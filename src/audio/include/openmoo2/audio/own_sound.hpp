@@ -44,37 +44,45 @@ private:
     std::vector<Part> parts_{};
 };
 
-// One file, open while somebody holds it. The samples of a WAV file lie there as they are; those of a FLAC file are
-// decoded, always from the beginning towards the end. An effect then stays in memory; a piece of music is decoded again
-// while it plays, and each time it begins anew.
+// One file, open while somebody holds it. The samples of a WAV file lie there as they are; those of a FLAC or OGG
+// file are decoded, always from the beginning towards the end. An effect then stays in memory; a piece of music is
+// decoded again while it plays, and each time it begins anew.
 class OwnSound {
 public:
     [[nodiscard]] static Expected<std::shared_ptr<const OwnSound>, formats::SoundProblem> open(
         std::shared_ptr<const formats::ByteSource> file, bool music);
 
-    // Of a FLAC file the length counts once it is ready.
+    // Of a file that is decoded the length counts once it is ready.
     [[nodiscard]] const formats::SoundShape& shape() const noexcept { return shape_; }
     // The samples of `count` frames from `first` on, channels interleaved, times `gain`, behind those in `out`. False:
-    // the file cannot be read any more, or the frames are not in it, or it is FLAC and not ready; then `out` is as
-    // before. Of FLAC music best one piece behind the other, or from the beginning; go_to first for any other place.
+    // the file cannot be read any more, or the frames are not in it, or it is decoded and not ready; then `out` is as
+    // before. Of such music best one piece behind the other, or from the beginning; go_to first for any other place.
     [[nodiscard]] bool read(std::uint64_t first, std::size_t count, float gain, std::vector<float>& out) const;
 
     // Before it is played a sound is unpacked, when it is packed in an archive, and then measured from its beginning to
     // its end: so it is as loud at one start as at the next, and nobody can hide a loud place. Both in steps. For a
-    // FLAC file that is also the look whether it is whole, and how long it is.
+    // file that is decoded this is also the look whether it is whole, and how long it is.
     enum class State : std::uint8_t { more, ready, damaged };
     [[nodiscard]] State state() const noexcept;
     // Works for about this time, at least a little.
     State prepare(std::chrono::microseconds time) const;
-    // The next `read` begins at this frame: FLAC music is decoded up to there, which prepare() does.
+    // The next `read` begins at this frame: music is decoded up to there, which prepare() does.
     void go_to(std::uint64_t frame) const noexcept;
     // How loud it is (as LoudnessMeter says), once it is ready; else what is left is done now.
     [[nodiscard]] double loudness() const;
-    // It was measured before: only the unpacking is left. Not enough for a sound that has to be decoded once more all
-    // the same: an effect that is FLAC, or a file whose head does not say how long it is.
-    void take_loudness(double known) const noexcept {
-        if (!decodes() || (music_ && shape_.frames() != 0)) {
-            loudness_ = known;
+    // It was measured before: only the unpacking is left. An effect that is packed in itself is decoded all the same,
+    // for it stays in memory.
+    struct Measured {
+        double loudness = 0.0;
+        std::uint64_t bytes = 0;  // of its samples (SoundShape::data_bytes)
+    };
+    [[nodiscard]] Measured measured() const { return {.loudness = loudness(), .bytes = shape_.data_bytes}; }
+    void take_measured(const Measured& known) const noexcept {
+        if (!decodes()) {
+            loudness_ = known.loudness;
+        } else if (music_) {
+            loudness_ = known.loudness;
+            shape_.data_bytes = known.bytes;
         }
     }
     // Why it is damaged; null = it is not.
