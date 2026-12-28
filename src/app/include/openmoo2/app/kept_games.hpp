@@ -124,9 +124,10 @@ struct NewerState {
         alone,  // `chosen` is empty or cannot be read
     };
     Kind kind = Kind::alone;
-    FurtherState state{};                 // `chosen`: only when it can be read
-    bool same = false;                    // of the same game as `chosen`
-    std::string ruler{}, chosen_ruler{};  // UTF-8; the second one empty = nothing is known of `chosen`
+    FurtherState state{};  // `chosen`: only when it can be read
+    bool same = false;     // of the same game as `chosen`
+    // UTF-8: the ruler, of several people their number. The second one empty = nothing is known of `chosen`.
+    std::string ruler{}, chosen_ruler{};
 };
 struct NewerStates {
     std::optional<NewerState> newest{};
