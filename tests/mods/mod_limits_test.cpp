@@ -11,9 +11,12 @@
 
 #include "mod_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/mods/order.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
+#include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/rule_limits.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 
@@ -280,4 +283,24 @@ TEST_CASE("mod limits: a game with more leaders than the screen shows hires none
     REQUIRE(leaders.count_kind(1, 0) >= 6);
     leaders.commit(6, 1, true);
     CHECK(state.leaders.u8(6, 0x3A) == 0xFF);
+}
+
+TEST_CASE("mod limits: a pick amount of 0 counts for nobody (#1987)", "[mods][rules]") {
+    const content::GameRules rules = kept({{"newgame.pick_remap", 0, 4, 0}});
+    REQUIRE(rules.endgame.pick_codes[0][0] == 0);
+    EndgameState state;
+    const Endgame endgame(state, rules.endgame);
+    std::array<std::uint8_t, 31> none{};
+    CHECK(endgame.pick_states(none)[0] == 0);
+    std::array<std::int8_t, kPickBytes> record{};
+    CHECK(race_of_record(rules.picks_again, record).to_picks()[1] == 0);
+}
+
+TEST_CASE("mod limits: one wrong number is told as one, in both languages (#1983)", "[mods][rules]") {
+    const auto bad = std::make_shared<mods::Mod>();
+    bad->numbers = {{.table = "design.hull", .row = 5, .col = 0, .value = 25000, .file = "rules/b.json", .line = 7}};
+    const std::string why = refused({{"design.hull", 5, 0, 25000}});
+    const mods::Clash clash = mods::clash_of(why, {bad}, {0}, test::shipped_limits());
+    CHECK(clash.problem.text.en == "\"design.hull.5.0\" must be a whole number from 0 to 20000, not 25000");
+    CHECK(clash.problem.text.de == "\"design.hull.5.0\" muss eine ganze Zahl von 0 bis 20000 sein, nicht 25000");
 }
