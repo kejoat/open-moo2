@@ -190,6 +190,7 @@ private:
         int theme = 0;
     };
     void start(const MusicPlan& plan, MusicCue cue);
+    void begin_again();  // the music that was last asked for, or what has followed it since
 
     AudioBackend& backend_;
     std::function<unsigned(unsigned)> pick_;
@@ -203,6 +204,7 @@ private:
     int theme_ = 0;
     TrackId track_ = 0;
     bool pending_follow_ = false;  // the current one-shot track is followed by background music
+    bool followed_ = false;        // and that has begun, while the same screen is still in front
 };
 
 }  // namespace openmoo2::audio
