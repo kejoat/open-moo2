@@ -37,8 +37,8 @@ struct QueueHead {
     std::int16_t item = -1;
     std::string label{};            // name of a ship under construction or of a design slot
     std::int32_t cost = 0;          // the colony's price, 16-bit as in the original
-    std::int32_t progress = 0;      // colony +0x125
-    std::int16_t turns = 0;         // turns until done, 10000 = never, 1 once bought
+    std::int32_t progress = 0;      // colony +0x125; a bought item: with what was paid (save::queue_head)
+    std::int16_t turns = 0;         // turns until done, 10000 = never; 1.31: 1 once bought
     bool bought = false;            // colony +0x12C
     bool refit = false;             // a ship being refitted (mode 4)
     std::uint8_t ship_picture = 0;  // ship items: design picture byte (+0x5C)
