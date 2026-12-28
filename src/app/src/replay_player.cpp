@@ -293,7 +293,12 @@ bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables) {
         return false;
     }
     shadow_.viewer = state->current_player;
-    save::read_before_orders(*parsed, before_orders_);  // only the lines of this very turn are taken
+    {
+        // Only the lines of this very turn are taken. In a picture from before an order its ship is still on the map,
+        // so the line has nothing to do there: no warning about it.
+        const log::Quiet quiet;
+        save::read_before_orders(*parsed, before_orders_);
+    }
     shadow_.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     ++shadow_.revision;
     return true;
