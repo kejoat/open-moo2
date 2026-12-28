@@ -199,6 +199,8 @@ is newer (`continue_slot`). Which of two saves is newer, also after a wrong cloc
 
 Of several the one written last is offered, so a save of every turn that is newer than `RESCUED` comes before it. After a NO the next one that is not covered by it is asked about, at once
 (another game, or a save of a wrong clock); once the player has played on, none of them again (`declined_states`, [`kept-games.md`](kept-games.md)). When nothing was written later, a state that is further is still offered ([`kept-games.md`](kept-games.md) "Continue asks"); `RESCUED` is one of those, too.
+**A story between two maps of a campaign** is in no save but in the file of its run ([`campaign.md`](campaign.md) section 24, #2103). When that was surely written after everything above, Continue goes on there and asks nothing;
+when nobody knows (a wrong clock), it asks about the run first.
 In ordinary play nobody sees a question: leaving writes slot 10 last. The load list shows `RESCUED` under "Saved after an error".
 **Classic** shows it there, too, and continues with slot 10 alone, as the original.
 

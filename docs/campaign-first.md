@@ -332,6 +332,9 @@ openmoo2-tool campaign stars SAVE
 
 Then write `"places": [{ "id": "gate", "star": 12 }]` into the map, and the goal `{ "is": "owns_star", "who": "you", "place": "gate" }`. A place may have a `name`, too.
 
+**Play the end again and again:** once you have reached a station, the list of campaigns leads back to it: choose your campaign, press **Stations**, then **Start again here**. Such a run plays the files as they were when it began;
+after a change begin the campaign anew.
+
 ## When something is wrong
 
 A mistake reads `campaign.json, line 31, station valley: ...`. Notepad shows the line of the cursor at the bottom.

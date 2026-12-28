@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-27: **steps 1, 5, most of 6, and the branches of step 3 are built** (#620, #621, #1778, #1814; sections 18 to 22 say what works and
+Status 2026-12-28: **steps 1, 5, most of 6, and step 3 but for its chart are built** (#620, #621, #1778, #1814, #2103; sections 18 to 24 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -309,17 +309,15 @@ pictures, sound and video come from the installed package and are left out when 
 screen offers to start again from any reached station with the new version.
 
 Between two maps there is no game to save: what stands in the save is the finished map (section 21), and from the start
-of the next one that map. A small file of its own for the run (same container, `.omrun`, sections `META CAMP CDEF SUMS`,
-with a snapshot per station, for "restart from a station") is **not built** (step 2 of
-[`campaign-next.md`](campaign-next.md)). Auto-saves and quick saves work as always.
+of the next one that map. Where the story stands is in a small file of the run, `.omrun` (section 24). Auto-saves and quick saves work as always.
 
 **A won map is not lost (#2002).** From the second map on, and at every new try after a defeat (also on the first map),
 the start of a map is written to the slot of the automatic save at once, with its briefing; before the first try at the
 first map that slot stays the game of before until the first turn. When the next
 map cannot be entered, the finished one is written before the box that says why. The state from before the victory is
 kept in both cases ([`kept-games.md`](kept-games.md)), so the map can still be played better. A campaign that forbids
-saving writes nothing, and with the automatic save switched off the start of a map is not written. A crash or power cut
-while the result or the story between two maps is shown still goes back to the last save before it. Games of a campaign are marked in the load list with title and map.
+saving writes nothing, and with the automatic save switched off the start of a map is not written. While the result or the story between two maps is shown, the file of the run holds
+the place (section 24, #2017). Games of a campaign are marked in the load list with title and map.
 
 **Determinism.** Conditions read the simulation state only: no clock, no language, no window size. Numbers are whole.
 Random choices (`chance`) use a generator of their own (seeded from the run's seed and the station id, its state in
@@ -470,7 +468,7 @@ what a long story needs from the format; the numbers below stay as names.
 |---|---|---|---|---|
 | 1 (built, #620) | **Two maps from start to score card**: JSON reader, reduced format (map, ending), generated maps with a seed, conditions marked "today", goals and elimination, plain briefing and result boxes, `CAMP` / `MISN` / `CDEF` in the save, simple card | [one map](campaign-format/one-map/campaign.json), or several behind each other; save and load in the middle | L | - |
 | 2 | **Briefing, goals window, tracker, recap** in the look of the game | the same, as it should feel | M | 1 |
-| 3 (the branches built, #1778, section 21; chart, `.omrun`, restart open) | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
+| 3 (the branches built, #1778, section 21; `.omrun` and restart, #2103, section 24; chart open) | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
 | 4 | **Sequences**: picture, text, audience and other scenes, clips of the game, Smacker files, skipping, journal | the owner's "race appears, speaks, OK, map starts" | M | 1 |
 | 5 (built, #621) | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
 | 6 (ships, groups, holds, presents and locks built, #621; the rest open) | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
@@ -801,8 +799,7 @@ saved before, as when the window is closed, and the second half of a double clic
 **A story before the first map** is told over the main menu, after the windows of the start. Nobody has a game then, so its texts can name the ruler and his people, but no place and no
 empire (the checks warn). The windows show what the first map behind it takes; of several the first one, and the number of empires is one that all of them hold.
 
-**The save.** Between two maps there is still no game to save: a save made there is that of the finished map, and after a load its result comes again and the story from there (`.omrun`
-is step 2). A line `choice <station> <option>` of `CAMP` notes each choice; a run without one is written as before. A choice the campaign does not have, or the same station twice, is refused as damaged.
+**The save.** Between two maps there is still no game to save: a save made there is that of the finished map, and after a load its result comes again and the story from there. The file of the run (section 24) holds the place in the story. A line `choice <station> <option>` of `CAMP` notes each choice; a run without one is written as before. A choice the campaign does not have, or the same station twice, is refused as damaged.
 
 **Checks of its own:** when every link of a result asks for the story, a last one without `when` must stand behind them; one option at least has no `needs`; an option with `needs` and
 without `needs_text` is a warning (the player reads "Not possible now"); `on` in a sequence, and a condition or an effect that needs a map, are mistakes that say what to do instead.
@@ -850,3 +847,37 @@ be played is left out, its text stays. Without the picture of the box itself roo
 **Escape** leaves everything a sequence still has to tell, since this step also its plain boxes; `then` of the station happens. The boxes of a briefing, a result and an epilogue go on with Escape as with every key.
 
 **Not built:** the player's own pictures of these rooms ([`own-pictures.md`](own-pictures.md)) are not used here; voices, own pictures and own films wait.
+
+## 24. Between two maps (#2103, #2017, step 2 of [`campaign-next.md`](campaign-next.md))
+
+For players: "Leave, go on, begin again" on the page about campaigns. The rule: **a victory is never lost, nothing is told or asked twice, nothing goes without a word.**
+
+**The file.** `RUN-<16 digits>.omrun` beside the saves, one for each run. The name is made from the campaign, its check number, the seed and the number of the run, so every save finds its file without a list. Layout in
+`campaign/run_file.hpp`: magic, version, then `META` (who plays, where he stands, whether the result before it was read, whether the ending was), `CAMP` (every station he has reached, each with the lines a save has in its `CAMP`, and the names
+of the map before it, for the story may name them), `CDEF` (the author's files) and `SUMS`. It is written beside and renamed; another program that has written there since loses nothing, for the stations of both are joined.
+
+**All stations stay.** The file is no line but a set: an older save that goes another way adds its stations and takes none. `current` says where he stands. Two states are the same visit when they came there with the same results,
+choices and variables (`same_visit`); a later attempt takes the place of an earlier one.
+
+| Moment | What is noted |
+|---|---|
+| the first turn of a map ends | the map; before that a look into a campaign leaves no file |
+| a map has ended, before the news of its last turn | the next station, with "result not read" (`note_ended_map`). A defeat that means "try again" notes nothing: the start of the new attempt is saved |
+| a sequence, a choice, an ending or a map is entered | this station; before the first map only when a choice is behind him |
+| the ending was read | "finished" |
+
+A mere look at an old save (`nothing_played`) adds its stations but moves nothing until he plays or decides something. `"saving": "never"`, a test of the editor and Classic write nothing. The setting for the automatic save does not count here: it is about the slots.
+
+**Going on** (`go_on_with`): a save of the station where the run stands goes before the file, for it holds everything the run knows and more; the newest one is taken. Else the result is shown when it was not read, and the station is entered, over the
+main menu. The names of the map before come from the file (`Session::story_names`).
+
+**Continue** of the main menu takes the run instead of a save when it was surely written after everything the usual rule names ([`save-games.md`](save-games.md)), or when that save is the ended map the run went on from. After a wrong clock it asks. When he has
+said YES to the state of an ended map whose story went on, he comes to the story, too.
+
+**Begin again** (`begin_again`): a new file with the stations on the way to the chosen one, and a number of its own (`again <n>` in `CAMP`, only when it is not the first run). The seed stays, so the maps have the same stars. For the kept games it is
+another game than the first run, so neither takes a place of the other. A program from before this refuses a save with that line.
+
+**The list** has two buttons for the chosen campaign, "Go on" and "Stations" (`ui/campaign_stations_screen`), with keys W and S. A run whose campaign is not in the folder gets a line of its own; so does a file that is damaged, held or of a newer program,
+with the reason. **Twenty** runs (`kMostRuns`): a finished one goes first, then one without a map or a choice behind it, then the one not played for the longest time. A file that cannot be read is never removed.
+
+**Not built:** beginning again with the new version of a campaign that was changed; the chart of the run with its unseen stations; going on for a run whose saves were all deleted begins the map anew.

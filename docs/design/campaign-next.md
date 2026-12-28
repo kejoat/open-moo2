@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 3 (#1937) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 2 (#2103), step 3 (#1937) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -32,7 +32,8 @@ In short:
 | The steps `picture` and `video` of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
 | Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
-| A packed file, a run between two maps, "play on", a new difficulty between maps, medals on a card, a best list | not there |
+| The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
+| A packed file, "play on", a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
 **Found while reading, not written down before:**
@@ -190,7 +191,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | 0 | Measure: is the galaxy of a seed equal in every version of the data we have? | S | - |
 | 1 (built, #1778) | A story that branches (3) | S to M | - |
 | 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
-| 2 | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
+| 2 (built, #2103) | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
 | 3 (built, #1937) | Rooms: somebody speaks (4) | M | 1 |
 | 4 | Answers, dates, playing on (new) | M | 3 |
 | 5 | What comes along (7) | M | 1 |
@@ -289,11 +290,13 @@ several ways through them must be possible. How it is written and shown stands i
   Classic knows none of it.
 - **Two hand-ins:** first format, checks and the start without windows (`--campaign` with given choices), then the windows.
 
-### Step 2. Between two maps
+### Step 2. Between two maps (built, #2103)
+
+How it came out stands in [`campaign.md`](campaign.md) section 24. Beyond the plan: the next station is noted before the result is shown (#2017); the file keeps the stations of every way; Continue of the main menu knows it, too. A change of the campaign: the run plays on as it was begun.
 
 - **Player:** CONTINUE in the list; closing the window at a choice or in a sequence loses nothing (S56: saving at any time); START AGAIN FROM ... any station reached, as a new
   run beside the old one. **Author:** tests the end without playing the beginning.
-- **Format:** none. **Saved:** a small file per run (`.omrun`, the container of the save: `META CAMP CDEF SUMS`), written at every station; it keeps the state at the
+- **Format:** none. **Saved:** a small file per run (`.omrun`, a container like that of the save: `META CAMP CDEF SUMS`), written at every station; it keeps the state at the
   entrance of each station. At most 20 runs, the oldest finished one goes first. `"saving": "never"` writes none.
 - **What can go wrong:** the run and a save of a map disagree: the save wins, it holds its own run. A damaged file is named and left alone. Two programs at once: the last
   one wins, nothing is torn (write beside, then rename, as for saves).
