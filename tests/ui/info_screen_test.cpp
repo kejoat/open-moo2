@@ -7,10 +7,13 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
@@ -195,6 +198,49 @@ TEST_CASE("information screen: the reference opens categories and topics", "[ui]
     CHECK(screen.state().category == -1);
     screen.handle(click(100, 167));  // the page's button starts with the lists again
     CHECK(screen.state().topic == -1);
+}
+
+TEST_CASE("information screen: a too long entry of the reference stays in its column (#2140)", "[ui][info]") {
+    // Letters that are boxes: in font 3 forty of them are too wide with the closest spacing, in font 2 they fit.
+    auto fonts = std::make_shared<render::FontSet>();
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        render::FontFace& face = fonts->faces[f];
+        const std::uint8_t wide = f < 3 ? std::uint8_t{3} : std::uint8_t{8};
+        face.height = 8;
+        face.hspace = 2;
+        face.advance.fill(wide);
+        for (std::uint8_t x = 0; x < wide; ++x) {
+            face.glyphs['m'].push_back({x, 3, 1});
+        }
+    }
+    // The page with the second entry of the first category as named.
+    const auto drawn = [&fonts](const std::string& text) {
+        auto art = hand_made_art();
+        art->fonts = fonts;
+        art->reference.categories[0].entries[1].text = text;
+        ui::InfoScreen screen(view_on(ui::InfoPage::reference), art);
+        screen.handle(click(300, 107));
+        REQUIRE(screen.state().category == 0);
+        ui::Surface surface;
+        screen.draw(surface);
+        const auto now = surface.pixels().pixels();
+        return std::vector<std::uint8_t>{now.begin(), now.end()};
+    };
+    const auto without = drawn("");
+    const auto with = drawn(std::string(40, 'm'));
+    REQUIRE(with.size() == without.size());
+    std::size_t left = 640;
+    std::size_t right = 0;
+    for (std::size_t k = 0; k < with.size(); ++k) {
+        if (with[k] != without[k]) {
+            left = std::min(left, k % 640);
+            right = std::max(right, k % 640);
+        }
+    }
+    CHECK(left >= 222);  // an outline may reach one pixel further
+    CHECK(left <= 224);
+    CHECK(right > 370);
+    CHECK(right <= 398);
 }
 
 TEST_CASE("technology list: turning a page chooses its first entry", "[ui][info]") {

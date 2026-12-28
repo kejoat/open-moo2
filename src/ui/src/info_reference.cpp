@@ -130,34 +130,6 @@ void draw_topic(Surface& surface, const InfoArt& art, const InfoListEntry& topic
     print_justified(surface, *art.fonts, style(art.body_font, kNormal), {left, 99}, places.topic_text(), record.text);
 }
 
-// One line that shrinks until it fits: the blanks down to a pixel, then the space between the letters down to one.
-void print_squeezed(Surface& surface, const render::FontSet& fonts, const render::TextStyle& text, render::Point at,
-                    std::int32_t width, const std::string& words) {
-    const render::FontFace& face = fonts.faces[text.font];
-    std::int32_t blank = face.advance[static_cast<std::uint8_t>(' ')];
-    std::int32_t spacing = face.hspace;
-    const auto advance = [&](char c) {
-        return (c == ' ' ? blank : std::int32_t{face.advance[static_cast<std::uint8_t>(c)]}) + spacing;
-    };
-    const auto too_wide = [&] {
-        std::int32_t sum = 0;
-        for (const char c : words) {
-            sum += advance(c);
-        }
-        return sum > width;
-    };
-    while (blank > 1 && too_wide()) {
-        --blank;
-    }
-    while (spacing > 1 && too_wide()) {
-        --spacing;
-    }
-    for (std::size_t k = 0; k < words.size(); ++k) {
-        print(surface, fonts, text, at, std::string_view{words}.substr(k, 1));
-        at.x += advance(words[k]);
-    }
-}
-
 // A category's entries and the chosen one's text.
 void draw_category(Surface& surface, const InfoArt& art, const InfoState& state,
                    const InfoReference::Category& category) {
@@ -175,8 +147,8 @@ void draw_category(Surface& surface, const InfoArt& art, const InfoState& state,
         const InfoListEntry& entry = category.entries[k];
         if (shown_page(entry, columns) == state.category_page) {
             const std::int32_t x = kListX + wider * (static_cast<std::int32_t>(entry.page) % columns);
-            print_squeezed(surface, fonts, style(3, k == state.chosen_entry ? kChosen : kNormal), {x, entry.y},
-                           entry_width(places, columns), entry.text);
+            render::draw_squeezed_text(surface.pixels(), fonts, style(3, k == state.chosen_entry ? kChosen : kNormal),
+                                       {x, entry.y}, entry.text, entry_width(places, columns));
         }
     }
     if (state.chosen_entry < category.entries.size()) {
