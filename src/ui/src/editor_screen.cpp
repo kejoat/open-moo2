@@ -14,6 +14,7 @@
 #include "editor_parts.hpp"
 #include "editor_places.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
@@ -1099,7 +1100,15 @@ Transition EditorScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+void EditorScreen::follow_look() {
+    const bool large = access_look().large_boxes;
+    if (std::exchange(large_letters_, large) != large) {
+        canvas_changed();
+    }
+}
+
 Transition EditorScreen::handle(const InputEvent& e) {
+    follow_look();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }

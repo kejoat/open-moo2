@@ -424,6 +424,7 @@ void EditorScreen::draw_spot(NativePainter& painter, const Spot& s) {
 }
 
 void EditorScreen::draw(Surface& surface) {
+    follow_look();
     if (!art_ || !art_->metal) {
         return;
     }
