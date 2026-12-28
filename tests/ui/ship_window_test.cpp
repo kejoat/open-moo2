@@ -403,6 +403,7 @@ TEST_CASE("ship window with keys: the name, and a click's end for the others (#1
         CHECK(renamed.find('N') != std::string::npos);
     }
     openmoo2::test::KeyWalk fixed(std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5)));
+    fixed.wait(1);
     fixed.press({Key::enter});
     CHECK(fixed.stack.finished());
 }

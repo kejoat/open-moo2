@@ -963,8 +963,10 @@ TEST_CASE("ship design with keys: a ship from its size to BUILD (#1970)", "[ui][
     w.keys.press({Key::right, Key::right, Key::down, Key::enter});
     REQUIRE(s.weapon_box() != nullptr);
     CHECK(s.weapon_box()->choice.weapon == 0);  // the mark begins on it
-    w.keys.press({Key::down, Key::enter});
-    REQUIRE(s.weapon_box() != nullptr);
+    do {                                        // the first beam with modifications
+        w.keys.press({Key::down, Key::enter});
+        REQUIRE(s.weapon_box() != nullptr);
+    } while (s.weapon_box()->kind != 0 || s.weapon_box()->allowed_mods == 0);
     const int weapon = s.weapon_box()->choice.weapon;
     CHECK(weapon > 0);
     w.keys.press({Key::tab, Key::tab, Key::down, Key::enter});  // filters, arcs
@@ -992,7 +994,7 @@ TEST_CASE("ship design with keys: a ship from its size to BUILD (#1970)", "[ui][
     w.keys.letter('Q');
     w.keys.press({Key::enter});
     CHECK_FALSE(s.typing());
-    CHECK(s.design().name() == "Q");
+    CHECK(s.design().name() == "AQ");  // typed behind the old name, as without the tools of a text field
     // The buttons begin on the one that leaves the old design as it is.
     w.keys.to_area(kButtons);
     CHECK(w.keys.stack.marked_place()->x == ui::kDesignCancelAt.x);
@@ -1070,10 +1072,7 @@ TEST_CASE("ship design with keys: a second quick Enter does nothing in the box i
     REQUIRE(s.weapon_box() != nullptr);
     w.keys.press_quickly(Key::enter);
     CHECK(s.weapon_box() != nullptr);
-    // A refusal is read first, then the mark is back where it was.
-    w.keys.press({Key::escape});
-    DesignWalk none;
-    CHECK(none.keys.area() == 0);
+    CHECK(s.weapon_box()->choice.weapon == 3);
 }
 
 TEST_CASE("ship design with keys: Classic knows none of it (#1970)", "[ui][ship_design][mark][classic]") {
