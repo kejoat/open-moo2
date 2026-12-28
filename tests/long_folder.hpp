@@ -4,17 +4,15 @@
 // for one name (255 bytes); the whole path is far below its limit of 4096.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 
 #if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+// Declared here instead of through windows.h, whose macros (near, far) break other headers of the tests.
+struct HKEY__;
+extern "C" __declspec(dllimport) long __stdcall RegGetValueW(HKEY__*, const wchar_t*, const wchar_t*, unsigned long,
+                                                             unsigned long*, void*, unsigned long*);
 #endif
 
 namespace openmoo2::test {
@@ -23,9 +21,13 @@ namespace openmoo2::test {
 // cannot use long paths has lost its manifest.
 inline bool windows_has_long_paths() noexcept {
 #if defined(_WIN32)
-    DWORD value = 0, size = sizeof(value);
-    return ::RegGetValueW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\FileSystem", L"LongPathsEnabled",
-                          RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS &&
+    auto* const machine = reinterpret_cast<HKEY__*>(  // NOLINT: HKEY_LOCAL_MACHINE
+        static_cast<std::intptr_t>(static_cast<std::int32_t>(0x80000002U)));
+    constexpr unsigned long kOnlyNumber = 0x10;  // RRF_RT_REG_DWORD
+    unsigned long value = 0;
+    unsigned long size = sizeof(value);
+    return ::RegGetValueW(machine, L"SYSTEM\\CurrentControlSet\\Control\\FileSystem", L"LongPathsEnabled", kOnlyNumber,
+                          nullptr, &value, &size) == 0 &&
            value == 1;
 #else
     return false;
