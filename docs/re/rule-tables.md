@@ -195,7 +195,7 @@ One decision per turn in the per-turn event routine (code 0x2230a). The 29 event
 0x192ba4 + 9 k: owner/victim byte, state byte (0 idle, 1 announced, 2/4/6 running), timers and two parameters). The random
 rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the start value 35000 read live).
 
-- **Gate:** no event before turn 50 (event-luck races excepted); after an event the next 5 evaluations count as 0 turns.
+- **Gate:** no event before turn 50; after an event the next 5 evaluations count as 0 turns.
 - **Chance per turn:** `T` = turns since the last event, scaled by the difficulty byte (data 0x191cb0 = 0 Tutor, 1 Easy, 2 Average,
   3 Hard, 4 Impossible; read 2 for Average, 0 for Tutor): T x 1/2, 2/3, 3/4, 4/5, 5/6; an event happens when `rnd(512) <= T`.
 - **Which event:** `rnd(29) - 1` (0..28, uniform), up to 5 tries. A try is dropped when the type is already running; at

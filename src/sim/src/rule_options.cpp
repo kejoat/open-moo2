@@ -747,10 +747,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.fleets.settlers_together", F, true, true, "Colony and outpost ships do not block each other",
      "Kolonie- und Außenpostenschiffe blockieren sich nicht",
      "1.31: when a colony ship and an outpost ship wait at the same star, only one of them decides whether you may "
-     "settle there, so the other one may not land although it has a place. Fix: each one lands where it can.",
+     "settle there, so the other one may not land although it has a place. After the first has settled the second has "
+     "forgotten which planet you sent it to. Fix: each one lands where it can and still knows its planet.",
      "1.31: Warten ein Kolonieschiff und ein Außenpostenschiff am selben Stern, entscheidet nur eines davon, ob du "
-     "dort siedeln darfst; das andere darf nicht landen, obwohl es einen Platz hat. Behoben: Jedes landet, wo es "
-     "kann."},
+     "dort siedeln darfst; das andere darf nicht landen, obwohl es einen Platz hat. Hat das erste gesiedelt, weiß das "
+     "zweite nicht mehr, zu welchem Planeten du es geschickt hast. Behoben: Jedes landet, wo es kann, und kennt seinen "
+     "Planeten noch."},
     {"fix.galaxy.generator_quirks", F, false, true, "Faults of the galaxy generator", "Fehler des Galaxiegenerators",
      "1.31: the world that should feed one home can lie near another, full galaxies lose the wrong planet, and "
      "monsters stand closer together on larger maps. Fix: all three are right. There are as many monsters as before, "

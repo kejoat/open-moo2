@@ -398,6 +398,22 @@ TEST_CASE("build screen: the largest warship is what stood in its slot at the cl
         CHECK(std::ranges::count(c.items, sim::kQueueLargestHull) == 1);
         CHECK(c.kept.empty());
     }
+    // REPEAT BUILD with one free line: the colony ship stays although its marker finds no room, so it counts, too.
+    v.largest_from_slot = true;
+    v.queue = {sim::kQueueSpy, sim::kQueueSpy,   sim::kQueueSpy,  sim::kQueueSpy,
+               sim::kQueueSpy, sim::kQueueEmpty, sim::kQueueEmpty};
+    sim::SetBuildQueue sent;
+    ui::BuildScreen screen(v, synthetic_art(), [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+        sent = c;
+        return std::nullopt;
+    });
+    screen.handle(click(490, 20 + 19));  // the warship
+    screen.handle(key('e'));             // REPEAT BUILD
+    screen.handle(click(490, 21));       // the colony ship
+    REQUIRE(screen.editor().count_of(sim::kQueueColonyShip) == 1);
+    press(screen, 570, 455);
+    REQUIRE(sent.kept.size() == 1);
+    CHECK(sent.kept[0].item == 5);
 }
 
 TEST_CASE("build screen: queue slot clicks pick, move and delete; the toggles set the flags", "[ui][build]") {

@@ -195,7 +195,7 @@ class Human(L.Game):
                                                        (300, 360), (260, 390)]
             return 'map', (318, 316) if k == 1 else r.choice(some)
         if council in L.COUNCIL:                # the vote; a foreign ruler is refused, or the game is over
-            return 'council', {2: (253, 415 + 21 * r.randrange(3)), 4: (230, 436)}.get(council, (320, 300))
+            return 'council', {2: (253, 427 + 21 * r.randrange(3)), 4: (253, 448)}.get(council, (320, 300))
         if self.in_battle(rgb) and self.by_hand and (k := times('hand')) < HAND_CLICKS:
             return 'hand', HAND_DONE if k % 3 == 2 else (r.randrange(40, 600), r.randrange(30, 330))
         if self.in_battle(rgb):
