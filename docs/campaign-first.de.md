@@ -330,3 +330,10 @@ sein [Protokoll](logging.md).
 - Das Werkzeug: [`tools/campaign.md`](tools/campaign.md) (englisch).
 - **Um sie weiterzugeben:** Pack den Ordner `two-roads` als Zip. Wer es bekommt, entpackt es in den Ordner `campaigns`, sodass es dort `campaigns/two-roads/campaign.json` gibt. Eine
   Kampagne, die schon läuft, behält die Dateien, mit denen sie begonnen hat, auch wenn du deine änderst.
+
+## Wie lang ein Text sein darf
+
+- **Ein Titel** (der Kampagne und einer Karte): eine Zeile mit höchstens 60 Zeichen. Ein längerer wird mit "..." gezeigt, ein leerer ist eine Überschrift ohne Worte. `campaign check` warnt bei beidem.
+- **Die Beschreibung** der Kampagne: Etwa 380 Zeichen stehen in der Liste; den Rest öffnet der Spieler mit R oder einem Klick. Zeilenumbrüche bleiben.
+- **Eine Seite der Führung** fasst sechs Zeilen. Schreibe so, dass sie passt; machen die eingesetzten Namen für `{ruler}`, `{race:N}` oder `{technology:N}` sie länger, geht das Fenster hinter "Weiter" mit einem zweiten Stück weiter. Zeilenumbrüche bleiben.
+- **Der Name eines Ortes** hat höchstens 14 Zeichen; Namen von Herrschern und Schiffsentwürfen werden auf ihre Felder gekürzt.

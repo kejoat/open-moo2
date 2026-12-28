@@ -55,6 +55,19 @@ NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcep
     return geo;
 }
 
+std::string fitting_box_title(const render::FontSet& fonts, std::string title) {
+    const auto wide = [&fonts](const std::string& text) {
+        return render::text_width(fonts, fitted_title(fonts, text), text) >= kTitleWidth;
+    };
+    if (!wide(title)) {
+        return title;
+    }
+    while (!title.empty() && wide(title + "...")) {
+        title.pop_back();
+    }
+    return title + "...";
+}
+
 // The shaded title, centred.
 void draw_box_title(Surface& surface, const render::FontSet& fonts,
                     const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,

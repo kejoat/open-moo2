@@ -197,6 +197,27 @@ TEST_CASE("mod choice: the words of a stranger never fill a box or hide those of
     CHECK(told.ends_with("The new game begins without these changes."));
 }
 
+TEST_CASE("mod choice: the title of a faulty mod is one short line (#2001)", "[app][mods]") {
+    Player p;
+    test::ModFiles files = mod_files("test.huge", R"("council.interval": 20)");
+    std::string title;
+    for (int k = 0; k < 400; ++k) {
+        title += "very long\\n";
+    }
+    for (auto& [name, text] : files) {
+        if (name.starts_with("text/")) {
+            text = R"({"title": ")" + title + "\"}";
+        }
+    }
+    p.add("huge.ommod", files);
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 1);
+    CHECK_FALSE(rows[0].usable);
+    CHECK(rows[0].title.size() <= 63);  // sixty signs and the dots
+    CHECK(rows[0].title.find('\n') == std::string::npos);
+    CHECK(rows[0].details.find("must be one line") != std::string::npos);
+}
+
 TEST_CASE("mod choice: a file of a mod may be called .OMMOD", "[app][mods]") {
     Player p;
     p.add("BIG.OMMOD", mod_files("test.big", R"("council.interval": 20)"));

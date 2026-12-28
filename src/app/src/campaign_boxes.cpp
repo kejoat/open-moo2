@@ -332,7 +332,8 @@ std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>
                                    const std::shared_ptr<const std::vector<CampaignBox>>& pages, std::size_t index,
                                    const std::function<ui::Transition()>& then, ui::BoxPlace place) {
     const CampaignBox& page = (*pages)[index];
-    auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, page.title, page.text, ui::kNoticeTextBaseMap, place);
+    auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, ui::fitting_box_title(*fonts, page.title), page.text,
+                                                     ui::kNoticeTextBaseMap, place);
     box->set_follow_up([art, fonts, pages, index, then, place]() -> ui::Transition {
         if (index + 1 < pages->size()) {
             return ui::Transition::push(box_at(art, fonts, pages, index + 1, then, place));

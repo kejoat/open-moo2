@@ -147,6 +147,9 @@ void CampaignGuide::follow_campaign() {
     tell_goals_ = false;
     index_ = 0;
     page_ = 0;
+    part_ = 0;
+    parts_ = 1;
+    split_of_.clear();
     read_ = seen_ = chosen_ = doing_ = pressed_ = blocked_ = gave_up_ = false;
     map_look_ = Look::waits;
     on_map_ = 0;
@@ -168,7 +171,8 @@ const campaign::GuideStep* CampaignGuide::current() const noexcept {
 
 bool CampaignGuide::last_page() const noexcept {
     const campaign::GuideStep* step = current();
-    return step == nullptr || page_ + 1 >= step->pages.size();
+    // The guide's own clicks go on whatever piece of a long page is shown.
+    return step == nullptr || (page_ + 1 >= step->pages.size() && (doing_ || part_ + 1 >= parts_));
 }
 
 bool CampaignGuide::only_reads() const noexcept {
@@ -375,6 +379,9 @@ void CampaignGuide::next_step() {
     const campaign::GuideStep* was = current();
     ++index_;
     page_ = 0;
+    part_ = 0;
+    parts_ = 1;
+    split_of_.clear();
     read_ = seen_ = chosen_ = doing_ = gave_up_ = false;
     map_look_ = Look::waits;
     on_map_ = 0;
@@ -790,8 +797,13 @@ void CampaignGuide::press(std::size_t button) {
         return;
     }
     shown_for_ = 0;
-    if (!last_page()) {
+    if (part_ + 1 < parts_) {
+        ++part_;
+        OPENMOO2_LOG_DEBUG("app", "guide: page {} of step {}, piece {}", page_ + 1, index_ + 1, part_ + 1);
+    } else if (!last_page()) {
         ++page_;
+        part_ = 0;
+        parts_ = 1;
         OPENMOO2_LOG_DEBUG("app", "guide: page {} of step {}", page_ + 1, index_ + 1);
     } else if (only_reads()) {
         read_ = true;
@@ -945,6 +957,7 @@ void CampaignGuide::load_art() {
     auto art = ui::load_metal_art(*session_.assets);
     auto marks = ui::load_tutorial_mark_art(*session_.assets);
     has_art_ = art.has_value();
+    metal_ = art ? *art : nullptr;
     if (!art || !marks) {
         OPENMOO2_LOG_WARN("app", "guide: {}", !art ? art.error() : marks.error());
     }
@@ -970,9 +983,19 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
         out.text = german ? std::format("Hier ist alles getan. Drücke {}, dann geht es weiter.", label)
                           : std::format("All is done here. Press {} to go on.", label);
     } else {
-        const bool own = last_page() && !now.place->text.empty();
+        const bool own = page_ + 1 >= step.pages.size() && !now.place->text.empty();
         out.text = words(own ? now.place->text : step.pages[page_]);
     }
+    // Longer than the box with its names filled in: NEXT turns through the pieces.
+    std::vector<std::string> pieces =
+        metal_ ? ui::tutorial_text_pages(*metal_, out.text) : std::vector<std::string>{out.text};
+    if (out.text != split_of_) {
+        split_of_ = out.text;
+        part_ = 0;
+    }
+    parts_ = pieces.size();
+    part_ = std::min(part_, parts_ - 1);
+    out.text = std::move(pieces[part_]);
     const bool next = !last_page() || only_reads();
     const std::vector<std::string> labels = ui::tutorial_button_labels(german);
     out.buttons = {next ? (german ? "Weiter" : "Next") : labels[0], labels[1]};

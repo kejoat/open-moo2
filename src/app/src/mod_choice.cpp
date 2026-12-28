@@ -10,6 +10,7 @@
 #include <system_error>
 #include <utility>
 
+#include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -353,7 +354,9 @@ std::vector<std::string> wishes_of(const ModShelf& shelf) {
 }
 
 std::string title_of(const ModFile& file, std::string_view language) {
-    return file.read.mod ? file.read.mod->title(language) : file.read.title.empty() ? file.name : file.read.title;
+    constexpr std::size_t kLongest = 60;  // what a good mod may have; this one may be faulty for its title (#2001)
+    return file.read.mod ? file.read.mod->title(language)
+                         : shortened(one_line(file.read.title.empty() ? file.name : file.read.title), kLongest);
 }
 
 // "a number" / "12 numbers in 3 tables".
@@ -781,8 +784,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& opti
                   "There is no mod yet. Put the file of a mod (.ommod) into this folder and open the window "
                   "again: {}",
                   content::to_utf8(shelf->folder));
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ModsScreen>(
-        std::move(*art), mod_rows(*shelf, session), std::move(nothing), session.language, mod_actions(session, shelf))};
+    auto screen = std::make_unique<ui::ModsScreen>(std::move(*art), mod_rows(*shelf, session), std::move(nothing),
+                                                   session.language, mod_actions(session, shelf));
+    screen->offer_read([&session](const std::string& title, const std::string& text) {  // the boxes of a campaign
+        return show_campaign_boxes(session, {{title.empty() ? std::string{"Mods"} : title, text}}, {});
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 }  // namespace openmoo2::app
