@@ -477,6 +477,9 @@ bool EditorTestBar::key(const ui::InputEvent& e) {
 }
 
 bool EditorTestBar::mouse(const ui::InputEvent& e) {
+    if (std::exchange(moves_, stack_.moves()) != stack_.moves()) {
+        press_lost();  // the buttons stand elsewhere now (#1920)
+    }
     if (!visible()) {
         held_.reset();
         return false;

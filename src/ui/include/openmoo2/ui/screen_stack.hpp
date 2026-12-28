@@ -131,6 +131,8 @@ public:
     void rest_turn() noexcept { turn_rests_until_ = ticks_ + kMarkRestTicks; }
     [[nodiscard]] bool turn_rests() const { return ticks_ < turn_rests_until_ && !original(); }
     // Do the keys work as in the original (Classic)?
+    // How often the picture has got another size in the Remake: what was pressed before that is not there any more.
+    [[nodiscard]] std::uint32_t moves() const noexcept { return moves_; }
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
@@ -310,6 +312,7 @@ private:
     [[nodiscard]] bool answers_unread(const InputEvent& press) const;
     [[nodiscard]] std::optional<Asked> asked_now() const;  // by the top screen
     // Held now by a press that came here: a release without one is dropped (its press was, or the focus was lost).
+    std::uint32_t moves_ = 0;
     std::array<bool, 3> down_{};
     std::int64_t rests_until_ = 0;       // rest_window()
     std::int64_t turn_rests_until_ = 0;  // rest_turn()

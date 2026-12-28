@@ -45,6 +45,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 
@@ -371,4 +372,29 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
         ++checked;
     }
     CHECK(checked > 0);
+}
+
+TEST_CASE("new game screens: the note of a closed race follows the language of now (#1920, needs MOO2_LBX_DIR)",
+          "[ui][native][newgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    const auto game_rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(game_rules);
+    ui::Assets assets(files);
+    const auto art = ui::load_race_select_art(assets, game_rules->race);
+    REQUIRE(art);
+    ui::RaceSelectScreen screen(*art, [](std::uint8_t) { return ui::Transition::stay(); });
+    std::array<bool, ui::kRaceButtons> closed{};
+    closed[0] = true;
+    screen.set_closed(closed, {.en = "This race is closed here.", .de = "Dieses Volk ist hier gesperrt."});
+    const auto english = screen.state().closed_note.lines;
+    REQUIRE_FALSE(english.empty());
+    ui::Surface surface;
+    ui::set_access_look({}, Language::german);
+    screen.draw(surface);
+    ui::set_access_look({});
+    CHECK(screen.state().closed_note.lines != english);
 }

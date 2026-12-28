@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -19,12 +20,14 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 #include "tutorial_play.hpp"
 
@@ -454,6 +457,69 @@ TEST_CASE("guide faults: a right click explains and never leads out of the guide
     CHECK(screens.size() >= 15);
     CHECK(explained > 0);
     CHECK(on_rules > 0);  // on an option the page still explains
+}
+
+TEST_CASE(
+    "guide faults: at a missile warning the box says so, and nothing is locked or clicked away (#1920, needs "
+    "MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Play play(data_dir(), folder("guide-warning"), 0, 0);
+    bool warned = false;
+    for (int rest = 0; !warned && play.ticks < kMostTicks; ++rest) {
+        play.step();
+        if (rest < 40 || play.ticks % 4 != 0 || !play.guide->layer().shown()) {
+            continue;
+        }
+        rest = 0;
+        auto* battle = dynamic_cast<ui::TacticalScreen*>(play.stack.top());
+        if (battle == nullptr || battle->run() == nullptr || !battle->waiting()) {
+            click(play, box_button(play, 0));
+            continue;
+        }
+        // A warning stands, and every other ship is far from what is looked at.
+        auto& s =
+            const_cast<sim::TacticalState&>(battle->run()->state);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+        std::vector<std::array<std::uint8_t, 2>> before;
+        for (int i = 0; i < s.combat.count; ++i) {
+            before.push_back({static_cast<std::uint8_t>(s.combat.ships.u8(i, sim::sf::grid_x)),
+                              static_cast<std::uint8_t>(s.combat.ships.u8(i, sim::sf::grid_y))});
+        }
+        const auto warning_before = s.step_word;
+        const int x = s.combat.ships.u8(s.current, sim::sf::grid_x), y = s.combat.ships.u8(s.current, sim::sf::grid_y);
+        for (int i = 1; i < s.combat.count; ++i) {
+            if (i != s.current) {
+                s.combat.ships.w8(i, sim::sf::grid_x, x < sim::kTacticalGridW / 2 ? sim::kTacticalGridW - 4 : 1);
+                s.combat.ships.w8(i, sim::sf::grid_y, y < sim::kTacticalGridH / 2 ? sim::kTacticalGridH - 4 : 1);
+            }
+        }
+        s.step_word = 1;
+        wait(play, 8);
+        REQUIRE(play.guide->layer().shown());
+        if (!play.guide->layer().shown()->text.starts_with("Missiles")) {
+            // This step asks for something else.
+            for (int i = 0; i < s.combat.count; ++i) {
+                s.combat.ships.w8(i, sim::sf::grid_x, before[static_cast<std::size_t>(i)][0]);
+                s.combat.ships.w8(i, sim::sf::grid_y, before[static_cast<std::size_t>(i)][1]);
+            }
+            s.step_word = warning_before;
+            click(play, box_button(play, 0));
+            continue;
+        }
+        warned = true;
+        CHECK_FALSE(play.guide->layer().shown()->mark);
+        const std::size_t step = play.guide->step();
+        ui::InputEvent elsewhere = mouse(ui::InputEvent::Type::mouse_down, {320, 100});
+        CHECK_FALSE(play.guide->mouse(elsewhere));  // nothing is locked
+        play.guide->press_lost();
+        click(play, box_button(play, 0));  // the guide does the step: it leaves the warning to the player
+        wait(play, 120);
+        CHECK(s.step_word == 1);
+        CHECK(play.guide->step() == step);
+    }
+    CHECK(warned);
 }
 
 TEST_CASE("guide faults: a double click on NEXT turns one page and does no step (#1406, needs MOO2_LBX_DIR)",
