@@ -117,8 +117,8 @@ struct OwnRuleSets {
 // in a mixed order. Battles, talks and the other scenes keep theirs.
 enum class MusicChoice : unsigned char { original, all };
 
-// What the player listens with (#1875), Remake only: for sound around the head or from more than two speakers. The mix
-// of today is stereo.
+// What the player listens with (#1875), Remake only: with headphones the sounds that have a place lie around the head
+// (#1878). All others are two speakers today, also 5.1 and 7.1 (#1879).
 enum class Speakers : unsigned char { automatic, stereo, headphones, surround_51, surround_71 };
 
 struct ComfortSettings {

@@ -6,11 +6,14 @@
 // logged and open() returns false, the game goes on silently.
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/audio/stream.hpp"
 
 namespace openmoo2::platform {
@@ -22,7 +25,9 @@ void drop_sound_connection();
 // output; its streams keep it alive.
 class SoundOutput {
 public:
-    SoundOutput();
+    // `spatial_library`: the file that works out sounds with a place (spatial_mixer.hpp); without one its streams say
+    // no to open_at().
+    explicit SoundOutput(std::filesystem::path spatial_library = {});
     [[nodiscard]] std::unique_ptr<audio::AudioSink> stream() const;
 
     // The device by its name (sound_devices()), empty = the system's default. One that is not there counts as the
@@ -34,6 +39,10 @@ public:
     // Whether the sounds stand on a device of the player's choice that is gone: SDL moves only those on the default
     // device by itself. False when they are on the default because the chosen one was never there. Opens nothing.
     [[nodiscard]] bool lost() const;
+
+    // Sounds with a place, for this way to listen; none = there are none. Loads the library the first time; one that is
+    // missing or wrong is not tried again. At once, also for what plays.
+    void listen(std::optional<audio::Listening> how) const;
 
     struct Device;  // of audio_stream.cpp
 
@@ -52,6 +61,7 @@ public:
     ~AudioStream() override;
 
     [[nodiscard]] bool open(const audio::PcmFormat& format) override;
+    [[nodiscard]] bool open_at(const audio::PcmFormat& format, const audio::EffectPlace& place) override;
     void queue(std::span<const std::uint8_t> samples) override;
     [[nodiscard]] std::size_t queued_bytes() const override;
     [[nodiscard]] bool is_clock() const noexcept override;

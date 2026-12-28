@@ -12,6 +12,7 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -23,6 +24,8 @@
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/platform/spatial_mixer.hpp"
 
 using namespace openmoo2;
 
@@ -78,7 +81,7 @@ private:
 
 // A device that writes down what comes to it; nothing is played, and a sound ends when the test says so.
 struct Heard {
-    struct Sink final : audio::AudioSink {
+    struct Sink : audio::AudioSink {
         [[nodiscard]] bool open(const audio::PcmFormat& f) override {
             format = f;
             opened = !refuses;
@@ -103,6 +106,18 @@ struct Heard {
         int refused = 0;       // formats that the sound library would refuse
         int gain = -1;
         std::vector<std::uint8_t> samples{};
+    };
+    // One that works out places itself, as the library does.
+    struct Placing final : Sink {
+        [[nodiscard]] bool open_at(const audio::PcmFormat& f, const audio::EffectPlace& at) override {
+            place = at;
+            return Sink::open(f);
+        }
+        [[nodiscard]] bool open(const audio::PcmFormat& f) override {
+            place.reset();
+            return Sink::open(f);
+        }
+        std::optional<audio::EffectPlace> place{};
     };
     std::vector<Sink*> sinks{};  // in the order they were asked for: the music first
     [[nodiscard]] app::SoundSystem system(std::size_t voices = app::kClassicVoices) {
@@ -682,10 +697,12 @@ TEST_CASE("game sound: Classic gets the samples of the archives as they are, wha
     stored.films_volume = 0;
     stored.background_mute = stored.music_crossfade = stored.music_ducking = stored.clean_sound = true;
     stored.music_choice = MusicChoice::all;
+    stored.speakers = Speakers::headphones;
     const ComfortSettings in_use = effective_comfort_settings(stored, true);
     Heard heard;
     app::GameSound out(&files, heard.system(app::sound_of_player(true, true).voices), app::volumes_of(in_use));
     out.set_features(app::features_of(in_use));
+    out.listen(app::listening_of(in_use));
     out.set_away(in_use.background_mute);
     REQUIRE(out.start_music(1, true));
     const Heard::Sink& music = *heard.sinks[0];
@@ -710,6 +727,13 @@ TEST_CASE("game sound: Classic gets the samples of the archives as they are, wha
     CHECK(heard.effects()[1]->samples == pattern);
     CHECK(heard.effects()[1]->format == audio::PcmFormat{kRate - 2500, 1});
     CHECK(heard.effects()[1]->gain == 50);
+    // A battle says where a sound happens; Classic does not listen (#1878).
+    audio::GameAudio battle(out, 1U);
+    battle.set_places(in_use.sound_places);
+    battle.order({.effect = audio::Effect::beam_2, .place = audio::EffectPlace{.across = 90, .away = 20}});
+    REQUIRE(heard.effects().size() == 3);
+    CHECK(heard.effects()[2]->samples == pattern);
+    CHECK(heard.effects()[2]->format == audio::PcmFormat{kRate, 1});
     // A change: one after the other, on the one stream.
     REQUIRE(out.start_music(8, true));
     gains = {music.gain};
@@ -816,4 +840,99 @@ TEST_CASE("game sound: an effect from the left is louder there, also when it has
     CHECK(default_comfort_settings().sound_places);
     CHECK(effective_comfort_settings({}, false).sound_places);
     CHECK_FALSE(effective_comfort_settings({}, true).sound_places);
+}
+
+TEST_CASE("game sound: the library gets one channel and the place, also for a sound that fades (#1878)",
+          "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    std::vector<Heard::Placing*> sinks;
+    app::GameSound out(&files,
+                       {.stream =
+                            [&sinks] {
+                                auto sink = std::make_unique<Heard::Placing>();
+                                sinks.push_back(sink.get());
+                                return sink;
+                            },
+                        .voices = app::kRemakeVoices},
+                       100, 40);
+    const audio::EffectPlace place{.across = 130, .away = 30};
+    const audio::PcmFormat one{kRate + 500, 1, audio::SampleKind::f32};
+    REQUIRE(out.play_effect_at(1, 500, place));
+    const Heard::Placing& sink = *sinks.at(1);
+    CHECK(sink.place == place);
+    CHECK(sink.format == one);
+    CHECK(sink.samples.size() == std::size_t{kRate} * 10 * sizeof(float));
+    CHECK(sink.gain == 40);  // the volumes stay ours
+    CHECK(out.effect_playing(1));
+    out.fade_effect(1);
+    CHECK(sink.place == place);
+    CHECK(sink.format == one);
+    CHECK(sink.samples.size() == (std::size_t{kRate} + 500) / 2 * sizeof(float));
+    out.stop_effects();
+    CHECK(sink.place == place);
+    CHECK(sink.samples.size() == (std::size_t{kRate} + 500) / 100 * sizeof(float));
+    // A sound without a place never asks the library.
+    REQUIRE(out.play_effect(2, 0));
+    CHECK_FALSE(sinks.at(2)->place);
+    CHECK(sinks.at(2)->format == audio::PcmFormat{kRate, 1});
+}
+
+TEST_CASE("game sound: which way to listen the settings mean, and when the library hears of it (#1878)",
+          "[app][audio]") {
+    ComfortSettings stored;
+    CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::speakers);
+    for (const Speakers two : {Speakers::stereo, Speakers::surround_51, Speakers::surround_71}) {
+        stored.speakers = two;
+        CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::speakers);
+    }
+    stored.speakers = Speakers::headphones;
+    CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::headphones);
+    CHECK_FALSE(app::listening_of(effective_comfort_settings(stored, true)));  // Classic
+    stored.sound_places = false;
+    CHECK_FALSE(app::listening_of(effective_comfort_settings(stored, false)));
+
+    content::DataFiles files = data();
+    Heard heard;
+    app::SoundSystem system = heard.system(app::kRemakeVoices);
+    std::vector<std::optional<audio::Listening>> said;
+    system.listen = [&said](std::optional<audio::Listening> how) { said.push_back(how); };
+    app::GameSound out(&files, system, 100, 100);
+    out.listen(audio::Listening::headphones);
+    out.listen(audio::Listening::headphones);
+    out.listen(std::nullopt);
+    CHECK(said == std::vector<std::optional<audio::Listening>>{audio::Listening::headphones, std::nullopt});
+}
+
+TEST_CASE("game sound: Classic never loads the sound library, the Remake does (#1878)", "[app][audio]") {
+    const test::SilentDevice device;  // the real ways to a device, on the driver that plays nothing
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    ComfortSettings stored;
+    stored.speakers = Speakers::headphones;
+    const int before = platform::spatial_libraries_loaded();
+    for (const bool silent : {false, true}) {
+        const app::SoundSystem classic = app::sound_of_player(silent, true);
+        CHECK_FALSE(classic.listen);
+        app::GameSound out(&files, classic, 100, 100);
+        audio::GameAudio music(out, 1U);
+        app::take_sound_settings(out, music, effective_comfort_settings(stored, true));
+        music.order({.effect = audio::Effect::beam_2, .place = audio::EffectPlace{.across = -90}});
+        CHECK(out.play_effect_at(1, 0, {.across = -90}));
+    }
+    CHECK_FALSE(app::sound_of_player(true, false).listen);  // nor does a run without sound
+    CHECK(platform::spatial_libraries_loaded() == before);
+    if (!std::filesystem::exists(platform::spatial_library_file(content::executable_dir()))) {
+        SKIP("the library is not beside this program");
+    }
+    app::GameSound out(&files, app::sound_of_player(false, false), 100, 100);
+    audio::GameAudio music(out, 1U);
+    app::take_sound_settings(out, music, effective_comfort_settings(stored, false));
+    CHECK(platform::spatial_libraries_loaded() >= 1);
+    REQUIRE(out.play_effect_at(2, 0, {.across = -90}));
+    CHECK(out.effect_playing(2));
+    CHECK(test::wait_until([&out] {
+        out.tick();
+        return !out.effect_playing(2);
+    }));
 }

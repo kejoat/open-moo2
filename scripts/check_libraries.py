@@ -51,6 +51,7 @@ UPSTREAM = {
     "lua": "lua/lua",
     "wuffs": "google/wuffs",
     "inter": "rsms/inter",
+    "openal": "kcat/openal-soft",
 }
 # Own ports whose project publishes on gitlab.freedesktop.org. `wayland` stands for the header of libdecor (#1578).
 GITLAB = "https://gitlab.freedesktop.org"

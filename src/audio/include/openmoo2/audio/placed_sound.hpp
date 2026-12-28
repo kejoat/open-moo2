@@ -20,6 +20,20 @@ struct SideGains {
 };
 [[nodiscard]] SideGains gains_at(const EffectPlace& place) noexcept;
 
+// What a player listens with who hears sounds from their place. More speakers follow (#1879).
+enum class Listening : std::uint8_t { speakers, headphones };
+
+// With headphones, worked out by a library (#1878): the direction around the head in degrees, 0 = straight ahead, 90 =
+// at the right ear, and how loud. The field lies in front; only what is far beyond a side goes a little to the back.
+struct HeadPlace {
+    float degrees = 0.0F;
+    float loud = 1.0F;
+};
+[[nodiscard]] HeadPlace head_place(const EffectPlace& place) noexcept;
+
+// The sound as one point: one channel of floating point at the same rate, the mean of the sides of a stereo sound.
+[[nodiscard]] std::vector<float> point_sound(std::span<const std::uint8_t> samples, const PcmFormat& format);
+
 // The sound for two speakers, as floating point at the same rate. A stereo sound becomes one point: the mean of its
 // sides.
 [[nodiscard]] std::vector<float> placed_sound(std::span<const std::uint8_t> samples, const PcmFormat& format,

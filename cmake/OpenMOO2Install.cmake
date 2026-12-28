@@ -5,6 +5,7 @@
 #
 #   bin/openmoo2[.exe], bin/openmoo2-tool[.exe]   the game and the tool for fans (import, lbx, save ...)
 #   bin/*.dll                                      Windows: the MSVC runtime, app-local
+#   bin/OpenAL32.dll or lib/libopenal.so.1         OpenAL Soft (#1878), a file the player can exchange
 #   data/rules/                                    the rule tables (the program looks for data/rules above its folder)
 #   data/campaigns/                                the campaigns that come with the program (the tutorial)
 #   share/doc/OpenMOO2/                            LICENSE, COMMERCIAL.md, THIRD_PARTY_NOTICES.md, README.txt
@@ -17,6 +18,12 @@
 include(GNUInstallDirs)
 
 install(TARGETS openmoo2 openmoo2-tool RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# Its name and place are those that platform::spatial_library_file looks for.
+if(WIN32)
+    install(FILES "${OPENMOO2_SPATIAL_FILE}" DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME "${OPENMOO2_SPATIAL_NAME}")
+elseif(NOT APPLE)
+    install(FILES "${OPENMOO2_SPATIAL_FILE}" DESTINATION lib RENAME "${OPENMOO2_SPATIAL_NAME}")
+endif()
 install(DIRECTORY data/rules DESTINATION data)
 install(DIRECTORY data/campaigns DESTINATION data)
 # The readme of a package is its own short text: the repository's README links into folders a package does not have.

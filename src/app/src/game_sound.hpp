@@ -18,6 +18,7 @@
 
 #include "openmoo2/audio/clean_sound.hpp"
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -39,6 +40,9 @@ struct SoundFeatures {
 };
 [[nodiscard]] SoundFeatures features_of(const ComfortSettings& in_use) noexcept;
 
+// How the player hears the places of sounds; none = there are no places.
+[[nodiscard]] std::optional<audio::Listening> listening_of(const ComfortSettings& in_use) noexcept;
+
 // So many effects sound at once: as in the original, and in the Remake (#1876).
 inline constexpr std::size_t kClassicVoices = 4;
 inline constexpr std::size_t kRemakeVoices = 32;
@@ -55,6 +59,9 @@ struct SoundSystem {
     std::function<bool()> lost{};
     // The device by its name; `at_once`: also what plays goes there. Unset in Classic: always the system's default.
     std::function<void(const std::string& name, bool at_once)> choose{};
+    // Sounds with a place come from the library from now on (#1878), for this way to listen. Unset in Classic and where
+    // nothing is played: the library is never loaded there.
+    std::function<void(std::optional<audio::Listening>)> listen{};
 };
 // The devices of the player's computer, or silent ones for --mute and headless runs. Classic: every sound opens the
 // default device for itself, four effects at once. Remake: many on one device, whose limiter keeps their sum whole.
@@ -92,6 +99,8 @@ public:
     // The sound device by its name, empty = the system's default (#1875). What plays goes on there.
     // True: it is another one than before, so music that could not start may be tried again.
     bool choose_device(const std::string& name);
+    // How the player hears the places of sounds, none = there are no places. At once, also for what plays.
+    void listen(std::optional<audio::Listening> how);
     // At once; a change of the music that runs goes on as it began.
     void set_features(const SoundFeatures& features);
     // The player has gone to another window and wants silence there (#1874): everything goes down within a quarter of a
@@ -177,10 +186,12 @@ private:
         std::uint8_t entry = 0;
         std::span<const std::uint8_t> samples{};
         audio::PcmFormat format{};
-        std::uint64_t number = 0;          // counts the started effects
+        std::optional<audio::EffectPlace> place{};  // it sounds from there, worked out by the library
+        std::uint64_t number = 0;                   // counts the started effects
         std::vector<std::uint8_t> made{};  // samples that were made here for this voice alone; `samples` lies in it
     };
     std::vector<Playing> playing_{};
+    [[nodiscard]] static bool open_voice(audio::AudioSink& sink, const Playing& sound);
     // Bytes that lay in each queue after the last look or change: the effect channels, then the music.
     std::vector<std::size_t> left_{};
     std::uint64_t effects_started_ = 0;
@@ -202,6 +213,7 @@ private:
     bool away_ = false;
     std::chrono::microseconds front_;  // the way back from silence, kFrontWay = as loud as set
     std::string device_{};
+    std::optional<audio::Listening> listening_{};
     SoundFeatures features_{};
     std::vector<Leaving> leaving_{};
     std::vector<std::unique_ptr<audio::VolumeSink>> spare_{};  // sinks of tracks that have left

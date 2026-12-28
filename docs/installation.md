@@ -53,6 +53,20 @@ bare: full screen (F11) works, or start it with `SDL_VIDEO_DRIVER=x11` (#1578). 
 short readme (`docs\README.txt`, in the AppImage `usr/share/doc/OpenMOO2/README.txt`) says the same in English and
 German.
 
+## The sound library
+
+In the Remake a library of others works out where the sounds of a battle come from: OpenAL Soft (LGPL 2.1), a file of its
+own. You may put another file of the same library in its place, for example one you built yourself:
+
+- **Windows:** `OpenAL32.dll` beside `openmoo2.exe` (64 bit). An update of OpenMOO2 brings its own file again.
+- **Linux:** `usr/lib/libopenal.so.1` in the AppImage. Unpack it (`./OpenMOO2-<version>-x86_64.AppImage --appimage-extract`),
+  exchange the file in `squashfs-root` and start `squashfs-root/AppRun`.
+
+Nothing checks the file. It needs the loopback mode (`ALC_SOFT_loopback`, in OpenAL Soft since 1.14), and head data built in for
+headphones. A file of yours may also read OpenAL Soft's own settings (`alsoft.ini`, `ALSOFT_...`); ours does not. If the file is missing or cannot be used, the
+program works out left, right and distance itself and says so in one line of the log; with headphones the sounds are then
+not around the head. Classic never uses it. Its source lies beside the packages (`OpenMOO2-<version>-openal-soft-source.zip`).
+
 ## The first start
 
 Start OpenMOO2. Without imported game data it opens the **import screen** (also the first thing you see in Classic):

@@ -5,7 +5,10 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,6 +17,7 @@
 
 #include "openmoo2/audio/limiter.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/spatial_mixer.hpp"
 
 namespace openmoo2::platform {
 namespace {
@@ -77,6 +81,12 @@ struct SoundOutput::Device {
     SDL_AudioDeviceID on = kDefaultPlayback;  // the device in the system that `id` was opened on
     bool subsystem = false;
     audio::Limiter limiter{};
+    // The sounds with a place: all of them together are one more stream of this device, which asks for its samples.
+    std::filesystem::path library{};
+    bool tried = false;  // to load it
+    std::unique_ptr<SpatialMixer> mixer{};
+    SDL_AudioStream* placed = nullptr;
+    std::array<float, 1024 * SpatialMixer::kChannels> piece{};  // the sound thread's
 
     Device() { all().push_back(this); }
     ~Device() {
@@ -93,6 +103,62 @@ struct SoundOutput::Device {
         }
         static_cast<audio::Limiter*>(limiter)->process(mix, static_cast<std::size_t>(spec->channels),
                                                        static_cast<std::uint32_t>(spec->freq));
+    }
+    // The sound thread asks for so many bytes more.
+    static void SDLCALL give_placed(void* self, SDL_AudioStream* stream, int more, int /*in_all*/) {
+        Device& device = *static_cast<Device*>(self);
+        constexpr std::size_t kFrame = SpatialMixer::kChannels * sizeof(float);
+        std::size_t frames = more > 0 ? (static_cast<std::size_t>(more) + kFrame - 1) / kFrame : 0;
+        while (frames > 0) {
+            const std::size_t now = std::min(frames, device.piece.size() / SpatialMixer::kChannels);
+            const std::span<float> samples = std::span{device.piece}.first(now * SpatialMixer::kChannels);
+            device.mixer->render(samples);
+            if (!SDL_PutAudioStreamData(stream, samples.data(), static_cast<int>(samples.size_bytes()))) {
+                return;
+            }
+            frames -= now;
+        }
+    }
+    // Lets the sounds with a place be heard; false: no library or no device.
+    [[nodiscard]] bool open_placed() {
+        if (!mixer || !open()) {
+            return false;
+        }
+        if (placed != nullptr) {
+            return true;
+        }
+        const SDL_AudioSpec spec{SDL_AUDIO_F32, static_cast<int>(SpatialMixer::kChannels),
+                                 static_cast<int>(SpatialMixer::kRate)};
+        placed = SDL_CreateAudioStream(&spec, &spec);
+        if (placed == nullptr || !SDL_SetAudioStreamGain(placed, 1.0F / kHeadroom) ||
+            !SDL_SetAudioStreamGetCallback(placed, give_placed, this) || !SDL_BindAudioStream(id, placed)) {
+            OPENMOO2_LOG_WARN("platform", "no stream for the sounds with a place: {}", SDL_GetError());
+            close_placed();
+            return false;
+        }
+        return true;
+    }
+    void close_placed() {
+        SDL_DestroyAudioStream(placed);  // waits until the sound thread is out of give_placed()
+        placed = nullptr;
+    }
+    void listen(audio::Listening how) {
+        if (!mixer) {
+            if (!std::exchange(tried, true) && !library.empty()) {
+                mixer = SpatialMixer::open(library, how);
+            }
+            return;
+        }
+        if (mixer->listening() == how) {
+            return;
+        }
+        // The sound thread goes on with everything else meanwhile.
+        SDL_UnbindAudioStream(placed);
+        mixer->listen(how);
+        if (placed != nullptr && !SDL_BindAudioStream(id, placed)) {
+            OPENMOO2_LOG_WARN("platform", "the sounds with a place are not heard again: {}", SDL_GetError());
+            close_placed();
+        }
     }
     [[nodiscard]] bool open() {
         if (id != 0) {
@@ -137,6 +203,7 @@ struct SoundOutput::Device {
         return at == all.end() ? kDefaultPlayback : at->id;
     }
     void leave() {
+        close_placed();
         if (id != 0) {
             SDL_CloseAudioDevice(id);  // waits until the sound thread is out of limit()
             id = 0;
@@ -151,26 +218,47 @@ struct SoundOutput::Device {
     }
 };
 
-SoundOutput::SoundOutput() : device_(std::make_shared<Device>()) {}
+SoundOutput::SoundOutput(std::filesystem::path spatial_library) : device_(std::make_shared<Device>()) {
+    device_->library = std::move(spatial_library);
+}
+
+void SoundOutput::listen(std::optional<audio::Listening> how) const {
+    if (how) {
+        device_->listen(*how);
+    }
+}
 
 std::unique_ptr<audio::AudioSink> SoundOutput::stream() const {
     return std::make_unique<AudioStream>(device_);
 }
 
-// One SDL stream, on a device of its own or on that of a SoundOutput.
+// One SDL stream, on a device of its own or on that of a SoundOutput; there it can also be a voice of the library for a
+// sound with a place.
 struct AudioStream::Impl {
     std::shared_ptr<SoundOutput::Device> shared{};
+    struct Place {
+        audio::EffectPlace at{};
+        std::uint32_t rate = 0;
+    };
+    std::unique_ptr<SpatialMixer::Voice> voice{};  // kept for the next one
+    std::optional<Place> place{};                  // the voice sounds, not the stream
     SDL_AudioStream* stream = nullptr;
     bool subsystem = false;
     int gain = 100;  // percent
 
     void apply_gain() const {
+        if (place) {
+            voice->set_volume(gain);
+        }
         const float whole = shared ? 1.0F / kHeadroom : 1.0F;
         if (stream != nullptr && !SDL_SetAudioStreamGain(stream, whole * static_cast<float>(gain) / 100.0F)) {
             OPENMOO2_LOG_WARN("platform", "SDL_SetAudioStreamGain({} %) failed: {}", gain, SDL_GetError());
         }
     }
     void close_stream() {
+        if (std::exchange(place, std::nullopt)) {
+            voice->stop();
+        }
         if (stream != nullptr) {
             SDL_DestroyAudioStream(stream);  // also closes the device it opened, but not a shared one
             stream = nullptr;
@@ -241,6 +329,9 @@ void SoundOutput::move() const {
         return;
     }
     std::vector<SDL_AudioStream*> streams;
+    if (device_->placed != nullptr) {
+        streams.push_back(device_->placed);
+    }
     for (const AudioStream::Impl* const one : AudioStream::Impl::all()) {
         if (one->shared == device_ && one->stream != nullptr) {
             streams.push_back(one->stream);
@@ -259,6 +350,7 @@ void SoundOutput::move() const {
             one->close_stream();
         }
     }
+    device_->close_placed();
 }
 
 AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {
@@ -289,7 +381,31 @@ bool AudioStream::open(const audio::PcmFormat& format) {
     return true;
 }
 
+bool AudioStream::open_at(const audio::PcmFormat& format, const audio::EffectPlace& place) {
+    close();
+    if (!impl_->shared || !impl_->shared->mixer || format.kind != audio::SampleKind::f32 || format.channels != 1) {
+        return false;
+    }
+    impl_->subsystem = impl_->subsystem || start_sound();
+    if (!impl_->subsystem || !impl_->shared->open_placed()) {
+        return false;
+    }
+    if (!impl_->voice) {
+        impl_->voice = impl_->shared->mixer->voice();
+    }
+    impl_->place = {place, format.rate};
+    return true;
+}
+
 void AudioStream::queue(std::span<const std::uint8_t> samples) {
+    if (impl_->place) {
+        std::vector<float> sound(samples.size() / sizeof(float));
+        if (!sound.empty()) {
+            std::memcpy(sound.data(), samples.data(), sound.size() * sizeof(float));
+            impl_->voice->play(sound, impl_->place->rate, impl_->place->at, impl_->gain);
+        }
+        return;
+    }
     if (impl_->stream == nullptr || samples.empty()) {
         return;
     }
@@ -299,6 +415,9 @@ void AudioStream::queue(std::span<const std::uint8_t> samples) {
 }
 
 std::size_t AudioStream::queued_bytes() const {
+    if (impl_->place) {
+        return impl_->voice->left() * sizeof(float);
+    }
     if (impl_->stream == nullptr) {
         return 0;
     }
@@ -313,7 +432,7 @@ std::size_t AudioStream::queued_bytes() const {
 }
 
 bool AudioStream::is_clock() const noexcept {
-    return impl_->stream != nullptr;
+    return impl_->stream != nullptr || impl_->place;
 }
 
 bool AudioStream::set_gain(int percent) noexcept {

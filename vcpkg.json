@@ -13,6 +13,7 @@
     "catch2",
     "openmoo2-inter",
     "openmoo2-lua",
+    "openmoo2-openal",
     "openmoo2-wuffs",
     "sdl3",
     {

@@ -29,18 +29,24 @@ target_include_directories(openmoo2_script_refusal_tests PRIVATE "${OPENMOO2_ROO
 target_link_libraries(openmoo2_script_refusal_tests PRIVATE openmoo2::core openmoo2-lua::lua Catch2::Catch2WithMain)
 openmoo2_configure_target(openmoo2_script_refusal_tests)
 catch_discover_tests(openmoo2_script_refusal_tests)
+# The sound thread asks for no memory (#1878): counted with an operator new of its own, which on Linux the library uses, too.
+add_executable(openmoo2_sound_thread_tests platform/sound_thread/no_memory.cpp quiet_crt_dialogs.cpp)
+target_link_libraries(openmoo2_sound_thread_tests PRIVATE openmoo2::platform openmoo2::content Catch2::Catch2WithMain)
+openmoo2_configure_target(openmoo2_sound_thread_tests)
+catch_discover_tests(openmoo2_sound_thread_tests)
 # What a script gave when it is not what was recorded: into the build, never into the folder the program is started from.
 set_property(SOURCE scripting/room/room_same_result_test.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              OPENMOO2_TEST_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
 # The data-gated viewer test reads the reference compositions from docs/.
 target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+openmoo2_spatial_library_here()
 catch_discover_tests(openmoo2_tests)
 # Catch2 cases are registered at test time, so the silent environment (no sound, no window, the list of known leaks) is
 # given in a file that ctest reads after their lists: catch_discover_tests cuts a list in PROPERTIES into pieces (#1549).
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/silent_tests.cmake" @ONLY CONTENT [==[
 string(ASCII 2 open)  # Catch2 writes [ and ] of a name in its list like this
 string(ASCII 3 close)
-foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_tests_TESTS)
+foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_sound_thread_tests_TESTS openmoo2_tests_TESTS)
     string(REPLACE "${open}" "[" name "${name}")
     string(REPLACE "${close}" "]" name "${name}")
     set_tests_properties("${name}" PROPERTIES ENVIRONMENT_MODIFICATION
@@ -64,6 +70,9 @@ add_executable(openmoo2_reader_tests EXCLUDE_FROM_ALL ${OPENMOO2_READER_TEST_SOU
 target_link_libraries(openmoo2_reader_tests PRIVATE openmoo2::core openmoo2::formats Catch2::Catch2WithMain)
 openmoo2_configure_target(openmoo2_reader_tests)
 target_compile_definitions(openmoo2_reader_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
+# The library for sounds with a place lies beside the tests (#1878); without it theirs would only be skipped.
+add_test(NAME spatial_library COMMAND openmoo2_tests "[.spatial-library]")
 
 # The number of the build is that of its sources (#943); a hidden test, since only here both belong together.
 add_test(NAME build_number COMMAND openmoo2_tests "[.build-number]")

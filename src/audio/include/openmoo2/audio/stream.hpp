@@ -27,6 +27,8 @@ struct PcmFormat {
     friend bool operator==(const PcmFormat&, const PcmFormat&) = default;
 };
 
+struct EffectPlace;  // of game_audio.hpp
+
 // A stream of samples to a device, or to nowhere.
 class AudioSink {
 public:
@@ -39,6 +41,9 @@ public:
 
     // (Re)starts a stream of this format and drops queued data. False: no sound possible (the caller goes on silently).
     [[nodiscard]] virtual bool open(const PcmFormat& format) = 0;
+    // The same for one channel of floating point samples that sound from this place, worked out by a library: the whole
+    // sound then comes with one queue(). False: this sink cannot do that, the caller works out the two sides itself.
+    [[nodiscard]] virtual bool open_at(const PcmFormat& /*format*/, const EffectPlace& /*place*/) { return false; }
     // Appends samples to the stream (only after a successful open): their bytes, whatever their kind.
     virtual void queue(std::span<const std::uint8_t> samples) = 0;
     // Bytes queued but not yet played; the difference to what was queued is the playback position. 0 when everything

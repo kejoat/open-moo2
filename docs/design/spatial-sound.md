@@ -1,8 +1,7 @@
 # Sound with a place: OpenAL Soft or our own mixing
 
-Status 2026-12-28: a check and a plan (#1878, #1879, #1880), nothing is built. Whether the library comes in is the owner's decision
-([`../release.md`](../release.md), "A completely new library needs the owner's yes first"). All of it is **Remake only**; Classic keeps its four stereo
-voices on the default device.
+Status 2026-12-28: the library may come in (decision S169). Steps 1 to 3 are built (#1979, #1878; how: [`sound.md`](sound.md) "Places" and "The library"), 4 and 5 are not (#1879, #1880).
+All of it is **Remake only**; Classic keeps its four stereo voices on the default device. Sections 1 and 2 are the check that came before the decision.
 
 The wish: in the battles a shot is heard where it happens; with headphones also around the head; 5.1 and 7.1 speakers; rooms that sound like rooms.
 
@@ -73,16 +72,17 @@ effects with a place -> OpenAL Soft (loopback) ---------+
 ```
 
 - The device of the player's choice, moving to another one, the new connection on Linux, silence in the background and the limiter stay ours and work for both.
-- The library is asked in the one callback of the sound thread, before the limiter; its own limiter is off. Its source calls this function real-time safe and takes no
+- The library is asked by the sound thread, before the limiter; its own limiter is off. Its source calls this function real-time safe and takes no
   lock there that waits. Our rule (no waiting, no allocation, no log in the sound thread) still has to be proven for the paths we use.
-- When the number of channels or the rate changes, the callback must have ended before the library is set up anew; closing the SDL device guarantees that today.
-- A new `SoundSystem` beside the present one, as planned there; `EffectOrder` gets an optional place. `GameSound` keeps choosing the voices.
+- Built is a stream of its own on our device instead of a call on the finished mix: the library always works at 48,000 samples a second, and SDL fits that to every sound card, also when the card changes.
+  Before the library is set up anew the stream leaves the device, so nobody is in the callback.
+- `GameSound` keeps choosing the voices.
 
 **vcpkg:** port `openal-soft` 1.25.2 (port version 1) is in our baseline [11]. It does not fit as it is: it switches on WASAPI, DirectSound and a file writer (on Linux ALSA), has no
 option for the setting files, leaves EAX on, and becomes a static library with our triplet. So a recipe of our own, as for Lua and Wuffs: shared library, no sound
 systems, no EAX, no tools, no modules, built-in head data, our patch.
 
-**Size:** the project's own 64 bit DLL has 3.8 MB unpacked, with all sound systems and EAX [1]; ours should be smaller. Not measured. The head data are 160 KB of it.
+**Size:** the project's own 64 bit DLL has 3.8 MB unpacked, with all sound systems and EAX [1]; ours has 1.4 MB (MSVC). The head data are 160 KB of it.
 
 ### Licence
 
@@ -153,13 +153,12 @@ If the answer is "no library", steps 1, 4 and a plain 5 are possible, step 3 onl
 
 ### To be decided
 
-1. The library: yes or no (the question to the owner).
-2. By ear, when a step can be tried: how wide left and right are, how much quieter the distance makes a sound, how strong the rooms are.
-3. The defaults. Proposal: places on in the Remake with a mild width; headphones, speakers and rooms only when chosen.
+1. By ear: how wide left and right are, how much quieter the distance makes a sound, how strong the rooms are.
+2. The defaults. Today: places on in the Remake with a mild width, headphones only when chosen. Speakers and rooms: the same is proposed.
 
 ### To be proven
 
-| What | How |
+| What | How it was planned |
 |---|---|
 | Classic is untouched | its stream stays bit for bit the same; the library is never even loaded; no order of Classic has a place |
 | Nothing is heard on the test PC | the loopback mode gives samples into memory; tests compare left and right, the channels and the end of the echo |
@@ -170,16 +169,31 @@ If the answer is "no library", steps 1, 4 and a plain 5 are possible, step 3 onl
 | Stereo effects survive as mono | the loss of loudness of each, on the PC with the player's data |
 | It compiles | MSVC, GCC and Clang of our build machines, sanitizers included |
 
+Proven for steps 2 and 3 (2026-12-28; tests `spatial*`, `game sound*`, `sound output*`, `sound thread*`, nothing was heard):
+
+| What | Result |
+|---|---|
+| Classic | gets no place, never loads the library (counted, with the real ways to a device on a silent driver) |
+| The sound thread | the mix of 32 sounds asks for no memory (counted, on Linux also inside the library). Not run: the thread sanitizer, because the library is built without it and it would report the library's own hand-overs. Instead 4,000 random orders while another thread takes samples, also with the memory sanitizer |
+| Time for 10 ms of sound, on the owner's PC while it was building | two speakers: 32 sounds 0.27 ms, one 0.02 ms. Headphones: 32 sounds 0.9 ms, one 0.13 ms, none 0.09 ms. Loading and starting 4 to 8 ms, changing 0.3 to 2.5 ms |
+| Setting files, environment, `.mhr` files | change nothing. The same test with the library **without** our patch: silent with the foreign head data, left and right swapped, and it wrote its log file |
+| Missing, wrong or exchanged library | no file, an empty one, ours cut off at four places, a text, a folder, another library: step 1 goes on. On Linux a file that is cut off would end the program (bus error in the system's loader), so its parts are counted before it is loaded. A build with other patches plays |
+| Nothing cracks | a change of the way to listen, of the volume and a stop while a tone plays: no step larger than four times the steepest of the tone itself |
+| Two speakers sound as in step 1 | both sides within 0.03 of `gains_at` for seven places |
+| Stereo effects as mono | 31 of the 68 are stereo. The middle one loses 1.7 dB, eight lose 3 to 4.6 dB, none more. This is the same in step 1 |
+
 ### Risks
 
 - One person keeps the library up. Step 1 stays as the fallback, so it can be taken out again without losing the places.
 - Windows can put its own headphone sound over every program; both together sound wrong. The help text of the setting has to say so.
-- The patch has to be carried to every new version. It is small: one function that reads settings, one that reads the environment, one that looks for files.
+- The patch has to be carried to every new version. It is small: one function that reads settings, one that reads the environment, one that looks for files. A second patch
+  (two lines that new compilers refuse) goes when the project's next release has them.
+- For rooms with headphones (#1880) take the next version, or its changes of 2026-12-26 and -27 first: until then the echo has a wrong filter (#1350), the wrong direction of head data (#1359) and keeps its loudness while
+  the room changes (#1349). Steps 2 and 3 do not go through these parts.
 
 ## Not checked
 
-The library was not compiled or run, so its size, its load on the processor and its sound in our game are open. The loss by making the stereo effects mono was not
-measured. The licence part is our reading of the text.
+Nobody has listened. The licence part is our reading of the text.
 
 ## Sources (all read 2026-12-28)
 

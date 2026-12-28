@@ -92,7 +92,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: openmoo2-windows-setup
-          path: local/package/windows/OpenMOO2-*-setup-x64.exe
+          path: |
+            local/package/windows/OpenMOO2-*-setup-x64.exe
+            local/package/windows/OpenMOO2-*-openal-soft-source.zip
           retention-days: ${{ inputs.retention_days }}
           if-no-files-found: error
       - name: Upload the symbols (they turn the addresses in a crash report of this package into names)
@@ -157,14 +159,19 @@ jobs:
           package="$PWD/$app"; cd "$RUNNER_TEMP"; "$package" --appimage-extract >/dev/null
           # The title bar on GNOME: the window library knows the name of the system's library (#1578)
           grep -q 'libdecor-0\.so\.0' squashfs-root/usr/bin/openmoo2 || { echo "::error::built without libdecor"; exit 1; }
-          for name in appimage-runtime cpptrace fmt libdwarf sdl3 spdlog zlib zstd; do
+          # OpenAL Soft as a file that can be exchanged, and its source beside the package (#1878)
+          [ -s squashfs-root/usr/lib/libopenal.so.1 ] || { echo "::error::no libopenal.so.1"; exit 1; }
+          ls "$(dirname "$package")"/OpenMOO2-*-openal-soft-source.zip
+          for name in appimage-runtime cpptrace fmt libdwarf openmoo2-openal sdl3 spdlog zlib zstd; do
             [ -s "squashfs-root/usr/share/doc/OpenMOO2/licenses/$name.txt" ] || { echo "::error::no licence text of $name"; exit 1; }
           done
       - name: Upload the AppImage (artifact of this run)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: openmoo2-linux-appimage
-          path: local/package/linux/OpenMOO2-*-x86_64.AppImage
+          path: |
+            local/package/linux/OpenMOO2-*-x86_64.AppImage
+            local/package/linux/OpenMOO2-*-openal-soft-source.zip
           retention-days: ${{ inputs.retention_days }}
           if-no-files-found: error
       - name: Upload the symbols (they turn the addresses in a crash report of this package into names)

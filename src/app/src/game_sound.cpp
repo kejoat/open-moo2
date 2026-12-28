@@ -12,8 +12,10 @@
 
 #include "openmoo2/audio/audio.hpp"
 #include "openmoo2/audio/placed_sound.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
+#include "openmoo2/platform/spatial_mixer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::app {
@@ -76,7 +78,7 @@ SoundSystem sound_of_player(bool silent, bool classic) {
     if (classic) {
         system.stream = [] { return std::make_unique<platform::AudioStream>(); };
     } else {
-        const platform::SoundOutput output;
+        const platform::SoundOutput output(platform::spatial_library_file(content::executable_dir()));
         system.stream = [output] { return output.stream(); };
         system.choose = [output](const std::string& name, bool at_once) {
             output.choose(name);
@@ -85,6 +87,7 @@ SoundSystem sound_of_player(bool silent, bool classic) {
             }
         };
         system.lost = [output] { return output.lost(); };
+        system.listen = [output](std::optional<audio::Listening> how) { output.listen(how); };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -92,6 +95,14 @@ SoundSystem sound_of_player(bool silent, bool classic) {
     system.now = [] { return SoundWatch::Clock::now(); };
 #endif
     return system;
+}
+
+std::optional<audio::Listening> listening_of(const ComfortSettings& in_use) noexcept {
+    if (!in_use.sound_places) {
+        return std::nullopt;
+    }
+    // More than two speakers get the sound of two until #1879.
+    return in_use.speakers == Speakers::headphones ? audio::Listening::headphones : audio::Listening::speakers;
 }
 
 audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept {
@@ -159,6 +170,16 @@ void GameSound::apply_volumes() {
     }
     if (film_ != nullptr) {
         static_cast<void>(film_->set_gain(heard(volumes_.films)));
+    }
+}
+
+void GameSound::listen(std::optional<audio::Listening> how) {
+    if (how == listening_) {
+        return;
+    }
+    listening_ = how;
+    if (system_.listen && !dead_) {  // else with the new connection
+        system_.listen(how);
     }
 }
 
@@ -540,6 +561,9 @@ void GameSound::reconnect() {
     const bool film_waits = std::exchange(film_lost_device_, false);
     OPENMOO2_LOG_INFO("audio", "the sound server answers: a new connection");
     system_.drop();
+    if (system_.listen) {
+        system_.listen(listening_);
+    }
     close_leaving();
     std::ranges::fill(playing_, Playing{});
     std::ranges::fill(left_, std::size_t{0});
@@ -575,6 +599,7 @@ bool GameSound::choose_device(const std::string& name) {
 void take_sound_settings(GameSound& sound, audio::GameAudio& music, const ComfortSettings& in_use) {
     sound.set_volumes(volumes_of(in_use));
     sound.set_features(features_of(in_use));
+    sound.listen(listening_of(in_use));
     const bool other_device = sound.choose_device(in_use.sound_device);
     music.set_volumes(volumes_of(in_use));
     music.set_all_tracks(in_use.music_choice == MusicChoice::all);
@@ -724,23 +749,32 @@ bool GameSound::play(std::uint8_t entry, int pitch, const audio::EffectPlace* pl
         samples = bytes_of(clean);
         format = {audio::CleanSound::kRate, clip->channels, audio::SampleKind::f32};
     }
-    std::vector<std::uint8_t> made;
+    Playing sound{.entry = entry, .samples = samples, .format = format};
     if (place != nullptr) {
-        const std::vector<float> sides = audio::placed_sound(samples, format, audio::gains_at(*place));
-        const std::span<const std::uint8_t> bytes = bytes_of(sides);
-        made.assign(bytes.begin(), bytes.end());
-        samples = made;
-        format = {format.rate, 2, audio::SampleKind::f32};
+        const auto make = [&sound](const std::vector<float>& of, std::uint32_t channels) {
+            const std::span<const std::uint8_t> bytes = bytes_of(of);
+            sound.made.assign(bytes.begin(), bytes.end());
+            sound.samples = sound.made;
+            sound.format = {sound.format.rate, channels, audio::SampleKind::f32};
+        };
+        // The library makes the sides, or we do when there is none.
+        if (sink.open_at({format.rate, 1, audio::SampleKind::f32}, *place)) {
+            sound.place = *place;
+            make(audio::point_sound(samples, format), 1);
+        } else {
+            make(audio::placed_sound(samples, format, audio::gains_at(*place)), 2);
+        }
     }
-    if (!sink.open(format)) {
+    if (!sound.place && !sink.open(sound.format)) {
         return false;
     }
-    sink.queue(samples);
-    playing_[pick] = {entry, samples, format, ++effects_started_, std::move(made)};
+    sink.queue(sound.samples);
+    sound.number = ++effects_started_;
+    playing_[pick] = std::move(sound);
     left_[pick] = sink.queued_bytes();
     if (features_.ducking && audio::music_steps_back_for(entry)) {
-        const std::uint64_t sounds =
-            1'000'000 * samples.size() / std::max<std::uint64_t>(1, playing_[pick].format.bytes_per_second());
+        const std::uint64_t sounds = 1'000'000 * playing_[pick].samples.size() /
+                                     std::max<std::uint64_t>(1, playing_[pick].format.bytes_per_second());
         back_for_ = std::max(back_for_, std::min(kDuckMost, std::chrono::microseconds{sounds}));
     }
     OPENMOO2_LOG_TRACE("audio", "effect {} on channel {}, pitch {}", entry, pick, pitch);
@@ -762,6 +796,11 @@ void GameSound::fade_effect(std::uint8_t entry) {
     let_fall(pick, kFadesPerSecond);
 }
 
+// Again from its place, if it has one.
+bool GameSound::open_voice(audio::AudioSink& sink, const Playing& sound) {
+    return (sound.place && sink.open_at(sound.format, *sound.place)) || sink.open(sound.format);
+}
+
 // The part of the sound that nobody has heard yet gives way to a shorter, falling one.
 void GameSound::let_fall(std::size_t voice, std::uint64_t a_second) {
     const Playing& p = playing_[voice];
@@ -775,8 +814,9 @@ void GameSound::let_fall(std::size_t voice, std::uint64_t a_second) {
     audio::fall_to_silence(falling, p.format);
     Playing end_of{};
     end_of.format = p.format;
+    end_of.place = p.place;
     effect_sinks_[voice]->close();
-    if (effect_sinks_[voice]->open(end_of.format)) {
+    if (open_voice(*effect_sinks_[voice], end_of)) {
         effect_sinks_[voice]->queue(falling);
     }
     // Without an entry: nobody asks for it by name any more, but it may have to end sooner still.

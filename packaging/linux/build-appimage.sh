@@ -7,6 +7,7 @@
 # 2. the version from "openmoo2 --version" (the CMake project version), AppDir entry links, AppRun
 # 3. the symbols of both programs into <out>/symbols: a crash report of this package is read with them
 # 4. appimagetool with a pinned type-2 runtime -> <out>/OpenMOO2-<version>-x86_64.AppImage
+# 5. the source of OpenAL Soft beside it (packaging/library_source.py)
 # The tools are downloaded once into local/tools/appimage and checked against pinned SHA-256 hashes. Nothing is
 # published (docs/building.md "Release packages"). VERBOSE=1 prints the steps.
 set -euo pipefail
@@ -67,6 +68,11 @@ install -m644 "$repo/packaging/licenses/linux/"*.txt "$appdir/usr/share/doc/Open
 icon="usr/share/icons/hicolor/256x256/apps/openmoo2.png"
 [[ -f "$appdir/$icon" && -f "$appdir/usr/share/applications/openmoo2.desktop" ]] || die "the install step copied no desktop entry or icon"
 
+# OpenAL Soft (#1878): a file of its own, which the player can exchange (LGPL)
+[[ -f "$appdir/usr/lib/libopenal.so.1" ]] || die "the install step copied no usr/lib/libopenal.so.1 (sounds with a place)"
+[[ -s "$appdir/usr/share/doc/OpenMOO2/licenses/openmoo2-openal.txt" ]] || die "the licence text of OpenAL Soft is missing"
+strip --strip-unneeded "$appdir/usr/lib/libopenal.so.1"
+
 version_line="$("$appdir/usr/bin/openmoo2" --version)"
 [[ "$version_line" =~ ^OpenMOO2\ ([0-9]+\.[0-9]+\.[0-9]+) ]] || die "unexpected output of openmoo2 --version: '$version_line'"
 version="${BASH_REMATCH[1]}"
@@ -92,4 +98,6 @@ APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 VERSION="$version" \
     "$tools/appimagetool-1.9.1-x86_64.AppImage" --no-appstream --runtime-file "$tools/runtime-20251108-x86_64" \
     "$appdir" "$target"
 [[ -f "$target" ]] || die "appimagetool did not write $target"
+# The source of OpenAL Soft goes out at the same place as the package.
+python3 -I "$repo/packaging/library_source.py" --out "$out" --downloads "${VCPKG_DOWNLOADS:-$local_dir/cache/vcpkg-downloads}"
 echo "AppImage: $target ($(du -h "$target" | cut -f1))"

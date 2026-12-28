@@ -1,0 +1,109 @@
+diff --git a/alc/alc.cpp b/alc/alc.cpp
+index bb9868f..f572009 100644
+--- a/alc/alc.cpp
++++ b/alc/alc.cpp
+@@ -437,7 +437,7 @@ void alc_initconfig()
+         std::ranges::transform(BackendList, names.begin(), &BackendInfo::name);
+         TRACE("{}", fmt::format("Supported backends: {}", fmt::join(names, ", ")));
+     }
+-    ReadALConfig();
++    /* Changed for OpenMOO2 (kejo.at), 2026-12-28: no setting files are read, so every option keeps its default. */
+ 
+     if(auto const suspendmode = al::getenv("__ALSOFT_SUSPEND_CONTEXT"))
+     {
+diff --git a/common/strutils.cpp b/common/strutils.cpp
+index aec6130..6a287ee 100644
+--- a/common/strutils.cpp
++++ b/common/strutils.cpp
+@@ -60,23 +60,14 @@ auto utf8_to_wstr(std::string_view str) -> std::wstring
+ }
+ /* NOLINTEND(bugprone-suspicious-stringview-data-usage) */
+ 
++/* Changed for OpenMOO2 (kejo.at), 2026-12-28: the environment is never read; every variable counts as not set. */
+ namespace al {
+ 
+-auto getenv(const gsl::czstring envname) -> std::optional<std::string>
+-{
+-    auto *str = _wgetenv(utf8_to_wstr(envname).c_str());
+-    if(str && *str != L'\0')
+-        return wstr_to_utf8(str);
+-    return std::nullopt;
+-}
++auto getenv(const gsl::czstring) -> std::optional<std::string>
++{ return std::nullopt; }
+ 
+-auto getenv(const gsl::cwzstring envname) -> std::optional<std::wstring>
+-{
+-    auto *str = _wgetenv(envname);
+-    if(str && *str != L'\0')
+-        return str;
+-    return std::nullopt;
+-}
++auto getenv(const gsl::cwzstring) -> std::optional<std::wstring>
++{ return std::nullopt; }
+ 
+ } /* namespace al */
+ 
+@@ -84,13 +75,8 @@ auto getenv(const gsl::cwzstring envname) -> std::optional<std::wstring>
+ 
+ namespace al {
+ 
+-auto getenv(const gsl::czstring envname) -> std::optional<std::string>
+-{
+-    auto *str = std::getenv(envname);
+-    if(str && *str != '\0')
+-        return str;
+-    return std::nullopt;
+-}
++auto getenv(const gsl::czstring) -> std::optional<std::string>
++{ return std::nullopt; }
+ 
+ } /* namespace al */
+ #endif
+diff --git a/core/hrtf.cpp b/core/hrtf.cpp
+index d8aa8fb..f65cd9e 100644
+--- a/core/hrtf.cpp
++++ b/core/hrtf.cpp
+@@ -427,38 +427,14 @@ void AddBuiltInEntry(std::string_view const dispname, unsigned const residx)
+ } // namespace
+ 
+ 
+-auto EnumerateHrtf(std::optional<std::string> const &pathopt) -> std::vector<std::string>
++auto EnumerateHrtf(std::optional<std::string> const &pathopt [[maybe_unused]]) -> std::vector<std::string>
+ {
+     auto enumlock = std::lock_guard{EnumeratedHrtfLock};
+     EnumeratedHrtfs.clear();
+ 
+-    std::ranges::for_each(SearchDataFiles(".mhr"sv), AddFileEntry);
+-
+-    auto usedefaults = true;
+-    if(pathopt)
+-    {
+-        std::ranges::for_each(*pathopt | std::views::split(','), [&usedefaults](auto&& range)
+-        {
+-            auto entry = std::string_view{range.begin(), range.end()};
+-            constexpr auto wspace_chars = " \t\n\f\r\v"sv;
+-            entry.remove_prefix(std::min(entry.find_first_not_of(wspace_chars), entry.size()));
+-            entry.remove_suffix(entry.size() - (entry.find_last_not_of(wspace_chars)+1));
+-            if(entry.empty())
+-            {
+-                usedefaults = true;
+-                return;
+-            }
+-            usedefaults = false;
+-            std::ranges::for_each(SearchDataFiles(".mhr"sv, entry), AddFileEntry);
+-        });
+-    }
+-
+-    if(usedefaults)
+-    {
+-        std::ranges::for_each(SearchDataFiles(".mhr"sv, "openal/hrtf"sv), AddFileEntry);
+-        if(!GetHrtfResource(DefaultHrtfResourceID).empty())
+-            AddBuiltInEntry("Built-In HRTF", DefaultHrtfResourceID);
+-    }
++    /* Changed for OpenMOO2 (kejo.at), 2026-12-28: no folder is searched for .mhr files; only the built-in set is offered. */
++    if(!GetHrtfResource(DefaultHrtfResourceID).empty())
++        AddBuiltInEntry("Built-In HRTF", DefaultHrtfResourceID);
+ 
+     auto list = std::vector<std::string>(EnumeratedHrtfs.size());
+     std::ranges::transform(EnumeratedHrtfs, list.begin(), &HrtfEntry::mDispName);

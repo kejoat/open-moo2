@@ -9,6 +9,7 @@
     2. the version from "openmoo2.exe --version" (the CMake project version, the one place it is set)
     3. the symbols (.pdb) of both programs into <OutDir>\symbols: a crash report of this package is read with them
     4. ISCC packaging\windows\openmoo2.iss -> <OutDir>\OpenMOO2-<version>-setup-x64.exe
+    5. the source of OpenAL Soft beside it (packaging\library_source.py; needs Python 3)
 
     Inno Setup 7 is looked up in -Iscc, $env:OPENMOO2_ISCC, local\tools\innosetup-*\ISCC.exe (main working tree) and
     Program Files. It is never installed by this script. Nothing is published: the setup stays in <OutDir>
@@ -72,9 +73,12 @@ if ($LASTEXITCODE -ne 0) { throw "cmake --install failed ($LASTEXITCODE)" }
 $exe = Join-Path $stage 'bin\openmoo2.exe'
 if (-not (Test-Path $exe)) { throw "the install step did not produce $exe" }
 if (-not (Test-Path (Join-Path $stage 'data\rules'))) { throw 'the install step copied no rule tables (data\rules)' }
+# OpenAL Soft (#1878): a file of its own beside the program, which the player can exchange (LGPL)
+$library = Join-Path $stage 'bin\OpenAL32.dll'
+if (-not (Test-Path $library)) { throw 'the install step copied no OpenAL32.dll (sounds with a place)' }
 # Every Visual C++ runtime file the programs name must lie beside them: CMake only warns when it does not find them, and
 # a start on this PC would not notice, because a PC that builds has them anyway.
-$runtime = foreach ($program in Get-ChildItem (Join-Path $stage 'bin') -Filter 'openmoo2*.exe') {
+$runtime = foreach ($program in @(Get-ChildItem (Join-Path $stage 'bin') -Filter 'openmoo2*.exe') + (Get-Item $library)) {
     $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($program.FullName))
     [regex]::Matches($text, '(?i)\b(msvcp|vcruntime|concrt|vccorlib)140\w*\.dll') | ForEach-Object { $_.Value.ToLowerInvariant() }
 }
@@ -89,6 +93,7 @@ if ($licences.Count -eq 0) { throw 'the install step copied no third-party licen
 foreach ($doc in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
     if (-not (Test-Path (Join-Path $stage "share\doc\OpenMOO2\$doc"))) { throw "the install step copied no $doc" }
 }
+if ($licences.Name -notcontains 'openmoo2-openal.txt') { throw 'the licence text of OpenAL Soft is missing (openmoo2-openal.txt)' }
 Write-Verbose "$($licences.Count) third-party licence texts"
 
 # Kept beside the package, never inside: without them the addresses in a crash report cannot be turned into names.
@@ -115,4 +120,8 @@ Write-Verbose "ISCC: $isccExe"
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 $setup = Join-Path $out "OpenMOO2-$version-setup-x64.exe"
 if (-not (Test-Path $setup)) { throw "ISCC did not write $setup" }
+# The source of OpenAL Soft goes out at the same place as the setup.
+$local = if ($env:VCPKG_DOWNLOADS) { $env:VCPKG_DOWNLOADS } else { Join-Path $Repo 'local\cache\vcpkg-downloads' }
+& python -I (Join-Path $Repo 'packaging\library_source.py') --out $out --downloads $local
+if ($LASTEXITCODE -ne 0) { throw "the source of OpenAL Soft could not be put beside the setup ($LASTEXITCODE)" }
 Write-Host "setup: $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB)"

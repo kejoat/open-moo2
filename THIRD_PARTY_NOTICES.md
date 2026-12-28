@@ -19,11 +19,17 @@ before every release they are checked for new ones, [`docs/release.md`](docs/rel
 | [libdecor](https://gitlab.freedesktop.org/libdecor/libdecor) 0.2.5 | Linux: the title bar on GNOME. Only its header is used to build SDL3 (`cmake/vcpkg-ports/wayland`); the library is loaded from the player's system, when it is there | MIT, Copyright 2017-2018 Red Hat Inc., 2018 Jonas Ådahl, 2019 Christian Rauch: `licenses/wayland.txt` |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 | [Inter](https://github.com/rsms/inter) 4.1 | the letters for long texts in the campaign editor (ui, private); the project's font file, unchanged, with a recipe of our own (`cmake/vcpkg-ports/openmoo2-inter`); a tool of the build makes pictures of its letters, the font file itself is not shipped | SIL OFL 1.1, Copyright (c) 2016 The Inter Project Authors |
+| [OpenAL Soft](https://github.com/kcat/openal-soft) 1.25.2 | Remake: sounds with a place in battles, also around the head with headphones (platform, private); a file of its own (`OpenAL32.dll`, `libopenal.so.1`) that is loaded when it is needed; built with small changes (`cmake/vcpkg-ports/openmoo2-openal`); it brings {fmt} 11.2.0, Microsoft GSL and PFFFT | LGPL-2.1 (the project: LGPL-2.0-or-later), parts BSD-3-Clause and MIT, Copyright (C) 1999-2026 by its authors: `licenses/openmoo2-openal.txt` |
 | [Lua](https://www.lua.org/) 5.5.1 | scripts of campaigns (scripting layer, private); compiled with small changes (`cmake/vcpkg-ports/openmoo2-lua`) | MIT, Copyright (C) 1994-2026 Lua.org, PUC-Rio |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
 build (folder `licenses`, `<library>.txt`). The folder lists every library that was built for the package, on Linux also
 some that the program only loads from the system when it runs.
+
+**OpenAL Soft** is under the GNU Lesser General Public License 2.1. You may change it and put your own file in place of
+ours; nothing checks it ([`docs/installation.md`](docs/installation.md#the-sound-library)). You may also reverse engineer
+the program to find faults of such a change. The source of exactly this file (the project's archive, our recipe and our
+patches) lies as `OpenMOO2-<version>-openal-soft-source.zip` at the same place as the packages of every release.
 
 Parts of the packages that do not come from vcpkg:
 

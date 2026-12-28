@@ -39,6 +39,10 @@ public:
         kind_ = format.kind;
         return inner_->open(format);
     }
+    [[nodiscard]] bool open_at(const PcmFormat& format, const EffectPlace& place) override {
+        kind_ = format.kind;
+        return inner_->open_at(format, place);
+    }
     void queue(std::span<const std::uint8_t> samples) override;
     [[nodiscard]] std::size_t queued_bytes() const override { return inner_->queued_bytes(); }
     [[nodiscard]] bool is_clock() const noexcept override { return inner_->is_clock(); }

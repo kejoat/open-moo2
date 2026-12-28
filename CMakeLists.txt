@@ -17,6 +17,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # for clang-tidy and editors
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(OpenMOO2Options)
 include(OpenMOO2WindowsProgram)
+include(OpenMOO2SpatialLibrary)
 if(MSVC)
     enable_language(RC)
 endif()
