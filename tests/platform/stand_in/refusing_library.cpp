@@ -10,8 +10,13 @@
 #define STAND_IN extern "C" __attribute__((visibility("default")))
 #endif
 
+// The types by which the program calls these functions: the sanitizer compares them.
+struct ALCdevice {};
+struct ALCcontext {};
+
 namespace {
-int thing = 0;         // stands for the device and the context
+ALCdevice the_device;
+ALCcontext the_context;
 int error = 0;         // the last one
 unsigned names = 0;    // of sources and buffers
 int playing = 0x1012;  // AL_PLAYING of every source, AL_STOPPED after a stop
@@ -19,62 +24,62 @@ constexpr int kRefusedRate = 11025;
 constexpr int kOutOfMemory = 0xA005;
 }  // namespace
 
-STAND_IN void* alcLoopbackOpenDeviceSOFT(const char*) {
-    return &thing;
+STAND_IN ALCdevice* alcLoopbackOpenDeviceSOFT(const char*) noexcept {
+    return &the_device;
 }
-STAND_IN void alcRenderSamplesSOFT(void*, void* out, int samples) {
+STAND_IN void alcRenderSamplesSOFT(ALCdevice*, void* out, int samples) noexcept {
     std::memset(out, 0, static_cast<std::size_t>(samples) * 2 * sizeof(float));
 }
-STAND_IN char alcResetDeviceSOFT(void*, const int*) {
+STAND_IN char alcResetDeviceSOFT(ALCdevice*, const int*) noexcept {
     return 0;
 }
-STAND_IN char alcCloseDevice(void*) {
+STAND_IN char alcCloseDevice(ALCdevice*) noexcept {
     return 1;
 }
-STAND_IN void* alcCreateContext(void*, const int*) {
-    return &thing;
+STAND_IN ALCcontext* alcCreateContext(ALCdevice*, const int*) noexcept {
+    return &the_context;
 }
-STAND_IN void alcDestroyContext(void*) {}
-STAND_IN char alcMakeContextCurrent(void*) {
+STAND_IN void alcDestroyContext(ALCcontext*) noexcept {}
+STAND_IN char alcMakeContextCurrent(ALCcontext*) noexcept {
     return 1;
 }
-STAND_IN char alcIsExtensionPresent(void*, const char*) {
+STAND_IN char alcIsExtensionPresent(ALCdevice*, const char*) noexcept {
     return 1;
 }
-STAND_IN void alcGetIntegerv(void*, int, int, int* values) {
+STAND_IN void alcGetIntegerv(ALCdevice*, int, int, int* values) noexcept {
     *values = 1;
 }
-STAND_IN int alGetError() {
+STAND_IN int alGetError() noexcept {
     const int last = error;
     error = 0;
     return last;
 }
-STAND_IN const char* alGetString(int) {
+STAND_IN const char* alGetString(int) noexcept {
     return "stand-in";
 }
-STAND_IN int alGetInteger(int) {
+STAND_IN int alGetInteger(int) noexcept {
     return 0;
 }
-STAND_IN void alListenerf(int, float) {}
-STAND_IN void alDistanceModel(int) {}
-STAND_IN void alGenSources(int, unsigned* name) {
+STAND_IN void alListenerf(int, float) noexcept {}
+STAND_IN void alDistanceModel(int) noexcept {}
+STAND_IN void alGenSources(int, unsigned* name) noexcept {
     *name = ++names;
 }
-STAND_IN void alDeleteSources(int, const unsigned*) {}
-STAND_IN void alGenBuffers(int, unsigned* name) {
+STAND_IN void alDeleteSources(int, const unsigned*) noexcept {}
+STAND_IN void alGenBuffers(int, unsigned* name) noexcept {
     *name = ++names;
 }
-STAND_IN void alDeleteBuffers(int, const unsigned*) {}
-STAND_IN void alBufferData(unsigned, int, const void*, int, int rate) {
+STAND_IN void alDeleteBuffers(int, const unsigned*) noexcept {}
+STAND_IN void alBufferData(unsigned, int, const void*, int, int rate) noexcept {
     error = rate == kRefusedRate ? kOutOfMemory : error;
 }
-STAND_IN void alSourcei(unsigned, int, int) {}
-STAND_IN void alSourcef(unsigned, int, float) {}
-STAND_IN void alSource3f(unsigned, int, float, float, float) {}
-STAND_IN void alGetSourcei(unsigned, int what, int* value) {
+STAND_IN void alSourcei(unsigned, int, int) noexcept {}
+STAND_IN void alSourcef(unsigned, int, float) noexcept {}
+STAND_IN void alSource3f(unsigned, int, float, float, float) noexcept {}
+STAND_IN void alGetSourcei(unsigned, int what, int* value) noexcept {
     *value = what == 0x1010 ? playing : 0;  // AL_SOURCE_STATE, else the place in the sound
 }
-STAND_IN void alSourcePlay(unsigned) {
+STAND_IN void alSourcePlay(unsigned) noexcept {
     playing = 0x1012;
 }
-STAND_IN void alSourceStop(unsigned) {}
+STAND_IN void alSourceStop(unsigned) noexcept {}
