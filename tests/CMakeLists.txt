@@ -50,7 +50,10 @@ openmoo2_spatial_library_here()
 catch_discover_tests(openmoo2_tests)
 # Catch2 cases are registered at test time, so the silent environment (no sound, no window, the list of known leaks) is
 # given in a file that ctest reads after their lists: catch_discover_tests cuts a list in PROPERTIES into pieces (#1549).
+# The long tests start first: test_costs.cmake gives them the property COST, by the MD5 of their name (docs/ci-runners.md,
+# "Long tests first"; renewed by scripts/ci/test_costs.py). A line for a test that is gone does nothing.
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/silent_tests.cmake" @ONLY CONTENT [==[
+include("@CMAKE_CURRENT_SOURCE_DIR@/test_costs.cmake")
 string(ASCII 2 open)  # Catch2 writes [ and ] of a name in its list like this
 string(ASCII 3 close)
 foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_sound_thread_tests_TESTS openmoo2_tests_TESTS)
@@ -58,6 +61,10 @@ foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_sound_thread_
     string(REPLACE "${close}" "]" name "${name}")
     set_tests_properties("${name}" PROPERTIES ENVIRONMENT_MODIFICATION
         "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=@CMAKE_CURRENT_SOURCE_DIR@/lsan.supp:print_suppressions=0")
+    string(MD5 key "${name}")
+    if(DEFINED openmoo2_cost_${key})
+        set_tests_properties("${name}" PROPERTIES COST "${openmoo2_cost_${key}}")
+    endif()
 endforeach()
 ]==])
 set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${CMAKE_CURRENT_BINARY_DIR}/silent_tests.cmake")
@@ -164,6 +171,16 @@ add_test(NAME smoke_openmoo2_tool
          COMMAND "${CMAKE_COMMAND}" "-DEXPECT=\"ok\": true" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
                  -- $<TARGET_FILE:openmoo2-tool> --json version show)
 set_tests_properties(smoke_openmoo2_tool PROPERTIES TIMEOUT 60)
+
+# The long tests among those added by name here get their COST too (those of Catch2 get it above, at test time).
+include("${CMAKE_CURRENT_SOURCE_DIR}/test_costs.cmake")
+get_property(OPENMOO2_NAMED_TESTS DIRECTORY PROPERTY TESTS)
+foreach(name IN LISTS OPENMOO2_NAMED_TESTS)
+    string(MD5 key "${name}")
+    if(DEFINED openmoo2_cost_${key})
+        set_tests_properties("${name}" PROPERTIES COST "${openmoo2_cost_${key}}")
+    endif()
+endforeach()
 
 # libFuzzer targets of the parsers (clang only): the linux-clang-sanitize preset builds them; each is also a ctest
 # "fuzz-smoke.<name>" (a short run with a fixed seed from the committed synthetic seed files). Manual campaign:

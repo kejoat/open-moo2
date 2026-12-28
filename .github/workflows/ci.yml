@@ -231,8 +231,9 @@ jobs:
       OPENMOO2_EMBED_DEBUG_INFO: "1" # /Z7 instead of /Zi: sccache cannot cache a shared PDB
       # The self-hosted Windows VM (18 threads, 32 GB, shared by three runner instances) ran out of compiler heap on
       # the large generated test case files at full parallelism (batches 34 and 36, 2026-12-17).
-      # 10 since 2026-12-27: one job of ours at a time; the agents' builds use 14 there without trouble.
-      CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && '10' || '' }}
+      # 16 since 2026-12-28 (#2050): one job of ours at a time; one compiler takes 0.25 GB, the largest seen 0.53 GB, and 24 GB
+      # were free during a run. Back to a smaller number if compilers run out of heap again (error C1060).
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && '16' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
