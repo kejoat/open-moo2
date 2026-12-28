@@ -502,3 +502,27 @@ TEST_CASE("game audio: the backend hears of a place only when the Remake wants i
     game.order({.effect = Effect::rifle_1, .kind = audio::EffectOrder::Kind::fade});
     CHECK(remake.log == std::vector<std::string>{"placed -40", "effect 1", "effect 41", "fade 1"});
 }
+
+TEST_CASE("game audio: a piece that is not there never takes the place of one that plays (#2168)", "[audio]") {
+    for (const bool battle : {false, true}) {
+        CAPTURE(battle);
+        const int first = battle ? 4 : 1;
+        const auto one = static_cast<audio::TrackId>(first);
+        const auto two = static_cast<audio::TrackId>(first + 1);
+        const auto three = static_cast<audio::TrackId>(first + 2);
+        Recorder r;
+        r.missing = {two};
+        audio::GameAudio game(r, pick_second);  // the screen would choose the missing one
+        game.follow_screen(battle ? "tactical" : "galaxy-map");
+        CHECK(r.started == std::vector<int>{three});
+        for (int n = 0; n < 6; ++n) {
+            game.next_track();
+        }
+        CHECK(std::ranges::count(r.started, int{two}) == 0);
+        CHECK(r.started.size() == 7);  // the two that are there take turns
+        r.missing = {two, one == game.current_track() ? three : one};
+        game.next_track();
+        CHECK(r.started.size() == 7);  // no other one: it goes on
+        CHECK(game.current_track() != 0);
+    }
+}

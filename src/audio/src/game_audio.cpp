@@ -337,7 +337,29 @@ std::optional<MusicPlan> GameAudio::plan(MusicCue cue, int theme) {
             return MusicPlan{.track = track, .loop = false, .then_background = false};
         }
     }
-    return plan_music(cue, theme, pick_);
+    std::optional<MusicPlan> planned = plan_music(cue, theme, pick_);
+    const bool few = cue == MusicCue::background || cue == MusicCue::combat;
+    if (planned && few && !backend_.has_track(planned->track)) {  // not in this copy of the game: the next one
+        const std::vector<TrackId> others = cue == MusicCue::background
+                                                ? other_pieces(kBackgroundFirst, kBackgroundCount, planned->track)
+                                                : other_pieces(kCombatFirst, kCombatCount, planned->track);
+        if (!others.empty()) {
+            planned->track = others.front();
+        }
+    }
+    return planned;
+}
+
+std::vector<TrackId> GameAudio::other_pieces(TrackId first, TrackId count, TrackId of) const {
+    const unsigned from = of >= first && of < first + count ? static_cast<unsigned>(of - first) + 1U : 0U;
+    std::vector<TrackId> out;
+    for (unsigned i = 0; i < static_cast<unsigned>(count); ++i) {
+        const auto track = static_cast<TrackId>(first + (from + i) % static_cast<unsigned>(count));
+        if (track != of && backend_.has_track(track)) {
+            out.push_back(track);
+        }
+    }
+    return out;
 }
 
 void GameAudio::set_all_tracks(bool all) {
@@ -364,11 +386,9 @@ void GameAudio::next_track() {
     if ((everyday && !all_tracks_) || cue_ == MusicCue::combat) {
         const TrackId first = everyday ? kBackgroundFirst : kCombatFirst;
         const TrackId count = everyday ? kBackgroundCount : kCombatCount;
-        const bool one_of_them = track_ >= first && track_ < first + count;
-        next.track =
-            one_of_them
-                ? static_cast<TrackId>(first + (static_cast<unsigned>(track_ - first) + 1U + pick_(count - 1U)) % count)
-                : static_cast<TrackId>(first + pick_(count));
+        // Only another one that can be played; without one the running piece goes on.
+        const std::vector<TrackId> others = other_pieces(first, count, track_);
+        next.track = others.empty() ? TrackId{0} : others[pick_(static_cast<unsigned>(others.size()))];
     } else {
         next.track = draw_track();
         if (next.track == track_) {
