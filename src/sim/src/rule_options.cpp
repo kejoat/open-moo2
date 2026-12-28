@@ -527,6 +527,17 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "sitzt, auch wenn es jemand anderem gehört. Nur bei mehreren Spielern an einem Computer. Behoben: mit denen des "
      "Besitzers. Von den Kosten hängt ab, was das Verschrotten bringt und was das nächste Umrüsten kostet.",
      true},
+    {"fix.design.research_prices", F, false, true, "New prices of your designs at once",
+     "Neue Preise deiner Entwürfe sofort",
+     "1.31: your stored designs get a new price only when a technology renews them. Some research makes ships cheaper "
+     "without that: a level of a repeatable field, the second feudal government, a few technologies, and a field that "
+     "is finished right after a gain. Build list and queue then ask the old price. Fix: the new price counts at once. "
+     "Ships already ordered keep theirs; computer players stay as they are.",
+     "1.31: Deine gespeicherten Entwürfe bekommen nur dann einen neuen Preis, wenn eine Technologie sie erneuert. "
+     "Manche Forschung macht Schiffe ohne das billiger: eine Stufe eines wiederholbaren Gebiets, die zweite "
+     "Feudalregierung, einige Technologien und ein Gebiet, das gleich nach einem Zugewinn fertig wird. Bauliste und "
+     "Warteschlange verlangen dann den alten Preis. Behoben: Der neue Preis gilt sofort. Schon bestellte Schiffe "
+     "behalten ihren; Computergegner bleiben, wie sie sind."},
     {"fix.design.tech_of_player_zero", F, false, true, "Computer players design with their own technologies",
      "Computergegner entwerfen mit eigener Technologie",
      "1.31: in some steps computer players design their ships by the technologies of the first player. Fix: by their "
@@ -1761,9 +1772,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Option: Es scheidet sofort aus, außer ein eigenes Kolonieschiff kann dort siedeln, wo es ist."},
     {"opt.ui.refit_price_shown", O, true, true, "Refit price in the choice", "Preis des Umrüstens in der Auswahl",
      "1.31: the two windows of a refit show the price of a new ship. What the refit itself costs stands only in the "
-     "build queue afterwards. Option: the choice of the design names the price of the refit.",
+     "build queue afterwards. Option: the choice of the design and the design screen of a refit name that price.",
      "1.31: Die zwei Fenster des Umrüstens zeigen den Preis eines neuen Schiffs. Was das Umrüsten selbst kostet, steht "
-     "erst danach in der Bauliste. Option: Die Auswahl des Entwurfs nennt den Preis des Umrüstens."},
+     "erst danach in der Bauliste. Option: Die Auswahl des Entwurfs und der Entwurfsbildschirm des Umrüstens nennen "
+     "diesen Preis."},
     {"opt.view.cloaked_ships_stay_hidden", O, false, true, "Cloaked ships stay hidden on the map",
      "Getarnte Schiffe bleiben auf der Karte verborgen",
      "1.31: cloaked ships can be seen on the galaxy map as if they were not. Option: they stay hidden.",

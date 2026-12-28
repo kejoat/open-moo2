@@ -108,7 +108,8 @@ exactly these numbers from the model and the rule file.
 
 ## 6. Automatic refresh
 
-The routine behind every technology gain (called from the research gain routine and two other places) refreshes the player's designs:
+The routine behind most technology gains (called from the research gain routine and two other places; not for 0x63, 0xAA, 0xB0, 0xB4 and
+the government technologies) refreshes the player's designs:
 
 - **Tactical Combat off (the default game):** the six designs are rebuilt as **strategic designs** (section 7); the picture of each design
   advances by one inside its hull class (8 pictures per class, back to the first; class 5 always 0x2B).
@@ -116,6 +117,9 @@ The routine behind every technology gain (called from the research gain routine 
   the full-hull speeds, and the parsecs) and their cost is recomputed; ships being built (mode 4 or 6) of an ordinary empire take the same
   drive and armour.
 - **Tactical Combat on, AI:** ships being built as above, then the AI designs its five warship classes (hull class k into design slot k, section 10).
+
+Neither does a level of a repeatable field, and a field that closes right after a gain closes after this refresh. Each can change
+what a ship costs (original-bugs R198; Remake `fix.design.research_prices`: persons' designs are priced again).
 
 **A new game** starts with its own routine (0x54FBF): the strategic designs, or with Tactical Combat on a scout and four warships of
 the AI's design routine, also for the human; see [`new-game-state.md`](new-game-state.md) "Designs".

@@ -1147,6 +1147,14 @@ void first_designs(Ctx& c, int p) {
     });
 }
 
+// fix.design.research_prices: the stored designs of a person cost what they cost now. No draw; ships already ordered
+// keep their price; computer empires stay as they are, so the difficulty does not move (#2069).
+void reprice_person(Ctx& c, int p) {
+    if (!is_ai(c.ts, p)) {
+        with_ship_design(c, p, [p](ShipDesign& sd) { sd.reprice_designs(p); });
+    }
+}
+
 // Research with the design update inside the gains: every gained app that recomputes the design lists runs the
 // empire's design update at that point of the gain (with Tactical Combat on an AI designs its five warship classes),
 // before the rest of the gain draws (a Random_research reveal). The original does it in this order (verified: turn
@@ -1180,6 +1188,10 @@ void with_research_designs(Ctx& c, Fn fn) {
             }
             if (kind == ResearchEffectKind::recalc_colonies) {
                 with_ai(c, [player](Ai& ai) { ai.player_calculations(player); });
+                return;
+            }
+            if (kind == ResearchEffectKind::reprice_designs) {
+                reprice_person(c, player);
                 return;
             }
             for (int s = c.ts.num_stars - 1; s >= 0; --s) {
@@ -1795,14 +1807,20 @@ void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
             with_movement_tables(c, st, [](Movement& m) { m.update_empires(); });
         });
     };
-    shell.on_recalculation = [&c, &ts, &ai, &loss, &lent_back](ResearchEffectKind kind, int p) {
-        lent_back([&c, &ts, &ai, &loss, kind, p] {
+    shell.on_recalculation = [&c, &ts, &st, &ai, &loss, &lent_back](ResearchEffectKind kind, int p) {
+        lent_back([&c, &ts, &st, &ai, &loss, kind, p] {
             if (kind == ResearchEffectKind::all_colonies_update) {
                 for (int s = ts.num_stars - 1; s >= 0; --s) {
                     loss.star_masks(s);
                 }
             } else if (kind == ResearchEffectKind::recalc_colonies && !c.hooks.battles_alone) {
                 ai.player_calculations(p);
+            } else if (kind == ResearchEffectKind::reprice_designs) {
+                std::swap(ts.players, st.players);
+                std::swap(ts.ships, st.ships);
+                reprice_person(c, p);
+                std::swap(ts.ships, st.ships);
+                std::swap(ts.players, st.players);
             }
         });
     };
@@ -2108,7 +2126,8 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
 }
 
 // The fleet planner and the colony losses on the loop's tables, for every step but the battles.
-void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
+// The same with the planner they work on.
+void with_ai_fleets(Ctx& c, const std::function<void(Ai&, AiFleets&, ColonyLoss&)>& fn) {
     TurnState& ts = c.ts;
     with_ai(c, [&c, &ts, &fn](Ai& ai) {
         EconomyState& st = ai.state();
@@ -2120,8 +2139,12 @@ void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) 
         const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
         ColonyLoss loss(st, rules, cae);
         loss_ptr = &loss;
-        fn(fl, loss);
+        fn(ai, fl, loss);
     });
+}
+
+void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
+    with_ai_fleets(c, [&fn](Ai&, AiFleets& fl, ColonyLoss& loss) { fn(fl, loss); });
 }
 
 int place_invader(Ctx& c, int size, int leader, int star) {
@@ -3419,6 +3442,14 @@ std::string run_technology_gain(TurnState& ts, const TurnRules& rules, int empir
     return run_quietly(ts, rules, [=](Ctx& c) { gain_technology(c, empire, technology); });
 }
 
+std::string run_captured_technology(TurnState& ts, const TurnRules& rules, int empire, int technology) {
+    return run_quietly(ts, rules, [=](Ctx& c) {
+        with_ai_fleets(c, [&c, empire, technology](Ai& ai, AiFleets&, ColonyLoss& loss) {
+            battle_gain_tech(c, ai, loss, empire, technology);
+        });
+    });
+}
+
 std::string run_design_prices(TurnState& ts, const TurnRules& rules) {
     return run_quietly(ts, rules, [](Ctx& c) {
         constexpr int kControl = 0x28, kHuman = 100;
@@ -3516,6 +3547,9 @@ void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::v
                 break;
             case ResearchEffectKind::extra_recalc:
                 first_designs(c, e.player);
+                break;
+            case ResearchEffectKind::reprice_designs:
+                reprice_person(c, e.player);
                 break;
         }
     }

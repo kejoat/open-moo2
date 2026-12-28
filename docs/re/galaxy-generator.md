@@ -280,7 +280,7 @@ original itself (151 places of a star and 151 anywhere, 101 specials, 201 wormho
 the count is **above** 150, 100, 200 and 250: *read* in 0x8D37B, 0x8D3FB, 0x8CB76, 0x8CCC8, 0x7CFD1, 2026-12-27, #1564; until then each number here was one too low.)
 
 The rest of the start of a game: races and banners are drawn until one is free (`newgame.races`, `newgame.banners`; checked before, `player_count_error`); a technology until the
-empire may know it (only when there is one); the research chains (`research.field`; the reader refuses a branch that turns back on itself); all other loops there are bounded by
+empire may know it (only when there is one); the research chains (`research.field`; the reader refuses a branch that turns back on itself or stops before a repeatable field, and an offered field without a price); all other loops there are bounded by
 fixed sizes of the records or by a number of rounds in the table itself.
 
 ## Not covered / open

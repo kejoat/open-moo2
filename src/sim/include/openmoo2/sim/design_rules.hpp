@@ -39,6 +39,7 @@ struct DesignRules {
     bool fix_miniaturization_loop = false;  // fix.design.miniaturization_loop (set per game, not read from files)
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)
     bool fix_own_prices = false;            // fix.design.own_prices (likewise)
+    bool refit_price_shown = false;         // opt.ui.refit_price_shown: the refit editor names the queue's price
     bool one_by_one = false;                // opt.research.repeat_each_tech (#1692; set per game, likewise)
     // The game has numbers of its own (mods): a sum of a design stops at 32767 (#1984). Set per game, likewise.
     bool stop_sums = false;

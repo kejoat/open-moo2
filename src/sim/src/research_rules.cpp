@@ -81,6 +81,11 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
     if (f.find("newgame.excluded_apps") != nullptr) {
         OPENMOO2_TRY(matrix(f, "newgame.excluded_apps", r.excluded_apps, 0, kResearchApps - 1));
     }
+    // A field that can be offered needs a price: at 0 no points give a chance and it is never finished (#2082). Row 0
+    // is "no field". A game that has such a price already goes on with 1, so the next turn with points finishes it.
+    for (std::size_t i = 1; i < r.field_cost.size(); ++i) {
+        OPENMOO2_TRY(narrowed(f, "research.field", i, 0, r.field_cost[i], 1, 1'000'000, 1));
+    }
     // Cross checks: every index a rule table holds must point into a table, or a lookup would leave it.
     for (int i = 0; i < kResearchFields; ++i) {
         if (r.field_next[static_cast<std::size_t>(i)] >= kResearchFields) {
@@ -97,7 +102,20 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
                                   rule_number(f, "research.column_chain_start", 0, c) + " (field " +
                                   std::to_string(r.column_chain_start[c]) + ") does not end"};
             }
-            field = r.field_next[static_cast<std::size_t>(field)];
+            const auto at = static_cast<std::size_t>(field);
+            const std::int32_t next = r.field_next[at];
+            // The last field of a branch is a repeatable one. A branch that stops before would open field 0 (#2082);
+            // a game that has such a branch already ends it there (Research::advance_chain).
+            if (next == 0 && field < kFirstRepeatField) {
+                if (!reading_kept_numbers()) {
+                    return Unexpected{rule_at(f, "research.field", at, 1) +
+                                      ": a branch ends in a repeatable field (75..82), not with 0 after field " +
+                                      std::to_string(field)};
+                }
+                OPENMOO2_LOG_WARN("sim", "{}: the branch ends at field {} without a repeatable field",
+                                  rule_at(f, "research.field", at, 1), field);
+            }
+            field = next;
         }
     }
     for (int a = 0; a < kResearchApps; ++a) {

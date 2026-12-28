@@ -22,6 +22,8 @@ namespace openmoo2::sim {
                                                 const std::function<void(Diplomacy&)>& fn);
 // The empire knows the technology from now on, with everything that hangs on it (designs, marks, sums).
 [[nodiscard]] std::string run_technology_gain(TurnState& state, const TurnRules& rules, int empire, int technology);
+// The same on the battle step's tables, as a technology taken with a colony or from the guardian comes.
+[[nodiscard]] std::string run_captured_technology(TurnState& state, const TurnRules& rules, int empire, int technology);
 // The stored designs of every human get the price these rules give them, without a draw. Computer players keep theirs
 // until their next technology: they make their designs with draws (#1982).
 [[nodiscard]] std::string run_design_prices(TurnState& state, const TurnRules& rules);

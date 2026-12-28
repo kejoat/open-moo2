@@ -129,7 +129,8 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
 
 // Turns each slot would take at the empire's research points; nothing where that cannot be told.
 std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
-                                                                const ResearchBoxView& view, bool exact) {
+                                                                const ResearchBoxView& view, bool exact,
+                                                                bool whole_numbers) {
     constexpr int kOffPoints = 0xAC;
     std::array<std::optional<int>, kResearchColumns> out{};
     if (player < 0 || player >= state.num_players) {
@@ -139,7 +140,7 @@ std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchSt
     for (std::size_t i = 0; i < out.size(); ++i) {
         if (view.slots[i].present) {
             out[i] = Research::expected_turns(collected, view.slots[i].next_cost, state.players.i16(player, kOffPoints),
-                                              exact);
+                                              exact, 1'000'000, whole_numbers);
             if (out[i] && *out[i] < 0) {
                 out[i].reset();
             }
@@ -150,7 +151,7 @@ std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchSt
 
 // Chance of each slot's project at the end of this turn, as the turn draws it.
 std::array<std::optional<int>, kResearchColumns> research_chances(const ResearchState& state, int player,
-                                                                  const ResearchBoxView& view) {
+                                                                  const ResearchBoxView& view, bool whole_numbers) {
     constexpr int kOffPoints = 0xAC;
     std::array<std::optional<int>, kResearchColumns> out{};
     if (player < 0 || player >= state.num_players) {
@@ -160,7 +161,7 @@ std::array<std::optional<int>, kResearchColumns> research_chances(const Research
                                 state.players.i16(player, kOffPoints);
     for (std::size_t i = 0; i < out.size(); ++i) {
         if (view.slots[i].present) {
-            out[i] = Research::breakthrough_chance(points, view.slots[i].next_cost);
+            out[i] = Research::breakthrough_chance(points, view.slots[i].next_cost, whole_numbers);
         }
     }
     return out;

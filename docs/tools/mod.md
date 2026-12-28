@@ -14,6 +14,8 @@ usage: openmoo2-tool [--json] mod sounds
   nothing, one of two numbers with the same meaning, numbers that do not go together in a mod that needs others (the tool does not see those).
 - **`mod pack`** checks the folder and writes it as one file. The same folder always gives the same bytes. Files that do not belong into a mod stay out and are named.
 - **`mod rules`** lists the numbers a mod can change: table, lowest and highest value, one line for each row. `BEGINNING` = only names that begin so.
+  The limits are per table: `research.field` shows 0, but the price of a field from 1 on must be at least 1 and every branch must end in a
+  repeatable field (75 to 82), or the check refuses the mod.
 - **`mod sounds`** lists the names of the music and the sounds that a WAV or FLAC file can take the place of ([`sounds.md`](../modding/sounds.md)). `mod check` names for each such file of a
   mod what it replaces, its length and its form; it goes through a FLAC file to its end.
 - `--rules DIR`: other rule tables than those beside the program.
