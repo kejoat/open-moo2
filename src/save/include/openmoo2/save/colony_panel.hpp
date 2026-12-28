@@ -15,7 +15,8 @@ namespace openmoo2::save {
 
 // The colony must be a used slot (the callers checked it with to_colony_view). `left_over_counts`
 // (sim::ViewOptions::left_over_production): production left over from a bought item that is gone is added to the
-// progress of the first item; else the item counts as bought, as in 1.31.
+// progress of the first item; else the item counts as bought, as in 1.31. A bought item's progress holds what was paid
+// as well (with `left_over_counts`; else at least its cost), and its turns are counted from that (#2027).
 [[nodiscard]] sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony,
                                         bool left_over_counts = false);
 

@@ -74,9 +74,9 @@ public:
     // NO at the question of a special pop: the item is not added, but what the click would have ended ends: the picked
     // slot is put down, and in 1.31 repeat mode still adds its marker, whatever stands before it (0xB1715).
     void decline_add();
-    // A refit the popups chose: its item goes into the queue like any other (repeat mode applies). The order goes with
-    // the command even when the item is taken out again: the ship is lost then. With the rule that gives the ship back
-    // (BuildScreenView::refit_kept) such an order is forgotten.
+    // A refit the popups chose: its item goes into the queue like any other (repeat mode applies here; the screen ends
+    // REPEAT BUILD before the popups). The order goes with the command even when the item is taken out again: the ship
+    // is lost then. With the rule that gives the ship back (BuildScreenView::refit_kept) such an order is forgotten.
     BuildNotice add_refit(const sim::RefitOrder& refit);
     // A refit ordered on this visit that the game does not know yet.
     [[nodiscard]] bool refit_waits(std::int16_t code) const noexcept;
