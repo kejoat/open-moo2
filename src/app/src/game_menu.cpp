@@ -782,9 +782,10 @@ ContinueStep next_step(const Session& session, const ContinueStep& before, bool 
     const std::filesystem::path stays = before.picked ? before.opens.file : std::filesystem::path{};
     if (before.ask == Ask::damaged) {
         std::string answers = add_answers(before.answers, seen_damaged(before.other.file));
-        // The question has not named it: when it may be newer, the next one does (#2076).
+        // The question has not named it: when it may be newer, the next one does (#2076). One he has said YES to was
+        // named before.
         if (!before.left.empty() && before.left != before.opens.file &&
-            written_order(written_at(before.left), written_at(before.opens.file)) < 0) {
+            (before.picked || written_order(written_at(before.left), written_at(before.opens.file)) < 0)) {
             answers = add_answers(answers, settled_by(session, before.left));
         }
         return look_for_step(session, std::move(answers), before.opens.file);
