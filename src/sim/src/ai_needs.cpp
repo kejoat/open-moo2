@@ -265,13 +265,16 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
             if (mine < max_sp) {
                 nm.w8(sneed, max_sp - mine);
             }
+            // Up to two more. With fix.ai.spy_groups the sums reach 255, and the wish stays there instead of beginning
+            // again at 0 (#1738).
+            const bool to_the_end = r_.whole_numbers || r_.fix_spy_groups;
             if (mine < max_sp + 2) {
                 if (static_cast<int>(s_.rng.rnd(100)) <= pl.i8(p, 0x8A8)) {
-                    nm.count8(sneed, nm.u8(sneed) + 1, r_.whole_numbers);
+                    nm.count8(sneed, nm.u8(sneed) + 1, to_the_end);
                 }
             }
             if (pl.u8(p, econ::pKind) == 0 && s_.rng.rnd(2) == 1) {
-                nm.count8(sneed, nm.u8(sneed) + 1, r_.whole_numbers);
+                nm.count8(sneed, nm.u8(sneed) + 1, to_the_end);
             }
             if (nm.u8(sneed) != 0) {
                 const int spy_bonus = pl.i8(p, 0x8A8) > 0 ? 1 : 0;
@@ -323,7 +326,8 @@ AiNeeds Ai::compute_empire_needs(const WordTable& strengths) {
             const bool ordered = mode == 6 && r_.fix_ships_on_order;
             const int s = ordered ? 0 : planned_strength(mean_ship_strength(strengths, i));
             if (ordered) {
-                on_order[static_cast<std::size_t>(owner)] += planned_strength(ordered_ship_strength(i));
+                // Worked out here and never negative: it needs no fix.ai.strong_ships to be read (#1737).
+                on_order[static_cast<std::size_t>(owner)] += ordered_ship_strength(i);
             }
             nm.add32(AiNeeds::strength(owner), s);
             if (mode != 6) {

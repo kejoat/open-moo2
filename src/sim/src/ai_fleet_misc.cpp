@@ -755,7 +755,7 @@ void AiFleets::idle_fleets() {
         std::uint32_t value = 0;
     };
     std::vector<Entry> entries;
-    std::uint32_t total = 0;
+    std::uint64_t total = 0;
     const auto threat_off = [this](int star) { return 4 * fd_.rows.at(star, p_); };
     // The stars to guard and their threat.
     for (int star = env_.num_stars - 1; star >= 0; --star) {
@@ -772,8 +772,10 @@ void AiFleets::idle_fleets() {
         ++misc_faults_;
         return;
     }
+    // The staging star counts the threat of all stars on top of its own.
     wr32(fd_.star_threat, threat_off(staging),
-         rd32(fd_.star_threat, threat_off(staging)) + total * static_cast<std::uint32_t>(ai_.war_level(p_) + 1));
+         kept_threat(rd32(fd_.star_threat, threat_off(staging)) +
+                     total * static_cast<std::uint32_t>(ai_.war_level(p_) + 1)));
     // The free warships; ships already on the way count for their target.
     std::vector<int> free;
     for (int i = s.num_ships - 1; i >= 0; --i) {

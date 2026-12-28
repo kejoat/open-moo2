@@ -218,6 +218,46 @@ TEST_CASE("fleet planner: a ship under way to a star with a monster counts with 
     CHECK(w.s.ships.i16(0, 0x65) == 1001);  // star 0 has a guard on the way, star 1 none
 }
 
+TEST_CASE("fleet planner: the staging star in the greatest danger stays the first to be guarded (#1735)",
+          "[ai][fleets][fixes]") {
+    constexpr std::uint32_t kThreat = 1'200'000'000;  // three of them and one more pass 32 bits
+    for (const bool fix : {false, true}) {
+        INFO("repaired " << fix);
+        World w(4);
+        w.r.ai.fix_strong_ships = fix;
+        w.add_ship(0, 3, 0);  // free, at a star that wants no guard
+        w.s.players.w8(0, 0x59E, 2);
+        const auto threat_byte = [&w](int star, int k) -> std::uint8_t& {
+            return w.fd.star_threat[4 * w.fd.rows.at(star, 0) + static_cast<std::size_t>(k)];
+        };
+        for (int star = 0; star < 3; ++star) {
+            w.s.stars.w8(star, 0x41, 1);
+            for (int k = 0; k < 4; ++k) {
+                threat_byte(star, k) = static_cast<std::uint8_t>(kThreat >> (8 * k));
+            }
+            const std::size_t c = w.fd.stop_at(3, star, 0);
+            for (std::size_t k = 0; k < 4; ++k) {
+                w.fd.stop_cache[c + k] = static_cast<std::uint8_t>(k % 2 == 0 ? 1 : star);
+            }
+        }
+        w.design_env.tactical_off = 0;
+        Ai ai(w.s, w.r.economy, w.r.ai);
+        ai.set_design_env(&w.design_env);
+        AiFleetEnv around;
+        around.num_stars = 4;
+        around.design = &w.r.design;
+        AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, around);
+        f.set_planner_state(0, {}, {});
+        f.idle_fleets();
+        std::uint32_t kept = 0;
+        for (int k = 0; k < 4; ++k) {
+            kept |= static_cast<std::uint32_t>(threat_byte(2, k)) << (8 * k);
+        }
+        CHECK(kept == (fix ? 0xFFFFFFFFU : static_cast<std::uint32_t>(4ULL * kThreat & 0xFFFFFFFFULL)));
+        CHECK((w.s.ships.i16(0, 0x65) == 1002) == fix);
+    }
+}
+
 TEST_CASE("fleet planner: with 254 stars no way stays no way, as with fewer stars (#1430)", "[ai][fleets][large]") {
     for (const int stars : {72, 252, 253, 254}) {
         INFO(stars << " stars");

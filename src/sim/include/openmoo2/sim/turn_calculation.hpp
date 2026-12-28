@@ -44,10 +44,13 @@
 //     go by where it is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the
 //     lasting mood and the reputation stop at their limits (#1832), no diplomatic event names two people, and the lucky
 //     event of a research keeps the surplus (#1826).
+//  11 2026-12-28, under switches which older recordings may hold, the plans of the computer empires: the threat of a
+//     star stops at the top of 32 bits (fix.ai.strong_ships, #1735), a warship on order above 32,767 counts as such
+//     (fix.ai.ships_on_order, #1737), the wish for spies stops at 255 (fix.ai.spy_groups, #1738).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 10;
+inline constexpr std::uint32_t kTurnCalculation = 11;
 
 }  // namespace openmoo2::sim
