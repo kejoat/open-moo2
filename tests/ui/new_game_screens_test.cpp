@@ -958,8 +958,9 @@ TEST_CASE("main menu: under a box the credits rest and begin anew", "[ui][newgam
 namespace {
 
 // A menu whose picture is colour 1 with a frame of metal (colour 2) from row 445 and a device from row 432 in the
-// columns 180 and up; its credits are 57 rows of blocks in both columns.
-std::shared_ptr<const ui::MainMenuArt> credits_art() {
+// columns 180 and up; its credits are 57 rows of blocks in both columns. `stars`: two heaps of stars as grey as the
+// frame above the rail, one and three columns wide, and a dark pixel in the rail's first row.
+std::shared_ptr<const ui::MainMenuArt> credits_art(bool stars = false) {
     const auto painted = [](render::Size size, const auto& colour) {
         auto s = std::make_shared<render::Sprite>();
         s->size = size;
@@ -976,8 +977,10 @@ std::shared_ptr<const ui::MainMenuArt> credits_art() {
     art->base_palette[2] = {20, 20, 18};
     art->base_palette[213] = {40, 24, 8};
     art->base_palette[220] = {60, 40, 10};
-    art->backdrop = painted({640, 480}, [](std::int32_t x, std::int32_t y) {
-        return static_cast<std::uint8_t>(y >= (x >= 180 ? 432 : 445) ? 2 : 1);
+    art->backdrop = painted({640, 480}, [stars](std::int32_t x, std::int32_t y) {
+        const bool star = stars && y >= 428 && y < 434 && (x == 70 || (x >= 80 && x < 83));
+        const bool dark = stars && x == 90 && y == 445;
+        return static_cast<std::uint8_t>(!dark && (star || y >= (x >= 180 ? 432 : 445)) ? 2 : 1);
     });
     for (auto& s : art->title) {
         s = painted({1, 1}, [](std::int32_t, std::int32_t) { return std::uint8_t{0}; });
@@ -1038,6 +1041,34 @@ TEST_CASE("main menu: the Remake's credits come out from behind the frame and fa
         }
     }
     CHECK_FALSE(below);
+}
+
+TEST_CASE("main menu: stars above the frame cut no holes into the credits (#1848)", "[ui][newgame]") {
+    // Wherever the letters are without the stars, they are with them.
+    const auto plain = credits_art();
+    const auto starry = credits_art(true);
+    ui::MainMenuState state;
+    state.credits_behind = true;
+    ui::Surface without;
+    ui::Surface with;
+    std::int32_t holes = 0;
+    std::int32_t letters = 0;
+    bool rail_stays = true;
+    for (state.credit_step = 1; state.credit_step < 60; ++state.credit_step) {
+        ui::draw_main_menu(without, *plain, state);
+        ui::draw_main_menu(with, *starry, state);
+        rail_stays = rail_stays && with.pixels().at({90, 445}) == 1;
+        for (std::int32_t y = 420; y < 445; ++y) {
+            for (std::int32_t x = 66; x < 100; ++x) {
+                const std::uint8_t letter = without.pixels().at({x, y});
+                letters += letter == 220 ? 1 : 0;
+                holes += letter != 1 && with.pixels().at({x, y}) != letter ? 1 : 0;
+            }
+        }
+    }
+    CHECK(letters > 1000);
+    CHECK(rail_stays);
+    CHECK(holes == 0);
 }
 
 TEST_CASE("main menu: Classic's credits rise to the title and get darker at both edges (#950)", "[ui][newgame]") {
