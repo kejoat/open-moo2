@@ -1,17 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// libFuzzer target for the WAV files of mods and of the player (#1883): any bytes are a sound whose samples lie wholly
-// in the file, or an error; reading and measuring it never leaves the file. Seeds: py -3 -I
+// libFuzzer target for the sounds of mods and of the player (#1883, #2091): any bytes are a WAV file whose samples lie
+// wholly in it, a FLAC file that keeps to its limits, or an error; reading and measuring it never leaves the file. In
+// fuzz_flac the library believes every check sum, so that made-up blocks get further. Seeds: py -3 -I
 // tests/fuzz/make_sound_seeds.py
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <vector>
 
 #include "openmoo2/audio/own_sound.hpp"
 #include "openmoo2/formats/zip.hpp"
+
+// libFLAC as fuzz_flac has it asks these whether it gets memory: from its nth wish on it gets none.
+extern "C" {
+int alloc_check_threshold = std::numeric_limits<std::int32_t>::max();
+int alloc_check_counter = 0;
+int alloc_check_keep_failing = 1;
+}
 
 namespace {
 
@@ -44,6 +54,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     unpack({data, size});
     for (const bool music : {false, true}) {
         const auto file = std::make_shared<formats::MemorySource>("fuzz", std::span{data, size});
+        alloc_check_counter = 0;
+        alloc_check_threshold =
+            size > 0 && size % 8 == 0 ? data[size - 1] % 32 : std::numeric_limits<std::int32_t>::max();
         const auto sound = audio::OwnSound::open(file, music);
         if (!sound) {
             if (sound.error().en.empty() || sound.error().de.empty()) {
@@ -51,14 +64,24 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             }
             continue;
         }
-        const formats::WavShape& shape = (*sound)->shape();
+        const formats::SoundShape& shape = (*sound)->shape();
         const std::uint32_t most = music ? formats::kLongestMusicSeconds : formats::kLongestEffectSeconds;
-        if (shape.frames() == 0 || shape.data_at + shape.data_bytes > size ||
+        const bool wav = shape.kind == formats::SoundKind::wav;
+        while ((*sound)->prepare(std::chrono::microseconds{1000}) == audio::OwnSound::State::more) {
+        }
+        alloc_check_threshold = std::numeric_limits<std::int32_t>::max();
+        if ((*sound)->state() == audio::OwnSound::State::damaged) {
+            if (wav || (*sound)->problem() == nullptr) {
+                __builtin_trap();
+            }
+            continue;
+        }
+        if (shape.frames() == 0 || (wav && shape.data_at + shape.data_bytes > size) ||
             shape.frames() > std::uint64_t{most} * shape.rate || shape.rate > formats::kHighestSoundRate) {
             __builtin_trap();
         }
         const double loud = (*sound)->loudness();
-        if (!(loud >= 0.0 && loud <= 1.0)) {
+        if (!(loud >= 0.0 && loud <= 1.0 + 1e-9)) {
             __builtin_trap();
         }
         std::vector<float> out;

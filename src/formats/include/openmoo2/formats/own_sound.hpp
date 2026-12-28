@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Music and sounds of a mod or of the player in place of the game's (#1883, Remake only, docs/design/own-sounds.md):
-// our own neutral name for every one of them, and the reader of a stranger's WAV file. The reader looks at the heads
-// alone and says where the samples lie, so a long piece never has to be in memory whole.
+// our own neutral name for every one of them, and the look at the head of a stranger's file, WAV or FLAC (#2091). It
+// says what the file is and where the sound lies, so a long piece never has to be in memory whole. The samples of a
+// packed kind come from sound_decoder.hpp.
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -16,7 +18,7 @@
 
 namespace openmoo2::formats {
 
-// One piece of music or one effect that a file can take the place of: music/<name>.wav or sounds/<name>.wav.
+// One piece of music or one effect that a file can take the place of: music/<name>.wav or sounds/<name>.flac.
 struct SoundPlace {
     std::string_view name{};
     bool music = false;
@@ -28,16 +30,21 @@ struct SoundPlace {
 // By its name (small letters), or by its number; null = there is none.
 [[nodiscard]] const SoundPlace* sound_place(bool music, std::string_view name) noexcept;
 [[nodiscard]] const SoundPlace* sound_place_of_number(bool music, std::uint16_t number) noexcept;
-// "music/battle-1.wav": how the file is called in a mod.
+// "music/battle-1.wav": how the file is called in a mod; the other endings of kSoundEndings do as well.
 [[nodiscard]] std::string sound_file_name(const SoundPlace& place);
+
+// The kinds the game plays. What counts is the content of a file and not its ending; one of these it must have.
+enum class SoundKind : std::uint8_t { wav, flac };
+[[nodiscard]] std::string_view to_string(SoundKind kind) noexcept;  // "WAV"
+inline constexpr std::array<std::string_view, 2> kSoundEndings{".wav", ".flac"};
 
 // Why a file cannot take the place of a sound.
 enum class SoundFault : std::uint8_t {
     unreadable,    // not now: another program may have it
     unknown_name,  // no sound has this name
-    other_kind,    // OGG, FLAC, MP3 ...: a kind of sound this version cannot read
-    not_a_wav,     // the content is no WAV file
-    unsupported,   // a WAV file of another form: 24 bit, 96 kHz, six channels, packed
+    other_kind,    // OGG, MP3 ...: a kind of sound this version cannot read
+    not_a_sound,   // the content is of no kind we know
+    unsupported,   // another form of a known kind: 96 kHz, six channels, a WAV file with 24 bit
     cut_off,       // it ends too early, or says two things
     too_short,
     too_long,
@@ -53,21 +60,28 @@ inline constexpr std::uint32_t kLongestEffectSeconds = 15, kLongestMusicSeconds 
 inline constexpr std::uint64_t kLatestSound = std::uint64_t{1} << 20;  // so many bytes may stand before it
 inline constexpr std::uint32_t kShortestMusicSeconds = 1;              // a loop of a few samples would only be work
 
-// The samples of a WAV file: PCM, 8 bit unsigned or 16 bit signed, one or two channels.
-struct WavShape {
+// What the head of a file says: PCM of 8 bit unsigned or 16 bit signed in a WAV file, 8 to 24 bit in a FLAC file, one
+// or two channels.
+struct SoundShape {
+    SoundKind kind = SoundKind::wav;
     std::uint32_t rate = 0;
     std::uint16_t channels = 0;
     std::uint16_t bits = 0;
-    std::uint64_t data_at = 0;     // where they begin in the file
-    std::uint64_t data_bytes = 0;  // whole frames
-    [[nodiscard]] std::uint32_t frame_bytes() const noexcept { return std::uint32_t{channels} * bits / 8; }
+    std::uint64_t data_at = 0;  // where the sound begins in the file
+    // Its samples as they lie in a WAV file, whole frames. Of a packed kind the number they would have there; 0 = its
+    // head does not say, which only the end of the file can tell.
+    std::uint64_t data_bytes = 0;
+    [[nodiscard]] std::uint32_t frame_bytes() const noexcept {
+        return std::uint32_t{channels} * ((std::uint32_t{bits} + 7) / 8);
+    }
     [[nodiscard]] std::uint64_t frames() const noexcept { return frame_bytes() == 0 ? 0 : data_bytes / frame_bytes(); }
     [[nodiscard]] double seconds() const noexcept {
         return rate == 0 ? 0.0 : static_cast<double>(frames()) / static_cast<double>(rate);
     }
 };
-// Reads only the heads of the parts of the file. What is not whole and without contradiction is refused.
-[[nodiscard]] Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool music);
+// Reads only the heads of the parts of the file. What is not whole and without contradiction is refused, as far as the
+// heads tell.
+[[nodiscard]] Expected<SoundShape, SoundProblem> read_sound_shape(const ByteSource& file, bool music);
 
 // A part of a file as a source of its own: a sound that lies unpacked in an archive.
 class PartSource final : public ByteSource {

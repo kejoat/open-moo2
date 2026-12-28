@@ -269,6 +269,18 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_png fuzz/png_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/png-seeds)
         openmoo2_add_fuzzer(fuzz_picture fuzz/picture_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/picture-seeds)
         openmoo2_add_fuzzer(fuzz_sound fuzz/sound_fuzz.cpp LIBS openmoo2::audio SEEDS tests/fuzz/sound-seeds)
+        target_compile_options(openmoo2_flac PRIVATE -fsanitize=fuzzer-no-link)
+        # The same with libFLAC built once more, for this program alone: with the name below it does not look at check
+        # sums, which hardly any made-up block would have.
+        openmoo2_add_fuzzer(fuzz_flac fuzz/sound_fuzz.cpp LIBS openmoo2::audio SEEDS tests/fuzz/sound-seeds)
+        get_target_property(flac_sources openmoo2_flac SOURCES)
+        list(TRANSFORM flac_sources PREPEND "${PROJECT_SOURCE_DIR}/src/formats/" REGEX "^src/")
+        add_library(openmoo2_flac_believes OBJECT ${flac_sources})
+        target_include_directories(openmoo2_flac_believes SYSTEM PRIVATE $<TARGET_PROPERTY:openmoo2_flac,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(openmoo2_flac_believes PRIVATE $<TARGET_PROPERTY:openmoo2_flac,COMPILE_DEFINITIONS>
+                                   FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION)
+        target_compile_options(openmoo2_flac_believes PRIVATE $<TARGET_PROPERTY:openmoo2_flac,COMPILE_OPTIONS>)
+        target_sources(fuzz_flac PRIVATE $<TARGET_OBJECTS:openmoo2_flac_believes>)  # goes before the library's
     else()
         message(WARNING "OPENMOO2_BUILD_FUZZERS is ON but the compiler does not support -fsanitize=fuzzer; skipping")
     endif()

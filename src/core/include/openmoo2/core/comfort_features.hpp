@@ -288,8 +288,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Rat, Audienz, Nachrichten und Invasoren in eigenen Bildern (PNG, JPEG, WebP ...), falls im Ordner 'pictures' "
      "neben den Spielständen welche liegen."},
     {"own_sounds", &ComfortFeatures::own_sounds, "Own sounds", "Eigene Töne",
-     "WAV files take the place of music and sounds: from mods, and from the folder 'own-sounds' beside the saves.",
-     "WAV-Dateien ersetzen Musik und Töne: aus Mods und aus dem Ordner 'own-sounds' neben den Spielständen."},
+     "WAV and FLAC files take the place of music and sounds: from mods, and from the folder 'own-sounds' "
+     "beside the saves.",
+     "WAV- und FLAC-Dateien ersetzen Musik und Töne: aus Mods und aus dem Ordner 'own-sounds' neben den "
+     "Spielständen."},
     {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
      "With German game data: three races have more natural German names on every screen. Saved games do not change.",
      "Mit deutschen Spieldaten: Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände "

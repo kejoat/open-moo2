@@ -52,8 +52,8 @@ constexpr std::chrono::microseconds kDuckMost{1'200'000};  // for one sound, how
 constexpr int kCleanPieces = 1;
 // A file is read from the disk while it plays: so many quarters of a second at each pass, until the lead is there.
 constexpr int kOwnPieces = 8;
-// One that is packed in an archive is unpacked first: so long at each pass, less than half of a picture's time at 60 a
-// second.
+// One that is packed, in an archive or as FLAC, is unpacked and looked at first: so long at each pass, less than half
+// of a picture's time at 60 a second.
 constexpr std::chrono::microseconds kPrepareTime{6'000};
 // The effects of files that stay in memory; the longest one has 6 MB.
 constexpr std::size_t kMostOwnEffectBytes = std::size_t{32} << 20;
@@ -361,10 +361,9 @@ void GameSound::set_own_sounds(std::shared_ptr<const audio::OwnSounds> sounds) {
 
 void GameSound::own_track_failed() {
     OPENMOO2_LOG_WARN("audio", "music track {}: its file cannot be read any more; the game's own plays", track_id_);
-    if (const auto* const entry = own_entry(true, track_id_); entry != nullptr && entry->packed && entry->is_damaged &&
-                                                              own_ &&
-                                                              own_->state() == audio::OwnSound::State::damaged) {
-        entry->is_damaged();
+    if (const auto* const entry = own_entry(true, track_id_);
+        entry != nullptr && entry->packed && entry->is_damaged && own_ && own_->problem() != nullptr) {
+        entry->is_damaged(*own_->problem());
     }
     failed_.insert({true, track_id_});
     if (fade_step_ < 0) {  // it was on its way out: what follows it comes now
@@ -505,6 +504,9 @@ bool GameSound::nearly_over() const {
     if (loop_ || !active_ || rising_) {
         return false;
     }
+    if (track_size() == 0) {
+        return false;  // a file that is still looked at
+    }
     const std::size_t left = music_sink_->is_clock() ? track_size() - fed_ + queued_of_track()
                                                      : track_size() - std::min(track_size(), heard_until());
     return left < std::uint64_t{track_second()} * static_cast<std::uint64_t>(kCrossfade.count()) / 1'000'000;
@@ -609,6 +611,9 @@ bool GameSound::open_track(const Track& track) {
     own_state_ = track.state;
     own_loudness_ = track.loudness;
     own_measured_ = false;
+    if (own_) {
+        own_->go_to(0);  // it may have been played before
+    }
     format_ = track.format;
     cleaner_.reset();
     cleaned_all_ = false;
@@ -781,7 +786,7 @@ std::size_t GameSound::heard_until() const {
         return static_cast<std::size_t>(clock_pos_);
     }
     const std::size_t queued = queued_of_track();
-    if (loop_) {
+    if (loop_ && track_size() != 0) {
         return (fed_ + track_size() - queued % track_size()) % track_size();
     }
     return fed_ - std::min(fed_, queued);
@@ -791,6 +796,9 @@ void GameSound::go_on_from(std::size_t place) {
     fed_ = place - place % std::max<std::size_t>(track_frame(), 1);
     if (cleaner_) {
         cleaner_.emplace(format_);
+    }
+    if (own_) {
+        own_->go_to(fed_ / track_frame());
     }
     cleaned_all_ = false;
     clock_pos_ = static_cast<double>(fed_);
@@ -899,7 +907,11 @@ void GameSound::device_gone() {
 
 // Feeds the device, or advances the silent clock.
 void GameSound::feed() {
-    if (!active_ || track_size() == 0 || track_waits()) {
+    if (!active_ || track_waits()) {
+        return;
+    }
+    if (track_size() == 0) {  // silent, and nobody looks how long a packed file is
+        finished_ = !loop_;
         return;
     }
     const std::size_t bps = track_second();
@@ -1026,8 +1038,8 @@ const GameSound::OwnEffect* GameSound::make_own_effect(std::uint8_t entry, std::
         return nullptr;
     }
     preparing_.erase(entry);
-    if (state == audio::OwnSound::State::damaged && file->packed && file->is_damaged) {
-        file->is_damaged();
+    if (own->problem() != nullptr && file->packed && file->is_damaged) {
+        file->is_damaged(*own->problem());
     }
     std::string fault;
     const auto [original, format] = original_effect(entry, fault);

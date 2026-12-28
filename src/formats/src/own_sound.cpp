@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The names of the game's music and sounds, and the reader of a stranger's WAV file (own_sound.hpp).
+// The names of the game's music and sounds, and the look at the head of a stranger's file (own_sound.hpp).
 #include "openmoo2/formats/own_sound.hpp"
 
 #include <algorithm>
@@ -9,6 +9,7 @@
 
 #include "gfx_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "own_sound_internal.hpp"
 
 namespace openmoo2::formats {
 namespace {
@@ -110,24 +111,62 @@ constexpr std::array kPlaces{
     sound("web-opens", 68, "the web opens around a ship", "Das Netz öffnet sich um ein Schiff"),
 };
 
-Unexpected<SoundProblem> refuse(const ByteSource& file, SoundFault fault, std::string en, std::string de) {
+using detail::begins;
+using detail::refuse_sound;
+using detail::unread_sound;
+
+}  // namespace
+
+namespace detail {
+
+Unexpected<SoundProblem> refuse_sound(const ByteSource& file, SoundFault fault, std::string en, std::string de) {
     OPENMOO2_LOG_DEBUG("formats", "{}: sound refused: {}", log::untrusted(file.name()), en);
     return Unexpected<SoundProblem>{{.fault = fault, .en = std::move(en), .de = std::move(de)}};
 }
-Unexpected<SoundProblem> unread(const ByteSource& file, const DiscError& why) {
+Unexpected<SoundProblem> unread_sound(const ByteSource& file, const DiscError& why) {
     if (why.code != DiscErrorCode::io) {  // an entry of an archive that cannot be unpacked
-        return refuse(file, SoundFault::cut_off, "the file is damaged", "die Datei ist beschädigt");
+        return refuse_sound(file, SoundFault::cut_off, "the file is damaged", "die Datei ist beschädigt");
     }
-    return refuse(file, SoundFault::unreadable, "the file cannot be read now",
-                  "die Datei lässt sich gerade nicht lesen");
+    return refuse_sound(file, SoundFault::unreadable, "the file cannot be read now",
+                        "die Datei lässt sich gerade nicht lesen");
 }
 
 bool begins(std::span<const std::uint8_t> bytes, std::string_view tag) {
-    return std::ranges::equal(bytes.first(tag.size()), tag,
-                              [](std::uint8_t a, char b) { return a == static_cast<std::uint8_t>(b); });
+    return bytes.size() >= tag.size() && std::ranges::equal(bytes.first(tag.size()), tag, [](std::uint8_t a, char b) {
+               return a == static_cast<std::uint8_t>(b);
+           });
 }
 
-}  // namespace
+Unexpected<SoundProblem> sound_too_late(const ByteSource& file, std::uint64_t at) {
+    return refuse_sound(
+        file, SoundFault::unsupported,
+        std::format("{} bytes of other things stand before the sound, at most {} are allowed; save it without a "
+                    "picture and notes",
+                    at, kLatestSound),
+        std::format("vor dem Ton stehen {} Bytes mit anderem, erlaubt sind höchstens {}; speichere ihn ohne Bild und "
+                    "Notizen",
+                    at, kLatestSound));
+}
+
+std::optional<Unexpected<SoundProblem>> wrong_length(const ByteSource& file, std::uint64_t frames, std::uint32_t rate,
+                                                     bool music) {
+    const std::uint32_t most = longest_seconds(music);
+    if (frames > std::uint64_t{most} * rate) {
+        const double seconds = static_cast<double>(frames) / static_cast<double>(rate);
+        return refuse_sound(
+            file, SoundFault::too_long,
+            std::format("the sound lasts {:.0f} seconds, at most {} are allowed here", seconds, most),
+            std::format("der Ton dauert {:.0f} Sekunden, erlaubt sind hier höchstens {}", seconds, most));
+    }
+    if (frames < (music ? std::uint64_t{kShortestMusicSeconds} * rate : std::uint64_t{1})) {
+        return refuse_sound(file, SoundFault::too_short,
+                            music ? "a piece of music must last at least one second" : "there is no sound in the file",
+                            music ? "ein Musikstück muss mindestens eine Sekunde dauern" : "in der Datei ist kein Ton");
+    }
+    return std::nullopt;
+}
+
+}  // namespace detail
 
 std::span<const SoundPlace> sound_places() noexcept {
     return kPlaces;
@@ -164,29 +203,27 @@ DiscStatus PartSource::read(std::uint64_t offset, std::span<std::uint8_t> out) c
     return whole_->read(at_ + offset, out);
 }
 
-Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool music) {
+std::string_view to_string(SoundKind kind) noexcept {
+    return kind == SoundKind::flac ? "FLAC" : "WAV";
+}
+
+namespace {
+
+// The heads of the parts of a WAV file.
+Expected<SoundShape, SoundProblem> read_wav_shape(const ByteSource& file, bool music) {
     using detail::u16_at;
     using detail::u32_at;
     constexpr std::uint16_t kPcm = 1, kExtended = 0xFFFE;
     constexpr std::size_t kMostChunks = 1000;  // each costs a look into the file
     constexpr std::uint32_t kPlainFormat = 16, kExtendedFormat = 40;
-    std::array<std::uint8_t, 12> head{};
-    if (file.size() >= head.size()) {
-        if (const auto error = file.read(0, head)) {
-            return unread(file, *error);
-        }
-    }
-    if (!begins(head, "RIFF") || !begins(std::span{head}.subspan(8), "WAVE")) {
-        return refuse(file, SoundFault::not_a_wav, "the content is no WAV file", "der Inhalt ist keine WAV-Datei");
-    }
-    WavShape out;
+    SoundShape out;
     std::uint16_t block = 0;
     bool data = false;
-    std::uint64_t at = head.size();
+    std::uint64_t at = 12;  // behind the two marks of the kind
     for (std::size_t n = 0; n < kMostChunks && !data && at <= file.size() && file.size() - at >= 8; ++n) {
         std::array<std::uint8_t, 8> chunk{};
         if (const auto error = file.read(at, chunk)) {
-            return unread(file, *error);
+            return unread_sound(file, *error);
         }
         const std::uint32_t size = u32_at(chunk, 4);
         const std::uint64_t rest = file.size() - at - chunk.size();
@@ -197,7 +234,7 @@ Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool mus
                 break;  // told below: there is no whole form
             }
             if (const auto error = file.read(at + chunk.size(), std::span{form}.first(look))) {
-                return unread(file, *error);
+                return unread_sound(file, *error);
             }
             std::uint16_t kind = u16_at(form, 0);
             if (kind == kExtended && look == kExtendedFormat) {  // the kind stands at the beginning of a longer mark
@@ -209,56 +246,65 @@ Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool mus
             out.bits = u16_at(form, 14);
             if (kind != kPcm || (out.bits != 8 && out.bits != 16) || out.channels < 1 || out.channels > 2 ||
                 out.rate < kLowestSoundRate || out.rate > kHighestSoundRate) {
-                return refuse(file, SoundFault::unsupported,
-                              std::format("the file has another form ({}{} bit, {} channels, {} Hz); save it as WAV "
-                                          "with 8 or 16 bit PCM, one or two channels, {} to {} Hz",
-                                          kind == kPcm ? "" : "packed or floating point, ", out.bits, out.channels,
-                                          out.rate, kLowestSoundRate, kHighestSoundRate),
-                              std::format("die Datei hat eine andere Form ({}{} Bit, {} Kanäle, {} Hz); speichere sie "
-                                          "als WAV mit 8 oder 16 Bit PCM, einem oder zwei Kanälen, {} bis {} Hz",
-                                          kind == kPcm ? "" : "gepackt oder Gleitkomma, ", out.bits, out.channels,
-                                          out.rate, kLowestSoundRate, kHighestSoundRate));
+                return refuse_sound(
+                    file, SoundFault::unsupported,
+                    std::format("the file has another form ({}{} bit, {} channels, {} Hz); save it as WAV "
+                                "with 8 or 16 bit PCM, one or two channels, {} to {} Hz",
+                                kind == kPcm ? "" : "packed or floating point, ", out.bits, out.channels, out.rate,
+                                kLowestSoundRate, kHighestSoundRate),
+                    std::format("die Datei hat eine andere Form ({}{} Bit, {} Kanäle, {} Hz); speichere sie "
+                                "als WAV mit 8 oder 16 Bit PCM, einem oder zwei Kanälen, {} bis {} Hz",
+                                kind == kPcm ? "" : "gepackt oder Gleitkomma, ", out.bits, out.channels, out.rate,
+                                kLowestSoundRate, kHighestSoundRate));
             }
         } else if (begins(chunk, "data")) {
             if (at > kLatestSound) {
-                return refuse(
-                    file, SoundFault::unsupported,
-                    std::format("{} bytes of other things stand before the sound, at most {} are allowed; save "
-                                "it without a picture and notes",
-                                at, kLatestSound),
-                    std::format("vor dem Ton stehen {} Bytes mit anderem, erlaubt sind höchstens {}; "
-                                "speichere ihn ohne Bild und Notizen",
-                                at, kLatestSound));
+                return detail::sound_too_late(file, at);
             }
             data = true;
             out.data_at = at + chunk.size();
             out.data_bytes = size;
             if (size > rest) {
-                return refuse(file, SoundFault::cut_off,
-                              std::format("the file ends too early: {} bytes of sound of {}", rest, size),
-                              std::format("die Datei endet zu früh: {} Bytes Ton von {}", rest, size));
+                return refuse_sound(file, SoundFault::cut_off,
+                                    std::format("the file ends too early: {} bytes of sound of {}", rest, size),
+                                    std::format("die Datei endet zu früh: {} Bytes Ton von {}", rest, size));
             }
         }
         at += chunk.size() + std::uint64_t{size} + (size & 1U);
     }
     if (out.rate == 0 || !data || block != out.frame_bytes()) {
-        return refuse(file, SoundFault::cut_off, "the file is damaged: parts are missing or do not fit together",
-                      "die Datei ist beschädigt: Teile fehlen oder passen nicht zusammen");
+        return refuse_sound(file, SoundFault::cut_off, "the file is damaged: parts are missing or do not fit together",
+                            "die Datei ist beschädigt: Teile fehlen oder passen nicht zusammen");
     }
     out.data_bytes -= out.data_bytes % out.frame_bytes();
-    const std::uint32_t most = music ? kLongestMusicSeconds : kLongestEffectSeconds;
-    if (out.frames() > std::uint64_t{most} * out.rate) {
-        return refuse(
-            file, SoundFault::too_long,
-            std::format("the sound lasts {:.0f} seconds, at most {} are allowed here", out.seconds(), most),
-            std::format("der Ton dauert {:.0f} Sekunden, erlaubt sind hier höchstens {}", out.seconds(), most));
-    }
-    if (out.frames() < (music ? std::uint64_t{kShortestMusicSeconds} * out.rate : std::uint64_t{1})) {
-        return refuse(file, SoundFault::too_short,
-                      music ? "a piece of music must last at least one second" : "there is no sound in the file",
-                      music ? "ein Musikstück muss mindestens eine Sekunde dauern" : "in der Datei ist kein Ton");
+    if (auto wrong = detail::wrong_length(file, out.frames(), out.rate, music)) {
+        return std::move(*wrong);
     }
     return out;
+}
+
+}  // namespace
+
+Expected<SoundShape, SoundProblem> read_sound_shape(const ByteSource& file, bool music) {
+    std::array<std::uint8_t, 12> head{};
+    if (file.size() >= head.size()) {
+        if (const auto error = file.read(0, head)) {
+            return unread_sound(file, *error);
+        }
+    }
+    if (begins(head, "RIFF") && begins(std::span{head}.subspan(8), "WAVE")) {
+        return read_wav_shape(file, music);
+    }
+    if (begins(head, "fLaC") || begins(head, "ID3")) {  // some programs put notes of MP3 files before it
+        return detail::read_flac_shape(file, music);
+    }
+    if (begins(head, "OggS")) {
+        return refuse_sound(file, SoundFault::other_kind,
+                            "OGG files cannot be played yet; save the sound as WAV or FLAC",
+                            "OGG-Dateien lassen sich noch nicht abspielen; speichere den Ton als WAV oder FLAC");
+    }
+    return refuse_sound(file, SoundFault::not_a_sound, "the content is no WAV and no FLAC file",
+                        "der Inhalt ist keine WAV- und keine FLAC-Datei");
 }
 
 }  // namespace openmoo2::formats

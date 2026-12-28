@@ -66,12 +66,12 @@ static std::string_view sound_fault_text(formats::SoundFault fault, bool de) {
             return de ? "Das Spiel hat keinen Ton mit diesem Namen. Die Anleitung für Mods nennt alle Namen."
                       : "The game has no sound of this name. The guide for mods lists all names.";
         case formats::SoundFault::other_kind:
-        case formats::SoundFault::not_a_wav:
-            return de ? "OpenMOO2 spielt nur WAV-Dateien. Speichere den Ton mit einem Tonprogramm als WAV."
-                      : "OpenMOO2 plays only WAV files. Save the sound as WAV with a sound program.";
+        case formats::SoundFault::not_a_sound:
+            return de ? "OpenMOO2 spielt nur WAV und FLAC. Speichere den Ton mit einem Tonprogramm so."
+                      : "OpenMOO2 plays only WAV and FLAC. Save the sound like that with a sound program.";
         case formats::SoundFault::unsupported:
-            return de ? "Speichere sie als WAV mit 16 Bit, Mono oder Stereo, höchstens 48000 Hz."
-                      : "Save it as WAV with 16 bit, mono or stereo, at most 48000 Hz.";
+            return de ? "Speichere sie als WAV oder FLAC mit 16 Bit, Mono oder Stereo, höchstens 48000 Hz."
+                      : "Save it as WAV or FLAC with 16 bit, mono or stereo, at most 48000 Hz.";
         case formats::SoundFault::too_long:
             return de ? "Sie ist zu lang: Musik darf 10 Minuten dauern, ein Ton 15 Sekunden."
                       : "It is too long: music may last 10 minutes, a sound 15 seconds.";

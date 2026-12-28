@@ -20,7 +20,7 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 
 - **Zahlen der Regeln:** 341 Tabellen mit fast 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude, Forschung, Wachstum,
   Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computergegner.
-- **Musik und Töne:** WAV-Dateien an Stelle von 28 Musikstücken und 51 Tönen.
+- **Musik und Töne:** WAV- und FLAC-Dateien an Stelle von 28 Musikstücken und 51 Tönen.
 - Noch nicht: Namen, Bilder (solche Dateien dürfen schon im Mod liegen; sie bleiben mit einem Hinweis weg) und Skripte (so ein Mod wird
   abgelehnt).
 - Für 1.0 nicht geplant: neue Völker, Technologien, Gebäude oder Schiffsgrößen neben denen des Originals.

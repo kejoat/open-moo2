@@ -346,5 +346,5 @@ a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds
 
 ### mod sounds
 
-`openmoo2-tool --json mod sounds`: every piece of music and every sound a WAV file can take the place of. `data`: `sounds`: `[{"file", "music", "what"}]`,
-`file` = its name in a mod, `music` = true or false.
+`openmoo2-tool --json mod sounds`: every piece of music and every sound a WAV or FLAC file can take the place of. `data`: `sounds`: `[{"file", "music", "what"}]`,
+`file` = its name in a mod (or with `.flac` at its end), `music` = true or false.

@@ -11,6 +11,7 @@
     "spdlog",
     "cpptrace",
     "catch2",
+    "openmoo2-flac",
     "openmoo2-inter",
     "openmoo2-lua",
     "openmoo2-openal",

@@ -4,7 +4,7 @@
 # 256-colour palette, the LBX container reader (#29), pictures/palettes/fonts of the LBX entries (#49) and the disc image readers (ISO 9660, BIN/CUE, IMG; #32), text/record tables and sound entries (#54), PNG (#61, moved from the viewer), Smacker 2 video (#57), zip archives and MDS/MDF images (#63); the other readers come with their work packages.
 openmoo2_add_module(formats SOURCES src/palette.cpp src/lbx.cpp src/disc.cpp src/iso9660.cpp src/gfx_error.cpp src/picture.cpp
                       src/inflate.cpp
-                      src/palette_entry.cpp src/font.cpp src/text.cpp src/sound.cpp src/own_sound.cpp src/png.cpp src/zip.cpp src/smk.cpp
+                      src/palette_entry.cpp src/font.cpp src/text.cpp src/sound.cpp src/own_sound.cpp src/sound_decoder.cpp src/flac_sound.cpp src/png.cpp src/zip.cpp src/smk.cpp
                       src/picture_file.cpp src/wuffs_library.cpp
                       DEPS openmoo2::core)
 
@@ -21,4 +21,42 @@ if(NOT MSVC)
         list(APPEND wuffs_options -fno-sanitize=nonnull-attribute)
     endif()
     set_property(SOURCE src/wuffs_library.cpp APPEND PROPERTY COMPILE_OPTIONS ${wuffs_options})
+endif()
+
+# libFLAC reads own music and sounds that are FLAC (#2091). Its sources (cmake/vcpkg-ports/openmoo2-flac) become a library
+# here and not in the package manager, so that the memory check and the fuzzer see them; used in flac_sound.cpp alone.
+# The plain code on every processor: what the fuzzer tests on Linux is what runs on Windows. No Ogg, no files.
+find_path(FLAC_SOURCE_DIR "openmoo2-flac/stream_decoder.c" REQUIRED)
+set(flac_dir "${FLAC_SOURCE_DIR}/openmoo2-flac")
+set(OPENMOO2_FLAC_SOURCES src/flac_no_files.c)
+foreach(name IN ITEMS bitmath bitreader cpu crc fixed format lpc md5 memory stream_decoder)
+    list(APPEND OPENMOO2_FLAC_SOURCES "${flac_dir}/${name}.c")
+endforeach()
+file(STRINGS "${PROJECT_SOURCE_DIR}/cmake/vcpkg-ports/openmoo2-flac/vcpkg.json" flac_version REGEX "version-semver")
+string(REGEX MATCH "[0-9]+\\.[0-9.]+" flac_version "${flac_version}")
+set(OPENMOO2_FLAC_DEFINITIONS "PACKAGE_VERSION=\"${flac_version}\"" FLAC__NO_DLL FLAC__NO_ASM FLAC__HAS_OGG=0 FLAC__HAS_X86INTRIN=0
+    FLAC__HAS_NEONINTRIN=0 FLAC__HAS_A64NEONINTRIN=0 ENABLE_64_BIT_WORDS=1 CPU_IS_BIG_ENDIAN=0 HAVE_STDINT_H HAVE_INTTYPES_H HAVE_LROUND=1)
+if(MSVC)
+    set(OPENMOO2_FLAC_OPTIONS /w /utf-8)
+    list(APPEND OPENMOO2_FLAC_DEFINITIONS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+else()
+    # A damaged file makes its sums run over, which the library allows for: with -fwrapv that has one meaning everywhere.
+    set(OPENMOO2_FLAC_OPTIONS -w -fwrapv)
+    list(APPEND OPENMOO2_FLAC_DEFINITIONS _GNU_SOURCE HAVE_FSEEKO HAVE_BSWAP32 HAVE_BSWAP16)
+endif()
+add_library(openmoo2_flac STATIC ${OPENMOO2_FLAC_SOURCES})
+target_include_directories(openmoo2_flac SYSTEM PUBLIC "${flac_dir}")
+target_compile_definitions(openmoo2_flac PUBLIC FLAC__NO_DLL PRIVATE ${OPENMOO2_FLAC_DEFINITIONS})
+target_compile_options(openmoo2_flac PRIVATE ${OPENMOO2_FLAC_OPTIONS})
+if(OPENMOO2_SANITIZE)
+    if(MSVC)
+        target_compile_options(openmoo2_flac PRIVATE /fsanitize=address)
+    else()
+        target_compile_options(openmoo2_flac PRIVATE -fsanitize=${OPENMOO2_SANITIZE} -fno-omit-frame-pointer
+                                                     -fno-sanitize-recover=all)
+    endif()
+endif()
+target_link_libraries(openmoo2_formats PRIVATE openmoo2_flac)
+if(UNIX)
+    target_link_libraries(openmoo2_flac PRIVATE m)
 endif()

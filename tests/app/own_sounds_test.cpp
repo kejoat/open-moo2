@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "../../src/app/src/game_sound.hpp"
+#include "../formats/flac_builder.hpp"
 #include "../formats/lbx_builder.hpp"
 #include "../formats/wav_builder.hpp"
 #include "../held_file.hpp"
@@ -493,7 +494,7 @@ TEST_CASE("own sounds: what cannot be used is told once, and the game's own is h
     REQUIRE(p.out->start_music(1, true));
     CHECK(p.music().format == audio::PcmFormat{22050, 1});
     // Whole sentences for each reason, in both languages.
-    for (const Fault fault : {Fault::unreadable, Fault::unknown_name, Fault::other_kind, Fault::not_a_wav,
+    for (const Fault fault : {Fault::unreadable, Fault::unknown_name, Fault::other_kind, Fault::not_a_sound,
                               Fault::unsupported, Fault::cut_off, Fault::too_short, Fault::too_long}) {
         app::FileNotices notices;
         notices.add_sound(p.root / "own-sounds" / "sounds" / "click.wav", fault);
@@ -653,7 +654,7 @@ TEST_CASE("own sounds: while a piece is unpacked nothing is heard of it, and it 
         list->music[1] = {.mark = "a",
                           .open = [sound] { return audio::OwnSounds::Opened{.sound = *sound}; },
                           .packed = true,
-                          .is_damaged = [&told] { ++told; }};
+                          .is_damaged = [&told](const formats::SoundProblem&) { ++told; }};
         p.out->set_own_sounds(list);
         REQUIRE(p.out->start_music(1, false));
         CHECK(p.music().samples.empty());
@@ -971,4 +972,138 @@ TEST_CASE("mods: of those that are off the window and a new game read only the h
     CHECK(rows[3].on);
     CHECK(std::ranges::count(p.session.mods, "test.d:" + digits[3]) == 1);
     CHECK(std::ranges::count(p.session.mods, "-test.c:" + digits[2]) == 1);
+}
+
+TEST_CASE("own sounds: a FLAC file of the player is played like a WAV file", "[app][audio][own][flac]") {
+    Player p;
+    write(p.root / "own-sounds" / "sounds" / "click.flac",
+          test::flac({.tone = {.rate = 44100, .channels = 2, .bits = 24, .strength = 0.9}}));
+    // Of two files with one name one counts, and nobody is bothered.
+    write(p.root / "own-sounds" / "sounds" / "click.wav", test::wav({.rate = 32000}));
+    write(p.root / "own-sounds" / "music" / "map-1.FLAC", test::flac({.tone = {.rate = 44100, .seconds = 3.0}}));
+    p.look();
+    for (int n = 0; n < 500; ++n) {  // effects are decoded before anybody needs them
+        p.out->pass(16ms);
+    }
+    const Sink& click = p.effect(kClick);
+    CHECK(click.format == audio::PcmFormat{44100, 2, kOwn});
+    const std::vector<float> samples = click.floats();
+    CHECK(samples.size() == std::size_t{44100});
+    CHECK(loud(samples, 2, 44100) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
+    CHECK(p.effect(kClick, -2205).format.rate == 39690);
+    // The piece loops without a seam, with the same lead as a WAV file.
+    REQUIRE(p.out->start_music(1, true));
+    for (int n = 0; n < 200; ++n) {
+        p.out->pass(16ms);
+    }
+    CHECK(p.music().format == audio::PcmFormat{44100, 1, kOwn});
+    const std::vector<float> music = p.music().floats();
+    CHECK(music.size() >= std::size_t{60} * 44100);
+    CHECK(music.size() <= std::size_t{61} * 44100);
+    std::size_t wrong = 0;
+    for (std::size_t i = std::size_t{3} * 44100; i < music.size(); ++i) {
+        wrong += music[i] == music[i - std::size_t{3} * 44100] ? std::size_t{0} : std::size_t{1};
+    }
+    CHECK(wrong == 0);
+    CHECK(loud(music, 1, 44100) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
+    CHECK_FALSE(app::take_refused_sound());
+}
+
+TEST_CASE("own sounds: a FLAC file whose head does not say its length plays to its end", "[app][audio][own][flac]") {
+    Player p;
+    write(p.root / "own-sounds" / "music" / "map-1.flac",
+          test::flac({.tone = {.rate = 44100, .seconds = 2.0}, .says_length = false}));
+    p.look();
+    REQUIRE(p.out->start_music(1, false));
+    for (int n = 0; n < 50; ++n) {
+        CHECK(p.out->music_playing());
+        p.out->pass(16ms);
+    }
+    CHECK(p.music().samples.size() == std::size_t{2} * 44100 * sizeof(float));
+    p.music().played = p.music().samples.size();
+    p.out->pass(16ms);
+    CHECK_FALSE(p.out->music_playing());
+    // Without a device nobody looks how long it is: it does not last for ever.
+    app::GameSound silent(&*p.files, true, 100, 100);
+    silent.set_own_sounds(app::find_own_sounds(p.options, p.session).sounds);
+    REQUIRE(silent.start_music(1, false));
+    for (int n = 0; n < 10; ++n) {
+        silent.tick();
+    }
+    CHECK_FALSE(silent.music_playing());
+}
+
+TEST_CASE("own sounds: a damaged FLAC file is told with its reason, and the game's own is heard",
+          "[app][audio][own][flac]") {
+    for (const bool music : {false, true}) {
+        CAPTURE(music);
+        Player p;
+        Bytes bad = test::flac({.tone = {.rate = 44100, .seconds = 2.0}});
+        bad[bad.size() - 1000] ^= 1;  // its head is good
+        const fs::path file =
+            p.root / "own-sounds" / (music ? "music" : "sounds") / (music ? "map-1.flac" : "click.flac");
+        write(file, bad);
+        const auto list = app::find_own_sounds(p.options, p.session).sounds;
+        REQUIRE(list);  // nobody has gone through it yet
+        std::optional<formats::SoundFault> told;
+        auto watched = std::make_shared<audio::OwnSounds>(*list);
+        for (auto* all : {&watched->music, &watched->effects}) {
+            for (auto& [number, entry] : *all) {
+                entry.is_damaged = [&told](const formats::SoundProblem& why) { told = why.fault; };
+            }
+        }
+        p.out->set_own_sounds(watched);
+        if (music) {
+            REQUIRE(p.out->start_music(1, true));
+        }
+        for (int n = 0; n < 200; ++n) {
+            p.out->pass(16ms);
+        }
+        CHECK(told == formats::SoundFault::cut_off);
+        CHECK((music ? p.music() : p.effect(kClick)).format == audio::PcmFormat{22050, 1});
+    }
+}
+
+TEST_CASE("own sounds: FLAC music goes on where it was on another device", "[app][audio][own][flac]") {
+    Player p;
+    p.out.reset();
+    p.sinks.clear();
+    std::string device;
+    p.out.emplace(&*p.files,
+                  app::SoundSystem{.stream =
+                                       [&p] {
+                                           auto sink = std::make_unique<Sink>();
+                                           p.sinks.push_back(sink.get());
+                                           return sink;
+                                       },
+                                   .voices = app::kRemakeVoices,
+                                   .choose =
+                                       [&](const std::string& name, bool) {
+                                           device = name;
+                                           if (!p.sinks.empty()) {
+                                               p.sinks[0]->close();
+                                           }
+                                       }},
+                  100, 100);
+    // One slow wave, so no two places are the same.
+    write(p.root / "own-sounds" / "music" / "map-1.flac",
+          test::flac({.tone = {.rate = 8000, .seconds = 90.0, .pitch = 0.01}}));
+    p.look();
+    REQUIRE(p.out->start_music(1, true));
+    for (int n = 0; n < 100; ++n) {
+        p.out->pass(16ms);
+    }
+    const std::vector<float> before = p.music().floats();
+    REQUIRE(before.size() >= std::size_t{60} * 8000);
+    p.music().played = std::size_t{20} * 8000 * sizeof(float);  // so much was heard
+    CHECK(p.out->choose_device("other"));
+    CHECK(device == "other");
+    for (int n = 0; n < 100; ++n) {
+        p.out->pass(16ms);
+    }
+    const std::vector<float> after = p.music().floats();
+    REQUIRE(after.size() >= std::size_t{60} * 8000);
+    CHECK(after[0] == before[std::size_t{20} * 8000]);
+    CHECK(after[8000] == before[std::size_t{21} * 8000]);
+    CHECK(p.out->music_playing());
 }

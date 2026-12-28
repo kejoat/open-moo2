@@ -1,0 +1,3 @@
+openmoo2-flac provides the sources of a reader; src/formats/CMakeLists.txt says how they are compiled:
+
+  find_path(FLAC_SOURCE_DIR "openmoo2-flac/stream_decoder.c" REQUIRED)

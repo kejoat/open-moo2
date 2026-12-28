@@ -261,7 +261,8 @@ private:
     [[nodiscard]] std::size_t track_second() const noexcept { return std::size_t{format_.rate} * track_frame(); }
     [[nodiscard]] bool queue_track(std::size_t from, std::size_t count);  // false: its file cannot be read any more
     void own_track_failed();                                              // the game's own takes over
-    // Whether the running piece has to be unpacked before it is heard; silence meanwhile, and its way up waits, too.
+    // Whether the running piece has to be unpacked or looked at before it is heard; silence meanwhile, and its way up
+    // waits, too.
     [[nodiscard]] bool track_waits() const {
         return own_ && music_sink_->is_clock() && own_->state() == audio::OwnSound::State::more;
     }
@@ -275,8 +276,8 @@ private:
         audio::PcmFormat format{};
     };
     [[nodiscard]] const OwnEffect* own_effect(std::uint8_t entry);
-    // Null when it is packed and there is more to do than fits between two pictures; then it goes on at the next
-    // passes.
+    // Null when it is packed (in an archive or as FLAC) and there is more to do than fits between two pictures; then it
+    // goes on at the next passes.
     [[nodiscard]] const OwnEffect* make_own_effect(std::uint8_t entry, std::chrono::microseconds time);
     // The samples of the player's data; a format without a rate = there are none, `fault` says why.
     [[nodiscard]] std::pair<std::span<const std::uint8_t>, audio::PcmFormat> original_effect(std::uint8_t entry,

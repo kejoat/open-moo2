@@ -1,0 +1,7 @@
+{
+  "name": "openmoo2-flac",
+  "version-semver": "1.5.0",
+  "description": "The sources of libFLAC's reader, for own music and sounds (docs/design/own-sounds.md)",
+  "homepage": "https://github.com/xiph/flac",
+  "license": "BSD-3-Clause"
+}
