@@ -1301,11 +1301,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #mode = remake
 
 ## The folder with the imported game data; empty = the program's own folder. --data and OPENMOO2_DATA_DIR win.
+## Write the full path: a relative one counts from the folder the program is started in.
 ## Values: a folder, or empty. Default: empty. Example: data_dir = D:\Games\OpenMOO2
 #data_dir =
 
 ## The folder of the saved games, never that of the original game; empty = the program's own folder. --save-dir
-## wins.
+## wins. Write the full path: a relative one counts from the folder the program is started in.
 ## Values: a folder, or empty. Default: empty. Example: save_dir = D:\Games\OpenMOO2
 #save_dir =
 
