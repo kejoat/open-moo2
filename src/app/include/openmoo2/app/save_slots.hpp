@@ -60,6 +60,7 @@ struct SaveSlot {
     std::string name{};            // the name the player gave it, in the codes of the game's fonts
     std::string owner{};           // ruler and race of the player, in the same codes
     std::uint32_t stardate_x10 = 0;
+    int date_shift = 0;  // what the map of its campaign adds to it when it is shown
     std::optional<SaveTime> time{};
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
     bool remake = false;         // the Remake's own format (else an original save)

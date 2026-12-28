@@ -51,6 +51,36 @@ void report(sim::TurnState& game, std::span<const std::uint8_t> data, std::size_
     }
 }
 
+// The player answers whatever is asked: by lot, and with the answer that ends the talk when that one is closed. A talk
+// only goes on, so this ends.
+void answer_all(sim::TurnState& game, const sim::Mission& mission, sim::MissionState& state,
+                std::span<const std::uint8_t> data) {
+    std::size_t left = 2 * campaign::kMaxScenes * campaign::kMaxAnswers;
+    while (sim::question_waits(mission, state)) {
+        if (left-- == 0) {
+            __builtin_trap();
+        }
+        const auto asks = std::find_if(state.scenes.begin(), state.scenes.end(), [&](const sim::WaitingScene& s) {
+            return sim::question_of(mission, s.scene) != nullptr;
+        });
+        std::rotate(state.scenes.begin(), asks, asks + 1);
+        const sim::WaitingScene first = state.scenes.front();
+        if (first.reply < 0) {
+            sim::MissionStep step;
+            const int drawn = data[left % data.size()] % static_cast<int>(campaign::kMaxAnswers);
+            if (!sim::answer_scene(game, mission, state, first.scene, drawn, step, nullptr).empty() &&
+                !sim::answer_scene(game, mission, state, first.scene,
+                                   sim::answer_by_itself(game, mission, state, first.scene), step, nullptr)
+                     .empty()) {
+                __builtin_trap();  // one answer is always possible
+            }
+        }
+        if (!state.scenes.empty() && state.scenes.front().scene == first.scene) {
+            sim::scene_heard(mission, state);
+        }
+    }
+}
+
 // Evaluates a map for 50 turns; the state must stay one the map accepts and survive a save.
 void play(const campaign::Campaign& c, const campaign::Station& station, std::span<const std::uint8_t> data) {
     const campaign::Texts texts;
@@ -86,8 +116,9 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
             report(game, data, at);
             (void)sim::evaluate_mission(game, mission, state);
             if (data[static_cast<std::size_t>(turn) % data.size()] % 3 == 0) {
-                sim::scene_heard(state);  // somebody listens now and then
+                sim::scene_heard(mission, state);  // somebody listens now and then
             }
+            answer_all(game, mission, state, data);
             const auto back = campaign::parse_mission(campaign::mission_lines(state));
             if (!sim::fits_mission(mission, state) || !back || !(*back == state)) {
                 __builtin_trap();
@@ -145,6 +176,11 @@ void tell(const campaign::Package& package, const campaign::Campaign& c, campaig
                 return;
             case campaign::StationKind::sequence:
                 (void)campaign::pages_now(c, run, station->sequence.steps);
+                for (const std::size_t scene : campaign::scenes_of(c, *station)) {
+                    for (const campaign::SceneAnswer& answer : c.scenes[scene].answers) {
+                        run = draw(2) == 0 ? campaign::after_answer(c, run, answer) : run;
+                    }
+                }
                 run = campaign::after_sequence(c, run);
                 break;
             case campaign::StationKind::fork: {

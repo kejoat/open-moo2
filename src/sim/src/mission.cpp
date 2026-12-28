@@ -240,7 +240,12 @@ bool names_fit(const TurnState& game, const MissionCondition& c) {
         case ConditionKind::difficulty:
         case ConditionKind::group_alive:
         case ConditionKind::group_lost:
+        case ConditionKind::since_event:
+        case ConditionKind::since_goal:
+        case ConditionKind::since_scene:
             return true;
+        case ConditionKind::asked_for:
+            return is_empire(game, c.whom);
         case ConditionKind::group_at:
         case ConditionKind::guard_gone:
             return is_star(game, c.star);
@@ -259,6 +264,17 @@ bool names_fit(const TurnState& game, const MissionCondition& c) {
 
 bool holds_at(const TurnState& game, const Mission& mission, const MissionState& state, const MissionCondition& c,
               int level);
+
+// Turns since something happened, -1 = it has not. `when` = its turn, null or below 0 = never.
+std::int64_t turns_since(const TurnState& game, const std::int64_t* when) noexcept {
+    return when == nullptr || *when < 0 ? -1 : std::max<std::int64_t>(mission_turn(game) - *when, 0);
+}
+// Keeps the turn in which number `index` happened.
+void keep_turn(std::vector<std::int64_t>& turns, int index, std::int64_t turn) {
+    const auto at = static_cast<std::size_t>(std::max(index, 0));
+    turns.resize(std::max(turns.size(), at + 1), -1);
+    turns[at] = turn;
+}
 
 // See condition_value().
 std::int64_t value_of(const TurnState& game, const Mission& mission, const MissionState& state,
@@ -359,6 +375,16 @@ std::int64_t value_of(const TurnState& game, const Mission& mission, const Missi
             const std::int64_t* made = entry(state.groups, c.index);
             return yes(made != nullptr && *made > 0 && count_group(game, c, false) == 0);
         }
+        case ConditionKind::since_event: {
+            const TriggerProgress* event = entry(state.triggers, c.index);
+            return turns_since(game, event != nullptr && event->times > 0 ? &event->last_turn : nullptr);
+        }
+        case ConditionKind::since_goal:
+            return turns_since(game, entry(state.goal_turns, c.index));
+        case ConditionKind::since_scene:
+            return turns_since(game, entry(state.scene_turns, c.index));
+        case ConditionKind::asked_for:
+            return yes((state.asked >> static_cast<unsigned>(c.whom) & 1U) != 0);
     }
     return 0;
 }
@@ -435,9 +461,13 @@ void run_triggers(TurnState& game, const Mission& mission, MissionState& state, 
 }
 
 // Closes a goal; its own orders follow when it is reached.
-void close_goal(MissionState& state, int index, GoalState result, MissionStep* step) {
+void close_goal(const TurnState& game, const Mission& mission, MissionState& state, int index, GoalState result,
+                MissionStep* step) {
     GoalProgress& goal = state.goals[static_cast<std::size_t>(index)];
     goal.state = result;
+    if (mission.turns_kept && result == GoalState::reached) {
+        keep_turn(state.goal_turns, index, mission_turn(game));
+    }
     goal.shown = goal.shown || result == GoalState::reached;
     if (goal.shown) {
         tell(step,
@@ -458,11 +488,11 @@ void judge_goals(TurnState& game, const Mission& mission, MissionState& state, M
         progress.held = holds(game, mission, state, goal.when) ? progress.held + 1 : 0;
         if (progress.held >= std::max<std::int64_t>(goal.hold_turns, 1)) {
             OPENMOO2_LOG_INFO("sim", "campaign: goal {} reached in turn {}", i, turn);
-            close_goal(state, static_cast<int>(i), GoalState::reached, &step);
+            close_goal(game, mission, state, static_cast<int>(i), GoalState::reached, &step);
             carry_out(game, mission, state, goal.then, step, done, rules);
         } else if (goal.until_turn > 0 && turn >= goal.until_turn) {
             OPENMOO2_LOG_INFO("sim", "campaign: goal {} missed, turn {} was the last one", i, turn);
-            close_goal(state, static_cast<int>(i), GoalState::failed, &step);
+            close_goal(game, mission, state, static_cast<int>(i), GoalState::failed, &step);
         }
     }
 }
@@ -479,6 +509,26 @@ bool all_reached(const Mission& mission, const MissionState& state) {
         }
     }
     return any;
+}
+
+// The map is won by its goals; with another one open the player may stay.
+void win(const Mission& mission, MissionState& state) {
+    state.result = kMissionWon;
+    state.play_on = optional_goal_open(mission, state) ? PlayOn::offered : PlayOn::none;
+}
+
+// Scenes that ask something and in which somebody speaks who is not in the game any more: nobody waits for an answer.
+void drop_gone(const TurnState& game, const Mission& mission, MissionState& state) {
+    std::erase_if(state.scenes, [&](const WaitingScene& s) {
+        const MissionTalk* talk = question_of(mission, s.scene);
+        const bool gone = talk != nullptr && s.reply < 0 && !talk->speakers.empty() &&
+                          std::ranges::none_of(talk->speakers, [&](int empire) { return plays(game, empire); });
+        if (gone) {
+            OPENMOO2_LOG_INFO("sim", "campaign: scene {} is dropped in turn {}, who speaks in it is gone", s.scene,
+                              mission_turn(game));
+        }
+        return gone;
+    });
 }
 
 // A failure that holds long enough, a required goal that failed, or the end of the human's empire.
@@ -502,21 +552,21 @@ bool is_lost(const TurnState& game, const Mission& mission, MissionState& state,
     return lost || (mission.usual_victory_wins && usual == UsualEnd::human_lost);
 }
 
-// Whether the order works on the records of the game and not only on the state of the map.
-bool changes_game(CampaignOrderKind kind) noexcept {
+}  // namespace
+
+bool touches_game(CampaignOrderKind kind) noexcept {
     switch (kind) {
         case CampaignOrderKind::message:
+        case CampaignOrderKind::show_scene:
         case CampaignOrderKind::show_goal:
         case CampaignOrderKind::set_flag:
         case CampaignOrderKind::add:
         case CampaignOrderKind::end_map:
             return false;
         default:
-            return true;  // end_goal, too: its goal may have orders of its own
+            return true;
     }
 }
-
-}  // namespace
 
 std::vector<int> star_owners(const TurnState& game) {
     std::vector<PerEmpire<int>> counts(static_cast<std::size_t>(std::max(game.num_stars, 0)));
@@ -596,7 +646,7 @@ std::string campaign_order_fault(const TurnState& game, const Mission& mission, 
 std::string carry_out_order(TurnState& game, const Mission& mission, MissionState& state, const CampaignOrder& order,
                             MissionStep& step, const TurnRules* rules) {
     // What an order may change is kept until it is through: a refusal can come late, from one of the game's routines.
-    const auto kept = changes_game(order.kind) ? std::make_unique<TurnState>(game) : nullptr;
+    const auto kept = touches_game(order.kind) ? std::make_unique<TurnState>(game) : nullptr;
     MissionState kept_state = state;
     MissionStep kept_step = step;
     const auto take_back = [&] {
@@ -637,8 +687,11 @@ void settle_mission(const Mission& mission, MissionState& state) {
     if (!state.result.empty()) {
         return;
     }
+    if (state.play_on == PlayOn::chosen) {
+        return;  // evaluate_mission() says when it is over
+    }
     if (all_reached(mission, state)) {
-        state.result = kMissionWon;
+        win(mission, state);
         return;
     }
     for (std::size_t i = 0; i < mission.goals.size() && i < state.goals.size(); ++i) {
@@ -670,6 +723,9 @@ bool counts_up(ConditionKind kind) noexcept {
         case ConditionKind::ships:
         case ConditionKind::ships_moving:
         case ConditionKind::troops_at:
+        case ConditionKind::since_event:
+        case ConditionKind::since_goal:
+        case ConditionKind::since_scene:
             return true;
         default:
             return counts_from_start(kind);
@@ -741,13 +797,141 @@ bool fits_mission(const Mission& mission, const MissionState& state) noexcept {
             std::ranges::find(state.scenes.begin(), s, s->scene, &WaitingScene::scene) != s) {
             return false;
         }
+        const MissionTalk* talk = question_of(mission, s->scene);
+        const auto answers = static_cast<int>(talk != nullptr ? talk->answers.size() : 0);
+        // Only answers with `again` lie behind a question that still waits.
+        for (int i = 0; i < 32; ++i) {
+            const bool given = (s->used >> static_cast<unsigned>(i) & 1U) != 0;
+            if (given && (i >= answers || (i != s->reply && !talk->answers[static_cast<std::size_t>(i)].again))) {
+                return false;
+            }
+        }
+        if (s->reply < -1 || s->reply >= answers ||
+            (s->reply >= 0 && (s->used >> static_cast<unsigned>(s->reply) & 1U) == 0)) {
+            return false;
+        }
     }
+    const bool won = state.result == kMissionWon;
+    return state.goal_turns.size() <= state.goals.size() &&
+           state.scene_turns.size() <= static_cast<std::size_t>(std::max(mission.scenes, 0)) &&
+           (state.play_on != PlayOn::offered || won) && state.won_turn >= 0;
+}
+
+void scene_heard(const Mission& mission, MissionState& state) {
+    if (state.scenes.empty()) {
+        return;
+    }
+    WaitingScene& first = state.scenes.front();
+    if (const MissionTalk* talk = question_of(mission, first.scene); talk != nullptr) {
+        const MissionAnswer* given = entry(talk->answers, first.reply);
+        if (given == nullptr || given->again) {
+            first.reply = -1;  // it asks, for the first time or once more
+            return;
+        }
+    }
+    state.scenes.erase(state.scenes.begin());
+}
+
+const MissionTalk* question_of(const Mission& mission, int scene) noexcept {
+    const MissionTalk* talk = entry(mission.talks, scene);
+    return talk == nullptr || talk->answers.empty() ? nullptr : talk;
+}
+
+bool question_waits(const Mission& mission, const MissionState& state) noexcept {
+    return std::ranges::any_of(state.scenes, [&](const WaitingScene& s) {
+        const MissionTalk* talk = question_of(mission, s.scene);
+        const MissionAnswer* given = talk != nullptr ? entry(talk->answers, s.reply) : nullptr;
+        return talk != nullptr && (given == nullptr || given->again);
+    });
+}
+
+bool answer_open(const TurnState& game, const Mission& mission, const MissionState& state,
+                 const MissionAnswer& answer) {
+    return std::ranges::all_of(answer.needs, [&](const MissionCondition& c) { return holds(game, mission, state, c); });
+}
+
+std::string answer_scene(TurnState& game, const Mission& mission, MissionState& state, int scene, int answer,
+                         MissionStep& step, const TurnRules* rules) {
+    const auto waits = std::ranges::find(state.scenes, scene, &WaitingScene::scene);
+    const MissionTalk* talk = question_of(mission, scene);
+    if (waits == state.scenes.end() || talk == nullptr) {
+        return std::format("scene {} does not wait for an answer", scene);
+    }
+    const MissionAnswer* given = entry(talk->answers, answer);
+    if (given == nullptr) {
+        return std::format("scene {} has no answer {}", scene, answer);
+    }
+    const std::uint32_t bit = 1U << static_cast<unsigned>(answer);
+    if (waits->reply >= 0 || (waits->used & bit) != 0) {
+        return std::format("answer {} of scene {} was given already", answer, scene);
+    }
+    if (!answer_open(game, mission, state, *given)) {
+        return std::format("answer {} of scene {} is closed", answer, scene);
+    }
+    waits->used |= bit;
+    waits->reply = answer;
+    if (given->to > scene && given->to < mission.scenes) {  // never back: a talk ends
+        // The talk goes on right behind this scene; one that waits already comes forward.
+        const WaitingScene next{.scene = given->to, .turn = waits->turn, .before = waits->before};
+        std::erase_if(state.scenes, [&](const WaitingScene& s) { return s.scene == next.scene; });
+        const auto here = std::ranges::find(state.scenes, scene, &WaitingScene::scene);
+        state.scenes.insert(here + 1, next);
+        if (mission.turns_kept) {
+            keep_turn(state.scene_turns, next.scene, mission_turn(game));
+        }
+    }
+    OPENMOO2_LOG_INFO("sim", "campaign: scene {} is answered with {} in turn {}", scene, answer, mission_turn(game));
+    std::size_t done = 0;
+    carry_out(game, mission, state, given->then, step, done, rules);
+    drop_gone(game, mission, state);
+    return {};
+}
+
+int answer_by_itself(const TurnState& game, const Mission& mission, const MissionState& state, int scene) {
+    const MissionTalk* talk = question_of(mission, scene);
+    for (std::size_t i = 0; talk != nullptr && i < talk->answers.size(); ++i) {
+        if (!talk->answers[i].again && answer_open(game, mission, state, talk->answers[i])) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+std::string answer_text(int empire, int scene, int answer) {
+    return std::format("campaign_answer {} {} {}", empire, scene, answer);
+}
+
+bool optional_goal_open(const Mission& mission, const MissionState& state) noexcept {
+    for (std::size_t i = 0; i < mission.goals.size() && i < state.goals.size(); ++i) {
+        if (!mission.goals[i].required && state.goals[i].shown && state.goals[i].state == GoalState::open) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool play_on(MissionState& state, std::int64_t turn) {
+    if (state.play_on != PlayOn::offered || state.result != kMissionWon) {
+        return false;
+    }
+    state.result.clear();
+    state.play_on = PlayOn::chosen;
+    state.won_turn = turn;
+    OPENMOO2_LOG_INFO("sim", "campaign: the map is won in turn {}, the player plays on", turn);
     return true;
 }
 
-void scene_heard(MissionState& state) {
-    if (!state.scenes.empty()) {
-        state.scenes.erase(state.scenes.begin());
+bool go_on(MissionState& state) {
+    if (state.play_on != PlayOn::chosen || !state.result.empty()) {
+        return false;
+    }
+    state.result = kMissionWon;
+    return true;
+}
+
+void note_talk(const Mission& mission, MissionState& state, int empire) noexcept {
+    if (mission.asks_kept && empire >= 0 && empire < 32) {
+        state.asked |= 1U << static_cast<unsigned>(empire);
     }
 }
 
@@ -774,6 +958,9 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
             // One that still waits is not told twice (an event that comes every turn while nobody looks).
             if (std::ranges::find(state.scenes, order.index, &WaitingScene::scene) == state.scenes.end()) {
                 state.scenes.push_back({.scene = order.index, .turn = mission_turn(game)});
+                if (mission.turns_kept) {
+                    keep_turn(state.scene_turns, order.index, mission_turn(game));
+                }
             }
             return {};
         case CampaignOrderKind::show_goal:
@@ -785,7 +972,7 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
                 }
                 return {};
             }
-            close_goal(state, order.index, order.state, step);
+            close_goal(game, mission, state, order.index, order.state, step);
             return {};
         }
         case CampaignOrderKind::set_flag:
@@ -793,7 +980,7 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
             change_variable(mission, state, order);
             return {};
         case CampaignOrderKind::end_map:
-            state.result = order.text;
+            state.result = state.play_on == PlayOn::chosen ? std::string{kMissionWon} : order.text;
             return {};
         case CampaignOrderKind::give_money: {
             const std::int64_t now = static_cast<std::int32_t>(game.players.u32(order.who, kTreasury));
@@ -822,12 +1009,19 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
 MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state, const TurnRules* rules) {
     MissionStep step;
     std::size_t done = 0;
+    if (mission.first_scene >= 0 && mission.first_scene < mission.scenes) {
+        state.scenes.push_back({.scene = mission.first_scene, .before = true});
+        if (mission.turns_kept) {
+            keep_turn(state.scene_turns, mission.first_scene, 0);
+        }
+    }
     carry_out(game, mission, state, mission.at_start, step, done, rules);
     // What "of the start" and "since the start" mean: the map as its author has made it.
     for (std::size_t i = 0; i < mission.bases.size() && i < state.bases.size(); ++i) {
         state.bases[i] = std::max<std::int64_t>(condition_value(game, mission, state, mission.bases[i]), 0);
     }
     run_triggers(game, mission, state, step, done, rules, true);
+    drop_gone(game, mission, state);
     return step;
 }
 
@@ -850,13 +1044,23 @@ MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionSta
     const bool lost = is_lost(game, mission, state, usual, step);
     // An event that ended the map said how; otherwise a victory counts before a defeat.
     if (state.result.empty()) {
-        const bool usual_counts = mission.usual_victory_wins || mission.usual_victory_too;
-        if (all_reached(mission, state) || (usual_counts && usual == UsualEnd::human_won)) {
+        const bool usual_won =
+            (mission.usual_victory_wins || mission.usual_victory_too) && usual == UsualEnd::human_won;
+        if (state.play_on == PlayOn::chosen) {
+            // The victory is safe: whatever ends the map now, it is won. So it is with nothing left to do.
+            if (usual_won || lost || !optional_goal_open(mission, state)) {
+                state.result = kMissionWon;
+            }
+        } else if (all_reached(mission, state) && !usual_won && plays(game, mission.human)) {
+            win(mission, state);
+        } else if (all_reached(mission, state) || usual_won) {
             state.result = kMissionWon;
         } else if (lost) {
             state.result = kMissionLost;
         }
     }
+    drop_gone(game, mission, state);
+    state.asked = 0;
     if (step.dropped != 0) {
         OPENMOO2_LOG_WARN("sim", "campaign: turn {}: {} orders above the limit of {} dropped", mission_turn(game),
                           step.dropped, kMissionOrdersPerTurn);

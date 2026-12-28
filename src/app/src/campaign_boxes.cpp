@@ -6,6 +6,7 @@
 #include <format>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "campaign_script.hpp"
@@ -137,6 +138,9 @@ struct Words {
                    .level = run.level,
                    .date_separator = ui::stardate_separator(unit_language(session)),
                    .money_unit = std::string{ui::money_unit(unit_language(session))}};
+        if (saved != nullptr && context.map != nullptr) {
+            context.now = std::int64_t{save::full_stardate(*saved)} + context.map->date - campaign::kUsualDate;
+        }
     }
     Words(const Words&) = delete;
     Words& operator=(const Words&) = delete;
@@ -220,6 +224,11 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
         out += (out.empty() ? "" : "\n\n") + campaign_words(session, en, de);
     };
     const bool usual = game.mission.usual_victory_wins;
+    const bool won = game.state.play_on == sim::PlayOn::chosen;
+    if (won) {
+        head("The map is won, nothing takes that away. You play on.",
+             "Die Karte ist gewonnen, das nimmt dir niemand mehr. Du spielst weiter.");
+    }
     for (const bool required : {true, false}) {
         bool first = true;
         for (std::size_t i = 0; i < map.goals.size() && i < game.state.goals.size(); ++i) {
@@ -245,6 +254,9 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
             out += "\n- " +
                    campaign_words(session, "You take the home of the invaders", "Du eroberst die Heimat der Invasoren");
         }
+    }
+    if (won) {
+        return out;
     }
     head("The map is lost when:", "Die Karte ist verloren, wenn:");
     for (std::size_t i = 0; i < map.failures.size(); ++i) {
@@ -320,8 +332,11 @@ std::string message_text(const Session& session, const Words& words, const sim::
 
 std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& words) {
     std::vector<CampaignBox> out;
+    const campaign::Map& map = game.station().map;
+    // Behind a talk the pages may hang on what was answered there; else on the story as the map was entered with it.
+    const std::vector<std::int64_t>& known = map.first_scene.empty() ? game.run.variables : game.state.variables;
     for (const campaign::Page& page :
-         campaign::pages_now(game.package->campaign, game.run, game.station().map.briefing)) {
+         campaign::shown_now(game.package->campaign, map.briefing, known, game.run.level)) {
         out.push_back({words.say(game.station().title), words.say(page.text)});
     }
     return out;
@@ -583,12 +598,13 @@ std::vector<ui::SpokenLine> spoken(const Words& words, const std::vector<campaig
 
 }  // namespace
 
-std::vector<StoryItem> sequence_story(const Session& session, const campaign::Package& package,
-                                      const campaign::Run& run, const CampaignSeat& seat) {
+SequencePart sequence_story(const Session& session, const campaign::Package& package, const campaign::Run& run,
+                            const CampaignSeat& seat, std::size_t from) {
     const Words words{session, package, run, seat};
     const campaign::Station& station = *package.campaign.station(run.station);
     const std::string title = words.say(station.title);
-    std::vector<StoryItem> out;
+    SequencePart part;
+    std::vector<StoryItem>& out = part.items;
     const auto say = [&](const campaign::Room& room, std::vector<ui::SpokenLine> lines) {
         const bool same =
             !out.empty() && out.back().clip < 0 && room.kind != campaign::RoomKind::box && out.back().room == room;
@@ -597,7 +613,12 @@ std::vector<StoryItem> sequence_story(const Session& session, const campaign::Pa
         }
         std::ranges::move(lines, std::back_inserter(out.back().lines));
     };
-    for (const campaign::Step& step : campaign::pages_now(package.campaign, run, station.sequence.steps)) {
+    const std::vector<campaign::Step>& steps = station.sequence.steps;
+    for (part.next = from; part.next < steps.size() && part.asks == nullptr; ++part.next) {
+        const campaign::Step& step = steps[part.next];
+        if (!campaign::holds(package.campaign, step.when, run.variables, run.level)) {
+            continue;
+        }
         switch (step.kind) {
             case campaign::StepKind::text:
                 say({}, {{.text = words.say(step.text)}});
@@ -614,18 +635,74 @@ std::vector<StoryItem> sequence_story(const Session& session, const campaign::Pa
             case campaign::StepKind::scene:
                 if (const campaign::Scene* const scene = package.campaign.scene(step.scene); scene != nullptr) {
                     say(scene->room, spoken(words, scene->talk, run.variables, run.level));
+                    part.asks = scene->answers.empty() ? nullptr : scene;
                 }
                 break;
         }
     }
+    return part;
+}
+
+namespace {
+std::unique_ptr<Words> words_at(const Session& session, const TalkPlace& at) {
+    return at.seat != nullptr ? std::make_unique<Words>(session, at.package, at.run, *at.seat)
+                              : std::make_unique<Words>(session, at.package, at.run, at.variables);
+}
+}  // namespace
+
+std::vector<ui::SpokenLine> talk_lines(const Session& session, const TalkPlace& place,
+                                       const std::vector<campaign::TalkLine>& lines) {
+    return spoken(*words_at(session, place), lines, place.variables, place.run.level);
+}
+
+std::string talk_title(const Session& session, const TalkPlace& place) {
+    return words_at(session, place)->say(place.package.campaign.station(place.run.station)->title);
+}
+
+std::shared_ptr<StoryQuestion> talk_question(const Session& session, const TalkPlace& place,
+                                             const campaign::Scene& scene, std::uint32_t used,
+                                             const std::function<bool(std::size_t answer)>& open,
+                                             std::function<ui::Transition(std::size_t answer)> choose) {
+    const auto words = words_at(session, place);
+    auto out = std::make_shared<StoryQuestion>();
+    if (const auto said = spoken(*words, scene.talk, place.variables, place.run.level); !said.empty()) {
+        out->text = said.back().who.empty() ? said.back().text : said.back().who + ": " + said.back().text;
+    }
+    std::vector<std::size_t> places;
+    std::optional<std::size_t> last;  // the first that is open and ends the talk
+    for (std::size_t i = 0; i < scene.answers.size(); ++i) {
+        if ((used >> i & 1U) != 0) {
+            continue;
+        }
+        const campaign::SceneAnswer& a = scene.answers[i];
+        ui::ChoiceOption option{.text = words->say(a.text), .open = open(i)};
+        if (!option.open) {
+            option.reason = a.needs_text.empty() ? campaign_words(session, "Not possible now", "Jetzt nicht möglich")
+                                                 : words->say(a.needs_text);
+        } else if (!a.again && !last) {
+            last = places.size();
+        }
+        out->options.push_back(std::move(option));
+        places.push_back(i);
+    }
+    out->by_itself = last.value_or(0);
+    out->choose = [places = std::move(places), choose = std::move(choose)](std::size_t option) {
+        return option < places.size() ? choose(places[option]) : ui::Transition::stay();
+    };
     return out;
 }
 
-StoryItem scene_story(const Session& session, const CampaignGame& game, const campaign::Scene& scene) {
+std::string open_goals_text(const Session& session, const CampaignGame& game) {
     const Words words{session, *game.package, game.run, game.state.variables};
-    return {.title = words.say(game.station().title),
-            .room = scene.room,
-            .lines = spoken(words, scene.talk, game.state.variables, game.run.level)};
+    const campaign::Map& map = game.station().map;
+    std::string out;
+    for (std::size_t i = 0; i < map.goals.size() && i < game.state.goals.size(); ++i) {
+        const sim::GoalProgress& goal = game.state.goals[i];
+        if (!map.goals[i].required && goal.shown && goal.state == sim::GoalState::open) {
+            out += "\n- " + campaign::goal_sentence(words.texts, map.goals[i], words.context);
+        }
+    }
+    return out;
 }
 
 ui::Transition show_campaign_fork(Session& session, const campaign::Package& package, const campaign::Run& run,

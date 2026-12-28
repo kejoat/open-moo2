@@ -172,7 +172,7 @@ the campaign does not have, more empires than the first galaxy holds, an own rac
 | ids in `rules.open` | 200 |
 | empires on a map | 13; the smallest galaxy holds 8 unless its rules give it more stars |
 | options of a choice, steps of a sequence | 6, 100 |
-| scenes, lines of one | 200, 40 |
+| scenes, lines of one, answers of one, lines of a reply | 200, 40, 6, 40 |
 | conditions inside conditions | 4 levels |
 
 A flag or a counter cannot be asked for in `start` and `only_if` yet: these are decided when the campaign begins. A goal can ask for one in its `when`.
@@ -226,9 +226,9 @@ Several people at one computer: every empire has its own counts, `who` names it.
 
 ## 10. Somebody speaks
 
-In the rooms the game has: on a map with an event, between two maps with a step. The sample [`the-visitors`](design/campaign-format/the-visitors/campaign.json) uses each room once.
+In the rooms the game has: on a map with an event, between two maps with a step. The sample [`the-visitors`](design/campaign-format/the-visitors/campaign.json) uses each room.
 
-**A scene** is a talk that is only listened to. It stands in the list `scenes` at the top of the file, so maps and sequences share it:
+**A scene** is a talk. The player listens, and he can answer when it has `answers` (below). It stands in the list `scenes` at the top of the file, so maps and sequences share it:
 
 ```json
 "scenes": [
@@ -254,6 +254,7 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 | You want | You write |
 |---|---|
 | a talk in the middle of a map | `{ "do": "scene", "scene": "offer" }` in `then` of an event or a goal, or in `at_start` |
+| one before the briefing of a map | `"briefing": { "scene": "offer", "pages": [...] }`; `pages` may then be left out. They can hang on what was answered |
 | one between two maps | a step `{ "show": "scene", "scene": "offer" }` of a sequence |
 | one line in a room between two maps | a step `{ "show": "game_scene", "scene": "news", "by": { "name": "speaker.name" }, "text": "evening.news" }`, with `race` or `leader` as in `room`. Steps behind each other in the same room are one talk |
 | a clip of the game | a step `{ "show": "game_video", "clip": "defeat", "text": "after.it" }`; `text` comes in a box behind it and may be left out |
@@ -265,11 +266,56 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 - **A talk that waits is in the save.** Whoever saves in the middle of it hears it once more from its first line; whoever has heard or left it does not. While a scene still waits it is not shown a second time.
 - **Any key and a click go on,** Escape leaves the talk, and between two maps the whole sequence. Its `then` happens all the same.
 - **Between two maps no empire can speak,** for there is none: use a name or a leader. The checks say so, and also when an empire of `by` is not on the map that shows the scene.
-- **An empire that is gone can still speak:** its last words, for example.
+- **An empire that is gone can still speak:** its last words, for example. A talk with a question goes away when everybody who speaks in it is gone.
 - **Long texts** turn their pages by themselves; a room has room for four rows with the name. A line `---` begins a new page. Short sentences look best.
 - **Pictures, clips, music** come from the player's own data. If a room is missing or damaged, its words come in the usual box, and the player reads once why. A missing clip is left out, and its text stays. The story goes on in any case.
 - **A name** in `by` should fit on one row, about 35 letters. A longer one stands before the words instead of above them; the log of the game says which.
-- Answers of the player in such a talk are not there yet.
+
+### The player answers
+
+```json
+"answers": [
+  { "id": "why", "text": "offer.why", "reply": [{ "by": "rival", "text": "offer.because" }], "again": true },
+  { "id": "yes", "text": "offer.yes", "reply": [{ "by": "rival", "text": "offer.thanks" }],
+    "then": [{ "do": "set_treaty", "who": "you", "whom": "rival", "treaty": "trade" }] },
+  { "id": "price", "text": "offer.price", "needs": { "is": "treasury", "who": "you", "at_least": 200 }, "needs_text": "offer.poor", "to": "offer_price" }
+]
+```
+
+| Field of an answer | What it does |
+|---|---|
+| `id`, `text` | its name, and what the player says; 1 to 6 answers |
+| `needs` | a condition; while it is not true the answer is shown dimmed and cannot be given. `needs_text` says why |
+| `reply` | lines as in `talk`, told behind the answer |
+| `then` | effects, as in an event. They happen at once, not at the end of the turn; what they tell comes behind the talk |
+| `"again": true` | behind the reply the question comes back without this answer |
+| `to` | the talk goes on with this scene. It must stand **later** in the list `scenes`, and so must a scene that `then` shows: every talk ends |
+
+- **One answer must have neither `needs` nor `again`,** so that the player always finds an end. The check says when there is none.
+- **The last line of the talk is the question:** it stands above the answers.
+- **On a map** `needs` may ask for everything that a goal can ask for. **Between two maps** only for `flag`, `counter`, `difficulty`, `chosen`, `race_pick`, and `then` has only `set_flag` and `add`; what is told behind it may hang on them.
+- **The turn does not end before the player has answered.** With Escape or CLOSE he can look at the map first; TURN asks again. Before the briefing, and when the map is over, he has to answer; between two maps Escape asks whether he wants to leave the campaign.
+- **A goal that an answer makes true** counts at the end of the turn, as always. `end_map` ends the map behind the talk.
+- **Without a player** (`--turns`), the first answer counts that can be given and has no `again`.
+
+### Later, and when he asks himself
+
+| Condition | Fields | True when |
+|---|---|---|
+| `after` | `turns`, and one of `event`, `goal`, `scene` | the event happened, the goal was reached, the scene was shown at least so many turns ago. Never is never true |
+| `asked_for` | `who` (the player's empire), `whom` | the player has opened a talk with that empire in the turn that ends |
+
+Let `asked_for` never stand alone: who does not talk to anybody would never see the event. `{ "any": [ { "is": "asked_for", ... }, { "is": "turn_reached", "turn": 20 } ] }` brings it in any case; the check warns.
+
+### The date of a map
+
+`"date": 41200` in a map lets it begin with stardate 4120.0 instead of 3500.0 (10000 to 90000). **Only what the player sees changes:** `turn_reached` and `until_turn` go on counting the turns of the map. `{date}` in a text is the date of that moment;
+behind a map it is the date of its end, and before the first map there is none.
+
+### Playing on
+
+Nothing has to be written for it. When the last required goal is reached and an optional one that the player sees is still open, he is asked whether he goes on with the story or plays on. The victory is safe then: no defeat takes it away, silver and the points for a quick
+victory count from the turn of the victory. He goes on with the key O, or when nothing is left to reach. A map whose guide goes to the end does not ask.
 
 ## 11. Fields of the other conditions and effects
 
@@ -298,7 +344,7 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 | `group_lost` | `group` | the group was there and no ship of it is left |
 | `group_at` | `group`, `place`, (`count`) | so many of them are in orbit there |
 
-The conditions of section 9 and `chosen`, `race_pick` (section 4) have their fields there. `all`, `any` and `not` hold conditions.
+The conditions of section 9, `after` and `asked_for` (section 10) and `chosen`, `race_pick` (section 4) have their fields there. `all`, `any` and `not` hold conditions.
 
 | Effect (`"do"`) | Fields | What happens |
 |---|---|---|

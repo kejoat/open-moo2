@@ -440,6 +440,7 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<save::Lo
         slot.owner = std::format("{}, {}", player.leader, player.race);
     }
     slot.stardate_x10 = save::full_stardate(s);
+    slot.date_shift = shift_of_save(loaded->sidecar ? &*loaded->sidecar : nullptr);
     if (!slot.remake && s.header.header_u32_0 != save::kFormatVersion) {
         slot.state = SlotState::damaged;
         slot.trouble = SaveTrouble::other_version;
@@ -722,7 +723,7 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
                             "write over it.",
                             what, name);
         }
-        const std::string date = stardate_text(session, w.stardate);
+        const std::string date = stardate_text(session, w.stardate, w.date_shift);
         const std::string there =
             w.same_game       ? (de ? std::format("einen anderen Stand dieser Partie (Sternzeit {})", date)
                                     : std::format("another state of this game (stardate {})", date))
@@ -776,7 +777,7 @@ std::string kept_question(const Session& session, int number) {
         return {};
     }
     const bool de = session.language == Language::german;
-    const std::string date = stardate_text(session, w.stardate);
+    const std::string date = stardate_text(session, w.stardate, w.date_shift);
     const std::string there = w.same_game ? (de ? std::format("ein anderer Stand dieser Partie: Sternzeit {}", date)
                                                 : std::format("another state of this game: stardate {}", date))
                               : w.stardate == 0
@@ -1029,7 +1030,7 @@ std::string older_game_question(const Session& session, const ContinueGame& foun
                  : std::format("{} is damaged or incomplete.", name);
     }
     const std::string other = content::to_utf8(found.slot.file.filename());
-    const std::string date = stardate_text(session, found.slot.stardate_x10);
+    const std::string date = stardate_text(session, found.slot.stardate_x10, found.slot.date_shift);
     if (!surely_later(newer.file, found.slot.file)) {
         return de ? std::format("{} Es gibt einen anderen Spielstand: {}, Sternzeit {}. Soll er geladen werden?", why,
                                 other, date)
@@ -1046,7 +1047,7 @@ namespace {
 // at it when `beside`, a state on the same map, has another one.
 std::string state_words(const Session& session, const GameProgress& p, bool campaign, const GameProgress& beside) {
     const bool de = session.language == Language::german;
-    const std::string date = stardate_text(session, p.stardate);
+    const std::string date = stardate_text(session, p.stardate, p.date_shift);
     if (!campaign) {
         return de ? std::format("Sternzeit {}", date) : std::format("stardate {}", date);
     }

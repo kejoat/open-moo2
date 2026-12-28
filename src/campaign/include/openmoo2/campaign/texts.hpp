@@ -83,6 +83,7 @@ struct TextContext {
     // The way the game's data write a date and money: the map's separator and unit (#873).
     char date_separator = '.';
     std::string money_unit = "BC";
+    std::int64_t now = -1;  // {date}: the stardate x 10 as it is shown, -1 = there is no map
 };
 // Replaces {race:5}, {place:gate} ... ; what is not known stays as it is.
 [[nodiscard]] std::string fill_placeholders(std::string_view text, const TextContext& context);
@@ -100,7 +101,7 @@ struct TextContext {
 // A goal: the author's text or the sentence of its condition, with "for 5 turns" and "by stardate 3510.0".
 [[nodiscard]] std::string goal_sentence(const Texts& texts, const Goal& goal, const TextContext& context);
 [[nodiscard]] std::string failure_sentence(const Texts& texts, const Failure& failure, const TextContext& context);
-// "3510.0" for the end of turn `turn`, with the separator of the map.
-[[nodiscard]] std::string stardate_text(std::int64_t turn, char separator);
+// "3510.0" for the end of turn `turn` of a map that begins with the date `start`, with the separator of the map.
+[[nodiscard]] std::string stardate_text(std::int64_t turn, char separator, std::int64_t start = kUsualDate);
 
 }  // namespace openmoo2::campaign

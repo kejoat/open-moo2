@@ -166,12 +166,10 @@ TEST_CASE("campaign rooms: each mistake is a sentence with its line and value, i
     // The clip.
     says(R"("clip": "defeat")", R"("clip": "defeet")", "do you mean \"defeat\"?", "meinst du \"defeat\"?");
     says(R"("clip": "defeat", )", "", "needs \"clip\"", "braucht \"clip\"", false, "\"game_video\"");
-    // Between two maps nobody is asked to do anything, and answers come later.
+    // Between two maps the galaxy does not change.
     says(R"("links": [{ "to": "good" }] },)",
          R"("then": [{ "do": "scene", "scene": "plain" }], "links": [{ "to": "good" }] },)",
          "only \"set_flag\" and \"add\" are possible", "Nur \"set_flag\" und \"add\" sind möglich");
-    says(R"({ "id": "plain", )", R"({ "id": "plain", "answers": [], )", "cannot play that yet: \"answers\" of a scene",
-         "noch nicht spielen: \"answers\" einer Szene");
 }
 
 TEST_CASE("campaign rooms: at most 200 scenes with 1 to 40 lines each", "[campaign][authors]") {
@@ -265,7 +263,7 @@ TEST_CASE("campaign rooms: scenes that wait come back out of a save in their ord
     CHECK_FALSE(sim::fits_mission(mission, state));
 }
 
-TEST_CASE("campaign rooms: the sample uses each room once, without a warning", "[campaign]") {
+TEST_CASE("campaign rooms: the sample uses each room, without a warning", "[campaign]") {
     const auto files = read_folder(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "docs" / "design" / "campaign-format" /
                                    "the-visitors");
     REQUIRE(files);
@@ -289,6 +287,6 @@ TEST_CASE("campaign rooms: the sample uses each room once, without a warning", "
     }
     for (const RoomKind kind :
          {RoomKind::box, RoomKind::audience, RoomKind::news, RoomKind::invaders, RoomKind::council, RoomKind::leader}) {
-        CHECK(used.count(kind) == 1);
+        CHECK(used.contains(kind));
     }
 }

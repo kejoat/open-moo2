@@ -17,7 +17,10 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/audio/stream.hpp"
@@ -25,6 +28,9 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/room_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -57,7 +63,7 @@ std::shared_ptr<const campaign::Package> sample(bool clip = false) {
 // The windows in which the campaign speaks; everything else is the player's.
 bool speaks(std::string_view name) {
     return name.starts_with("room-") || name == "portrait-box" || name == "titled-box" || name == "notice-box" ||
-           name == "video" || name == "event-clip";
+           name == "video" || name == "event-clip" || name == "choice-box";
 }
 
 struct Program {
@@ -66,8 +72,10 @@ struct Program {
     ui::ScreenStack stack{};
     audio::NullSink sink{};
     bool mouse = false;
-    Names seen{};         // windows in their order, one that stays with another page once
-    std::string words{};  // everything that was said
+    Names seen{};                // windows in their order, one that stays with another page once
+    std::string words{};         // everything that was said
+    std::vector<int> answers{};  // the options that are taken, in their order; behind them always the last one
+    std::size_t answered = 0;
 
     Program(const std::string& data, const fs::path& saves, Language language) {
         options.headless = true;
@@ -104,8 +112,35 @@ struct Program {
             stack.tick();
         }
     }
+    // Takes an option of a question, with its number or with the mouse.
+    void answer(const ui::ChoiceBoxScreen& box) {
+        const std::size_t option =
+            answered < answers.size() ? static_cast<std::size_t>(answers[answered]) : box.options().size() - 1;
+        ++answered;
+        REQUIRE(option < box.options().size());
+        INFO("option " << option << " of " << box.words().text);
+        ui::InputEvent e;
+        if (!mouse) {
+            e.key = ui::Key::character;
+            e.character = static_cast<char>('1' + option);
+            stack.handle(e);
+            return;
+        }
+        const auto at = box.option_rect(option);
+        REQUIRE(at.has_value());
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            e.pos = {at->x + at->w / 2, at->y + 3};
+            stack.handle(e);
+        }
+    }
     void input(ui::Key key) {
         const ui::Screen* const before = stack.top();
+        if (const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(before);
+            box != nullptr && key == ui::Key::enter) {
+            answer(*box);
+            return;
+        }
         if (!mouse || key == ui::Key::escape) {
             ui::InputEvent e;
             e.key = key;
@@ -136,6 +171,11 @@ struct Program {
             add(portrait->pages()[portrait->page()]);
         } else if (const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(now)) {
             words += box->text() + " ";
+        } else if (const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(now)) {
+            words += choice->words().text + " ";
+            for (const ui::ChoiceOption& o : choice->options()) {
+                words += o.text + " " + (o.open ? "" : o.reason + " ");
+            }
         } else if (const auto* notice = dynamic_cast<const ui::NoticeBoxScreen*>(now)) {
             words += notice->text() + " ";
         }
@@ -249,29 +289,40 @@ TEST_CASE("campaign rooms: the sample from its first word to its end, by keys an
             CHECK(p.top() == "room-news");
             CHECK(p.session.pending_reports.empty());
             p.listen();
-            // The evening, then on the map the briefing, the goals and the adviser of its start.
-            CHECK(p.seen == Names{"room-news", "video", "titled-box", "room-audience", "titled-box", "titled-box",
-                                  "portrait-box"});
+            // The evening, then on the map the adviser, who asks whether anything else is needed, the briefing, the
+            // goals.
+            CHECK(p.seen == Names{"room-news", "video", "titled-box", "room-audience", "portrait-box", "choice-box",
+                                  "titled-box", "titled-box"});
             for (const char* const key : {"evening.news", "evening.film", "evening.envoy_goes", "harbour.briefing",
                                           "adviser.one", "adviser.two", "envoy.name"}) {
                 INFO(key);
-                CHECK(p.heard(key));
+                CHECK(p.heard(key, key == std::string_view{"harbour.briefing"} ? 12 : 30));  // then comes the date
             }
             CHECK(p.words.find('{') == std::string::npos);
             CHECK(p.top() != "portrait-box");
             REQUIRE(p.session.campaign);
             CHECK(p.session.campaign->state.scenes.empty());
-            CHECK(p.session.campaign->state.variables == std::vector<std::int64_t>{1});
+            CHECK(p.session.campaign->state.variables == std::vector<std::int64_t>{1, 0, 0});
+            // As the player's data write it.
+            CHECK((p.words.find("4120,0") != std::string::npos || p.words.find("4120.0") != std::string::npos));
 
+            // The guest: why, then the lamps go out; the reply comes in his room.
             p.seen.clear();
+            p.answers = {0, 0};
+            p.answered = 0;
             p.turn();
             CHECK(app::scene_waits(p.session));
             p.listen();
-            CHECK(p.times("room-invaders") == 1);
-            CHECK(p.heard("guest.two"));
+            CHECK(p.answered == 2);
+            CHECK(p.times("choice-box") == 2);
+            for (const char* const key : {"guest.two", "guest.because", "guest.pleased"}) {
+                CHECK(p.heard(key, 20));
+            }
+            CHECK(p.session.campaign->state.variables[1] == 1);
+            const std::size_t rooms = p.times("room-invaders");
             p.turn();
             p.listen();
-            CHECK(p.times("room-invaders") == 1);  // not again
+            CHECK(p.times("room-invaders") == rooms);  // not again
             CHECK(p.times("room-council") == 0);
             p.turn();
             p.listen();
@@ -280,11 +331,16 @@ TEST_CASE("campaign rooms: the sample from its first word to its end, by keys an
             CHECK(p.heard("assembly.heard"));  // the flag of the evening
 
             p.seen.clear();
+            p.answers = {0};
+            p.answered = 0;
             p.end_map();
             p.listen();
             CHECK(p.top() == "main-menu");
             CHECK(p.heard("farewell.one"));
+            CHECK(p.heard("farewell.burn"));
             CHECK(p.heard("end.text"));
+            CHECK(p.heard("end.dark"));  // of the answer on the map
+            CHECK(p.heard("end.lamp"));  // and of the one behind it
         }
     }
 }
@@ -322,6 +378,7 @@ TEST_CASE("campaign rooms: a save in the middle of a talk neither loses nor repe
         behind.load(start);
         behind.listen();
         CHECK(behind.times("titled-box") >= 2);  // the briefing and the goals come again, as before
+        CHECK(behind.times("choice-box") == 0);
         CHECK(behind.times("portrait-box") == 0);
     }
     // In the middle of the map: before anything was seen, on the second page of the talk, and behind it.
@@ -342,7 +399,7 @@ TEST_CASE("campaign rooms: a save in the middle of a talk neither loses nor repe
         other.load(file);
         CHECK(app::scene_waits(other.session) == (times == 1));
         other.listen();
-        CHECK(other.times("room-invaders") == static_cast<std::size_t>(times));
+        CHECK((other.times("room-invaders") > 0) == (times == 1));
         CHECK(other.heard("guest.one") == (times == 1));
         CHECK(other.session.campaign->state == p.session.campaign->state);
         // Whoever has only listened has done something that is worth saving: else it would come once more.
@@ -353,7 +410,7 @@ TEST_CASE("campaign rooms: a save in the middle of a talk neither loses nor repe
     ends.load(before);
     ends.end_map();
     ends.listen();
-    REQUIRE(ends.times("room-invaders") == 1);
+    REQUIRE(ends.times("room-invaders") >= 1);
     const auto room = std::ranges::find(ends.seen, "room-invaders");
     CHECK(std::find(room, ends.seen.end(), "titled-box") != ends.seen.end());
     CHECK(ends.top() == "main-menu");
@@ -396,13 +453,13 @@ TEST_CASE("campaign rooms: two who wait speak one after the other, a save betwee
     p.turn();
     auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
     REQUIRE(game->state.scenes.size() == 1);
-    game->state.scenes.push_back({.scene = 2, .turn = 1});  // the assembly, behind the cold guest
+    game->state.scenes.push_back({.scene = 3, .turn = 1});  // the assembly, behind the cold guest
     p.session.campaign = game;
     p.show_map();
     p.listen("room-council");
-    CHECK(p.times("room-invaders") == 1);
+    CHECK(p.times("room-invaders") >= 1);
     REQUIRE(p.top() == "room-council");
-    CHECK(p.session.campaign->state.scenes == std::vector<sim::WaitingScene>{{.scene = 2, .turn = 1}});
+    CHECK(p.session.campaign->state.scenes == std::vector<sim::WaitingScene>{{.scene = 3, .turn = 1}});
     REQUIRE(app::save_to_slot(p.session, 1, "two").empty());
     Program other{dir, saves, Language::english};
     other.load(app::game_save_path(other.session, saves, "SAVE1"));
@@ -428,14 +485,21 @@ TEST_CASE("campaign rooms: a scene without a line for now is not announced and g
         });
     };
     CHECK(app::somebody_speaks(p.session));
+    CHECK(app::question_waits(p.session));
+    CHECK_FALSE(announced());  // it says that somebody waits for an answer
+    // The same scene without its question.
+    auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
+    game->mission.talks.clear();
+    p.session.campaign = game;
     CHECK(announced());
     // Every line of the scene that waits now asks for a flag that is not set.
-    auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
+    game = std::make_shared<app::CampaignGame>(*game);
     auto package = std::make_shared<campaign::Package>(*game->package);
-    game->state.variables = {0};
+    game->state.variables = {0, 0, 0};
     for (campaign::TalkLine& line : package->campaign.scenes.at(1).talk) {
         line.when = {campaign::Condition{.kind = sim::ConditionKind::flag, .ref = "listened"}};
     }
+    package->campaign.scenes.at(1).answers.clear();
     game->package = package;
     p.session.campaign = game;
     CHECK(app::scene_waits(p.session));
@@ -447,7 +511,7 @@ TEST_CASE("campaign rooms: a scene without a line for now is not announced and g
     CHECK_FALSE(app::scene_waits(p.session));
 }
 
-TEST_CASE("campaign rooms: without the picture of the box the rooms are shown all the same (needs MOO2_LBX_DIR)",
+TEST_CASE("campaign rooms: without the picture of the box a plain one asks and tells (needs MOO2_LBX_DIR)",
           "[app][campaign][damage][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
@@ -459,11 +523,15 @@ TEST_CASE("campaign rooms: without the picture of the box the rooms are shown al
     p.listen();
     CHECK(p.times("room-news") == 1);
     CHECK(p.times("room-audience") == 1);
-    CHECK(p.times("titled-box") == 0);
+    CHECK(p.times("choice-box") >= 1);
+    CHECK(p.heard("adviser.two"));
     p.turn();
+    p.answers = {1};
+    p.answered = 0;
     p.listen();
-    CHECK(p.times("room-invaders") == 1);
+    CHECK(p.times("room-invaders") >= 1);
     CHECK(p.heard("guest.two"));
+    CHECK(p.session.campaign->state.variables[1] == 1);
     CHECK_FALSE(app::scene_waits(p.session));
     std::error_code ec;
     fs::remove_all(root, ec);
@@ -486,12 +554,16 @@ TEST_CASE("campaign rooms: Escape leaves the whole sequence, and a talk on the m
         p.input(ui::Key::escape);
         REQUIRE(p.session.campaign);  // the map is there, and the story knows of the evening
         CHECK(p.session.campaign->run.station == "harbour");
-        CHECK(p.session.campaign->state.variables == std::vector<std::int64_t>{1});
+        CHECK(p.session.campaign->state.variables == std::vector<std::int64_t>{1, 0, 0});
         p.listen("portrait-box");
         REQUIRE(p.top() == "portrait-box");
         p.input(ui::Key::escape);
+        // Up to his question; before the briefing that has to be answered.
+        REQUIRE(p.top() == "choice-box");
+        p.input(ui::Key::escape);
+        CHECK(p.top() == "choice-box");
+        p.listen();
         CHECK(p.session.campaign->state.scenes.empty());
-        CHECK(p.top() != "portrait-box");
     }
 }
 
@@ -513,7 +585,8 @@ TEST_CASE("campaign rooms: a small film stands over the map, and Escape in it le
         p.listen();
         CHECK(p.top() == "main-menu");
         CHECK(p.heard("farewell.one") == !escape);
-        CHECK(p.heard("end.text"));  // the ending is another station
+        CHECK(p.heard("farewell.two"));  // the question comes also to who leaves the rest
+        CHECK(p.heard("end.text"));      // the ending is another station
     }
 }
 
@@ -538,7 +611,7 @@ TEST_CASE("campaign rooms: without the rooms, or with damaged ones, the words co
         p.listen();
         CHECK(p.top() == "main-menu");
         for (const std::string& name : p.seen) {
-            CHECK((name == "titled-box" || name == "notice-box"));
+            CHECK((name == "titled-box" || name == "notice-box" || name == "choice-box"));
         }
         for (const char* const key :
              {"evening.news", "evening.film", "evening.envoy", "evening.envoy_goes", "adviser.one", "adviser.two",
@@ -557,4 +630,265 @@ TEST_CASE("campaign rooms: without the rooms, or with damaged ones, the words co
     }
     std::error_code ec;
     fs::remove_all(root, ec);
+}
+
+TEST_CASE("campaign talks: a question can be put off, TURN asks again, and the turn does not end (needs MOO2_LBX_DIR)",
+          "[app][campaign][saves][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-talks-later") / "saves";
+    Program p{dir, saves, Language::english};
+    p.start();
+    p.listen();
+    p.turn();
+    p.listen("choice-box");
+    REQUIRE(p.top() == "choice-box");
+    p.input(ui::Key::escape);
+    p.wait();
+    // The map stands there; the talk does not come back by itself.
+    for (int n = 0; n < 12; ++n) {
+        p.wait();
+        CHECK_FALSE(speaks(p.top()));
+        if (p.top() != "galaxy-map") {  // the usual windows of the turn
+            p.input(n % 2 == 0 ? ui::Key::escape : ui::Key::enter);
+        }
+    }
+    INFO(p.top());
+    CHECK_FALSE(app::scene_waits(p.session));
+    CHECK(app::question_waits(p.session));
+    CHECK_FALSE(app::end_turn(p.session).empty());
+    const auto date = save::full_stardate(*p.session.save);
+    REQUIRE(app::save_to_slot(p.session, 1, "later").empty());
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(p.stack.top());
+    REQUIRE(map != nullptr);
+    p.stack.request(map->press_turn());
+    p.seen.clear();
+    p.answers = {1};
+    p.answered = 0;
+    p.listen();
+    CHECK(p.times("choice-box") == 1);
+    CHECK(save::full_stardate(*p.session.save) == date);
+    CHECK_FALSE(app::question_waits(p.session));
+    // A load asks at once.
+    Program other{dir, saves, Language::english};
+    other.load(app::game_save_path(other.session, saves, "SAVE1"));
+    CHECK(app::scene_waits(other.session));
+    other.answers = {1};
+    other.listen();
+    CHECK(other.session.campaign->state == p.session.campaign->state);
+    // Another human at the computer is not asked.
+    Program seat{dir, saves, Language::english};
+    seat.load(app::game_save_path(seat.session, saves, "SAVE1"));
+    seat.session.viewer = 1;
+    CHECK_FALSE(app::question_waits(seat.session));
+}
+
+TEST_CASE(
+    "campaign talks: the same answers give the same game, also through a save and in the replay "
+    "(needs MOO2_LBX_DIR)",
+    "[app][campaign][saves][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-talks-same") / "saves";
+    std::vector<save::SaveFile> ends;
+    std::vector<sim::MissionState> states;
+    std::vector<std::vector<std::string>> journals;
+    for (const bool through : {false, true}) {
+        Program p{dir, saves, Language::english};
+        p.session.comforts.replays = true;
+        p.start();
+        p.listen();
+        p.turn();
+        if (through) {  // in front of the question
+            p.listen("choice-box");
+            REQUIRE(app::save_to_slot(p.session, 2, "").empty());
+            p.load(app::game_save_path(p.session, saves, "SAVE2"));
+        }
+        const std::uint32_t money = p.session.save->players[0].treasury_bc;
+        p.answers = {2, 0};  // money, and the price is paid
+        p.answered = 0;
+        p.listen();
+        CHECK(p.answered == 2);
+        CHECK(p.session.save->players[0].treasury_bc + 40 == money);
+        CHECK(std::ranges::any_of(p.session.journal, [](const std::string& line) {
+            return line.find("campaign_answer 0 1 2") != std::string::npos;
+        }));
+        // What was said cannot be taken back.
+        p.session.undo.observe(p.session);
+        CHECK_FALSE(p.session.undo.take_back(p.session).has_value());
+        for (int n = 0; n < 3; ++n) {
+            p.turn();
+            p.listen();
+        }
+        // The recording plays to this very game.
+        p.session.replay.catch_up(p.session);
+        auto player = app::ReplayPlayer::open(p.session);
+        INFO((player ? std::string{} : player.error()));
+        REQUIRE(player.has_value());
+        while (!(*player)->at_end() && (*player)->problem().empty()) {
+            REQUIRE((*player)->step());
+        }
+        CHECK((*player)->problem().empty());
+        ends.push_back(*p.session.save);
+        ends.back().header.description.clear();
+        states.push_back(p.session.campaign->state);
+        journals.push_back(p.session.journal);
+    }
+    CHECK(ends[0].players == ends[1].players);
+    CHECK(ends[0].header.rng_seed == ends[1].header.rng_seed);
+    CHECK(states[0] == states[1]);
+    CHECK(journals[0] == journals[1]);
+}
+
+TEST_CASE("campaign talks: every answer once, a closed one says why and cannot be taken (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-talks-each") / "saves";
+    Program p{dir, saves, Language::german};
+    p.start();
+    p.listen();
+    p.turn();
+    REQUIRE(app::save_to_slot(p.session, 1, "").empty());
+    const fs::path file = app::game_save_path(p.session, saves, "SAVE1");
+    for (const std::vector<int>& way : std::vector<std::vector<int>>{{0, 0}, {0, 1, 1}, {0, 2}, {1}, {2, 0}, {3}}) {
+        Program one{dir, saves, Language::german};
+        one.load(file);
+        one.answers = way;
+        one.listen();
+        CHECK(one.answered == way.size());
+        CHECK(one.session.campaign->state.scenes.empty());
+        CHECK_FALSE(app::question_waits(one.session));
+    }
+    Program poor{dir, saves, Language::german};
+    poor.load(file);
+    auto game = std::make_shared<save::SaveFile>(*poor.session.save);
+    constexpr std::size_t kTreasury = 0x32;
+    std::fill_n(game->players[0].raw.begin() + kTreasury, 4, std::uint8_t{0});
+    poor.session.save = game;
+    poor.listen("choice-box");
+    const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(poor.stack.top());
+    REQUIRE(box != nullptr);
+    CHECK_FALSE(box->options().at(2).open);
+    CHECK(box->options().at(2).reason.starts_with("Daf"));
+    CHECK_FALSE(app::answer_campaign(poor.session, 1, 2).empty());
+    CHECK(app::question_waits(poor.session));
+    // Nobody is there to answer: the first that is open and ends the talk.
+    app::answer_by_itself(poor.session);
+    CHECK_FALSE(app::question_waits(poor.session));
+    CHECK(poor.session.campaign->state.variables[1] == 1);
+}
+
+TEST_CASE("campaign talks: the date of the map is shown everywhere and counts nowhere (needs MOO2_LBX_DIR)",
+          "[app][campaign][saves][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-talks-date") / "saves";
+    Program p{dir, saves, Language::english};
+    CHECK(app::date_shift(p.session) == 0);
+    p.start();
+    p.listen();
+    CHECK(save::full_stardate(*p.session.save) == 35000);
+    const std::string shown = app::stardate_text(p.session, 35000);
+    CHECK((shown == "4120.0" || shown == "4120,0"));  // as the player's data write it
+    p.show_map();
+    const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(p.stack.top());
+    REQUIRE(map != nullptr);
+    CHECK(map->view().stardate_x10 == 35000);
+    CHECK(map->view().date_shift == 6200);
+    REQUIRE(app::save_to_slot(p.session, 1, "").empty());
+    // The list of the saves knows it without the campaign.
+    Program menu{dir, saves, Language::english};
+    const app::SaveSlot slot = app::read_save_slot(app::game_save_path(menu.session, saves, "SAVE1"), 1);
+    CHECK(slot.stardate_x10 == 35000);
+    CHECK(slot.date_shift == 6200);
+    // Behind the campaign every other game has the usual dates again.
+    p.end_map();
+    p.listen();
+    REQUIRE(p.top() == "main-menu");
+    CHECK(app::date_shift(p.session) == 0);
+}
+
+TEST_CASE("campaign talks: after the victory the player plays on and ends it with the key O (needs MOO2_LBX_DIR)",
+          "[app][campaign][saves][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-talks-on") / "saves";
+    Program p{dir, saves, Language::english};
+    const auto won = [](Program& of) {
+        auto game = std::make_shared<app::CampaignGame>(*of.session.campaign);
+        game->state.result = "won";
+        game->state.goals[0].state = sim::GoalState::reached;
+        game->state.play_on = sim::PlayOn::offered;
+        of.session.campaign = game;
+        of.show_map();
+    };
+    p.start();
+    p.listen();
+    p.turn();
+    p.listen();
+    won(p);
+    REQUIRE(app::save_to_slot(p.session, 1, "").empty());
+    p.seen.clear();
+    p.answers = {1};
+    p.answered = 0;
+    p.listen();
+    CHECK(p.answered == 1);
+    REQUIRE(p.session.campaign);
+    CHECK_FALSE(app::campaign_map_ended(p.session));
+    CHECK(p.session.campaign->state.play_on == sim::PlayOn::chosen);
+    // A defeat of the game takes nothing away: the turn goes on as usual.
+    p.turn();
+    p.listen();
+    CHECK_FALSE(app::campaign_map_ended(p.session));
+    REQUIRE(app::save_to_slot(p.session, 2, "").empty());
+    // The goals (key O) say so, and ask again.
+    for (const int option : {1, 0}) {
+        p.words.clear();
+        p.answers = {option, 1};
+        p.answered = 0;
+        p.stack.request(app::open_campaign_goals(p.session));
+        p.listen();
+        CHECK(p.words.find("The map is won") != std::string::npos);
+        CHECK(p.words.find("The map is lost when") == std::string::npos);
+        CHECK((p.top() == "main-menu") == (option == 0));
+    }
+    CHECK(p.heard("farewell.two"));
+    // Saved in front of the question, and while he plays on.
+    Program asked{dir, saves, Language::german};
+    asked.load(app::game_save_path(asked.session, saves, "SAVE1"));
+    asked.answers = {0};
+    asked.listen();
+    CHECK(asked.top() == "main-menu");
+    Program on{dir, saves, Language::german};
+    on.load(app::game_save_path(on.session, saves, "SAVE2"));
+    on.listen();
+    CHECK(on.session.campaign->state.play_on == sim::PlayOn::chosen);
+    CHECK_FALSE(app::campaign_map_ended(on.session));
+}
+
+TEST_CASE("campaign talks: Classic knows none of it", "[app][campaign][classic]") {
+    const app::Options options;
+    app::Session session;
+    session.program_mode = session.game_mode = save::SidecarMode::classic;
+    CHECK_FALSE(app::start_campaign(options, session, sample(), campaign::Level::normal));
+    CHECK_FALSE(session.campaign);
+    CHECK(app::date_shift(session) == 0);
+    CHECK(app::session_view_options(session).date_shift == 0);
+    CHECK_FALSE(app::scene_waits(session));
+    CHECK_FALSE(app::question_waits(session));
+    app::note_campaign_talk(session, 1);
+    app::answer_by_itself(session);
+    CHECK_FALSE(app::answer_campaign(session, 0, 0).empty());
+    CHECK(app::open_campaign_goals(session).kind == ui::Transition::Kind::stay);
 }

@@ -38,6 +38,7 @@ struct CampaignGame {
     campaign::ScriptRun script{};  // where the script of the map stands (#159); empty without one
     int guide_step = 0;            // where the guide of the map stands (campaign_guide.hpp); saved with the map
     bool guide_to_end = false;     // its last step ended together with the map
+    bool answer_later = false;     // the player has put off a question of the story (#2101); TURN asks again
     [[nodiscard]] const campaign::Station& station() const { return *package->campaign.station(run.station); }
     [[nodiscard]] bool map_ended() const noexcept { return !state.result.empty(); }
 };
@@ -107,14 +108,30 @@ struct CampaignTurn {
 // journal.
 void store_campaign_turn(Session& session, CampaignTurn turn);
 
-// Whether somebody waits to speak to the player at the screen: an event of the map has shown a scene (#1937).
+// Whether somebody waits to speak to the player at the screen: an event of the map has shown a scene (#1937). Not
+// while the player has put off the question of one.
 [[nodiscard]] bool scene_waits(const Session& session) noexcept;
 // Whether one of those who wait has a line to say now: a scene whose lines all wait for something else goes by
 // silently.
 [[nodiscard]] bool somebody_speaks(const Session& session);
 // Lets all who wait speak, one after the other, then does what `then` says. A scene is taken away when it is over or
 // left, not when it begins: a save made in it brings it again.
+// One that asks something waits until it is answered; the player can put that off and look at the map.
 [[nodiscard]] ui::Transition show_waiting_scenes(Session& session, std::function<ui::Transition()> then = {});
+// The same for those that come before the briefing.
+[[nodiscard]] ui::Transition show_scenes_before_briefing(Session& session, std::function<ui::Transition()> then);
+
+// Whether a question waits for the player at the screen, put off or not: the turn does not end before it is answered.
+[[nodiscard]] bool question_waits(const Session& session) noexcept;
+// A question that was put off comes again with the next window.
+void ask_again(Session& session);
+// Answers scene `scene` of the campaign for the player: an order like every other one, checked, carried out at once,
+// written into the journal, and never taken back by an undo. The result is empty, or says why it was refused.
+[[nodiscard]] std::string answer_campaign(Session& session, int scene, int answer);
+// Nobody is there to answer (--turns): of every question the first answer counts that can be given and ends it.
+void answer_by_itself(Session& session);
+// The player has opened a talk with the empire, for the condition "asked_for".
+void note_campaign_talk(Session& session, int empire);
 
 // The two saves a change of maps writes by itself (#2002, docs/design/campaign.md section 21): the start of every map
 // but the first try at the first one, and the ended map before the box that says why the next one cannot start.

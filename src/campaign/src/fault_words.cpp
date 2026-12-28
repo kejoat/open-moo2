@@ -120,6 +120,35 @@ constexpr std::array kWords{
     Words{Fault::speaker_not_on_map, "In the scene \"%2\" the empire \"%1\" speaks, and it is not on this map.",
           "In der Szene \"%2\" spricht das Reich \"%1\", und auf dieser Karte gibt es das nicht.",
           "the ids in \"empires\"", "die ids in \"empires\""},
+    Words{Fault::answer_goes_back,
+          "An answer in the scene \"%1\" leads to \"%2\", which does not stand behind it. A talk only goes on, so that "
+          "it ends.",
+          "Eine Antwort in der Szene \"%1\" führt zu \"%2\", und die steht nicht dahinter. Ein Gespräch geht nur "
+          "weiter, damit es endet.",
+          "\"to\" and the effect \"scene\" of an answer name a scene later in \"scenes\"; \"again\": true asks once "
+          "more",
+          "\"to\" und die Wirkung \"scene\" einer Antwort nennen eine spätere Szene in \"scenes\"; \"again\": true "
+          "fragt noch einmal"},
+    Words{
+        Fault::answer_between_maps,
+        "The scene \"%1\" is shown between two maps, and an answer in it needs a map. There it can only change what "
+        "the campaign remembers.",
+        "Die Szene \"%1\" wird zwischen zwei Karten gezeigt, und eine Antwort darin braucht eine Karte. Dort kann sie "
+        "nur ändern, was die Kampagne sich merkt.",
+        "\"then\": \"set_flag\" and \"add\"; \"needs\": \"flag\", \"counter\", \"difficulty\", \"chosen\" and "
+        "\"race_pick\"",
+        "\"then\": \"set_flag\" und \"add\"; \"needs\": \"flag\", \"counter\", \"difficulty\", \"chosen\" und "
+        "\"race_pick\""},
+    Words{
+        Fault::no_last_answer,
+        "The question in the scene \"%1\" may have no end: one answer must always be possible and end it.",
+        "Die Frage in der Szene \"%1\" hat vielleicht kein Ende: Eine Antwort muss immer möglich sein und sie beenden.",
+        "one answer without \"needs\" and without \"again\"", "eine Antwort ohne \"needs\" und ohne \"again\""},
+    Words{Fault::asked_for_alone,
+          "This happens only if the player talks to that empire. Who never does will never see it.",
+          "Das geschieht nur, wenn der Spieler mit diesem Reich spricht. Wer das nie tut, bekommt es nie zu sehen.",
+          "\"any\": [ { \"is\": \"asked_for\" ... }, { \"is\": \"turn_reached\", \"turn\": 20 } ]",
+          "\"any\": [ { \"is\": \"asked_for\" ... }, { \"is\": \"turn_reached\", \"turn\": 20 } ]"},
     Words{Fault::text_missing, "A text is missing: \"%k1\" (%2).", "Ein Text fehlt: \"%k1\" (%2)."},
     Words{Fault::text_misspelt,
           "A text is missing: \"%k1\" (%2). There is one with the name \"%k3\", which nothing uses.",

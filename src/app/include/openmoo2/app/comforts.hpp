@@ -59,7 +59,9 @@ namespace openmoo2::app {
 [[nodiscard]] std::vector<std::int16_t> own_colony_distances(const Session& session);
 
 // The question before the quick save of a stardate (x 10) is loaded, UTF-8; `running` = a game would be lost.
-[[nodiscard]] std::string quick_load_question(const Session& session, std::int64_t stardate_x10, bool running);
+// `shift`: what the map of a campaign adds to the date (date_shift).
+[[nodiscard]] std::string quick_load_question(const Session& session, std::int64_t stardate_x10, bool running,
+                                              int shift = 0);
 
 // The Remake's comforts over the open screens: their keys, tooltips, messages and actions.
 class Comforts {

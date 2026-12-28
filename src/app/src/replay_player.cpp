@@ -92,6 +92,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     s.sidecar->rule_changes = active_rule_changes(running);
     s.first_of_april = false;  // a turn that had the message is taken as it was (#941)
     s.save_name = running.save_name;
+    s.replay_date_shift = date_shift(running);
     open_assets(s);
     (void)s.assets->set_natural_names(natural_names(running));  // only shown, no turn reads them
 

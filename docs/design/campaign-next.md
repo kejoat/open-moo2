@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 3 (#1937) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 3 (#1937), step 4 (#2101) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -11,8 +11,8 @@ Decided and not touched here: S27, S29, S31, S55 to S58, S61, S63, S81 (what the
 In short:
 
 - The next step is small and playable: **a story that branches**, told in the boxes the program already has.
-- The largest gap between the format and a long story is **a talk with answers in the middle of a map**. Then come: the date of a
-  map, what comes along, things the map counts, raids and closed roads.
+- The largest gap between the format and a long story is **a talk with answers in the middle of a map**: built since step 4, with the date of a
+  map. Then come: what comes along, things the map counts, raids and closed roads.
 - A campaign of others is **one file that is never unpacked**, with a check number; a link only brings the same file into the same folder. No server
   of ours is needed.
 - **Decided (S105):** a story told from several sides is one entry in the list, then a page with its peoples. A campaign sets which races can be played, what happens may depend
@@ -28,7 +28,8 @@ In short:
 | Given empires, ships that come, stay or go, colonies, buildings, technologies, treaties, locks | built (#621) |
 | Names of places written into the stars | built (#807) |
 | Stations `choice` and `sequence` (steps `text`), links and epilogues with a condition | built (step 1, #1778) |
-| Rooms: scenes, the steps `game_scene`, `game_video`, `scene`, the effect `scene` | built (step 3, #1937), without answers |
+| Rooms: scenes, the steps `game_scene`, `game_video`, `scene`, the effect `scene` | built (step 3, #1937) |
+| Answers in a talk, a talk before the briefing, the date of a map, `after`, `asked_for`, playing on | built (step 4, #2101) |
 | The steps `picture` and `video` of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
 | Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
@@ -59,8 +60,8 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 | choices, links and endings by condition | built (#1778) | 1 |
 | what is open at the start, and another way for each people | built (#994) | 1b |
 | rooms of the game in which somebody speaks | built (#1937) | 3 |
-| a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | nothing | 4 |
-| a date of its own for each map; playing on after the last required goal | nothing | 4 |
+| a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | built (#2101) | 4 |
+| a date of its own for each map; playing on after the last required goal | built (#2101) | 4 |
 | money, ships, leaders, technologies come along, with limits | refused | 5 |
 | goals that count: hunger, thefts by spies, battles, ships lost and destroyed, a share of what one had at the start, "at least so many of these" | built (#1814) | 6 |
 | raids of a fixed size, a closed road for a fixed time, fleets that attack a named star or only stand there | nothing | 9 |
@@ -192,7 +193,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
 | 2 | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
 | 3 (built, #1937) | Rooms: somebody speaks (4) | M | 1 |
-| 4 | Answers, dates, playing on (new) | M | 3 |
+| 4 (built, #2101) | Answers, dates, playing on (new) | M | 3 |
 | 5 | What comes along (7) | M | 1 |
 | 6 (built, #1814) | The map counts (6) | M | - |
 | 7 | Goals window, tracker, recap (2) | M | 4 |
@@ -302,7 +303,7 @@ several ways through them must be possible. How it is written and shown stands i
 ### Step 3. Rooms (built, #1937)
 
 How it came out stands in [`campaign.md`](campaign.md) section 23, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 10. Beyond the plan: `council` takes a `race`, whose delegate stands
-in the hall (else nobody would be seen speaking there). Not built: a scene before the briefing (`at_start` shows it behind the goals, a sequence before the map).
+in the hall (else nobody would be seen speaking there). A scene before the briefing came with step 4.
 Letters the fonts do not have are a warning that names them, as for every text since #1745.
 
 - **Player:** sees who speaks, in the rooms the game has (S31): the audience room of a race, the news studio, the hall of the invaders, the council hall, a leader's portrait.
@@ -313,7 +314,10 @@ Letters the fonts do not have are a warning that names them, as for every text s
   mistake that names the letter. Music of the room starts and stops with it.
 - **Tests:** each room with a long text in English and German, 640 x 480 and wide; without data the plain box; skipping changes nothing.
 
-### Step 4. Answers, dates, playing on
+### Step 4. Answers, dates, playing on (built, #2101)
+
+How it came out stands in [`campaign.md`](campaign.md) section 24, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 10. Other than planned: an answer is no `sim::Command`, because it needs the state
+of the map and an order knows only the game; and the player may put a question off to look at the map first.
 
 - **Player:** talks with consequences during a map; the right date; may finish optional goals. **Author:** sections 3.1 and 3.2.
 - **What can go wrong:** a talk about an empire that is gone: before it is shown its people are looked up; if the one who speaks is eliminated the scene is dropped and logged, and its

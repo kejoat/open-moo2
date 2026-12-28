@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Talks with answers, dates and playing on as an author writes them (#2101): what is read, each mistake with its line
+// in both languages, a file that wants to go round for ever, the lines of a save, and the points of who plays on.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "campaign_support.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/start.hpp"
+#include "openmoo2/campaign/texts.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::campaign;
+using openmoo2::test::small_campaign;
+using openmoo2::test::with;
+
+namespace {
+
+constexpr std::string_view kMessage = R"({ "do": "message", "from": "rival", "text": "hello" })";
+
+// The small campaign with a talk of two scenes on its map, one before its briefing, and one in a sequence behind it.
+std::string talks() {
+    std::string json = with(small_campaign(), "\"nodes\": [", R"("scenes": [
+{ "id": "first_word", "talk": [{ "text": "word" }] },
+{ "id": "offer", "room": { "scene": "audience", "race": 5 }, "talk": [{ "by": "rival", "text": "offer.one" }],
+"answers": [
+{ "id": "why", "text": "offer.why", "reply": [{ "by": "rival", "text": "offer.because" }], "again": true },
+{ "id": "price", "text": "offer.price", "needs": { "is": "treasury", "who": "player", "at_least": 200 }, "needs_text": "offer.poor", "to": "price" },
+{ "id": "no", "text": "offer.no", "then": [{ "do": "create_ships", "who": "rival", "place": "gate", "design": "raider", "group": "angry" }] }] },
+{ "id": "price", "talk": [{ "by": "rival", "text": "price.one" }], "answers": [
+{ "id": "pay", "text": "price.pay", "then": [{ "do": "give_money", "who": "player", "amount": -200 }, { "do": "end_map", "outcome": "bought" }] },
+{ "id": "leave", "text": "price.leave" }] },
+{ "id": "plain", "talk": [{ "text": "plain.one" }], "answers": [
+{ "id": "yes", "text": "plain.yes", "then": [{ "do": "add", "variable": "trust", "value": 3 }] },
+{ "id": "maybe", "text": "plain.maybe", "needs": { "is": "flag", "variable": "met" }, "needs_text": "plain.not_met", "again": true }] }],
+"nodes": [
+{ "id": "tale", "kind": "sequence", "title": "tale.title", "steps": [{ "show": "scene", "scene": "plain" }], "links": [{ "to": "good" }] },)");
+    json = with(std::move(json), "\"goals\": [", R"("date": 41237, "briefing": { "scene": "first_word" },
+"designs": [{ "id": "raider", "hull": 0 }],
+"goals": [)");
+    json = with(std::move(json), kMessage, R"({ "do": "scene", "scene": "offer" })");
+    json = with(std::move(json), "\"triggers\": [", R"("triggers": [
+{ "id": "later", "when": { "all": [{ "is": "after", "event": "hello", "turns": 2 }, { "is": "after", "goal": "rich", "turns": 0 }, { "is": "after", "scene": "offer", "turns": { "easy": 5, "normal": 4, "hard": 3 } }] }, "then": [] },
+{ "id": "talked", "when": { "any": [{ "is": "asked_for", "who": "player", "whom": "rival" }, { "is": "turn_reached", "turn": 9 }] }, "then": [] },)");
+    json = with(std::move(json), R"({ "on": "lost", "to": "bad" })",
+                R"({ "on": "bought", "to": "tale" }, { "on": "lost", "to": "bad" })");
+    return json;
+}
+
+Campaign read(const std::string& json) {
+    ReadResult r = read_campaign(json);
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign.has_value());
+    return std::move(*r.campaign);
+}
+
+// A mistake (or a warning) with both sentences and the line of `at` in the changed file.
+void says(std::string_view from, std::string_view to, std::string_view en, std::string_view de, bool warning = false,
+          std::string_view at = {}) {
+    const std::string json = with(talks(), from, to);
+    const ReadResult r = read_campaign(json);
+    const auto found = std::ranges::find_if(
+        r.problems, [&](const Problem& p) { return p.sentence(false).find(en) != std::string::npos; });
+    INFO("looked for: " << en << "\n" << sentences_of(r.problems) << "\n" << sentences_of(r.problems, true));
+    REQUIRE(found != r.problems.end());
+    CHECK(found->warning == warning);
+    CHECK(found->sentence(true).find(de) != std::string::npos);
+    CHECK(r.campaign.has_value() == warning);
+    const std::size_t place = json.find(at.empty() ? to : at);
+    REQUIRE(place != std::string::npos);
+    CHECK(found->line == 1 + static_cast<std::uint32_t>(
+                                 std::count(json.begin(), json.begin() + static_cast<std::ptrdiff_t>(place), '\n')));
+}
+
+}  // namespace
+
+TEST_CASE("campaign talks: answers, dates and the new conditions come as the author wrote them", "[campaign]") {
+    const Campaign c = read(talks());
+    REQUIRE(c.scenes.size() == 4);
+    const Scene& offer = c.scenes[1];
+    REQUIRE(offer.answers.size() == 3);
+    CHECK(offer.answers[0].again);
+    CHECK(offer.answers[0].reply.at(0).text == "offer.because");
+    CHECK(offer.answers[1].to == "price");
+    CHECK(offer.answers[1].needs_text == "offer.poor");
+    const Station& first = *c.station("first");
+    CHECK(first.map.date == 41237);
+    CHECK(first.map.first_scene == "first_word");
+    // The map shows all three, the one an answer leads to among them.
+    CHECK(scenes_of(c, first) == std::vector<std::size_t>{0, 1, 2});
+    CHECK(scenes_of(c, *c.station("tale")) == std::vector<std::size_t>{3});
+    CHECK(ship_groups(first.map) == std::vector<std::string>{"angry"});  // made by an answer
+
+    const sim::Mission mission = make_mission(c, first.map, Level::hard);
+    CHECK(mission.first_scene == 0);
+    CHECK(mission.turns_kept);
+    CHECK(mission.asks_kept);
+    REQUIRE(mission.talks.size() == 4);
+    CHECK(mission.talks[0].answers.empty());
+    CHECK(mission.talks[1].speakers == std::vector<int>{1});
+    REQUIRE(mission.talks[1].answers.size() == 3);
+    CHECK(mission.talks[1].answers[1].to == 2);
+    CHECK(mission.talks[1].answers[1].needs.at(0).amount == 200);
+    CHECK(mission.talks[1].answers[2].then.at(0).index == 0);
+    CHECK(mission.talks[3].answers.empty());  // of a sequence: no map asks it
+    const sim::MissionCondition& later = mission.triggers.at(0).when;
+    CHECK(later.parts.at(0).kind == sim::ConditionKind::since_event);
+    CHECK(later.parts.at(0).index == 2);
+    CHECK(later.parts.at(1).index == 1);
+    CHECK(later.parts.at(2).index == 1);
+    CHECK(later.parts.at(2).amount == 3);
+
+    // Without any of it the map is as it was: nothing more is kept, nothing more is saved.
+    const Campaign plain = read(small_campaign());
+    const sim::Mission before = make_mission(plain, plain.station("first")->map, Level::normal);
+    CHECK(before.talks.empty());
+    CHECK_FALSE((before.turns_kept || before.asks_kept));
+    CHECK(before.first_scene == -1);
+    CHECK(plain.station("first")->map.date == kUsualDate);
+}
+
+TEST_CASE("campaign talks: each mistake is a sentence with its line, in both languages", "[campaign][authors]") {
+    // A talk only goes on.
+    says(R"({ "id": "leave", "text": "price.leave" })", R"({ "id": "leave", "text": "price.leave", "to": "offer" })",
+         "leads to \"offer\", which does not stand behind it", "führt zu \"offer\", und die steht nicht dahinter");
+    says(R"({ "id": "leave", "text": "price.leave" })", R"({ "id": "leave", "text": "price.leave", "to": "price" })",
+         "leads to \"price\", which does not", "führt zu \"price\"");
+    says(R"({ "id": "leave", "text": "price.leave" })",
+         R"({ "id": "leave", "text": "price.leave", "then": [{ "do": "scene", "scene": "offer" }] })",
+         "leads to \"offer\", which does not", "führt zu \"offer\"");
+    says(R"("to": "price")", R"("to": "prize")", "There is no scene \"prize\"", "Es gibt keine Szene \"prize\"");
+    says(R"("again": true },)", R"("again": true, "to": "price" },)", "\"again\" and \"to\" exclude each other",
+         "\"again\" und \"to\" schließen sich aus");
+    // One answer can always be given and ends it.
+    says(R"({ "id": "yes", "text": "plain.yes", "then")",
+         R"({ "id": "yes", "text": "plain.yes", "again": true, "then")",
+         "question in the scene \"plain\" may have no end", "Frage in der Szene \"plain\" hat vielleicht kein Ende",
+         false, R"({ "id": "plain")");
+    says(R"("id": "maybe")", R"("id": "yes")", "two of the answer yes", "die Antwort yes gibt es zweimal", false,
+         R"("id": "yes", "text": "plain.maybe")");
+    // What an answer asks for and does.
+    says(R"("needs": { "is": "treasury", "who": "player", "at_least": 200 })",
+         R"("needs": { "is": "owns_star", "who": "player", "place": "door" })", "There is no place \"door\"",
+         "\"door\"");
+    says(R"("amount": -200 })", R"("amount": -200 }, { "do": "end_goal", "goal": "poor", "state": "failed" })",
+         "goal \"poor\"", "\"poor\"");
+    says(R"("needs_text": "offer.poor", )", "", "why this answer is closed", "warum diese Antwort verschlossen ist",
+         true, "\"offer.price\"");
+    says(R"("text": "offer.no", )", R"("text": "offer.no", "needs_text": "offer.poor", )", "this one has no \"needs\"",
+         "diese hat kein \"needs\"");
+    says(R"("text": "offer.no", )", "", "an answer needs \"text\"", "eine Antwort braucht \"text\"", false,
+         "\"id\": \"no\"");
+    says(R"("text": "offer.no", )", R"("text": "offer.no", "tone": 3, )", "an answer does not know \"tone\"",
+         "eine Antwort kennt \"tone\" nicht");
+    says(R"("by": "rival", "text": "offer.because")", R"("by": "stranger", "text": "offer.because")",
+         "the empire \"stranger\" speaks", "das Reich \"stranger\"");
+    // Between two maps.
+    says(R"("needs": { "is": "flag", "variable": "met" }, "needs_text": "plain.not_met")",
+         R"("needs": { "is": "turn_reached", "turn": 3 }, "needs_text": "plain.not_met")",
+         "\"plain\" is shown between two maps, and an answer in it needs a map",
+         "\"plain\" wird zwischen zwei Karten gezeigt");
+    says(R"({ "do": "add", "variable": "trust", "value": 3 })", R"({ "do": "end_map", "outcome": "won" })",
+         "an answer in it needs a map", "eine Antwort darin braucht eine Karte");
+    // The new conditions.
+    says(R"("event": "hello", "turns": 2)", R"("event": "hullo", "turns": 2)", "no event \"hullo\" on this map",
+         "kein Ereignis \"hullo\"");
+    says(R"("event": "hello", "turns": 2)", R"("turns": 2)", "one of them", "eines davon");
+    says(R"("event": "hello", "turns": 2)", R"("event": "hello", "goal": "rich", "turns": 2)", "one of them",
+         "eines davon");
+    says(R"("event": "hello", "turns": 2)", R"("event": "hello")", "needs \"turns\"", "braucht \"turns\"");
+    says(R"("scene": "offer", "turns")", R"("scene": "offers", "turns")", "There is no scene \"offers\"",
+         "keine Szene \"offers\"");
+    says(R"("who": "player", "whom": "rival" }, { "is": "turn_reached")",
+         R"("who": "third", "whom": "rival" }, { "is": "turn_reached")", "the player's own empire",
+         "das Reich des Spielers");
+    says(R"(, { "is": "turn_reached", "turn": 9 }])", "]", "only if the player talks to that empire",
+         "nur, wenn der Spieler mit diesem Reich spricht", true, "\"id\": \"talked\"");
+    // The head of a map.
+    says(R"("date": 41237)", R"("date": 4123)", "4123 does not fit here (date)", "4123 passt hier nicht (date)");
+    says(R"("scene": "first_word" })", R"("scene": "last_word" })", "There is no scene \"last_word\"",
+         "keine Szene \"last_word\"");
+    says(R"("briefing": { "scene": "first_word" })", R"("briefing": { })", "\"pages\" is missing", "\"pages\" fehlt");
+}
+
+TEST_CASE("campaign talks: at most six answers with 40 lines of reply each", "[campaign][authors]") {
+    const auto many = [](std::size_t answers, std::size_t lines) {
+        std::string list, reply;
+        for (std::size_t i = 0; i < lines; ++i) {
+            reply += std::string{i == 0 ? "" : ", "} + R"({ "text": "plain.one" })";
+        }
+        for (std::size_t i = 0; i < answers; ++i) {
+            list += R"({ "id": "a)" + std::to_string(i) + R"(", "text": "plain.yes", "reply": [)" + reply + "] }, ";
+        }
+        return with(talks(), R"({ "id": "yes", "text")", list + R"({ "id": "yes", "text")");
+    };
+    CHECK(read_campaign(many(4, 40)).campaign.has_value());
+    CHECK_FALSE(read_campaign(many(5, 1)).campaign.has_value());
+    CHECK_FALSE(read_campaign(many(4, 41)).campaign.has_value());
+}
+
+TEST_CASE("campaign talks: every word is looked for, and {date} only where there is one", "[campaign]") {
+    PackageFiles files = test::small_files(with(talks(), "[\"en\", \"de\"]", "[\"en\"]"));
+    auto package = open_package(files);
+    REQUIRE_FALSE(package);
+    const std::string missing = sentences_of(package.error());
+    INFO(missing);
+    std::string more;
+    for (const std::string key :
+         {"word", "offer.one", "offer.why", "offer.because", "offer.price", "offer.poor", "offer.no", "price.one",
+          "price.pay", "price.leave", "plain.one", "plain.yes", "plain.maybe", "plain.not_met", "tale.title"}) {
+        CHECK(missing.find("\"" + key + "\"") != std::string::npos);
+        more += "\"" + key + "\": \"It is {date}.\", ";
+    }
+    files.files[1].second =
+        with(files.files[1].second, "{ \"title\": \"Small\"", "{ " + more + "\"title\": \"{date}\"");
+    package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    // Only the title of the campaign stands where no map is.
+    const std::string told = sentences_of((*package)->warnings);
+    INFO(told);
+    CHECK((*package)->warnings.size() == 1);
+    CHECK(told.find("{date}") != std::string::npos);
+
+    TextContext context;
+    CHECK(fill_placeholders("{date}", context) == "{date}");
+    context.now = 41240;
+    context.date_separator = ',';
+    CHECK(fill_placeholders("{date}", context) == "4124,0");
+    CHECK(stardate_text(3, '.') == "3500.3");
+    // The sentences of the game write the date the player sees.
+    const Campaign& c = (*package)->campaign;
+    context.campaign = &c;
+    context.map = &c.station("first")->map;
+    CHECK(condition_sentence((*package)->texts, {.kind = sim::ConditionKind::turn_reached, .amount = same_number(9)},
+                             context) == "Last until stardate 4124,6");
+}
+
+TEST_CASE("campaign talks: a talk on its way, the turns of things and playing on come back out of a save",
+          "[campaign]") {
+    const Campaign c = read(talks());
+    const sim::Mission mission = make_mission(c, c.station("first")->map, Level::normal);
+    sim::MissionState state = sim::start_mission(mission, {0, 5});
+    state.scenes = {{.scene = 1, .turn = 3, .used = 5, .reply = 2},
+                    {.scene = 0, .turn = 0, .before = true},
+                    {.scene = 2, .turn = 4}};
+    state.goal_turns = {-1, 7};
+    state.scene_turns = {0, 3};
+    state.asked = 6;
+    state.goals[0].state = sim::GoalState::reached;
+    state.play_on = sim::PlayOn::chosen;
+    state.won_turn = 8;
+    REQUIRE(sim::fits_mission(mission, state));
+    std::vector<std::string> lines = mission_lines(state);
+    CHECK(std::ranges::count(lines, "scene 2 4") == 1);  // one that only waits looks as before
+    CHECK(std::ranges::count(lines, "talk 1 3 5 2 0") == 1);
+    lines.push_back(date_line(41237));
+    const auto back = parse_mission(lines);
+    REQUIRE(back);
+    CHECK(*back == state);
+    CHECK(parse_date(lines) == 41237);
+    CHECK(parse_date(std::vector<std::string>{"date 5", "date x", "goal open 1 0"}) == kUsualDate);
+    for (const char* const line :
+         {"talk 1 3 5 2",     "talk 200 3 0 -1 0", "talk 1 -3 0 -1 0", "talk 1 3 64 -1 0",  "talk 1 3 -1 -1 0",
+          "talk 1 3 0 6 0",   "talk 1 3 0 -2 0",   "talk 1 3 0 -1 2",  "reached 12 3",      "reached -1 3",
+          "reached 1 -3",     "reached 1",         "shown 200 1",      "asked 0",           "asked -3",
+          "asked 4294967296", "play_on none 0",    "play_on maybe 3",  "play_on chosen -1", "play_on chosen"}) {
+        INFO(line);
+        CHECK_FALSE(parse_mission(std::vector<std::string>{line}));
+    }
+    for (const std::vector<std::string>& twice :
+         std::vector<std::vector<std::string>>{{"talk 1 3 0 -1 1", "scene 1 3"},
+                                               {"reached 1 3", "reached 1 4"},
+                                               {"asked 2", "asked 2"},
+                                               {"play_on chosen 3", "play_on chosen 3"}}) {
+        CHECK_FALSE(parse_mission(twice));
+    }
+}
+
+TEST_CASE("campaign talks: what the race decides about an answer is decided at the start", "[campaign]") {
+    const std::string five = R"({ "is": "chosen", "option": "race", "one_of": [5] })";
+    std::string json = with(talks(), "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2");
+    json = with(json, R"("needs": { "is": "treasury", "who": "player", "at_least": 200 })", "\"needs\": " + five);
+    const Campaign c = read(json);
+    Choices choices = first_choices(c);
+    const Campaign three = settled(c, choices, Level::normal);
+    choices.set(StartOption::race, 5);
+    const Campaign fifth = settled(c, choices, Level::normal);
+    sim::TurnState game;
+    for (const auto& [campaign, open] : {std::pair{&three, false}, {&fifth, true}}) {
+        const sim::Mission mission = make_mission(*campaign, campaign->station("first")->map, Level::normal);
+        const sim::MissionState state = sim::start_mission(mission, {0, 5});
+        CHECK(mission.talks.at(1).answers.size() == 3);  // it is shown, closed
+        CHECK(sim::answer_open(game, mission, state, mission.talks.at(1).answers.at(1)) == open);
+    }
+}
+
+TEST_CASE("campaign talks: an answer between two maps changes the story at once", "[campaign]") {
+    const Campaign c = read(talks());
+    Run run{.station = "tale", .variables = {0, 5}};
+    const Scene& plain = *c.scene("plain");
+    CHECK(after_answer(c, run, plain.answers[0]).variables == std::vector<std::int64_t>{0, 8});
+    CHECK(after_answer(c, run, plain.answers[1]) == run);  // closed
+}
+
+TEST_CASE("campaign talks: playing on costs no medal and no points", "[campaign]") {
+    const Campaign c = read(small_campaign());  // gold up to turn 5, silver up to 10
+    const Station& first = *c.station("first");
+    const sim::Mission mission = make_mission(c, first.map, Level::normal);
+    sim::MissionState state = sim::start_mission(mission, {0, 5});
+    state.goals[0].state = sim::GoalState::reached;
+    state.result = sim::kMissionWon;
+    const MapResult at_once = judge_map(Run{}, first, mission, state, 4);
+    CHECK(at_once.medal == Medal::silver);
+    state.play_on = sim::PlayOn::chosen;
+    state.won_turn = 4;
+    const MapResult later = judge_map(Run{}, first, mission, state, 40);
+    CHECK(later.medal == at_once.medal);
+    CHECK(later.points == at_once.points);
+    CHECK(later.turns == 40);
+    // The other goal in time as well: gold.
+    state.goals[1].state = sim::GoalState::reached;
+    CHECK(judge_map(Run{}, first, mission, state, 5).medal == Medal::gold);
+    const MapResult too_late = judge_map(Run{}, first, mission, state, 40);
+    CHECK(too_late.medal == Medal::silver);
+    CHECK(too_late.points == at_once.points + 40);
+}

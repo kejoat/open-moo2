@@ -144,7 +144,8 @@ std::string load_summary(Assets& assets, const sim::InfoView& view, std::span<co
     }
     for (const char c : *heading) {
         if (static_cast<unsigned char>(c) == 0x88) {  // the code of a stardate in the game's messages
-            art.summary.heading += std::format("{}{}{}", view.stardate / 10, art.date_separator, view.stardate % 10);
+            const std::int32_t date = view.stardate + view.date_shift;
+            art.summary.heading += std::format("{}{}{}", date / 10, art.date_separator, date % 10);
         } else {
             art.summary.heading += c;
         }

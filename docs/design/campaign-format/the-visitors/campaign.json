@@ -13,17 +13,61 @@
   },
   "start": "evening",
   "player": { "race": 4 },
-  "variables": [{ "id": "listened", "type": "flag" }],
+  "variables": [
+    { "id": "listened", "type": "flag" },
+    { "id": "lamps_out", "type": "flag" },
+    { "id": "lamp_stays", "type": "flag" }
+  ],
   "scenes": [
     {
       "id": "adviser",
       "room": { "scene": "leader", "leader": 12 },
-      "talk": [{ "by": { "leader": 12 }, "text": "adviser.one" }, { "by": { "leader": 12 }, "text": "adviser.two" }]
+      "talk": [{ "by": { "leader": 12 }, "text": "adviser.one" }, { "by": { "leader": 12 }, "text": "adviser.two" }],
+      "answers": [
+        {
+          "id": "where",
+          "text": "adviser.where",
+          "reply": [{ "by": { "leader": 12 }, "text": "adviser.there" }],
+          "again": true
+        },
+        { "id": "ready", "text": "adviser.ready" }
+      ]
     },
     {
       "id": "cold_guest",
       "room": { "scene": "invaders" },
-      "talk": [{ "by": { "name": "guest.name" }, "text": "guest.one" }, { "by": { "name": "guest.name" }, "text": "guest.two" }]
+      "talk": [{ "by": { "name": "guest.name" }, "text": "guest.one" }, { "by": { "name": "guest.name" }, "text": "guest.two" }],
+      "answers": [
+        {
+          "id": "why",
+          "text": "guest.why",
+          "reply": [{ "by": { "name": "guest.name" }, "text": "guest.because" }],
+          "again": true
+        },
+        {
+          "id": "out",
+          "text": "guest.out",
+          "reply": [{ "by": { "name": "guest.name" }, "text": "guest.pleased" }],
+          "then": [{ "do": "set_flag", "variable": "lamps_out", "value": true }]
+        },
+        {
+          "id": "pay",
+          "text": "guest.pay",
+          "needs": { "is": "treasury", "who": "you", "at_least": 40 },
+          "needs_text": "guest.poor",
+          "to": "price"
+        },
+        { "id": "no", "text": "guest.no", "reply": [{ "by": { "name": "guest.name" }, "text": "guest.goes" }] }
+      ]
+    },
+    {
+      "id": "price",
+      "room": { "scene": "invaders" },
+      "talk": [{ "by": { "name": "guest.name" }, "text": "price.one" }],
+      "answers": [
+        { "id": "deal", "text": "price.deal", "then": [{ "do": "give_money", "who": "you", "amount": -40 }] },
+        { "id": "dear", "text": "price.dear" }
+      ]
     },
     {
       "id": "assembly",
@@ -33,7 +77,18 @@
         { "by": "neighbour", "when": { "is": "flag", "variable": "listened" }, "text": "assembly.heard" }
       ]
     },
-    { "id": "farewell", "talk": [{ "by": { "name": "keeper.name" }, "text": "farewell.one" }] }
+    {
+      "id": "farewell",
+      "talk": [{ "by": { "name": "keeper.name" }, "text": "farewell.one" }, { "by": { "name": "keeper.name" }, "text": "farewell.two" }],
+      "answers": [
+        {
+          "id": "burn",
+          "text": "farewell.burn",
+          "then": [{ "do": "set_flag", "variable": "lamp_stays", "value": true }]
+        },
+        { "id": "sleep", "text": "farewell.sleep" }
+      ]
+    }
   ],
   "nodes": [
     {
@@ -55,22 +110,37 @@
       "kind": "map",
       "title": "harbour.title",
       "at": [1, 1],
+      "date": 41200,
       "galaxy": { "source": "generated", "seed": "random", "size": 0 },
       "game": { "random_events": false, "invaders": false },
       "empires": [{ "id": "you", "control": "human" }, { "id": "neighbour", "control": "computer", "race": 9 }],
-      "at_start": [{ "do": "scene", "scene": "adviser" }],
-      "briefing": { "pages": [{ "text": "harbour.briefing" }] },
+      "briefing": { "scene": "adviser", "pages": [{ "text": "harbour.briefing" }] },
       "goals": [
         {
           "id": "grow",
           "need": "required",
           "points": 100,
           "when": { "is": "owns_systems", "who": "you", "count": 2 }
+        },
+        {
+          "id": "save",
+          "need": "optional",
+          "points": 50,
+          "when": { "is": "treasury", "who": "you", "at_least": 300 }
         }
       ],
       "triggers": [
         { "id": "guest_comes", "when": { "is": "turn_reached", "turn": 1 }, "then": [{ "do": "scene", "scene": "cold_guest" }] },
-        { "id": "they_meet", "when": { "is": "turn_reached", "turn": 3 }, "then": [{ "do": "scene", "scene": "assembly" }] }
+        {
+          "id": "they_meet",
+          "when": {
+            "any": [
+              { "is": "after", "scene": "cold_guest", "turns": 2 },
+              { "is": "asked_for", "who": "you", "whom": "neighbour" }
+            ]
+          },
+          "then": [{ "do": "scene", "scene": "assembly" }]
+        }
       ],
       "links": [{ "on": "won", "to": "morning" }]
     },
@@ -89,7 +159,11 @@
       "at": [3, 1],
       "result": "victory",
       "points": 50,
-      "epilogue": [{ "text": "end.text" }]
+      "epilogue": [
+        { "text": "end.text" },
+        { "when": { "is": "flag", "variable": "lamps_out" }, "text": "end.dark" },
+        { "when": { "is": "flag", "variable": "lamp_stays" }, "text": "end.lamp" }
+      ]
     }
   ]
 }

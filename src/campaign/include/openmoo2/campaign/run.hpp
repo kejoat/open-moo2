@@ -94,7 +94,10 @@ template <class T>
 [[nodiscard]] Run after_sequence(const Campaign& campaign, const Run& run);
 // The run after an option of the fork it stands at was taken; the run as it is when that option is closed or not there.
 [[nodiscard]] Run after_fork(const Campaign& campaign, const Run& run, std::size_t option);
+// The run after an answer of a scene that a sequence shows: its flags and counters; as it is when the answer is closed.
+[[nodiscard]] Run after_answer(const Campaign& campaign, const Run& run, const SceneAnswer& answer);
 // The points and the medal of a map that ended after `turns` turns. Without a victory only the points of its goals.
+// Whoever has played on after the victory (MissionState::won_turn) loses nothing by it.
 [[nodiscard]] MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission,
                                   const sim::MissionState& state, std::int64_t turns);
 // The run after the map: at the next station with the variables as they are now, or at the same map with one attempt
@@ -131,5 +134,9 @@ struct MapMarks {
 // it is 0. As many as `steps` are done at most.
 [[nodiscard]] std::string guide_line(int step);
 [[nodiscard]] Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, std::size_t steps);
+// The date with which the map begins to be shown (Map::date), for the list of the saved games, which does not read the
+// campaign's files; only where it is not the usual one, and passed over by parse_mission.
+[[nodiscard]] std::string date_line(int date);
+[[nodiscard]] int parse_date(std::span<const std::string> lines);
 
 }  // namespace openmoo2::campaign

@@ -49,6 +49,9 @@ enum class SaveWriter : std::uint8_t {
 
 struct SavedState;  // kept_games.cpp
 
+// What the map of a saved campaign adds to the dates it shows (date_shift), without reading the campaign's files.
+[[nodiscard]] int shift_of_save(const save::Sidecar* sidecar);
+
 // One writing. make_way before, written after it has worked.
 class Keeping {
 public:

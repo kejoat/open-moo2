@@ -60,11 +60,38 @@ struct CampaignBox {
 // below as long as no map was played.
 [[nodiscard]] std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Package& package,
                                                     const campaign::Run& run, const CampaignSeat& seat = {});
-// It is a sequence: what is told there now. Steps in the same room behind each other are one talk.
-[[nodiscard]] std::vector<StoryItem> sequence_story(const Session& session, const campaign::Package& package,
-                                                    const campaign::Run& run, const CampaignSeat& seat);
-// A scene on the running map, with the flags and counters as they are now; without lines it is not for this player.
-[[nodiscard]] StoryItem scene_story(const Session& session, const CampaignGame& game, const campaign::Scene& scene);
+// It is a sequence: what is told there from step `from` on, up to a scene in which the player is asked something. Steps
+// in the same room behind each other are one talk.
+struct SequencePart {
+    std::vector<StoryItem> items{};
+    const campaign::Scene* asks = nullptr;  // the scene that ends it; null = it is the last part
+    std::size_t next = 0;                   // the step behind it
+};
+[[nodiscard]] SequencePart sequence_story(const Session& session, const campaign::Package& package,
+                                          const campaign::Run& run, const CampaignSeat& seat, std::size_t from = 0);
+
+// Where a talk is held: on the running map, or between two maps with the run as it is there.
+struct TalkPlace {
+    const campaign::Package& package;
+    const campaign::Run& run;
+    const std::vector<std::int64_t>& variables;  // as they are now
+    const CampaignSeat* seat = nullptr;          // between two maps
+};
+// The lines that are said now, by whom; none = nothing is for this player.
+[[nodiscard]] std::vector<ui::SpokenLine> talk_lines(const Session& session, const TalkPlace& place,
+                                                     const std::vector<campaign::TalkLine>& lines);
+// The title over a talk: that of the station.
+[[nodiscard]] std::string talk_title(const Session& session, const TalkPlace& place);
+// What the scene asks; `open` says of each answer whether it can be given. Those in `used` are not offered any more.
+// `choose` gets the place of the answer in the scene.
+[[nodiscard]] std::shared_ptr<StoryQuestion> talk_question(const Session& session, const TalkPlace& place,
+                                                           const campaign::Scene& scene, std::uint32_t used,
+                                                           const std::function<bool(std::size_t answer)>& open,
+                                                           std::function<ui::Transition(std::size_t answer)> choose);
+// Whether O on the map shows the goals: the player may have given the key to something else.
+[[nodiscard]] bool goals_key_free(const KeyBindings& keys);
+// The goals the player can still reach after the victory, for the question whether he plays on.
+[[nodiscard]] std::string open_goals_text(const Session& session, const CampaignGame& game);
 // It is a choice: the box with its options (ui/choice_box.hpp). Without the pictures of the box the first option that
 // is open is taken.
 [[nodiscard]] ui::Transition show_campaign_fork(Session& session, const campaign::Package& package,

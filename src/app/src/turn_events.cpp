@@ -499,7 +499,11 @@ CollectedTurn collect_turn_events(Session& session) {
     for (const std::string& report : session.pending_reports) {
         sink.add(EventKind::event, EventPlace::none, 0, data_name(session, report), StopCause::notice);
     }
-    if (somebody_speaks(session)) {
+    if (question_waits(session)) {
+        sink.add(EventKind::event, EventPlace::none, 0,
+                 tr(session, "Somebody waits for your answer.", "Jemand wartet auf deine Antwort."),
+                 StopCause::question);
+    } else if (somebody_speaks(session)) {
         sink.add(EventKind::event, EventPlace::none, 0,
                  tr(session, "Somebody speaks to you.", "Jemand spricht zu dir."), StopCause::notice);
     }

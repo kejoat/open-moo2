@@ -156,8 +156,9 @@ ui::SaveRow save_row(const Session& session, const SaveSlot& slot) {
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).
-        row.stardate =
-            std::format("{}{}.{}", h_text(session, kHStardate), slot.stardate_x10 / 10, slot.stardate_x10 % 10);
+        row.stardate = std::format("{}{}.{}", h_text(session, kHStardate),
+                                   (std::int64_t{slot.stardate_x10} + slot.date_shift) / 10,
+                                   (std::int64_t{slot.stardate_x10} + slot.date_shift) % 10);
         if (slot.mods && session.program_is_remake()) {
             row.stardate += ", Mods";
         }

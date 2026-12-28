@@ -53,7 +53,8 @@ public:
     // What happens then; a `push` of `choose` takes the place of this box, a `restart` happens as it is.
     struct Hooks {
         std::function<Transition(std::size_t option)> choose{};
-        std::function<Transition()> leave{};  // Escape or CLOSE; its box lies over this one
+        // Escape or CLOSE; its box lies over this one. Empty: there is no way but an answer, and no CLOSE is shown.
+        std::function<Transition()> leave{};
     };
     ChoiceBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts, Words words,
                     std::vector<ChoiceOption> options, Hooks hooks, BoxPlace place = BoxPlace::map);

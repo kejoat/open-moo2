@@ -8,6 +8,7 @@
 #include <utility>
 #include <variant>
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
@@ -353,6 +354,7 @@ void limit_talk(const Session& session, std::size_t other, sim::AudienceView& vi
 
 // The audience's scene opens, with a human or a computer player: its draws from the game's generator.
 void begin_talk(Session& session, std::size_t other) {
+    note_campaign_talk(session, static_cast<int>(other));
     (void)issue_command(session, {.player = session.viewer,
                                   .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other), .opens = true}});
 }

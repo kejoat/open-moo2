@@ -653,6 +653,7 @@ GameProgress game_progress(const save::SaveFile& save, const save::Sidecar* side
     const auto run = run_of(sidecar);
     GameProgress out = progress_of(save, run ? &*run : nullptr);
     out.in_turn = sidecar != nullptr && !sidecar->turn.empty();
+    out.date_shift = shift_of_save(sidecar);
     return out;
 }
 
@@ -663,7 +664,12 @@ GameIdentity game_of(const Session& session, const save::SaveFile& written) {
 GameProgress running_progress(const Session& session, const save::SaveFile& written) {
     GameProgress out = progress_of(written, session.campaign ? &session.campaign->run : nullptr);
     out.in_turn = !turn_record_lines(session).empty();
+    out.date_shift = date_shift(session);
     return out;
+}
+
+int shift_of_save(const save::Sidecar* sidecar) {
+    return sidecar == nullptr ? 0 : campaign::parse_date(sidecar->campaign_map) - campaign::kUsualDate;
 }
 
 bool is_kept_game(const fs::path& file) {
@@ -778,7 +784,8 @@ bool Keeping::make_way(const fs::path& file) {
                       .file = file,
                       .same_game = same_game,
                       .ruler = ruler,
-                      .stardate = there.progress.stardate};
+                      .stardate = there.progress.stardate,
+                      .date_shift = there.progress.date_shift};
     if (keep(there, *content, same_game ? &now : nullptr)) {
         own.in_the_way = {};
         return true;

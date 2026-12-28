@@ -52,14 +52,14 @@ TEST_CASE("mission scenes: they wait in the order of the events, each once, with
     CHECK(state.scenes == three);
     CHECK(fits_mission(mission, state));
     // Heard: the next one is first, and the event of the next turn may show it again.
-    scene_heard(state);
-    scene_heard(state);
+    scene_heard(mission, state);
+    scene_heard(mission, state);
     CHECK(state.scenes == std::vector<WaitingScene>{{.scene = 0, .turn = 1}});
     ++game->stardate;
     (void)evaluate_mission(*game, mission, state);
     CHECK(state.scenes == std::vector<WaitingScene>{{.scene = 0, .turn = 1}, {.scene = 1, .turn = 3}});
     state.scenes.clear();
-    scene_heard(state);  // nobody waits: nothing happens
+    scene_heard(mission, state);  // nobody waits: nothing happens
     CHECK(state.scenes.empty());
 }
 

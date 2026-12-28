@@ -15,10 +15,12 @@
 #include "campaign_boxes.hpp"
 #include "campaign_script.hpp"
 #include "campaign_start.hpp"
+#include "campaign_talk.hpp"
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/own_files.hpp"
@@ -69,6 +71,24 @@ ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Pac
     return next ? std::move(*next) : stop_campaign_with(session, next.error());
 }
 
+// Behind the briefing and the talks of the start: what their answers did, one box after the other, then the name of the
+// home star. An answer can end the map, too.
+ui::Transition after_start(Session& session, ui::GalaxyMapScreen& map) {
+    refresh_map_view(session, map);
+    if (campaign_map_ended(session)) {
+        arm_campaign_end(session, map);
+    } else if (!session.pending_reports.empty()) {
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) {
+            ui::Transition report = next_turn_report(session);
+            self.set_start_prompt([&session](ui::GalaxyMapScreen& again) { return after_start(session, again); });
+            return report;
+        });
+    } else {
+        ask_loaded_home_star_name(session, map);
+    }
+    return ui::Transition::stay();
+}
+
 // Briefing over the new map, then the name of the home star, as every new game asks it.
 void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNews> news) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
@@ -77,10 +97,9 @@ void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNew
     }
     galaxy->set_start_prompt([&session, news = std::move(news)](ui::GalaxyMapScreen& self) {
         self.set_turn_picture(false);
-        return show_campaign_boxes(session, briefing_boxes(session, *session.campaign, news), [&session, &self] {
-            return show_waiting_scenes(session, [&session, &self] {
-                ask_loaded_home_star_name(session, self);
-                return ui::Transition::stay();
+        return show_scenes_before_briefing(session, [&session, &self, news] {
+            return show_campaign_boxes(session, briefing_boxes(session, *session.campaign, news), [&session, &self] {
+                return show_waiting_scenes(session, [&session, &self] { return after_start(session, self); });
             });
         });
     });
@@ -568,10 +587,14 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
     if (station->kind == campaign::StationKind::sequence) {
-        return show_story(
-            session, sequence_story(session, *package, run, seat),
-            [package, run, go_on] { return go_on(campaign::after_sequence(package->campaign, run)); },
-            story_place(run));
+        return tell_sequence(
+            session, package, run, seat,
+            [package, go_on](const campaign::Run& told) {
+                return go_on(campaign::after_sequence(package->campaign, told));
+            },
+            [&options, &session, package](const campaign::Run& now) {
+                return ask_to_leave(options, session, *package, now);
+            });
     }
     if (station->kind == campaign::StationKind::fork) {
         return show_campaign_fork(
@@ -620,6 +643,63 @@ ui::Transition map_result(Session& session) {
     });
 }
 
+// The map is won and a goal the player need not reach is still open: he goes on with the story or plays on. Playing on
+// can be ended at any time (key O), so leaving the question does that.
+ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map) {
+    const CampaignGame& game = *session.campaign;
+    const bool again = game.state.play_on == sim::PlayOn::chosen;
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        return again ? ui::Transition::stay() : map_result(session);
+    }
+    const auto words = [&](std::string_view en, std::string_view de) {
+        return render::utf8_to_font_text(campaign_words(session, en, de));
+    };
+    const std::string text =
+        campaign_words(session, "The map is won, nothing takes that away.",
+                       "Die Karte ist gewonnen, das nimmt dir niemand mehr.") +
+        " " + campaign_words(session, "This can still be reached:", "Das lässt sich noch erreichen:") +
+        open_goals_text(session, game) +
+        (again || !goals_key_free(session.keys)
+             ? std::string{}
+             : "\n\n" + campaign_words(session, "While you play on, the key O on the map asks again.",
+                                       "Während du weiterspielst, fragt die Taste O auf der Karte wieder."));
+    const auto stay = [&session, map] {
+        change_campaign(session, [&session](CampaignGame& now) {
+            const std::int64_t turn = std::int64_t{save::full_stardate(*session.save)} - kStartStardate;
+            if (sim::play_on(now.state, turn)) {
+                note_campaign(session, "campaign_play_on");
+            }
+        });
+        if (map != nullptr) {
+            arm_research_prompt(session, *map);  // the windows of the turn that brought the victory
+        }
+        return ui::Transition::pop();
+    };
+    const auto choose = [&session, stay](std::size_t option) {
+        if (option != 0) {
+            return stay();
+        }
+        change_campaign(session, [&session](CampaignGame& now) {
+            if (sim::go_on(now.state)) {
+                note_campaign(session, "campaign_go_on");
+            }
+        });
+        return map_result(session);
+    };
+    return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
+        *art, *fonts,
+        ui::ChoiceBoxScreen::Words{.title = words("Victory", "Sieg"),
+                                   .text = render::utf8_to_font_text(text),
+                                   .back = words("Back", "Zurück"),
+                                   .next = words("Next", "Weiter")},
+        std::vector<ui::ChoiceOption>{
+            {.text = words("Go on with the story", "Mit der Geschichte weitermachen")},
+            {.text = words("Stay on this map and play on", "Auf dieser Karte weiterspielen")}},
+        ui::ChoiceBoxScreen::Hooks{.choose = choose, .leave = stay}));
+}
+
 // The boxes of the last turn first, then the result.
 ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
     session.open_window.reset();  // the one before is closed: read
@@ -634,7 +714,15 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
         arm_campaign_end(session, map);
         return report;
     }
-    return show_waiting_scenes(session, [&session] { return map_result(session); });
+    return show_waiting_scenes(session, [&session, &map] {
+        if (!session.pending_reports.empty()) {  // of an answer
+            arm_campaign_end(session, map);
+            return ui::Transition::stay();
+        }
+        // A guide to the end goes on by itself: it has said what was done.
+        const bool asks = session.campaign->state.play_on == sim::PlayOn::offered && !guide_speaks(*session.campaign);
+        return asks ? ask_to_play_on(session, &map) : map_result(session);
+    });
 }
 
 // For the author: what the player will not see as it was meant. The game can play the campaign all the same.
@@ -1297,6 +1385,7 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
         OPENMOO2_LOG_INFO("app", "campaign: the script has ended in this turn, so the game's own victory wins the map");
     }
     out.step.game_changed = out.step.game_changed || found.over;
+    after->answer_later = false;
     out.after = std::move(after);
     return out;
 }
@@ -1307,49 +1396,6 @@ void store_campaign_turn(Session& session, CampaignTurn turn) {
     for (std::string& report : news_reports(session, *session.campaign, turn.step.news)) {
         session.pending_reports.push_back(std::move(report));
     }
-}
-
-bool scene_waits(const Session& session) noexcept {
-    // Of several people at one computer only the one whose campaign it is.
-    return session.campaign && !session.campaign->state.scenes.empty() &&
-           static_cast<int>(session.viewer) == session.campaign->mission.human;
-}
-
-bool somebody_speaks(const Session& session) {
-    if (!scene_waits(session)) {
-        return false;
-    }
-    const CampaignGame& game = *session.campaign;
-    const campaign::Campaign& c = game.package->campaign;
-    return std::ranges::any_of(game.state.scenes, [&](const sim::WaitingScene& waits) {
-        const auto at = static_cast<std::size_t>(waits.scene);
-        return at < c.scenes.size() &&
-               !campaign::shown_now(c, c.scenes[at].talk, game.state.variables, game.run.level).empty();
-    });
-}
-
-ui::Transition show_waiting_scenes(Session& session, std::function<ui::Transition()> then) {
-    if (!scene_waits(session)) {
-        return then ? then() : ui::Transition::stay();
-    }
-    const CampaignGame& game = *session.campaign;
-    const sim::WaitingScene& waits = game.state.scenes.front();
-    const std::vector<campaign::Scene>& scenes = game.package->campaign.scenes;
-    std::vector<StoryItem> items;
-    if (static_cast<std::size_t>(waits.scene) < scenes.size()) {  // the checks of a save let no other through
-        const campaign::Scene& scene = scenes[static_cast<std::size_t>(waits.scene)];
-        OPENMOO2_LOG_INFO("app", "campaign: scene {} of turn {}, {} wait", scene.id, waits.turn,
-                          game.state.scenes.size());
-        items.push_back(scene_story(session, game, scene));
-    }
-    return show_story(session, std::move(items), [&session, then = std::move(then)] {
-        if (session.campaign) {
-            auto after = std::make_shared<CampaignGame>(*session.campaign);
-            sim::scene_heard(after->state);
-            session.campaign = std::move(after);
-        }
-        return show_waiting_scenes(session, then);
-    });
 }
 
 bool campaign_map_ended(const Session& session) noexcept {
@@ -1389,8 +1435,17 @@ void arm_campaign_end(Session& session, ui::Screen& map) {
 }
 
 ui::Transition open_campaign_goals(Session& session) {
-    return session.campaign ? show_campaign_boxes(session, goal_boxes(session, *session.campaign), {})
-                            : ui::Transition::stay();
+    if (!session.campaign) {
+        return ui::Transition::stay();
+    }
+    // Who has won and plays on can go on with the story from here; not in the middle of a turn that waits.
+    const bool asks = session.campaign->state.play_on == sim::PlayOn::chosen && !session.turn &&
+                      static_cast<int>(session.viewer) == session.campaign->mission.human;
+    std::function<ui::Transition()> then;
+    if (asks) {
+        then = [&session] { return ask_to_play_on(session, nullptr); };
+    }
+    return show_campaign_boxes(session, goal_boxes(session, *session.campaign), std::move(then));
 }
 
 // ---- saving ----
@@ -1440,6 +1495,9 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     }
     if (session.campaign->guide_step > 0) {
         sidecar.campaign_map.push_back(campaign::guide_line(session.campaign->guide_step));
+    }
+    if (const int shift = date_shift(session); shift != 0) {
+        sidecar.campaign_map.push_back(campaign::date_line(campaign::kUsualDate + shift));
     }
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }

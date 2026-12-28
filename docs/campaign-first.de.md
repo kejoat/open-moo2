@@ -326,6 +326,40 @@ nur die Worte da. Jede Taste blättert weiter, Escape verlässt das Gespräch.
 Die Filme: `intro`, `victory`, `council_victory`, `invaders_beaten`, `defeat`, `invaders_attack`, `invaders_home`, `colony_devoured`, `planet_destroyed`, `guardian_beaten`. Escape verlässt die ganze Folge; was
 in ihrem `then` steht, geschieht trotzdem.
 
+**Und der Spieler antwortet.** Setz `answers` hinter das `talk` der Szene, mit einem Komma dazwischen:
+
+```json
+      "answers": [
+        { "id": "why", "text": "visit.why", "reply": [{ "by": "neighbour", "text": "visit.because" }], "again": true },
+        { "id": "pact", "text": "visit.pact",
+          "then": [{ "do": "set_treaty", "who": "you", "whom": "neighbour", "treaty": "non_aggression" }] },
+        { "id": "no", "text": "visit.no" }
+      ]
+```
+
+Dazu gehören die vier Texte `visit.why`, `visit.because`, `visit.pact` und `visit.no`.
+
+| Feld einer Antwort | Was es tut |
+|---|---|
+| `id`, `text` | ihr Name, und was der Spieler sagt; 1 bis 6 Antworten |
+| `needs`, `needs_text` | eine Bedingung; solange sie nicht stimmt, ist die Antwort blass und nicht wählbar, und `needs_text` sagt, warum |
+| `reply` | Zeilen wie in `talk`, die danach gesprochen werden |
+| `then` | Wirkungen wie bei einem Ereignis. Sie geschehen sofort |
+| `"again": true` | nach der Erwiderung kommt die Frage noch einmal, ohne diese Antwort |
+| `to` | das Gespräch geht mit dieser Szene weiter. Sie muss in `scenes` weiter unten stehen, damit jedes Gespräch endet |
+
+Eine Antwort darf weder `needs` noch `again` haben, sonst fände der Spieler vielleicht kein Ende; die Prüfung sagt das. Die letzte Zeile des Gesprächs ist die Frage und steht über den Antworten. **Der Spielzug
+endet erst, wenn geantwortet ist.** Mit Escape kann der Spieler vorher die Karte ansehen, die Taste zum Beenden des Spielzugs fragt dann wieder. Zwischen zwei Karten kann `then` nur `set_flag` und `add`, und `needs` fragt nur nach dem, was die Geschichte weiß.
+
+**Vor der Einleitung einer Karte** spricht jemand mit `"briefing": { "scene": "visit", "pages": [...] }`.
+
+**Später:** Die Bedingung `{ "is": "after", "scene": "visit", "turns": 3 }` stimmt drei Spielzüge nach dem Gespräch; statt `scene` geht auch `event` oder `goal`. `{ "is": "asked_for", "who": "you", "whom": "neighbour" }` stimmt, wenn der
+Spieler in diesem Spielzug selbst ein Gespräch mit dem Nachbarn begonnen hat. Setz sie nur zusammen mit einem `turn_reached` in ein `any`, sonst sieht mancher das Ereignis nie.
+
+**Ein eigenes Datum:** Mit `"date": 41200` beginnt eine Karte bei Sternzeit 4120,0. Das ist nur zu sehen, alle Bedingungen zählen weiter die Spielzüge der Karte. `{date}` in einem Text nennt das Datum.
+
+**Weiterspielen:** Ist das letzte nötige Ziel erreicht und ein freiwilliges noch offen, fragt das Spiel, ob es mit der Geschichte weitergeht oder ob der Spieler noch bleibt. Den Sieg nimmt ihm dann nichts mehr. Dafür musst du nichts schreiben.
+
 Bilder und Filme kommen aus den Spieldaten des Spielers. Fehlt ein Raum, stehen die Worte im gewöhnlichen Fenster, und der Spieler liest einmal, warum. Ein Film, der fehlt, wird ausgelassen, sein Text bleibt. Die Geschichte geht in jedem Fall weiter. Zum Abschreiben: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
 Mehr: [somebody speaks](campaign-start-guide.md#10-somebody-speaks) (englisch).
 
@@ -372,7 +406,7 @@ seine [Logdatei](logging.md).
 ## Weiter
 
 - Was der Spieler am Anfang wählen darf, andere Wege für andere Völker, und eine Geschichte mit Entscheidungen und mehreren Enden: [`campaign-start-guide.md`](campaign-start-guide.md) (englisch).
-- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Gespräche mit Antworten, eigene Bilder).
+- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (eigene Bilder, was man zur nächsten Karte mitnimmt).
   Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
 - Wenn Ziele und Ereignisse nicht reichen, kann ein Skript rechnen: [`modding/scripts.de.md`](modding/scripts.de.md).
