@@ -46,19 +46,21 @@ Called once from the program start, after the sound and video set-up and before 
    instead: an animated logo (vertical lines building up) that fades in and out *verified (English 1.31 install has
    no `SIMTEX`; the lines logo ran first)*. Present in the reference set only (`docs/design/videos.md`); the
    check is by file existence, so a player copy with `SIMTEX` just gets it, a copy without simply does not.
-2. Then the second picture of `LOGO.LBX` (the MicroProse wordmark, with a short animation and fade) *verified*.
+2. Then the second picture of `LOGO.LBX` (the MicroProse wordmark, with a short animation) *verified*. It has no fade-in: the fade up
+   runs only while the screen is still dark from before, and nothing has darkened it (*static*, timed 2026-12-27); it goes with a fade.
 3. Then `INTRO` (108 s, fade mode 1) *verified* (played at 13 frames per second; first frames seen about 9 s after
    the DOSBox start).
 4. Then the music starts and the main menu appears.
 
 The first logo comes up in steps of 1 percent and goes in steps of 10; it stays 15 passes after its last frame (*read* 2026-12-27, 0x24ed3, 0x251ef,
-0x2518f). Classic shows neither logo: #1675.
+0x2518f). The remake shows both logos (#1675).
 
 **Skip rules (verified, English 1.31, 2026-12-13):**
 
 | Input | Effect |
 |---|---|
 | any key, or a click, during the **first logo picture** | skips everything, straight to the main menu (one ESC at ~6 s after DOSBox start gave the menu 2 s later) |
+| any key during the second logo | skips the intro, too (*static*, 0x250E2 to 0x25174) |
 | any key or click during the **intro** | ends the intro, main menu follows (ESC at ~17 s) |
 | any key or click during the Simtex clip | ends only that clip; the MicroProse logo and the intro still follow (*static*) |
 | start parameter `/skipintro` (letters as typed, case-insensitive) | nothing of the above is played, the main menu comes up within seconds (*verified*: `orion2 /skipintro` reached the menu in under 6 s). The switch sets the byte at 0x192004 (`var_skip_intro`) in the argument parser. The other parameters the parser knows (`nolog`, `/net=`, `/quickstart`, `/monsters=`, `/date`) do not touch the intro *static* |

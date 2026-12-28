@@ -160,7 +160,8 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
 - **Which video plays when** (#62, [`docs/re/videos.md`](../docs/re/videos.md); research on decoding:
   [`docs/design/videos.md`](../docs/design/videos.md)). One play routine; any key or a left click ends a clip.
   *Verified 2026-12-13:* start-up = the company video if its file exists (otherwise the first logo picture), then a
-  second logo, then the intro; a key on the first logo skips everything, a key during the intro skips it, and the
+  second logo, then the intro; a key on the first logo skips everything, a key during the intro skips it (in the second
+  logo, too: *static*; that logo has no fade-in, read and timed 2026-12-27), and the
   `/skipintro` start option skips all. Endings at turn end: no human alive or another council winner -> defeat clip;
   one player left -> victory clip; race 13 homeworld defeated -> race 13 victory clip, then the victory clip. No
   race or leader dependence. The council-vote and five event clips are known statically. The clip being played can
@@ -1829,6 +1830,31 @@ More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code
 - Two people at one computer: do not turn a ship on the spot while boarding shuttles are close. If they take it then, the game hangs (o). Fly instead.
 - A computer empire can prepare an attack while your treaties still stand. It declares war one turn before its fleet arrives; then its leader says why and the battle follows. Nothing can be answered (verified).
 - Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).
+
+### What batches 151 to 154 added (2026-12-27 and 28, English 1.31)
+
+*verified* = seen in the running original; *oracle* = the original's own routines run by our tools; *static* = read in the program only.
+
+- **Sounds of input** (#1827, *verified*): a button counts and sounds at the release, for the field under the pointer then; pulled away, nothing happens. A key that presses a field sounds as that field; Enter as the field under the pointer
+  ([`docs/re/game-audio.md`](../docs/re/game-audio.md)).
+- **Pointer** (*verified* for most screens): each screen's palette load also sets the pointer's picture ([`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md)).
+- **Arrival of a colony ship** (*verified*): the choice of the planet takes over the arrival report and tells the find itself. The colonies list comes back with its first line lit. While the box about departing settlers is open, income,
+  freighters and research show the old figures. Fleet lines are not drawn behind the turn summary and the battle windows.
+- **Hall of fame** (*verified*): a right click on the table does nothing.
+- **Queue with endless items** (#1827, *verified*): OK asks whether something stands behind over the whole queue, so one YES can take the last endless item too.
+- **Victim of a random event** (*oracle*): the weight, the square of an empire's lead in people, is cut to 16 bits; an empire 256 people ahead of the smallest is never drawn. The invaders' choice has the same arithmetic (*static*).
+- **Computer players' plans** (#1725, *oracle* unless marked): a ship's strength is read as a signed 16-bit word (above 32767 it counts negative); the spy plan loses groups (64 spies on one target become 1); from the third difficulty level a
+  beam may get a heavy mount the player could not build with it; a captured shield better than its owner knows counts 10 percent less a level. *Static:* ships in the yards count with strength 0; colony ship orders end 50 colonies behind the largest empire.
+- **Diplomacy** (#1709, *oracle*; rows in [`docs/re/original-bugs.md`](../docs/re/original-bugs.md)): with several people everybody is offered what was built for the last one; a demand is handed over without a look at the giver; a request is carried out
+  whatever the treaties are by then; pact and trust counters run over; the gift menu offers a tribute also in a war. Ending an alliance *raises* the breaker's standing by 40 (#1558; the rule *oracle*, that it is a mistake is a hypothesis).
+- **Battles by hand** (#1518, *oracle*; details 2.5a of `original-bugs.md`): without ship initiative a click on an own ship out of turn while nobody is done can lead the turn order outside its memory; a captured ship fires at once; one ship can board
+  again after WAIT; with ship initiative T leaves the last ship of the round; fighters aimed at missile stack k follow ship k when it moves.
+- **Our saves** (#1827, *verified*, five saves of turn 20 to 200): the running original loads the remake's Classic saves and goes on as from its own.
+- **Versions** (#1779, #1799, with our program on our copies): one seed gives one galaxy with the data of every version that can start a game. 1.1 without the official patch cannot be played (eight archives of 1.31 are missing); the cut-down 1.2 copy
+  cannot show its main menu even when patched.
+- **Languages** (#1565, #1689): 63 routines ask the language byte 0x191CAE (*static*, French program). The Italian program calls the smallest galaxy "medium" in the options of a new game (*verified*). The smallest Spanish font has no picture for the
+  accented o (*verified* in the file). The German program paints ACCEPT, CANCEL, OK, TURN and the other buttons of the game's screens in English (seen on the remake's pictures of the German data). The Polish text file holds English.
+- **Homes without food nearby** (#1693, counted with our generator, not seen in the original): about 9 to 12 of 100 homes have no free planet with food within 6 parsecs, because the start's check also counts asteroids and gas giants.
 
 ## Project state (2026-12-16)
 
