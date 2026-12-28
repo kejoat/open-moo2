@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <cstdlib>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -92,6 +93,82 @@ TEST_CASE("menu space: a wider canvas shows more of the same sky", "[ui][wide][m
     CHECK(other == 0);
 }
 
+namespace {
+
+// What the eye compares at the join, in a band of columns: mean brightness, and grain = the mean difference between
+// neighbours. In hundredths of the 256 steps.
+struct BandLook {
+    std::int32_t light = 0;
+    std::int32_t grain = 0;
+};
+BandLook band_look(const render::Framebuffer8& picture, const formats::Palette& palette, render::Rect band) {
+    const auto light = [&](std::int32_t x, std::int32_t y) {
+        const formats::Rgb c = palette.colors[picture.at({x, y})];
+        return c.r * 30 + c.g * 59 + c.b * 11;
+    };
+    std::int64_t sum = 0;
+    std::int64_t steps = 0;
+    for (std::int32_t y = band.y; y < band.y + band.h; ++y) {
+        for (std::int32_t x = band.x; x < band.x + band.w; ++x) {
+            sum += light(x, y);
+            steps += std::abs(light(x, y) - light(x, y + 1));
+            steps += x + 1 < band.x + band.w ? std::abs(light(x, y) - light(x + 1, y)) : 0;
+        }
+    }
+    const std::int64_t n = std::int64_t{band.w} * band.h;
+    return {static_cast<std::int32_t>(sum / n), static_cast<std::int32_t>(steps / (2 * n))};
+}
+
+// Both sides of a join in some rows: the painting's look must go on. `at` = the first column behind the join.
+void check_join(const render::Framebuffer8& wide, const formats::Palette& palette, std::int32_t at, std::int32_t top,
+                std::int32_t rows, bool painting_right) {
+    constexpr std::int32_t kBand = 14;
+    const BandLook first = band_look(wide, palette, {at - kBand, top, kBand, rows});
+    const BandLook second = band_look(wide, palette, {at, top, kBand, rows});
+    const BandLook& own = painting_right ? second : first;
+    const BandLook& ours = painting_right ? first : second;
+    CAPTURE(at, top, own.light, ours.light, own.grain, ours.grain);
+    CHECK(ours.grain * 100 <= own.grain * 130 + 2000);
+    CHECK(ours.grain * 130 + 2000 >= own.grain * 100);
+    CHECK(std::abs(ours.light - own.light) <= 150 + own.light / 4);
+}
+
+}  // namespace
+
+TEST_CASE("menu space: brightness and grain go on over the join (#1846)", "[ui][wide][menu]") {
+    // Black space with small stars of two pixels, and a red cloud of one colour with fewer of them.
+    formats::Palette palette;
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(4 * i);
+        palette.colors.at(i) = {v, v, v};
+        palette.colors.at(64 + i) = {v, static_cast<std::uint8_t>(i / 2), static_cast<std::uint8_t>(i / 2)};
+    }
+    render::Framebuffer8 painting(ui::kScreenSize, 0);
+    constexpr std::int32_t kCloudTop = 300;
+    painting.fill_rect({0, kCloudTop, 640, 180}, 64 + 6);
+    std::uint32_t seed = 1846;
+    constexpr std::int32_t kCell = 10;  // one star in each square, anywhere in it
+    for (std::int32_t cell = 0; cell < 64 * 48; ++cell) {
+        seed = seed * 1103515245U + 12345U;
+        const std::int32_t x = cell % 64 * kCell + static_cast<std::int32_t>((seed >> 16U) % 9U);
+        const std::int32_t y = cell / 64 * kCell + static_cast<std::int32_t>((seed >> 20U) % 10U);
+        const auto shade = static_cast<std::uint8_t>(20 + cell % 8);
+        painting.put({x, y}, shade);
+        painting.put({x + 1, y}, shade);
+    }
+    for (const std::int32_t w : {960, 1280}) {
+        CAPTURE(w);
+        const render::Framebuffer8 wide = ui::make_middle_menu_painting(painting, palette, w);
+        const std::int32_t half = (w - 640) / 2;
+        for (const std::int32_t top : {60, 180, 330}) {
+            check_join(wide, palette, half + 42, top, 90, true);
+            if (top != 180) {  // the station's arm
+                check_join(wide, palette, half + 599, top, 90, false);
+            }
+        }
+    }
+}
+
 TEST_CASE("menu space: planet and moon stay between frame and painting at every width", "[ui][wide][menu]") {
     for (std::int32_t w = 640; w <= 1280; w += 2) {
         CAPTURE(w);
@@ -152,6 +229,17 @@ TEST_CASE("menu space: the player's painting is the known one, for menu and load
     REQUIRE((*list)->bare_backdrop);
     behind_list.draw(*(*list)->bare_backdrop, {0, 0});
     CHECK(ui::is_known_menu_painting(behind_list.pixels(), behind_list.rgb_palette()));
+    // The join in black space and in the nebula, rows without ships, title and station (#1846).
+    for (const std::int32_t w : {854, 960, 1138, 1280}) {
+        CAPTURE(w);
+        const render::Framebuffer8 joined = ui::make_middle_menu_painting(bare.pixels(), bare.rgb_palette(), w);
+        const std::int32_t half = (w - 640) / 2;
+        for (const std::int32_t top : {95, 300, 350}) {
+            check_join(joined, bare.rgb_palette(), half + 42, top, 75, true);
+        }
+        check_join(joined, bare.rgb_palette(), half + 599, 340, 90, false);
+        check_join(joined, bare.rgb_palette(), half + 599, 44, 60, false);
+    }
     // The wide menu: title and ships whole in the middle, the monitor with its buttons at the right edge.
     ui::MainMenuScreen screen(*menu, nullptr);
     for (const std::int32_t w : kWidths) {
