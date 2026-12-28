@@ -103,7 +103,6 @@ Every line is the same 1200 games (0 to 1199 of the list, 600 with a person), al
 - **Still open:** on the two easiest levels the person's people are +13 ±10 at turn 300 also without all three; the cause is not known.
 - **155 against 154** with the recommended rules: 1030 of 1200 games the same to the last number; people 0.0 ±0.3, production +0.3 ±0.5, research 0.0 ±0.7 at turn 300.
   With the original's rules all 1200 are the same.
-@@156@@
 - A game of the Remake without any switch went exactly like one of Classic without fixes in all 24 games compared (2 to 8 empires, 300 turns).
 
 **Not measured:** loading a game in the middle (so what `fix.invaders.tables_in_save` changes after a load), battles played by hand, a good player, talks a
