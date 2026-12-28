@@ -89,7 +89,8 @@ void note_arrivals(Session& session, const save::SaveFile& before);
 void record_turn_events(Session& session);
 // One line in the message list: the automatic save went to the second place (kClosedSaveName).
 void tell_second_place(Session& session);
-// The same: the recording for the replay has become too large for a save (ReplayRecorder::fits, #1954).
+// The same, once, when the recording for the replay has become too large for a save (ReplayRecorder::outgrown, #1954).
+// Called after a turn and after a load. With "Record the game" off, or several people, nothing is said for now.
 void tell_replay_too_large(Session& session);
 // The same for a human of a hot seat who looks at the reports of the turn for the first time: his log gets what the
 // reports tell him (#293). Called by take_seat once the session shows his game.
