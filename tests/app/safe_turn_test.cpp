@@ -17,6 +17,8 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
@@ -383,4 +385,57 @@ TEST_CASE("app: no missing file of the player's data changes the game (#541)", "
         }
     }
     CHECK(needed >= 12);
+}
+
+TEST_CASE("app: a replay that lacks a file says so in the player's language (#2171)", "[app][replay]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        for (const bool order_first : {true, false}) {
+            INFO((german ? "German, " : "English, ") << (order_first ? "at an order" : "at a turn"));
+            Game g;
+            setup(g, "openmoo2-replay-file");
+            g.session.game_mode = save::SidecarMode::modern;
+            load(g);
+            g.session.comforts = ComfortFeatures{};
+            g.session.language = language;
+            g.session.replay.load(g.session, {});
+            if (order_first) {
+                const auto order =
+                    sim::Command{.player = g.session.viewer, .order = sim::NameStar{.star = 0, .name = "NEW"}};
+                REQUIRE(app::issue_command(g.session, order).ok());
+            }
+            REQUIRE(app::end_turn(g.session).empty());
+            const save::Bytes running = bytes_of_game(g.session);
+
+            auto player = app::ReplayPlayer::open(g.session);
+            INFO((player ? std::string{} : player.error()));
+            REQUIRE(player);
+            {
+                const Hidden away(g.data / "TECHNAME.LBX");
+                CHECK_FALSE((*player)->next_turn());
+                const std::string& told = (*player)->problem();
+                INFO(told);
+                CHECK(told.find("TECHNAME.LBX") != std::string::npos);
+                CHECK(told.find(german ? "schadet das nicht" : "is not harmed") != std::string::npos);
+                CHECK(told.find("archive '") == std::string::npos);
+                CHECK(told.find("end turn:") == std::string::npos);
+            }
+            CHECK((*player)->go_to(0));
+            CHECK((*player)->next_turn());
+            CHECK((bytes_of_game(g.session) == running));
+        }
+        // The whole folder is gone when the replay is opened.
+        Game g;
+        setup(g, "openmoo2-replay-folder");
+        g.session.game_mode = save::SidecarMode::modern;
+        load(g);
+        g.session.comforts = ComfortFeatures{};
+        g.session.language = language;
+        g.session.replay.load(g.session, {});
+        const Hidden away(g.data);
+        const auto player = app::ReplayPlayer::open(g.session);
+        REQUIRE_FALSE(player);
+        INFO(player.error());
+        CHECK(player.error().find(german ? "Die Wiederholung geht nicht" : "The replay cannot start") == 0);
+    }
 }
