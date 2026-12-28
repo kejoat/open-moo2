@@ -272,7 +272,8 @@ bool AudioStream::open(const audio::PcmFormat& format) {
     if (!impl_->subsystem) {
         return false;
     }
-    const SDL_AudioSpec spec{SDL_AUDIO_U8, static_cast<int>(format.channels), static_cast<int>(format.rate)};
+    const SDL_AudioSpec spec{format.kind == audio::SampleKind::f32 ? SDL_AUDIO_F32 : SDL_AUDIO_U8,
+                             static_cast<int>(format.channels), static_cast<int>(format.rate)};
     if (!(impl_->shared ? impl_->open_shared(spec) : impl_->open_alone(spec))) {
         return false;
     }

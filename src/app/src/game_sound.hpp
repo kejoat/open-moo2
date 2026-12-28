@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -15,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/audio/clean_sound.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
@@ -32,6 +34,7 @@ namespace openmoo2::app {
 struct SoundFeatures {
     bool crossfade = false;  // the tracks overlap when the music changes (#1877)
     bool ducking = false;    // the music steps back for important effects (#1877)
+    bool clean = false;      // the 8 bit sounds worked out anew, with less hiss (#1881)
     friend bool operator==(const SoundFeatures&, const SoundFeatures&) = default;
 };
 [[nodiscard]] SoundFeatures features_of(const ComfortSettings& in_use) noexcept;
@@ -131,6 +134,12 @@ private:
     [[nodiscard]] bool nearly_over() const;  // a track without a loop ends within the time of a crossfade
 
     void go_to_device();  // the chosen one, or the default while that is not there
+    // The music's stream anew, from this place of the track on; false: no device.
+    bool reopen_music(std::size_t place);
+    // What the sink of the music gets, and what lies there in bytes of the track.
+    [[nodiscard]] audio::PcmFormat sent_format() const noexcept { return cleaner_ ? cleaner_->format() : format_; }
+    [[nodiscard]] std::size_t queued_of_track() const;
+    void queue_music(std::span<const std::uint8_t> piece);
     void revive_music();  // a track whose device had gone, when there is one again
 
     // A volume with the way to silence in the background, and the same for every sink.
@@ -194,6 +203,12 @@ private:
     std::chrono::microseconds fade_clock_{0};  // towards the next step
     std::optional<std::chrono::steady_clock::time_point> last_tick_{};
     std::optional<Track> next_{};  // begins when the running one is silent
+
+    // Of a clean sound (SoundFeatures::clean): the running track's, and the effects played so far by entry and rate.
+    std::optional<audio::CleanSound> cleaner_{};
+    std::vector<float> cleaned_{};
+    bool cleaned_all_ = false;  // the end of a track without a loop has been worked out, too
+    std::map<std::pair<std::uint8_t, std::uint32_t>, std::vector<float>> clean_effects_{};
 
     // The running track.
     std::span<const std::uint8_t> samples_{};

@@ -322,6 +322,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #speakers = auto
 
+## Music and effects smoother and with less hiss: the old 8 bit sounds are worked out anew with 48,000 samples
+## a second. false = as recorded.
+## Values: true or false. Default: false. Example: clean_sound = true
+## Only in the Remake.
+#clean_sound = false
+
 [gameplay]
 ## Rules, battles, saving, the end of the turn and helpers.
 

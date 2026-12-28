@@ -300,6 +300,10 @@ std::vector<SettingRow> make_rows() {
             v.speakers = static_cast<Speakers>(std::clamp(kind, 0, static_cast<int>(Speakers::surround_71)));
         },
         kSpeakerChoices});
+    rows.push_back(switch_row("clean_sound", {"Less hiss", "Weniger Rauschen"},
+        {"Music and effects sound smoother: the old 8 bit recordings are worked out anew. Off = as recorded.",
+         "Musik und Effekte klingen glatter: Die alten 8-Bit-Aufnahmen werden neu berechnet. Aus = wie aufgenommen."},
+        &ComfortSettings::clean_sound));
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
         {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",
