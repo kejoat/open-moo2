@@ -347,6 +347,9 @@ openmoo2-tool campaign stars SPIELSTAND
 
 Dann schreib `"places": [{ "id": "gate", "star": 12 }]` in die Karte und das Ziel `{ "is": "owns_star", "who": "you", "place": "gate" }`. Ein Ort kann auch einen `name` haben.
 
+**Das Ende immer wieder spielen:** Hast du eine Station einmal erreicht, führt die Liste der Kampagnen dorthin zurück: Wähle deine Kampagne, drück **Stationen**, dann **Hier neu beginnen**. So ein Lauf spielt die Dateien, wie sie an seinem Anfang waren;
+nach einer Änderung beginne die Kampagne neu.
+
 ## Wenn etwas nicht stimmt
 
 Ein Fehler sieht so aus: `campaign.json, Zeile 31, Station valley: ...`. Der Windows-Editor zeigt unten, in welcher Zeile du bist.
