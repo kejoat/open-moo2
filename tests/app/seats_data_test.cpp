@@ -363,6 +363,26 @@ TEST_CASE("hotseat: the Remake's replay draws the fleets of the one who watches 
     for (int round = 0; round < 2; ++round) {
         for (const std::uint16_t human : std::array<std::uint16_t, 3>{1, 2, 0}) {
             t->sit(human);
+            // The windows that wait are read away here: a leader who offers service does not go by Escape.
+            for (int n = 0; n < 40 && t->shown() != "galaxy-map"; ++n) {
+                if (t->shown() == "picks-again") {
+                    t->click({540, 460});  // it takes nothing
+                    continue;
+                }
+                const bool offer = t->shown() == "leader-offer";
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::key_down;
+                e.key = offer ? ui::Key::character : ui::Key::escape;
+                e.character = offer ? 'r' : 0;
+                t->stack.handle(e);
+                if (offer) {
+                    e.key = ui::Key::enter;  // he is not hired
+                    t->stack.handle(e);
+                }
+                for (int k = 0; k < kScreenTicks; ++k) {
+                    t->stack.tick();
+                }
+            }
             t->end_turn();
         }
     }
