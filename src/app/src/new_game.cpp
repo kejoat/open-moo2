@@ -740,6 +740,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         return Unexpected<std::string>{
             refuse_tables(session, std::format("new game: nobody could open this game again (galaxy.size?): {}", why))};
     }
+    // --save-to may refuse its target: asked while the game of before still stands, whole (#1992).
+    if (!options.save_to.empty()) {
+        if (const std::string err = export_refusal(session, content::from_utf8(options.save_to)); !err.empty()) {
+            return Unexpected<std::string>{err};
+        }
+    }
     session.in_game = true;
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";

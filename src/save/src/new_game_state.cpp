@@ -455,9 +455,9 @@ private:
         if (computer < in_.settings.given.size() && !in_.settings.given[computer].ruler.empty()) {
             return in_.settings.given[computer].ruler;
         }
-        const std::size_t index =
-            static_cast<std::size_t>(s.race) * static_cast<std::size_t>(in_.new_game->names_per_race) +
-            static_cast<std::size_t>(std::max<int>(s.name_index, 0));
+        // The race's group of names; the rule says only among how many of it the draw is (#1992).
+        const std::size_t index = static_cast<std::size_t>(s.race) * static_cast<std::size_t>(sim::kRulerNameGroup) +
+                                  static_cast<std::size_t>(std::max<int>(s.name_index, 0));
         return index < in_.ruler_names.size() ? in_.ruler_names[index] : std::string{};
     }
     // The name of an empire's race: a human's custom race has the name typed for it, an empty one too, as in the

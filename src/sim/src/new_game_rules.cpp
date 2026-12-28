@@ -49,6 +49,13 @@ Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(scalar(f, "newgame.races", r.races, 1, static_cast<std::int32_t>(kRaceRows)));
     OPENMOO2_TRY(scalar(f, "newgame.banners", r.banners, 1, 8));
     OPENMOO2_TRY(scalar(f, "newgame.names_per_race", r.names_per_race, 1, 64));
+    // A race has no more names than its group: a larger number (a mod, a game saved with it) draws among all of them
+    // and still opens (#1992).
+    if (r.names_per_race > kRulerNameGroup) {
+        OPENMOO2_LOG_WARN("sim", "newgame.names_per_race is {}, a race has {} names: the draw is among those",
+                          r.names_per_race, kRulerNameGroup);
+        r.names_per_race = kRulerNameGroup;
+    }
     OPENMOO2_TRY(scalar(f, "newgame.custom_first_difficulty", r.custom_first_difficulty, 0, 4));
     OPENMOO2_TRY(scalar(f, "newgame.custom_variants", r.custom_variants, 1, 5));
     OPENMOO2_TRY(scalar(f, "newgame.leader_tech_range", r.leader_tech_range, 1, 255));

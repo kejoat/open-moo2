@@ -377,3 +377,20 @@ TEST_CASE("research rules: a branch that turns back on itself is refused (#937)"
     REQUIRE_FALSE(bad.has_value());
     CHECK(bad.error().find("the chain from 'research.column_chain_start.0'") != std::string::npos);
 }
+
+// A race has eight ruler names: a larger draw of a mod or of a game saved with it is among those, and nothing is
+// refused that was open before (#1992).
+TEST_CASE("new game rules: the draw of a ruler's name never goes beyond the race's names (#1992)", "[newgame][rules]") {
+    struct Case {
+        std::int32_t written;
+        std::int32_t taken;
+    };
+    for (const Case c : {Case{1, 1}, Case{8, 8}, Case{9, 8}, Case{64, 8}}) {
+        CAPTURE(c.written);
+        RuleFile file = shipped();
+        numbers(file, "newgame.names_per_race") = {c.written};
+        const auto rules = sim::NewGameRules::from_rule_file(file);
+        REQUIRE(rules.has_value());
+        CHECK(rules->names_per_race == c.taken);
+    }
+}
