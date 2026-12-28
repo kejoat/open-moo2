@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -185,6 +186,8 @@ TEST_CASE(
     ui::LeadersHost host;
     host.assets = &assets;
     host.skill_help = boxes.help();
+    // A screen without a way to carry out steps takes no click.
+    host.preview = [](const std::vector<sim::LeaderStep>&) { return std::optional<sim::LeadersView>{}; };
     screen.set_host(std::move(host));
     const render::Rect portrait = screen.layout().portrait_field(0);
     ui::InputEvent click = right_click(portrait);
