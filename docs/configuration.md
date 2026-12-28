@@ -257,13 +257,28 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## --- Volume ---
 
+## Everything together; each volume below counts within it.
+## Values: a whole number 0 to 100. Default: 100. Example: master_volume = 60
+## Only in the Remake.
+#master_volume = 100
+
 ## Music.
 ## Values: auto, or a whole number 0 to 100. Default: auto. Example: music_volume = 40
 #music_volume = auto
 
-## Sound effects and videos.
+## Sound effects; in Classic also clicks and videos.
 ## Values: auto, or a whole number 0 to 100. Default: auto. Example: effects_volume = 80
 #effects_volume = auto
+
+## Clicks on buttons, lists and the map; auto = as loud as the effects.
+## Values: auto, or a whole number 0 to 100. Default: auto. Example: clicks_volume = 30
+## Only in the Remake.
+#clicks_volume = auto
+
+## The sound of the videos; auto = as loud as the effects.
+## Values: auto, or a whole number 0 to 100. Default: auto. Example: films_volume = 70
+## Only in the Remake.
+#films_volume = auto
 
 ## Voices (kept for later: the game has none outside its videos).
 ## Values: a whole number 0 to 100. Default: 100. Example: voice_volume = 80

@@ -641,6 +641,7 @@ TEST_CASE("settings: Accept keeps, every other way out takes the changes back (#
         start.language = language;
         Fixture f(start, nullptr, one_page(ui::SettingsPage::sound));
         f.screen.handle(key(ui::Key::down));
+        f.screen.handle(key(ui::Key::down));  // the music, below the volume of everything
         f.screen.handle(key(ui::Key::right));
         f.screen.handle(key(ui::Key::down));
         f.screen.handle(key(ui::Key::left));
@@ -736,7 +737,7 @@ TEST_CASE("settings: the help of the rows and of the keys", "[ui][settings]") {
     ComfortSettings german;
     german.language = Language::german;
     Fixture b(german, art, one_page(ui::SettingsPage::sound));
-    ui::Transition t = right(b, middle(b.at().line(1)));
+    ui::Transition t = right(b, middle(b.at().line(b.line_of("music_volume"))));
     REQUIRE(t.kind == Kind::push);
     const auto* help = dynamic_cast<const ui::HelpBoxScreen*>(t.next.get());
     REQUIRE(help != nullptr);
@@ -926,4 +927,34 @@ TEST_CASE("lost press: settings (#1507)", "[ui][lost-press]") {
                 one_page(ui::SettingsPage::sound));
         },
         {.acts = [&acts] { return acts; }});
+}
+
+TEST_CASE("settings: the bars of clicks and films move with that of the effects until they are set (#1873)",
+          "[ui][settings]") {
+    Fixture f({}, nullptr, one_page(ui::SettingsPage::sound));
+    std::vector<std::string_view> order;
+    for (const ui::SettingRow& row : f.screen.rows()) {
+        order.push_back(row.key);
+    }
+    REQUIRE(order.size() >= 5);
+    order.resize(5);
+    CHECK(order == std::vector<std::string_view>{"master_volume", "music_volume", "effects_volume", "clicks_volume",
+                                                 "films_volume"});
+    const auto shown = [&](std::string_view name) { return row_of(name).get(f.screen.values()); };
+    CHECK(shown("clicks_volume") == 100);
+    const render::Rect bar = f.at().volume(f.line_of("effects_volume"));
+    f.click({bar.x + bar.w / 2, bar.y + 3});
+    CHECK(shown("effects_volume") == 50);
+    CHECK(shown("clicks_volume") == 50);
+    CHECK(shown("films_volume") == 50);
+    CHECK(f.last.clicks_volume == kVolumeAuto);
+    // A step from what the bar shows; from then on it stays where the player has put it.
+    ComfortSettings values = f.last;
+    CHECK(ui::step_setting(values, row_of("clicks_volume"), -1));
+    CHECK(values.clicks_volume == 40);
+    values.effects_volume = 90;
+    CHECK(row_of("clicks_volume").get(values) == 40);
+    CHECK(row_of("films_volume").get(values) == 90);
+    row_of("clicks_volume").reset.value()(values);
+    CHECK(row_of("clicks_volume").get(values) == 90);
 }

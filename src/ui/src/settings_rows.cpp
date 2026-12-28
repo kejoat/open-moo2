@@ -227,20 +227,41 @@ void add_original_rows(std::vector<SettingRow>& rows) {
     }
 }
 
+// A volume that is that of the effects as long as the player has set none (#1873): its bar moves with theirs.
+SettingRow beside_effects_row(std::string_view key, Bilingual label, Bilingual help, int ComfortSettings::* percent) {
+    SettingRow row = volume_row(key, label, help, percent);
+    row.get = [=](const ComfortSettings& v) {
+        return volume_beside_effects(v.*percent, volume_in_use(v.effects_volume, false));
+    };
+    row.reset = [=](ComfortSettings& v) { v.*percent = kVolumeAuto; };
+    return row;
+}
+
 // Every row; the pages sort them.
 std::vector<SettingRow> make_rows() {
     constexpr auto kOverlays = &ComfortSettings::overlays;
     const std::function<void(ComfortSettings&)> stays{};  // "Defaults" leaves these alone
     std::vector<SettingRow> rows;
     // clang-format off: a row is a label and its explanation
+    rows.push_back(volume_row("master_volume", {"Everything", "Gesamt"},
+        {"How loud the game is as a whole. The volumes below count within it. With no segment lit the game is silent.",
+         "Wie laut das ganze Spiel ist. Die Regler darunter gelten innerhalb davon. Leuchtet kein Feld, ist das Spiel stumm."},
+        &ComfortSettings::master_volume));
     rows.push_back(volume_row("music_volume", {"Music", "Musik"},
         {"How loud the music is. With no segment lit it is off.",
          "Lautstärke der Musik. Leuchtet kein Feld, ist sie aus."}, &ComfortSettings::music_volume));
     rows.back().reset = [](ComfortSettings& v) { v.music_volume = kVolumeAuto; };
-    rows.push_back(volume_row("effects_volume", {"Effects and films", "Effekte und Filme"},
-        {"How loud clicks, weapons, other effects and the films are.",
-         "Lautstärke von Klicks, Waffen, anderen Effekten und den Filmen."}, &ComfortSettings::effects_volume));
+    rows.push_back(volume_row("effects_volume", {"Effects", "Effekte"},
+        {"How loud weapons, explosions, engines and other effects are.",
+         "Lautstärke von Waffen, Explosionen, Triebwerken und anderen Effekten."}, &ComfortSettings::effects_volume));
     rows.back().reset = [](ComfortSettings& v) { v.effects_volume = kVolumeAuto; };
+    rows.push_back(beside_effects_row("clicks_volume", {"Clicks", "Klicks"},
+        {"How loud a click on a button, a list or the map is. Until you set it, as loud as the effects.",
+         "Lautstärke eines Klicks auf Knöpfe, Listen und Karte. Bis du sie einstellst, so laut wie die Effekte."},
+        &ComfortSettings::clicks_volume));
+    rows.push_back(beside_effects_row("films_volume", {"Films", "Filme"},
+        {"How loud the films are. Until you set it, as loud as the effects.",
+         "Lautstärke der Filme. Bis du sie einstellst, so laut wie die Effekte."}, &ComfortSettings::films_volume));
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
         {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",

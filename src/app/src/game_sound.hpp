@@ -18,10 +18,14 @@
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/platform/sound_trial.hpp"
 #include "sound_watch.hpp"
 
 namespace openmoo2::app {
+
+// The volumes of the settings in use (effective_comfort_settings), as they are heard.
+[[nodiscard]] audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept;
 
 // Where the sound goes. Without `drop` nobody watches whether the connection lives.
 struct SoundSystem {
@@ -37,20 +41,28 @@ public:
 
     // `files` may be null (no data folder: everything is unavailable) and must outlive this object. `silent` = --mute
     // or headless: nothing reaches a sound card, the track clock is simulated from the screen ticks.
-    GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent);
-    GameSound(content::DataFiles* files, SoundSystem system, int music_percent, int effects_percent);
+    GameSound(content::DataFiles* files, bool silent, const audio::Volumes& volumes);
+    GameSound(content::DataFiles* files, SoundSystem system, const audio::Volumes& volumes);
+    // One volume for the music and one for all the rest, as in the original.
+    GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent)
+        : GameSound(files, silent, audio::Volumes::two(music_percent, effects_percent)) {}
+    GameSound(content::DataFiles* files, SoundSystem system, int music_percent, int effects_percent)
+        : GameSound(files, std::move(system), audio::Volumes::two(music_percent, effects_percent)) {}
 
     // Linux: a sound server that ends takes the connection of the program with it, and SDL does not connect again. The
     // game does (#1579), and its music goes on where it was. What the window hears of the devices:
     void device_came();
     void device_gone();
-    // Never while this sink of a film plays: its sound could not go on.
-    void watch_film(const audio::AudioSink* film) { film_ = film; }
+    // Never while this sink of a film plays: its sound could not go on. Its volume is set here, too.
+    void watch_film(audio::AudioSink* film);
     // True once after a new connection while no track ran.
     [[nodiscard]] bool take_reconnected() { return std::exchange(reconnected_, false); }
 
     // Volumes in percent, applied to the running sinks.
-    void set_volumes(int music_percent, int effects_percent);
+    void set_volumes(const audio::Volumes& volumes);
+    void set_volumes(int music_percent, int effects_percent) {
+        set_volumes(audio::Volumes::two(music_percent, effects_percent));
+    }
 
     // audio::AudioBackend: one music track and four effect channels. As in the original a running track goes down first
     // and only then the next one comes up (docs/re/game-audio.md "How the music fades", #1674); nothing waits for it.
@@ -83,7 +95,7 @@ private:
     content::DataFiles* files_;
     SoundSystem system_;
     SoundWatch watch_;
-    const audio::AudioSink* film_ = nullptr;
+    audio::AudioSink* film_ = nullptr;
     bool reconnected_ = false;
     bool dead_ = false;    // from the first sign until there is a new connection: nothing is opened, that could hang
     bool asking_ = false;  // the server is being tried
@@ -115,7 +127,7 @@ private:
     void feed();
     void fade_music(std::chrono::microseconds passed);
 
-    int music_percent_ = 100;                  // the player's volume
+    audio::Volumes volumes_{};                 // the player's
     int level_ = 0;                            // that of the track now, on the original's scale of 0 to 127
     int fade_step_ = 0;                        // at every pass: percent up, or levels down (below 0); 0 = no fade
     std::chrono::microseconds fade_clock_{0};  // towards the next step

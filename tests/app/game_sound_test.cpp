@@ -72,6 +72,51 @@ private:
     std::size_t queued_ = 0;
 };
 
+// A device that writes down what comes to it; nothing is played, and a sound ends when the test says so.
+struct Heard {
+    struct Sink final : audio::AudioSink {
+        [[nodiscard]] bool open(const audio::PcmFormat& f) override {
+            format = f;
+            opened = true;
+            samples.clear();
+            return true;
+        }
+        void queue(std::span<const std::uint8_t> s) override { samples.insert(samples.end(), s.begin(), s.end()); }
+        [[nodiscard]] std::size_t queued_bytes() const override { return samples.size(); }
+        [[nodiscard]] bool is_clock() const noexcept override { return opened; }
+        void close() override {
+            opened = false;
+            samples.clear();
+        }
+        bool set_gain(int percent) noexcept override {
+            gain = percent;
+            return true;
+        }
+        audio::PcmFormat format{};
+        bool opened = false;
+        int gain = -1;
+        std::vector<std::uint8_t> samples{};
+    };
+    std::vector<Sink*> sinks{};  // in the order they were asked for: the music first
+    [[nodiscard]] app::SoundSystem system() {
+        return {.stream = [this] {
+            auto sink = std::make_unique<Sink>();
+            sinks.push_back(sink.get());
+            return sink;
+        }};
+    }
+    // Sinks that sound now, but the music.
+    [[nodiscard]] std::vector<const Sink*> effects() const {
+        std::vector<const Sink*> out;
+        for (std::size_t i = 1; i < sinks.size(); ++i) {
+            if (!sinks[i]->samples.empty()) {
+                out.push_back(sinks[i]);
+            }
+        }
+        return out;
+    }
+};
+
 }  // namespace
 
 TEST_CASE("game sound: a fade lasts as long at every rate of the pictures (#1674)", "[app][audio]") {
@@ -249,4 +294,37 @@ TEST_CASE("game sound: an effect takes a channel that is free, not one that stil
     CHECK(out.effect_playing(1));
     out.stop_effects();
     CHECK_FALSE(out.effect_playing(1));
+}
+
+TEST_CASE("game sound: music, effects, clicks and a film each have their volume, at once (#1873)", "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    Heard heard;
+    app::GameSound out(&files, heard.system(), audio::Volumes{.music = 80, .effects = 60, .clicks = 20, .films = 70});
+    Heard::Sink film;
+    out.watch_film(&film);
+    CHECK(film.gain == 70);
+    REQUIRE(out.start_music(1, true));
+    out.pass(2s);
+    REQUIRE(out.play_effect(1, 0));   // an effect
+    REQUIRE(out.play_effect(41, 0));  // a click
+    CHECK(heard.sinks[0]->gain == 80);
+    REQUIRE(heard.effects().size() == 2);
+    CHECK(heard.effects()[0]->gain == 60);
+    CHECK(heard.effects()[1]->gain == 20);
+    // While they sound.
+    out.set_volumes({.music = 40, .effects = 30, .clicks = 10, .films = 0});
+    CHECK(heard.sinks[0]->gain == 40);
+    CHECK(heard.effects()[0]->gain == 30);
+    CHECK(heard.effects()[1]->gain == 10);
+    CHECK(film.gain == 0);
+    // The settings make them: one over all, and Classic with the original's two.
+    ComfortSettings stored;
+    stored.master_volume = 50;
+    stored.effects_volume = 80;
+    stored.films_volume = 20;
+    CHECK(app::volumes_of(effective_comfort_settings(stored, false)) ==
+          audio::Volumes{.music = 50, .effects = 40, .clicks = 40, .films = 10});
+    CHECK(app::volumes_of(effective_comfort_settings(stored, true)) == audio::Volumes::two(50, 80));
 }

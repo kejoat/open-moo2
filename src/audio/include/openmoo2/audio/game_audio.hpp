@@ -101,6 +101,24 @@ enum class Effect : std::uint8_t {
     // tactical battle: a beam meets a shield while it is thrown back
     beam_back_at_shield,
 };
+// The kinds of sound that have a volume of their own (#1873).
+enum class SoundGroup : std::uint8_t { music, effects, clicks, films };
+
+// The volume of each kind in percent, as it is heard. Classic has two: music, and all the rest (Volumes::two).
+struct Volumes {
+    int music = 100;
+    int effects = 100;
+    int clicks = 100;
+    int films = 100;
+    [[nodiscard]] static constexpr Volumes two(int music, int rest) noexcept { return {music, rest, rest, rest}; }
+    // Each within one volume over all. A sound that is on in both is never rounded to silence.
+    [[nodiscard]] Volumes within(int master) const noexcept;
+    [[nodiscard]] int of(SoundGroup group) const noexcept;
+    friend bool operator==(const Volumes&, const Volumes&) = default;
+};
+// Which volume an entry of SOUND.LBX has: the two sounds of clicked fields are clicks, all others effects.
+[[nodiscard]] SoundGroup group_of_entry(std::uint8_t entry) noexcept;
+
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {
     enum class Kind : std::uint8_t { play, fade, stop_all };
@@ -160,9 +178,12 @@ public:
     GameAudio(AudioBackend& backend, std::function<unsigned(unsigned)> pick);
 
     // Music is off while the music volume is 0 (the original: a setting of 5 or less is off). Effects likewise.
-    void set_volumes(int music_percent, int effects_percent);
-    [[nodiscard]] int music_volume() const noexcept { return music_; }
-    [[nodiscard]] int effects_volume() const noexcept { return effects_; }
+    void set_volumes(const Volumes& volumes);
+    void set_volumes(int music_percent, int effects_percent) {
+        set_volumes(Volumes::two(music_percent, effects_percent));
+    }
+    [[nodiscard]] int music_volume() const noexcept { return volumes_.music; }
+    [[nodiscard]] int effects_volume() const noexcept { return volumes_.effects; }
 
     // Asks for the music of a cue; `theme` as in plan_music. The same cue again changes nothing, and a running
     // background track is never restarted by `background`.
@@ -194,8 +215,7 @@ private:
 
     AudioBackend& backend_;
     std::function<unsigned(unsigned)> pick_;
-    int music_ = 100;
-    int effects_ = 100;
+    Volumes volumes_{};
     MusicCue cue_ = MusicCue::silence;        // what plays now
     MusicCue requested_ = MusicCue::silence;  // what the screens asked for last
     std::optional<Wish> passed_{};            // of the last screen passed since follow_screen

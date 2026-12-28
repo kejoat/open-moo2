@@ -5749,9 +5749,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         } else {
             device = std::make_unique<platform::AudioStream>();
         }
-        sink = std::make_unique<audio::VolumeSink>(std::move(device), comfort.effects_volume);
+        sink = std::make_unique<audio::VolumeSink>(std::move(device), volumes_of(comfort).films);
     }
-    auto& volume_sink = static_cast<audio::VolumeSink&>(*sink);
     session.audio_sink = sink.get();
     session.video_fit = video_fit(cli_options, comfort);
     session.video_pace = video_pace(session, comfort);
@@ -5842,13 +5841,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // Music and sound effects of the game (#206): the screens' cues and the game's actions go to GameAudio, which tells
     // GameSound what to play. --mute, OPENMOO2_MUTE and headless runs use silent sinks (the decisions are still logged
     // at info level). Declared after the session: it reads the music and sounds from the session's data files.
-    GameSound game_sound(session.files.get(), silent, comfort.music_volume, comfort.effects_volume);
+    GameSound game_sound(session.files.get(), silent, volumes_of(comfort));
     game_sound.watch_film(sink.get());
     // The choice among the tracks comes from the clock, as in the original; a test run always hears the same.
     const auto clock = std::chrono::system_clock::now().time_since_epoch();
     const auto seed = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(clock).count());
     audio::GameAudio game_audio(game_sound, run_by_machine(options) ? 1U : seed);
-    game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
+    // What a change of the settings does to the sound at once, also to that of a film.
+    const auto set_sound = [&] {
+        game_sound.set_volumes(volumes_of(comfort));
+        game_audio.set_volumes(volumes_of(comfort));
+    };
+    set_sound();
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
         music_of_screens(stack, game_audio);
@@ -5889,9 +5893,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.video_fit = video_fit(cli_options, comfort);
         session.video_pace = video_pace(session, comfort);
         window.set_monitor_look(comfort.monitor.values());
-        volume_sink.set_volume(comfort.effects_volume);
-        game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
-        game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
+        set_sound();
         stack.set_fade_speed(comfort.fade_speed);
         stack.set_animation_speed(comfort.animation_speed);
         session.turn_save_dir = turn_dir(comfort);
@@ -6018,10 +6020,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     menu_host.volumes = [&] { return std::pair{comfort.music_volume, comfort.effects_volume}; };
     menu_host.set_volume = [&](bool effects, int percent, bool released) {
         (effects ? stored.effects_volume : stored.music_volume) = percent;
-        (effects ? comfort.effects_volume : comfort.music_volume) = percent;
-        volume_sink.set_volume(comfort.effects_volume);
-        game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
-        game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
+        const ComfortSettings now = effective_comfort_settings(stored, classic_mode);
+        comfort.music_volume = now.music_volume;
+        comfort.effects_volume = now.effects_volume;
+        comfort.clicks_volume = now.clicks_volume;
+        comfort.films_volume = now.films_volume;
+        set_sound();
         if (released) {
             if (effects) {
                 game_audio.effect(audio::Effect::volume_sample);

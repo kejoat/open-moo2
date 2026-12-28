@@ -55,6 +55,9 @@ TEST_CASE("comfort settings: the formatted file parses back to the same values",
     ComfortSettings s;
     s.music_volume = 30;
     s.effects_volume = 0;
+    s.master_volume = 70;
+    s.clicks_volume = 15;
+    s.films_volume = 0;
     s.voice_volume = 80;
     s.fade_speed = 0;
     s.animation_speed = 150;
@@ -135,6 +138,7 @@ TEST_CASE("comfort settings: Classic keeps the original's looks and rules, the u
     CHECK_FALSE(c.video_letterbox);
     s.music_volume = volume_in_use(s.music_volume, false);
     s.effects_volume = volume_in_use(s.effects_volume, false);
+    s.clicks_volume = s.films_volume = s.effects_volume;
     CHECK(effective_comfort_settings(s, false) == s);
 }
 
@@ -291,6 +295,7 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     CHECK(p.settings == s);
     s.music_volume = volume_in_use(s.music_volume, false);
     s.effects_volume = volume_in_use(s.effects_volume, false);
+    s.clicks_volume = s.films_volume = s.effects_volume;
     CHECK(effective_comfort_settings(s, false) == s);
     const ComfortSettings classic = effective_comfort_settings(s, true);
     CHECK(classic.comforts == ComfortFeatures::none());
@@ -473,4 +478,31 @@ TEST_CASE("comfort settings: tips are on at first, a told one is remembered, Cla
     const ComfortParse again = parse_comfort_settings(format_comfort_settings(p.settings));
     CHECK_FALSE(again.settings.comforts.tips);
     CHECK(again.settings.tip_wait_all_told);
+}
+
+TEST_CASE("comfort settings: clicks and films are as loud as the effects until the player sets them (#1873)",
+          "[core][settings]") {
+    // A file from before: its two volumes sound as they did.
+    const ComfortSettings before = parse_comfort_settings("music_volume = 30\neffects_volume = 40\n").settings;
+    const ComfortSettings remake = effective_comfort_settings(before, false);
+    CHECK(remake.master_volume == 100);
+    CHECK(remake.music_volume == 30);
+    CHECK(remake.effects_volume == 40);
+    CHECK(remake.clicks_volume == 40);
+    CHECK(remake.films_volume == 40);
+    // Each by itself.
+    const ComfortSettings own =
+        parse_comfort_settings("master_volume = 60\neffects_volume = 40\nclicks_volume = 0\nfilms_volume = 90\n")
+            .settings;
+    const ComfortSettings now = effective_comfort_settings(own, false);
+    CHECK(now.master_volume == 60);
+    CHECK(now.effects_volume == 40);
+    CHECK(now.clicks_volume == 0);
+    CHECK(now.films_volume == 90);
+    // Classic knows the original's two only.
+    const ComfortSettings classic = effective_comfort_settings(own, true);
+    CHECK(classic.master_volume == 100);
+    CHECK(classic.effects_volume == 40);
+    CHECK(classic.clicks_volume == 40);
+    CHECK(classic.films_volume == 40);
 }
