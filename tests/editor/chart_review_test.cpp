@@ -143,6 +143,7 @@ TEST_CASE("chart review: another people is refused while a map by hand is made f
     plan.race = 2;
     const std::string fault = work->change("race", plan);
     CHECK(fault.find(work->chart().find(second)->title) != std::string::npos);
+    CHECK(fault.find("people") == std::string::npos);  // "race", as everywhere (#2081)
     CHECK(work->plan().race != 2);
     // Everything else on the first map goes on.
     plan = work->plan();

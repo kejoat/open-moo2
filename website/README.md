@@ -113,7 +113,7 @@ only remove cookies of Google Analytics that an earlier yes left behind (also wh
   Also needed: Google's "Reset user data on new activity" off, and GoatCounter's "Individual pageviews" off (its default).
 - **Content security policy:** the site has none (GitHub Pages sends no headers of ours). Whoever adds one must allow
   `https://CODE.goatcounter.com`, `https://www.googletagmanager.com`, `https://*.google-analytics.com` and `https://*.analytics.google.com`.
-- **Tests:** the rules in `npm run check`; the pages with `npm run test:counting -- --out DIR` (builds twice with made-up identifiers, answers
+- **Tests:** the rules in `npm run check`; the pages with `npm run test:counting -- --out DIR` (builds three times with made-up identifiers, answers
   every request itself, writes pictures into `DIR`; default `local/tmp/counting-test`). It uses stand-ins; the real services are never called.
   `pages.yml` runs it before publishing: a fault of the site (exit code 1) stops the publishing; when the browser is missing, does not
   start or hangs (exit code 3, or 10 minutes over) the run shows a warning and publishes.

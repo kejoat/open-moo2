@@ -336,7 +336,7 @@ Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
                     ? std::format("Die Karte \"{}\" wurde von Hand gemacht und gilt nur für dieses Volk. Ändere es in "
                                   "den Dateien der Kampagne.",
                                   s.title)
-                    : std::format("The map \"{}\" was made by hand and fits this people only. Change it in the files "
+                    : std::format("The map \"{}\" was made by hand and fits this race only. Change it in the files "
                                   "of the campaign.",
                                   s.title)};
         }
