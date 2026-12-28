@@ -154,7 +154,7 @@ after one or two turns. So they take one old place at most, and from then on pus
 There is no number of a game in a save, and none is needed: these stay the same from the first turn to the last, and every save has them, also those of the
 original and of all older versions (`GameIdentity`):
 - the places of all stars, drawn anew for every game, and the names of all rulers and races, in their order;
-- a **campaign** is one game over all its maps and attempts: there only the campaign and the number drawn at its start count (`CAMP`).
+- a **campaign** is one game over all its maps and attempts: there only the campaign and the number drawn at its start count (`CAMP`), and the number of the run when it was begun again from a station (`again`, #2103): that is a game of its own.
 
 Race and date alone never make two games one. Two games count as one only when both were started with the same `--seed` and the same choices, which only a
 test does; when a window ever offers a seed or "the same galaxy once more", a save needs a number of its own. Counted on 2026-12-25: 7,345 recorded saves of the

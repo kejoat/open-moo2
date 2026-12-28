@@ -146,6 +146,10 @@ Between two maps the story can go on without one. Two kinds of stations do that:
 - **A choice has two to six options,** a sequence up to 100 steps. A long text turns its pages by itself; a line `---` begins a new one where you want it.
 - **The story can begin before the first map.** Its texts can name `{ruler}` and `{player_race}` then, but no place and no empire: there is no galaxy yet.
 - **Nothing goes round:** every way leads on, so every story has an end. A station nobody reaches is a warning.
+- **The player may stop at every station** and goes on there later; you need not do anything for it. A sequence he left in the middle is told again from its first step, and its `then` happens
+  once, at its end. He may also begin again at every station he has reached, as a new run.
+- **To try the end without playing the beginning,** play up to it once. Then choose your campaign in the list, press **Stations** and begin at the station you want. A run keeps the files it was begun with: after a change of your
+  campaign the old run still plays the old text, so begin a new one to see the new one.
 
 ## 6. Maps with stars of their own
 
