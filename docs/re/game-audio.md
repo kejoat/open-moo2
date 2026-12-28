@@ -117,8 +117,8 @@ day agree. Our program plays the same (`Screen::click_sound`), in both modes; `t
 | Galaxy map | TURN, both zoom buttons, the six buttons of the bottom bar | GAME, the five value boxes; stars and fleets | the rest of the map |
 | Colonies list | the scroll arrows, RETURN | the seven sort buttons | every cell of the rows (names, colonists, building, BUY), the scroll bar, the small map |
 | Planets list | the scroll arrows, RETURN | the three sort buttons, the five filters, the button for a colony ship, the rows, the stars of the small map | the scroll bar |
-| Fleets | the arrows of the map, ALL, SCRAP, LEADERS, RETURN | RELOCATE, the two filters, ships, stars, fleets | the rest |
-| Leaders | the arrows of the system and of the ships, RETURN | POOL, DISMISS (HIRE was not lit), the two tabs, the leaders, planets, ships and stars | the rest |
+| Fleets | the arrows of the map, LEADERS, RETURN; ALL while orders are given to an own fleet, SCRAP with a marked ship | RELOCATE, the two filters, ships of an own fleet, stars, fleets | dim buttons, the scroll arrows of a fleet that fits the grid, another empire's ships, the rest (*verified* 2026-12-28, #1976) |
+| Leaders | the arrows of the system and of the ships, RETURN | POOL, DISMISS (HIRE was not lit), the two tabs in every mode (a click there while hiring only sounds), the leaders, planets, ships and stars | the rest |
 | Races | RETURN, AUDIENCE, DECLARE WAR, REPORT, IGNORE | the three spy modes of each empire | panels, spies, moods; every panel while an empire is chosen |
 | Race report | RETURN, the four tabs, an arrow with another page | - | the lines of the list |
 | Information | RETURN, the four graphs of the history, the four tabs of the technologies, an arrow with another page | the five choices at the left | the lines of the lists |
@@ -127,6 +127,9 @@ day agree. Our program plays the same (`Screen::click_sound`), in both modes; `t
 | Fleet panel | ALL, CLOSE and the button for settling | ships | the title, the rest of the panel |
 | Tax rate | ACCEPT | the six rates (*verified* 2026-12-28) | the rest |
 | Star box | CLOSE | planets and the fleet pictures; in an unexplored system one small field where a planet lies | belts, gates, the title, the rest of the box |
+
+| GAME menu, page of the settings (*verified* 2026-12-28, #1976) | the box of each switch, 23 x 13; ACCEPT | the text beside it, 195 x 13; beside the page | between two lines, the rest of the page |
+| Battle (*verified* 2026-12-28, #1976) | the seven buttons, the two of the options panel | the two tabs, the eight lines of the weapons, the portrait, the switches of the options panel | the map, the radar, the rest; everything while AUTO plays |
 
 With a star box or the fleet panel open the map keeps its own fields beside the box, with the same sounds: TURN, zoom and the bottom bar 40 (COLONIES also clicked, with both boxes), a star 41 and empty
 space silent (both clicked beside the star box; *verified* 2026-12-26). The sound of a star or a fleet comes from the map's own code (0x82D69, 0x82C9E), since the map is one field without a sound.
@@ -152,8 +155,10 @@ screen while nobody is known, SCRAP (`S`, 40) without a marked ship, the arrows 
 outside hiring; the button for an outpost ship (`O`, 41) comes when the fields are made anew. The two tabs of the leaders (`S` `C`, 41) and the arrows `,` `.` (40) keep their fields in every mode (all *verified* 2026-12-28). A box that is one field over the
 whole screen (help, notices, the summary of the command points) has 41 for a click and Escape; the freighter box 40 for `+` `-` and Escape, the race report 40 for Escape, an officer's offer 40 for its four letters,
 the build screen 40 for `R` `D` `E`, none for `<` `>` `B` and Escape. The letters with 41 are those of the fields with 41 above (sort buttons, filters,
-tabs, the switch of the auto build), YES and NO of a question and the tax rates. Classic does the same (`ui::original_key_sound`), the Remake's keys are silent. Not read, so silent in Classic: the keys of
-the ship design, the settings page and a battle.
+tabs, the switch of the auto build), YES and NO of a question and the tax rates. Classic does the same (`ui::original_key_sound`), the Remake's keys are silent.
+*Verified* 2026-12-28 (#1976): the ship design 40 for `L` `B` and Escape, in the box of a weapon 40 for `A` and Escape, 41 for `B` `M` `O` `S`, in the box of the systems 40 for Escape; the page of the settings 40 for `A`, 41 for
+Escape; a battle 40 for `A` `S` `B` `R` `W` `D` `O` and for Escape with the options panel open, 41 for `C`. The hidden fields of `T` and `Z` in a battle and of `<` `>` `B` in the build screen get no sound of their own: they keep the
+byte of the field that stood in that record before (40 in a fresh battle, 41 after the options panel; 0, later 41 in the build screen). Classic plays 40 for `T` and `Z` and none in the build screen.
 
 ## Voices
 

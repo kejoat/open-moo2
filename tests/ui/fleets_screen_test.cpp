@@ -113,6 +113,8 @@ TEST_CASE("fleets screen: small icons sit around the star by slot", "[ui][fleets
     CHECK(ui::fleets_icon_at(v, art, 1) == render::Point{136, 81});  // left, (-w, -5)
     CHECK(ui::fleets_icon_at(v, art, 2) == render::Point{136, 90});  // the next one down (+h)
     CHECK(ui::fleets_icon_at(v, art, 3) == render::Point{141, 79});  // ordered: (-w / 2, -3 - h / 2)
+    // The field of the pointer goes a pixel further than the picture of 10 x 9 (field table read 2026-12-28, #1975).
+    CHECK(ui::fleets_icon_field(v, art, 0) == render::Rect{150, 79, 11, 10});
 }
 
 TEST_CASE("fleets screen: an icon in transit sits at its own position", "[ui][fleets]") {
@@ -203,6 +205,23 @@ sim::FleetsView order_view() {
 }
 
 }  // namespace
+
+TEST_CASE("fleets screen: dim buttons are silent, as the original has no fields there (#1976)", "[ui][fleets]") {
+    ui::FleetsScreen screen(order_view(), screen_art());
+    const auto sound = [&](render::Point at) { return screen.click_sound({at.x + 4, at.y + 4}); };
+    CHECK(sound(ui::kFleetsAllAt) == ui::ClickSound::button);
+    CHECK(sound(ui::kFleetsScrapAt) == ui::ClickSound::none);  // no ship is marked
+    CHECK(sound(ui::kFleetsUpAt) == ui::ClickSound::none);     // the grid shows every ship
+    CHECK(sound(ui::kFleetsDownAt) == ui::ClickSound::none);
+    CHECK(sound(ui::kFleetsLeadersAt) == ui::ClickSound::button);
+    screen.handle(press_at(ui::kFleetsAllAt));
+    CHECK(sound(ui::kFleetsScrapAt) == ui::ClickSound::button);
+    const render::Rect foreign = ui::fleets_icon_field(screen.view(), *screen_art(), 2);
+    screen.handle(press_at({foreign.x, foreign.y}));
+    REQUIRE(screen.state().icon == 2);
+    CHECK(sound(ui::kFleetsAllAt) == ui::ClickSound::none);
+    CHECK(sound(ui::kFleetsScrapAt) == ui::ClickSound::none);
+}
 
 TEST_CASE("fleets screen: marking, the filters and the arrows", "[ui][fleets]") {
     ui::FleetsScreen screen(order_view(), screen_art());

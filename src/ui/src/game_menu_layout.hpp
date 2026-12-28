@@ -33,6 +33,8 @@ inline constexpr std::int32_t kOptionPitch = 17;
 inline constexpr std::int32_t kOptionTextX = 52;
 inline constexpr std::int32_t kOptionKeyX = kOptionTextX + 0x96;
 inline constexpr std::int32_t kOptionWidth = 226;
+// The original's two fields of a switch (field table, 2026-12-28): the box 23 pixels wide, then its text; both 13 high.
+inline constexpr std::int32_t kOptionBoxWidth = 23, kOptionFieldWidth = 218, kOptionFieldHeight = 13;
 inline constexpr std::array<int, kGameOptionCount> kOptionKeys{1, 2, 3, 0, 4, 5, 6, 7, 8, 0, 0, 0, 0};  // ALT + F key
 inline constexpr render::Point kAcceptAt{97, 338};
 
