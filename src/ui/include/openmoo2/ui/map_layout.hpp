@@ -14,6 +14,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/ui/map_bar.hpp"
 #include "openmoo2/ui/tall_picture.hpp"
 
 namespace openmoo2::ui {
@@ -25,6 +26,7 @@ inline constexpr render::Size kMapLargestCanvas{4096, 4096};
 struct MapLayout {
     std::int32_t width = 640;   // canvas columns, even, at least 640
     std::int32_t height = 480;  // canvas rows, at least 480
+    bool long_bar = false;      // the bar has DESIGN and CODEX, too (#1892, map_bar.hpp); the original's has not
 
     // The layout of a canvas (an odd width and too small values are corrected); for_width: with 480 rows.
     [[nodiscard]] static MapLayout for_canvas(render::Size canvas) noexcept;
@@ -44,8 +46,11 @@ struct MapLayout {
     // Where a rectangle of the original's screen is now: a button of the bar also becomes wider, parts of the right
     // panel only move.
     [[nodiscard]] render::Rect place(render::Rect original) const noexcept;
-    // For canvas row `y` the original's column every canvas column shows, -1 = nothing (the map window).
-    // `pressed`: the button of the bar (0..5) that is down in the picture; its lettering stands lower.
+    // The field of a new button of the bar; an empty one without them.
+    [[nodiscard]] render::Rect bar_button(BarButton button) const noexcept;
+    // For canvas row `y` the original's column every canvas column shows, -1 = nothing (the map window). The rows of a
+    // long bar are not made of columns alone (BarParts::bar). `pressed`: the button of the bar (0..5) that is down in
+    // the picture; its lettering stands lower.
     [[nodiscard]] std::vector<std::int32_t> columns(std::int32_t y,
                                                     std::optional<std::size_t> pressed = std::nullopt) const;
     // Where the new rows come in, by columns of the widened frame picture.
@@ -58,6 +63,10 @@ struct WideFrame {
     std::vector<std::uint8_t> opaque;  // one byte per pixel, row-major
 };
 [[nodiscard]] WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout);
+// The same with a long bar in it (BarParts::bar).
+[[nodiscard]] WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, const PixelImage& bar);
+// The half of a long bar with a button that is down, as a picture to be drawn at (0, 0) like that of make_wide_part.
+[[nodiscard]] render::Sprite make_bar_part(const PixelImage& bar, const MapLayout& layout, bool right_half);
 // A picture that covers a part of the frame with its corner at `corner` (a pressed button), widened as the frame is
 // there: a picture of the whole canvas, to be drawn at (0, 0). `field`: the original's field of the button that is
 // down in it; its word has sunk and is cut elsewhere than those of its neighbours.

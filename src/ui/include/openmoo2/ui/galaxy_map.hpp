@@ -24,6 +24,7 @@
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/map_bar.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_glide.hpp"
 #include "openmoo2/ui/map_layout.hpp"
@@ -238,7 +239,9 @@ public:
     GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map({canvas_width(), canvas_height()}); }
+    [[nodiscard]] ScreenHelp help() const override {
+        return help::galaxy_map({canvas_width(), canvas_height()}, long_bar());
+    }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
     void press_lost() override { navigator_.end_drag(); }
@@ -406,6 +409,17 @@ public:
     // ship design screen of the current player.
     using DesignHandler = std::function<Transition()>;
     void set_design_handler(DesignHandler handler) { design_handler_ = std::move(handler); }
+
+    // Remake (#1892): DESIGN and CODEX in the bar, where the window has room for both (long_bar_fits). DESIGN does what
+    // the D key does, so it needs that handler.
+    struct BarButtons {
+        std::function<bool()> shown{};  // the switches, asked all the time
+        std::function<Transition()> codex{};
+        std::function<Transition(BarButton)> explain{};  // a right click
+    };
+    void set_bar_buttons(BarButtons buttons);
+    [[nodiscard]] bool long_bar() const noexcept { return map_layout_.long_bar; }
+    [[nodiscard]] std::optional<BarButton> bar_button_at(render::Point at) const noexcept;
 
     // What a left click on the TURN button does: the app ends the turn and replaces the map by one
     // that shows the new state. Without a handler nothing happens.
@@ -607,6 +621,11 @@ private:
     MapLayout map_layout_{};
     std::optional<WideFrame> wide_frame_{};
     std::array<render::Sprite, kMapButtons> wide_pressed_{};  // the pressed buttons of a continued frame
+    std::array<render::Sprite, kBarButtons.size()> bar_pressed_{};
+    BarButtons bar_buttons_{};
+    std::shared_ptr<const BarParts> bar_parts_{};
+    void look_at_bar();  // whether it is the long one now
+    void make_frame();   // the pictures for a canvas larger than the original's
     IconHit icon_hit_{};
     ValuesSource values_source_{};
     std::function<void(GalaxyMapScreen&)> refresh_{};

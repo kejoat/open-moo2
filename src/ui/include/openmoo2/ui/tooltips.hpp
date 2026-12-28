@@ -14,6 +14,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/map_values.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/ui/map_bar.hpp"
 #include "openmoo2/ui/wide_colony.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
@@ -25,6 +26,14 @@ struct ColoniesListState;
 // freighters, research. The numbers are the ones the panel itself shows (GalaxyView::values).
 [[nodiscard]] std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::MapValues& values,
                                             Language language, unsigned data_language);
+// The two new buttons of the map's bar (#1892): the tooltip, and the box of a right click with its title. `key`: the
+// name of the key that does the same, empty = none.
+[[nodiscard]] std::string bar_button_tooltip(BarButton button, const std::string& key, Language language);
+struct BarButtonHelp {
+    std::string title;
+    std::string text;
+};
+[[nodiscard]] BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language);
 // A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
 // The icon rows of the colony screen: money, food, industry and research at the left, the three jobs in the middle.

@@ -327,18 +327,20 @@ TEST_CASE(
     "#703, #1051)",
     "[core][settings][comforts]") {
     for (const auto member : {&ComfortFeatures::tax_rate, &ComfortFeatures::settlers, &ComfortFeatures::research_chance,
-                              &ComfortFeatures::natural_names}) {
+                              &ComfortFeatures::natural_names, &ComfortFeatures::map_buttons}) {
         CHECK(default_comfort_settings().comforts.*member);
         CHECK(effective_comfort_settings(default_comfort_settings(), false).comforts.*member);
         CHECK_FALSE(effective_comfort_settings(default_comfort_settings(), true).comforts.*member);
     }
     const ComfortParse saved = parse_comfort_settings(
-        "map_tax_rate = false\nsummary_settlers = false\nresearch_chance = false\nnatural_names = false\n");
+        "map_tax_rate = false\nsummary_settlers = false\nresearch_chance = false\nnatural_names = false\n"
+        "map_buttons = false\n");
     CHECK(saved.warnings.empty());
     CHECK_FALSE(saved.settings.comforts.tax_rate);
     CHECK_FALSE(saved.settings.comforts.settlers);
     CHECK_FALSE(saved.settings.comforts.research_chance);
     CHECK_FALSE(saved.settings.comforts.natural_names);
+    CHECK_FALSE(saved.settings.comforts.map_buttons);  // DESIGN and CODEX on the map (#1892)
 }
 
 // The owner's choice S132 (#1053): a new player switches them on himself, on the page Gameplay.

@@ -184,6 +184,46 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
     return {};
 }
 
+std::string bar_button_tooltip(BarButton button, const std::string& key, Language language) {
+    const bool de = language == Language::german;
+    const bool design = button == BarButton::design;
+    std::string text = design ? (de ? "Schiffsentwurf" : "Ship design") : (de ? "Enzyklopädie" : "Encyclopedia");
+    if (!key.empty()) {
+        text += std::format(" ({})", key);
+    }
+    return text + (de ? "\nRechtsklick: Erklärung" : "\nRight click: what it is for");
+}
+
+BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language) {
+    const bool de = language == Language::german;
+    BarButtonHelp out;
+    if (button == BarButton::design) {
+        out.title = de ? "Schiffsentwurf" : "Ship design";
+        out.text =
+            de ? "DESIGN öffnet den Schiffsentwurf. Dort stellst du eigene Schiffe zusammen: Rumpf, Panzerung, "
+                 "Waffen und Systeme."
+               : "DESIGN opens the ship design. There you put your own ships together: hull, armour, weapons and "
+                 "systems.";
+    } else {
+        out.title = de ? "Enzyklopädie" : "Encyclopedia";
+        out.text =
+            de ? "CODEX öffnet die Enzyklopädie. Dort schlägst du Technologien, Gebäude, Schiffsteile und Völker "
+                 "nach und siehst den Forschungsbaum."
+               : "CODEX opens the encyclopedia. There you look up technologies, buildings, ship parts and races, "
+                 "and see the technology tree.";
+    }
+    if (!key.empty()) {
+        out.text +=
+            de ? std::format(" Die Taste {} macht dasselbe.", key) : std::format(" The key {} does the same.", key);
+    }
+    out.text +=
+        de ? "\n\nDie Knöpfe DESIGN und CODEX sind neu in OpenMOO2. In den Einstellungen der Oberfläche kannst du "
+             "sie ausschalten."
+           : "\n\nThe buttons DESIGN and CODEX are new in OpenMOO2. You can turn them off in the settings of the "
+             "interface.";
+    return out;
+}
+
 // The tooltip of a fleet icon.
 std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language) {
     const bool de = language == Language::german;

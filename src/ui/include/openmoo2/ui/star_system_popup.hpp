@@ -281,6 +281,7 @@ public:
         std::function<Transition(std::uint8_t owner)> open_fleet{};
         std::function<Transition()> reopen{};  // the box comes back after the screen that hid it
         std::optional<std::size_t> star{};     // the star of the box: the map marks its name
+        std::function<bool()> long_bar{};      // GalaxyMapScreen::long_bar
         bool movable = false;                  // Classic: the title can be dragged (#986, box_drag.hpp)
     };
     void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
@@ -304,7 +305,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
     [[nodiscard]] ScreenHelp help() const override {
-        return help::map_popup(whole_picture(), {frame_x(), frame_y()}, box_scale());
+        return help::map_popup(whole_picture(), {frame_x(), frame_y()}, box_scale(), map_.long_bar && map_.long_bar());
     }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;

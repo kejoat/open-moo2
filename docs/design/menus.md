@@ -160,7 +160,7 @@ change meanwhile (the save slot used last, the answer about the tutorial) are ke
    row along. Everything else needs a row in `src/ui/src/settings_rows.cpp`.
 3. Without a row the line says why (fourth field). A test names every key that has neither.
 
-Built this way: `map_tax_rate` (#701, Interface, Galaxy map), `summary_settlers` (#702, Messages), `research_chance` (#703, Lists and boxes), `natural_names` (#1051, Language).
+Built this way: `map_tax_rate` (#701, Interface, Galaxy map), `summary_settlers` (#702, Messages), `research_chance` (#703, Lists and boxes), `natural_names` (#1051, Language), `map_buttons` (#1892, Interface, Galaxy map).
 
 A rule option needs none of this: it appears in the Rules window by itself. No setting is waiting for its place at the moment.
 
@@ -336,7 +336,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 37 | weapons with numbers | `battle_numbers` | F |
 |  | 38 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
-41 rows, 7 headings: these 37, `natural_names`, and `map_tax_rate`, `research_chance` and `summary_settlers` ("Where a new setting goes").
+42 rows, 7 headings: these 37, `natural_names`, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 
 ### Accessibility
 

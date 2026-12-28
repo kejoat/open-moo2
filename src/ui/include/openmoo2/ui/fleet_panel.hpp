@@ -185,6 +185,7 @@ struct FleetPanelHooks {
     std::function<bool()> map_dragged{};  // the drag passed to `navigate` has moved the map
     // Input outside the box that belongs to the map below (GalaxyMapScreen::pass_for, canvas pixels).
     std::function<BoxPass(const InputEvent& event)> pass{};
+    std::function<bool()> long_bar{};                         // GalaxyMapScreen::long_bar
     std::function<Transition(std::size_t star)> open_star{};  // a star clicked while no ship can be sent there
     std::function<Transition()> reopen{};                     // the panel comes back after the screen that hid it
     // The map draws the planned trip as a dashed line from the fleet icon to the star.
@@ -216,7 +217,8 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "fleet-panel"; }
     [[nodiscard]] ScreenHelp help() const override {
-        return help::fleet_panel(layout_, whole_picture(), {frame_x(), frame_y()}, box_scale());
+        return help::fleet_panel(layout_, whole_picture(), {frame_x(), frame_y()}, box_scale(),
+                                 hooks_.long_bar && hooks_.long_bar());
     }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;

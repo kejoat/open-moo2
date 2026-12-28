@@ -135,6 +135,9 @@ std::int32_t MapLayout::shift(render::Point at) const noexcept {
     if (at.y < kMapTopRow) {
         return (at.x >= kRailCutLeft ? extra() / 2 : 0) + (at.x >= kRailCutRight ? extra() - extra() / 2 : 0);
     }
+    if (long_bar) {
+        return LongBar{width}.shift(at.x);
+    }
     std::int32_t moved = 0;
     for (std::size_t k = 0; k < kButtons.size(); ++k) {
         if (at.x >= kButtons.at(k).ribs) {
@@ -153,6 +156,15 @@ render::Rect MapLayout::place(render::Rect r) const noexcept {
     const std::int32_t right = shift({r.x + r.w - 1, r.y});
     // The part of the picture the rectangle belongs to is the one of its middle.
     return tall_rect({r.x + left, r.y, r.w + right - left, r.h}, row_inserts(r.x + r.w / 2, extra_rows()));
+}
+
+render::Rect MapLayout::bar_button(BarButton button) const noexcept {
+    if (!long_bar) {
+        return {};
+    }
+    render::Rect out = LongBar{width}.field(button);
+    out.y += extra_rows();  // the bar moves down as a whole
+    return out;
 }
 
 std::vector<PictureZone> MapLayout::zones() const {
@@ -190,7 +202,7 @@ namespace {
 // A picture of the frame or of a pressed button, continued to the layout's columns, then to its rows, with its
 // transparency.
 WideFrame make_wide(const render::Sprite& frame, const MapLayout& layout, render::Point corner,
-                    std::optional<std::size_t> pressed) {
+                    std::optional<std::size_t> pressed, const PixelImage* bar = nullptr) {
     // A pixel is transparent when two drawings over different grounds differ there.
     render::Framebuffer8 on_zero(kScreenSize, 0);
     render::Framebuffer8 on_one(kScreenSize, 1);
@@ -213,6 +225,15 @@ WideFrame make_wide(const render::Sprite& frame, const MapLayout& layout, render
             opaque.row(y)[x] = zero[c] == one[c] ? 1 : 0;
         }
     }
+    if (bar != nullptr) {
+        for (std::int32_t y = 0; y < bar->size.h; ++y) {
+            for (std::int32_t x = 0; x < bar->size.w; ++x) {
+                const std::int16_t v = bar->at(x, y);
+                out.pixels.put({x, kBarRow + y}, static_cast<std::uint8_t>(std::max<std::int16_t>(v, 0)));
+                opaque.put({x, kBarRow + y}, v >= 0 ? 1 : 0);
+            }
+        }
+    }
     if (layout.extra_rows() > 0) {
         const std::vector<PictureZone> zones = layout.zones();
         out.pixels = make_tall_picture(out.pixels, zones, layout.height);
@@ -226,6 +247,41 @@ WideFrame make_wide(const render::Sprite& frame, const MapLayout& layout, render
 
 WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout) {
     return make_wide(frame, layout, {}, std::nullopt);
+}
+
+WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, const PixelImage& bar) {
+    return make_wide(frame, layout, {}, std::nullopt, &bar);
+}
+
+render::Sprite make_bar_part(const PixelImage& bar, const MapLayout& layout, bool right_half) {
+    // The rows and columns that the original's pictures of its pressed buttons cover, on either side of ZOOM.
+    constexpr std::int32_t kFrom = 425, kTo = 477, kLeftEnd = 239, kRightStart = 306, kRightEnd = 543;
+    const std::int32_t half = layout.extra() / 2;
+    const std::int32_t from = right_half ? kRightStart + half : 0;
+    const std::int32_t to = right_half ? kRightEnd + layout.extra() : kLeftEnd + half;
+    render::Sprite out;
+    out.size = {layout.width, layout.height};
+    for (std::int32_t row = kFrom; row < kTo; ++row) {
+        render::SpriteRun* run = nullptr;
+        for (std::int32_t x = from; x < to; ++x) {
+            const std::int16_t v = bar.at(x, row - kBarRow);
+            if (v < 0) {
+                run = nullptr;
+                continue;
+            }
+            if (run == nullptr) {
+                out.runs.push_back({.row = row + layout.extra_rows(),
+                                    .skip_from = x,
+                                    .column = x,
+                                    .offset = static_cast<std::uint32_t>(out.bytes.size()),
+                                    .count = 0});
+                run = &out.runs.back();
+            }
+            ++run->count;
+            out.bytes.push_back(static_cast<std::uint8_t>(v));
+        }
+    }
+    return out;
 }
 
 // The same as a sprite of runs.

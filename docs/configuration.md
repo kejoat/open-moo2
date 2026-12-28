@@ -1095,6 +1095,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #map_tax_rate = true
 
+## Window of 16:9 or wider: DESIGN (ship design) and CODEX (encyclopedia) in the bar of the galaxy map. Needs
+## the encyclopedia.
+## Values: true or false. Default: true. Example: map_buttons = false
+## Only in the Remake.
+#map_buttons = true
+
 ## --- Lists and boxes ---
 
 ## Colonies list: population, maximum and growth under every name.

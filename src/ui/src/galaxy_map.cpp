@@ -1554,6 +1554,7 @@ Transition GalaxyMapScreen::zoom(int direction) {
 void GalaxyMapScreen::canvas_changed() {
     map_layout_ = MapLayout::for_canvas({canvas_width(), canvas_height()});
     wide_frame_.reset();
+    look_at_bar();
     if (!visit_) {
         look();
         return;
@@ -1575,6 +1576,67 @@ bool GalaxyMapScreen::in_window(std::size_t star) const {
     const sim::StarSight& s = view_.stars[star];
     const render::Point at = viewport_.to_screen(s.x, s.y);
     return at.x > a.x1 && at.x < a.x2 && at.y > a.y1 && at.y < a.y2;
+}
+
+void GalaxyMapScreen::set_bar_buttons(BarButtons buttons) {
+    bar_buttons_ = std::move(buttons);
+    bar_parts_.reset();
+    if (art_ && bar_buttons_.shown) {
+        constexpr std::array<std::size_t, kPaintedBar> kPainted{2, 3, 4, 7, 8, 9};  // of kMapButtonFields
+        std::array<std::shared_ptr<const render::Sprite>, kPaintedBar> pressed;
+        std::array<render::Point, kPaintedBar> at;
+        for (std::size_t k = 0; k < kPaintedBar; ++k) {
+            pressed.at(k) = art_->pressed.at(kPainted.at(k));
+            at.at(k) = kMapButtonPictureAt.at(kPainted.at(k));
+        }
+        bar_parts_ = BarParts::from(art_->frame.get(), pressed, at);
+    }
+    look_at_bar();
+}
+
+void GalaxyMapScreen::look_at_bar() {
+    // A frame without the pictures the bar is made of keeps the original's buttons.
+    const bool drawable = !art_ || !art_->frame || bar_parts_ != nullptr;
+    const bool now = drawable && bar_buttons_.shown && bar_buttons_.codex && design_handler_ &&
+                     long_bar_fits({map_layout_.width, map_layout_.height}) && bar_buttons_.shown();
+    if (now != map_layout_.long_bar) {
+        map_layout_.long_bar = now;
+        wide_frame_.reset();
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: {} buttons in the bar at {}x{}", now ? kLongBar : kPaintedBar,
+                           map_layout_.width, map_layout_.height);
+    }
+}
+
+std::optional<BarButton> GalaxyMapScreen::bar_button_at(render::Point at) const noexcept {
+    for (const BarButton b : kBarButtons) {
+        if (map_layout_.bar_button(b).contains(at)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+// The frame picture and the pressed buttons at the size of the canvas.
+void GalaxyMapScreen::make_frame() {
+    const bool long_one = map_layout_.long_bar && bar_parts_;
+    wide_frame_ = long_one ? make_wide_frame(*art_->frame, map_layout_, bar_parts_->bar(map_layout_.width))
+                           : make_wide_frame(*art_->frame, map_layout_);
+    const auto held = [this](std::size_t place) {
+        return make_bar_part(bar_parts_->bar(map_layout_.width, place), map_layout_, place >= kBarSide);
+    };
+    constexpr std::array<std::optional<std::size_t>, kMapButtons> kInBar{std::nullopt, std::nullopt, 0, 1, 2,
+                                                                         std::nullopt, std::nullopt, 3, 4, 5};
+    for (std::size_t k = 0; k < kMapButtons; ++k) {
+        if (long_one && kInBar[k]) {
+            wide_pressed_[k] = held(long_bar_place(*kInBar[k]));
+        } else if (art_->pressed[k]) {
+            wide_pressed_[k] =
+                make_wide_part(*art_->pressed[k], map_layout_, kMapButtonPictureAt[k], kMapButtonFields[k]);
+        }
+    }
+    for (std::size_t k = 0; long_one && k < kBarButtons.size(); ++k) {
+        bar_pressed_[k] = held(long_bar_place(kBarButtons[k]));
+    }
 }
 
 bool GalaxyMapScreen::ends_turn_at(render::Point at) const {
@@ -1938,9 +2000,15 @@ MarkFields GalaxyMapScreen::mark_fields() const {
         button(kColoniesButton, static_cast<bool>(colonies_handler_));
         button(kPlanetsButton, static_cast<bool>(planets_handler_));
         button(kFleetsButton, static_cast<bool>(fleets_handler_));
+        if (map_layout_.long_bar) {
+            out.add_button(map_layout_.bar_button(BarButton::design));
+        }
         button(kLeadersButton, static_cast<bool>(leaders_handler_));
         button(kRacesButton, static_cast<bool>(diplomacy_handler_));
         button(kInfoButton, static_cast<bool>(info_handler_));
+        if (map_layout_.long_bar) {
+            out.add_button(map_layout_.bar_button(BarButton::codex));
+        }
     }
     if (turn_handler_) {
         out.begin_area();
@@ -1977,6 +2045,9 @@ std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
             }
         }
     }
+    for (std::size_t k = 0; map_layout_.long_bar && k < kBarButtons.size(); ++k) {
+        out.push_back({map_layout_.bar_button(kBarButtons[k]), wide_frame_ ? &bar_pressed_[k] : nullptr, {0, 0}});
+    }
     for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
         const bool research = static_cast<ValueBox>(k) == ValueBox::research;
         if (research ? static_cast<bool>(research_handler_) : static_cast<bool>(value_box_handler_)) {
@@ -1993,7 +2064,7 @@ ClickSound GalaxyMapScreen::click_sound(render::Point at) const {
     if (on(kGameButton) || std::ranges::any_of(kValueBoxes, on)) {
         return ClickSound::field;
     }
-    if (std::ranges::any_of(kMapButtonFields, on)) {
+    if (std::ranges::any_of(kMapButtonFields, on) || bar_button_at(at)) {
         return ClickSound::button;
     }
     const render::ClipRect map = map_layout_.area();
@@ -2044,6 +2115,9 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
             const bool tax = static_cast<ValueBox>(k) == ValueBox::money && event.button == MouseButton::left;
             return tax ? BoxPass::close : BoxPass::hide;
         }
+    }
+    if (bar_button_at(event.pos)) {
+        return BoxPass::hide;  // also a right click, which explains the button
     }
     if (event.button != MouseButton::left) {
         // Classic: it moves the zoomed view, and the box stays where it is.
@@ -2210,6 +2284,17 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
         relocating_ = false;
+    }
+    if (const auto extra = event.type == InputEvent::Type::mouse_down ? bar_button_at(event.pos) : std::nullopt) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: {} button, mouse button {}",
+                           *extra == BarButton::design ? "DESIGN" : "CODEX", static_cast<int>(event.button));
+        if (event.button == MouseButton::right) {
+            return bar_buttons_.explain ? bar_buttons_.explain(*extra) : Transition::stay();
+        }
+        if (left_click) {
+            return *extra == BarButton::design ? design_handler_() : bar_buttons_.codex();
+        }
+        return Transition::stay();
     }
     if (value_box_handler_ && left_click) {
         for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
@@ -2563,6 +2648,7 @@ void GalaxyMapScreen::draw(Surface& surface) {
     if (values_source_ && !(fading_out() && view_.values)) {
         view_.values = values_source_();
     }
+    look_at_bar();
     viewport_.marks.box_star = box_above() ? box_above()->star : std::nullopt;
     viewport_.turn_button = turn_picture_ && !disabled_by_box();
     viewport_.lines_below_nebulae = renewed_by_box();
@@ -2570,13 +2656,7 @@ void GalaxyMapScreen::draw(Surface& surface) {
     viewport_.measuring = disabled_by_box() && box_above();  // only F9 does both
     if (art_) {
         if (art_->frame && !map_layout_.original() && !wide_frame_) {
-            wide_frame_ = make_wide_frame(*art_->frame, map_layout_);
-            for (std::size_t k = 0; k < kMapButtons; ++k) {
-                if (art_->pressed[k]) {
-                    wide_pressed_[k] =
-                        make_wide_part(*art_->pressed[k], map_layout_, kMapButtonPictureAt[k], kMapButtonFields[k]);
-                }
-            }
+            make_frame();
         }
         viewport_.painter = &painter_;
         if (!area_painter_) {
