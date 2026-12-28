@@ -30,9 +30,9 @@ A box CD and the German versions of GOG and Steam hold the texts in English, Ger
 starts in the language in which the original of your copy starts: the French box in French, the German ones in German.
 
 - **To change it:** the last page of the import has a button "Texts of the game" (key T). Later: settings (F10), page "Interface",
-  row "Texts of the game". It counts from the next start on. In Classic, open the import once more with `--import-screen`, or
+  row "Texts of the game". It takes effect at the next start. In Classic, open the import once more with `--import-screen`, or
   write `data_language = fr` (or `en`, `de`, `es`, `it`) into the configuration file.
-- **Your saves stay good.** Names that are written in them keep their language. Recorded turns can be watched only in the
+- **Your saves still work.** Names that are written in them keep their language. Recorded turns can be watched only in the
   language in which they were played.
 - **Only one language on your copy:** then there is nothing to choose, as with the English versions of GOG and Steam.
 - **Polish:** the original was never translated into Polish. Choose English or another language of your copy.
