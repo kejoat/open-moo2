@@ -118,6 +118,8 @@ struct Volumes {
 };
 // Which volume an entry of SOUND.LBX has: the two sounds of clicked fields are clicks, all others effects.
 [[nodiscard]] SoundGroup group_of_entry(std::uint8_t entry) noexcept;
+// Whether the music steps back for this entry (#1877): what blows up, a boarding, the call of a new turn.
+[[nodiscard]] bool music_steps_back_for(std::uint8_t entry) noexcept;
 
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {

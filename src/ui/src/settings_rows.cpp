@@ -266,6 +266,14 @@ std::vector<SettingRow> make_rows() {
         {"While you work in another window or the game is minimised, nothing is heard. The game itself goes on.",
          "Solange du in einem anderen Fenster arbeitest oder das Spiel minimiert ist, ist nichts zu hören. Das Spiel selbst läuft weiter."},
         &ComfortSettings::background_mute));
+    rows.push_back(switch_row("music_crossfade", {"Soft change of the music", "Weicher Musikwechsel"},
+        {"The new piece comes up while the old one goes down. Off = one after the other, as in the original.",
+         "Das neue Stück wird lauter, während das alte leiser wird. Aus = eins nach dem anderen, wie im Original."},
+        &ComfortSettings::music_crossfade));
+    rows.push_back(switch_row("music_ducking", {"Music steps back for blasts", "Musik tritt zurück"},
+        {"The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.",
+         "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
+        &ComfortSettings::music_ducking));
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
         {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",

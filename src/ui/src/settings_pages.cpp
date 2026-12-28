@@ -10,12 +10,13 @@ namespace openmoo2::ui {
 namespace {
 
 // The headings of setting_places.hpp that have rows below them.
-constexpr std::array<Bilingual, 24> kHeadings{{
+constexpr std::array<Bilingual, 25> kHeadings{{
     {"Window", "Fenster"},
     {"Movement", "Bewegung"},
     {"Films", "Filme"},
     {"Old monitor", "Alter Monitor"},
     {"Volume", "Lautstärke"},
+    {"Music", "Musik"},
     {"Rules", "Regeln"},
     {"Battles", "Kämpfe"},
     {"Saving", "Speichern"},
