@@ -753,8 +753,24 @@ void with_bar(PlanetsListState& state, Work work) {
 
 }  // namespace
 
-bool planets_list_none_free(const sim::PlanetsListView& view) noexcept {
-    return std::ranges::none_of(view.ships, &sim::PlanetsListShip::free);
+void PlanetsFieldTable::list_made(std::size_t fields) {
+    // The map stars and the scroll bar stand before RETURN and have no key; an older RETURN further back stays.
+    fields_ = std::min(fields, kPlaces - 3);
+    if (fields_ > 0) {
+        std::fill_n(keys_.begin(), fields_ - 1, char{0});
+        keys_[fields_ - 1] = kEscape;
+    }
+}
+
+void PlanetsFieldTable::box_opens(bool question) {
+    keys_[fields_ + 1] = question ? 'y' : kEscape;
+    if (question) {
+        keys_[fields_ + 2] = 'n';
+    }
+}
+
+char PlanetsFieldTable::lost_key() const noexcept {
+    return keys_[fields_];
 }
 
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view) {
@@ -1178,6 +1194,16 @@ void PlanetsListScreen::keep_choices(std::shared_ptr<PlanetsListChoices> kept) {
         state_ = planets_list_initial_state(view_, *kept_);
         set_both_kinds_faults(faults);
         OPENMOO2_LOG_DEBUG("ui", "planets list: opened with the last sort order {}", static_cast<int>(kept_->sort));
+    }
+}
+
+// The first fields of a visit; the icons of the rows get none before a question of the list.
+void PlanetsListScreen::keep_fields(std::shared_ptr<PlanetsFieldTable> fields) {
+    fields_ = std::move(fields);
+    if (fields_) {
+        const bool either = view_.colony_ship || view_.outpost_ship;
+        const bool both = view_.colony_ship && view_.outpost_ship && !state_.both_kinds_faults;
+        fields_->list_made((either ? 1U : 0U) + (both ? 1U : 0U));
     }
 }
 
@@ -1742,6 +1768,13 @@ Transition PlanetsListScreen::tick() {
         }
         make_button_fields();
         register_icon_fields();
+        if (fields_) {
+            std::size_t made = (view_.colony_ship ? 1U : 0U) + (view_.outpost_ship ? 1U : 0U);
+            for (const std::array<bool, 2>& row : icon_fields_) {
+                made += (row[0] ? 1U : 0U) + (row[1] ? 1U : 0U);
+            }
+            fields_->list_made(made);
+        }
         state_.shown_turns = -1;
         hover_at(pointer_);  // a key closed the box: the row under the pointer is lit again
         check_buttons_ = false;

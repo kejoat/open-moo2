@@ -3825,6 +3825,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art));
+    session.planets_fields->clear();  // the fields of this screen use the places, too (#2039)
     screen->set_original(session.program_is_classic());
     screen->fix_scroll_bar(rule_option_on(session, "fix.ui.fleet_scroll_bar"));
     if (star) {
@@ -4163,6 +4164,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art), fleets_hooks(session));
+    session.planets_fields->clear();  // the fields of this screen use the places, too (#2039)
     screen->set_filters(session.fleet_filters.support, session.fleet_filters.combat);
     screen->set_overlays(&session.overlays, session.language);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
@@ -4353,15 +4355,7 @@ ui::Transition notice(Session& session, const std::string& text) {
     }
     // Over the planets list: the screen group of the galaxy map, the text ramp from 0xA0 (#205).
     auto box = std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap);
-    // Seen in the original (#409): once no ship is left to send, its notices here ignore Escape.
-    if (session.save && session.rules) {
-        const auto view =
-            save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy, session.save_name,
-                                       session_view_options(session), save::ListTrips::left_out);
-        if (view && ui::planets_list_none_free(*view)) {
-            box->ignore_escape();
-        }
-    }
+    planets_box_opens(session, *box);
     return ui::Transition::push(std::move(box));
 }
 
@@ -4525,6 +4519,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
         // Over the planets list (screen group 0): the question ramp from 0xE0 (box_text_base; static, not seen yet).
         auto box = std::make_unique<ui::ConfirmBoxScreen>(confirm_art, fonts, questions[index], nullptr,
                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
+        planets_box_opens(session, *box);
         box->set_follow_up([&session, questions, ask, ship, star, planet, index](bool yes) -> ui::Transition {
             OPENMOO2_LOG_DEBUG("app", "send_flow: question {} of ship {}: yes={}", index + 1, ship, yes);
             if (!yes) {
@@ -4604,6 +4599,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     });
     screen->set_original_orders(classic);
     screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
+    if (classic) {
+        // The table outlives a visit; what the reports of a turn leave in it is not known.
+        const std::uint32_t now = save::full_stardate(*session.save);
+        if (session.planets_fields->stardate != now) {
+            session.planets_fields->clear();
+            session.planets_fields->stardate = now;
+        }
+        screen->keep_fields(session.planets_fields);
+    }
     screen->set_keep_send_choice(rule_option_on(session, "fix.ui.planets_send_choice"));
     if (rule_option_on(session, "fix.ui.unexplored_star_name")) {
         screen->set_unexplored_text(

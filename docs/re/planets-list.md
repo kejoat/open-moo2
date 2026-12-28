@@ -272,12 +272,22 @@ command of the fleet panel's button (`FoundByShip`, then the landing scene), NO 
 was (`app::send_settles_here`). The settled planet leaves the list at once; the other rows keep their planets and their order
 (`ui::planets_list_view_changed`).
 
-**Escape and the notices over the list** (*verified* 2026-12-23, English 1.31, saves with two colony ships and with one colony
-and one outpost ship, #409): as long as a free ship of either kind is left, a notice goes with Escape, Enter or a click. Once
-none is left, **every** notice over the list ignores Escape (the course of the last ship, a later course, "already has a course
-set"); Enter and a click close it, and Escape on the list itself still leaves it. A question before the notice makes no
-difference. The reason is not known (*open*). The field over the whole screen still carries the key Escape. Classic does the
-same; the Remake closes every notice with Escape (`NoticeBoxScreen::ignore_escape`).
+**Escape and the notices over the list** (*verified* 2026-12-28, English 1.31, the table of fields read after every step in
+two saves, five runs, #2039; the older rule of #409, "once no ship is left", was wrong): Enter and a click always close a notice, Escape
+only when the first place of the box in the table of fields holds no key ([`input-fields.md`](input-fields.md), "The first place
+of a box"). The list has 9 fixed fields, then SEND COLONY SHIP and SEND OUTPOST SHIP when they have a field, one field for each
+ship icon in the visible rows, 8 rows, 2 arrows, one per star, the scroll bar and RETURN (Escape). The fields are made at the
+opening (without icons) and again after a box of an order. So:
+
+- several free ships: the first notice closes with Escape. Then the icon of the ordered ship adds a field, the first place of
+  the next box is the place where the last notice had its field, and this and all later notices ignore Escape;
+- a single ship: its button loses its field when its icon gets one, the number stays, and every notice closes with Escape;
+- the table outlives the visit. The list opens without the field of the icon, so the RETURN of the longer list before stands at
+  the first place of the box: the first notice of the second visit ignores Escape, too (*verified*). The fleets and the leaders
+  overwrite the places (*verified*), the map, the colonies, the races and the info screen do not; what a turn leaves is *open*.
+
+In the same way a question can lose its Y or N after a question answered with NO (*static*). Classic does the same
+(`PlanetsFieldTable`, cleared by the fleets, the leaders and a new date); the Remake closes every notice with Escape.
 
 **Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner
 (`fleet-movement.md` "The trip planner": the eta in turns and an ok flag, plus a *blocked* flag when a black hole lane

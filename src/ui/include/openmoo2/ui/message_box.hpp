@@ -130,6 +130,8 @@ public:
     // Enter alone is no YES (docs/design/play-without-mouse.md; Classic has no places).
     void set_weighs() noexcept { weighs_ = true; }
     [[nodiscard]] MarkFields mark_fields() const override;
+    // A letter the original's box does not hear ('y' or 'n', #2039); it counts with the original's keys only.
+    void lose_key(char letter) noexcept { lost_key_ = letter; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }  // the question asked
     // The help of a question that has one.
     void set_help(ScreenHelp help) { help_ = std::move(help); }
@@ -143,7 +145,8 @@ public:
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::nothing : KeyUse::own;
+        const bool lost = key.key == Key::character && lost_key_ != 0 && key.character == lost_key_;
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape || lost ? KeyUse::nothing : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
@@ -161,6 +164,7 @@ private:
     FollowUp follow_up_{};
     bool enter_counts_ = true;
     bool weighs_ = false;
+    char lost_key_ = 0;
     ScreenHelp help_{};
     bool beside_game_ = false;
 };
@@ -183,7 +187,7 @@ public:
                : key.key == Key::escape && !ignores_escape_ ? KeyUse::own
                                                             : KeyUse::nothing;
     }
-    // Where the original's notice does not hear Escape (#409); it counts with the original's keys only.
+    // Where the original's notice does not hear Escape (#409, #2039); it counts with the original's keys only.
     void ignore_escape() noexcept { ignores_escape_ = true; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }
