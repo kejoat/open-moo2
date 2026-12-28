@@ -114,8 +114,9 @@ allowed on the same terms.
 - Screenshot credit line (above); the project's code and docs are AGPL-3.0-only, commercial licences on request
   (`COMMERCIAL.md`), contributions under the CLA; fonts and libraries with their licences (`public/licenses/`).
 - Imprint / privacy: a German site normally needs an imprint (Impressum) with the operator's contact; GitHub Pages
-  collects visitor data on its side. Needs the owner's decision (9, item 5). No analytics, no cookies, no external
-  fonts or scripts (self-hosted), so no cookie banner.
+  collects visitor data on its side. Needs the owner's decision (9, item 5). Fonts and scripts are self-hosted.
+  Since #1897 (decision S173) visits can be counted by GoatCounter and Google Analytics, only after a yes in a small box; both are off
+  until their identifiers are entered (`website/README.md`, "Counting visits").
 - No provenance anywhere (rule 1); GOG and Steam only as supported versions.
 
 ## 8. Effort and order

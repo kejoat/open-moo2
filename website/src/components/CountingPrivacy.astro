@@ -1,0 +1,137 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * The part of the privacy text about counting visits, cookies and other servers (#1897). It follows src/data/counting.json,
+ * so it says what the site does today: nothing while both services are off, and only the ones that are on.
+ */
+import { counting, countingOn } from '../data/counting';
+import { langOf } from '../data/site';
+import { page } from '../lib/paths';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const imprint = page(lang, '/about/imprint/');
+const { goatcounter, google } = counting;
+const GC = 'https://www.goatcounter.com/help/privacy';
+const GL = 'https://github.com/kejoat/open-moo2/blob/main/website/public/licenses/goatcounter-ISC.txt';
+const GP = 'https://policies.google.com/privacy';
+const GH = 'https://support.google.com/analytics/answer/12017362';
+---
+
+{
+	!countingOn && lang === 'en' && (
+		<p>
+			This site sets no cookies, has no analytics or tracking and loads nothing from other servers. The search runs in your
+			browser. Your choice of light or dark colours is kept in your browser's local storage and never leaves your device.
+		</p>
+	)
+}
+{
+	!countingOn && lang === 'de' && (
+		<p>
+			Diese Seite setzt keine Cookies, hat keine Statistik und kein Tracking und lädt nichts von anderen Servern. Die Suche
+			läuft in deinem Browser. Deine Wahl zwischen hellen und dunklen Farben wird im lokalen Speicher deines Browsers abgelegt
+			und verlässt dein Gerät nie.
+		</p>
+	)
+}
+{
+	countingOn && lang === 'en' && (
+		<Fragment>
+			<p>
+				<strong>Without your yes</strong> this site sets no cookies, counts nothing and loads nothing from other servers. The
+				search runs in your browser. Your choice of light or dark colours and your answer about counting are kept in your
+				browser's local storage and never leave your device.
+			</p>
+			<p>
+				<strong>With your yes</strong> your visit is counted, so that we see which pages are read and where people come from.
+				The basis is your consent (Art. 6(1)(a) GDPR). If your browser sends <em>Do Not Track</em> or{' '}
+				<em>Global Privacy Control</em>, we take that as a no and do not ask.
+			</p>
+			<ul>
+				{goatcounter && (
+					<li>
+						<strong>GoatCounter</strong> (goatcounter.com, run from Ireland, servers in Finland and Germany) receives the
+						address and title of the page, the page you came from, your screen size, and with every request your IP address and
+						the name of your browser. From these it counts pages, sources, countries, browsers, systems and screen sizes. It
+						sets no cookies and does not store the IP address; to recognise a visit it keeps it in memory for up to 8 hours. The
+						counts cannot be linked to you and are deleted after two years.{' '}
+						Its
+						counting script comes from this site (<a href={GL}>ISC licence</a>). <a href={GC}>Privacy text of GoatCounter</a>
+					</li>
+				)}
+				{google && (
+					<li>
+						<strong>Google Analytics</strong> (Google Ireland Limited, Ireland) receives the address and title of the page, the
+						page you came from, links to other websites you click, how long a page was in view, your browser, system, device,
+						language and screen size, and your IP address, from which it derives the approximate place. Google says that it does
+						not store IP addresses of visitors from the EU, Switzerland and the UK. The data may be processed in the USA, too;
+						Google takes part in the EU-US Data Privacy Framework. Two cookies (<code>_ga</code> and <code>_ga_…</code>) with a
+						random number recognise your browser for up to a year after your last visit. Data on single visits are deleted after
+						two months, sums remain. Advertising features are switched off.{' '}
+						<a href={GP}>Privacy text of Google</a>, <a href={GH}>data from the EU</a>
+					</li>
+				)}
+			</ul>
+			<p>
+				<strong>You can change your mind at any time</strong>, here or at the foot of every page. After a no counting stops
+				at once{google ? ' and the cookies of Google Analytics are removed' : ''}; what was counted before stays lawful. You
+				can ask us what is stored about you and have it corrected or deleted (<a href={imprint}>contact</a>), and complain to
+				a data protection authority.
+			</p>
+			<p data-mo-count-for="yes no unasked" hidden>
+				<button type="button" class="mo-count-open" data-mo-count="open">Change your answer about counting</button>
+			</p>
+		</Fragment>
+	)
+}
+{
+	countingOn && lang === 'de' && (
+		<Fragment>
+			<p>
+				<strong>Ohne dein Ja</strong> setzt diese Seite keine Cookies, zählt nichts und lädt nichts von anderen Servern. Die
+				Suche läuft in deinem Browser. Deine Wahl zwischen hellen und dunklen Farben und deine Antwort zum Zählen werden im
+				lokalen Speicher deines Browsers abgelegt und verlassen dein Gerät nie.
+			</p>
+			<p>
+				<strong>Mit deinem Ja</strong> wird dein Besuch gezählt, damit wir sehen, welche Seiten gelesen werden und woher die
+				Leute kommen. Grundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sendet dein Browser{' '}
+				<em>Do Not Track</em> oder <em>Global Privacy Control</em>, gilt das als Nein und wir fragen nicht.
+			</p>
+			<ul>
+				{goatcounter && (
+					<li>
+						<strong>GoatCounter</strong> (goatcounter.com, betrieben von Irland aus, Server in Finnland und Deutschland) erhält
+						Adresse und Titel der Seite, die Seite, von der du kommst, deine Bildschirmgröße und wie bei jedem Abruf deine
+						IP-Adresse und den Namen deines Browsers. Daraus zählt es Seiten, Herkunft, Länder, Browser, Systeme und
+						Bildschirmgrößen. Es setzt keine Cookies und speichert die IP-Adresse nicht; um einen Besuch wiederzuerkennen,
+						behält es sie bis zu 8 Stunden im Arbeitsspeicher. Die Zahlen lassen sich nicht mit dir verbinden und werden nach
+						zwei Jahren gelöscht. Sein Zählskript kommt von dieser Seite
+						(<a href={GL}>ISC-Lizenz</a>). <a href={GC}>Datenschutztext von GoatCounter</a> (Englisch)
+					</li>
+				)}
+				{google && (
+					<li>
+						<strong>Google Analytics</strong> (Google Ireland Limited, Irland) erhält Adresse und Titel der Seite, die Seite, von
+						der du kommst, angeklickte Links zu anderen Websites, wie lange eine Seite zu sehen war, Browser, System, Gerät,
+						Sprache und Bildschirmgröße sowie deine IP-Adresse, aus der es den ungefähren Ort ableitet. Google gibt an, dass es
+						IP-Adressen von Besuchern aus der EU, der Schweiz und Großbritannien nicht speichert. Die Daten können auch in den
+						USA verarbeitet werden; Google nimmt am EU-US Data Privacy Framework teil. Zwei Cookies (<code>_ga</code> und{' '}
+						<code>_ga_…</code>) mit einer Zufallszahl erkennen deinen Browser bis zu ein Jahr nach deinem letzten Besuch wieder.
+						Daten zu einzelnen Besuchen werden nach zwei Monaten gelöscht, Summen bleiben. Werbefunktionen sind abgeschaltet.{' '}
+						<a href={GP}>Datenschutzerklärung von Google</a>, <a href={GH}>Daten aus der EU</a>
+					</li>
+				)}
+			</ul>
+			<p>
+				<strong>Du kannst deine Antwort jederzeit ändern</strong>, hier oder am Fuß jeder Seite. Nach einem Nein endet das
+				Zählen sofort{google ? ', und die Cookies von Google Analytics werden entfernt' : ''}; was vorher gezählt wurde,
+				bleibt rechtmäßig. Du kannst bei uns erfragen, was über dich gespeichert ist, es berichtigen oder löschen lassen
+				(<a href={imprint}>Kontakt</a>), und dich bei einer Datenschutzbehörde beschweren.
+			</p>
+			<p data-mo-count-for="yes no unasked" hidden>
+				<button type="button" class="mo-count-open" data-mo-count="open">Antwort zum Zählen ändern</button>
+			</p>
+		</Fragment>
+	)
+}
