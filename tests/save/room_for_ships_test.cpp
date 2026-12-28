@@ -305,10 +305,13 @@ TEST_CASE("room for ships: a number for every map, to compare two programs", "[.
         "opt.galaxy.double_stars",       "opt.galaxy.triple_stars"};
     for (std::uint8_t size = 0; size < 4; ++size) {
         for (const std::string& step : steps) {
-            for (const std::uint8_t empires : {std::uint8_t{2}, std::uint8_t{5}, std::uint8_t{8}}) {
+            for (const int wished : {2, 5, 8}) {
+                // No more empires than the galaxy of this step holds.
+                const auto options = step.empty() ? std::vector<std::string>{} : std::vector<std::string>{step};
+                const auto empires = static_cast<std::uint8_t>(
+                    std::min(wished, sim::most_empires(size, sim::galaxy_options_from(options))));
                 for (const std::uint32_t seed : {1U, 77U, 0x13572468U, 0xBADF00DU}) {
                     for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{3}}) {
-                        const auto options = step.empty() ? std::vector<std::string>{} : std::vector<std::string>{step};
                         auto s = sim::new_game_galaxy_settings(test::make_input(empires, size, tech, seed).settings,
                                                                test::make_input(empires, size, tech, seed).start,
                                                                test::rules().leaders, seed);
@@ -342,6 +345,7 @@ TEST_CASE("room for ships: a number for every map, to compare two programs", "[.
                         }
                         std::printf("PRINT %d %s %d %u %d %d %016llx\n", int{size}, step.c_str(), int{empires}, seed,
                                     int{tech}, g ? 1 : 0, static_cast<unsigned long long>(h));
+                        (void)std::fflush(stdout);  // a program that ends early still says how far it came
                     }
                 }
             }
