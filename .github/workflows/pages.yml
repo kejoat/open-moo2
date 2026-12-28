@@ -30,9 +30,9 @@ permissions:
   contents: read
 
 # One deployment at a time; a running deployment is not cancelled. Only one run can wait per group, and a newer one takes its
-# place, so the check of a pull request waits in a group of its own and never pushes an update of the website out.
+# place, so the check of a pull request or of a branch waits in a group of its own and never pushes an update of the website out.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  group: ${{ github.ref != 'refs/heads/main' && format('pages-{0}', github.ref) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -98,6 +98,17 @@ jobs:
       - name: Build (fails on broken internal links)
         working-directory: website
         run: npm run build
+      # Exit code 1 = a fault of the site, nothing is published. 3 = the browser is missing or does not work, 124 and 137 = stopped
+      # after 10 minutes: no fault of the site, so only a warning.
+      - name: Nothing is counted without a yes (#1897)
+        working-directory: website
+        run: |
+          code=0; timeout -k 20 600 node scripts/counting-browser.mjs --out "$RUNNER_TEMP/counting" || code=$?
+          case $code in
+            0) ;;
+            3|124|137) echo "::warning::The counting of visits was NOT checked: no working browser, or it took too long (code $code, see the log)" ;;
+            *) exit $code ;;
+          esac
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request'
         with:
@@ -105,8 +116,8 @@ jobs:
 
   deploy:
     name: deploy to GitHub Pages
-    # a run by the clock without new data publishes nothing: the site keeps its newer state
-    if: github.event_name != 'pull_request' && !(github.event_name == 'schedule' && needs.build.outputs.fresh != 'true')
+    # only main is published; a run by the clock without new data publishes nothing: the site keeps its newer state
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !(github.event_name == 'schedule' && needs.build.outputs.fresh != 'true')
     needs: build
     runs-on: ubuntu-latest
     permissions:
