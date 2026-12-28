@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 
 namespace openmoo2::ui {
@@ -32,7 +33,7 @@ struct RaceWords {
 // The width of the letters a word gets on a button (LetterStyle's tiers): ordinary ones where they keep clear of the
 // ends of the metal, else the widest that have room. 0 to kNarrowestName look like the painted ones, more are squeezed.
 inline constexpr std::size_t kNarrowestName = 2;
-[[nodiscard]] std::size_t race_name_tier(std::string_view utf8);
+[[nodiscard]] std::size_t race_name_tier(std::string_view utf8, std::int32_t softness = kLetterSoftness);
 
 // The metal of each button without its word, from the buttons of the same column: where the lit picture shows another
 // colour, there is the word; under it the others show the bare plate, else the nearest bare pixel of the row counts.
@@ -41,6 +42,7 @@ inline constexpr std::size_t kNarrowestName = 2;
 
 // The same screen with these words.
 [[nodiscard]] std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceSelectArt> art,
-                                                                   const RaceWords& words);
+                                                                   const RaceWords& words,
+                                                                   std::int32_t softness = kLetterSoftness);
 
 }  // namespace openmoo2::ui
