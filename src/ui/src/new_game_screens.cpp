@@ -3,8 +3,10 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <limits>
+#include <span>
 #include <utility>
 
 #include "openmoo2/content/new_game_data.hpp"
@@ -245,14 +247,14 @@ std::array<std::uint8_t, 8> credit_colours(std::int32_t top) {
     return shades(213, 220, 218);
 }
 
-// The first row of a column that the lower rail or its device takes: from there down the picture is metal, grey and not
-// black, while single stars are smaller and the nebula has a colour.
-std::int32_t frame_top_at(const render::Framebuffer8& fb, const formats::Vga6Palette& colours, std::int32_t x) {
+// The first row of a column that looks like the lower rail or its device: from there down the picture is metal, grey
+// and not black, while the nebula has a colour.
+std::int32_t metal_top_at(const render::Framebuffer8& fb, const formats::Vga6Palette& colours, std::int32_t x) {
     constexpr std::int32_t kFirst = 426, kRail = 446, kThick = 3;
     const auto metal = [&](std::int32_t y) {
         const formats::Vga6& c = colours[fb.at({x, y})];
         const auto [low, high] = std::minmax({c.r, c.g, c.b});
-        return low >= 4 && high - low <= 5;
+        return low >= 4 && high - low <= 6;
     };
     for (std::int32_t y = kFirst; y < kRail; ++y) {
         std::int32_t thick = 0;
@@ -266,12 +268,47 @@ std::int32_t frame_top_at(const render::Framebuffer8& fb, const formats::Vga6Pal
     return kRail;
 }
 
+// The same for the columns x1 .. x2. Stars that stand close together look like metal too, but never as wide as the
+// frame is: a few columns alone do not count, or they cut holes into the letters (#1848).
+std::vector<std::int32_t> frame_tops(const render::Framebuffer8& fb, const formats::Vga6Palette& colours,
+                                     std::int32_t x1, std::int32_t x2) {
+    constexpr std::int32_t kWide = 5;
+    const std::int32_t first = std::max(x1 - kWide + 1, 0);
+    const std::int32_t last = std::max(std::min(x2 + kWide - 1, fb.width() - 1), first + kWide - 1);
+    std::vector<std::int32_t> raw;
+    for (std::int32_t x = first; x <= last; ++x) {
+        raw.push_back(metal_top_at(fb, colours, x));
+    }
+    // Every column takes the highest row that kWide columns beside each other, itself among them, have in common.
+    std::vector<std::int32_t> out(raw.size(), std::numeric_limits<std::int32_t>::max());
+    for (std::size_t from = 0; from + kWide <= raw.size(); ++from) {
+        const auto columns = [from](std::vector<std::int32_t>& v) { return std::span(v).subspan(from, kWide); };
+        const std::int32_t common = std::ranges::max(columns(raw));
+        for (std::int32_t& top : columns(out)) {
+            top = std::min(top, common);
+        }
+    }
+    // A dark pixel in the rail is no gap in it: a column takes the row that both its sides reach within two columns.
+    constexpr std::ptrdiff_t kNear = 2;
+    const std::vector<std::int32_t> tops = out;
+    for (std::ptrdiff_t n = kNear; n + kNear < std::ssize(tops); ++n) {
+        const auto lowest = [&](std::ptrdiff_t from) {
+            return std::ranges::min(std::span(tops).subspan(static_cast<std::size_t>(from), kNear + 1));
+        };
+        out.at(static_cast<std::size_t>(n)) = std::max(lowest(n - kNear), lowest(n));
+    }
+    out.erase(out.begin(), out.begin() + (x1 - first));
+    return out;
+}
+
 // What the frame hides of the credits, and their way into the dark at the top. `before`: the picture without them.
 void put_credits_behind(Surface& surface, const render::Framebuffer8& before, const render::ClipRect& area) {
     render::Framebuffer8& fb = surface.pixels();
     const formats::Vga6Palette& colours = surface.palette();
     const ColourFinder nearest(colours);
-    for (std::int32_t x = area.x1; x <= std::min(area.x2, surface.width() - 1); ++x) {
+    const std::int32_t right = std::min(area.x2, surface.width() - 1);
+    const std::vector<std::int32_t> tops = frame_tops(before, colours, area.x1, right);
+    for (std::int32_t x = area.x1; x <= right; ++x) {
         for (std::int32_t y = area.y1; y < area.y1 + kCreditFadeRows; ++y) {
             const formats::Vga6& under = colours[before.at({x, y})];
             const formats::Vga6& over = colours[fb.at({x, y})];
@@ -284,7 +321,7 @@ void put_credits_behind(Surface& surface, const render::Framebuffer8& before, co
             };
             fb.put({x, y}, nearest.closest({mix(under.r, over.r), mix(under.g, over.g), mix(under.b, over.b)}));
         }
-        for (std::int32_t y = frame_top_at(before, colours, x); y <= area.y2; ++y) {
+        for (std::int32_t y = tops.at(static_cast<std::size_t>(x - area.x1)); y <= area.y2; ++y) {
             fb.put({x, y}, before.at({x, y}));
         }
     }
