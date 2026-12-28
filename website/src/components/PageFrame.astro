@@ -4,12 +4,14 @@
 /*
  * Starlight's page frame plus the starfield behind every page: three star layers (src/styles/sky.css) that scroll
  * slower than the content (far = slowest). The offset wraps where the field repeats; with prefers-reduced-motion the
- * stars stand still.
+ * stars stand still. Also the box that asks before a visit is counted (CountingBox.astro).
  */
 import Default from '@astrojs/starlight/components/PageFrame.astro';
+import CountingBox from './CountingBox.astro';
 ---
 
 <div class="sky" aria-hidden="true"><div class="l l1"><i></i></div><div class="l l2"><i></i></div><div class="l l3"><i></i></div></div>
+<CountingBox />
 <Default>
 	<slot name="header" slot="header" />
 	<slot name="sidebar" slot="sidebar" />
