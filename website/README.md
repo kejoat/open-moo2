@@ -93,7 +93,8 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
 ## Counting visits (#1897)
 
 GoatCounter and Google Analytics, only after the visitor's yes. **Both are off** as long as their identifiers in
-`src/data/counting.json` are empty; then there is no box, no foot line and no script in the pages.
+`src/data/counting.json` are empty; then there is no box and no foot line; the pages
+only remove cookies of Google Analytics that an earlier yes left behind (also when Google alone is switched off).
 
 - **Switch on:** enter `goatcounter_code` (the `CODE` of `CODE.goatcounter.com`) or `google_measurement_id` (`G-...`), or both. Both are
   public. A wrong form stops the build. Box, foot line and privacy text follow by themselves. Never put a key there.
@@ -109,11 +110,13 @@ GoatCounter and Google Analytics, only after the visitor's yes. **Both are off**
   advertising signals off; cookies for one year and only below `/open-moo2/`. Page views and the event `outgoing_link` (address
   without the part after `?`). "Enhanced measurement" must be off in the account, otherwise Google counts more than the text says.
 - **The privacy text** also states what is set in the accounts: GoatCounter deletes after 730 days, Google after 2 months. Change both together.
+  Also needed: Google's "Reset user data on new activity" off, and GoatCounter's "Individual pageviews" off (its default).
 - **Content security policy:** the site has none (GitHub Pages sends no headers of ours). Whoever adds one must allow
   `https://CODE.goatcounter.com`, `https://www.googletagmanager.com`, `https://*.google-analytics.com` and `https://*.analytics.google.com`.
 - **Tests:** the rules in `npm run check`; the pages with `npm run test:counting -- --out DIR` (builds twice with made-up identifiers, answers
-  every request itself, writes pictures into `DIR`; default `local/tmp/counting-test`). It is not part of the server run: start it after every
-  change of the files above. It uses stand-ins; the real services are never called.
+  every request itself, writes pictures into `DIR`; default `local/tmp/counting-test`). It uses stand-ins; the real services are never called.
+  `pages.yml` runs it before publishing: a fault of the site (exit code 1) stops the publishing; when the browser is missing, does not
+  start or hangs (exit code 3, or 10 minutes over) the run shows a warning and publishes.
 
 ## Rules
 

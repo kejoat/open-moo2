@@ -3,6 +3,7 @@
 // Counting of visits in the browser (#1897): shows the box, keeps the answer, and loads the two services only after a yes.
 // The identifiers and addresses come from the attributes of the box (CountingBox.astro).
 import { ANSWER_KEY, answerText, browserSaysNo, stateOf, type Counting, type State } from '../lib/counting';
+import { removeGoogleCookies } from './counting-cookies';
 
 type Win = { dataLayer?: unknown[]; doNotTrack?: unknown } & Record<string, unknown>;
 const win = window as unknown as Win;
@@ -70,19 +71,10 @@ function run(box: HTMLElement): void {
 		}
 	};
 
-	/** Removes the cookies of Google Analytics that this site has set. */
-	const removeCookies = (): void => {
-		for (const part of document.cookie.split(';')) {
-			const name = part.split('=')[0].trim();
-			if (name !== '_ga' && !name.startsWith('_ga_')) continue;
-			for (const domain of ['', `;domain=${location.hostname}`]) document.cookie = `${name}=;path=${path}${domain};max-age=0;secure`;
-		}
-	};
-
 	/** Without a yes: stops both, removes the cookies, and loads the page new so that no part of the services stays in it. */
 	const stop = (): void => {
 		if (loaded && google) win[`ga-disable-${google}`] = true;
-		removeCookies();
+		removeGoogleCookies(path);
 		if (loaded) location.reload();
 	};
 
@@ -103,6 +95,7 @@ function run(box: HTMLElement): void {
 			e.hidden = !e.dataset.moCountFor!.split(' ').includes(now);
 		}
 		show(now === 'unasked');
+		if (!google) removeGoogleCookies(path); // switched off since: an old yes left its cookies
 		if (now === 'yes') start();
 		else stop();
 	};
@@ -116,8 +109,16 @@ function run(box: HTMLElement): void {
 			box.focus();
 			return;
 		}
-		localStorage.setItem(ANSWER_KEY, answerText(button.dataset.moCount === 'yes', ids));
-		sync();
+		const yes = button.dataset.moCount === 'yes';
+		try {
+			localStorage.setItem(ANSWER_KEY, answerText(yes, ids));
+			sync();
+		} catch {
+			// no room left in the storage: a no still ends an older yes, a yes is not counted; the next page asks again
+			if (!yes) localStorage.removeItem(ANSWER_KEY);
+			sync();
+			show(false);
+		}
 	});
 	// Escape closes the box without an answer: an answer given before stays, without one nothing is counted.
 	box.addEventListener('keydown', ({ key }) => {
