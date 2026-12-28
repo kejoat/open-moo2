@@ -3,6 +3,7 @@
 #include "openmoo2/platform/display_control.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 
@@ -162,6 +163,10 @@ void DisplayControl::look(std::int64_t now_ms) {
     if (now.minimized || now.window.empty() || here == nullptr) {
         return;
     }
+    if (std::exchange(waits_, false) && !full_screen_) {
+        device_.place(away_ ? away_window_ : window_, maximized_);
+        return;
+    }
     const bool settling = now_ms < settled_at_;
     if (full_screen_) {
         // The system's own keys can take the picture to another monitor.
@@ -184,6 +189,13 @@ void DisplayControl::look(std::int64_t now_ms) {
         window_ = now.window;
     }
     adopt(*here);
+}
+
+void DisplayControl::put(const render::Rect& window) {
+    waits_ = device_.placement().minimized;
+    if (!waits_) {
+        device_.place(window, maximized_);
+    }
 }
 
 void DisplayControl::monitors_changed(std::int64_t now_ms) {
@@ -212,7 +224,7 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
             // Also a maximized one is told a smaller size: it is what it gives back (#1851).
             const render::Rect& had = moved ? window_ : waited;
             if ((moved && !maximized_) || away_window_.w < had.w || away_window_.h < had.h) {
-                device_.place(away_window_, maximized_);
+                put(away_window_);
             }
         }
         return;
@@ -246,7 +258,7 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
     if (back || lost || too_large || (changed && !maximized_)) {
         OPENMOO2_LOG_INFO("platform", "window put to {},{} {}x{} on monitor {}", window_.x, window_.y, window_.w,
                           window_.h, on_);
-        device_.place(window_, maximized_);
+        put(window_);
     }
 }
 

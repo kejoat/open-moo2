@@ -1080,8 +1080,9 @@ TEST_CASE("menus: Continue hides no newer state (#1179, needs MOO2_LBX_DIR)", "[
     struct Row {
         std::string name;
         std::vector<Put> files;
-        int yes;  // the date that comes; 0 = Continue asks nothing, `no` comes
-        int no;   // 0 = the box closes
+        int yes;            // the date that comes; 0 = Continue asks nothing, `no` comes
+        int no;             // 0 = the box closes
+        int questions = 1;  // when each one gets a NO
     };
     const std::vector<Row> rows{
         {"rescued", {{"SAVE10", 3, 35012, 60}, {"RESCUED", 3, 35013, 30}}, 35013, 35012},
@@ -1094,6 +1095,13 @@ TEST_CASE("menus: Continue hides no newer state (#1179, needs MOO2_LBX_DIR)", "[
         {"same", {{"SAVE10", 3, 35012, 60}, {"AUTOSAVE", 3, 35012, 59}}, 0, 35012},
         {"played-on", {{"SAVE10", 3, 35016, 5}, {"RESCUED", 3, 35013, 30}, {"AUTOSAVE", 3, 35015, 10}}, 0, 35016},
         {"slot-of-another", {{"SAVE10", 3, 35200, 60}, {"SAVE3", 5, 35070, 10}}, 0, 35200},
+        // A clock that was a day ahead (#1853).
+        {"wrong-clock", {{"SAVE10", 3, 35200, 60}, {"SAVE3", 3, 35070, -1440, "35060 x"}}, 35070, 35200},
+        {"two-clocks",
+         {{"SAVE10", 3, 35200, 60}, {"SAVE3", 3, 35070, -1440, "35060 x"}, {"RESCUED", 3, 35080, 30, "35060 y"}},
+         35080,
+         35200,
+         2},
     };
     for (const Language language : {Language::english, Language::german}) {
         for (const Row& row : rows) {
@@ -1128,7 +1136,12 @@ TEST_CASE("menus: Continue hides no newer state (#1179, needs MOO2_LBX_DIR)", "[
                         p.stack.next_key_counts();  // no player: the test does not wait
                         p.stack.handle(press(ui::Key::enter));
                     } else {
-                        p.escape();
+                        int questions = 0;
+                        for (; p.top() == "confirm-box" && questions < 9; ++questions) {
+                            CHECK_FALSE(p.session.in_game);
+                            p.escape();
+                        }
+                        CHECK(questions == row.questions);
                     }
                 }
                 const int expected = row.yes != 0 && yes ? row.yes : row.no;
