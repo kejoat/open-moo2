@@ -127,11 +127,6 @@ the empire, `ai_attack_from(star, no target, kind, x)`.
    (0xFE92D, `rnd(sum)`) picks the colony; the fleet index entry of the star becomes -1, the group gets the trip to the
    colony's star (`plan_trip` + `set_destination`) and every ship mission +0x7F = the picked colony's category.
 
-**The colonies list changes the pass** (*verified* 2026-12-28, English 1.31, #2049): when the player has opened the colonies list before TURN, an empire can send ships to attack (one weighted choice
-more) that stay in orbit otherwise, although the saved games before the turn are equal byte for byte. Seen in nine turns of two recorded games, each played from a fresh load with and without the visit (eight of them equal the recording only with it);
-five other screens do not do it. Which memory carries it is *open* (*hypothesis*: a block of the data pass or the planner that is not cleared and still holds a picture). Our port plays the turn as
-without the list.
-
 **Score of a colony** (`ai_target_score` 0xD8ED2; owner `o`, star `s`, trip `turns`):
 - A colony whose pop count (+0xA) is below `x`, without byte +6 and with the empire's byte +0x27 not 1, is skipped (score
   0) when one of its pops (+0xC + 4 k, low nibble) is of the empire's own race.
@@ -305,6 +300,10 @@ redirected. Every other defender gets the move order (0xFFD08) and the fleet ind
   needs the same byte: with it set by a patch in the memory of the running original (3, before the empire's planner runs) and the recorded answers, the
   original gives the recorded save again with every compared byte equal, random state included (*verified* 2026-12-23). What still differed in the remake was
   our own fault in another step: a technology captured with a colony in step 25 ([combat.md](combat.md) "Ownership change").
+  *2026-12-28, verified in the running original (English 1.31, #2049)*: these bytes decide real turns. When the player has opened the colonies list before TURN, positive values stand
+  there, a parked defender stays and can be sent to attack; from a fresh load without that visit the turn goes as ours with 0xFF, although the saved games before it are equal byte for byte.
+  Nine turns were played both ways. A trial with a fixed value from 1 to 100 gave the original's turn in every byte, with 0, 200 and 255 not; one turn wants 1 and not 10, others 10 and not 1.
+  Which values stand there per star is *open*.
 - A defender between stars (no star at its position) clears fleet index entry -1 of its empire, which is the previous
   empire's last entry; for empire 0 the original writes two bytes in front of the table (left out in model and port).
 - The rounds drop the last record, not the uncovered one; monsters on their way count from turn 0.
