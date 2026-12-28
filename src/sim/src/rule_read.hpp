@@ -3,14 +3,18 @@
 #pragma once
 // Shared helpers of the typed rule structs (galaxy_rules.cpp, economy_rules.cpp): read a named table with a shape and
 // a value range into typed storage. Errors name the table, file, line and value.
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+#include "openmoo2/sim/rule_limits.hpp"
 
 namespace openmoo2::sim::rule_read {
 
@@ -83,6 +87,71 @@ Expected<bool, std::string> row(const RuleFile& f, std::string_view name, std::a
 inline Expected<bool, std::string> scalar(const RuleFile& f, std::string_view name, std::int32_t& out, std::int32_t lo,
                                           std::int32_t hi) {
     return read_table(f, name, 1, 1, lo, hi, [&out](std::uint32_t, std::uint32_t, std::int32_t v) { out = v; });
+}
+
+// A limit that is narrower than the one the table was read with (#1983): a number outside it is refused, but a game
+// that has it already goes on with `instead`.
+inline Expected<bool, std::string> narrowed(const RuleFile& f, std::string_view name, std::size_t row, std::size_t col,
+                                            std::int32_t& value, std::int32_t lo, std::int32_t hi,
+                                            std::int32_t instead) {
+    if (value >= lo && value <= hi) {
+        return true;
+    }
+    if (!reading_kept_numbers()) {
+        return rule_outside(f, name, row, col, value, lo, hi);
+    }
+    OPENMOO2_LOG_WARN("sim", "{}: {} is outside {}..{}; this game goes on with {}", rule_at(f, name, row, col), value,
+                      lo, hi, instead);
+    value = instead;
+    return true;
+}
+
+// The same for every number of a whole table, limited to the nearest one allowed; a mod's check names these limits.
+template <std::size_t R, std::size_t C>
+Expected<bool, std::string> narrowed_table(const RuleFile& f, std::string_view name, RuleMatrix<R, C>& m,
+                                           std::int32_t lo, std::int32_t hi) {
+    note_limit(name, R, C, lo, hi);
+    for (std::size_t r = 0; r < R; ++r) {
+        for (std::size_t c = 0; c < C; ++c) {
+            OPENMOO2_TRY(narrowed(f, name, r, c, m[r][c], lo, hi, std::clamp(m[r][c], lo, hi)));
+        }
+    }
+    return true;
+}
+
+// The technology no research gives: a game that names one that does not exist goes on as if nobody had it.
+inline constexpr std::int32_t kNoTechnology = 125;
+
+// A number that names a technology (research.app): 0..211, or the program would read outside its tables.
+inline Expected<bool, std::string> technology(const RuleFile& f, std::string_view name, std::size_t row,
+                                              std::size_t col, std::int32_t& value) {
+    return narrowed(f, name, row, col, value, 0, kResearchApps - 1, kNoTechnology);
+}
+// The same for one column of a table, and for a table of one row.
+template <std::size_t R, std::size_t C>
+Expected<bool, std::string> technologies(const RuleFile& f, std::string_view name, RuleMatrix<R, C>& m,
+                                         std::size_t col = 0) {
+    for (std::size_t r = 0; r < R; ++r) {
+        OPENMOO2_TRY(technology(f, name, r, col, m[r][col]));
+    }
+    return true;
+}
+template <std::size_t N>
+Expected<bool, std::string> technologies(const RuleFile& f, std::string_view name, std::array<std::int32_t, N>& row) {
+    for (std::size_t c = 0; c < N; ++c) {
+        OPENMOO2_TRY(technology(f, name, 0, c, row[c]));
+    }
+    return true;
+}
+
+// For an array that holds the technology column (the first) of a table with more columns.
+template <std::size_t N>
+Expected<bool, std::string> technology_column(const RuleFile& f, std::string_view name,
+                                              std::array<std::int32_t, N>& column) {
+    for (std::size_t r = 0; r < N; ++r) {
+        OPENMOO2_TRY(technology(f, name, r, 0, column[r]));
+    }
+    return true;
 }
 
 // The date every game begins at. The program counts the turns from it in many places, so no table can move it.

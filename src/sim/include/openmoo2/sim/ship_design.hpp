@@ -10,6 +10,7 @@
 // compared with the model (original/tools/ship_design.py, ship_design_ai.py) byte for byte. Rule values come from
 // design.rules and research.rules (design_rules.hpp). Texts are never in the rules: the hull names of the strategic
 // designs and of the largest AI design are passed in by the caller from the player's own data.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -224,6 +225,10 @@ private:
     // range) and the AI's sorting by technology tier.
     static void put_name(RecordTable& d, const std::string& name);
     void name_from_race_list(int p, RecordTable& d) const;
+    // A sum as it is stored in 16 bits: with stop_sums it stays inside them, without it is the original's (#1984).
+    [[nodiscard]] std::int64_t stopped(std::int64_t v) const {
+        return r_.stop_sums ? std::clamp<std::int64_t>(v, 0, 32767) : v;
+    }
     [[nodiscard]] int state_of(int p, int tech) const { return s_.players.u8(p, 0x117 + tech); }
     [[nodiscard]] bool known(int p, int tech) const { return state_of(p, tech) == 3; }
     [[nodiscard]] int slot_off(int p, int slot) const {

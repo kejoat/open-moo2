@@ -398,3 +398,40 @@ TEST_CASE("mod choice: the longest box before a new game fits the screen (#1728,
     }
     fs::remove_all(root);
 }
+
+// A save of an older program may hold numbers that no mod may bring today (#1983): it opens and goes on.
+TEST_CASE("game with a mod: a save from before the limits opens and goes on (needs MOO2_LBX_DIR)",
+          "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-old-numbers");
+    fs::create_directories(root);
+    const fs::path file = root / "OLD.omsave";
+    const RuleChangeLines old{
+        std::vector<std::string>{"design.hull 5 0 40000", "design.weapon 5 0 250", "leaders.max_per_kind 0 0 6"}};
+    {
+        Menu game(dir, save::SidecarMode::modern);
+        begin(game);
+        REQUIRE(game.session.sidecar);
+        CHECK_FALSE(game.session.rules.new_game_fault(old).empty());
+        CHECK(game.session.rules.fault(old).empty());
+        game.session.sidecar->rule_changes = old;
+        REQUIRE(app::write_game_save(game.session, *game.session.save, file).empty());
+    }
+    Menu game(dir, save::SidecarMode::modern);
+    game.options.load = file.string();
+    game.session.save_dir = root / "saves";
+    const auto map = app::open_galaxy_map(game.options, game.session);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    test::through_the_windows(game.session);
+    CHECK(app::play_rules(game.session)->design.hull[5][0] == 20000);
+    CHECK(app::play_rules(game.session)->leaders.max_per_kind == 4);
+    CHECK(app::play_rules(game.session)->design.stop_sums);
+    end_turns(game.session, 3);
+    REQUIRE(game.session.sidecar);
+    CHECK(game.session.sidecar->rule_changes == old);  // the save keeps what it held
+    fs::remove_all(root);
+}

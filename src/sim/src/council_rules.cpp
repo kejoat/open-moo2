@@ -68,6 +68,15 @@ Expected<EndgameRules, std::string> EndgameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(
         read_table(f, "endgame.pick_codes", 9, 3, -128, 255,
                    [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) { r.pick_codes[row][col] = v; }));
+    // The score knows a pick again by what a record holds for it, and that is newgame.pick_remap's: a mod has to
+    // change one table only (#1987). The shipped numbers are the same.
+    if (const RuleTable* remap = f.find("newgame.pick_remap"); remap != nullptr && remap->values.size() == 31) {
+        for (std::size_t group = 0; group < r.pick_codes.size(); ++group) {
+            for (std::size_t option = 0; option < 3; ++option) {
+                r.pick_codes[group][option] = remap->values[3 * (group + 1) + option + 1];
+            }
+        }
+    }
     OPENMOO2_LOG_TRACE("sim", "endgame rules: read");
     return r;
 }

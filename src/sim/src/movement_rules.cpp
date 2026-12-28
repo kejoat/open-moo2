@@ -20,6 +20,8 @@ Expected<MovementRules, std::string> MovementRules::from_rule_file(const RuleFil
                             [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) {
                                 (col == 0 ? r.fuel_tech : r.fuel_range)[row] = v;
                             }));
+    OPENMOO2_TRY(technology_column(f, "movement.drive", r.drive_tech));
+    OPENMOO2_TRY(technology_column(f, "movement.fuel_cell", r.fuel_tech));
     OPENMOO2_TRY(scalar(f, "movement.fast_ships_bonus", r.fast_ships_bonus, 0, 100));
     OPENMOO2_TRY(scalar(f, "movement.zone_radius_sq", r.zone_radius_sq, 0, 1'000'000));
     OPENMOO2_TRY(scalar(f, "movement.nebula_solid", r.nebula_solid, 0, 255));
