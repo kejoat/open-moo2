@@ -534,7 +534,7 @@ TEST_CASE("large galaxy: the computer players' travel tables hold each empire's 
     }
     // Nobody's zone, one empire's (for that one it is none) and two empires', in turn; gates of both kinds for some;
     // one wormhole; stars the stop search may not use.
-    const auto mark = [&s, n](sim::RecordTable& stars) {
+    const auto mark = [n](sim::RecordTable& stars) {
         for (int star = 0; star < n; ++star) {
             stars.set_mask(star, kZone, star % 3 == 0 ? 0 : star % 3 == 1 ? 1 << 1 : (1 << 1) | (1 << 3));
             stars.set_mask(star, kGateA, star % 11 == 3 ? (1 << 0) | (1 << 2) : 0);
