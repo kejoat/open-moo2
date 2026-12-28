@@ -18,6 +18,7 @@ add_subdirectory(render)     # indexed canvas, palette conversion, scaling rules
 add_subdirectory(ui)         # own widget toolkit (no SDL)
 add_subdirectory(audio)      # sound and music logic (no SDL)
 add_subdirectory(platform)   # the only SDL3 user: window, events, presentation
+add_subdirectory(net)        # messages of a network game as bytes, the interfaces for the line (no network yet)
 add_subdirectory(app)        # the game program openmoo2 (command line, main loop)
 add_subdirectory(cli)        # openmoo2-cli: import, identify, self-tests (headless)
 add_subdirectory(viewer)     # asset viewer
