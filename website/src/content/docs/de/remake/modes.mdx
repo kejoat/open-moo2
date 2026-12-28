@@ -7,6 +7,7 @@ sidebar:
 
 import PageNotes from '../../../../components/PageNotes.astro';
 import Screenshot from '../../../../components/Screenshot.astro';
+import HeldBack from '../../../../components/HeldBack.astro';
 
 OpenMOO2 spielt dasselbe Spiel auf zwei Arten.
 
@@ -53,8 +54,8 @@ Ein Spiel aus Classic, das du im Remake lädst, behält genau die Korrekturen, d
 | Auswahl | Classic | Remake |
 | --- | --- | --- |
 | Keine | das Original mit allen Fehlern | ebenso |
-| Empfohlen (am Anfang) | Korrekturen, die ein Spiel nur dort ändern, wo das Original Fehler macht | alle Korrekturen bis auf fünf und die vorgeschlagenen Änderungen |
-| Alle | jede Korrektur | gibt es nicht: Jede der fünf Korrekturen, die bei "Empfohlen" fehlen, lässt sich einzeln einschalten |
+| Empfohlen (am Anfang) | Korrekturen, die ein Spiel nur dort ändern, wo das Original Fehler macht | alle Korrekturen bis auf <HeldBack what="count" /> und die vorgeschlagenen Änderungen |
+| Alle | jede Korrektur | gibt es nicht: Jede der <HeldBack what="count" /> Korrekturen, die bei "Empfohlen" fehlen, lässt sich einzeln einschalten |
 | Eigene | was du selbst auswählst | was du selbst auswählst; es bleibt erhalten, wenn du etwas anderes ausprobierst |
 | Vorlage 1, 2, 3 | gibt es nicht | drei Plätze für deine eigenen Zusammenstellungen |
 
