@@ -239,6 +239,14 @@ void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::Le
     draw_centred(surface, *art.fonts, title, box(kTitleBox));
 }
 
+std::vector<render::Rect> leader_card_skill_rects(const LeaderOfferArt& art, const sim::LeaderRow& row) {
+    if (!art.box || !art.fonts) {
+        return {};
+    }
+    return leader_skill_rects({320 - art.box->size.w / 2 + kSkillsAt.x, 240 - art.box->size.h / 2 + kSkillsAt.y},
+                              kSkillsWidthAfterTurn, row.skills.size(), kLeaderSkillPitch);
+}
+
 // The offer of a leader; too little money shows at once.
 LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::size_t kind,
                                      LeaderOfferMode mode, std::int32_t treasury, std::string gifts, Answer answer)
@@ -305,17 +313,34 @@ std::vector<HeldButton> LeaderOfferScreen::held_buttons() const {
                    .at = {at.x + kRejectAt.x, at.y + kRejectAt.y}}};
 }
 
+std::vector<render::Rect> LeaderOfferScreen::skill_rects() const {
+    if (!art_ || !art_->box || !art_->fonts) {
+        return {};
+    }
+    const std::int32_t width = mode_ == LeaderOfferMode::after_turn ? kSkillsWidthAfterTurn : kSkillsWidth;
+    const GiftPlaces places = place_gifts(*art_->fonts, brings_, width - 6, kTextBox.y - kSkillsAt.y - 3,
+                                          static_cast<std::int32_t>(row_.skills.size()));
+    return leader_skill_rects({320 - art_->box->size.w / 2 + kSkillsAt.x, 240 - art_->box->size.h / 2 + kSkillsAt.y},
+                              width, row_.skills.size(), places.skill_pitch);
+}
+
 MarkFields LeaderOfferScreen::mark_fields() const {
     MarkFields out;
     if (state_ == LeaderOfferState::question) {
         out.add_button(kLeaderOfferRejectField);
         out.add_button(kLeaderOfferHireField);
+        for (const render::Rect& line : skill_help_.open ? skill_rects() : std::vector<render::Rect>{}) {
+            out.add_button(line);
+        }
     }
     return out;
 }
 
 // Buttons and the keys h and r; then any click closes.
 Transition LeaderOfferScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && skill_help_.open && art_) {
+        return explain_skill(skill_help_, skill_rects(), event.pos, art_->rules, art_->texts, row_, kind_);
+    }
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;
     // Verified in the original (2026-12-20 the offer after a turn, 2026-12-23 the leaders screen's question,

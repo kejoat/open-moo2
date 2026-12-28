@@ -16,6 +16,7 @@
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/ui/leader_gifts.hpp"
+#include "openmoo2/ui/leader_skill_help.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -67,6 +68,9 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
 void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::string_view title,
                       std::string_view text);
 
+// The skill lines of such a card where they are drawn.
+[[nodiscard]] std::vector<render::Rect> leader_card_skill_rects(const LeaderOfferArt& art, const sim::LeaderRow& row);
+
 // The box that offers a leader for hire.
 class LeaderOfferScreen final : public Screen {
 public:
@@ -84,7 +88,7 @@ public:
         return original_letters(key, asks ? "rh" : "ny", asks && reject_help_ != nullptr);
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
-    // REJECT, HIRE; the mark begins on the one that costs nothing.
+    // REJECT, HIRE and the skill lines that explain themselves; the mark begins on the one that costs nothing.
     [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
         return state_ == LeaderOfferState::question ? std::optional<std::int64_t>{0} : std::nullopt;
@@ -97,6 +101,10 @@ public:
     // original 2026-12-27, #1560). `open` makes the box.
     using RejectHelp = std::function<std::unique_ptr<Screen>(std::string title, std::string text)>;
     void set_reject_help(RejectHelp open) { reject_help_ = std::move(open); }
+    // Remake: a right click on a skill line explains it (#1872).
+    void set_skill_help(SkillHelp help) { skill_help_ = std::move(help); }
+    // The skill lines where they are drawn.
+    [[nodiscard]] std::vector<render::Rect> skill_rects() const;
 
 private:
     Transition decide(bool hire);
@@ -111,6 +119,7 @@ private:
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
     RejectHelp reject_help_{};
+    SkillHelp skill_help_{};
     // HIRE and REJECT held down, in the colours of the screen below (made by draw()).
     std::array<std::shared_ptr<const render::Sprite>, 2> pressed_{};
 };

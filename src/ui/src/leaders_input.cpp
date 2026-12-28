@@ -904,6 +904,14 @@ MarkFields LeadersScreen::mark_fields() const {
             }
         }
     }
+    // Last in the order of Tab: the skill lines, for their help by keys (#1872).
+    for (std::size_t r = 0; host_.skill_help.open && free && r < rows.size(); ++r) {
+        for (const render::Rect& line : skill_rects(r)) {
+            out.add_button(line);
+            // Only the line lights up, not its whole panel: which skill is meant must be seen.
+            out.parts.push_back({.place = out.places.size() - 1, .area = line});
+        }
+    }
     return out;
 }
 
@@ -918,9 +926,13 @@ std::int32_t LeadersScreen::scroll_list(std::int32_t lines) {
     return first - before;
 }
 
-// A right click asks for a leader at his portrait.
+// A right click asks for a leader at his portrait; a marked skill line explains itself (#1872).
 render::Point LeadersScreen::explained_at(render::Point at) const {
     for (std::size_t s = 0; s < view_.rows[page()].size(); ++s) {
+        const std::vector<render::Rect> lines = host_.skill_help.open ? skill_rects(s) : std::vector<render::Rect>{};
+        if (std::ranges::any_of(lines, [at](const render::Rect& r) { return r.contains(at); })) {
+            return at;
+        }
         if (layout_.leader_field(s).contains(at)) {
             const render::Rect r = layout_.portrait_field(s);
             return {r.x + r.w / 2, r.y + r.h / 2};
@@ -1182,6 +1194,13 @@ Transition LeadersScreen::handle(const InputEvent& event) {
     }
     if (event.button == MouseButton::right && host_.assets != nullptr && state_.mode == LeadersMode::none) {
         const auto& rows = view_.rows[page()];
+        for (std::size_t s = 0; host_.skill_help.open && s < rows.size(); ++s) {
+            const std::vector<render::Rect> lines = skill_rects(s);
+            if (std::ranges::any_of(lines, [&](const render::Rect& r) { return r.contains(event.pos); })) {
+                end_scan();
+                return explain_skill(host_.skill_help, lines, event.pos, art_->rules, art_->texts, rows[s], page());
+            }
+        }
         for (std::size_t s = 0; s < rows.size(); ++s) {
             if (layout_.portrait_field(s).contains(event.pos)) {
                 return locate(rows[s]);

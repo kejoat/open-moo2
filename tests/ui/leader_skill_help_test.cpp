@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Remake (#1872): a right click on a skill line of a leader opens a box about it, on the offer, the notice and the
+// leaders screen; by keys with Shift + Enter. Classic sets no box. No game data.
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "field_stack.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/leader_notice_screen.hpp"
+#include "openmoo2/ui/leader_offer_screen.hpp"
+#include "openmoo2/ui/leader_words.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// A hire box of the original's size, without pictures of its own.
+std::shared_ptr<const ui::LeaderOfferArt> offer_art() {
+    auto box = std::make_shared<render::Sprite>();
+    box->size = {309, 270};
+    auto art = std::make_shared<ui::LeaderOfferArt>();
+    art->box = box;
+    art->fonts = std::make_shared<render::FontSet>();
+    return art;
+}
+
+// A leader with two skills, on offer.
+sim::LeaderRow leader() {
+    sim::LeaderRow row;
+    row.status = 4;
+    row.skills = {{.skill = 2, .value = 10}, {.skill = 4, .value = 20}};
+    return row;
+}
+
+// The boxes asked for, as their texts; the box itself is a window that any key closes.
+struct Boxes {
+    std::vector<std::string> texts{};
+    ui::SkillHelp help() {
+        return {.open = [this](const std::string&, const std::string& text) -> std::unique_ptr<ui::Screen> {
+            texts.push_back(text);
+            return std::make_unique<test::Above>();
+        }};
+    }
+};
+
+ui::InputEvent right_click(render::Rect r) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::right;
+    e.pos = {r.x + r.w / 2, r.y + r.h / 2};
+    return e;
+}
+
+// What the box says about the second skill of `leader()`.
+std::string second_skill(std::size_t kind) {
+    return ui::skill_words({}, 4, {.kind = kind, .level = 0, .at_post = false, .star = {}, .unit = "BC"},
+                           Language::english);
+}
+
+}  // namespace
+
+TEST_CASE("leader offer and notice: a right click on a skill line explains it, without help nothing (#1872)",
+          "[ui][leaders][help]") {
+    for (const bool remake : {true, false}) {
+        CAPTURE(remake);
+        Boxes boxes;
+        for (const auto mode : {ui::LeaderOfferMode::after_turn, ui::LeaderOfferMode::leaders_screen}) {
+            ui::LeaderOfferScreen offer(offer_art(), leader(), 0, mode, 1000, "", [](bool) {});
+            if (remake) {
+                offer.set_skill_help(boxes.help());
+            }
+            const std::vector<render::Rect> lines = offer.skill_rects();
+            REQUIRE(lines.size() == 2);
+            CHECK(offer.mark_fields().places.size() == (remake ? 4U : 2U));
+            CHECK((offer.handle(right_click(lines[1])).kind == ui::Transition::Kind::push) == remake);
+            CHECK(offer.handle(right_click({0, 0, 2, 2})).kind == ui::Transition::Kind::stay);
+        }
+        ui::LeaderNoticeScreen notice(offer_art(), leader(), "title", "text");
+        if (remake) {
+            notice.set_skill_help(boxes.help(), 1);
+        }
+        const std::vector<render::Rect> lines = notice.skill_rects();
+        REQUIRE(lines.size() == 2);
+        CHECK((notice.handle(right_click(lines[1])).kind == ui::Transition::Kind::push) == remake);
+        CHECK(boxes.texts ==
+              (remake ? std::vector{second_skill(0), second_skill(0), second_skill(1)} : std::vector<std::string>{}));
+    }
+}
+
+TEST_CASE("leader notice: Shift + Enter explains a skill, Enter alone goes on at once (#1872)", "[ui][leaders][help]") {
+    Boxes boxes;
+    test::FieldStack f(false);
+    auto& notice = f.open<ui::LeaderNoticeScreen>(offer_art(), leader(), "title", "text");
+    notice.set_skill_help(boxes.help(), 1);
+    f.key(ui::Key::tab);  // shows the light
+    f.key(ui::Key::enter, true);
+    CHECK(boxes.texts.size() == 1);
+    REQUIRE(f.stack.size() == 2);
+
+    test::FieldStack plain(false);
+    plain.open<ui::LeaderNoticeScreen>(offer_art(), leader(), "title", "text").set_skill_help(boxes.help(), 1);
+    plain.key(ui::Key::enter);
+    CHECK(plain.stack.finished());
+}
+
+TEST_CASE("leaders screen: a right click on a skill line of a panel explains it (#1872)", "[ui][leaders][help]") {
+    content::DataFiles files{content::from_utf8("no-such-folder")};
+    ui::Assets assets(files);
+    for (const bool remake : {true, false}) {
+        CAPTURE(remake);
+        Boxes boxes;
+        sim::LeadersView view;
+        view.rows[1] = {leader(), leader()};
+        ui::LeadersScreen screen(std::move(view), std::make_shared<ui::LeadersArt>());
+        ui::LeadersHost host;
+        host.assets = &assets;
+        if (remake) {
+            host.skill_help = boxes.help();
+        }
+        screen.set_host(std::move(host));
+        const std::vector<render::Rect> lines = screen.skill_rects(1);
+        REQUIRE(lines.size() == 2);
+        CHECK(lines[0].y > screen.layout().leader_field(1).y);
+        CHECK((screen.handle(right_click(lines[1])).kind == ui::Transition::Kind::push) == remake);
+        CHECK(boxes.texts.size() == (remake ? 1U : 0U));
+        // By keys each line is a place that lights up by itself.
+        CHECK(screen.mark_fields().parts.size() == (remake ? 4U : 0U));
+        // Shift + Enter at a marked line explains that line; elsewhere in the panel it still asks at the portrait.
+        const render::Point spot{lines[1].x + lines[1].w / 2, lines[1].y + lines[1].h / 2};
+        CHECK((screen.explained_at(spot) == spot) == remake);
+        const render::Point name{spot.x, screen.layout().leader_field(1).y + 2};
+        CHECK(screen.layout().portrait_field(1).contains(screen.explained_at(name)));
+    }
+}
