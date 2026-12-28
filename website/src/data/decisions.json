@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q127",
+			"when": "now",
+			"issue": 1878,
+			"title": "Sound with a place in the battles: may the library OpenAL Soft come into the Remake?",
+			"asked": "2026-12-28",
+			"about": "The issue of your wish says that you agreed to this library on 2026-12-27. It was checked only after that, so please say yes or no once more, knowing what the check found. The first step (places, without the library) is built meanwhile, because it is the same in a and b. You wished for sound with a place: a shot is heard where it happens, with headphones also around the head, 5.1 and 7.1 speakers, rooms that sound like rooms. A new library of others needs your yes, so it was checked first (2026-12-28). OpenAL Soft: newest version 1.25.2 of May 2026, worked on almost every day, but nearly all of it by one person. No security notice about it was found. It uses no network and opens no sound files. It does read setting files and head data from folders of the PC; we would build it without that. Its licence (LGPL) allows our use, also beside the commercial licence, if it stays a file of its own that the player can exchange, and if we offer its source beside our packages. It adds at most about 4 MB. What to expect: the battle is seen from above and mostly one ship acts at a time, so most sounds lie between left and right in front of you, little is ever behind. Nothing has been built or listened to yet. Classic stays as it is in every case.",
+			"options": [
+				{ "key": "a", "name": "Yes, OpenAL Soft, in steps", "means": "First the places (left, right, distance) without the library, then the library for headphones, 5.1 and 7.1, and rooms. You can listen after each step. If its file is missing or we take it out one day, the places stay. Lasting work: read its list of changes before every release, and carry a small change of ours to each new version." },
+				{ "key": "b", "name": "First only the places, decide about the library after listening", "means": "You get left, right and distance in the battles, made by ourselves. Then the same question comes again, and you can judge by ear whether you want more. Headphones, more speakers and rooms wait until then." },
+				{ "key": "c", "name": "No new library, everything made by ourselves", "means": "Left, right, distance, 5.1 and 7.1 work well this way. Rooms become simple, and headphones stay mostly 'inside the head'. No library to watch and no duties of its licence, but more code of our own to write, tune and repair." }
+			],
+			"recommend": "a",
+			"why": "Only the library brings what you wished for with headphones and good rooms, and the check found nothing against it. The first step is the same in a and b, so nothing is lost if you change your mind after listening."
+		},
+		{
 			"id": "Q126",
 			"when": "later",
 			"issue": 1897,
