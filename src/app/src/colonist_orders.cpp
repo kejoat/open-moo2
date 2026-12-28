@@ -427,10 +427,11 @@ ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std:
 ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session) {
     return {.pick_up = [&session](ui::CarriedColonists c) { return pick_up(session, c); },
             .drop =
-                [&session](ui::CarriedColonists c, std::uint16_t to, std::int8_t job, const Done& done) {
-                    return drop_carried(
-                        session, c, to, job,
-                        {.done = [done](std::optional<ui::CarriedColonists> left, bool) { done(left); }});
+                [&session](ui::CarriedColonists c, std::uint16_t to, std::int8_t job, const Done& done,
+                           const ui::ColoniesListScreen::ColonistHandlers::Told& told) {
+                    return drop_carried(session, c, to, job,
+                                        {.done = [done](std::optional<ui::CarriedColonists> left, bool) { done(left); },
+                                         .refused = [told](std::uint8_t) { told(); }});
                 },
             .notice =
                 [&session](std::size_t number) {
