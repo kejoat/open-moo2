@@ -1392,6 +1392,41 @@ TEST_CASE("options screen: another language and other stars, chosen with F10, co
     CHECK(screen.tooltip(size).empty());
 }
 
+TEST_CASE("options screen: fewer stars chosen behind the page count at the next size, too (#1992)", "[ui][newgame]") {
+    // The largest galaxy holds thirteen empires with all stars and with half of them, the smallest eight or three.
+    for (const bool random : {false, true}) {
+        CAPTURE(random);
+        sim::NewGameSettings accepted;
+        ui::NewGameOptionsScreen screen(options_art(), [&](const sim::NewGameSettings& s) {
+            accepted = s;
+            return ui::Transition::stay();
+        });
+        std::pair<Language, sim::GalaxyOptions> now{Language::english, {}};
+        const auto room = std::make_shared<sim::EmpireRoom>();
+        screen.offer_more_empires(room, now.second, now.first);
+        screen.follow([&now] { return now; });
+        for (int i = 0; i < 20 && screen.state().settings.galaxy_size != 3; ++i) {
+            screen.handle(click_down({325, 155}));
+        }
+        REQUIRE(screen.state().settings.galaxy_size == 3);
+        for (int i = 0;
+             i < 20 && (random ? !screen.state().settings.random_players : screen.state().settings.players != 8); ++i) {
+            screen.handle(click_down({168, 300}));
+        }
+        now.second.stars_percent = 50;
+        screen.tick();
+        for (int i = 0; i < 20 && screen.state().settings.galaxy_size != 0; ++i) {
+            screen.handle(click_down({325, 155}));
+        }
+        REQUIRE(screen.state().settings.galaxy_size == 0);
+        CHECK(room->most == 3);
+        CHECK(screen.state().settings.players <= 3);
+        screen.handle(click_down({480, 403}));  // ACCEPT
+        CHECK(accepted.players <= 3);
+        CHECK(accepted.random_players == random);
+    }
+}
+
 TEST_CASE("options screen: a number of empires chosen in the Rules window shows when the page is back",
           "[ui][newgame]") {
     sim::NewGameSettings accepted;

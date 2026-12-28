@@ -954,10 +954,11 @@ void NewGameOptionsScreen::look_again() {
         return;
     }
     const auto [language, galaxy] = now_();
+    // Kept always: the room of another size may differ although the room of this one does not (#1992).
+    galaxy_ = galaxy;
     if (language != language_ || sim::most_empires(state_.settings.galaxy_size, galaxy) != room_->most ||
         number_changed()) {
         language_ = language;
-        galaxy_ = galaxy;
         settle_empires();
     }
 }
