@@ -51,6 +51,8 @@ struct SoundSystem {
     std::function<platform::SoundAnswer()> ask{};                 // whether a server answers; never waits
     std::function<SoundWatch::Clock::time_point()> now{};
     std::size_t voices = kClassicVoices;
+    // Whether the system has a device of that name now; asks nobody who could hang.
+    std::function<bool(const std::string& name)> has{};
     // The device by its name; `at_once`: also what plays goes there. Unset in Classic: always the system's default.
     std::function<void(const std::string& name, bool at_once)> choose{};
 };
@@ -87,7 +89,8 @@ public:
     }
 
     // The sound device by its name, empty = the system's default (#1875). What plays goes on there.
-    void choose_device(const std::string& name);
+    // True: it is another one than before, so music that could not start may be tried again.
+    bool choose_device(const std::string& name);
     // At once; a change of the music that runs goes on as it began.
     void set_features(const SoundFeatures& features);
     // The player has gone to another window and wants silence there (#1874): everything goes down within a quarter of a
@@ -156,6 +159,7 @@ private:
     SoundWatch watch_;
     audio::AudioSink* film_ = nullptr;
     bool reconnected_ = false;
+    bool film_lost_device_ = false;  // the chosen device went while a film may play: its sound goes nowhere
     bool dead_ = false;    // from the first sign until there is a new connection: nothing is opened, that could hang
     bool asking_ = false;  // the server is being tried
     std::unique_ptr<audio::VolumeSink> music_sink_;
@@ -168,7 +172,8 @@ private:
         std::uint8_t entry = 0;
         std::span<const std::uint8_t> samples{};
         audio::PcmFormat format{};
-        std::uint64_t number = 0;  // counts the started effects
+        std::uint64_t number = 0;             // counts the started effects
+        std::vector<std::uint8_t> falling{};  // the end of a sound that was made here; `samples` lies in it
     };
     std::vector<Playing> playing_{};
     // Bytes that lay in each queue after the last look or change: the effect channels, then the music.
@@ -219,5 +224,8 @@ private:
     double clock_pos_ = 0.0;  // silent sink: simulated play position in bytes
     bool finished_ = false;
 };
+
+// What the settings in use say about the sound, all at once: volumes, music and device.
+void take_sound_settings(GameSound& sound, audio::GameAudio& music, const ComfortSettings& in_use);
 
 }  // namespace openmoo2::app
