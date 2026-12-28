@@ -167,6 +167,19 @@ std::string RulesOfGame::new_game_fault(const RuleChangeLines& changes) const {
         (void)content::game_rules_of(RuleFile{*made_->base->raw->numbers});
     }
     if (!own_beyond.empty()) {
+        std::vector<sim::KeptNumber> all;
+        const sim::KeptNumbers running(&all);
+        const auto limited = content::game_rules_of(std::move(*numbers));
+        if (!limited) {
+            return limited.error();
+        }
+        for (const sim::KeptNumber& n : all) {
+            const bool owns = std::ranges::any_of(
+                own_beyond, [&n](const sim::KeptNumber& o) { return o.where == n.where && o.value == n.value; });
+            if (!owns) {
+                return std::format("{}: {} is outside {}..{}", n.where, n.value, n.lowest, n.highest);
+            }
+        }
         return {};
     }
     const auto read = content::game_rules_of(std::move(*numbers));  // fault() has made them once already
@@ -323,6 +336,12 @@ std::string limited_numbers_text(std::span<const sim::KeptNumber> limited, Langu
                               : "Numbers of your own rule tables are beyond what the game allows. The program goes on "
                                 "like this:";
     for (const sim::KeptNumber& n : limited.first(std::min(kShown, limited.size()))) {
+        if (n.twice) {
+            text += german ? std::format("\n{}: Zweig {} steht doppelt, dort steht Zweig {}.", n.where, n.value, n.used)
+                           : std::format("\n{}: branch {} stands twice, branch {} is shown there.", n.where, n.value,
+                                         n.used);
+            continue;
+        }
         text += german ? std::format("\n{}: {}, erlaubt {} bis {}, es gilt {}.", n.where, n.value, n.lowest, n.highest,
                                      n.used)
                        : std::format("\n{}: {}, allowed {} to {}, counts as {}.", n.where, n.value, n.lowest, n.highest,

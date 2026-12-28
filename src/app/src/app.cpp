@@ -5541,7 +5541,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.rules = std::move(*rules);
     session.turn_save_dir = turn_dir(comfort);
     session.language = options.language.value_or(comfort.language);
-    session.tables_notice = limited_numbers_text(limited, session.language);
+    session.tables_limited = std::move(limited);
     ui::set_access_look(comfort.access, session.language);
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
     session.data_language = options.data_language.value_or(DataLanguage::automatic);
@@ -6784,8 +6784,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 stack.push(std::move(box.next));
             }
         }
-        if (!session.tables_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            const std::string text = render::utf8_to_font_text(std::exchange(session.tables_notice, {}));
+        if (!session.tables_limited.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+            const std::string text = render::utf8_to_font_text(
+                limited_numbers_text(std::exchange(session.tables_limited, {}), session.language));
             if (auto box = note_box(session, text); box.next) {
                 stack.push(std::move(box.next));
             }

@@ -33,9 +33,11 @@ private:
 struct KeptNumber {
     std::string where{};  // file, line and name: "leaders.rules:12: 'leaders.max_per_kind'"
     std::int32_t value = 0, lowest = 0, highest = 0, used = 0;
+    bool twice = false;  // not outside a limit: a research branch that stands twice
 };
-// The readers tell each one they limit.
-void tell_kept(const KeptNumber& number);
+// The readers tell each one they limit. False = this place was told already (some tables are read twice): nothing more
+// is said about it.
+[[nodiscard]] bool tell_kept(const KeptNumber& number);
 
 // While one lives, the readers on this thread read the numbers of a game that is running or saved already. A number
 // outside a limit that was narrowed later (#1983) is then limited where it is used, with a line in the log, so that
