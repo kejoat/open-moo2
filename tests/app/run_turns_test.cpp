@@ -350,7 +350,7 @@ TEST_CASE("run turns: every window of a very large turn is read, however many th
     REQUIRE(state.has_value());
     for (std::size_t s = 0; s < kStars; ++s) {
         state->stars.w8(static_cast<int>(s), kSpecial, 0);
-        state->stars.w8(static_cast<int>(s), kArrived, 1 << viewer);
+        state->stars.w8(static_cast<int>(s), kArrived, std::int64_t{1} << viewer);
     }
     state->players.w8(viewer, kSeesAll, 0);
     for (std::size_t l = 0; l < kLeaders; ++l) {
