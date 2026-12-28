@@ -110,7 +110,7 @@ void note_humans(Session& session);
 // what it hides must not be seen by the one before.
 [[nodiscard]] std::unique_ptr<ui::Screen> hand_over_screen(
     Session& session, int empire, std::string_view english = "A battle needs your decision.",
-    std::string_view german = "Eine Schlacht braucht deine Entscheidung.",
+    std::string_view german = "Ein Kampf braucht deine Entscheidung.",
     std::function<ui::Transition()> follow = {});  // what comes instead of the screen below; unset = that one
 
 // The banners of those whose turn is over, for the map's upper frame.

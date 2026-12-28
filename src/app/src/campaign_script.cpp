@@ -273,7 +273,7 @@ std::string script_stopped_text(const Session& session, const campaign::ScriptRu
     return de ? std::format(
                     "Das Skript dieser Kampagne wurde {} angehalten: {}. Das Spiel geht ohne es weiter. Teile der "
                     "Geschichte können fehlen; die Karte lässt sich jetzt auch wie ein normales Spiel gewinnen. "
-                    "Der Autor findet die Stelle im Protokoll des Programms.",
+                    "Der Autor findet die Stelle in der Logdatei des Programms.",
                     when, why)
               : std::format(
                     "The script of this campaign was stopped {}: {}. The game goes on without it. Parts of the "
