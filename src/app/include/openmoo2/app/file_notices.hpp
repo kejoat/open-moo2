@@ -22,6 +22,7 @@ class ScreenStack;
 namespace openmoo2::app {
 
 struct Session;
+struct Options;
 
 struct FileNotice {
     enum class Kind : std::uint8_t {
@@ -66,6 +67,13 @@ private:
 // Why the game that was imported before is not found: the folder cannot be read, or the settings name one that is not
 // there (`named`). Empty = it is simply not there.
 [[nodiscard]] std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language);
+
+// The language of a sentence that comes before any game data are open: the chosen one, else that of the computer, as
+// on the import screen (#2162).
+[[nodiscard]] Language language_without_data(std::optional<Language> chosen);
+// What a person reads when the data folder of the run is empty or not there (#2160). Nothing = a run by a machine,
+// which keeps the test picture.
+[[nodiscard]] std::optional<std::string> no_data_screen_text(const Options& options, Language language);
 
 // Puts the next one over the open screen; called with every picture. A video and a fade come first. `tells`: a person
 // plays the Remake; else what waits is dropped.

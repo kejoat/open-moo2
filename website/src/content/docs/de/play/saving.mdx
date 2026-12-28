@@ -83,12 +83,13 @@ Eine kurze Meldung sagt es in beiden Fällen.
 | Linux | `~/.local/share/OpenMOO2/saves` |
 | Portable Version | der Ordner `userdata` neben dem Programm (Linux: neben dem AppImage) |
 
-`save_dir` in `openmoo2.ini` nennt einen anderen Ordner. In den Ordner des Originalspiels wird nie geschrieben.
+`save_dir` in `openmoo2.ini` nennt einen anderen Ordner; schreib den ganzen Pfad, ein kurzer wie `saves` zählt vom
+Ordner aus, in dem das Programm gestartet wurde. In den Ordner des Originalspiels wird nie geschrieben.
 
 ## Wenn etwas schiefgeht
 
 - Wird das Fenster während einer Partie geschlossen, speichert das Spiel auf Platz 10, wie beim Beenden über das Menü.
-  Unter Linux gilt das auch, wenn du das Terminal schließt, aus dem du das Spiel gestartet hast.
+  Das gilt auch, wenn du das Terminal oder Konsolenfenster schließt, aus dem du das Spiel gestartet hast.
   Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
   Fenster offen und das Spiel fragt. Im Remake geht auch der automatische Spielstand jedes 4. Spielzugs nach `CLOSED`, wenn Platz 10
   nicht frei ist.

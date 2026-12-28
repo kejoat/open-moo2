@@ -9,6 +9,7 @@
 //
 // Errors: every failed SDL call logs an ERROR with the call, the values passed and SDL_GetError(), then throws
 // PlatformError.
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -70,5 +71,10 @@ private:
     SystemInfo info_;
     bool headless_ = false;
 };
+
+// Windows: what a signal of the console the program was started from does (the numbers of CTRL_CLOSE_EVENT and its
+// siblings). true = the closed window or Ctrl+Break asked the running program to end, as the system does, so the game
+// is saved (#2161). false = not ours: no program runs, another signal, or another system. Public for its test.
+[[nodiscard]] bool console_asks_to_end(std::uint32_t what);
 
 }  // namespace openmoo2::platform

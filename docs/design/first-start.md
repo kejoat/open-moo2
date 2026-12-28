@@ -26,7 +26,7 @@ picture and rules, and before the import there is none; the Classic flag only de
 - **Automatic only for a person at the keyboard** (`first_start_wanted`): headless, `--frames`, scripts, snapshots,
   `--load`, `--tactical`, `--settings-screen`, a named data folder or `OPENMOO2_DATA_DIR` never open it, so no test or
   comparison run waits for a person. `--import-screen` asks for it (also headless, for pictures; then `--data` or
-  `OPENMOO2_DATA_DIR` must name the folder, #556).
+  `OPENMOO2_DATA_DIR` must name the folder, #556). The text over the list says one fault only, the one of the settings file first (four lines, #2164); it is in the chosen language, else in that of the computer, as is the page about version 1.1 or 1.2 (#2162).
 - **State of the data folder:** usable = archives and an import manifest; archives without a manifest = an interrupted
   import (offered again; the importer skips what is already right). The importer refuses a folder that is not its own
   ([`../tools/import.md`](../tools/import.md), "Where the data goes", #319).
@@ -78,7 +78,7 @@ picture and rules, and before the import there is none; the Classic flag only de
   Three files (`INFO`, `APP_PICS`, `BILLTEX2`) only close the information screen, and without the others a picture, a sound or a film is missing: such a copy is
   imported as before and says what is missing. A file counts only when the edition has it.
 - **Imported, but a needed file is gone** (or an older program imported such a copy): `DataState::incomplete` opens the import screen for a person, and its sentence names the files. Where that screen never opens by itself (a named data
-  folder, scripts), a screen in the program's own letters stands in place of the main menu (`no-menu`), also when the menu itself could be shown, after a stopped import and in a folder that lacks most files (#1685); a start with a save or a campaign goes on and says it in a box; the test picture is left for a start without any data.
+  folder, scripts), a screen in the program's own letters stands in place of the main menu (`no-menu`), also when the menu itself could be shown, after a stopped import and in a folder that lacks most files (#1685); a start with a save or a campaign goes on and says it in a box; a person whose data folder of the run is empty or not there reads which folder it is (#2160); the test picture is left for headless and scripted runs.
 - **Version 1.1 or 1.2 without the official patch** (#1799): none of the files that came with 1.3 is there, so no main menu button that starts or loads a game
   can work. The import takes such a copy (the patch can be laid over the imported game later) and says so (`note-unplayable`, the list's state word and the
   sentence of the entry). `content::older_than_playable` finds such data: for a folder an import made, `DataState::outdated` opens the import screen for a person; a
