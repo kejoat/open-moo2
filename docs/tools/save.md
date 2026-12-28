@@ -59,7 +59,7 @@ openmoo2-tool --json save dump SAVE1.GAM --all
   sidecar `IN.openmoo2` is used when it belongs to IN), converted with `origin original-1.31` and the SHA-256 of IN.
   A save of another size than 208,000 bytes is refused as in the program (`not-original-layout`); one that lacks only bytes at its very end gets them back.
   **Export** (a Remake save): the 1.31 file when the game fits the original's tables (`remake-does-not-fit` names what
-  does not, also a map that is not one of the original's four, #1822), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
+  does not, also a map that is not of one of the original's four sizes and scales, #1822), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
   (mode `modern`, rule set, options, changed numbers, journal) so the remake loads it as the same game; without a recorded rules hash
   (an import the program has not saved yet) no sidecar is written. What the original's save has no place for (message log, notes, waiting build
   items, orders to explore, unread news, what the other people at one computer shall not see yet, the recording) stays behind; `warnings` names it. IN is never changed; OUT and, when one is written,
