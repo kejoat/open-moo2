@@ -157,6 +157,37 @@ TEST_CASE("room: long words turn their pages, the name stands on each, and nothi
     CHECK(ui::spoken_pages(*fonts, ui::RoomPlace::news, {}).size() == 1);
 }
 
+TEST_CASE("room: a name too wide for a row stands before the words, whole and once", "[ui]") {
+    const auto fonts = test_fonts();
+    const std::string name = words(12);  // two rows of a room and three beside a portrait
+    const auto count = [](const std::vector<ui::SpokenPage>& pages, char letter) {
+        std::ptrdiff_t out = 0;
+        for (const ui::SpokenPage& page : pages) {
+            CHECK(page.who.empty());
+            for (const std::string& line : page.lines) {
+                out += std::ranges::count(line, letter);
+            }
+        }
+        return out;
+    };
+    for (const bool larger : {false, true}) {
+        const auto pages = ui::spoken_pages(*fonts, ui::RoomPlace::news, {{name, words(30)}}, larger);
+        CHECK(count(pages, 'W') == 42);
+        CHECK(count(pages, ':') == 1);
+    }
+    auto art = std::make_shared<ui::PortraitArt>();
+    art->box = std::make_shared<ui::NoticeBoxArt>();
+    art->fonts = fonts;
+    const ui::PortraitBoxScreen portrait(art, "T", {{name, "ZERO"}}, {});
+    CHECK(count(portrait.pages(), 'W') == 12);
+    CHECK(count(portrait.pages(), 'Z') == 1);
+    // What the author is told: the narrowest way it can be shown counts.
+    CHECK(ui::speaker_fits(*fonts, false, words(4)));
+    CHECK_FALSE(ui::speaker_fits(*fonts, false, words(6)));
+    CHECK(ui::speaker_fits(*fonts, true, words(4)));
+    CHECK_FALSE(ui::speaker_fits(*fonts, true, words(5)));
+}
+
 TEST_CASE("room: any key and a click go on, Escape leaves at once", "[ui]") {
     const std::vector<ui::SpokenLine> two{{"A", "ONE"}, {"B", "TWO"}};
     Talk keys;

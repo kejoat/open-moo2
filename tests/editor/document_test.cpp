@@ -454,6 +454,31 @@ TEST_CASE("editor ids: renamed everywhere, the game finds no new mistake", "[edi
     CHECK(renamed > 40);
 }
 
+TEST_CASE("editor ids: an empire that speaks in a scene of two maps keeps its name, with a sentence", "[editor]") {
+    std::string json = test::with(test::small_campaign(), "\"nodes\": [",
+                                  R"("scenes": [{ "id": "offer", "talk": [{ "by": "rival", "text": "hello" }] }],
+"nodes": [)");
+    json = test::with(json, R"({ "do": "message", "from": "rival", "text": "hello" })",
+                      R"({ "do": "scene", "scene": "offer" })");
+    Document one = opened(test::small_files(json));
+    REQUIRE(rename_id(one, IdKind::empire, "first", "rival", "enemy"));
+    CHECK(string_at(one, in_main({s("scenes"), k0, s("talk"), k0, s("by")})) == "enemy");
+    // The same map once more behind the first one.
+    Document two = opened(test::small_files(json));
+    const JsonValue map = *two.find(in_main({s("nodes"), k0}));
+    REQUIRE(two.change("second map",
+                       {insert_value(in_main({s("nodes"), k1}), map),
+                        set_value(in_main({s("nodes"), k1, s("id")}), text_value("second")),
+                        set_value(in_main({s("nodes"), k0, s("links"), k0, s("to")}), text_value("second"))}));
+    const std::size_t steps = two.steps();
+    const auto refused = rename_id(two, IdKind::empire, "first", "rival", "enemy");
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error() ==
+          "rival speaks in the scene offer, which second shows, too: make a scene of its own for one of them first");
+    CHECK(two.steps() == steps);
+    CHECK(rename_id(two, IdKind::empire, "first", "third", "fourth"));  // who says nothing there
+}
+
 TEST_CASE("editor ids: a renaming reaches the texts, and one that breaks something is refused", "[editor]") {
     Document d = opened(test::small_files());
     REQUIRE(rename_id(d, IdKind::place, "first", "gate", "door"));

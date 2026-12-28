@@ -38,6 +38,7 @@
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/room_screen.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 #include "shown_names.hpp"
@@ -202,6 +203,43 @@ std::string script_that_cannot_start(const Session& session, const campaign::Pac
                                       .mode = session.program_is_classic() ? GameMode::classic : GameMode::remake},
                                      state, script_run);
     return script.start_fault();
+}
+
+// For the author: names of his own for those who speak in a room that take more than one row (#1937), measured as he
+// wrote them. The game can show them, so they are only written down.
+void log_wide_speakers(const Session& session, const campaign::Package& package) {
+    const auto fonts =
+        session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no data is open"}};
+    if (!fonts) {
+        return;
+    }
+    std::set<std::pair<std::string, bool>> seen;
+    const auto measure = [&](const campaign::Speaker& by, const campaign::Room& room) {
+        const bool portrait = room.kind == campaign::RoomKind::leader;
+        if (by.name.empty() || room.kind == campaign::RoomKind::box || !seen.insert({by.name, portrait}).second) {
+            return;
+        }
+        for (const std::string& language : package.campaign.languages) {
+            if (package.texts.has(by.name, language) &&
+                !ui::speaker_fits(**fonts, portrait,
+                                  render::utf8_to_font_text(package.texts.find(by.name, language)))) {
+                OPENMOO2_LOG_WARN("app",
+                                  "campaign {}: text/{}.json, line {}: the name {} of somebody who speaks takes more "
+                                  "than one row, so it stands before the words: take a shorter one",
+                                  package.campaign.id, language, package.texts.line(by.name, language), by.name);
+            }
+        }
+    };
+    for (const campaign::Scene& scene : package.campaign.scenes) {
+        for (const campaign::TalkLine& line : scene.talk) {
+            measure(line.by, scene.room);
+        }
+    }
+    for (const campaign::Station& s : package.campaign.stations) {
+        for (const campaign::Step& step : s.sequence.steps) {
+            measure(step.by, step.room);
+        }
+    }
 }
 
 // Everything in the texts that has no room on the screen.
@@ -621,7 +659,8 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
 }
 
 // For the author: what the player will not see as it was meant. The game can play the campaign all the same.
-void log_warnings(const campaign::Package& package) {
+void log_warnings(const Session& session, const campaign::Package& package) {
+    log_wide_speakers(session, package);
     for (const campaign::Problem& warning : package.warnings) {
         OPENMOO2_LOG_WARN("app", "campaign {}: {}", package.campaign.id, log::untrusted(warning.sentence(), 400));
     }
@@ -709,7 +748,7 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
                           log::untrusted(wide, 4000));
         return out;
     }
-    log_warnings(**package);
+    log_warnings(session, **package);
     const campaign::Campaign& c = (*package)->campaign;
     const std::string language = session.language == Language::german ? "de" : "en";
     std::string title = (*package)->texts.find(c.title, language);
@@ -1080,7 +1119,7 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
             std::format("{}: {}\n{}", name, campaign_words(session, "it cannot be played:", "sie ist nicht spielbar:"),
                         campaign::sentences_of(mistakes, german))};
     }
-    log_warnings(**package);
+    log_warnings(session, **package);
     if (named) {
         allow_script(session, **package, false);  // who types the name of the folder has decided: mostly its author
     }
@@ -1252,6 +1291,19 @@ bool scene_waits(const Session& session) noexcept {
     // Of several people at one computer only the one whose campaign it is.
     return session.campaign && !session.campaign->state.scenes.empty() &&
            static_cast<int>(session.viewer) == session.campaign->mission.human;
+}
+
+bool somebody_speaks(const Session& session) {
+    if (!scene_waits(session)) {
+        return false;
+    }
+    const CampaignGame& game = *session.campaign;
+    const campaign::Campaign& c = game.package->campaign;
+    return std::ranges::any_of(game.state.scenes, [&](const sim::WaitingScene& waits) {
+        const auto at = static_cast<std::size_t>(waits.scene);
+        return at < c.scenes.size() &&
+               !campaign::shown_now(c, c.scenes[at].talk, game.state.variables, game.run.level).empty();
+    });
 }
 
 ui::Transition show_waiting_scenes(Session& session, std::function<ui::Transition()> then) {

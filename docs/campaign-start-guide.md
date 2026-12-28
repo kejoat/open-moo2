@@ -6,7 +6,7 @@ stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
-`campaign format` writes your files tidily, too ([`tools/campaign.md`](tools/campaign.md)). Three things only the game itself can tell, with its data: the name of a star that
+`campaign format` writes your files tidily, too ([`tools/campaign.md`](tools/campaign.md)). Three mistakes only the game itself can tell, with its data: the name of a star that
 is too wide, a page of the guide that is too long for its box, and a star that the galaxy does not have. Which number is which race: `openmoo2-tool campaign numbers`.
 What goals and events cannot say, a script can: [`modding/scripts.md`](modding/scripts.md).
 
@@ -267,7 +267,8 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 - **Between two maps no empire can speak,** for there is none: use a name or a leader. The checks say so, and also when an empire of `by` is not on the map that shows the scene.
 - **An empire that is gone can still speak:** its last words, for example.
 - **Long texts** turn their pages by themselves; a room has room for four rows with the name. A line `---` begins a new page. Short sentences look best.
-- **Pictures, clips, music** come from the player's own data. If something is missing or damaged, the words come in the usual box, the player reads once why, and the story goes on.
+- **Pictures, clips, music** come from the player's own data. If a room is missing or damaged, its words come in the usual box, and the player reads once why. A missing clip is left out, and its text stays. The story goes on in any case.
+- **A name** in `by` should fit on one row, about 35 letters. A longer one stands before the words instead of above them; the log of the game says which.
 - Answers of the player in such a talk are not there yet.
 
 ## 11. Fields of the other conditions and effects

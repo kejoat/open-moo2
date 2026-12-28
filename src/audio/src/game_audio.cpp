@@ -433,9 +433,16 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     }
 }
 
+namespace {
+// Its music, or its silence, ends with it: a film, and a room in which somebody of a campaign speaks (#1937).
+bool own_music(std::string_view screen_name) noexcept {
+    return cue_for_screen(screen_name) == MusicCue::silence || screen_name.starts_with("room-");
+}
+}  // namespace
+
 void GameAudio::pass_screen(std::string_view screen_name, int theme) {
     if (const auto cue = cue_for_screen(screen_name)) {
-        passed_ = Wish{*cue, theme};
+        passed_ = Wish{*cue, theme, own_music(screen_name)};
         left_ = left_ || *cue != requested_;
     }
 }
@@ -445,22 +452,22 @@ void GameAudio::follow_screen(std::string_view screen_name, int theme) {
     std::optional<MusicCue> cue = cue_for_screen(screen_name);
     const bool left = std::exchange(left_, false);
     if (const auto passed = std::exchange(passed_, std::nullopt)) {
-        if (!cue && passed->cue != MusicCue::silence) {
+        if (!cue && !passed->alone) {
             cue = passed->cue;  // a box: the music of the screen that was in front for a moment before it
             theme = passed->theme;
         } else if (!cue) {
-            after_film_ = true;
+            alone_ended_ = true;
         } else if (cue == requested_ && left) {
             requested_ = MusicCue::silence;  // the same kind of screen anew, a battle after a battle: its music too
             cue_ = MusicCue::silence;
         }
     }
-    if (!cue && after_film_) {
-        OPENMOO2_LOG_DEBUG("audio", "music: background again after a film, screen {}", screen_name);
+    if (!cue && alone_ended_) {
+        OPENMOO2_LOG_DEBUG("audio", "music: background again after a film or a room, screen {}", screen_name);
         cue = MusicCue::background;
     }
     if (cue) {
-        after_film_ = *cue == MusicCue::silence;
+        alone_ended_ = own_music(screen_name);
         request_music(*cue, theme);
     }
 }

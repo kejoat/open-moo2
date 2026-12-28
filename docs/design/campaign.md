@@ -830,17 +830,18 @@ For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 
 
 **Where it is.** `Campaign::scenes` holds the talks, `Step` the steps of a sequence. `ui/room_screen` has the two windows: `RoomScreen` (audience, news, invaders, council) and `PortraitBoxScreen` (a leader). They are not the
 real screens: those are tied to a talk, a vote or the stories of a turn. They draw the same pictures at the same pace, with the words where the real ones have them, and their names give them the same music.
+**The music of a room ends with the room:** the windows behind it have the music they would have without it. Help or a question over a room changes nothing.
 `app/campaign_story` shows a list of things one after the other, boxes, rooms and clips, and `app/campaign_boxes` makes the words.
 
 **In the middle of a map.** The order `show_scene` puts the scene into `MissionState::scenes`, with the turn, each once: that is the fixed moment, at the end of the turn together with the other effects. It changes no table of the
 game and draws no random number. The program shows what waits behind the news and the reports (`turn_prompt`), behind the briefing at the start of a map, and before the result when the map has ended. A scene is taken away when
-it is over or left, not when it opens, so a save made in it holds it (`scene <n> <turn>` in `MISN`), and one made behind it does not. A run of turns stops for it as for a message. Only the viewer whose campaign it is hears it.
+it is over or left, not when it opens, so a save made in it holds it (`scene <n> <turn>` in `MISN`), and one made behind it does not. A run of turns stops for it as for a message, but only when a line will be said: a scene whose lines all wait for something else goes away silently. Only the viewer whose campaign it is hears it.
 
 **For step 4** (answers): the scene that waits is in the state of the map already; `Scene` gets its answers, an answer becomes a command, and the turn must not end while a question waits. Today nothing hangs on a scene, so it is
 shown also when the empire that speaks is gone.
 
 **When something is missing** in the player's data, `campaign_story` puts the same lines into the usual box; the log names each missing thing once, and the player reads one sentence once while the program runs. A clip that cannot
-be played is left out, its text stays. Without animations a room stands still with the one who speaks in it. "Larger boxes" gives the rooms letters of double size, on more pages, and makes the box with the portrait larger.
+be played is left out, its text stays. Without the picture of the box itself rooms and clips are still shown. A name of who speaks that needs more than one row stands before the words; the log tells the author. Without animations a room stands still with the one who speaks in it. "Larger boxes" gives the rooms letters of double size, on more pages, and makes the box with the portrait larger.
 
 **Escape** leaves everything a sequence still has to tell, since this step also its plain boxes; `then` of the station happens. The boxes of a briefing, a result and an epilogue go on with Escape as with every key.
 

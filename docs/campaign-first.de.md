@@ -326,7 +326,7 @@ nur die Worte da. Jede Taste blättert weiter, Escape verlässt das Gespräch.
 Die Filme: `intro`, `victory`, `council_victory`, `invaders_beaten`, `defeat`, `invaders_attack`, `invaders_home`, `colony_devoured`, `planet_destroyed`, `guardian_beaten`. Escape verlässt die ganze Folge; was
 in ihrem `then` steht, geschieht trotzdem.
 
-Bilder und Filme kommen aus den Spieldaten des Spielers. Fehlt eines, stehen die Worte im gewöhnlichen Fenster, und die Geschichte geht weiter. Zum Abschreiben: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
+Bilder und Filme kommen aus den Spieldaten des Spielers. Fehlt ein Raum, stehen die Worte im gewöhnlichen Fenster, und der Spieler liest einmal, warum. Ein Film, der fehlt, wird ausgelassen, sein Text bleibt. Die Geschichte geht in jedem Fall weiter. Zum Abschreiben: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
 Mehr: [somebody speaks](campaign-start-guide.md#10-somebody-speaks) (englisch).
 
 ## Welche Zahl ist was
