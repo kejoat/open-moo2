@@ -147,8 +147,8 @@ struct NewerStates {
 // What a NO to `file` covers when `chosen` is to be opened: this state and those of its game in the folder that are
 // surely older than it, each by its time. A state written later is a new question.
 [[nodiscard]] std::string no_to(const std::filesystem::path& file, const std::filesystem::path& chosen);
-// The same for a damaged file the player was told about, and for a save with a wrong time that he has loaded (empty =
-// its time is right): neither is asked about once he has played on.
+// The same for a damaged file the player was told about; and for a save with a wrong time that he has loaded (empty =
+// its time is right): what he plays now came after it, so also after whatever is surely older and no further than it.
 [[nodiscard]] std::string seen_damaged(const std::filesystem::path& file);
 [[nodiscard]] std::string seen_by_loading(const Session& session, const std::filesystem::path& file);
 // The remembered answers with these: one entry for each game, the last kKeptGames.

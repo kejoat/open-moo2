@@ -1384,7 +1384,7 @@ TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[ap
     CHECK(marks.find(std::string(16, 'a') + "0:") == std::string::npos);  // the oldest two are gone
     const std::string again = app::with_declined(marks, std::string(16, 'f') + "11:-36");
     CHECK(std::ranges::count(again, ' ') == 9);
-    CHECK(again.ends_with(":-36"));
+    CHECK(again.ends_with("11:-36:35"));
     CHECK(app::with_declined("", "x:1") == "x:1");
     // The answers for one game add up, the new ones first, forty times at most; several games in one go.
     CHECK(app::with_declined("a:1:2 b:7", "a:3:1 c:-4:5") == "b:7 a:3:1:2 c:-4:5");
