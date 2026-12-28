@@ -600,8 +600,8 @@ TEST_CASE("app: the switch for lists leaves the wheel to an open fleet panel (#1
     settings.comforts.wheel_lists = false;
     ui::FleetPanelHooks hooks;
     hooks.wheel_lists = &settings.comforts.wheel_lists;
-    hooks.navigate = [&](const ui::InputEvent&) {
-        ++zoomed;
+    hooks.navigate = [&](const ui::InputEvent& e) {
+        zoomed += e.type == ui::InputEvent::Type::mouse_wheel ? 1 : 0;  // the screen looks again with a move
         return true;
     };
     sim::FleetPanelView view;
