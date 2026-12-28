@@ -277,8 +277,12 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
     {
         cmd::EconomyLoan loan(ts);
         EconomyState& st = ts.economy_shell;
+        // The original forgets the planets of both ships at every answer (0xFDB01), so the second one asks with the
+        // free choice. With fix.fleets.settlers_together only a ship that founds or a NO loses its order (#2070).
+        const int founder = w.base != kNone ? kNone : outpost ? w.outpost : w.colony;
+        const bool only_founder = rules.small.fix_settlers_together && planet >= 0;
         for (const int ship : {w.colony, w.outpost}) {
-            if (ship != kNone) {
+            if (ship != kNone && (!only_founder || ship == founder)) {
                 st.ships.w16(ship, kShipOrderPlanet, 0xFFFF);
                 st.ships.w16(ship, kShipOrderFlag, 0);
             }

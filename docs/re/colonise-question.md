@@ -21,7 +21,7 @@ down** and takes the first one for which all of this holds (*static*; order and 
 | ... and the player has not declined for this star | star +0x35, bit of the empire |
 
 A base goes first, then an outpost ship, then a colony ship. The mark +0x35 is set by declining (below) and when a colony or
-outpost ship is completed at the star; it is cleared for an empire when a ship of kind 1 or 4 of it **arrives**. So the question
+outpost ship is completed at the star; it is cleared for an empire when a ship of kind 1 or 4 of it **arrives** and when one of its colonies there finishes building 11. So the question
 comes at every arrival, also at a star explored long ago, and not for a ship that was built there. The star's arrival mask +0x34
 plays **no** role (it only calls for the star report); the remake used it until #255, so ships sent to an explored star never
 asked (*verified*: the original asks at a star whose +0x34 bit is clear).
@@ -109,8 +109,14 @@ darker orange (202,101,8). Keys as in the other question boxes: Y and N, Enter w
 * **YES with a base** (*verified* 2026-12-19): as with a colony ship (landing scene, colony screen); the builder's building byte goes
   back to 0. Afterwards the screen of the **base's builder colony** opened by itself when its queue was empty (seen once; the
   general "idle colony" step of the map, not part of the question).
-* **Several founders at one star:** after a YES the star is looked at again. When it has no free planet (or own outpost) left, the
-  remaining bases are paid back and the star is done; otherwise the next founder asks.
+* **Several founders at one star:** after a YES of a base or a colony ship the star is looked at again (0xE60C8). When it has no free
+  planet (or own outpost) left, the remaining bases are paid back and the star is done; otherwise the next founder asks. After an
+  **outpost** nobody looks: a colony ship that waits asks although only belts are left, and refuses each of them (*verified* 2026-12-28,
+  English 1.31, prepared save: three belts, both ships; code 0xFDB01). `fix.fleets.settlers_together` does not let it ask.
+* **Every answer forgets the planets of both ships** (0xFDB01 calls 0xA1BF4 for the outpost ship and the colony ship that wait before it looks at the
+  answer; *verified* 2026-12-28, two prepared saves, either ship with the higher record): sent to two planets of one star, the outpost ship asks for its planet,
+  and after YES the colony ship asks with the free choice. The same after a base. Classic does so; with `fix.fleets.settlers_together` only the ship that founds or
+  a NO loses the order (#2070).
 
 No answer draws a random number (*verified*: the generator's state is the same before and after a YES, a give-up and a founding from
 the fleet panel).
