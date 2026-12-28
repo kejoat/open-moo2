@@ -113,6 +113,14 @@ pass 33 in between. Step 47 is a loop of the turn routine over the empires (inde
 [`fixes-140b23.md`](fixes-140b23.md) item 12); everything else in the table is the same. **Verified** by recordings in part 3
 (section 3b); the community **1.50** reorders two more calls and adds two calls into its extension (section 3b).
 
+*Static* (2026-12-28, #1994): the moved step changes more than money and research. The worth of the known technologies (graph,
+ranking of the news), the warning of a nearly empty treasury and the mark for missing food or freighters then judge by the turn
+before, and a lucky research event can complete once more the field that was finished a moment earlier. 1.40 was not watched.
+
+**The end of an empire** is one look a turn (0xE4EB3), at the end of step 25. An exploding star (step 28) and a rising of
+conquered colonists (step 38) come later, so whoever loses the last colony there plays on for one turn with nothing. The order
+of the steps is *verified* (oracle); the case itself is a **hypothesis** (from the order, 2026-12-28, not played).
+
 ## 3. Random draws of a turn
 
 A quiet turn of five empires (no battle, no event, no tech breakthrough) makes **about 460 to 500 draws**; the counts of
