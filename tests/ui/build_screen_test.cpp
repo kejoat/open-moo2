@@ -354,6 +354,52 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     CHECK(!plain.design_mode());
 }
 
+TEST_CASE("build screen: the largest warship is what stood in its slot at the click (#2071)", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.ships = {{sim::kQueueColonyShip, false}, {sim::kQueueLargestHull, false}};
+    v.free_ship_records = 5;
+    sim::DesignRecordBytes warship{};
+    warship[0] = 'W';
+    v.new_ships.push_back({.code = sim::kQueueLargestHull, .design = warship});
+    const auto played = [&](bool from_slot, bool colony_first, bool move) {
+        v.largest_from_slot = from_slot;
+        sim::SetBuildQueue sent;
+        ui::BuildScreen screen(v, synthetic_art(), [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+            sent = c;
+            return std::nullopt;
+        });
+        screen.handle(click(490, colony_first ? 21 : 20 + 19));
+        screen.handle(click(490, colony_first ? 20 + 19 : 21));
+        if (move) {  // the second line in front of the first
+            screen.handle(click(300, 360));
+            screen.handle(click(300, 340));
+        }
+        press(screen, 570, 455);  // OK
+        return sent;
+    };
+    for (const bool move : {false, true}) {
+        INFO("moved " << move);
+        const auto first = static_cast<std::size_t>(move ? 1 : 0);
+        // The warship first: it brings its design along, wherever it stands.
+        const sim::SetBuildQueue a = played(true, false, move);
+        CHECK(a.items[first] == sim::kQueueLargestHull);
+        CHECK(a.items[1 - first] == sim::kQueueColonyShip);
+        REQUIRE(a.kept.size() == 1);
+        CHECK(a.kept[0].item == first);
+        CHECK(a.kept[0].design == warship);
+        // The colony ship first: the original builds two of them.
+        const sim::SetBuildQueue b = played(true, true, move);
+        CHECK(b.items[0] == sim::kQueueColonyShip);
+        CHECK(b.items[1] == sim::kQueueColonyShip);
+        CHECK(b.kept.empty());
+        // With fix.design.largest_class_simple, or with battles by hand, the code says it all.
+        const sim::SetBuildQueue c = played(false, true, move);
+        CHECK(std::ranges::count(c.items, sim::kQueueLargestHull) == 1);
+        CHECK(c.kept.empty());
+    }
+}
+
 TEST_CASE("build screen: queue slot clicks pick, move and delete; the toggles set the flags", "[ui][build]") {
     ui::BuildScreen screen(view(), synthetic_art(), nullptr);
     screen.handle(click(300, 345));  // slot 0 picked

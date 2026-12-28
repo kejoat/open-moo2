@@ -69,6 +69,8 @@ public:
     // Below the codes of every ship record of the largest table: -1000 is ship 900 of a large game (#2022).
     static constexpr std::int16_t kKeptDesignCode = -100 - sim::kMostShipSlots;
     std::optional<std::int16_t> keep_design(int slot, const sim::DesignRecordBytes& before);
+    // The same for the items of one code: the largest warship of simple battles (#2071).
+    std::optional<std::int16_t> keep_item(std::int16_t item, const sim::DesignRecordBytes& before);
     // The designs changed while the queue is edited: what the ship list offers now.
     void set_ships(const std::vector<sim::BuildListEntry>& ships) { ships_ = ships; }
     // NO at the question of a special pop: the item is not added, but what the click would have ended ends: the picked

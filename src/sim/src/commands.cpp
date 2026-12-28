@@ -287,7 +287,8 @@ CommandResult check_items(EconomyState& st, const Ai& ai, int c, const std::vect
                                           c, q, -(q + 100)));
             }
         } else if (is_new_ship(q)) {
-            const DesignLoan loan(st.players, st.colonies.i8(c, cOwner), kFirstDesignCode - q, kept[k]);
+            const int slot = q == -16 ? kDesignSlotLargest : kFirstDesignCode - q;
+            const DesignLoan loan(st.players, st.colonies.i8(c, cOwner), slot, kept[k]);
             if (CommandResult r = check_new_ship(st, ai, c, q); !r.ok()) {
                 return r;
             }
@@ -395,7 +396,10 @@ CommandResult check_kept_designs(const TurnState& ts, const EconomyState& st, co
             return bad("no such item, or two designs for it");
         }
         const int code = order.items[k.item];
-        if (code > kFirstDesignCode || code <= kFirstDesignCode - kDesignSlotLargest) {
+        // The largest warship of simple battles brings the design it was clicked with, too (#2071).
+        const bool largest =
+            code == -16 && ts.options.tactical_combat_off != 0 && !rules.design.fix_largest_class_simple;
+        if (!largest && (code > kFirstDesignCode || code <= kFirstDesignCode - kDesignSlotLargest)) {
             return bad(std::format("{} is no ship of a design slot", code));
         }
         if (const auto why = check_kept_design(st.players, ts, rules.design, player, k.design)) {

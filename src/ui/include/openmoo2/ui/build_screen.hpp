@@ -313,6 +313,11 @@ private:
     sim::BuildScreenView view_;
     void give_back_refits();
     void keep_designs(const sim::BuildScreenView& view);
+    // An item of the queue gets a code and a design of its own: its picture and price come from the item's.
+    void add_kept(std::int16_t code, std::int16_t item, const sim::DesignRecordBytes& design);
+    // A colony, outpost or transport ship was clicked: it stands in the sixth design slot now (#2071).
+    void support_in_slot(std::int16_t code);
+    std::int16_t slot_holds_ = 0;  // the queue code of that ship; 0 = the largest warship
     void keep_refits(sim::BuildScreenView& view);
     std::vector<sim::RefitShip> refitted_{};  // the ships whose refit waits for OK, as the popup listed them
     std::shared_ptr<const sim::BuildScreenView> popup_view_{};  // the view the REFIT popups read (a copy)

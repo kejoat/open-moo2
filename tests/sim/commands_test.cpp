@@ -272,6 +272,59 @@ TEST_CASE("commands: changed texts of orders are read or refused (#942)", "[comm
     CHECK(read > 1000);
 }
 
+// The largest warship of simple battles shares the sixth design slot with the colony, outpost and transport ships. Seen
+// in the running original on 2026-12-28: clicked first it stays a warship, also with a colony ship moved in front of
+// it.
+TEST_CASE("commands: the largest warship keeps its design behind a colony ship (#2071)", "[commands][ship_design]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kSixth = 0x515, kHullByte = 0x10, kKind = 0x11;
+    TurnState s = small_state();
+    s.options.tactical_combat_off = 1;
+    s.hull_names = {"Qa0", "Qb1", "Qc2", "Qd3", "Qe4", "Qf5"};
+    s.players.w16(kPlayer, 0x324, 1);
+    s.players.w8(kPlayer, 0x14E, 3);   // the technology of the largest hull class
+    s.colonies.w8(kColony, 0x15E, 1);  // an orbital base with a yard
+    for (int k = 1; k < 204; ++k) {
+        s.players.w8(kPlayer, 0x117 + k, 3);
+    }
+    s.players.w8(kPlayer, 0x5A0, 1);
+    s.num_ships = 5;
+    for (const int free : {5, 6}) {
+        s.ships.w8(free, 0x63, kPlayer);
+    }
+    REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = OpenBuildScreen{}}).ok());
+    DesignRecordBytes warship{};
+    for (std::size_t k = 0; k < warship.size(); ++k) {
+        warship[k] = static_cast<std::uint8_t>(s.players.u8(kPlayer, kSixth + static_cast<int>(k)));
+    }
+    REQUIRE(warship[kHullByte] == 5);
+    SetBuildQueue order{.colony = kColony, .items = {-12, -16, -1, -1, -1, -1, -1}};
+    SECTION("the order brings the design of the click") {
+        order.kept = {{.item = 1, .design = warship}};
+        const Command ships{.player = kPlayer, .order = order};
+        const auto read = parse_command(to_text(ships));
+        REQUIRE(read.has_value());
+        CHECK(*read == ships);
+        const CommandResult r = apply_command(s, rules, ships);
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(s.ships.u8(5, kKind) == 1);
+        CHECK(s.ships.u8(6, kKind) == 0);
+        CHECK(s.ships.u8(6, kHullByte) == 5);
+    }
+    SECTION("without it the slot counts, as in every order and recording from before") {
+        const CommandResult r = apply_command(s, rules, {.player = kPlayer, .order = order});
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(s.ships.u8(6, kKind) == 1);
+    }
+    SECTION("with battles by hand no such design is taken") {
+        s.options.tactical_combat_off = 0;
+        order.kept = {{.item = 1, .design = warship}};
+        CHECK(apply_command(s, rules, {.player = kPlayer, .order = order}).refusal == CommandRefusal::bad_design);
+    }
+}
+
 // The original makes a ship at the click, so it keeps the design its slot held then (#1258; seen in the running
 // original, 2026-12-26). The order brings that design along when the slot has got another one since.
 TEST_CASE("commands: a new ship and a refit take the design they were chosen with (#1258)", "[commands][ship_design]") {

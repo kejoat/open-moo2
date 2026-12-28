@@ -146,6 +146,9 @@ struct BuildScreenView {
 
     // `fix.colony.refit_taken_back`: a refit ordered on this visit and taken out again gives the ship back (#996).
     bool refit_kept = false;
+    // The largest warship of simple battles is a copy of the sixth design slot at the click, as in the original: a
+    // colony, outpost or transport ship clicked before it stands there (fix.design.largest_class_simple off, #2071).
+    bool largest_from_slot = false;
 
     // The facts of a code, nullptr when the view holds none.
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {

@@ -212,6 +212,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         ai.set_design_env(&tables);
         ai.load_largest_design(owner);
         keep(kQueueLargestHull, kLargestDesignSlot);
+        v.largest_from_slot = tactical_off && !rules.design.fix_largest_class_simple;
         constexpr std::array<std::pair<int, int>, 3> kSupportKinds{
             {{kQueueColonyShip, 1}, {kQueueTransport, 2}, {kQueueOutpostShip, 4}}};
         for (const auto& [code, kind] : kSupportKinds) {
