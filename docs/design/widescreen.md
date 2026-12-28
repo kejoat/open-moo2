@@ -570,12 +570,19 @@ monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu
 - **Generator:** whole numbers only (16.16) and a fixed start number, so the picture is the same every time and on every platform. The sky is addressed by the
   distance from the painting: a wider window shows more of the same one. It is computed once a run for 1280 columns on another thread, while the
   videos run; the 8-bit canvas gets the nearest colours the painting uses. Each width then only puts the parts together. A release build takes about 125 ms for the space (one core, 2026-12-23) and 4 to 12 ms for each new width.
+- **The join** (#1846): grain and light must go on over it, or one sees an upright line. Three things do that. The small stars come in squares of 5 x 5 pixels, taken as
+  differences to the painting's own black space or nebula at about the same height, so a star keeps its neighbours; single pixels drawn by lot were as many as the painting's but
+  1.4 to 1.8 times as rough. The nebula has flat colours, as the painted one: its squares only
+  make the colour that is there a little lighter or darker, or put a star on it. Every streak that reaches the edge goes on in its direction:
+  the colours of the edge are read per row along the streak, and lose their details from 10 to 60 columns away. A test compares brightness and grain
+  in 14 columns on both sides.
 - **Scale:** the menu and its load list fill the whole height (`Screen::fills_height()`): 854x480 at 1920x1080, 768x480 at 1920x1200, a whole number
   where one fits exactly (2560x1440). The painted scenes do the same; every other screen keeps its scale. The scale follows the visible screen, so it changes while the fade
   is black; with fades switched off the jump is seen. The pointer keeps its place in the window.
 - **Credits (#530), Remake only, at every size:** the original draws them only in the rows 298 to 422, so its lines are cut in empty
   space above the frame (row 445) and its device (row 432). The Remake lets each line rise from behind both: what the frame covers is
-  found per column in the picture itself (three rows of grey metal), so it holds for every width; the first line starts hidden at row 450. In
+  found per column in the picture itself (three rows of grey metal, in at least five columns beside each other: a few stars close together are grey, too, and
+  cut holes into the letters, #1848), so it holds for every width; the first line starts hidden at row 450. In
   the upper 28 rows a line fades into the picture. Pace and cycle are the original's. `MainMenuState::credits_behind`; Classic never sets it.
 - The **load list** stands in the middle over the same picture.
 - **Another painting** (a mod): `is_known_menu_painting` compares a hash of picture and colours; all editions we know have the same archive. An unknown one
