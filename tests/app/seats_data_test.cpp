@@ -418,6 +418,17 @@ TEST_CASE("hotseat: the Remake's replay draws the fleets of the one who watches 
     REQUIRE(replay->player().turn() == 2);
     CHECK(replay->player().problem().empty());
     drawn();
+
+    // Another size of the window on the way builds the map anew: the panel has the watched person's figures, not none.
+    replay->press(app::ReplayButton::back_ten);
+    REQUIRE(replay->player().turn() == 0);
+    replay->press(app::ReplayButton::forward_ten);
+    REQUIRE(replay->player().turn() < 2);
+    replay->set_canvas({800, 480});
+    replay->draw(surface);
+    const auto& values = map()->view().values;
+    REQUIRE(values.has_value());
+    CHECK(values->command_used > 0);  // human 1 has ships, human 0, who ended that turn, none
 }
 
 TEST_CASE(

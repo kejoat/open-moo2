@@ -126,7 +126,12 @@ void ReplayScreen::refresh() {
         const std::uint16_t current = s.viewer;  // build_galaxy_map set the player whose turn it is
         // build_galaxy_map loaded the pictures for the player whose turn it was. This view can hold fleets and gates
         // that player does not know; without their pictures they would not be drawn (#1949).
-        const auto show = [&s, galaxy](sim::GalaxyView view) {
+        // For the view of that player they are the ones just loaded.
+        const auto show = [&s, galaxy, same = view_ == int{current}](sim::GalaxyView view) {
+            if (same) {
+                galaxy->set_view(std::move(view));
+                return;
+            }
             if (auto art = ui::load_galaxy_map_art(*s.assets, view)) {
                 galaxy->set_art(std::move(*art));
             } else {
@@ -152,6 +157,10 @@ void ReplayScreen::refresh() {
             sim::ViewOptions options = session_view_options(s);
             options.orders_of_others_hidden = false;  // here everything is shown
             show(sim::galaxy_view(*state, current, options));
+        }
+        // Now, while the session looks at the watched person: on a long way draw() asks no more (#1949).
+        if (galaxy != nullptr) {
+            galaxy->take_values();
         }
     }
     renew_buttons();
