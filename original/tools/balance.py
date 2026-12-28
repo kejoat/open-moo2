@@ -13,7 +13,8 @@ only, through local/tmp/heavy.py.
   balance.py report DIR [--base O --arm R]                                     differences in percent with their 95 % range
   balance.py report DIR --other DIR2 --base R --arm R                          the same arm of two programs
   balance.py keep DIR --batch 154                                              adds our own numbers to docs/tools/balance.json
-  balance.py guard [DIR]                                                       exit code 1 when the sum leaves the limit
+  balance.py guard [DIR]                                                       exit code 0 = no number surely beyond the limit,
+                                                                               1 = at least one is, 2 = nothing can be said
 
 Plans: sum (O original, R recommended), chance (R, and D: R with other luck), groups (O and one arm for each group of
 switches), switches GROUP (O and one arm for each switch of the group), without (R and one
@@ -21,6 +22,7 @@ arm less each group).
 """
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import logging
 import math
@@ -114,27 +116,68 @@ def game(number, turns):
     return f"g{number} {empires} {size} {level} {200000 + number} {turns} {','.join(flags) or '-'}"
 
 
-def play(args):
-    """Plays the games that are not there yet, several programs side by side."""
-    folder = Path(args.dir).resolve()
+def is_whole(name, text):
+    """Whether a game was played to its end under every set of rules."""
+    lines = text.splitlines()
+    return bool(lines) and lines[-1] == f"done {name}" and not any(
+        w[0] == "nogame" or (w[0] == "end" and "error" in w) for w in map(str.split, lines) if w)
+
+
+def missing(folder, numbers_wanted):
+    """The games of the list that are not there or not whole."""
+    out = []
+    for n in numbers_wanted:
+        f = Path(folder) / f"g{n}.out"
+        if not f.exists() or not is_whole(f"g{n}", f.read_text(encoding="utf-8")):
+            out.append(f"g{n}")
+    return out
+
+
+def record_of(folder):
+    """What a folder was played with (balance-run.json); stops when it does not say."""
+    file = Path(folder) / "balance-run.json"
+    if not file.exists():
+        raise SystemExit(f"{folder} has no balance-run.json: nobody knows which program played there, so nothing is said about it")
+    return json.loads(file.read_text(encoding="utf-8"))
+
+
+def begin(folder, program, arms, turns, wanted):
+    """Notes program, arms, turns and the list of games; refuses a folder that was played with others."""
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "temp").mkdir(exist_ok=True)
+    now = {"program": hashlib.sha256(Path(program).read_bytes()).hexdigest(), "turns": turns, "arms": arms,
+           "list": hashlib.sha256("\n".join(game(n, turns) for n in range(200)).encode()).hexdigest()}
+    file = folder / "balance-run.json"
+    games = []
+    if file.exists():
+        old = json.loads(file.read_text(encoding="utf-8"))
+        for key, value in now.items():
+            if old[key] != value:
+                raise SystemExit(f"{folder} was played with another {key} ({str(old[key])[:60]} instead of {str(value)[:60]}): take a new folder")
+        games = old["games"]
+    elif any(folder.glob("*.out")):
+        raise SystemExit(f"{folder} holds games of a program nobody knows: take a new folder")
+    now["games"] = sorted(set(games) | set(wanted))
+    file.write_text(json.dumps(now) + "\n", encoding="utf-8")
+
+
+def play(args):
+    """Plays the games that are not whole yet, several programs side by side."""
+    folder = Path(args.dir).resolve()
     source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
     arms = args.arm_list or arms_of(args.plan, recommended(source.read_text(encoding="utf-8")), args.group)
-    known = folder / "arms.txt"
-    if known.exists() and known.read_text(encoding="utf-8").split() != arms:
-        raise SystemExit(f"{folder} holds games of other arms: take another folder")
-    known.write_text("\n".join(arms) + "\n", encoding="utf-8")
-    done = {w[1] for f in folder.glob("*.out") for w in map(str.split, f.read_text(encoding="utf-8").splitlines()) if w[:1] == ["done"]}
-    wanted = [n for n in range(args.first, args.first + args.games) if f"g{n}" not in done]
+    wanted = list(range(args.first, args.first + args.games))
     if args.only:
         wanted = [n for n in wanted if ("person" in game(n, 1)) == (args.only == "person")]
-    print(f"{len(done)} games there, {len(wanted)} to play, {len(arms)} arms", flush=True)
+    begin(folder, args.program, arms, args.turns, wanted)
+    (folder / "temp").mkdir(exist_ok=True)
+    left = [int(name[1:]) for name in missing(folder, wanted)]
+    print(f"{len(wanted) - len(left)} games there, {len(left)} to play, {len(arms)} arms", flush=True)
 
     def one(number):
         lines = folder / f"g{number}.job"
         out = folder / f"g{number}.out"
         out.unlink(missing_ok=True)
+        (folder / f"g{number}.err").unlink(missing_ok=True)
         lines.write_text(game(number, args.turns) + " " + " ".join(arms) + "\n", encoding="utf-8")
         # Only what the program needs: nothing of this PC's other settings.
         child = {"SystemRoot": "C:/Windows", "TEMP": str(folder / "temp"), "TMP": str(folder / "temp"),
@@ -148,20 +191,22 @@ def play(args):
             LOG.warning("game %d ended with code %d, see g%d.err", number, run.returncode, number)
         return run.returncode
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        codes = list(pool.map(one, wanted))
-    print(f"{len(codes)} games played, {sum(c != 0 for c in codes)} with an error")
-    return 1 if any(codes) else 0
+        codes = list(pool.map(one, left))
+    lost = missing(folder, wanted)
+    print(f"{len(codes)} games played, {sum(c != 0 for c in codes)} with an error, {len(lost)} not whole{': ' + ' '.join(lost[:20]) if lost else ''}")
+    return 2 if lost or any(codes) else 0
 
 
 def read(folder):
-    """{game: (settings, {arm: {turn: ([empire's fields], so far)}})} of the complete games of one folder or several,
-    with commas between them."""
-    games = {}
+    """{game: (settings, {arm: {turn: ([empire's fields], so far)}})} of the whole games of one folder or several, with
+    commas between them. Games that are not whole are named."""
+    games, broken = {}, []
     for f in sorted(f for one in str(folder).split(",") for f in Path(one).glob("*.out")):
         arms = defaultdict(lambda: defaultdict(lambda: [{}, {}]))
         name, text = f.stem, f.read_text(encoding="utf-8")
-        if not text.endswith(f"done {name}\n"):
-            continue  # still being played, or stopped in the middle
+        if not is_whole(name, text):
+            broken.append(name)
+            continue
         for w in map(str.split, text.splitlines()):
             if w[0] == "at":
                 arms[w[2]][int(w[3])][0][int(w[4])] = dict(zip(FIELDS, map(int, w[5:])))
@@ -169,7 +214,23 @@ def read(folder):
                 arms[w[2]][int(w[3])][1] = dict(zip(SO_FAR, map(int, w[4:])))
         if arms:
             games[name] = (game(int(name[1:]), 300).split(), arms)
+    if broken:
+        print(f"left out, not whole (stopped, still being played or with an error): {' '.join(broken)}")
+    if not games:
+        raise SystemExit(f"{folder}: no whole game there, so nothing can be said")
     return games
+
+
+def played_switches(folder, arm):
+    """The switches the program itself says it played ARM with."""
+    found = set()
+    for f in Path(folder).glob("*.out"):
+        for w in map(str.split, f.read_text(encoding="utf-8").splitlines()):
+            if w[0] == "rules" and w[2] == arm:
+                found.add(frozenset(i for i in (w[3].split(",") if len(w) > 3 else []) if i and not i.startswith("opt.galaxy.")))
+    if len(found) != 1:
+        raise SystemExit(f"{folder}: the games of {arm} were played with {len(found)} different lists of switches")
+    return sorted(found.pop())
 
 
 def measures(look, person):
@@ -204,8 +265,8 @@ def difference(pairs):
     return (r - 1) * 100, 196 * spread, a
 
 
-def compare(base, arm, base_name, arm_name, chosen=lambda s: True):
-    """{(kind, measure, turn): (percent, range, mean, games)} over the games both have."""
+def pairs_of(base, arm, base_name, arm_name, chosen=lambda s: True):
+    """{(kind, measure, turn): [(first arm, second arm)]} over the games both have."""
     pairs = defaultdict(list)
     for name in base.keys() & arm.keys():
         settings, arms = base[name]
@@ -220,6 +281,12 @@ def compare(base, arm, base_name, arm_name, chosen=lambda s: True):
                     pairs["person" if person else "computer", k, t].append((x[k], y[k]))
                     if not k.startswith("person_"):
                         pairs["all", k, t].append((x[k], y[k]))
+    return pairs
+
+
+def compare(base, arm, base_name, arm_name, chosen=lambda s: True):
+    """{(kind, measure, turn): (percent, range, mean, games)} over the games both have."""
+    pairs = pairs_of(base, arm, base_name, arm_name, chosen)
     return {k: (*d, len(v)) for k, v in pairs.items() if (d := difference(v)) is not None}
 
 
@@ -271,82 +338,149 @@ KEPT_TOO = ("money", "strength", "largest", "person_colonies", "person_attacks",
 GUARDED = tuple(("all", k) for k in ("people", "colonies", "industry", "research", "techs", "hulls")) + (
     ("person", "person_people"), ("person", "person_lives"), ("person", "person_taken"))
 KEPT = ROOT / "docs/tools/balance.json"
-FEWEST = 100  # a thing that happened less often than this in all games together tells nothing
+FEWEST = 100  # a thing that happened less often than this in all games, under both sets of rules, tells nothing
+ENOUGH = 1000  # with fewer games the guard says nothing at all
+# The guard looks at some 50 numbers at once. With the range of 19 in 20 one of them would lie outside by chance now and
+# then, so it takes 3.3 standard errors instead of 1.96 (about 1 in 1000 for each number).
+WIDER = 3.3 / 1.96
 
 
 def verdict(percent, spread, accepted=0.0, limit=LIMIT):
     """outside: surely beyond the limit; inside: surely within; open: too few games to tell."""
-    off = abs(percent - accepted)
+    off, spread = abs(percent - accepted), spread * WIDER
     return "outside" if off - spread > limit else "inside" if off + spread <= limit else "open"
 
 
 def numbers(folder, arm="R"):
-    """The differences of the sum of all switches as they are kept: measure -> turn -> [percent, range, games]."""
+    """The differences of the sum of all switches as they are kept (measure -> turn -> [percent, range, games]), and
+    those that are too rare to say anything. What the original never had is an endless difference: percent None."""
     games = read(folder)
-    out = defaultdict(dict)
-    for (kind, k, t), d in sorted(compare(games, games, "O", arm).items()):
-        if d[2] * d[3] < FEWEST:
+    out, rare = defaultdict(dict), []
+    for (kind, k, t), pairs in sorted(pairs_of(games, games, "O", arm).items()):
+        guarded = (kind, k) in GUARDED
+        if not guarded and not (k in KEPT_TOO and (kind == "all" or k.startswith("person_"))):
             continue
-        if (kind, k) in GUARDED or k in KEPT_TOO and (kind == "all" or k.startswith("person_")):
-            out[f"{kind}.{k}"][str(t)] = [round(d[0], 1), round(d[1], 1), d[3]]
-    return dict(out)
+        first, second = sum(p[0] for p in pairs), sum(p[1] for p in pairs)
+        if max(first, second) < FEWEST:
+            rare += [f"{k} {t} ({first:g} and {second:g} times)"] if guarded else []
+            continue
+        d = difference(pairs)
+        out[f"{kind}.{k}"][str(t)] = [None, round(second, 1), len(pairs)] if d is None else [round(d[0], 1), round(d[1], 1), len(pairs)]
+    return dict(out), rare
+
+
+def measured(folder):
+    """The numbers of a folder whose list of games is whole; stops when a game or a guarded number is missing."""
+    run = record_of(folder)
+    if run["turns"] != TURNS[-1] or not {"O=none", "R=rec"} <= set(run["arms"]):
+        raise SystemExit(f"{folder}: the guard needs games of {TURNS[-1]} turns under O=none and R=rec, there are {run['turns']} and {' '.join(run['arms'])}")
+    lost = missing(folder, run["games"])
+    if lost:
+        raise SystemExit(f"{folder}: {len(lost)} of {len(run['games'])} games are not whole, so nothing is said: {' '.join(lost[:20])}")
+    if len(run["games"]) < ENOUGH:
+        raise SystemExit(f"{folder}: only {len(run['games'])} games, the guard needs {ENOUGH}")
+    found, rare = numbers(folder)
+    for kind, k in GUARDED:
+        for t in TURNS:
+            if str(t) not in found.get(f"{kind}.{k}", {}) and not any(r.startswith(f"{k} {t} ") for r in rare):
+                raise SystemExit(f"{folder}: no number for {k} at turn {t}, so nothing is said")
+    return {"program": run["program"], "games": len(run["games"]), "switches": " ".join(played_switches(folder, "R")), "sum": found, "rare": rare}
 
 
 def keep(args):
-    """Adds the numbers of a batch to the file in the repository, with the switches they were measured with."""
+    """Adds the numbers of a batch to the file in the repository, with the switches the program played with."""
     file = Path(args.file)
     kept = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {"accepted": {}, "batches": {}}
-    source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
-    kept["batches"][args.batch] = {"switches": " ".join(recommended(source.read_text(encoding="utf-8"))), "sum": numbers(args.dir)}
+    kept["batches"][args.batch] = measured(args.dir)
     text = json.dumps(kept, indent=1, ensure_ascii=False)
-    text = re.sub(r"\[\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(\d+)\s*\]", r"[\1, \2, \3]", text)  # one number of the table a line
+    text = re.sub(r"\[\s*(-?[\d.]+|null),\s*(-?[\d.]+),\s*(\d+)\s*\]", r"[\1, \2, \3]", text)  # one number of the table a line
     file.write_text(text + "\n", encoding="utf-8", newline="\n")
     print(f"batch {args.batch} written to {file}")
     return 0
 
 
+def last_batch(kept):
+    """The number of the newest batch that is kept."""
+    return max(kept["batches"], key=lambda b: [int(x) for x in re.findall(r"\d+", b)])
+
+
 def guard(args):
-    """Says where the sum of all recommended switches leaves the limit, and which switches nobody has measured yet."""
+    """Says where the sum of all recommended switches leaves the limit; 0 only when every number was looked at."""
     kept = json.loads(Path(args.file).read_text(encoding="utf-8"))
-    last = kept["batches"][max(kept["batches"], key=lambda b: [int(x) for x in re.findall(r"\d+", b)])]
-    found = numbers(args.dir) if args.dir else last["sum"]
-    bad, unsure = 0, []
+    last = last_batch(kept) if kept["batches"] else None
+    if not args.dir and last is None:
+        raise SystemExit(f"{args.file} holds no batch, so nothing can be said")
+    found = measured(args.dir) if args.dir else kept["batches"][last]
+    print(f"== guard: {args.dir or 'the kept numbers of batch ' + last}, {found['games']} games, program {found['program'][:12]}")
+    outside, unsure, inside = 0, [], 0
     for kind, k in GUARDED:
-        for turn, (percent, spread, games) in found.get(f"{kind}.{k}", {}).items():
+        for turn, (percent, spread, games) in found["sum"].get(f"{kind}.{k}", {}).items():
             accepted = kept["accepted"].get(k, {}).get(turn, 0.0)
+            if percent is None:
+                outside += 1
+                print(f"outside  {k} turn {turn}: new, {spread:g} times in {games} games, never with the original's rules")
+                continue
             what = verdict(percent, spread, accepted)
-            bad += what == "outside"
+            outside += what == "outside"
+            inside += what == "inside"
             if what == "open":
                 unsure.append(f"{k} {turn} ({percent:+.1f} +-{spread:.1f})")
             if what == "outside":
                 print(f"{what:<8} {k} turn {turn}: {percent:+.1f} +-{spread:.1f} percent, accepted {accepted:+.1f}, {games} games")
-    source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
-    now = set(recommended(source.read_text(encoding="utf-8")))
-    before = set(last["switches"].split())
-    new, gone = sorted(now - before), sorted(before - now)
-    if new or gone:
-        print(f"not measured yet: new {', '.join(new) or 'none'}; gone {', '.join(gone) or 'none'}")
+    if found["rare"]:
+        print("too rare to say anything: " + ", ".join(found["rare"]))
     if unsure:
         print("cannot be told with so few games: " + ", ".join(unsure))
-    print(f"{bad} number(s) outside the limit of {LIMIT} percent")
-    return 1 if bad else 0
+    print(f"{outside} number(s) surely outside the limit of {LIMIT} percent, {inside} surely inside, {len(unsure)} cannot be told, {len(found['rare'])} too rare")
+    # Which switches the numbers are about: against the source at hand, or against the batch kept last.
+    now = set(found["switches"].split())
+    if args.dir:
+        other, name = set(kept["batches"][last]["switches"].split()) if last else set(), f"batch {last}"
+        stale = 0
+    else:
+        source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
+        other, name = now, "the source"
+        now = set(recommended(source.read_text(encoding="utf-8")))
+        stale = 2 if now != other else 0
+    if now != other:
+        words = "NOT MEASURED, " if stale else f"against {name}: "
+        print(f"{words}new {', '.join(sorted(now - other)) or 'none'}; gone {', '.join(sorted(other - now)) or 'none'}")
+    return 1 if outside else stale
 
 
 def batch(args):
     """Plays the sum of a batch, compares it with the batch before and guards it."""
-    args.plan, args.group, args.arm_list, args.first, args.turns, args.only = "sum", None, None, 0, 300, None
+    args.plan, args.group, args.arm_list, args.first, args.turns, args.only = "sum", None, None, 0, TURNS[-1], None
+    before = None
+    if args.before:  # looked at first, not after half an hour
+        before = record_of(args.before)
+        program = hashlib.sha256(Path(args.program).read_bytes()).hexdigest()
+        if Path(args.before).resolve() == Path(args.dir).resolve() or before["program"] == program:
+            raise SystemExit(f"{args.before} was played by the same program or is the same folder: that compares nothing")
+        if before["turns"] != args.turns or "R=rec" not in before["arms"]:
+            raise SystemExit(f"{args.before} holds games of {before['turns']} turns under {' '.join(before['arms'])}: they cannot be compared")
     failed = play(args)
+    if before and before["list"] != record_of(args.dir)["list"]:
+        raise SystemExit(f"{args.before} was played with another list of games: its game 5 is not our game 5")
+    if failed:
+        print("not every game is whole, so nothing is said; the same command plays the missing ones again")
+        return failed
     games = read(args.dir)
-    print("== original -> recommended")
+    print(f"== original -> recommended, {len(games)} games")
     result = compare(games, games, "O", "R")
     print(table(result, "all", ALL))
     print(table(result, "person", PERSON))
-    if args.before:
-        print("== recommended of the batch before -> recommended now (the same games, so small changes show)")
-        result = compare(read(args.before), games, "R", "R")
+    if before:
+        old = read(args.before)
+        both = [g for g in games if g in old]
+        same = sum(games[g][1]["R"] == old[g][1]["R"] for g in both)
+        if not both:
+            raise SystemExit(f"{args.before} has no game of this list: nothing to compare")
+        print(f"== recommended of the batch before -> recommended now: {len(both)} games both have, {same} of them the same to the last number")
+        result = compare(old, games, "R", "R")
         print(table(result, "all", ALL))
         print(table(result, "person", PERSON))
-    return max(guard(args), failed)
+    return guard(args)
 
 
 def main():
