@@ -420,7 +420,7 @@ in the order of the table at the top; the "unknown" region after the stars is re
 | 0x31BE2 | u16 | `current_player`: the human at the computer | verified 2026-12-20 ([`../hotseat.md`](../hotseat.md)) |
 | 0x31BE4 | u16 | `whole_galaxy_scale`: map scale that shows the whole galaxy (10, 15, 20, 30) | verified (15 for 36 stars) |
 | 0x31BE6 | s16 | `zoom_cap`: galaxy size step 0..3, upper limit of the sprite step | verified (1) |
-| 0x31BE8 | u8 | `map_background`: the map's choice of a background (`BUFFER0.LBX` entry value + 3); the question about a star system between two humans sets it to 0 ([`../hotseat.md`](../hotseat.md)) | static |
+| 0x31BE8 | u8 | `map_background`: a picture number (`BUFFER0.LBX` entry value + 3) for a routine that nothing calls (0x81CB4): without effect. A load sets it to 2 whatever the file holds, a question about a star system in a talk to 0 ([`../hotseat.md`](../hotseat.md)) | verified 2026-12-28 (memory read after two loads and every click of two talks), the routine static |
 | 0x31BE9 / 0x31BEB | u16 | `galaxy_width` / `galaxy_height` in galaxy units (506/759/1012/1518 x 400/600/800/1200) | verified (759 x 600) |
 | 0x31BED | u16 | `fleet_icon_count`: number of icons in the map's list; made anew when a save is loaded | static |
 | 0x31BEF | 4 x 5 | nebulae: u16 x, u16 y (top-left corner in galaxy units), u8 picture kind 0..11 | verified (one nebula) |

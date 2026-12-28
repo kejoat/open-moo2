@@ -83,11 +83,11 @@ def answer(a) -> tuple:
 
 
 def clicks_of(answers: list) -> list:
-    """The recorded answers (screen, number, place, seconds) as steps, with the long waits of the recording (a bombardment plays on)."""
+    """The recorded answers (screen, number, place, seconds) as steps, with the waits of the recording above 3 seconds (a bombardment plays on)."""
     out = []
     for i, x in enumerate(answers):
         gap = answers[i + 1][3] - x[3] if i + 1 < len(answers) and len(x) > 3 else 0
-        out.append((*answer(x[2])[:3], 'battle') if x[0] in BATTLE else (*answer(x[2])[:3], int(gap * 60)) if gap > 5 else answer(x[2]))
+        out.append((*answer(x[2])[:3], 'battle') if x[0] in BATTLE else (*answer(x[2])[:3], int(gap * 60)) if gap > 3 else answer(x[2]))
     return out
 
 

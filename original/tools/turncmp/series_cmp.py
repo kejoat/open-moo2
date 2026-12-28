@@ -31,8 +31,9 @@ from newgame_state_cmp import REGIONS  # noqa: E402
 SLOT_TEXT = range(0x04, 0x29)
 OPTIONS = {*range(0x2E, 0x3C), *range(0x3F, 0x44), *range(0xE2, 0xE7)} - {0x30}   # switches of the player, volumes, slot of the last save
 GENERATOR = range(0x257, 0x25B)
-# offsets behind the ship table (0x31B4C): boxes, spy records, report marks, message queue, shown marks, a news mark
-MARKS = (range(0, 0x96), range(0xC4, 0x48E), range(0x5D2, 0xCDA), range(0xCF2, 0xCF4), range(0xD45, 0xD46))
+# offsets behind the ship table (0x31B4C): boxes, a picture number nothing uses, spy records, report marks, message queue, shown marks, a
+# news mark
+MARKS = (range(0, 0x96), range(0x9C, 0x9D), range(0xC4, 0x48E), range(0x5D2, 0xCDA), range(0xCF2, 0xCF4), range(0xD45, 0xD46))
 ANSWER_HUMAN = {0x30, 0x321, 0x322, 0x5A1}      # research target, officer's offer
 
 
