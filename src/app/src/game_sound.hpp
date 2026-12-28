@@ -27,6 +27,14 @@ namespace openmoo2::app {
 // The volumes of the settings in use (effective_comfort_settings), as they are heard.
 [[nodiscard]] audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept;
 
+// What the player can add to the music in the Remake; all off = as in the original.
+struct SoundFeatures {
+    bool crossfade = false;  // the tracks overlap when the music changes (#1877)
+    bool ducking = false;    // the music steps back for important effects (#1877)
+    friend bool operator==(const SoundFeatures&, const SoundFeatures&) = default;
+};
+[[nodiscard]] SoundFeatures features_of(const ComfortSettings& in_use) noexcept;
+
 // So many effects sound at once: as in the original, and in the Remake (#1876).
 inline constexpr std::size_t kClassicVoices = 4;
 inline constexpr std::size_t kRemakeVoices = 32;
@@ -72,13 +80,15 @@ public:
         set_volumes(audio::Volumes::two(music_percent, effects_percent));
     }
 
+    // At once; a change of the music that runs goes on as it began.
+    void set_features(const SoundFeatures& features);
     // The player has gone to another window and wants silence there (#1874): everything goes down within a quarter of a
     // second, and comes back the same way. Nothing stops meanwhile.
     void set_away(bool away);
 
     // audio::AudioBackend: one music track and the voices of the effects. As in the original a running track goes down
     // first and only then the next one comes up (docs/re/game-audio.md "How the music fades", #1674); nothing waits for
-    // it.
+    // it. With SoundFeatures::crossfade both overlap.
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
@@ -99,6 +109,21 @@ public:
 private:
     // A sink for one channel.
     [[nodiscard]] std::unique_ptr<audio::VolumeSink> make_sink(int percent) const;
+    // Tracks on their way out while the next one plays already (crossfade); what they need is in their queue.
+    struct Leaving {
+        std::unique_ptr<audio::VolumeSink> sink{};
+        double share = 1.0;  // of the volume of the music, as the way began
+        std::chrono::microseconds passed{0};
+        std::chrono::microseconds length{0};
+        [[nodiscard]] double level() const noexcept;
+    };
+    void let_leave();      // the running track goes there
+    void hurry_leaving();  // a film begins: silence soon
+    void close_leaving();
+    void pass_crossfade(std::chrono::microseconds time);
+    void pass_ducking(std::chrono::microseconds time);
+    [[nodiscard]] bool nearly_over() const;  // a track without a loop ends within the time of a crossfade
+
     // A volume with the way to silence in the background, and the same for every sink.
     [[nodiscard]] int heard(int percent) const noexcept;
     void apply_volumes();
@@ -147,7 +172,13 @@ private:
 
     audio::Volumes volumes_{};                 // the player's
     bool away_ = false;
-    std::chrono::microseconds front_;          // the way back from silence, kFrontWay = as loud as set
+    std::chrono::microseconds front_;  // the way back from silence, kFrontWay = as loud as set
+    SoundFeatures features_{};
+    std::vector<Leaving> leaving_{};
+    std::vector<std::unique_ptr<audio::VolumeSink>> spare_{};  // sinks of tracks that have left
+    std::optional<std::chrono::microseconds> rising_{};        // the way up of a crossfade so far
+    std::chrono::microseconds back_for_{0};                    // the music stays back so long
+    double duck_ = 1.0;                                        // its share of the volume now
     int level_ = 0;                            // that of the track now, on the original's scale of 0 to 127
     int fade_step_ = 0;                        // at every pass: percent up, or levels down (below 0); 0 = no fade
     std::chrono::microseconds fade_clock_{0};  // towards the next step

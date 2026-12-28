@@ -207,7 +207,7 @@ TEST_CASE("settings pages: a short page is a lower dialog around the same middle
         CHECK(at.line(at.visible() - 1).y + ui::kMetalRowPitch <= panel.y + at.rule_down());
         CHECK(panel.h - at.rule_down() == full.h - ui::SettingsLayout{}.rule_down());
     }
-    CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).at().visible() < ui::SettingsLayout::kMostLines);
+    CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).at().visible() <= ui::SettingsLayout::kMostLines);
     CHECK_FALSE(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).screen.scroller().scrolls());
     CHECK_FALSE(Fixture({}, nullptr, one_page(ui::SettingsPage::accessibility)).screen.scroller().scrolls());
     CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::interface_page)).screen.scroller().scrolls());
@@ -583,7 +583,7 @@ TEST_CASE("settings: the wheel scrolls and the explanation follows the pointer",
     f.screen.handle(mouse(kMove, middle(f.at().line(1))));
     CHECK(f.screen.focus() == 0);
     ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, middle(f.at().line(1)));
-    wheel.wheel = -40;
+    wheel.wheel = -60;
     f.screen.handle(wheel);
     const std::size_t lines = ui::settings_lines(f.screen.rows()).size();
     REQUIRE(lines > f.at().visible());

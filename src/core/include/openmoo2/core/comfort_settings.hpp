@@ -129,6 +129,9 @@ struct ComfortSettings {
     int clicks_volume = -1;
     int films_volume = -1;
     bool background_mute = false;  // Remake: silent while another window has the keys or this one is minimised (#1874)
+    // Remake, both off at first (#1877): the tracks overlap when the music changes; the music steps back for blasts.
+    bool music_crossfade = false;
+    bool music_ducking = false;
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
     int fade_speed = 100;

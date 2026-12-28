@@ -5843,6 +5843,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // What a change of the settings does to the sound at once, also to that of a film.
     const auto set_sound = [&] {
         game_sound.set_volumes(volumes_of(comfort));
+        game_sound.set_features(features_of(comfort));
         game_audio.set_volumes(volumes_of(comfort));
     };
     set_sound();

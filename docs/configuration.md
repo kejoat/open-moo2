@@ -289,6 +289,19 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: a whole number 0 to 100. Default: 100. Example: voice_volume = 80
 #voice_volume = 100
 
+## --- Music ---
+
+## When the music changes, the new piece comes up while the old one goes down; false = one after the other, as
+## in the original.
+## Values: true or false. Default: false. Example: music_crossfade = true
+## Only in the Remake.
+#music_crossfade = false
+
+## The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.
+## Values: true or false. Default: false. Example: music_ducking = true
+## Only in the Remake.
+#music_ducking = false
+
 [gameplay]
 ## Rules, battles, saving, the end of the turn and helpers.
 

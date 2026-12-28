@@ -417,3 +417,135 @@ TEST_CASE("game sound: the Remake lets 32 effects sound at once, Classic four (#
         }
     }
 }
+
+TEST_CASE("game sound: with the soft change both tracks overlap and stay about as loud as one (#1877)",
+          "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    Heard heard;
+    app::GameSound out(&files, heard.system(), 100, 100);
+    out.set_features({.crossfade = true});
+    REQUIRE(out.start_music(1, true));
+    out.pass(2s);
+    CHECK(out.music_level() == 100);
+    CHECK(heard.sinks.size() == 1 + app::kClassicVoices);
+    REQUIRE(out.start_music(8, true));
+    REQUIRE(heard.sinks.size() == 2 + app::kClassicVoices);  // a second one for the music
+    const Heard::Sink& old = *heard.sinks.front();
+    const Heard::Sink& next = *heard.sinks.back();
+    CHECK(old.gain == 100);
+    CHECK(next.gain == 0);
+    CHECK(next.opened);
+    int before_old = 100;
+    int before_next = 0;
+    for (int n = 0; n < 23; ++n) {  // 50 ms each, 1.2 s in all
+        out.pass(50ms);
+        CAPTURE(n, old.gain, next.gain);
+        CHECK(old.opened);
+        CHECK(old.gain <= before_old);
+        CHECK(next.gain >= before_next);
+        CHECK(before_old - old.gain <= 8);  // no jumps
+        CHECK(next.gain - before_next <= 8);
+        const int power = old.gain * old.gain + next.gain * next.gain;
+        CHECK(power > 9500);
+        CHECK(power < 10500);
+        before_old = old.gain;
+        before_next = next.gain;
+    }
+    out.pass(50ms);
+    CHECK_FALSE(old.opened);
+    CHECK(next.gain == 100);
+    // Back within the way, and a volume that changes on it.
+    REQUIRE(out.start_music(1, true));
+    out.pass(600ms);
+    REQUIRE(out.start_music(8, true));
+    out.set_volumes(50, 50);
+    out.pass(600ms);
+    CHECK(out.music_level() == 35);
+    // Before a film all of them are silent soon.
+    out.stop_music();
+    CHECK_FALSE(out.music_playing());
+    out.pass(250ms);
+    out.pass(250ms);
+    CHECK(std::ranges::none_of(heard.sinks, [](const Heard::Sink* s) { return s->opened; }));
+    // From silence a track comes as always, and without the switch one waits for the other.
+    REQUIRE(out.start_music(1, true));
+    out.pass(2s);
+    out.set_features({});
+    REQUIRE(out.start_music(8, true));
+    CHECK(std::ranges::count_if(heard.sinks, [](const Heard::Sink* s) { return s->opened; }) == 1);
+    CHECK(out.music_level() == 50);
+}
+
+TEST_CASE("game sound: with the soft change the track after a jingle begins before its end (#1877)", "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    // Silent runs count the ticks of the screen: three seconds of music.
+    const auto ticks_until_over = [&files](bool crossfade) {
+        app::GameSound out(&files, true, 100, 100);
+        out.set_features({.crossfade = crossfade});
+        REQUIRE(out.start_music(1, false));
+        int n = 0;
+        while (out.music_playing() && n < 1000) {
+            out.tick();
+            ++n;
+        }
+        return n;
+    };
+    const int whole = ticks_until_over(false);
+    const int soft = ticks_until_over(true);
+    CHECK(whole > 0);
+    CHECK(soft < whole * 2 / 3);
+    CHECK(soft > whole / 2);
+}
+
+TEST_CASE("game sound: the music steps back for a blast and comes again, if the player wants it (#1877)",
+          "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();  // every effect but the first lasts 150 ms
+    REQUIRE(files.error().empty());
+    CHECK(audio::music_steps_back_for(24));
+    CHECK(audio::music_steps_back_for(66));
+    CHECK(audio::music_steps_back_for(51));
+    CHECK_FALSE(audio::music_steps_back_for(41));
+    CHECK_FALSE(audio::music_steps_back_for(38));  // a hit on a shield: too many of them
+    for (const bool wanted : {false, true}) {
+        CAPTURE(wanted);
+        Heard heard;
+        app::GameSound out(&files, heard.system(), 80, 100);
+        out.set_features({.ducking = wanted});
+        REQUIRE(out.start_music(1, true));
+        out.pass(2s);
+        REQUIRE(out.play_effect(41, 0));  // a click changes nothing
+        out.pass(50ms);
+        CHECK(heard.sinks[0]->gain == 80);
+        REQUIRE(out.play_effect(24, 0));
+        std::vector<int> gains{80};
+        for (int n = 0; n < 40; ++n) {
+            out.pass(50ms);
+            gains.push_back(heard.sinks[0]->gain);
+        }
+        CHECK(gains.back() == 80);
+        const auto lowest = std::ranges::min_element(gains);
+        if (!wanted) {
+            CHECK(*lowest == 80);
+            continue;
+        }
+        CHECK(*lowest == 36);
+        CHECK(lowest - gains.begin() == 3);  // down in an eighth of a second
+        CHECK(std::is_sorted(lowest, gains.end()));
+        CHECK(gains[10] < 70);  // and slowly up
+        CHECK(heard.effects().front()->gain == 100);
+    }
+}
+
+TEST_CASE("game sound: Classic has neither the soft change nor music that steps back (#1877)",
+          "[app][audio][classic]") {
+    ComfortSettings stored;
+    CHECK(app::features_of(effective_comfort_settings(stored, false)) == app::SoundFeatures{});  // off at first
+    stored.music_crossfade = stored.music_ducking = true;
+    CHECK(app::features_of(effective_comfort_settings(stored, false)).crossfade);
+    CHECK(app::features_of(effective_comfort_settings(stored, false)).ducking);
+    CHECK(app::features_of(effective_comfort_settings(stored, true)) == app::SoundFeatures{});
+}
