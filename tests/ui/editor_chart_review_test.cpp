@@ -15,6 +15,7 @@
 
 #include "chart_table.hpp"
 #include "editor_desk.hpp"
+#include "openmoo2/ui/access.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -407,4 +408,105 @@ TEST_CASE("editor: the warning before work is lost comes again after more work",
     CHECK(d.screen->status().starts_with("Not saved"));
     d.fields.key(Key::escape);
     CHECK(d.left == 1);
+}
+
+TEST_CASE("chart page: larger boxes switched over it keep the cursor and the chosen line in sight (#2080)",
+          "[ui][editor][chart][review]") {
+    const auto larger = [](bool on) {
+        AccessSettings access;
+        access.large_boxes = on;
+        set_access_look(access);
+    };
+    {
+        INFO("a long text");
+        Table t({1280, 720});
+        const std::string scene = t.work().add_station("s", StationKind::scene, std::string_view{"map"}).station;
+        t.desk->place.chart.station = scene;
+        t.click(kPart + 1);
+        t.click(kPage);
+        for (int n = 0; n < 40; ++n) {
+            t.fields.type("a line ");
+            t.fields.key(Key::enter);
+        }
+        larger(true);
+        t.fields.mouse(Type::mouse_move, {4, 4});
+        const std::size_t first = t.desk->place.chart.first_line;
+        t.fields.key(Key::end);  // shows the cursor in any case
+        const std::size_t shown = t.desk->place.chart.first_line;
+        larger(false);
+        CHECK(shown > 0);
+        CHECK(first == shown);
+    }
+    {
+        INFO("a line of the list");
+        Table t({640, 480});
+        std::string last = "map";
+        for (int n = 0; n < 30; ++n) {
+            last = t.work().add_station("s", StationKind::scene, last).station;
+        }
+        t.fields.key(Key::home);
+        for (int n = 0; n < 40 && t.chart().station() != last; ++n) {
+            t.fields.key(Key::down);
+            larger(false);
+            REQUIRE(t.chart().card(t.chart().station()).has_value());
+            larger(true);
+            t.fields.mouse(Type::mouse_move, {4, 4});
+            const bool there = t.chart().card(t.chart().station()).has_value();
+            larger(false);
+            t.fields.mouse(Type::mouse_move, {5, 5});
+            CHECK(there);
+        }
+    }
+}
+
+TEST_CASE("chart page: the words of the rest of the editor, and the money of the data (#2080, #2081)",
+          "[ui][editor][chart][review]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        INFO((german ? "German" : "English"));
+        const std::filesystem::path root = unique_root("chart-words");
+        auto begun = editor::Work::begin(german ? "de" : "en", root, 100, made_up_look());
+        REQUIRE(begun.has_value());
+        editor::Work& first = **begun;
+        editor::Plan plan = first.plan();
+        editor::Task last = *editor::new_task(editor::Card::survive, plan, first.galaxy(), german);
+        last.count = 1;
+        editor::Task save = *editor::new_task(editor::Card::money, plan, first.galaxy(), german);
+        save.count = 1000;
+        save.until = 0;
+        plan.tasks = {last, save};
+        REQUIRE(first.change("c", plan).empty());
+        // The race of the opponent is left open, which only a hand in the file does.
+        editor::Document document = first.document();
+        const std::string main = "campaign.json", nodes = "nodes", empires = "empires", race = "race";
+        REQUIRE(
+            document.change("hand", {editor::erase_value({main, nodes, std::size_t{0}, empires, std::size_t{1}, race})})
+                .has_value());
+        const std::filesystem::path folder = editor::work_folder(root) / "hand";
+        for (const auto& [name, text] : document.files().files) {
+            std::filesystem::create_directories((folder / name).parent_path());
+            std::ofstream(folder / name, std::ios::binary) << text;
+        }
+        auto opened = editor::Work::open(folder, root, made_up_look());
+        REQUIRE(opened.has_value());
+        const auto desk = std::make_shared<EditorDesk>();
+        desk->work = std::move(*opened);
+        desk->place.page = EditorPage::chart;
+        auto names = std::make_shared<EditorNames>();
+        names->races.fill("Somebody");
+        names->money = "MC";  // of German data
+        const ChartScreen screen(nullptr, names, desk, language, {});
+        const editor::ChartStation& map = *desk->work->chart().find("map");
+        const std::string facts = screen.facts_of(map);
+        INFO(facts);
+        CHECK(facts.find(german ? "gegen ein zufälliges Volk." : "against a random race.") != std::string::npos);
+        CHECK(facts.find("1000 MC") != std::string::npos);
+        CHECK(facts.find(" BC") == std::string::npos);
+        CHECK(screen.line_of(map) == (german ? "Karte, 1 Spielzug" : "Map, 1 turn"));
+        plan = first.plan();
+        plan.tasks.front().count = 50;
+        REQUIRE(first.change("c", plan).empty());
+        desk->work = std::move(*begun);
+        CHECK(screen.line_of(*desk->work->chart().find("map")) == (german ? "Karte, 50 Spielzüge" : "Map, 50 turns"));
+    }
 }

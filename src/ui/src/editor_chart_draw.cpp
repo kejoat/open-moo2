@@ -754,6 +754,7 @@ void ChartScreen::draw_spot(NativePainter& painter, NativePainter& metal, const 
 }
 
 void ChartScreen::draw(Surface& surface) {
+    follow_look();
     if (!art_ || !art_->metal || !art_->frame) {
         return;
     }

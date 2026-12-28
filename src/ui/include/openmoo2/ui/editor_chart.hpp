@@ -70,6 +70,9 @@ public:
     [[nodiscard]] std::vector<Spot> spots() const;
     [[nodiscard]] int focus() const noexcept { return place_->focus; }
     [[nodiscard]] std::string status() const;
+    // What a card says under its title, and what the page of a map says about it.
+    [[nodiscard]] std::string line_of(const editor::ChartStation& station) const;
+    [[nodiscard]] std::string facts_of(const editor::ChartStation& station) const;
     [[nodiscard]] const editor::Work& work() const noexcept { return *desk_->work; }
     [[nodiscard]] const std::string& station() const noexcept { return place_->chart.station; }
     [[nodiscard]] const std::optional<editor::WayRef>& picking() const noexcept { return place_->chart.pick; }
@@ -116,8 +119,6 @@ private:
     [[nodiscard]] std::string plate_word(const editor::WayRef& ref, std::int32_t room) const;
     [[nodiscard]] std::string way_target(const editor::ChartWay& way) const;
     [[nodiscard]] std::string way_sentence(const editor::WayRef& ref) const;
-    [[nodiscard]] std::string line_of(const editor::ChartStation& station) const;  // the second one of a card
-    [[nodiscard]] std::string facts_of(const editor::ChartStation& station) const;
     [[nodiscard]] editor::Advice::Kind lamp_of(std::string_view station) const;
     [[nodiscard]] const editor::Point* point() const;  // the one that is told at the bottom
     [[nodiscard]] std::optional<std::pair<std::string, std::string>> help_of(int id) const;
@@ -150,6 +151,7 @@ private:
     Transition back();
     Transition play();
     void canvas_changed() override;
+    void follow_look();
     // The mouse on the chart.
     void press_on_chart(render::Point at, int clicks);
     void drag_on_chart(render::Point at);
@@ -187,6 +189,7 @@ private:
     std::unique_ptr<editor_parts::Backdrop> backdrop_;
     mutable std::unique_ptr<editor_chart::View> view_;  // the drawing as it was worked out last
     std::map<std::tuple<int, bool, std::size_t, int, int, int>, PixelImage> pictures_{};
+    bool large_letters_ = false;  // as they were at the last input or picture
     Heard heard_{};
     bool keys_ = false;
     std::optional<int> held_{};
