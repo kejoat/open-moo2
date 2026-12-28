@@ -89,10 +89,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Bestellte Schiffe zählen im Plan mit",
      "1.31: a computer player counts the warships in its shipyards with a strength of 0, so one shipyard after the "
      "other gets an order for the same need. Fix: they count from the order on, but only in the plan of their "
-     "owner. Computer players build fewer warships.",
+     "owner. Not recommended for now: in our test games computer players ended with a third fewer warships.",
      "1.31: Ein Computergegner zählt die Kriegsschiffe in seinen Werften mit der Stärke 0, daher bekommt eine Werft "
      "nach der anderen einen Auftrag für denselben Bedarf. Behoben: Sie zählen ab der Bestellung, aber nur im Plan "
-     "ihres Besitzers. Computergegner bauen weniger Kriegsschiffe."},
+     "ihres Besitzers. Vorerst nicht empfohlen: In unseren Testspielen hatten Computergegner am Ende ein Drittel "
+     "weniger Kriegsschiffe."},
     {"fix.ai.shortage_as_wealth", F, false, true, "A shortage does not count as wealth",
      "Mangel zählt nicht als Reichtum",
      "1.31: a colony with less than 15 industry wants the training of ship crews before all other buildings. An "
@@ -845,10 +846,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: the invaders' medium ships carry fighters when they attack, but none when they defend their home. Fix: "
      "they "
      "carry the same fighters there, besides their bombs. The last battle gets harder: in our close test battles the "
-     "attacker won 39 of 100 instead of 46. Computed battles have no fighters.",
+     "attacker won 39 of 100 instead of 46. Computed battles have no fighters. Not recommended for now.",
      "1.31: Die mittleren Schiffe der Invasoren tragen beim Angriff Jäger, bei der Verteidigung ihrer Heimat aber "
      "keine. Behoben: Sie tragen dort dieselben Jäger, zusätzlich zu ihren Bomben. Der letzte Kampf wird schwerer: In "
-     "unseren knappen Testkämpfen gewann der Angreifer 39 von 100 statt 46. Berechnete Kämpfe kennen keine Jäger."},
+     "unseren knappen Testkämpfen gewann der Angreifer 39 von 100 statt 46. Berechnete Kämpfe kennen keine Jäger. "
+     "Vorerst nicht empfohlen."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders stay as strong after loading",
      "Invasoren bleiben nach dem Laden gleich stark",
      "1.31: after loading, the invaders pay full prices again and rebuild small ships they had given up. A new game in "
