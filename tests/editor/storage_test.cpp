@@ -670,6 +670,8 @@ TEST_CASE("editor storage: a campaign with a script is saved, and a copy holds t
     REQUIRE(old);
     CHECK(old->files == before.files);
     write(place.folder / kScript, "-- two\n");
+    CHECK(difference(place.files(), document.files()).other);  // only the script differs
+    CHECK_FALSE(difference(document.files(), document.files()).other);
     auto again = place.open();
     REQUIRE(again.document.take("back to the morning", *old));
     CHECK(again.storage.save(again.document, kMorning).state == State::saved);

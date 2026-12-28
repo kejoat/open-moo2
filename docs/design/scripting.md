@@ -374,5 +374,5 @@ offered, with every new version of Lua, and whenever the room gets a new functio
 2. macOS: the reference script has not been compared there (no build for it yet).
 
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
-(2026-12-25), and on 2026-12-26 one reading while everything was put together and three of the result. What they
-found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
+(2026-12-25), on 2026-12-26 one reading while everything was put together and three of the result, and on 2026-12-27
+one of the scripts in campaigns (end of section 9). What the first ones found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.

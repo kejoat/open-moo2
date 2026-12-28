@@ -285,6 +285,10 @@ Difference difference(const PackageFiles& a, const PackageFiles& b) {
     }
     for (const std::string& name : names) {
         const std::string *in_a = a.find(name), *in_b = b.find(name);
+        if (name == campaign::kScriptFile) {  // no JSON: every letter counts
+            out.other = out.other || in_a == nullptr || in_b == nullptr || *in_a != *in_b;
+            continue;
+        }
         const JsonValue tree_a = parse_json(in_a != nullptr ? *in_a : "{}").value.value_or(JsonValue{});
         const JsonValue tree_b = parse_json(in_b != nullptr ? *in_b : "{}").value.value_or(JsonValue{});
         const auto parts = [&](const JsonValue& tree) {
@@ -306,7 +310,7 @@ Difference difference(const PackageFiles& a, const PackageFiles& b) {
                 std::erase_if(tree.members, [](const JsonMember& m) { return m.key == "nodes"; });
                 return tree;
             };
-            out.other = !same_json(rest(tree_a), rest(tree_b));
+            out.other = out.other || !same_json(rest(tree_a), rest(tree_b));
         }
     }
     return out;
