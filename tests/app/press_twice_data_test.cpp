@@ -852,12 +852,17 @@ void play_turn(World& w, const Listed& listed) {
     }
 }
 
-// The line the mark stands on now: lit from edge to edge and nothing beside it.
+// The line the mark stands on now: lit from edge to edge and nothing beside it. A place with a part of its own lights
+// that part alone (a leader's skill on his panel, #1872).
 void check_line(World& w, bool open_ground) {
     const ui::MarkFields fields = w.stack.top()->mark_fields();
     const auto place = fields.places.empty() ? fields.chosen : w.stack.marked_place();
     REQUIRE(place.has_value());
-    const render::Rect row = w.stack.top()->in_picture(fields.row_of(*place));
+    const auto own = std::ranges::find_if(fields.parts, [&](const ui::LitPart& part) {
+        return !part.keeps && part.place < fields.places.size() && fields.places[part.place] == *place;
+    });
+    open_ground = open_ground || own != fields.parts.end();
+    const render::Rect row = w.stack.top()->in_picture(own != fields.parts.end() ? own->area : fields.row_of(*place));
     INFO("line " << row.x << "," << row.y << " " << row.w << " x " << row.h);
     for (std::size_t i = 0; i < fields.lit_rows.size(); ++i) {
         for (std::size_t k = 0; k < i; ++k) {
