@@ -715,3 +715,75 @@ TEST_CASE("tactical: area weapons work in the super-fast mode as well (#743)", "
     Access::fire_ship(a.battle(), kMe, kFoe);
     CHECK(a.ships().i16(kFoe, sf::structure_damage) > 0);
 }
+
+TEST_CASE("damage repairs: fighters that come home fill every bay there is, in two slots too (#1990)", "[tactical]") {
+    both("fix.combat.fighters_reload", [](const std::string& id, bool repaired) {
+        // One bay and three bays of the same fighter, or three and three of which one slot lost two.
+        for (const int second : {12, 4}) {
+            CAPTURE(second);
+            Arena a(id);
+            RecordTable& S = a.ships();
+            a.weapon(kMe, 0, kFighters, 1);
+            a.weapon(kMe, 1, kFighters, 3);
+            for (int slot = 0; slot < 2; ++slot) {
+                S.w16(kMe, sf::weapon(slot, sf::w_ammo), 0);
+            }
+            for (const int home : {12, second}) {
+                a.stack(kFighters, kMe, kMe, home);
+                a.combat().fighters_home(0);
+                a.stacks().w16(0, mf::weapon, 0);
+            }
+            if (!repaired) {
+                CHECK(S.u8(kMe, sf::weapon(1, sf::w_count)) == 2);  // 1.31: the slot shrinks
+                continue;
+            }
+            CHECK(hangar_load(a.state().combat, kMe, 0).aboard == 4);
+            CHECK(hangar_load(a.state().combat, kMe, 1).aboard == 12);
+            // Full slots take no more and keep their shots.
+            S.w8(kMe, sf::weapon(1, sf::w_shots), 3);
+            a.stack(kFighters, kMe, kMe, 4);
+            a.combat().fighters_home(0);
+            CHECK(hangar_load(a.state().combat, kMe, 1).aboard == 12);
+            CHECK(S.u8(kMe, sf::weapon(1, sf::w_shots)) == 3);
+        }
+    });
+}
+
+TEST_CASE("damage repairs: the box after a raid names the device that broke (#1991)", "[tactical]") {
+    both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        RecordTable& S = a.ships();
+        // Devices 5, 8 and 29; 5 was broken in an earlier battle, so the set-up gave points to 8 and 29 only.
+        a.device(kFoe, 5, 0, 7);
+        a.device(kFoe, 8, 1, 0);
+        a.device(kFoe, 29, 1, 1);
+        S.w8(kFoe, sf::damaged_specials, 1 << 5);
+        CombatRules rules = classic_rules<CombatRules>();
+        rules.fixes = damage_fixes_from(std::vector<std::string>{id});
+        Combat c(a.state().combat, rules);
+        std::vector<int> named;
+        c.hooks.raid_report = [&named](const RaidReport& r) {
+            for (const auto& device : r.specials) {
+                if (device.hits > 0) {
+                    named.push_back(device.id);
+                }
+            }
+        };
+        const auto marked = [&S](int device) {
+            return (S.u8(kFoe, sf::damaged_specials + device / 8) >> (device % 8) & 1) != 0;
+        };
+        for (int k = 0; k < 2000 && named.empty(); ++k) {
+            S.w16(kFoe, sf::structure_damage, 0);
+            S.w16(kFoe, sf::drive_hp, 100);
+            S.w8(kFoe, sf::marines, 20);
+            (void)c.resolve_raid(kMe, kFoe, 5);
+        }
+        REQUIRE_FALSE(named.empty());
+        for (const int device : named) {
+            CHECK(marked(device));
+            if (repaired) {
+                CHECK(device != 5);
+            }
+        }
+    });
+}
