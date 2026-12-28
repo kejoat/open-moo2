@@ -738,7 +738,9 @@ void Comforts::jump_to_colony() {
     }
     const auto colony = next_idle_colony(*view, last_colony_);
     if (!colony) {
-        message("no idle colony", "Every colony is building something", "Jede Kolonie baut etwas");
+        // Nothing to go to: the quiet click of the original's fields answers the key, no box (#1895).
+        OPENMOO2_LOG_DEBUG("app", "next idle colony: none, every colony builds something");
+        session_.pending_effects.push_back({audio::Effect::click});
         return;
     }
     last_colony_ = colony;
