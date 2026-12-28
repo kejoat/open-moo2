@@ -70,8 +70,8 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
                                 sim::OfferGift, sim::ExchangeTech, sim::AnswerEmpire, sim::TalkScene>) {
         return ends(UndoEnd::answered);
     } else if constexpr (std::is_same_v<T, sim::ReadReport>) {
-        // What an empire says is heard for good. The other windows only tell what the turn has brought: read() in
-        // turn_windows.cpp joins them to the step before (#1229).
+        // What an empire says is heard for good. The other windows only tell what the turn has brought:
+        // mark_report_read() in turn_windows.cpp joins them to the step before (#1229).
         return order.kind == sim::ReadReport::Kind::message ? ends(UndoEnd::report) : back(UndoWhat::other);
     } else {
         static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain, sim::OpenBuildScreen>,
@@ -167,6 +167,10 @@ std::string_view undo_end_text(UndoEnd end, bool german) noexcept {
         case UndoEnd::rules:
             return german ? "Das geht nicht mehr: Du hast die Regeln des Spiels geändert."
                           : "This cannot be taken back: the rules of the game were changed.";
+        case UndoEnd::limit:
+            static_assert(kUndoSteps == 200);  // the number stands in both sentences
+            return german ? "Das geht nicht mehr: Nur die letzten 200 Befehle lassen sich zurücknehmen."
+                          : "This cannot be taken back: only the last 200 orders can be.";
     }
     return german ? "Es gibt keinen Befehl, den du zurücknehmen kannst." : "There is no order to take back.";
 }
@@ -187,8 +191,8 @@ void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
         end_chain(why);
     } else if (drew) {
         end_chain(std::holds_alternative<sim::ReadReport>(command.order) ? UndoEnd::report : UndoEnd::chance);
-    } else if (!noted_) {
-        noted_ = undo_what_of(command);
+    } else if (const UndoWhat what = undo_what_of(command); !noted_ || what == UndoWhat::purchase) {
+        noted_ = what;  // a BUY that orders its refit first is a purchase
     }
 }
 
@@ -241,13 +245,16 @@ void UndoHistory::observe(const Session& session) {
     if (base_ && base_->viewer != session.viewer) {
         reset();  // another player sits there: nothing crosses a hand-over
     }
-    const bool same =
-        base_ && base_->save == session.save && base_->waits == session.build_waits && base_->scouts == session.scouts;
+    // Every order makes a new save, also one that changes nothing: what counts is what stands in it, so no screen has
+    // to look for itself whether its order did something (#1919).
+    const bool same = base_ && (base_->save == session.save || *base_->save == *session.save) &&
+                      base_->waits == session.build_waits && base_->scouts == session.scouts;
     if (!base_ || ended_ || !same) {
         if (base_ && !ended_) {
             if (noted_ || base_->waits != session.build_waits || base_->scouts != session.scouts) {
                 if (steps_.size() == kUndoSteps) {
                     steps_.erase(steps_.begin());
+                    end_ = UndoEnd::limit;  // said when all that is kept has been taken back
                 }
                 const UndoWhat only = base_->waits != session.build_waits ? UndoWhat::waiting : UndoWhat::exploring;
                 const bool sent_out = session.scouts.size() > base_->scouts.size();  // E gives its move orders itself
@@ -259,6 +266,8 @@ void UndoHistory::observe(const Session& session) {
             }
         }
         base_ = point_of(session);
+    } else if (base_->save != session.save) {
+        base_ = point_of(session);  // nothing changed: the order stays given and is no step
     } else {
         // A screen can calculate a colony after its mark was taken in (calculate_colony).
         base_->jobs = own_jobs(session) ? std::optional{session.remembered_jobs.memory} : std::nullopt;

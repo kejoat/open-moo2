@@ -17,6 +17,10 @@
 
 namespace openmoo2::app {
 
+// Marks one report read; false when the game refused. The orders given before can still be taken back (#1229): the
+// mark joins the last of them and is made again after it. Every mark of a window goes through here.
+bool mark_report_read(Session& session, sim::ReadReport::Kind kind, std::uint8_t number = 0, std::uint8_t wordings = 0);
+
 // Checks 3 and 4: the scene of a finished research field and the choice of the next one.
 [[nodiscard]] std::optional<ui::Transition> research_window(Session& session);
 // Check 5: the empire has technology #62 and chooses race picks again (race_picks_window.cpp, issue #261).

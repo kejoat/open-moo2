@@ -48,6 +48,19 @@ Items queue_of(const app::Session& session, std::uint16_t colony) {
 
 }  // namespace
 
+TEST_CASE("build lists: waiting items set again keep their place, so undo sees no change (#1919)",
+          "[app][build-lists]") {
+    app::Session s;
+    app::set_waiting(s, 3, {5});
+    app::set_waiting(s, 7, {6});
+    const auto before = s.build_waits;
+    app::set_waiting(s, 3, {5});
+    CHECK(s.build_waits == before);
+    app::set_waiting(s, 3, {});
+    REQUIRE(s.build_waits.size() == 1);
+    CHECK(s.build_waits.front().colony == 7);
+}
+
 TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[app][build-lists][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     const std::string cases = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");

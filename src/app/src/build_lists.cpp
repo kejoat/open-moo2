@@ -38,15 +38,6 @@ bool own_colony(const Session& session, std::size_t colony) {
     return c.used() && c.owner == session.viewer && c.raw[kOutpostByte] == 0;
 }
 
-// The waiting items of one of the viewer's colonies; none = no entry.
-void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_t> items) {
-    forget_waiting(session, colony);
-    if (!items.empty()) {
-        session.build_waits.push_back(
-            {.empire = static_cast<std::uint8_t>(session.viewer), .colony = colony, .items = std::move(items)});
-    }
-}
-
 std::optional<sim::ColoniesListView> colonies_of(const Session& session) {
     if (!session.save || !session.rules) {
         return std::nullopt;
@@ -110,6 +101,20 @@ std::string result_text(const std::string& list, std::size_t colonies, const Lis
 }
 
 }  // namespace
+
+void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_t> items) {
+    const auto at = std::ranges::find_if(
+        session.build_waits, [&](const BuildWait& w) { return w.empire == session.viewer && w.colony == colony; });
+    if (at != session.build_waits.end() && !items.empty()) {
+        at->items = std::move(items);  // in its place: the same list again is no change for undo (#1922)
+        return;
+    }
+    forget_waiting(session, colony);
+    if (!items.empty()) {
+        session.build_waits.push_back(
+            {.empire = static_cast<std::uint8_t>(session.viewer), .colony = colony, .items = std::move(items)});
+    }
+}
 
 // The items of a colony that wait for a later turn.
 const BuildWait* waiting_at(const Session& session, std::uint16_t colony) noexcept {

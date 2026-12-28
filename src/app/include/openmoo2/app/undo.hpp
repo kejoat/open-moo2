@@ -35,6 +35,7 @@ enum class UndoEnd : std::uint8_t {
     choice,    // an offer or a choice that is asked only once was answered
     changed,   // the game changed in another way
     rules,     // the rules of the game were changed (#1094)
+    limit,     // the turn had more orders than are kept (kUndoSteps, #1919)
 };
 
 // What a step takes back, for the message.
@@ -68,7 +69,9 @@ enum class UndoWhat : std::uint8_t {
 // The sentence for "nothing to take back".
 [[nodiscard]] std::string_view undo_end_text(UndoEnd end, bool german) noexcept;
 
-inline constexpr std::size_t kUndoSteps = 100;  // more than the orders of any turn
+// A step holds a whole save: about 0.25 MB in the original's sizes, 1.3 MB at most (tests/app/undo_test.cpp). A large
+// empire can give more orders than this in a turn; the message then says so.
+inline constexpr std::size_t kUndoSteps = 200;
 
 // The orders of this turn that can be taken back (#302).
 class UndoHistory {
@@ -117,7 +120,7 @@ private:
     };
     std::vector<Step> steps_{};
     std::optional<Point> base_{};      // the game as last seen
-    std::optional<UndoWhat> noted_{};  // the first order since then
+    std::optional<UndoWhat> noted_{};  // the first order since then, or a purchase among them
     bool ended_ = false;               // end_chain() since then
     UndoEnd end_ = UndoEnd::nothing;
     bool research_back_ = false;

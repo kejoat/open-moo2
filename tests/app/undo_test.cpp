@@ -107,8 +107,9 @@ TEST_CASE("undo: every order is sorted in, those that tell or answer something e
     CHECK(end_of(sim::AnswerEmpire{}) == UndoEnd::answered);
     CHECK(end_of(sim::TalkScene{}) == UndoEnd::answered);
     CHECK(end_of(sim::ReadReport{.kind = sim::ReadReport::Kind::message}) == UndoEnd::report);
-    for (const auto kind : {sim::ReadReport::Kind::breakthrough, sim::ReadReport::Kind::arrival,
-                            sim::ReadReport::Kind::leader, sim::ReadReport::Kind::spies, sim::ReadReport::Kind::all}) {
+    for (const auto kind :
+         {sim::ReadReport::Kind::breakthrough, sim::ReadReport::Kind::arrival, sim::ReadReport::Kind::leader,
+          sim::ReadReport::Kind::spies, sim::ReadReport::Kind::all, sim::ReadReport::Kind::no_room}) {
         CHECK(end_of(sim::ReadReport{.kind = kind}) == UndoEnd::nothing);
     }
     CHECK(end_of(sim::AnswerLeaderOffer{}) == UndoEnd::choice);
@@ -202,6 +203,7 @@ TEST_CASE("undo: what cannot be taken back ends the chain", "[app][undo]") {
 
     two_orders();
     auto other = std::make_shared<save::SaveFile>(*s.save);  // a change that no order made
+    other->header.stardate_x10 += 1;
     s.save = other;
     s.undo.observe(s);
     CHECK(s.undo.size() == 0);
@@ -236,6 +238,89 @@ TEST_CASE("undo: the program's own changes join the step before, and Classic kee
     change(s, kTax);
     s.undo.observe(s);
     CHECK(s.undo.size() == 0);
+}
+
+TEST_CASE("undo: an order that changes nothing is no step, whatever it is (#1919)", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    const auto first = bytes_of(s);
+    // An order that leaves the game as it was: a new save with the same in it, and its journal line.
+    const auto look = [&s](const sim::Command& command) {
+        s.save = std::make_shared<const save::SaveFile>(*s.save);
+        s.journal.push_back("same");
+        s.undo.ordered(command, false);
+        s.undo.observe(s);
+    };
+    look(kTax);
+    CHECK(s.undo.size() == 0);
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+    CHECK(s.undo.end() == app::UndoEnd::nothing);
+
+    change(s, kTax);
+    s.undo.observe(s);
+    for (const sim::Command& command : {kTax, sim::Command{.player = 0, .order = sim::SetBuildQueue{}},
+                                        sim::Command{.player = 0, .order = sim::ChooseResearch{}},
+                                        sim::Command{.player = 0, .order = sim::MoveColonists{}},
+                                        sim::Command{.player = 0, .order = sim::LeaderOrders{}},
+                                        sim::Command{.player = 0, .order = sim::RelocateShips{}}}) {
+        look(command);
+    }
+    REQUIRE(s.undo.size() == 1);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::tax);
+    CHECK(bytes_of(s) == first);
+    CHECK(s.journal == std::vector<std::string>{"same"});  // the order given before the step stays given
+}
+
+TEST_CASE("undo: a purchase that ordered its refit first is called a purchase (#1919)", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    const auto first = bytes_of(s);
+    change(s, {.player = 0, .order = sim::SetBuildQueue{}});  // YES gives both orders at once
+    change(s, {.player = 0, .order = sim::BuyProduction{}});
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 1);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::purchase);
+    CHECK(bytes_of(s) == first);
+}
+
+TEST_CASE("undo: beyond the orders that are kept the message says so (#1919)", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.end_chain(app::UndoEnd::turn);
+    s.undo.observe(s);
+    for (std::size_t k = 0; k <= app::kUndoSteps; ++k) {
+        change(s, kTax);
+        s.undo.observe(s);
+    }
+    REQUIRE(s.undo.size() == app::kUndoSteps);
+    while (s.undo.size() > 0) {
+        REQUIRE(s.undo.take_back(s).has_value());
+    }
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+    REQUIRE(s.undo.end() == app::UndoEnd::limit);
+    const std::string number = std::to_string(app::kUndoSteps);
+    for (const bool german : {false, true}) {
+        CHECK(app::undo_end_text(s.undo.end(), german).find(number) != std::string_view::npos);
+    }
+    s.undo.end_chain(app::UndoEnd::turn);
+    CHECK(s.undo.end() == app::UndoEnd::turn);
+}
+
+// What a step holds, in the largest game there can be: its save (the records, without the few bytes behind them).
+TEST_CASE("undo: the kept steps of the largest game stay below 300 MB (#1919)", "[app][undo]") {
+    constexpr std::size_t kStarsMost = save::kMaxGameStarSlots;
+    constexpr std::size_t step = sim::kMostColonySlots * sizeof(save::Colony) +
+                                 sim::kMostShipSlots * sizeof(save::Ship) +
+                                 save::kWidePlayerSlots * sizeof(save::Player) + kStarsMost * sizeof(save::Star) +
+                                 kStarsMost * 5 * sizeof(save::Planet) + std::size_t{100'000};
+    constexpr std::size_t kOriginal =
+        save::kColonySlots * sizeof(save::Colony) + save::kShipSlots * sizeof(save::Ship) +
+        save::kPlayerSlots * sizeof(save::Player) + save::kStarSlots * sizeof(save::Star) +
+        save::kPlanetSlots * sizeof(save::Planet) + std::size_t{70'000};
+    WARN("one step: " << kOriginal << " bytes in the original's sizes, " << step << " in the largest game");
+    CHECK(step * app::kUndoSteps <= std::size_t{300} * 1024 * 1024);
 }
 
 TEST_CASE("undo: what the program did after an order is done again when the order goes back", "[app][undo]") {
@@ -374,6 +459,7 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
     const auto rules = load_rules();
     std::set<std::string> done;  // the kinds of order that were applied and taken back
     std::set<std::string> ended;
+    int repeated = 0;  // orders that changed nothing
     int number = 0;
     for (const fs::directory_entry& entry : fs::directory_iterator(content::from_utf8(dir))) {
         if (number++ % 8 != 0) {
@@ -437,6 +523,35 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
             }
             s.save = start;
             s.journal.clear();
+        }
+        {  // orders that change nothing, the first ones after a load among them (#1919)
+            const auto start = s.save;
+            s.undo.reset();
+            s.undo.observe(s);
+            const auto same = [&](auto order) {
+                INFO(sim::to_text({.player = me, .order = order}));
+                if (app::issue_command(s, {.player = me, .order = order}).ok()) {
+                    ++repeated;
+                    s.undo.observe(s);
+                    CHECK(s.undo.size() == 0);
+                }
+            };
+            const auto& player = s.save->players[me];
+            same(sim::SetTaxRate{.percent = player.raw[0x31]});
+            same(sim::SetTaxRate{.percent = player.raw[0x31]});
+            for (std::uint16_t c = 0, looked = 0; c < s.save->colonies.size() && looked < 5; ++c) {
+                const save::Colony& colony = s.save->colonies[c];
+                if (!colony.used() || colony.owner != me) {
+                    continue;
+                }
+                ++looked;
+                sim::SetBuildQueue queue{.colony = c, .items = {}, .autobuild = colony.raw[0x129] != 0};
+                std::ranges::copy(std::span{colony.queue}.first(queue.items.size()), queue.items.begin());
+                same(queue);
+            }
+            s.save = start;
+            s.journal.clear();
+            s.undo.reset();
         }
         const save::SaveFile& game = *s.save;
         for (std::uint8_t percent = 0; percent <= 50; percent += 10) {
@@ -518,4 +633,5 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
     }
     WARN(std::format("taken back: {}| ended the chain: {}", kinds, ends));
     CHECK(done.size() >= 10);
+    CHECK(repeated > 0);
 }

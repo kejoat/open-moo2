@@ -2433,9 +2433,8 @@ std::string no_room_text(const Session& session, bool base) {
 // The answer YES found no place: the player reads why, the settlers wait, their star does not ask again in this turn,
 // and the windows go on.
 void tell_no_room(Session& session, std::uint8_t star, bool base) {
-    (void)issue_command(session,
-                        sim::Command{.player = session.viewer,
-                                     .order = sim::ReadReport{.kind = sim::ReadReport::Kind::no_room, .number = star}});
+    // The mark of a window as every other one: no order of the player, so no step of its own (#1919).
+    (void)mark_report_read(session, sim::ReadReport::Kind::no_room, star);
     session.pending_reports.push_back(no_room_text(session, base));
 }
 
