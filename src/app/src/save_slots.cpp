@@ -163,6 +163,8 @@ struct RunningGame {
           origin(s.origin),
           origin_sha256(s.origin_sha256),
           map_camera(s.map_camera),
+          map_light(s.map_light),
+          script_misses(s.script_misses),
           map_zoom(s.map_zoom),
           last_destination(s.last_destination),
           build_waits(s.build_waits),
@@ -224,6 +226,8 @@ struct RunningGame {
         s.origin = std::move(origin);
         s.origin_sha256 = std::move(origin_sha256);
         s.map_camera = map_camera;
+        s.map_light = map_light;
+        s.script_misses = script_misses;
         s.map_zoom = map_zoom;
         s.last_destination = last_destination;
         s.build_waits = std::move(build_waits);
@@ -286,6 +290,8 @@ struct RunningGame {
     decltype(Session::origin) origin;
     decltype(Session::origin_sha256) origin_sha256;
     decltype(Session::map_camera) map_camera;
+    decltype(Session::map_light) map_light;
+    decltype(Session::script_misses) script_misses;
     decltype(Session::map_zoom) map_zoom;
     decltype(Session::last_destination) last_destination;
     decltype(Session::build_waits) build_waits;

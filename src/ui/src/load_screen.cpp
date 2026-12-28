@@ -219,7 +219,12 @@ Transition LoadScreen::back() {
     if (page_ == LoadPage::games || (page_ == LoadPage::saves && !through_games_)) {
         return Transition::pop();
     }
-    open(page_ == LoadPage::saves ? LoadPage::games : page_ == LoadPage::folders ? LoadPage::places : before_places_);
+    const bool from_saves = page_ == LoadPage::saves;
+    open(from_saves ? LoadPage::games : page_ == LoadPage::folders ? LoadPage::places : before_places_);
+    if (const auto taken = from_saves ? host_->taken_game() : std::nullopt; taken && *taken < games_.games.size()) {
+        chosen_ = *taken;
+        scroller_.show(chosen_);
+    }
     return Transition::stay();
 }
 

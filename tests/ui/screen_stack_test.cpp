@@ -1247,10 +1247,8 @@ TEST_CASE("screen stack: another button pressed while one is held takes no click
     stack.handle(series(Type::mouse_up, {105, 55}, 1, other));
     const std::size_t before = s.clicks.size();
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
-    if (!original) {
-        CHECK(before == 0);
-        CHECK(s.clicks.size() == 1);
-    }
+    CHECK(before == (original ? 1U : 0U));  // Classic is as it was: the first release clicks, whatever button it is
+    CHECK(s.clicks.size() == 1);
 }
 
 TEST_CASE("screen stack: a right click for help while a button is held keeps its click", "[ui][screens][help]") {

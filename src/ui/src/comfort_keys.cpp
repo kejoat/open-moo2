@@ -105,7 +105,7 @@ constexpr std::array<KeyHelp, 53> kHelp{{
     {"Shift + W", "Umschalt + W", "Battle: all ships wait", "Kampf: alle Schiffe warten",
      &ComfortFeatures::battle_wait_all},
     {"Esc", "Esc", "Battle: game menu", "Kampf: Spielmenü", &ComfortFeatures::save_in_battle},
-    {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
+    {"Letters", "Buchstaben", "On the map and over its boxes", "Auf der Karte und über ihren Fenstern",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
     {"Tab", "Tab", "Map: menu, stars, numbers, bar, turn", "Karte: Menü, Sterne, Zahlen, Leiste, Zug", nullptr,

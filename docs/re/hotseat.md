@@ -294,7 +294,7 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
   goal, turns nor line, before and after he sends them elsewhere, and the message log says nothing of them until they arrive (`FleetSight::goal_hidden`, #1265). Ships of
   computer players and those out of his reach show them as ever. The original and Classic show the goal (read in the code, not played);
 - map zoom and position, open boxes, list filters, the tab of the race report, the star looked at last (LEADERS on the fleets screen) and the
-  filter of the message log are kept per human, not for all; the places Tab jumped to are forgotten at a hand-over;
+  filter of the message log are kept per human, not for all; the places N and Shift + N jumped to are forgotten at a hand-over;
 - when a battle needs the decision of a human who is not at the computer, the empty console calls him first, also after loading a game in which
   everybody is done; what everybody may see (the notice of an attack, reports, a battle of two humans) stands over the empty console instead of
   one human's map;
