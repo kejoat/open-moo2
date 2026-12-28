@@ -694,7 +694,7 @@ TEST_CASE("lost press: windows of several people at one computer (#1507)", "[ui]
         more);
 }
 
-TEST_CASE("race report: Up and Down move the allies and enemies in the Remake only (#1560)", "[ui][classic]") {
+TEST_CASE("race report: Up and Down move the allies and enemies in the Remake only (#1560, #1970)", "[ui][classic]") {
     for (const bool classic : {true, false}) {
         CAPTURE(classic);
         auto art = std::make_shared<ui::ReportArt>();
@@ -702,8 +702,10 @@ TEST_CASE("race report: Up and Down move the allies and enemies in the Remake on
         auto made = std::make_unique<ui::ReportScreen>(sim::ReportView{}, art);
         const auto& state = made->state();
         test::KeyWalk walk(std::move(made), classic);
-        walk.press({ui::Key::down});
-        CHECK(state.relation == (classic ? 0 : 1));
+        walk.press({ui::Key::tab, ui::Key::down});  // the first key shows the mark, in the part of these arrows
+        CHECK((state.relation > 0) == !classic);
+        walk.press({ui::Key::up});
+        CHECK(state.relation == 0);
         walk.press({ui::Key::escape});
         CHECK(walk.stack.finished());
     }

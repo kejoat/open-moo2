@@ -261,6 +261,9 @@ private:
     [[nodiscard]] DesignListScroll* open_list() noexcept {
         return special_ ? &special_->scroll : weapon_ ? &weapon_->scroll : nullptr;
     }
+    [[nodiscard]] bool open_list_scrolls() const noexcept {
+        return (special_ && special_->scroll.scrolls()) || (weapon_ && weapon_->scroll.scrolls());
+    }
     void box_opened();
     [[nodiscard]] bool can_build() const;
     [[nodiscard]] bool box_open() const { return part_ || special_ || weapon_; }
@@ -317,6 +320,8 @@ private:
     DesignBoxHit box_pressed_{};
     int held_ = 0;  // passes a count button is down
     render::Point pointer_{-1, -1};
+    bool by_mark_ = false;  // the keyboard's mark stands there, not the mouse
+    [[nodiscard]] int pulse() const;
     int ticks_ = 0;  // passes of the original's loop (two timer ticks each), see tick()
     PassClock passes_{PassClock::kHalfTimerPasses};
     render::Framebuffer8 under_{};     // the screen before the next picture

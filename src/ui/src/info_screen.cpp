@@ -593,7 +593,8 @@ Transition InfoScreen::click(render::Point at) {
         const auto opened = info::opened_row(state_);
         info::click_reference(*art_, state_, at);
         if (opened && !info::opened_row(state_)) {
-            set_marked(0, opened);  // BACK: the mark is on the row that led there
+            // BACK: the mark is on the row that led there.
+            set_marked(0, static_cast<std::int64_t>(state_.page) * kNamesPerPage + *opened);
         }
     }
     return Transition::stay();
@@ -671,7 +672,12 @@ MarkFields InfoScreen::mark_fields() const {
     } else if (state_.page == InfoPage::reference) {
         out.add_button(info::reference_back(*art_, state_));
     }
-    out.add_button({kReturnField.x + state_.places.extra(), kReturnField.y + down, kReturnField.w, kReturnField.h});
+    // The plate of RETURN is white already, so the dark ring round it lights up the more.
+    constexpr double kRing = 3;
+    const render::Rect back{kReturnField.x + state_.places.extra(), kReturnField.y + down, kReturnField.w,
+                            kReturnField.h};
+    out.parts.push_back({.place = out.places.size(), .area = back, .strong = kRing});
+    out.add_button(back);
     out.first = out.areas.front().first;
     return out;
 }

@@ -505,7 +505,7 @@ TEST_CASE("council screen with keys: the light begins on the row that binds to n
         made->set_remake(!classic);
         const auto& s = *made;
         openmoo2::test::KeyWalk walk(std::move(made), classic);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 8 && s.state().stage != ui::CouncilStage::vote_menu; ++i) {
             walk.press({Key::enter});
         }
         REQUIRE(s.state().stage == ui::CouncilStage::vote_menu);

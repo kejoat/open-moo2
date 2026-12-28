@@ -46,6 +46,7 @@ constexpr int kRepeatWaitPlus = 5, kRepeatWaitMinus = 6, kRepeatEvery = 1;
 constexpr int kWarningFrameTicks = 1;
 constexpr int kCursorTicks = 2;
 constexpr int kPulseTicks = 1;
+constexpr int kPulseMost = 3;
 
 // A rectangle from its two corners, both inside.
 Rect corners(int x0, int y0, int x1, int y1) {
@@ -55,7 +56,7 @@ Rect corners(int x0, int y0, int x1, int y1) {
 // The pulse of the original's highlighted lines: -2 up to 3 and back; held at its brightest in the calm look.
 int pulse_of(int ticks) {
     if (access_look().calm) {
-        return 3;
+        return kPulseMost;
     }
     const int step = (ticks / kPulseTicks) % 10;
     return step <= 5 ? step - 2 : 8 - step;
@@ -92,6 +93,11 @@ ShipDesignScreen::ShipDesignScreen(sim::DesignEditor design, std::shared_ptr<con
 void ShipDesignScreen::set_memory(std::shared_ptr<DesignScreenMemory> memory) {
     memory_ = std::move(memory);
     design_.set_name_changed(memory_->name_changed);
+}
+
+// Under the mark's light a line does not pulse: its dark steps could not be read there.
+int ShipDesignScreen::pulse() const {
+    return by_mark_ ? kPulseMost : pulse_of(ticks_);
 }
 
 // A larger canvas continues the background and spreads the parts.
@@ -183,7 +189,6 @@ MarkFields ShipDesignScreen::mark_fields() const {
     const std::vector<Field> all = fields();
     const sim::ShipDesignView view = design_.view();
     MarkFields out;
-    out.light = MarkLight::green;
     // One area: all fields of these parts.
     const auto area = [&](std::initializer_list<Part> parts) {
         const std::size_t begin = out.places.size();
@@ -539,6 +544,7 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     if (event.type != Type::key_down) {
         pointer_ = event.pos;
+        by_mark_ = event.by_mark;
     }
     if (!warning_.empty() || !notice_.empty()) {
         if (event.type == Type::mouse_down || event.type == Type::key_down) {
@@ -644,7 +650,7 @@ void ShipDesignScreen::leave_out(int cost, int space) {
         behind_.hover_special = h.part == Part::special ? h.index : -1;
         behind_.hover_shield = h.part == Part::shield;
         behind_.hover_computer = h.part == Part::computer;
-        behind_.pulse = pulse_of(ticks_);
+        behind_.pulse = pulse();
     }
     behind_.behind_box = true;
     behind_.weapon_fits = design_.any_weapon_fits();
@@ -789,6 +795,7 @@ DesignBoxHit ShipDesignScreen::box_hit(Point at) const {
 
 // The places of the open box: its list, the filters, the arcs or racks, the modifications, the buttons.
 MarkFields ShipDesignScreen::box_mark_fields() const {
+    constexpr std::int32_t kLitLeft = 19, kLitRight = 621, kLitScrolled = 603;  // the ground of the lists
     constexpr std::int64_t kPerKind = 10'000;  // names: the kind times this and the number of the part, or the index
     const std::vector<DesignBoxField> all = part_ ? part_->fields() : special_ ? special_->fields() : weapon_->fields();
     const auto part_of = [this](int row) {
@@ -799,7 +806,6 @@ MarkFields ShipDesignScreen::box_mark_fields() const {
         return static_cast<std::int64_t>(kind) * kPerKind + index + 1;  // the line that fills has the number -1
     };
     MarkFields out;
-    out.light = MarkLight::green;
     const auto area = [&](std::initializer_list<BoxKind> kinds) {
         const std::size_t begin = out.places.size();
         for (const DesignBoxField& f : all) {
@@ -812,8 +818,9 @@ MarkFields ShipDesignScreen::box_mark_fields() const {
             const bool row = f.hit.kind == BoxKind::row;
             const Rect place{f.rect.x + places_.middle(), f.rect.y + places_.down() / 2, f.rect.w, f.rect.h};
             out.add(place, name_of(f.hit.kind, row ? part_of(f.hit.index) : f.hit.index));
-            if (row) {
-                out.lit_rows.push_back(place);
+            if (row) {  // from the edge of the list to the other one, or to its scroll bar
+                const std::int32_t right = open_list_scrolls() ? kLitScrolled : kLitRight;
+                out.lit_rows.push_back({kLitLeft + places_.middle(), place.y, right - kLitLeft, place.h});
             }
         }
     };
@@ -1018,7 +1025,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         darken(surface);
         darkened_ = surface.pixels();
         if (art_->fonts) {
-            const DesignBoxLook look{.hover = box_hit(pointer_), .pressed = box_pressed_, .pulse = pulse_of(ticks_)};
+            const DesignBoxLook look{.hover = box_hit(pointer_), .pressed = box_pressed_, .pulse = pulse()};
             in_middle(surface, [&](Surface& frame) {
                 if (part_) {
                     part_->draw(frame, art_->boxes, *art_->fonts, art_->texts, look);
@@ -1044,7 +1051,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         look.hover_computer = h.part == Part::computer;
         look.weapon_fits = look.hover_weapon < 0 || design_.any_weapon_fits();
         look.special_fits = look.hover_special < 0 || design_.any_special_fits();
-        look.pulse = pulse_of(ticks_);
+        look.pulse = pulse();
         look.held_size = held_size_;
         look.fill = fills();
         if (h == pressed_) {

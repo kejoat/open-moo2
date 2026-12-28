@@ -798,7 +798,7 @@ std::vector<Listed> windows_with_lists() {
         {.name = "ship-design", .way = "d", .open_ground = true},
         {.name = "ship-design", .way = "d==", .open_ground = true},
         {.name = "info", .way = "i", .open_ground = true},
-        {.name = "report", .way = "rr=", .open_ground = true},
+        {.name = "report", .way = "rr==", .open_ground = true},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab}},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab, Key::down, Key::down}},
         {.name = "build-list-edit",

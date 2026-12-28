@@ -99,7 +99,10 @@ struct KeyWalk {
         }
         REQUIRE(stack.top()->marked() == place);
     }
-    [[nodiscard]] std::size_t area() { return stack.top()->mark_fields().area_of(stack.top()->marked().value_or(0)); }
+    [[nodiscard]] std::size_t area() {
+        wait(1);  // the stack looks where the mark is now
+        return stack.top()->mark_fields().area_of(stack.top()->marked().value_or(0));
+    }
     // Shows the mark and takes it to an area with Tab.
     void to_area(std::size_t to) {
         if (!stack.marked_place()) {

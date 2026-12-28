@@ -947,9 +947,12 @@ MarkFields ReportScreen::mark_fields() const {
     add_technology_entries(*art_, state_, out);
     if (!art_->relations.empty()) {
         out.begin_area();
-        for (const render::Rect& arrow : relation_arrows(state_.places.down)) {
+        const std::array<render::Rect, 2> arrows = relation_arrows(state_.places.down);
+        for (const render::Rect& arrow : arrows) {
             out.add_step(arrow);
         }
+        out.areas.back().up = arrows.front();  // up and down scroll at once, the mark stays
+        out.areas.back().down = arrows.back();
     }
     out.begin_area();
     add_technology_tabs(*art_, state_, out);
