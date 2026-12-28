@@ -181,6 +181,27 @@ std::string long_pages(const Session& session, const campaign::Package& package)
     return campaign::sentences_of(out, session.language == Language::german);
 }
 
+// Why the script of a campaign does not start, as its author reads it; empty = it does, or there is none. Asked before
+// anything is told: else a story before the first map is told for nothing.
+std::string script_that_cannot_start(const Session& session, const campaign::Package& package, campaign::Level level) {
+    campaign::Run run = campaign::start_run(package, level, 0);
+    const std::vector<const campaign::Station*> maps = campaign::first_maps(package.campaign, run.station);
+    if (campaign::script_of(package) == nullptr || maps.empty()) {
+        return {};
+    }
+    run.station = maps.front()->id;
+    const sim::Mission mission = campaign::make_mission(package.campaign, maps.front()->map, level);
+    sim::MissionState state = campaign::start_map(run, mission);
+    campaign::ScriptRun script_run{};
+    const campaign::MapScript script({.package = package,
+                                      .station = *maps.front(),
+                                      .mission = mission,
+                                      .level = level,
+                                      .mode = session.program_is_classic() ? GameMode::classic : GameMode::remake},
+                                     state, script_run);
+    return script.start_fault();
+}
+
 // Everything in the texts that has no room on the screen.
 std::string without_room(const Session& session, const campaign::Package& package) {
     std::string out = wide_names(session, package);
@@ -1005,6 +1026,13 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
         return Unexpected<std::string>{std::format(
             "{}\n{}", campaign_words(session, "The campaign cannot be played:", "Die Kampagne ist nicht spielbar:"),
             wide)};
+    }
+    if (const std::string fault = script_that_cannot_start(session, *package, level); !fault.empty()) {
+        return Unexpected<std::string>{std::format(
+            "{} {}",
+            campaign_words(session, "The script of this campaign cannot be used, so it does not begin.",
+                           "Das Skript dieser Kampagne lässt sich nicht benutzen, darum beginnt sie nicht."),
+            fault)};
     }
     session.campaign_start.reset();
     session.new_game_mods = {};  // of a new game that was not begun: the author sets the rules (S57)

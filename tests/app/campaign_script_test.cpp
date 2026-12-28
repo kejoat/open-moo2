@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <clocale>
 #include <filesystem>
 #include <string>
@@ -675,4 +676,49 @@ TEST_CASE("campaign editor: a goal that counts as reached in a test carries out 
     CHECK(s.revision != revision);
     CHECK(s.campaign->map_ended());  // the only required goal
     CHECK(s.campaign->state.result == sim::kMissionWon);
+}
+
+TEST_CASE("campaign editor: a goal of a test game tells its messages, and a goal it fails loses the map (#1778)",
+          "[app][campaign][editor]") {
+    Game g;
+    running_game(g, "editor-test-news");
+    app::Session& s = g.session;
+    const bool fails = GENERATE(false, true);  // whether the reached goal fails the other one
+    CAPTURE(fails);
+    const auto kept = package_of(s, "on('turn_end', function() end)", {},
+                                 fails ? R"({ "do": "end_goal", "goal": "rich", "state": "failed" })"
+                                       : R"({ "do": "message", "text": "hello" })");
+    auto package = std::make_shared<campaign::Package>(*kept);
+    package->campaign.saving = campaign::Saving::never;
+    for (campaign::Station& station : package->campaign.stations) {
+        for (campaign::Goal& goal : station.map.goals) {
+            goal.required = true;  // both
+        }
+    }
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    s.editor_test = std::make_shared<const app::EditorTest>(app::EditorTest{.campaign = package->campaign.id});
+    s.pending_reports.clear();
+    REQUIRE(app::reach_goal_of_test(s));
+    if (fails) {
+        CHECK(s.campaign->state.result == sim::kMissionLost);  // as a turn would have it
+    } else {
+        CHECK_FALSE(s.campaign->map_ended());
+        CHECK(std::ranges::any_of(s.pending_reports,
+                                  [](const std::string& r) { return r.find("saw") != std::string::npos; }));
+    }
+}
+
+TEST_CASE("campaign script in the program: one that cannot start is refused before anything is told (#159)",
+          "[app][campaign][script]") {
+    Game g;
+    running_game(g, "script-no-start");
+    app::Session& s = g.session;
+    const auto package = package_of(s, "this is no program");
+    app::allow_script(s, *package, false);
+    const auto started = app::start_campaign(g.options, s, package, campaign::Level::normal);
+    REQUIRE_FALSE(started.has_value());
+    INFO(started.error());
+    CHECK(started.error().find("main.lua") != std::string::npos);
+    CHECK_FALSE(s.campaign);
 }
