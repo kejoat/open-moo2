@@ -69,6 +69,9 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"sound", "Music", "music_crossfade"},
     {"sound", "Music", "music_ducking"},
 
+    {"sound", "Output", "sound_device"},
+    {"sound", "Output", "speakers"},
+
     {"gameplay", "Rules", "last_rules_remake"},
     {"gameplay", "Rules", "last_rules_classic", "Classic only, which has no pages"},
     {"gameplay", "Rules", "open:fixes"},

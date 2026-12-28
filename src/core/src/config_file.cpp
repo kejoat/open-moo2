@@ -435,6 +435,29 @@ Key window_size_key() {
             [](const PlayerConfig& c) { return Lines{size_text(c.program.window_width, c.program.window_height)}; }};
 }
 
+Key sound_device_key() {
+    return {
+        .name = "sound_device",
+        .meaning =
+            "The device that plays the sound, by the name that the settings (F10) show; auto = the system's default, "
+            "also as long as the named one is not there.",
+        .values = "auto or a name",
+        .example = "Headphones",
+        .read =
+            [](PlayerConfig& c, std::string_view text) {
+                constexpr std::size_t kLongest = 300;
+                if (text.empty() || text.size() > kLongest) {
+                    return false;
+                }
+                c.comfort.sound_device = lower(text) == "auto" ? "" : std::string{text};
+                return true;
+            },
+        .write =
+            [](const PlayerConfig& c) {
+                return Lines{c.comfort.sound_device.empty() ? "auto" : c.comfort.sound_device};
+            }};
+}
+
 // How large the picture is shown (#454): a whole number, auto = 0.
 Key picture_size_key() {
     return {.name = "picture_size",
@@ -780,6 +803,12 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                          "The music gets quieter for a moment when something blows up, a ship is boarded or a new turn "
                          "is called.",
                          [](auto& c) -> auto& { return c.comfort.music_ducking; }));
+    t.push_back(sound_device_key());
+    t.push_back(choice_key("speakers",
+                           "What you listen with, for sound that has a place in space. The game has none yet: today "
+                           "everything is played in stereo.",
+                           std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
+                           [](auto& c) -> auto& { return c.comfort.speakers; }));
     t.push_back(number_key("voice_volume", "Voices (kept for later: the game has none outside its videos).", kVolumeMin,
                            kVolumeMax, 80, [](auto& c) -> auto& { return c.comfort.voice_volume; }));
 

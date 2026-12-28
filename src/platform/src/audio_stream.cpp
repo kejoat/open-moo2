@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -31,11 +33,48 @@ bool start_sound() {
     OPENMOO2_LOG_WARN("platform", "SDL_InitSubSystem(audio) failed: {}; playing without sound", SDL_GetError());
     return false;
 }
+
+struct NamedDevice {
+    SDL_AudioDeviceID id = 0;
+    std::string name{};
+};
+
+// What the system has now; the sound library keeps this list by itself.
+std::vector<NamedDevice> devices_now() {
+    std::vector<NamedDevice> out;
+    if ((SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO) == 0) {
+        return out;
+    }
+    int count = 0;
+    const std::unique_ptr<SDL_AudioDeviceID, decltype(&SDL_free)> ids{SDL_GetAudioPlaybackDevices(&count), SDL_free};
+    if (!ids) {
+        OPENMOO2_LOG_DEBUG("platform", "no list of sound devices: {}", SDL_GetError());
+        return out;
+    }
+    for (const SDL_AudioDeviceID id : std::span{ids.get(), static_cast<std::size_t>(std::max(count, 0))}) {
+        if (const char* const name = SDL_GetAudioDeviceName(id); name != nullptr) {
+            out.push_back({id, name});
+        }
+    }
+    return out;
+}
 }  // namespace
+
+std::vector<std::string> sound_devices() {
+    std::vector<std::string> out;
+    for (NamedDevice& device : devices_now()) {
+        if (std::ranges::find(out, device.name) == out.end()) {
+            out.push_back(std::move(device.name));
+        }
+    }
+    return out;
+}
 
 // The one device of a SoundOutput. The limiter is the sound thread's alone while the device is open.
 struct SoundOutput::Device {
     SDL_AudioDeviceID id = 0;
+    std::string wanted{};                     // the name the player has chosen, empty = the default
+    SDL_AudioDeviceID on = kDefaultPlayback;  // the device in the system that `id` was opened on
     bool subsystem = false;
     audio::Limiter limiter{};
 
@@ -63,7 +102,14 @@ struct SoundOutput::Device {
         if (!subsystem) {
             return false;
         }
-        id = SDL_OpenAudioDevice(kDefaultPlayback, nullptr);
+        on = target();
+        id = SDL_OpenAudioDevice(on, nullptr);
+        if (id == 0 && on != kDefaultPlayback) {
+            OPENMOO2_LOG_WARN("platform", "sound device '{}' cannot be opened: {}; taking the default", wanted,
+                              SDL_GetError());
+            on = kDefaultPlayback;
+            id = SDL_OpenAudioDevice(on, nullptr);
+        }
         if (id == 0) {
             OPENMOO2_LOG_WARN("platform", "SDL_OpenAudioDevice failed: {}; playing without sound", SDL_GetError());
             return false;
@@ -77,8 +123,18 @@ struct SoundOutput::Device {
             id = 0;
             return false;
         }
-        OPENMOO2_LOG_DEBUG("platform", "sound output open, device {}", id);
+        OPENMOO2_LOG_INFO("platform", "sound output on {}",
+                          on == kDefaultPlayback ? "the default device" : "'" + wanted + "'");
         return true;
+    }
+    // The device that counts now.
+    [[nodiscard]] SDL_AudioDeviceID target() const {
+        if (wanted.empty()) {
+            return kDefaultPlayback;
+        }
+        const std::vector<NamedDevice> all = devices_now();
+        const auto at = std::ranges::find(all, wanted, &NamedDevice::name);
+        return at == all.end() ? kDefaultPlayback : at->id;
     }
     void leave() {
         if (id != 0) {
@@ -167,6 +223,35 @@ struct AudioStream::Impl {
         return streams;
     }
 };
+
+void SoundOutput::choose(std::string name) const {
+    device_->wanted = std::move(name);
+}
+
+void SoundOutput::move() const {
+    if (device_->id == 0 || device_->target() == device_->on) {
+        return;
+    }
+    std::vector<SDL_AudioStream*> streams;
+    for (const AudioStream::Impl* const one : AudioStream::Impl::all()) {
+        if (one->shared == device_ && one->stream != nullptr) {
+            streams.push_back(one->stream);
+        }
+    }
+    const int count = static_cast<int>(streams.size());
+    SDL_UnbindAudioStreams(streams.data(), count);
+    SDL_CloseAudioDevice(device_->id);  // the limiter belongs to one device at a time
+    device_->id = 0;
+    if (device_->open() && (count == 0 || SDL_BindAudioStreams(device_->id, streams.data(), count))) {
+        return;
+    }
+    OPENMOO2_LOG_WARN("platform", "no device takes the {} running sounds: {}", count, SDL_GetError());
+    for (AudioStream::Impl* const one : AudioStream::Impl::all()) {
+        if (one->shared == device_) {
+            one->close_stream();
+        }
+    }
+}
 
 AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {
     Impl::all().push_back(impl_.get());

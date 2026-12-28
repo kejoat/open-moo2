@@ -46,6 +46,12 @@ constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Wid
 constexpr std::array<SettingChoice, 2> kMusicChoices{
     {{static_cast<int>(MusicChoice::original), {"As in the original", "Wie im Original"}},
      {static_cast<int>(MusicChoice::all), {"All, mixed", "Alle, gemischt"}}}};
+constexpr std::array<SettingChoice, 5> kSpeakerChoices{
+    {{static_cast<int>(Speakers::automatic), {"Automatic", "Automatisch"}},
+     {static_cast<int>(Speakers::stereo), {"Stereo", "Stereo"}},
+     {static_cast<int>(Speakers::headphones), {"Headphones", "Kopfhörer"}},
+     {static_cast<int>(Speakers::surround_51), {"5.1", "5.1"}},
+     {static_cast<int>(Speakers::surround_71), {"7.1", "7.1"}}}};
 constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
@@ -286,6 +292,14 @@ std::vector<SettingRow> make_rows() {
         {"The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.",
          "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
         &ComfortSettings::music_ducking));
+    rows.push_back({"speakers", SettingKind::choice, {"Speakers", "Lautsprecher"},
+        {"What you listen with. It will count when sounds come from a place in space; today everything is stereo.",
+         "Womit du hörst. Zählt, sobald Klänge aus einer Richtung kommen; heute ist alles Stereo."},
+        [](const ComfortSettings& v) { return static_cast<int>(v.speakers); },
+        [](ComfortSettings& v, int kind) {
+            v.speakers = static_cast<Speakers>(std::clamp(kind, 0, static_cast<int>(Speakers::surround_71)));
+        },
+        kSpeakerChoices});
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
         {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",

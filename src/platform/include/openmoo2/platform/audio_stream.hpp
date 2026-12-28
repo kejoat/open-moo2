@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
+#include <vector>
 
 #include "openmoo2/audio/stream.hpp"
 
@@ -23,11 +25,21 @@ public:
     SoundOutput();
     [[nodiscard]] std::unique_ptr<audio::AudioSink> stream() const;
 
+    // The device by its name (sound_devices()), empty = the system's default. One that is not there counts as the
+    // default until it comes. Takes effect with the next open, or at once by move().
+    void choose(std::string name) const;
+    // To the device that counts now, after choose() or when one came or went: what is queued goes on there. Where no
+    // device can be opened every stream is closed (is_clock() is false then).
+    void move() const;
+
     struct Device;  // of audio_stream.cpp
 
 private:
     std::shared_ptr<Device> device_;
 };
+
+// The names of the devices that can play sound now, each once; empty as long as nothing has opened one.
+[[nodiscard]] std::vector<std::string> sound_devices();
 
 // Without a SoundOutput every stream opens the default device for itself, as Classic does.
 class AudioStream final : public audio::AudioSink {
@@ -45,6 +57,7 @@ public:
 
 private:
     friend void drop_sound_connection();
+    friend class SoundOutput;
     static void drop_all();
 
     struct Impl;

@@ -84,6 +84,7 @@ struct Running {
         app::apply_program_settings(options, loaded.config.program, false);
         waits = options.vsync;
         host.picture = &picture;
+        host.sound_devices = [] { return std::vector<std::string>{"Speakers", "Headphones"}; };
         host.vsync = {.get = [this] { return options.vsync; },
                       .set =
                           [this](bool on) {

@@ -226,8 +226,10 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 8 | next piece of music; also Shift + M | (acts at once) | new (#1882) |
 |  | 9 | tracks overlap when the music changes | `music_crossfade` | new (#1877) |
 |  | 10 | music steps back for blasts, boardings and the call of a new turn | `music_ducking` | new (#1877) |
+| Output | 11 | sound device | `sound_device` | new (#1875) |
+|  | 12 | speakers; counts when sound has a place in space | `speakers` | new (#1875) |
 
-10 rows, 2 headings.
+12 rows, 3 headings.
 
 ### Gameplay
 

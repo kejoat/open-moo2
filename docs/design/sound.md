@@ -26,6 +26,13 @@ What is heard = the volume of the kind (music, effects, clicks, films) within th
 SDL adds the streams of the one device one after the other and cuts the sum off at full scale after each of them (read in SDL 3.4.22, and seen in the test). So every stream
 of `SoundOutput` is 64 times quieter there, and the finished sum is made 64 times louder before `audio::Limiter` looks at it: 33 loud sounds have room, and as 64 is a power of two nothing is rounded.
 
+## The device
+
+The Remake plays on the device the player has chosen by its name (`sound_device`). SDL moves only what stands on the default device by itself, so `GameSound` asks
+`SoundOutput::move` when a device came or went: the streams go to the device that counts now, with all that is queued in them. A missing one is the default until it is
+back. Where nothing can be opened, the streams are closed, the time of the track goes on in silence, and it is heard again when a device comes; a film takes its sound up
+again the same way (`VideoPlayer::sound_device_came`). On Linux a device that goes leads to a new connection (`SoundWatch`), which opens the right one.
+
 ## The sound thread
 
 Only that and `audio::Limiter::process` run there, called by SDL with the finished mix. It takes no lock, allocates nothing and writes no log. Its state belongs to that thread
