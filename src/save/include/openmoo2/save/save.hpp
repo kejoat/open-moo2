@@ -103,6 +103,7 @@ struct SaveHeader {
     std::uint32_t rng_seed = 0;      // the generator state, restored by the game on load
     std::uint16_t colony_slot_high_water = 0;
     std::array<std::uint8_t, kHeaderSize> raw{};
+    friend bool operator==(const SaveHeader&, const SaveHeader&) = default;
 };
 
 // The named fields of one slot of each table (meanings: docs/re/formats/save.md).
@@ -122,6 +123,7 @@ struct Colony {
     std::array<std::int16_t, 8> queue{};
     RecordBytes<kColonySize, sim::wide::kColony> raw{};
     [[nodiscard]] bool used() const noexcept { return owner != kColonyFreeOwner; }
+    friend bool operator==(const Colony&, const Colony&) = default;
 };
 
 struct Planet {
@@ -142,6 +144,7 @@ struct Planet {
     std::uint8_t special = 0;
     std::uint8_t unk16 = 0;
     std::array<std::uint8_t, kPlanetSize> raw{};
+    friend bool operator==(const Planet&, const Planet&) = default;
 };
 
 struct Star {
@@ -153,6 +156,7 @@ struct Star {
     std::uint8_t color = 0;
     std::array<std::uint16_t, 5> orbit{};  // planet numbers, 0xFFFF empty
     RecordBytes<kStarSize, sim::wide::kStar> raw{};
+    friend bool operator==(const Star&, const Star&) = default;
 };
 
 struct Player {
@@ -171,6 +175,7 @@ struct Player {
     std::uint16_t research_target = 0;
     std::uint8_t food_deficit_turns = 0;
     RecordBytes<kPlayerSize, sim::wide::kPlayer> raw{};
+    friend bool operator==(const Player&, const Player&) = default;
 };
 
 struct Ship {
@@ -184,6 +189,7 @@ struct Ship {
     std::uint8_t trip_turns_left = 0;
     std::array<std::uint8_t, kShipSize> raw{};
     [[nodiscard]] bool used() const noexcept { return mode != kShipFreeMode; }
+    friend bool operator==(const Ship&, const Ship&) = default;
 };
 
 struct SaveFile;
@@ -254,6 +260,7 @@ struct CampaignMarks {
 struct GoneShip {
     std::uint16_t slot = 0;
     Ship record{};
+    friend bool operator==(const GoneShip&, const GoneShip&) = default;
 };
 // What others can see of a colony, or what the program works out for them from it (the limit of its people), as it was
 // before an order of its owner in this turn.
@@ -261,12 +268,14 @@ struct ColonyBefore {
     std::uint16_t slot = 0;
     std::vector<std::uint32_t> people{};  // the words of the colony's list, one per inhabitant
     std::uint64_t buildings = 0;          // bit n = the building with the number n stands
+    friend bool operator==(const ColonyBefore&, const ColonyBefore&) = default;
 };
 // Several people at one computer: what the orders of this turn have changed at once and the others must not see yet.
 // Empty again when the turn has run.
 struct BeforeOrders {
     std::vector<GoneShip> ships{};
     std::vector<ColonyBefore> colonies{};
+    friend bool operator==(const BeforeOrders&, const BeforeOrders&) = default;
 };
 
 // A whole save in memory: header, the tables with all their slots, their counts and the parts kept as bytes.
@@ -286,6 +295,9 @@ struct SaveFile {
     Bytes wide_tail{};          // a game for 13 empires: what `tail` has no place for (tail_values.hpp), else empty
     CampaignMarks campaign_marks{};
     BeforeOrders before_orders{};  // several people at one computer only
+
+    // The same game, value for value: an order that changed nothing leaves such a save (#1919).
+    friend bool operator==(const SaveFile&, const SaveFile&) = default;
 
     // Bytes of the flat image (a 1.31 file's size; larger for a larger Remake galaxy, SaveLayout).
     [[nodiscard]] std::uint64_t file_size() const noexcept;

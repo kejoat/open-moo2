@@ -43,6 +43,25 @@
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
+
+// Marks one report read; false when the game refused. The orders the player gave in the windows before can still be
+// taken back (#1229): the mark joins the last one and is made again after it. The mark of a finished research field
+// belongs to the choice of the next one and goes back with it.
+bool mark_report_read(Session& session, sim::ReadReport::Kind kind, std::uint8_t number, std::uint8_t wordings) {
+    const sim::Command command{.player = session.viewer,
+                               .order = sim::ReadReport{.kind = kind, .number = number, .wordings = wordings}};
+    session.undo.observe(session);
+    if (!issue_command(session, command).ok()) {
+        return false;
+    }
+    if (kind == sim::ReadReport::Kind::breakthrough) {
+        session.undo.absorb(session);
+    } else {
+        session.undo.absorb(session, [command](Session& s) { (void)issue_command(s, command); });
+    }
+    return true;
+}
+
 namespace {
 
 // Result of a check: the window to show, or nothing.
@@ -78,24 +97,6 @@ Window skip(const char* what, const std::string& why) {
 Window lost(Session& session, const char* what, const std::string& why) {
     tell_lost_window(session, what, why);
     return ui::Transition::stay();
-}
-
-// Marks one report read; false when the game refused. The orders the player gave in the windows before can still be
-// taken back (#1229): the mark joins the last one and is made again after it. The mark of a finished research field
-// belongs to the choice of the next one and goes back with it.
-bool read(Session& session, Read kind, std::uint8_t number = 0, std::uint8_t wordings = 0) {
-    const sim::Command command{.player = session.viewer,
-                               .order = sim::ReadReport{.kind = kind, .number = number, .wordings = wordings}};
-    session.undo.observe(session);
-    if (!issue_command(session, command).ok()) {
-        return false;
-    }
-    if (kind == Read::breakthrough) {
-        session.undo.absorb(session);
-    } else {
-        session.undo.absorb(session, [command](Session& s) { (void)issue_command(s, command); });
-    }
-    return true;
 }
 
 // The state of the game while the reports of the viewer's turn are not through yet.
@@ -165,7 +166,7 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
             return ui::Transition::stay();
         }
         if (breakthrough) {
-            (void)read(session, Read::breakthrough);
+            (void)mark_report_read(session, Read::breakthrough);
         }
         OPENMOO2_LOG_DEBUG("app", "advisor: field {} application {} chosen, breakthrough={}", field, app, breakthrough);
         return ui::Transition::pop();
@@ -405,7 +406,7 @@ Window research_window(Session& session) {
     auto choose = [&session, breakthrough]() -> std::unique_ptr<ui::Screen> {
         auto screen = advisor(session, breakthrough);
         if (!screen && breakthrough && !session.windows_held) {
-            (void)read(session, Read::breakthrough);
+            (void)mark_report_read(session, Read::breakthrough);
         }
         return screen;
     };
@@ -445,7 +446,7 @@ Window arrival_window(Session& session, bool leaders_only) {
                                 {.title_override = text(kEStringArrival, session.save->stars[report->star].name)});
     auto find = find_box(session, *report);
     // Read first: a report that cannot be shown must not come back.
-    if (!read(session, Read::arrival, report->star)) {
+    if (!mark_report_read(session, Read::arrival, report->star)) {
         return skip(kWhat, std::format("star {}", report->star));
     }
     if (!popup) {
@@ -471,7 +472,7 @@ ArrivalFind read_arrival_at(Session& session, std::uint16_t star) {
     }
     const auto state = save::to_turn_state(*session.save, session.save_name);
     const auto report = state ? sim::arrival_at(*state, session.viewer, star) : std::nullopt;
-    if (!report || !read(session, Read::arrival, report->star)) {
+    if (!report || !mark_report_read(session, Read::arrival, report->star)) {
         return {};
     }
     OPENMOO2_LOG_DEBUG("app", "star {}: the arrival is told by the choice of a planet, find {}", star, report->special);
@@ -529,7 +530,7 @@ Window message_window(Session& session) {
     const bool heard = question ? art || issue_command(session, {.player = session.viewer,
                                                                  .order = sim::AnswerEmpire{.empire = message->empire}})
                                              .ok()
-                                : read(session, Read::message, message->empire, wordings);
+                                : mark_report_read(session, Read::message, message->empire, wordings);
     if (!heard) {
         return skip(kWhat, std::format("empire {}", message->empire));
     }
@@ -571,7 +572,7 @@ Window leader_window(Session& session) {
     });
     OPENMOO2_LOG_INFO("app", "leader {} of empire {} has reached a new level", *leader, session.viewer);
     const int star = star_of_leader(session, *state, *leader);
-    if (!read(session, Read::leader, *leader)) {
+    if (!mark_report_read(session, Read::leader, *leader)) {
         return skip(kWhat, std::format("leader {}", *leader));
     }
     if (!screen) {
@@ -595,7 +596,7 @@ Window spy_window(Session& session) {
     const std::string tech = name_at(kFirstApplicationName, deed->tech);
     OPENMOO2_LOG_INFO("app", "spy report {} for empire {}: {} {}", deed->record, session.viewer,
                       deed->own ? "own" : "foreign", deed->sabotage ? "sabotage" : "theft");
-    if (!read(session, Read::spies, deed->record)) {
+    if (!mark_report_read(session, Read::spies, deed->record)) {
         return skip(kWhat, std::format("record {}", deed->record));
     }
     const std::string culprit = race(deed->other);
@@ -795,7 +796,7 @@ void finish_turn_windows(Session& session) {
     session.idle_left_out.clear();
     if (open_reports(session)) {
         OPENMOO2_LOG_DEBUG("app", "turn windows of player {} done: reports marked read", session.viewer);
-        (void)read(session, Read::all);
+        (void)mark_report_read(session, Read::all);
     }
     show_ships_leaving(session);
     session.new_ships_unread = {};
