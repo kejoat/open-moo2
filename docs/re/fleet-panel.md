@@ -151,7 +151,3 @@ and 0xB4 within 2 parsecs of a star with a base of the own empire (star bytes +0
 where they are; the trip line and the turns count from there. Out of reach nothing can be marked (*verified* 2026-12-17) and a click on a star opens its box. Remake: `sim::ship_takes_orders`, checked by the panel and
 by `MoveShips`. Check: the order case "reroute" (every byte of the ship records equal after the order and after the next turn).
 
-## Not done / open
-
-- The selected fleet's icon blinking on the map.
-- The relocation lines on the galaxy map (*static*, `0x85320`).

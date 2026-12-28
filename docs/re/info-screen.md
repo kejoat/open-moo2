@@ -59,7 +59,7 @@ at x 92 of the line (letters 1 apart when wider than 126). The Remake writes the
 like the names (#1890); a number too long for that stands closer, then in thousands, never cut.
 
 **History graph.**
-- The curves of the switched-on graphs are **added up**: one curve per empire. With no switch on there is no curve.
+- The curves of the switched-on graphs are **added up**: one curve per empire. With no switch on there is no curve; opening the page with none on switches all four on (*read* 2026-12-28, 0x107E95).
 - Ten smoothing passes: every value becomes the mean of its neighbours, left to right, and the result feeds the next one.
 - The top of the graph is the first of 25, 50, 100, 250, 500, 1000, 2000, 4000 ... above the highest smoothed value of any listed empire;
   it is printed at the top of the axis. The graph is 250 pixels high.
@@ -153,7 +153,6 @@ turns the pages of the lists.
 
 | Differs from the original | Why |
 |---|---|
-| No right-click help (the original explains pages, buttons and picks) | not built on any screen of this kind yet |
 | No smaller font for lines that do not fit after squeezing | no known text needs it |
 
 The list that opens after a turn takes its texts from the same composer.

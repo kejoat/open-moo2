@@ -61,10 +61,12 @@ star system popup.
   *read* only. Classic does it in the first two; the Remake lets the facts go with the pointer.
 * A good planet for a **colony** opens the question with the figures: the confirmation box over the choice. First line E 0xD1 with
   the planet's name, centred; then one line each: food per farmer E 0x65 (whole) or 0x64 (with the half), industry per worker E 0x6B,
-  research per scientist E 0x73, maintenance E 0x6C and worker penalty E 0x78 (both only when they are not 0), maximum population
+  research per scientist E 0x73, maintenance E 0x6C and worker penalty E 0x78 (always, also with 0: *verified* 2026-12-28 with "+0%"; until then this said otherwise), maximum population
   E 0x6E. The name stands at the left and the value at the right edge of the column (the strings carry the alignment marks as
   arguments). The text is squeezed when it is higher than the box (smaller line distance, then a smaller font). YES founds, NO goes
   back to the choice. An **outpost** is founded at once without a question.
+* **Everything counts when the button is let go** (*verified* 2026-12-28, 1.31 English, headless): CLOSE is a button (410, 340, 67 x 23) and looks pressed while it is held, off it
+  not; a planet pressed and let go beside it is not picked, one reached with the button held is.
 * CLOSE: with a finished base the question R 174 with the amount 100 (half the cost of a colony base) over the bare map: YES gives the
   base up for 100 BC, NO opens the choice again. Without a base the box closes at once; the answer counts as NO (below).
 

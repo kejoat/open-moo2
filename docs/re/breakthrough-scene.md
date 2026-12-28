@@ -46,7 +46,7 @@ after mind control, both before the relations change:
 - While a mouse button is held at the moment an application is set up, extra passes run: they move the tube and the monitor on, are
   not shown and do not wait for the clock, so their number depends on the speed of the computer (*static*, loop at 0x10D891; the remake
   runs one such pass). A button still held from the click before (TURN, a menu) counts as a click and skips the first application
-  (*verified*).
+  (*verified*); the remake leaves that out: a press made before the scene opens does nothing there.
 - With the **animations** switch off (settings block +0x06) the scientist, the monitor's opening and closing **and the application**
   stand still: every pass first sets the application back to its picture 18 (0x10DA98 -> 0x12D6B2), so always that one is drawn. The
   loops of the monitor (from picture 5 on) and of the tube go on, one picture per pass as with animations (*verified* 2026-12-20, #269:

@@ -29,7 +29,7 @@ row clicks order ships, in the remake too (see "Sending ships").
 - The screen's variables (sort button, restrictions) are program globals that survive leaving the screen, the turn of another human and loading
   (*verified* 2026-12-24, #291); the list itself opens at its top. Classic does the same (`ui::PlanetsListChoices`), the Remake starts every opening with
   the start values (sort 0, only the range restriction on), which is what a fresh game shows.
-- The screen changes no game data except ship orders (not offered by the remake).
+- The screen changes no game data except ship orders.
 
 ## Which planets, in which order
 
@@ -379,7 +379,7 @@ Classic has the original's fields, the Remake takes a click on every icon that i
   ship), font 0, at `(cx + 5, cy - 4)`. The code also has "oc" at `(cx + 2, cy - 4)`, but the list of ships has an entry for each ship, never one for both kinds, so with both at one
   star the letters stand on each other and with a box only the later one shows (*verified* 2026-12-24: an o alone; repair: `fix.ui.planets_both_ships` writes the "oc"). `cx, cy` = centre of the ship's star; colour slots 00 3A 3A 43 42 41 3F 3F.
   While the pointer scans a row a ship of the chosen kind can reach, a box of colour 1 (text width + 1, font height + 1; one letter: 5 x 7) stands behind
-  it and the letter of the chosen kind glows: slot i shows colour slot `i + p`, kept in 1 .. 7, p = -1, 1, 3, 1, -1 ... one step a pass (p read from memory).
+  it and the letter glows, that of the other kind too (the code asks for the chosen kind only in the "oc" that never comes, 0x9AC79): slot i shows colour slot `i + p`, kept in 1 .. 7, p = -1, 1, 3, 1, -1 ... one step a pass (p read from memory).
 - **The list of the ships** (`planets_list_ship_summary_build`; 0x5D41E, 0x5DDE0, *verified* 2026-12-24 with three saves): place after place in the order of the first ship of each place in the ship table, whatever kind it
   is; at one place the warships, then colony ships, transports, outpost ships. So of a colony and an outpost ship at one star the o lies on top. Remake: `ships_by_stack`, both modes.
 - **Route line, both kinds of ship free:** the original takes the line of the **other** kind (0x9BC46 asks for button state 1, "lit", where 2 is "chosen"): with colony ships chosen an outpost ship's, one pixel further right,
@@ -403,9 +403,9 @@ then every colour of the picture's palette part maps to the closest screen colou
 7 = list[0xC2], slot 2 = list[0xC1] (0xC0 comes from the text-box base colour table, 0xA0 / 0xC0 / 0xE0 by box kind and screen
 group), wrapped to 226 pixels, each line centred as `210 + (226 - w - 1) / 2` and the paragraph's centre at y 239 (line pitch
 18). The centre uses a floor division (a line as wide as the text area, numerator -1, starts one pixel left: *verified* with a
-capture of such a line, #231). Seven lines or more are printed in font 3 ([`hall-of-fame.md`](hall-of-fame.md) section 1). The box is modal: Escape closes it, Enter as a click at the pointer; letters and the space bar do nothing (*verified* 2026-12-24, #920); a mouse click closes it and then acts on the list as any
-click does, but opens no new box (*verified*: a click on another map star of a system without listed planets while the box was
-open left that star scanned and no box; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
+capture of such a line, #231). Seven lines or more are printed in font 3 ([`hall-of-fame.md`](hall-of-fame.md) section 1). The box is modal: Escape closes it, Enter as a click at the pointer; letters and the space bar do nothing (*verified* 2026-12-24, #920); a mouse click closes it and
+presses nothing below it (*verified* 2026-12-28 with a sort button, a restriction and RETURN under the pointer, 1.31 English, headless; until then this said that it acts on the list, #2054). The star of
+the map that lies under the pointer then is scanned, without a new box (*verified*, #231; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
 
 ## Verification (2026-12-15)
 

@@ -25,7 +25,7 @@ separately, see "Remake").
   once ([`game-menu.md`](game-menu.md) "The switches", *verified* 2026-12-19); the popup is the default. The map's keys F5 and F6 (next and previous star with an own
   colony, [`galaxy-map.md`](galaxy-map.md)) go the same way (*read*). `colony_screen_open` refuses with a message popup when the colony is not the current player's or
   when colony byte +6 is non-zero, that is for an **outpost** (message H 0xD9 with the planet's name; *verified* 2026-12-27, 1.31 English, headless: the planet of an own outpost clicked in the star box, the box
-  stays open under the notice; Classic does nothing: #1648); otherwise it sets the current screen to 1, the
+  stays open under the notice; Classic does the same, #1648); otherwise it sets the current screen to 1, the
   return screen to 0 (galaxy map), `screen_args` = planet byte +2 (star), `screen_args + 2` = planet byte +3 (orbit).
 - **From the colony list (screen 0x14), verified:** a click on a row (colony list row) stores that colony's star and
   orbit, sets the current screen to 1 and remembers 0x14 as the return screen. **RETURN** then goes back to the list;

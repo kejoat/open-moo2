@@ -303,6 +303,7 @@ arrows still look pressed while they are held, *verified* 2026-12-23).
 | another leader in HIRE mode | notice H 0x122 | verified |
 | POOL mode, leader at work | no question: off his post, "on the move" (status 2) until the screen is left, then idle; the mode ends | verified |
 | POOL mode, idle leader | only the mode ends | verified |
+| POOL with a leader already selected | the same at once and without looking at what he does: an idle one is "on the move" until the screen is left, too | read 2026-12-28 (0x94C1D, 0x943A0) |
 | POOL mode, leader on offer | warning H 0x12B | verified |
 | DISMISS mode, any leader | question H 0x126; yes: he leaves the empire for the pool of free leaders (status and employer 0xFF) and the mode ends; no: mode and selection stay | verified |
 | a leader, then (or before) a ship or a star | assignment, see below | verified |

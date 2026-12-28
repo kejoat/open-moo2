@@ -45,7 +45,7 @@ and 38 right of the left edge: name (font 2, 9 further right, centred in 22 rows
 258 no game for several, 259 several at one computer, 260 network or modem. The list puts sixteen greens of its own over the palette from
 0x90 on (4, 8, 1) .. (5, 50, 4). Text: slot 0 = 0x90, the others 0x93 for a row that cannot be loaded, 0x97 for one that can, 0x99 under the pointer,
 where the name alone pulses (-2 .. 4). A game of any kind for several humans is bright, a game of one and an empty slot (E "empty slot", date "invalid")
-are dark. **One click on a bright row loads it** and leads to the choice of the next player; there is no LOAD button. A dark row opens a notice (H 0xFD)
+are dark. **One click on a bright row loads it, when the button is let go on it** (*verified* 2026-12-28) and leads to the choice of the next player; there is no LOAD button. A dark row opens a notice (H 0xFD)
 whose number is one too low, and the dates have no month: two faults of the original, kept in Classic unless the bug-fix menu mends them (`fix.ui.load_list_month`,
 `fix.ui.load_slot_number`, #604). No save for several at all: notice H 0xF4 instead of the list (*verified* 2026-12-24). Escape or cancel (`MULTIGM.LBX` 257 at (191, 344)) goes back to the kind of game.
 
@@ -164,7 +164,9 @@ a human sits down later, nothing tells him of a battle, neither one of his own n
 The audience is the one with a computer player ([`diplomacy-audience.md`](diplomacy-audience.md)); the ambassador's picture is that of the other
 human's race, and a line at the top names him by his number and ruler (font 4, centred on x 320, y 10, in his colour). After a proposal **the scene
 changes sides**: the picture fades out, the first human's ambassador appears, and the second human answers at once at the same computer: accept, reject, or,
-when he owns something to ask for, "a better offer" (a technology, a system, money). Then the scene changes back with the answer. A treaty is in force
+when the **proposer** can give a system, a technology or more than 100 BC, "a better offer" (0x1B35A; *verified* 2026-12-28 with a proposer who had none of them: two answers). **A demand has
+two answers** and a heading of its own (JIMTEXT2 0; *verified* the same day with a tribute); the demand of a system opens the question with the map of the stars below (*read*, 0x1B3B5; the remake asks it like the others, #2068).
+The fields of the answers are those of every audience, x 10 .. 255, y 138 + 21 i .. 159 + 21 i (*verified* 2026-12-28). Then the scene changes back with the answer. A treaty is in force
 at once. The other entries work the same way: demands and exchanges are answered by the other human; gifts, a declaration of war, a broken treaty and a
 surrender are only shown to him, a click ends it. The question or notice is a fixed text (`JIMTEXT2.LBX` 13 .. 31, 42 .. 46, 66; the header 67), the
 answer the speaker then sees is the one a computer player would give (the same diplomacy messages with their random wordings). A gift between humans

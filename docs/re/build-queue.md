@@ -47,7 +47,7 @@ opens it). `build_screen_run` (0xb4041):
 | a queue slot twice | the item is removed (`build_queue_delete_slot`, 0xb1e77); a following repeat marker goes with it; a ship under construction is released (mode 5, destination 0xFFFF; a confirmation when it is a refit, mode 4) | removal verified 2026-12-24 (the working copy read after each click); the release static |
 | REPEAT BUILD, then an item | the item followed by the repeat marker (-10) | verified 2026-12-24 (a ship: its record's code, then -10) |
 | AUTO BUILD | toggles the automatic-build flag (written to +0x129 at OK); key `a` on the colony screen does the same | verified 2026-12-23 (#235: switched on for three colonies in two games, 15 turns each; 29 of 30 turns equal in the remake, the other one differs elsewhere) |
-| BUY | commits the working copy (as OK) and runs the checked buy below; the new queue stays also after NO | verified 2026-12-24 (colony record read before and after) |
+| BUY | commits the working copy (as OK, but not the switch AUTO BUILD: *read* 2026-12-28, 0xB2542) and runs the checked buy below; the new queue stays also after NO | verified 2026-12-24 (colony record read before and after) |
 | OK | see below | verified |
 | CANCEL, Escape | ships created in this visit and not in the colony's queue are released; the colony keeps its old queue. With REPEAT BUILD, DESIGN or a picked slot on they only end that ([`build-screen.md`](build-screen.md) "Editing"). A right click opens the help box of the place (*verified* 2026-12-24) | the release static |
 

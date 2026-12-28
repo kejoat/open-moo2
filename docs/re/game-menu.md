@@ -59,13 +59,15 @@ brighter 0xFB / 0xFC.
 ## Keys (*verified*)
 
 Main page: S, L, N, Q, O and Escape. Settings page: A, ALT + F1..F8 for the options that show a key. Load page: L, C. Save page: S,
-C; while a name is typed all letters go to the name. Main menu: C, L, N, M, H, Q, Escape.
+C; while a name is typed all letters go to the name. Main menu: C, L, N, M, H, Q, Escape; C and L have no field and no sound while their line is grey (*verified* 2026-12-28).
 
 ## Volumes
 
 A click or drag on a bar sets position 0..155; volume = position x 100 / 155 (whole number), and below 6 it is off and stored as 0 (*verified* 2026-12-24 for both bars: positions 0, 8
 and 9 give off and 0, position 10 on and 6, 77 gives 49, 154 gives 99). Music that was off starts again with a track of the everyday screens. Opening the page
 puts the bar at volume x 155 / 100. Letting the sound bar go plays sound 0x21 as a sample, not when it is off (*verified*).
+**A bar is a field like the buttons** (*verified* 2026-12-28, 1.31 English, headless, both values read at every step): it follows the held pointer only while that is on it and keeps its value off it; reached with the
+button held from beside or from the other bar it follows as well. Let go beside the panel the menu closes, on SETTINGS its page opens, on RETURN the game goes on, wherever the button went down.
 
 ## The settings page
 

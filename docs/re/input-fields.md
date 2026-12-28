@@ -25,7 +25,7 @@ in the German program.
 | 1 | switch: the picture shows its value |
 | 2 | switch that can only be turned on |
 | 3 | one of a group (radio button) |
-| 6 | field that follows the pointer while the button is held (scroll bars, the jobs of the colonies list) |
+| 6 | field that follows the pointer while the button is held on it (scroll bars, volume bars, the jobs of the colonies list) |
 | 7 | field without a picture |
 | 8 | key only (its rectangle is -1) |
 | 9, 10, 11 | menu item, line of a list, text field |
@@ -95,8 +95,7 @@ new technology Escape; new game and race Escape; own race `A` `C` Escape. The co
 nothing is seen.
 
 **Open** (nobody has tried it; Classic stays as it was there, #1560):
-- F1 to F10 at the entrance and at a statement of an audience, in its sub-menus, in the answer of another human, the garrison box, the reports after a battle, the turn summary, the demand of a monster, the notices and
-  boxes with a heading, the warning of the planets list and during a ground battle. There is no common rule: each window was tried by itself.
+- F1 to F10 at a statement of an audience, in its sub-menus, in the answer of another human, the notices and boxes with a heading and during a ground battle. There is no common rule: each window was tried by itself.
 - What follows in the game when a function key ends the council's question about the ruling. Classic takes it as no answer (neither accepted nor refused).
 - What the hidden keys are for: `D` on the load page, `[` in a battle, `Z` and the space bar in the colonies list, the space bar on the races screen. Pressed, nothing is seen; Classic has none of them.
 - The letters of the battle, the race report, the boxes for ships and special systems and the questions in the German, French, Spanish and Italian programs. The other screens were read there: only AUTO BUILD on
@@ -113,7 +112,10 @@ nothing is seen.
 | Box of a find over it | one field over the whole screen without a key. The leader's box closes with Escape, the picture box ignores it; both at the release (*verified* 2026-12-24) |
 | Help box, command summary, research help, a leader's new level | one field over the whole screen with the key Escape: any left click at the release (*verified* 2026-12-24, research help 2026-12-26) and Escape close it, **a letter does nothing** (*verified* 2026-12-26 for the first three); Enter clicks at the pointer (tried with the research help) |
 | Garrison box of the colony screen | one field over the whole screen **without a key**: a left click closes it at the release; a letter and Escape do nothing. A right click opens the help of a cancel button over it; the first click then shows nothing, the second takes both boxes away (*verified* 2026-12-26, seen twice) |
-| Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed |
+| Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed. **The click does nothing else** (*verified* 2026-12-28 on the race sheet with the refused option, another one, ACCEPT and CLEAR below it, on the planets list with a sort button, a restriction and RETURN; the right button closes it as well) |
+| Choice of a planet | CLOSE 410,340 67x23 (Escape), pressed while held; the planets and belts as in the star box; everything at the release (*verified* 2026-12-28) |
+| Several people: kind of game | the four kinds 155x27 at x 138, y 163, 194, 227, 259 (N M U H), never pressed; the buttons 154x26 at x 348 (S L J), CANCEL 255,358 129x25: pressed while held; all at the release (*verified* 2026-12-28) |
+| Several people: list of saves, choice of the next player | rows 363x23 at x 118, 27 apart from y 108; lines 330x30 at x 186, banners 26x29 at x 120, 36 apart: no key, at the release, wherever the button went down (*verified* 2026-12-28) |
 | Main menu | the six items at x 415, 153 wide; the item under the pointer is lit, held or not |
 | New game | pictures 68x66 at (136, 291, 446; 124) and (136, 291; 264); the plates below them do the same: 101x21 at (120, 276, 432; 209) and (120, 276; 354); switches 395,264 144x32, 395,300 144x30, 395,335 144x31; CANCEL 115,391 95x22; ACCEPT 433,392 95x23. A held switch shows the value it gets, a held picture or plate nothing |
 | Race, picture of the own race | 14 (13) buttons 123x45, two columns at x 351 and 477, 48 apart from y 90; lit under the pointer, dark while held |
@@ -122,7 +124,7 @@ nothing is seen.
 | Ship design | the six sizes x 118 to 227, y 54 to 149 (radio buttons); picture arrows 17,82 and 94,82, 21x14; count buttons at x 19 and 55 from y 169, 13 apart, 11x9 (act at the press and repeat); the weapon rows x 77 to 556, the special rows x 17 to 623, 14 high; CANCEL 461,443, CLEAR 374,443, 68x23, BUILD 547,443 70x23 |
 | Tax rate | ACCEPT 237,254 73x19; the six rates at y 198, 22 high (radio buttons) |
 | Research | CANCEL 269,452 92x19; the headers, lines and fields: [`research-screen.md`](research-screen.md) |
-| GAME menu | SAVE 184,68, LOAD 291,68, NEW 184,113, QUIT 291,113 (91x28), SETTINGS 184,332, RETURN 295,332 (91x27); let go beside the panel it closes, wherever the button went down (*verified*) |
+| GAME menu | SAVE 184,68, LOAD 291,68, NEW 184,113, QUIT 291,113 (91x28), SETTINGS 184,332, RETURN 295,332 (91x27); the volume bars 206,219 and 206,241, 156x13 (kind 6: [`game-menu.md`](game-menu.md)); let go beside the panel it closes, wherever the button went down (*verified*) |
 | Turn summary | CLOSE 242,374 65x19; arrows 441,95 and 441,353, 11x15, the one without a page off; the rows x 92, 308 wide; the map around the window closes it |
 | Offer of a leader after a turn | REJECT 211,333 92x27, HIRE 342,333 85x27; a right click on one of them opens its help (E 321 with E 506 for HIRE), beside them nothing (*verified* 2026-12-28 after a turn, the word 0x17C4B0 at 1, #2008) |
 | Fleet panel | ALL 48x21 at the lower left of the grid, the wide buttons 195x32 (the box itself is a field behind them) |
@@ -225,7 +227,7 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | the invaders' room | goes on | nothing | nothing | nothing |
 | landing scene | **ends it** | nothing | nothing | **ends it** |
 | help box | closes | closes | nothing | **closes** |
-| warning box | - | - | nothing | **closes** |
+| warning box (race sheet, planets list) | closes | closes, with the sound of a click | nothing | **closes**, silent |
 | new technology (scene) | - | - | nothing | **goes on** |
 | box of a find over an arrival | - | - | - | **closes** |
 | audience, menu of the player | - | - | - | **ends the audience** |

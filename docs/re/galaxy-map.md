@@ -202,7 +202,7 @@ itself for 8 and the monsters 9..14; absent player records give colour 0) and sp
 way). Always **frame 0**: the original sets the frame to 0 before each draw (the 8 stored frames are not played; the
 animation counter that moves every pass is only used by the movement lines). Icons are drawn after the stars from the
 last list entry to the first, so the first is on top; the clip is the map window; blitter rules as for stars. A fleet
-selected in the fleet popup is drawn only on every other pass (blinking; not reproduced, the popups are not there).
+selected in the fleet popup is drawn only on every other pass (blinking; the remake does the same).
 
 **Icon order (verified 2026-12-15, issue #130).** The icon list is not kept in fleet order: after it is built, and only
 when it holds an icon in transit (slot 5), the original sorts it by slot number, highest first, with its C library's
@@ -525,7 +525,9 @@ together only for a moment, most likely in the pass in which the frame steps (*h
 | a star, a fleet icon, the tax picture, F1, F2, F5, F6 | the box closes, the new one opens |
 | a screen of the bottom bar, command summary, freighters, research, help windows | opens over it; afterwards the box is back, a fleet panel with no ship marked |
 | ZOOM, right click on the map | the map changes, the box stays at its old place with its marks (the right click *verified* 2026-12-26 with the zoomed map and a fleet panel, 1.31 English, #1252; a right click on the box itself opens its help) |
-| F4 | the notice stands over the box, which stays visible |
+| F4, F10, Alt with the key of a switch | the notice stands over the box, which stays visible |
+| F9 | the screen of the distances; afterwards the box is back |
+| F3, F7, F8 | nothing (*verified* 2026-12-28 with both boxes, 1.31 English, headless, like the two lines above) |
 | TURN | the turn runs and its reports come; afterwards the same star box, or the fleet's panel with no ship marked, is open again (verified 2026-12-19) |
 | empty space | nothing |
 

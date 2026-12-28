@@ -19,6 +19,9 @@ at a time: 0x1196b8 (table = EAX, count = EDX) sets it, 0x1196f7 clears it, poin
 - **A message over a screen has no help either** (#1326): the red-lit warning box (start 0x77961) and the notice box (0xa62e0) set the switch to 0
   while they are open and put it back at the end. *Verified* for the warning of a custom race (English 1.31, headless, 2026-12-26): a right click at (300, 210)
   closed the box and opened nothing, the next one there opened the help of the place; the other messages are *static* (the same two routines).
+- **The second window of REFIT** has no list: it answers a right click itself (0xC1E74) with a title and a text of the program (E strings), one pair for a
+  design (0x325, 0x324 with the names of ship and design), the line below the designs (0x326, 0x327), CANCEL (0x32A, 0x32B) and the rest (0x328, 0x329).
+  *Verified* 2026-12-28 (1.31 English, headless, six places); the box is the one with a title ([`colonies-list.md`](colonies-list.md)). Remake: `RefitDesignScreen::explain`.
 - **No help** (list cleared): council, score, hall of fame, landing, films, the invaders' room, events, the answers of an audience.
 
 ## The box (*verified*, pixel equal)
@@ -252,8 +255,8 @@ the technology; the research box has it already).
 
 ## Player view
 
-Right-click anything that puzzles you: most buttons, lists and readouts of every screen explain themselves, and any click or key closes
-the box. Because the help comes first, a right click only means "back" or "deselect" where no help area lies.
+Right-click anything that puzzles you: most buttons, lists and readouts of every screen explain themselves. A click, Enter, Escape or F1 to F10
+close the box; a letter does nothing. Because the help comes first, a right click only means "back" or "deselect" where no help area lies.
 
 ## Verification
 

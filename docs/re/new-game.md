@@ -228,8 +228,8 @@ race), the picture's race keeps the portrait and emblem.
 
 ## Custom race: checks, name and keys (issue #171, verified 2026-12-16)
 
-Three things are refused with a **message box** (the warning box of `WARNING.LBX` 0, 331 x 191 at (154, 144), red paragraph text; any click or
-key closes it; the texts are messages 73, 74 and 75 of `KENTEXT.LBX`, entry `6 * n + language`); the first two refuse a **click** and
+Three things are refused with a **message box** (the warning box of `WARNING.LBX` 0, 331 x 191 at (154, 144), red paragraph text; a click, Enter, Escape
+or F1 to F10 close it and do nothing else, a letter does nothing: *verified* 2026-12-28, #2054; the texts are messages 73, 74 and 75 of `KENTEXT.LBX`, entry `6 * n + language`); the first two refuse a **click** and
 change nothing (the box shows while the screen momentarily displays the state with the click applied: the picks readout then shows the
 changed number, and after the box closes the old state is back):
 
