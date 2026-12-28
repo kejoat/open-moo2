@@ -18,6 +18,15 @@ namespace openmoo2::ui {
     return data_language == 1 ? "MC" : "BC";
 }
 
+// A text of ours, written with "BC", in the money of the player's data.
+[[nodiscard]] inline std::string in_money(std::string text, std::string_view unit) {
+    constexpr std::string_view kWritten = " BC";
+    for (std::size_t at = text.find(kWritten); at != std::string::npos; at = text.find(kWritten, at + 1)) {
+        text.replace(at + 1, kWritten.size() - 1, unit);
+    }
+    return text;
+}
+
 // Research points as the map's panel names them (the original's research box and races screen differ from it in some
 // languages other than English and German, see research_unit_text and races_treaty_text).
 [[nodiscard]] constexpr std::string_view research_unit(unsigned data_language) noexcept {
