@@ -797,7 +797,7 @@ For authors, with every case that counts or does not: [`../campaign-start-guide.
 other side read it the other way round, so "won" and "lost" cannot disagree. Rows are bounded (16,000); a full table still counts every battle, only no longer for its star.
 
 **One place fills it:** `count_turn()`, called by `evaluate_mission()` before events and goals, from `TurnState::effects`. Thefts, spies and hunger come from the reports every turn makes. Battles, ships and colonies
-are reported for it only when `TurnState::counts_for_campaign` is set, which the program does in a campaign: a game without one reports, counts and saves nothing new. The switch changes no table and no
+are reported for it only when `TurnState::counts_for_campaign` is set, which the program does on a map that asks for counts: a game without one reports, counts and saves nothing new. The switch changes no table and no
 random number (a test plays the same games with and without it).
 
 **Where a battle is counted:** in the battle step, around the call that fights it (`BattleTally` in `sim/turn.cpp`), by comparing the ships before it with those after its result is in the tables. So the tactical
@@ -806,5 +806,6 @@ home) are counted for the side they fought against last.
 
 **The start:** `of_start` and `since` need the numbers of the start. `make_mission()` lists what is asked for (`Mission::bases`), `begin_mission()` takes the numbers after `at_start`.
 
-**The save:** lines `start <n>` and `count <kind> <who> <whom> <detail> <n>` in `MISN`, only when there are any, so older campaigns are written as before and older saves are read as before; a campaign that was saved before
+**The save:** lines `start <n>` and `count <kind> <who> <whom> <detail> <n>` in `MISN`, only when there are any. A map counts only when one of its conditions asks for it (`Mission::counts`), so a campaign without such conditions is written as before, and the program
+version before this one still reads its saves; older saves are read as before; a campaign that was saved before
 this counts from the load on, but none of those asks for it. A line out of its order, twice, of an unknown kind, or with a number no table can have is refused as damaged, also a star the galaxy does not have.

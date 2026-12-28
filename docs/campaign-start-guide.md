@@ -190,16 +190,18 @@ A goal, a failure or an event can ask for what has happened **since the start of
 | `technologies` | `who`, `count`, (`"since": "start"`) | so many known; with `since` only those that came on this map |
 | `ships`, `ships_moving` | `who`, (`count`; `ships` also `hull`) | so many ships, anywhere or under way between stars, now |
 | `troops_at` | `who`, (`place`, `count`) | so many units on the ground, now |
-| `self_fed` | `who` | every colony makes the food it eats, now |
+| `self_fed` | `who` | every colony makes the food it eats, now. Often true in the first turn already |
 | `guard_gone` | `place` | no monster and no guardian is at the star, now. Where there never was one it is true at once |
 
 `count` left out means 1. It may be one number for each level, as everywhere.
 
 - **Against the start:** `colonies`, `population` and `owns_systems` take `"of_start": 150` instead of their number: per cent of what it was at the start, after `at_start`. `colonies` and `population` also take a `place`.
+  50 more per cent are 150; with 100 or less it is true at once, and the check warns. Where nothing was there at the start, one is wanted.
 - **This building or a better one:** `"number": [7, 8]`.
 - **So many of these:** `{ "some": [ ..., ..., ... ], "count": 2 }`.
 - **"Lose no ship":** `"when": { "not": { "is": "ships_lost", "who": "you" } }` with `"hold_turns": 40`: for the first 40 turns. Without `hold_turns` it is reached after the first turn, for nothing has been
-  lost by then; the check warns. A count never goes back, so such a goal cannot be reached any more once a ship is lost. If it is a **required** one, let the map be lost then: the same condition without `not` in `failures`.
+  lost by then; the check warns. A count never goes back, so such a goal cannot be reached any more once a ship is lost. The player reads "in the first 40 turns", and after the loss
+  "no longer possible". If it is a **required** one, let the map be lost then: the same condition without `not` in `failures`; the check warns when nothing ends the map.
 - **The player sees the numbers:** "Destroy 5 ships (now 2 of 5)" in the goals, and how near a failure is. Of another empire only the sentence is shown.
 
 **What counts, and what does not:**
@@ -211,9 +213,11 @@ A goal, a failure or an event can ask for what has happened **since the start of
 | lost ship | shot down, captured, left behind unarmed, without a place to flee to, taken by an event on its way. Colony ships, outpost ships and transports, too |
 | not lost | scrapped, sold for want of money, in the dock for a refit, used up by a settlement or a landing, fled and alive, taken away by your own effects, gone with an empire that ends |
 | destroyed ship | what a battle has taken from the other side: also a captured ship, and one that finds no way home after it. Monsters and invaders count, too, as long as there is no `whom` |
-| lost colony | invaded, taken by mind control or a rising, bombed out, destroyed. Not: given away in a treaty, left by its own people. An outpost is none |
+| lost colony | invaded, taken by mind control or a rising, bombed out, destroyed. Also when its star explodes. Not: given away in a treaty, a system a computer empire surrenders in a battle, left by its own people. An outpost is none |
 | theft | the true thief, also when another empire is blamed. A sabotage is none. So a goal about thefts of a rival may tell the player more than the reports do |
 | spies | caught by guards or by a leader; also guards that foreign spies have killed. Not: spies that come home |
 | hungry turn | the turn's report says that a colony starves for want of food. Two hungry colonies are one turn. Where so little is missing that the people still grow, the game reports nothing, and nothing is counted |
+
+A map on which nothing asks for these counts does not count.
 
 Several people at one computer: every empire has its own counts, `who` names it.

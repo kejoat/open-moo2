@@ -169,6 +169,7 @@ struct Mission {
     std::vector<MissionGoal> goals{};
     std::vector<MissionFailure> failures{};
     std::vector<MissionTrigger> triggers{};
+    bool counts = false;  // a condition asks for MissionState::counts; else nothing is counted, and nothing saved
     std::vector<MissionCondition> bases{};  // whose values are kept at the start of the map, after `at_start`
 };
 
@@ -239,7 +240,8 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 // The number a condition with "at least" compares, for the progress the player sees ("2 of 3"); 1 or 0 for the others.
 [[nodiscard]] std::int64_t condition_value(const TurnState& game, const Mission& mission, const MissionState& state,
                                            const MissionCondition& condition);
-// What that number must reach: `amount`, or with `of_start` so much per cent of the start's number, rounded up.
+// What that number must reach: `amount`, or with `of_start` so much per cent of the start's number, rounded up, at
+// least 1.
 [[nodiscard]] std::int64_t condition_amount(const MissionState& state, const MissionCondition& condition) noexcept;
 // Whether condition_value() counts up to condition_amount().
 [[nodiscard]] bool counts_up(ConditionKind kind) noexcept;
@@ -263,9 +265,9 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 // Before the first turn: `at_start`, then the events. Goals and failures are first judged at the end of turn 1.
 MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state,
                           const TurnRules* rules = nullptr);
-// After a whole turn: what it has reported is counted (count_turn), then events in their order, goals, failures, the
-// end of the human's empire. When a victory and a defeat fall together the victory counts. Does nothing once the map
-// has a result.
+// After a whole turn: what it has reported is counted (count_turn) if the map asks for it, then events in their order,
+// goals, failures, the end of the human's empire. When a victory and a defeat fall together the victory counts. Does
+// nothing once the map has a result.
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state,
                              UsualEnd usual = UsualEnd::none, const TurnRules* rules = nullptr);
 

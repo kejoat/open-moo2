@@ -239,12 +239,50 @@ private:
         }
     }
 
-    // "No ship lost" is true from the first turn on: alone it is reached before anything could happen. Only a warning.
+    // "No ship lost", or no more than there was at the start: on a level without "hold_turns" that is reached before
+    // anything could happen. Only a warning.
     void true_at_once(const std::string& id, std::uint32_t line, const Condition& when, const Number& hold) {
-        const bool waits = std::ranges::any_of(hold.values, [](std::int64_t turns) { return turns > 1; });
-        if (when.kind == ConditionKind::negation && !waits && when.parts.size() == 1 &&
-            sim::counts_from_start(when.parts.front().kind)) {
-            problem(line, Fault::true_at_once, {id}, true);
+        constexpr std::int64_t kWhole = 100;  // per cent
+        bool none = false, enough = false;
+        for (std::size_t i = 0; i < kLevels; ++i) {
+            const bool at_once = hold.values[i] <= 1;
+            none = none || (at_once && only_from_start(when));
+            enough = enough || (at_once && when.of_start && when.amount.values[i] <= kWhole);
+        }
+        if (none || enough) {
+            problem(line, none ? Fault::true_at_once : Fault::start_is_enough, {id}, true);
+        }
+    }
+
+    // Whether `lost` comes true at the latest when the goal `not kept` cannot be reached any more.
+    static bool asks_the_same(const Condition& lost, const Condition& kept) {
+        if (lost.kind == ConditionKind::any) {
+            return std::ranges::any_of(lost.parts, [&](const Condition& part) { return asks_the_same(part, kept); });
+        }
+        bool in_time = true;
+        for (std::size_t i = 0; i < kLevels; ++i) {
+            in_time = in_time && lost.amount.values[i] <= kept.amount.values[i];
+        }
+        return lost.asks == Asks::game && lost.kind == kept.kind && lost.who == kept.who && lost.whom == kept.whom &&
+               lost.place == kept.place && lost.hull == kept.hull && in_time;
+    }
+    // A required goal "lose no ship" that nothing ends after the first loss: the map goes on and cannot be won by it.
+    void never_again(const Map& m, const Goal& g) {
+        const bool ends = std::ranges::all_of(g.until_turn.values, [](std::int64_t turn) { return turn > 0; });
+        if (!g.required || ends || !only_from_start(g.when)) {
+            return;
+        }
+        const Condition& kept = g.when.parts.front();
+        const bool lost =
+            std::ranges::any_of(m.failures, [&](const Failure& f) { return asks_the_same(f.when, kept); }) ||
+            std::ranges::any_of(m.triggers, [&](const Trigger& t) {
+                return asks_the_same(t.when, kept) && std::ranges::any_of(t.then, [&](const Effect& e) {
+                           return e.kind == CampaignOrderKind::end_map ||
+                                  (e.kind == CampaignOrderKind::end_goal && e.ref == g.id);
+                       });
+            });
+        if (!lost) {
+            problem(g.line, Fault::never_again, {g.id}, true);
         }
     }
 
@@ -330,6 +368,7 @@ private:
         for (const Goal& g : m.goals) {
             condition(m, g.when);
             true_at_once(g.id, g.line, g.when, g.hold_turns);
+            never_again(m, g);
             effects(m, g.then);
         }
         for (const Failure& f : m.failures) {
@@ -531,6 +570,7 @@ public:
                 {.when = condition(t.when), .repeat_every = t.repeat_every.at(level_), .then = orders(t.then)});
         }
         out.bases = bases_;
+        out.counts = counts_;
         return out;
     }
 
@@ -569,7 +609,7 @@ public:
     }
 
 private:
-    // The numbers of the start that conditions of the map ask for, each once.
+    // The numbers of the start that conditions of the map ask for, each once; and whether one asks for the counts.
     [[nodiscard]] int base_of(const sim::MissionCondition& c) const {
         const auto found = std::ranges::find_if(bases_, [&c](const sim::MissionCondition& b) {
             return b.kind == c.kind && b.who == c.who && b.star == c.star;
@@ -580,6 +620,7 @@ private:
         for (const Condition& part : c.parts) {
             keep_base(part);
         }
+        counts_ = counts_ || (c.asks == Asks::game && sim::counts_from_start(c.kind));
         if (c.of_start || c.since_start) {
             const sim::MissionCondition asked = condition(c);
             if (asked.base < 0) {
@@ -623,6 +664,7 @@ private:
     Level level_;
     std::vector<std::string> groups_;
     std::vector<sim::MissionCondition> bases_{};
+    bool counts_ = false;
 };
 
 }  // namespace

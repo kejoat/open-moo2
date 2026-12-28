@@ -131,8 +131,8 @@ TEST_CASE("campaign counts: hunger is counted, shown with its numbers, saved and
             const std::string now = std::to_string(people);
             CHECK(contains(text, german ? "150 % der Bevölkerung vom Anfang haben (jetzt " + now + " von"
                                         : "Have 150% of the population of the start (now " + now + " of"));
-            CHECK(contains(text, german ? "Keine Kolonie hungern lassen, 25 Spielzüge hintereinander"
-                                        : "Let no colony go hungry, 25 turns in a row"));
+            CHECK(contains(text, german ? "Keine Kolonie hungern lassen, in den ersten 25 Spielzügen"
+                                        : "Let no colony go hungry, in the first 25 turns"));
             CHECK(contains(text, german ? "hungernde Kolonie (jetzt 0 von 8)" : "in at least 8 turns (now 0 of 8)"));
         }
         for (int turns = 0; turns < 8 && p.hungry() < 3; ++turns) {
@@ -143,6 +143,8 @@ TEST_CASE("campaign counts: hunger is counted, shown with its numbers, saved and
         text = p.goals();
         INFO(text);
         CHECK(contains(text, german ? "hungernde Kolonie (jetzt 3 von 8)" : "in at least 8 turns (now 3 of 8)"));
+        CHECK(contains(text, german ? "in den ersten 25 Spielzügen (nicht mehr möglich)"
+                                    : "in the first 25 turns (no longer possible)"));
 
         // Saved, loaded into another program, and played on from there.
         REQUIRE(app::save_to_slot(p.session, 3, "count").empty());
@@ -184,11 +186,16 @@ TEST_CASE(
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    for (const bool campaign : {true, false}) {
-        INFO("campaign " << campaign);
+    enum class Kind { counts, asks_nothing, no_campaign };
+    for (const Kind kind : {Kind::counts, Kind::asks_nothing, Kind::no_campaign}) {
+        INFO("kind " << static_cast<int>(kind));
+        const bool campaign = kind != Kind::no_campaign, counts = kind == Kind::counts;
         Program p{dir, test::unique_root("campaign-counts-battle") / "saves", Language::english};
         p.start();
-        const auto game = p.session.campaign;
+        const auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
+        CHECK(game->mission.counts);
+        game->mission.counts = counts;  // as in a campaign that asks for none
+        p.session.campaign = game;
         // One of the player's two scouts at home belongs to the neighbour now, and the other one attacks it.
         constexpr std::size_t kKind = 0x11, kOwner = 0x63, kMode = 0x64;
         auto next = std::make_shared<save::SaveFile>(*p.session.save);
@@ -217,7 +224,7 @@ TEST_CASE(
         const std::string error = app::end_turn(p.session, hooks);
         INFO(error);
         REQUIRE(error.empty());
-        CHECK((reported > 0) == campaign);
+        CHECK((reported > 0) == counts);
         if (campaign) {
             sim::MissionCondition fought;
             fought.kind = sim::ConditionKind::battle_fought;
@@ -225,7 +232,9 @@ TEST_CASE(
             fought.whom = 1;
             const auto state = std::make_unique<sim::TurnState>();
             state->num_players = 2;
-            CHECK(sim::condition_value(*state, p.session.campaign->mission, p.session.campaign->state, fought) == 1);
+            CHECK(sim::condition_value(*state, p.session.campaign->mission, p.session.campaign->state, fought) ==
+                  (counts ? 1 : 0));
+            CHECK(p.session.campaign->state.counts.rows().empty() == !counts);
         } else {
             CHECK(game->state.counts.rows().empty());
         }
