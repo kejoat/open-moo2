@@ -899,6 +899,35 @@ TEST_CASE("guide faults: NEXT at a missile warning turns no page and reads no st
     CHECK(warn(false) == second);
 }
 
+TEST_CASE("guide faults: an empty page shows no text of the step before (#2079, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = folder("guide-empty-page");
+    const fs::path campaign = changed_copy(root, {});
+    const fs::path file = campaign / "text" / "en.json";
+    std::string text;
+    {
+        std::ifstream in(file, std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    const std::string name = R"("step.build.1": ")";
+    const std::size_t from = text.find(name);
+    REQUIRE(from != std::string::npos);
+    const std::size_t begin = from + name.size();
+    text.erase(begin, text.find('"', begin) - begin);
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+    Play play(data_dir(), root, 0, 40, campaign);
+    go_to(play, kBuild - 1);
+    CHECK_FALSE(play.guide->layer().shown()->text.empty());
+    while (!box_of(play, kBuild, "galaxy-map") && play.ticks < kMostTicks) {
+        play.step();
+    }
+    REQUIRE(box_of(play, kBuild, "galaxy-map"));
+    CHECK(play.guide->layer().shown()->text.empty());
+}
+
 // What the guide costs in every picture, and what making its pages anew would. Hidden: run it by its tag.
 TEST_CASE("guide faults: time for a picture of the guide (needs MOO2_LBX_DIR)", "[.guide-speed][data]") {
     if (data_dir().empty()) {

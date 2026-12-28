@@ -302,7 +302,7 @@ EditorScreen::Sentences EditorScreen::sentences(const Places& at) const {
             return corner;
         };
         for (editor::Piece& piece : editor::sentence_of(t, plan(), rivals, german())) {
-            piece.text = in_money_of_data(std::move(piece.text));
+            piece.text = editor_parts::shown_piece(std::move(piece), names_.get());
             if (piece.field != FieldKind::none) {
                 const std::int32_t w = width(piece.text) + 2 * kInField;
                 const render::Point corner = put(w);
