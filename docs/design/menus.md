@@ -106,6 +106,11 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
   percent of it. So Y moves under its neighbours in Gameplay and Accessibility, as in the painted words with A, V and Y.
 - **Whole pixels.** In the game menu and on the options screen letters begin on whole pixels and are whole pixels wide: every stem is equally dark.
   On the monitor half pixels are allowed, its painted words are soft.
+- **Soft ends in the game menu and on the options screen** (#1885, measured on the painted words). Letters on whole pixels alone look harder than the
+  painted ones: of all steps in brightness along a row 56 to 70 percent went from dark to metal at once, in the painted words 25 to 33. The painted
+  strokes do not end on whole pixels. In the game menu the pixel left of a stroke is about 7/16 dark, and only the metal at the right of a letter and
+  below it is lighter (light from the upper left; before, ours had light all round). On the options screen 3/16 lie before a stroke, its last pixel
+  keeps 10/16, and there is no light. Colour and height of the letters were right and stay. Tests hold the share of hard steps.
 - In the game menu every word has the full size: the wider buttons have room for Accessibility (77 columns) and Barrierefrei (72).
 - A word of another language that is still too long gets narrower letters by itself.
 
