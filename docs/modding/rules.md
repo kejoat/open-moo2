@@ -31,6 +31,8 @@ of a hull (`design.hull.N.3` to `.7`) at 127, the speeds of a drive (`design.dri
 
 A game that was saved with a number that is no longer allowed still opens: the number is limited, and the log says so.
 
+A building that replaces another one costs less by the price of the replaced one (`economy.building_cost`), so a changed price counts there too.
+
 Two things stand in tables but belong to the program: the date a game begins at (`*.start_stardate`) cannot be changed, and the value of a leader's skill
 (`leaders.skill.N.2` and `.3`) changes only what the window shows, but for the two skills that train crews. `mod check` says both.
 

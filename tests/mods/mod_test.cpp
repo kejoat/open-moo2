@@ -9,6 +9,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../formats/flac_builder.hpp"
@@ -570,4 +571,53 @@ TEST_CASE("mods: the game looks at the head of a packed sound, the tool at all o
     // A sound of 4 MiB and more is none.
     files.back().second.resize(mods::kMostSoundBytes + 1);
     CHECK_FALSE(test::read_mod(files).mod);
+}
+
+TEST_CASE("mods: every value that does not count lost against the one that does (#2157)", "[mods][rules]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const auto contests = [&base](int first, int second, int third) {
+        const auto with = [](const std::string& id, int value) {
+            return mod(id, "\"council.interval\": " + std::to_string(value));
+        };
+        const Wish wish{with("t.a", first), with("t.b", second), with("t.c", third)};
+        std::vector<std::pair<std::size_t, std::size_t>> out;
+        for (const mods::Contest& c : mods::apply_mods(base, wish, {0, 1, 2}, test::shipped_limits()).contests) {
+            out.emplace_back(c.loser, c.winner);
+        }
+        return out;
+    };
+    using Pairs = std::vector<std::pair<std::size_t, std::size_t>>;
+    CHECK(contests(20, 30, 40) == Pairs{{0, 2}, {1, 2}});
+    CHECK(contests(20, 30, 20) == Pairs{{1, 2}});
+    CHECK(contests(30, 30, 30) == Pairs{});
+}
+
+TEST_CASE("mods: no mod is left out because of one that does not count either (#2157)", "[mods]") {
+    const auto not_with = [](const std::string& id) { return R"("not_with": [{"id": ")" + id + "\"}]"; };
+    const auto counting = [](const Wish& wish) {
+        auto out = ids(wish, mods::load_order(wish));
+        std::ranges::sort(out);
+        return out;
+    };
+    using Ids = std::vector<std::string>;
+    // A not with B, B not with C: B is out, so nothing stands against A, in whatever order.
+    Wish chain{mod("t.a", "", not_with("t.b")), mod("t.b", "", not_with("t.c")), mod("t.c")};
+    std::vector<std::size_t> order{0, 1, 2};
+    do {
+        const Wish wish{chain[order[0]], chain[order[1]], chain[order[2]]};
+        CHECK(counting(wish) == Ids{"t.a", "t.c"});
+    } while (std::ranges::next_permutation(order).found);
+    // The one in the way falls because something it needs gives way.
+    const Wish needy{mod("t.a", "", not_with("t.k")),
+                     mod("t.k", "", "", "1.0.0", R"("needs_mods": [{"id": "t.n", "version": "1.0.0"}])"),
+                     mod("t.n", "", not_with("t.c")), mod("t.c")};
+    CHECK(counting(needy) == Ids{"t.a", "t.c"});
+    // In a circle the upper one stays, and the one that only the other one of the circle was against counts, too.
+    const Wish circle{mod("t.a", "", not_with("t.b")), mod("t.b", "", not_with("t.c")),
+                      mod("t.c", "", not_with("t.a"))};
+    CHECK(counting(circle) == Ids{"t.a", "t.b"});
+    // One that needs the mod it is against, through that mod, does not run for ever.
+    const Wish itself{mod("t.a", "", not_with("t.k")),
+                      mod("t.k", "", "", "1.0.0", R"("needs_mods": [{"id": "t.a", "version": "1.0.0"}])")};
+    CHECK(counting(itself).empty());
 }

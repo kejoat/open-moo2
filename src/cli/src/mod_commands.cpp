@@ -30,13 +30,15 @@ constexpr OptionSpec kRulesOption{"--rules", true};
 
 using Tables = content::GameRules;  // raw rules: a mod changes the tables themselves, no game is played here
 
-// The program's own rule tables, or those of --rules.
-Expected<Tables, CommandResult> tables(const Args& args) {
+// The program's own rule tables, or those of --rules. `limited`: gets the numbers of the player's own tables that are
+// beyond a limit narrowed since; the game goes on with them limited, so the tool does, too (#2157).
+Expected<Tables, CommandResult> tables(const Args& args, std::vector<sim::KeptNumber>* limited = nullptr) {
     const auto root = content::find_rule_root(content::executable_dir(), content::from_utf8(args.value("--rules")));
     if (!root) {
         return Unexpected{
             CommandResult{.code = ExitCode::unavailable, .error_code = "rules-not-found", .message = root.error()}};
     }
+    const sim::KeptNumbers running(limited);
     auto rules = content::load_game_rules(*root);  // raw rules: see Tables
     if (!rules) {
         return Unexpected{failure("bad-rules", rules.error())};
@@ -60,7 +62,8 @@ struct Checked {
     mods::ReadMod read{};
 };
 Expected<Checked, CommandResult> check(const Args& args) {
-    auto rules = tables(args);
+    std::vector<sim::KeptNumber> limited;
+    auto rules = tables(args, &limited);
     if (!rules) {
         return Unexpected{rules.error()};
     }
@@ -90,8 +93,8 @@ Expected<Checked, CommandResult> check(const Args& args) {
     if (out.read.mod) {
         // Each number is allowed; whether all of them together are, the readers of the tables say.
         const auto changed = mods::apply_mods(*out.rules.numbers, {out.read.mod}, {0}, limits);
-        if (const auto all = content::game_rules_of(changed.numbers); !all) {
-            package::Problem clash = mods::clash_of(all.error(), {out.read.mod}, {0}, limits).problem;
+        if (const std::string fault = content::new_numbers_fault(*out.rules.numbers, changed.numbers); !fault.empty()) {
+            package::Problem clash = mods::clash_of(fault, {out.read.mod}, {0}, limits).problem;
             // With the numbers of the mods it needs it may be all right: the game looks at them together.
             if (!out.read.mod->head.needs_mods.empty()) {
                 clash.warning = true;
@@ -99,6 +102,17 @@ Expected<Checked, CommandResult> check(const Args& args) {
                 clash.text.de += " (ohne die Mods, die er braucht)";
             }
             out.read.problems.push_back(std::move(clash));
+        }
+    }
+    for (const sim::KeptNumber& n : limited) {
+        if (!n.twice) {  // a research branch that stands twice is beyond no limit
+            package::tell(out.read.problems,
+                          {.warning = true,
+                           .text = {std::format("your rule tables: {}: {} is outside {}..{}, the game takes {}",
+                                                n.where, n.value, n.lowest, n.highest, n.used),
+                                    std::format("deine Regeltabellen: {}: {} liegt außerhalb von {} bis {}, das Spiel "
+                                                "nimmt {}",
+                                                n.where, n.value, n.lowest, n.highest, n.used)}});
         }
     }
     return out;

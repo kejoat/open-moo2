@@ -362,7 +362,7 @@ TEST_CASE("network messages: a list has nothing that could look like something e
     CHECK(refused([](app::GameList& l) { l.mods[0].id = "home/somebody"; }));
     CHECK(refused([](app::GameList& l) { l.data_number = "12"; }));
     CHECK(refused([](app::GameList& l) { l.rules_hash[3] = 'G'; }));
-    CHECK(refused([](app::GameList& l) { l.mods.resize(65); }));
+    CHECK(refused([](app::GameList& l) { l.mods.resize(201); }));
     // The reader refuses the same: a sign in the version changed on its way.
     Bytes bytes = made(app::write_list(some_list()));
     REQUIRE(app::read_list(bytes).has_value());

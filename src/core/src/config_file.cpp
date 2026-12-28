@@ -598,34 +598,36 @@ Key own_rules_key(std::string name, std::string meaning,
 
 // The list of the window Mods; the order counts, so it is not sorted as the rules are.
 Key mods_key() {
-    constexpr std::size_t kMost = 200, kLongest = 100;
-    return {
-        .name = "mods",
-        .meaning =
-            "The mods of the window Mods in their order: id and first digits of the file's number, with a minus "
-            "in front of those that are switched off. Only in the Remake; they count for the next new game.",
-        .values = "empty, or entries like the example with commas between them",
-        .example = "example.busy-yards:1a2b3c4d, -example.other:folder",
-        .read =
-            [](PlayerConfig& c, std::string_view text) {
-                std::vector<std::string> mods;
-                while (!text.empty()) {
-                    const std::size_t comma = std::min(text.find(','), text.size());
-                    const std::string_view one = trim(text.substr(0, comma));
-                    text.remove_prefix(std::min(comma + 1, text.size()));
-                    if (one.empty()) {
-                        continue;
+    // The window keeps the list at 200 unless more than that are switched on: none of those is refused (#2157).
+    constexpr std::size_t kMost = 1000, kLongest = 100;
+    return {.name = "mods",
+            .meaning =
+                "The mods of the window Mods in their order: id and first digits of the file's number, with a minus "
+                "in front of those that are switched off. Only in the Remake; they count for the next new game.",
+            .values = "empty, or entries like the example with commas between them",
+            .example = "example.busy-yards:1a2b3c4d, -example.other:folder",
+            .read =
+                [](PlayerConfig& c, std::string_view text) {
+                    std::vector<std::string> mods;
+                    while (!text.empty()) {
+                        const std::size_t comma = std::min(text.find(','), text.size());
+                        const std::string_view one = trim(text.substr(0, comma));
+                        text.remove_prefix(std::min(comma + 1, text.size()));
+                        if (one.empty()) {
+                            continue;
+                        }
+                        if (one.size() > kLongest || one.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.:-") !=
+                                                         std::string_view::npos) {
+                            return false;
+                        }
+                        if (mods.size() < kMost) {  // a list by hand beyond any folder keeps its beginning
+                            mods.emplace_back(one);
+                        }
                     }
-                    if (one.size() > kLongest || mods.size() == kMost ||
-                        one.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.:-") != std::string_view::npos) {
-                        return false;
-                    }
-                    mods.emplace_back(one);
-                }
-                c.comfort.mods = std::move(mods);
-                return true;
-            },
-        .write = [](const PlayerConfig& c) { return Lines{joined(c.comfort.mods)}; }};
+                    c.comfort.mods = std::move(mods);
+                    return true;
+                },
+            .write = [](const PlayerConfig& c) { return Lines{joined(c.comfort.mods)}; }};
 }
 
 Key build_list_key() {
