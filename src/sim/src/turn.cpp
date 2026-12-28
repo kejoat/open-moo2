@@ -145,6 +145,15 @@ private:
     std::vector<std::pair<RecordTable*, RecordTable*>> swaps_;
 };
 
+// The ranges n of the draws rnd(n) from `first` on, for the log: they are compared with a recording of the original.
+std::string draw_ranges(const std::vector<Draw>& draws, std::size_t first) {
+    std::vector<std::uint32_t> ranges;
+    for (std::size_t k = first; k < draws.size(); ++k) {
+        ranges.push_back(draws[k].n);
+    }
+    return joined(ranges);
+}
+
 // What every step gets: the state, the rules, the hooks, the report, and the number of the running step.
 struct Ctx {
     TurnState& ts;
@@ -3152,6 +3161,10 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         rep.runs.push_back(run);
         OPENMOO2_LOG_DEBUG("sim", "turn {} step {} {}: draws={} effects={} hooked={}", turn_text(ts.stardate),
                            info.number, info.label, run.draws, run.effects, run.hooked);
+        if (run.draws > 0) {
+            OPENMOO2_LOG_TRACE("sim", "turn {} step {}: rnd of {}", turn_text(ts.stardate), info.number,
+                               draw_ranges(ts.draws, run.first_draw));
+        }
         if (hooks.after_step) {
             hooks.after_step(ts, run);
         }
