@@ -106,8 +106,8 @@ SettledSidecar settle_sidecar(const std::filesystem::path& path);
 // `origin_sha256`: kOriginNewGame and empty for a game started in the remake). What a newer program left in the file
 // (`settings.kept`) goes back into it, unless the game would not fit any more. Through a temporary file. Returns the
 // error text, empty on success, with `written` as above.
-[[nodiscard]] std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save,
-                                            const Sidecar& settings, std::string_view origin,
-                                            std::string_view origin_sha256, SaveContent* written = nullptr);
+[[nodiscard]] std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save, Sidecar settings,
+                                            std::string_view origin, std::string_view origin_sha256,
+                                            SaveContent* written = nullptr);
 
 }  // namespace openmoo2::save

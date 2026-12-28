@@ -53,7 +53,7 @@ is not kept itself. A save without a name at the first date that somebody copies
 Classic keeps another game, too, although the original would simply write over the file: it is the player's, there would be no way back, and no rule of the game
 depends on it. It shows no box of its own.
 
-A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
+A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580): the session knows their size and SHA-256 (#1954). Anything else gets
 the whole check. No other OpenMOO2 can write there between that look and the write ([`kept-games.md`](kept-games.md) "Several programs").
 
 ### Damaged files (#574)

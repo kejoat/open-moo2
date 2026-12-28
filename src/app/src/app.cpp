@@ -867,7 +867,7 @@ std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text) 
 
 // The companion data of a save: mode, options, journal, message log, notes, waits, scouts, replay, rule tables.
 // written is the save the replay is encoded against (nullptr: the session's).
-save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written) {
+save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written, bool recording) {
     save::Sidecar sc;
     const Version v = version();
     OPENMOO2_LOG_TRACE("app", "make_sidecar: mode {}", static_cast<int>(session.game_mode));
@@ -903,12 +903,8 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     write_campaign(session, written, sc);
     if (written != nullptr) {
         sc.before_orders = save::before_orders_lines(*written);
-        if (unread != nullptr) {
-            ReplayRecorder until_then = session.replay;
-            until_then.back_to(unread->replay);
-            sc.replay = until_then.encode(session, *written);
-        } else {
-            sc.replay = session.replay.encode(session, *written);
+        if (recording) {
+            sc.replay = session.replay.encode(session, *written, unread != nullptr ? &unread->replay : nullptr);
         }
     }
     if (invader_tables_saved(session) && session.invader_prices) {
@@ -925,9 +921,9 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
 
 // After a save was written (`error` empty): the session knows its content (#580).
 static std::string written(const Session& session, const save::SaveFile& save, const std::filesystem::path& path,
-                           save::SaveContent content, std::string error) {
+                           const save::SaveContent& content, std::string error) {
     if (error.empty()) {
-        remember_own_file(session, path, std::move(content), game_of(session, save), running_progress(session, save));
+        remember_own_file(session, path, content, game_of(session, save), running_progress(session, save));
     }
     return error;
 }
@@ -989,7 +985,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
         }
         save::SaveContent content;
         std::string error = save::write_save_with_sidecar(path, shown, make_sidecar(session, &shown), &content);
-        return written(session, shown, path, std::move(content), std::move(error));
+        return written(session, shown, path, content, std::move(error));
     }
     std::string ext = content::to_utf8(path.extension());
     std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -1027,7 +1023,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
     save::SaveContent content;
     std::string error =
         save::write_remake_game(path, save, make_sidecar(session, &save), origin, session.origin_sha256, &content);
-    return written(session, save, path, std::move(content), std::move(error));
+    return written(session, save, path, content, std::move(error));
 }
 
 // dir/stem with the suffix of the game's mode: .GAM in Classic, the Remake suffix else.
@@ -1327,7 +1323,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         session.rules_notice = std::move(rules_notice);
     }
     if (loaded_content) {
-        remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game), loaded_progress);
+        remember_own_file(session, load_path, *loaded_content, std::move(loaded_game), loaded_progress);
+        loaded_content.reset();  // many megabytes in a long game
         session.own_files->loaded_from = load_path;
     }
     if (std::error_code there; std::filesystem::exists(load_path, there)) {
@@ -1401,6 +1398,9 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     session.save = as_read;
     session.replay.load(session, session.sidecar ? std::span<const std::uint8_t>{session.sidecar->replay}
                                                  : std::span<const std::uint8_t>{});
+    if (session.sidecar) {
+        session.sidecar->replay = {};  // the recorder has it now
+    }
     session.save = save;
     if (const auto width = save::fleet_panel_width(*save)) {
         *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
@@ -3766,7 +3766,11 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (!decided && !rules.small.fix_job_memory) {
         session.replay.jobs(session, jobs_before, fresh_jobs, state->job_memory);
     }
+    const bool fitted = session.replay.fits();
     session.replay.turned(session, std::move(recorded), *before);
+    if (fitted && !session.replay.fits()) {
+        tell_replay_too_large(session);
+    }
     // The original plays only the button's click here (recorded, docs/re/game-audio.md); the sound is the Remake's own.
     if (session.program_is_remake()) {
         session.pending_effects.push_back({.effect = audio::Effect::new_turn});
@@ -4353,8 +4357,9 @@ ui::Transition notice(Session& session, const std::string& text) {
     auto box = std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap);
     // Seen in the original (#409): once no ship is left to send, its notices here ignore Escape.
     if (session.save && session.rules) {
-        const auto view = save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy,
-                                                     session.save_name, session_view_options(session));
+        const auto view =
+            save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy, session.save_name,
+                                       session_view_options(session), save::ListTrips::left_out);
         if (view && ui::planets_list_none_free(*view)) {
             box->ignore_escape();
         }
@@ -4494,7 +4499,8 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     // ship).
     if (session.rules) {
         if (auto view = save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy,
-                                                   session.save_name, session_view_options(session))) {
+                                                   session.save_name, session_view_options(session),
+                                                   save::ListTrips::left_out)) {
             ui::name_planet_guards(*view, *session.assets);
             const std::string_view guard = sim::planet_guard(*view, star, planet);
             if (!guard.empty()) {
@@ -4537,7 +4543,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
 // same turns as the line under the map (nebulae, officers and rival zones count).
 Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
     auto view = save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy,
-                                           session.save_name, session_view_options(session));
+                                           session.save_name, session_view_options(session), save::ListTrips::left_out);
     if (view) {
         ui::name_planet_guards(*view, *session.assets);
         if (session.program_is_remake()) {
@@ -4545,17 +4551,20 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
         }
         show_names(session, *view);
     }
-    auto state = view && !view->ships.empty() ? planner_state(session) : std::nullopt;
-    if (!state) {
+    if (!view || view->ships.empty()) {
         return view;
     }
+    auto state = planner_state(session);
     const auto rules = play_rules(session);
     for (sim::PlanetsListShip& ship : view->ships) {
+        const auto plans = state ? sim::plan_moves(*state, *rules, session.viewer, {ship.slot})
+                                 : std::vector<std::optional<sim::MovePlan>>{};
         for (std::size_t s = 0; s < ship.eta.size(); ++s) {
-            const auto plan = sim::plan_move(*state, *rules, session.viewer, {ship.slot}, static_cast<std::uint8_t>(s));
-            if (plan && !plan->refused) {
-                ship.eta[s] = plan->ok ? static_cast<std::uint8_t>(std::min<int>(plan->eta, 254)) : 255;
-                ship.blocked[s] = plan->blocked ? 1 : 0;
+            if (s < plans.size() && plans[s] && !plans[s]->refused) {
+                ship.eta[s] = plans[s]->ok ? static_cast<std::uint8_t>(std::min<int>(plans[s]->eta, 254)) : 255;
+                ship.blocked[s] = plans[s]->blocked ? 1 : 0;
+            } else {  // a ship that takes no orders now, or the flux: what the save alone says
+                save::plan_list_trip(*session.save, *view, ship, s);
             }
         }
     }

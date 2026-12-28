@@ -397,20 +397,23 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
     return {};
 }
 
-std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save, const Sidecar& settings,
+std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save, Sidecar settings,
                               std::string_view origin, std::string_view origin_sha256, SaveContent* written) {
     log::hide_folder(path.parent_path());
-    std::optional<Sidecar> carried = settings;
+    std::vector<std::uint8_t> replay = std::move(settings.replay);  // many megabytes in a long game: never copied here
+    settings.replay.clear();
+    const std::optional<Sidecar> carried = std::move(settings);
     auto remake = from_original_save(save, carried, origin, origin_sha256, path_to_text(path));
     if (!remake) {
         return remake.error().message;
     }
-    if (!settings.remake_version.empty()) {
-        remake->meta.remake_version = settings.remake_version;
+    remake->replay = std::move(replay);
+    if (!carried->remake_version.empty()) {
+        remake->meta.remake_version = carried->remake_version;
     }
     Bytes bytes;
     auto stored = write_remake_save_file(path, *remake, &bytes);
-    if (!stored && stored.error().code == RemakeErrorCode::too_large && settings.kept) {
+    if (!stored && stored.error().code == RemakeErrorCode::too_large && carried->kept) {
         // What a newer program left in the file takes the room the game needs: the game comes first.
         OPENMOO2_LOG_WARN("save", "'{}': the parts of a newer program do not fit any more and are left out: {}",
                           log::path_str(path), stored.error().message);

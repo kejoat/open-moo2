@@ -1089,13 +1089,24 @@ std::string write_auto_save(const Session& session, const fs::path& spared) {
     return err.empty() || session.program_is_classic() ? err : write_second_place(session, dir, std::move(err));
 }
 
+// The settings and what goes with them as a save of `game` would hold them now, to compare them later: in the place of
+// the recording stands its SHA-256, for in a long game it has many megabytes.
+static save::Sidecar settings_mark(const Session& session, const save::SaveFile& game) {
+    save::Sidecar out = make_sidecar(session, &game);
+    if (!out.replay.empty()) {
+        const Sha256Digest digest = replay_digest(out.replay);
+        out.replay = std::vector<std::uint8_t>(digest.begin(), digest.end());
+    }
+    return out;
+}
+
 void remember_loaded_state(Session& session, const fs::path& file) {
     if (session.game_is_classic() || !session.save) {
         return;
     }
     OwnFiles& own = *session.own_files;
     own.loaded_game = game_to_save(session);
-    own.loaded_settings = std::make_shared<const save::Sidecar>(make_sidecar(session, own.loaded_game.get()));
+    own.loaded_settings = std::make_shared<const save::Sidecar>(settings_mark(session, *own.loaded_game));
     own.loaded_from = file;
     own.looked_at.reset();
 }
@@ -1144,7 +1155,7 @@ bool nothing_played(const Session& session) {
     if ((game != own.loaded_game && !looked) || !still_holds(session, own.loaded_from)) {
         return false;
     }
-    save::Sidecar now = make_sidecar(session, own.loaded_game.get());
+    save::Sidecar now = settings_mark(session, *own.loaded_game);
     if (looked) {  // the traces stand in these two as well
         now.journal = own.loaded_settings->journal;
         now.replay = own.loaded_settings->replay;
@@ -1323,14 +1334,14 @@ std::string further_state_question(const Session& session, const FurtherState& f
                             further.campaign ? "campaign" : "game", there, played, chosen);
 }
 
-void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game,
-                       GameProgress progress) {
+void remember_own_file(const Session& session, const fs::path& file, const save::SaveContent& content,
+                       GameIdentity game, GameProgress progress) {
     OwnFiles& own = *session.own_files;
-    own.files.insert_or_assign(file, OwnFile{std::move(content), std::move(game), progress});
+    own.files.insert_or_assign(file, own_file(content, std::move(game), progress));
     // The loaded file has another state now: whoever takes the order back has a game that is in no file (#1451).
     if (file == own.loaded_from && own.loaded_game && own.loaded_settings &&
         (game_to_save(session) != own.loaded_game ||
-         make_sidecar(session, own.loaded_game.get()) != *own.loaded_settings)) {
+         settings_mark(session, *own.loaded_game) != *own.loaded_settings)) {
         own.loaded_game.reset();
     }
 }

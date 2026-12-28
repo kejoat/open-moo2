@@ -303,8 +303,10 @@ void HostTable::send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bo
     if (copy) {
         std::optional<save::Sidecar> sidecar;
         if (beside) {
-            sidecar = save::with_other_numbers(save::copy_sidecar_for(make_sidecar(session_), *session_.save, empire),
-                                               numbers, *session_.save, false);
+            // The recording is nothing for his eyes, so it is not put together either.
+            sidecar = save::with_other_numbers(
+                save::copy_sidecar_for(make_sidecar(session_, nullptr, false), *session_.save, empire), numbers,
+                *session_.save, false);
         }
         auto bytes = copy_to_bytes(*copy, sidecar);
         if (bytes) {
