@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -244,6 +245,24 @@ TEST_CASE("rules screen: the scroll bar belongs to the list and toggles nothing"
     CHECK_FALSE(s.dragging());
     CHECK(f.screen->state().enabled.empty());
     CHECK(render::intersect(ui::rules_line_rect(3), ui::rules_scroll_rect({640, 480}, RuleMode::classic)).empty());
+}
+
+// The rule texts are written with BC; a player with German data counts MC everywhere else (#1936).
+TEST_CASE("rules screen: an explanation counts money in the unit of the player's data", "[ui][rules]") {
+    static constexpr std::array<RuleOptionDef, 1> kMoney{
+        {{"fix.area.m", RuleOptionKind::fix, true, true, "M", "M-de", "with 65,000 BC", "ab 65.000 BC oder 1 BC"}}};
+    for (const std::string_view unit : {"MC", "BC"}) {
+        auto art = std::make_shared<ui::ConsoleArt>();
+        art->help = std::make_shared<ui::HelpBoxArt>();
+        art->money = unit;
+        ui::RulesScreen screen(art, kMoney, RuleMode::classic, {}, nullptr, Language::german);
+        ui::InputEvent e = click(ui::rules_line_rect(1));
+        e.button = ui::MouseButton::right;
+        const ui::Transition t = screen.handle(e);
+        const auto* help = dynamic_cast<const ui::HelpBoxScreen*>(t.next.get());
+        REQUIRE(help != nullptr);
+        CHECK(help->text() == std::format("ab 65.000 {0} oder 1 {0}", unit));
+    }
 }
 
 TEST_CASE("rules screen: headings group the options and take no click", "[ui][rules]") {
