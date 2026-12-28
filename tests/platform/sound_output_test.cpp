@@ -12,13 +12,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <numbers>
 #include <string>
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "file_device.hpp"
 #include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
@@ -29,56 +29,12 @@ using namespace openmoo2;
 
 namespace {
 
-// The driver that writes into a file, while it lives.
-class FileDevice {
-public:
-    explicit FileDevice(const std::filesystem::path& file) {
-        SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "disk", SDL_HINT_OVERRIDE);
-        SDL_SetHintWithPriority(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, file.string().c_str(), SDL_HINT_OVERRIDE);
-        started_ = SDL_InitSubSystem(SDL_INIT_AUDIO);
-        const char* driver = started_ ? SDL_GetCurrentAudioDriver() : nullptr;
-        there_ = driver != nullptr && std::string{driver} == "disk";
-    }
-    ~FileDevice() {
-        if (started_) {
-            SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        }
-        SDL_ResetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE);
-        SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
-    }
-    FileDevice(const FileDevice&) = delete;
-    FileDevice& operator=(const FileDevice&) = delete;
-    [[nodiscard]] bool there() const { return there_; }
-
-private:
-    bool started_ = false;
-    bool there_ = false;
-};
-
 // A wave as loud as 8 bits can be.
 std::vector<std::uint8_t> loud(std::uint32_t rate, std::uint32_t pitch) {
     std::vector<std::uint8_t> out(rate / 2);
     for (std::size_t i = 0; i < out.size(); ++i) {
         out[i] = static_cast<std::uint8_t>(
             128.0 + 127.0 * std::sin(2.0 * std::numbers::pi * pitch * static_cast<double>(i) / rate));
-    }
-    return out;
-}
-
-// The samples in the file, by the format of the device.
-std::vector<float> samples_of(const std::filesystem::path& file, SDL_AudioFormat format) {
-    std::ifstream in(file, std::ios::binary);
-    std::vector<char> bytes{std::istreambuf_iterator<char>(in), {}};
-    std::vector<float> out;
-    if (format == SDL_AUDIO_F32) {
-        out.resize(bytes.size() / sizeof(float));
-        std::copy_n(bytes.begin(), out.size() * sizeof(float), reinterpret_cast<char*>(out.data()));
-    } else if (format == SDL_AUDIO_S16) {
-        std::vector<std::int16_t> whole(bytes.size() / 2);
-        std::copy_n(bytes.begin(), whole.size() * 2, reinterpret_cast<char*>(whole.data()));
-        for (const std::int16_t v : whole) {
-            out.push_back(static_cast<float>(v) / 32768.0F);
-        }
     }
     return out;
 }
@@ -92,7 +48,7 @@ TEST_CASE("sound output: 33 loud streams reach the card without being cut off", 
         const std::filesystem::path file = dir / name;
         SDL_AudioSpec spec{};
         {
-            const FileDevice device(file);
+            const test::FileDevice device(file);
             REQUIRE(device.there());
             const platform::SoundOutput output;
             std::vector<std::unique_ptr<audio::AudioSink>> streams;
@@ -106,7 +62,7 @@ TEST_CASE("sound output: 33 loud streams reach the card without being cut off", 
                 [&] { return std::ranges::all_of(streams, [](const auto& s) { return s->queued_bytes() == 0; }); }));
             REQUIRE(SDL_GetAudioDeviceFormat(0xFFFFFFFFU, &spec, nullptr));
         }
-        return samples_of(file, spec.format);
+        return test::samples_of(file, spec.format);
     };
     const auto at_full = [](const std::vector<float>& s) {
         return std::ranges::count_if(s, [](float v) { return std::abs(v) >= 0.9999F; });
@@ -196,7 +152,7 @@ TEST_CASE("sound output: a sound with a place reaches the card as loud as it sho
         const std::filesystem::path file = dir / std::to_string(percent);
         SDL_AudioSpec spec{};
         {
-            const FileDevice device(file);
+            const test::FileDevice device(file);
             REQUIRE(device.there());
             const platform::SoundOutput output(library);
             output.listen(audio::Listening::speakers);
@@ -208,7 +164,7 @@ TEST_CASE("sound output: a sound with a place reaches the card as loud as it sho
             REQUIRE(SDL_GetAudioDeviceFormat(0xFFFFFFFFU, &spec, nullptr));
         }
         REQUIRE(spec.channels == 2);
-        const std::vector<float> mix = samples_of(file, spec.format);
+        const std::vector<float> mix = test::samples_of(file, spec.format);
         REQUIRE(mix.size() > 20000);
         // The highest point of each side is that of the tone.
         std::array<float, 2> top{};

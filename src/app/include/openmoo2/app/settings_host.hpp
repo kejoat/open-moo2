@@ -51,6 +51,7 @@ struct SettingsHost {
     ProgramSwitch vsync{};
     ProgramSwitch original_pointer{};
     std::function<std::vector<std::string>()> sound_devices{};  // their names, asked at every picture of a page
+    std::function<int()> sound_channels{};                      // of the device in use; unset = two
     ui::SettingsScreen::ActionHandler other{};                  // "import", "replay"
     std::function<render::Size()> canvas{};  // the canvas a battle gets now, for the tiles of its panel
     // Nothing but the galaxy map lies under the settings: only there the rules of a running game can be changed

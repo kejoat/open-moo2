@@ -695,7 +695,8 @@ TEST_CASE("game sound: Classic gets the samples of the archives as they are, wha
     stored.master_volume = 30;
     stored.clicks_volume = 10;
     stored.films_volume = 0;
-    stored.background_mute = stored.music_crossfade = stored.music_ducking = stored.clean_sound = true;
+    stored.background_mute = stored.music_crossfade = stored.music_ducking = stored.clean_sound = stored.music_rear =
+        true;
     stored.music_choice = MusicChoice::all;
     stored.speakers = Speakers::headphones;
     const ComfortSettings in_use = effective_comfort_settings(stored, true);
@@ -876,15 +877,29 @@ TEST_CASE("game sound: the library gets one channel and the place, also for a so
     REQUIRE(out.play_effect(2, 0));
     CHECK_FALSE(sinks.at(2)->place);
     CHECK(sinks.at(2)->format == audio::PcmFormat{kRate, 1});
+    // A blast says that it is one, also while it fades (#1879).
+    const std::uint8_t blast = audio::effect_entry(audio::Effect::blast_8);
+    REQUIRE(out.play_effect_at(blast, 0, place));
+    CHECK(sinks.at(3)->place == audio::EffectPlace{.across = 130, .away = 30, .blast = true});
+    out.fade_effect(blast);
+    CHECK(sinks.at(3)->place == audio::EffectPlace{.across = 130, .away = 30, .blast = true});
 }
 
 TEST_CASE("game sound: which way to listen the settings mean, and when the library hears of it (#1878)",
           "[app][audio]") {
     ComfortSettings stored;
-    CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::speakers);
-    for (const Speakers two : {Speakers::stereo, Speakers::surround_51, Speakers::surround_71}) {
-        stored.speakers = two;
-        CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::speakers);
+    CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::by_device);
+    CHECK_FALSE(app::rear_music_of(effective_comfort_settings(stored, false)));
+    stored.music_rear = true;
+    for (const auto& [chosen, how] : {std::pair{Speakers::automatic, audio::Listening::by_device},
+                                      {Speakers::stereo, audio::Listening::speakers},
+                                      {Speakers::surround_51, audio::Listening::surround_51},
+                                      {Speakers::surround_71, audio::Listening::surround_71}}) {
+        stored.speakers = chosen;
+        CHECK(app::listening_of(effective_comfort_settings(stored, false)) == how);
+        CHECK(app::rear_music_of(effective_comfort_settings(stored, false)) == how);
+        CHECK_FALSE(app::listening_of(effective_comfort_settings(stored, true)));
+        CHECK_FALSE(app::rear_music_of(effective_comfort_settings(stored, true)));
     }
     stored.speakers = Speakers::headphones;
     CHECK(app::listening_of(effective_comfort_settings(stored, false)) == audio::Listening::headphones);
@@ -914,6 +929,9 @@ TEST_CASE("game sound: Classic never loads the sound library, the Remake does (#
     for (const bool silent : {false, true}) {
         const app::SoundSystem classic = app::sound_of_player(silent, true);
         CHECK_FALSE(classic.listen);
+        CHECK_FALSE(classic.music);
+        CHECK_FALSE(classic.music_to_rear);
+        CHECK_FALSE(classic.look_at_speakers);
         app::GameSound out(&files, classic, 100, 100);
         audio::GameAudio music(out, 1U);
         app::take_sound_settings(out, music, effective_comfort_settings(stored, true));

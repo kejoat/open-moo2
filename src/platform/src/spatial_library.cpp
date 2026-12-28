@@ -136,6 +136,19 @@ const char* take_functions(Module module, SpatialLibrary& to) {
     if (missing == nullptr) {
         take(to.text_at, "alGetStringiSOFT");
         missing = nullptr;
+        take(to.new_effects, "alGenEffects");
+        take(to.delete_effects, "alDeleteEffects");
+        take(to.effect_int, "alEffecti");
+        take(to.new_slots, "alGenAuxiliaryEffectSlots");
+        take(to.delete_slots, "alDeleteAuxiliaryEffectSlots");
+        take(to.slot_int, "alAuxiliaryEffectSloti");
+        take(to.new_filters, "alGenFilters");
+        take(to.delete_filters, "alDeleteFilters");
+        take(to.filter_int, "alFilteri");
+        take(to.filter_float, "alFilterf");
+        take(to.set_three, "alSource3i");
+        to.effects = missing == nullptr;
+        missing = nullptr;
     }
     return missing;
 }

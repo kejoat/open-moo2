@@ -121,6 +121,8 @@ struct Volumes {
 [[nodiscard]] SoundGroup group_of_entry(std::uint8_t entry) noexcept;
 // Whether the music steps back for this entry (#1877): what blows up, a boarding, the call of a new turn.
 [[nodiscard]] bool music_steps_back_for(std::uint8_t entry) noexcept;
+// Whether it blows something up: such a sound also comes from the speaker for deep sounds, where there is one (#1879).
+[[nodiscard]] bool is_blast(std::uint8_t entry) noexcept;
 
 // Where in its scene an effect happens (#1979): pixels of the battlefield, or of the picture of the ground combat,
 // where the two sides move apart in a wide window. The screen makes an EffectPlace of it when the picture is shown.
@@ -135,6 +137,7 @@ struct EffectSpot {
 struct EffectPlace {
     int across = 0;
     int away = 0;
+    bool blast = false;  // is_blast() of the sound that comes from here; the backend fills it in
     friend bool operator==(const EffectPlace&, const EffectPlace&) = default;
 };
 // Of a spot at (x, y) from the picture's corner, `width` by `height` large.

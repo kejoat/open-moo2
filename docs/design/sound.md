@@ -1,6 +1,6 @@
 # The sound of the Remake
 
-Status 2026-12-28 (#1873, #1874, #1876, #1878). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
+Status 2026-12-28 (#1873, #1874, #1876, #1878, #1879). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
 the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything below.
 
 ## Who does what
@@ -13,6 +13,7 @@ the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything b
 | `audio::AudioSink`: `platform::AudioStream`, `NullSink` | one stream of samples |
 | `platform::SoundOutput` | the one device of the Remake; `audio::Limiter` works on the finished mix |
 | `platform::SpatialMixer` | OpenAL Soft: the sounds with a place, as one more stream of that device |
+| `audio::RearMusic` | the soft copy of the music for the speakers behind |
 
 ## Volumes
 
@@ -21,7 +22,7 @@ What is heard = the volume of the kind (music, effects, clicks, films) within th
 
 ## Places
 
-Steps 1 to 3 of `spatial-sound.md`. An order of a sound (`EffectOrder`) says where in its scene it happens (`spot`): the muzzle, the ship, the target,
+Steps 1 to 4 of `spatial-sound.md`. An order of a sound (`EffectOrder`) says where in its scene it happens (`spot`): the muzzle, the ship, the target,
 the planet, the soldier. `TacticalPlayer::place_sounds` works it out from the event of the battle; nothing goes back into the rules. When its picture is shown, the screen makes a `place`
 of it: across from -100 (left edge) to 100 (right edge), and how far beyond an edge. So it counts from the middle of what is shown, in a wide window too. `audio::gains_at` makes the
 loudness of the two sides: at the edge 60 percent of the way to one side, both together equally loud everywhere; beyond the edge quieter, half a picture away about 55 percent, never below 35.
@@ -38,7 +39,7 @@ OpenAL Soft works out what a place does to a sound (#1878). It is a file of its 
 full path when the settings of the Remake first ask for places, so never in the middle of a battle. Classic, `--mute` and runs without a window never load it (`SoundSystem::listen` is unset there).
 
 - **One way for all sounds.** The voices, volumes, fades and the device stay ours. `AudioSink::open_at` opens a voice at a place; for `AudioStream` that is a source of
-  the library instead of an SDL stream, with the same position, volume and end. The library gives 48,000 samples a second for two channels into memory; they are one SDL
+  the library instead of an SDL stream, with the same position, volume and end. The library gives 48,000 samples a second for two, six or eight channels into memory; they are one SDL
   stream of the Remake's device, so SDL fits them to the sound card, and the limiter comes after the sum. The library's own limiter is off.
 - **Two speakers:** exactly the two sides of `audio::gains_at`; the mixer works out the angle and the loudness from which the library makes them. A test compares both.
 - **Headphones** (`speakers = headphones`): `audio::head_place` gives the direction. The edge of the picture is 50 degrees to the side; far beyond it a sound goes on to at
@@ -51,8 +52,24 @@ full path when the settings of the Remake first ask for places, so never in the 
 
 The recipe and both patches: `cmake/vcpkg-ports/openmoo2-openal`. Exchanging the file: [`../installation.md`](../installation.md#the-sound-library).
 
-**Places for the next steps.** More speakers (#1879): another value of `audio::Listening`, its format in `SpatialMixer::Impl::format`, and `kChannels` becomes a number of the mixer; the
-order of the channels is the one SDL has. Rooms (#1880): one effect slot of the mixer (`ALC_MAX_AUXILIARY_SENDS` is 0 today), its echo goes on in the same stream after the last sound.
+**A place for the next step.** Rooms (#1880): one more effect slot of the mixer (`ALC_MAX_AUXILIARY_SENDS` is 0 for two speakers and headphones today), its echo goes on in the same stream after the last sound.
+
+## More speakers
+
+5.1 and 7.1 (#1879), Remake only.
+
+- **How many there are, the system says.** `SDL_GetAudioDeviceFormat` gives the channels of the device: 8 and more = 7.1, 6 and 7 = 5.1, fewer = two speakers. `audio::listening_on` makes of the player's wish
+  what is played: the choice goes before, but never more speakers than there are. So a PC with two speakers sounds as before, whatever the file says.
+- **They can change while the game runs:** another device is the default, the player chooses another one, or sets it up anew in the system. SDL says so (`EventType::sound_speakers`), and
+  `SoundOutput::look_at_speakers` fits the library and the music to it. What plays goes on.
+- **Places:** `audio::ring_place`. The edges of the picture are 40 degrees to each side, so a little beside the front speakers; what is beyond the edge goes on to the sides, at most 110 degrees. As loud together as
+  with two speakers within 1.5 dB.
+- **The speaker for deep sounds** gets the part below 110 Hz of what blows up (`audio::is_blast`, `audio::deep_part`), through the library's effect for that speaker. The other speakers play the blast as
+  before. Half as strong as the sound itself, because amplifiers play this channel 10 dB louder. Nothing else goes there. Without that effect in an exchanged library only this part is missing.
+- **Music from behind** (`music_rear`, off at first): in front it stays sample for sample what it is; the speakers behind (with 7.1 also those beside) get a copy 8 dB softer, 15 ms later and
+  without the high treble, so the music still seems to stand in front. The queue of the track stays in stereo; the copy is made in the sound thread (`RearStream`), so a minute of music takes no more memory.
+- Without it music, and always films, clicks and all sounds without a place, come from the two speakers in front: SDL leaves the others silent.
+- 6 channels on a card with 8 (the player chose 5.1): SDL gives them to the front, the middle, the deep one and those behind.
 
 ## The mix
 
@@ -79,7 +96,7 @@ an effect once for each speed at which it is played. The sound is not later than
 
 ## The sound thread
 
-Two things of ours run there, called by SDL: `audio::Limiter::process` with the finished mix, and before it `SpatialMixer::render` for the sounds with a place. Neither takes a lock that waits, asks for
+Three things of ours run there, called by SDL: `audio::Limiter::process` with the finished mix, and before it `SpatialMixer::render` for the sounds with a place and `audio::RearMusic::process`. None takes a lock that waits, asks for
 memory or writes a log; for the library a test counts it (`tests/platform/sound_thread`). SDL puts the samples of the second one into the queue of its stream, as it does with all others. Its state belongs to that thread
 as long as the device is open; SDL waits for the end of the call before it closes the device.
 

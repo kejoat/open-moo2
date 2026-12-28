@@ -118,7 +118,8 @@ struct OwnRuleSets {
 enum class MusicChoice : unsigned char { original, all };
 
 // What the player listens with (#1875), Remake only: with headphones the sounds that have a place lie around the head
-// (#1878). All others are two speakers today, also 5.1 and 7.1 (#1879).
+// (#1878), with 5.1 and 7.1 around the room (#1879). Automatic = as many speakers as the device has; more than that are
+// never used.
 enum class Speakers : unsigned char { automatic, stereo, headphones, surround_51, surround_71 };
 
 struct ComfortSettings {
@@ -145,6 +146,7 @@ struct ComfortSettings {
     bool sound_places = true;  // Remake: a sound of a battle comes from where it happens (#1979)
     bool clean_sound = false;  // Remake: the 8 bit sounds smoother and with less hiss (#1881)
     bool music_ducking = false;
+    bool music_rear = false;  // Remake: with 5.1 and 7.1 the music also comes softly from behind (#1879)
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
     int fade_speed = 100;

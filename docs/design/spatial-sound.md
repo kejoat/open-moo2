@@ -1,6 +1,6 @@
 # Sound with a place: OpenAL Soft or our own mixing
 
-Status 2026-12-28: the library may come in (decision S169). Steps 1 to 3 are built (#1979, #1878; how: [`sound.md`](sound.md) "Places" and "The library"), 4 and 5 are not (#1879, #1880).
+Status 2026-12-28: the library may come in (decision S169). Steps 1 to 4 are built (#1979, #1878, #1879; how: [`sound.md`](sound.md) "Places", "The library" and "More speakers"), 5 is not (#1880).
 All of it is **Remake only**; Classic keeps its four stereo voices on the default device. Sections 1 and 2 are the check that came before the decision.
 
 The wish: in the battles a shot is heard where it happens; with headphones also around the head; 5.1 and 7.1 speakers; rooms that sound like rooms.
@@ -154,7 +154,7 @@ If the answer is "no library", steps 1, 4 and a plain 5 are possible, step 3 onl
 ### To be decided
 
 1. By ear: how wide left and right are, how much quieter the distance makes a sound, how strong the rooms are.
-2. The defaults. Today: places on in the Remake with a mild width, headphones only when chosen. Speakers and rooms: the same is proposed.
+2. The defaults. Today: places on in the Remake with a mild width, as many speakers as the device says, headphones and music from behind only when chosen. Rooms: only when chosen is proposed.
 
 ### To be proven
 
@@ -181,6 +181,17 @@ Proven for steps 2 and 3 (2026-12-28; tests `spatial*`, `game sound*`, `sound ou
 | Nothing cracks | a change of the way to listen, of the volume and a stop while a tone plays: no step larger than four times the steepest of the tone itself |
 | Two speakers sound as in step 1 | both sides within 0.03 of `gains_at` for seven places |
 | Stereo effects as mono | 31 of the 68 are stereo. The middle one loses 1.7 dB, eight lose 3 to 4.6 dB, none more. This is the same in step 1 |
+
+Proven for step 4 (2026-12-28; tests `surround*`, nothing was heard):
+
+| What | Result |
+|---|---|
+| Which speaker gets what | read from what a card with 6 and with 8 channels would get (SDL's driver that writes a file), and from the library alone |
+| Fewer speakers than wished | a card with two channels gets the same samples as without the wish |
+| The speakers change | 5.1, 7.1, headphones, two speakers, no places, another device, a new connection: music and a blast go on |
+| Nothing cracks | the same changes while two tones play |
+| The sound thread | the mix of 32 sounds, half of them blasts, and the music from behind ask for no memory |
+| Time for 10 ms of sound | on the owner's PC while it was building: 5.1 and 7.1 alike, 32 blasts 0.37 ms, one 0.06 ms, none 0.05 ms |
 
 ### Risks
 

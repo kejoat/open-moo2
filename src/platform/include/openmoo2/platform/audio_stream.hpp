@@ -29,6 +29,8 @@ public:
     // no to open_at().
     explicit SoundOutput(std::filesystem::path spatial_library = {});
     [[nodiscard]] std::unique_ptr<audio::AudioSink> stream() const;
+    // The same for music, which can also come from behind (music_to_rear).
+    [[nodiscard]] std::unique_ptr<audio::AudioSink> music_stream() const;
 
     // The device by its name (sound_devices()), empty = the system's default. One that is not there counts as the
     // default until it comes. Takes effect with the next open, or at once by move().
@@ -41,8 +43,14 @@ public:
     [[nodiscard]] bool lost() const;
 
     // Sounds with a place, for this way to listen; none = there are none. Loads the library the first time; one that is
-    // missing or wrong is not tried again. At once, also for what plays.
+    // missing or wrong is not tried again. At once, also for what plays. More speakers than the device has are not
+    // used (audio::listening_on), also when it changes later.
     void listen(std::optional<audio::Listening> how) const;
+    // Music softly from the speakers behind, too, where this wish finds more than two of them (#1879); none = never.
+    void music_to_rear(std::optional<audio::Listening> how) const;
+    // The device may have another number of speakers now: another one is the system's default, or the player has set it
+    // up anew.
+    void look_at_speakers() const;
 
     struct Device;  // of audio_stream.cpp
 
@@ -52,12 +60,16 @@ private:
 
 // The names of the devices that can play sound now, each once; empty as long as nothing has opened one.
 [[nodiscard]] std::vector<std::string> sound_devices();
+// How many channels the device of this name has as the system says (empty or not there = the default); 2 when nobody
+// knows.
+[[nodiscard]] int sound_channels(const std::string& name);
 
 // Without a SoundOutput every stream opens the default device for itself, as Classic does.
 class AudioStream final : public audio::AudioSink {
 public:
     AudioStream();
     explicit AudioStream(std::shared_ptr<SoundOutput::Device> shared);
+    void is_music();  // it may come from behind, too
     ~AudioStream() override;
 
     [[nodiscard]] bool open(const audio::PcmFormat& format) override;
