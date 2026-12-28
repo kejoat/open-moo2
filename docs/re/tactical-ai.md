@@ -114,8 +114,8 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
    torpedo or special slot with units, no missile / bomb / fighter ammunition left) or its side's mode is 0xff; no enemy
    ship with special 37 blocks retreat ([`combat.md`](combat.md) 8), the side is a player (0..7) and the AI retreat
    option byte 0x1918c8 is 1: retreat flag +0x4b = 1, +0x47 = 0xff (the ship leaves at the start of its next turn).
-3. `tactical_ai_stasis_count`: enemy ships in stasis are counted; when the side's own stasis beams hold none or too
-   many, the smallest held ship is released (`tactical_ai_release_stasis`).
+3. `tactical_ai_stasis_count`: enemy ships in stasis are counted; only when no enemy is left free the smallest held ship is
+   released (`tactical_ai_release_stasis`).
 4. The grid of legal moves is filled (`tactical_fill_grid` 0x46cc8, section 5).
 5. Loop, while the ship has move points left (+0x3d > 0) and the last pass moved or fired:
    1. **Move target** (`tactical_ai_choose_target` 0x2a4e8): the stack flag +0x3f = 0; the enemy ship with the highest
@@ -147,9 +147,9 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
       slot is armed (state 1) and the **fire target** is chosen (`tactical_ai_fire_target` 0x2b09e): the best enemy
       ship by the target value **with range** (only ships that a working, loaded slot of the ship can reach in its arc
       and range; the previous target x 10 and the fleet target x 5, both at most 60000) and the best enemy stack
-      (`tactical_ai_stack_target_value`: expected kills x (damage - shield), only stacks that would harm the ship); side
-      mode 1 or 3 prefers the stack only when the ship target is worth less than half the stack, modes 0 and 2 the ship
-      unless the stack is worth less than half. A boarding pass (`tactical_ai_board_kind`, `tactical_ai_board`) may come
+      (`tactical_ai_stack_target_value`: expected kills x (damage - shield), only stacks that would harm the ship). Side
+      mode 1 or 3 takes the ship unless it is worth less than half the stack; modes 0 and 2 take the stack unless it is worth
+      less than half the ship, and there the previous target has no factor. A boarding pass (`tactical_ai_board_kind`, `tactical_ai_board`) may come
       first when the ship has marines, the target is in range 1 (4 with the transporter special 35) and its shield
       facing is down. Then `combat_fire_ship` ([`combat.md`](combat.md) 7b) fires the armed slots at the target cell
       (a stack: at its position); a side-11 ship then runs a control step for its target (`tactical_ai_monster_control` 0x29790,
@@ -491,7 +491,7 @@ loss and the result (winner = the defender for a negative result, nobody for 666
    an engineering bonus, or its empire has the repair technology (+0x11B) or trait (+0x8B0); then it is written back
    (`tactical_unload_ship` 0x4B9E1: drive points raised until the speed is positive - for ever when no drive gives the ship a speed, original-bugs.md L10; each question for the speed also clears the mark of a ship that got away, M77 -, owner, weapon counts, damaged
    specials, structure and armour damage, computer damage 0, shield and drive damage percents).
-2. When the attacker is an empire: the biological weapon penalty (not ported: a note), and between two empires each
+2. When the attacker is an empire: the biological weapon penalty (`ColonyLoss::biological_penalty`), and between two empires each
    side's loss counter of the other (+0x6EF + 2 x side) grows by its losses; with the real-attack byte the relations
    event 10 (-10000, star, population lost) when population was lost and event 11 (-15 x defender hull classes lost).
 3. The winner's officers on surviving ships gain experience: half the sum of (hull class + 1) of the ships the other side
@@ -499,7 +499,7 @@ loss and the result (winner = the defender for a negative result, nobody for 666
    (else the pool when their empire still has a ship there, else they leave the game).
 4. Destroyed ships leave the campaign (their officer to the pool); the winner's surviving ships gain the
    same experience as the officers.
-5. A colony left without population, not an outpost and without any building is destroyed (not ported: a note).
+5. A colony left without population, not an outpost and without any building is destroyed.
 6. After it: the monster updates (a beaten roaming monster side), the screen restored; result 666 becomes 0.
 
 The C++ AUTO battle of the turn (`run_tactical_battle`) runs set-up, `TacticalBattle::play` and this end; on a path the

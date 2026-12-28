@@ -252,7 +252,7 @@ ones share a line**, the second at the tab stop +124, a long one has its own lin
 `height + spacing` apart. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
 E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the ship officer's rank word, E 776 + level, and name; #509): YES sends the leader to the pool (the ship
 keeps leader -1), NO leaves him aboard, **both continue** with the ship. Only CANCEL leaves (*verified* 2026-12-23, in both popups): it is lit while it is held, not under the pointer, and has
-no key; Escape does nothing and a right click opens a help box everywhere. The arrows have the keys `+` (down) and `-` (up). The ships and
+no key; Escape does nothing and a right click opens a help box everywhere (which one: [`help-areas.md`](help-areas.md)). The arrows have the keys `+` (down) and `-` (up). The ships and
 designs have fields without a picture: they act on the release. In Remake Escape leaves too.
 
 **Popup 2, "pick design"** (entry 4 of the same archive, same position and CANCEL). Without a design slot of the ship's hull class

@@ -46,8 +46,8 @@ the palette part of `SHIPS.LBX` entry `colour * 50 + 49` (colours 192..239) is a
 | LEADERS, RETURN | (342, 430), (556, 430) | entries 11, 12; dimmed picture 16 |
 | Support, combat switches | (425, 435), (487, 435) | entries 9, 10, frame 1 = on |
 
-Drawing order of a pass: clear, background, small icons, the small map's stars over them, the blinking icon of the shown fleet, scanned
-star line, ship data panel, movement lines, scroll bar, grid cells (hover box, selection box, picture, damage bar), dimmed buttons.
+Drawing order of a pass (0x72F92, *read* again 2026-12-28): clear, background, small icons, scanned star line, ship data panel, movement lines, the small map's stars, the line of a
+scanned fleet, the blinking icon of the shown fleet, scroll bar, grid cells (hover box, selection box, picture, damage bar), dimmed buttons.
 
 ## Grid order (which ships, in what order)
 
@@ -102,7 +102,8 @@ It tells what the pointer was on last. Nothing on entering; the pointer leaving 
 
 - **A star:** its name in the colours of the empire that holds it, grey without one; H 0x94 when the viewer knows nothing of it. A colony
   leader there is added in brackets, H 0x92 / 0x93 while still on the way. With ships marked it is the trip instead, with the texts of the
-  fleet panel's status line ([`fleet-panel.md`](fleet-panel.md)): green when it can be ordered, else grey. Font 3 with spacing 2, then 1;
+  fleet panel's status line ([`fleet-panel.md`](fleet-panel.md)): green when it can be ordered, else grey. One text of the panel is missing here: with a gap of 0 parsecs
+  to a star nobody has explored the line says 0 (0x761A5, *read* 2026-12-28; [`original-bugs.md`](original-bugs.md) R196). Font 3 with spacing 2, then 1;
   when the text still reaches the width of the line font 2 the same way.
 - **A fleet icon:** H 0x131 with the owner's race and the ships by kind (H 0x102..0x107 for outpost ships, transports and colony ships, the
   one for several is the next number; then the hulls with their name, 542 + class or 551 + class), all in capitals, outlined in black, in
@@ -137,7 +138,7 @@ listed ship (it does not unmark, unlike the fleet panel's).
 **Moving.** A click on a star sends the marked ships there (`MoveShips`; part of the fleet = the fleet is split). Afterwards the screen
 shows the fleet at the same **place in the list of fleets**, whichever that is now (*verified*); the marks are gone, the ship data stay.
 Refusals are red boxes: a black hole as goal H 0x78 (*verified* 2026-12-25, #1186; under the pointer it changes nothing, the text of the star before stays; it comes also when no ship is marked, for the star is looked at first (0x73980), where any other star then does nothing, *verified* 2026-12-27, #1776, Classic only), a black hole in the way H 0x21 with the star (also one the player does not know; the Remake then leaves the name out, #1618), too far H 0x90 (H 0x91 for a star the
-viewer has not explored), hyperspace flux H 0x24; ships between two stars out of reach of orders H 0x75 (the rule of [`fleet-panel.md`](fleet-panel.md) "Fleets in
+viewer has not explored), hyperspace flux H 0x24. **No red box** but the ordinary notice for ships between two stars out of reach of orders, H 0x75 (kind 0 of 0x7A25F, *read* 2026-12-28 at 0x72EDF; the rule of [`fleet-panel.md`](fleet-panel.md) "Fleets in
 transit": the same routine decides, *static* for this screen; in reach they get the new target).
 
 **Scrapping.** SCRAP (key S) asks up to three kinds of questions one after the other, a NO ends it with H 0x7F: away from the own colonies that

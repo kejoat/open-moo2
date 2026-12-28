@@ -128,8 +128,8 @@ planet, buildings and technologies, but no race; the Remake counts the viewer's 
 
 - **Pick up** as on the colony screen ([`colony-jobs.md`](colony-jobs.md)): the colonist under the pointer and the identical
   ones after it. They leave the row; the pointer carries their icons, 20 pixels apart, at (pointer x + 5 + 20 i, y - 10), and
-  a 5 x 5 arrow (`COLONY2.LBX` 52). The colony and the empire's readout are recalculated at once. A picture with a fixed job
-  (natives, androids) gets a notice instead.
+  a 5 x 5 arrow (`COLONY2.LBX` 52). The colony and the empire's readout are recalculated at once. Natives get a notice instead; androids are
+  picked up and refused where they shall change their job ([`colony-jobs.md`](colony-jobs.md)).
 - **Put down** in a job cell of the same colony = the job change of the colony screen; in another row = sending
   ([`colony-jobs.md`](colony-jobs.md) "Sending colonists to another colony").
 - **Line on the small map** while colonists are in hand and the pointer is over another star's colony: from star to star,

@@ -184,8 +184,9 @@ the part it replaces out. The boxes list **only what the empire knows** (technol
 
 - **Shield, computer** (`DESIGN.LBX` 67..71): first "none", then the known types in order with cost and space (shields) or cost and
   beam attack (computers) at the design's hull class and the empire's miniaturization. A click on a row takes the part at once.
-  Colours: 91 the present type, 89 a type that fits, 87 one that does not (it can be chosen all the same: the design is then over-full and
-  BUILD is dark). The columns are centred with the widths of the *wrong* headings (the computer box uses the first heading's width
+  Colours: 91 the present type, 89 every other one, **also one that does not fit** (it can be chosen all the same: the design is then over-full and
+  BUILD is dark). The code has 87 for a type whose mark is 0 (0x67312), but every known type gets the mark 1 (0x6626E); *verified* 2026-12-28 with
+  2 spaces left and shields of 5: until then this said 87. The columns are centred with the widths of the *wrong* headings (the computer box uses the first heading's width
   for the second column, the shield box exchanges the two): kept.
 - **Special systems**: "none", then the known systems in the order of their numbers, ten rows with a scroll bar (its rule: [`planets-list.md`](planets-list.md) "Scroll bar"); description, space and
   cost at the design's hull. A click takes the system. Refused with the red warning box: a system that is already in another slot

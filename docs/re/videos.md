@@ -13,7 +13,7 @@ fades the screen (mode 1 also fades the screen out again at the end), centres th
 until **the last frame, a click with the left or right mouse button or any key press** (*verified*: a key stops the intro; keys and both
 buttons stop the endings, 2026-12-23; moving the mouse does not). A clip started with fade mode 0 does not touch the
 palette fades. **Only `INTRO`, `WININFIN` and `GENWINFN` have mode 1** (*read* 2026-12-27 at all nine places): the screen before goes to black,
-the clip comes up from black and goes to black at its end, in steps of 10 percent. Classic has none of it: #1676. There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
+the clip comes up from black and goes to black at its end, in steps of 10 percent. Classic does the same (#1676). There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
 `+0xc` frame count, `+0x370` current frame): handy to tell which clip runs (*verified*: frame counts 387, 323 and 483
 read during the endings, 13 frames per second).
 
@@ -53,7 +53,7 @@ Called once from the program start, after the sound and video set-up and before 
 4. Then the music starts and the main menu appears.
 
 The first logo comes up in steps of 1 percent and goes in steps of 10; it stays 15 passes after its last frame (*read* 2026-12-27, 0x24ed3, 0x251ef,
-0x2518f). The remake shows both logos (#1675).
+0x2518f). Classic shows both (#1675).
 
 **Skip rules (verified, English 1.31, 2026-12-13):**
 

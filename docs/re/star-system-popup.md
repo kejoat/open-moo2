@@ -256,6 +256,9 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 
 ## Interaction (static + observed)
 
+- **The clicked planet is the framed one** (*verified* 2026-12-28, 1.31 English, headless, two planets whose fields overlap, four owners): the planet in front has the first field of
+  the table, for the pointer and for the click (0x113FB9, 0x11CEF5). Does it belong to somebody else or to nobody, nothing opens, whatever lies behind it. A belt has no field of its own, but a click
+  on open space of the picture counts for the belt whose orbit the pointer names (0x899AB): the notice of an own outpost there came at three places far from the picture.
 - A click on a planet icon of an own colony opens the colony screen, RETURN there comes back to the box; on an own **outpost** a notice opens over the box, H 0xD9 with
   the planet's name (*verified* 2026-12-27, #1648); the CLOSE button and Escape close the box.
   Space and a click on empty space of the map do nothing (verified, #117); a right click on a planet opens its facts (below), elsewhere inside nothing. **The map stays usable (verified 2026-12-19, #242):** other stars, fleets,

@@ -167,15 +167,16 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   **C + 1 beams stop it**. Speed 0 clears a retreat order.
 - **Vortex (weapon 0x25):** a hit sets the victim's counter to 1; at the end of each of the victim's side's turns it
   counts up and the ship is destroyed at 3, i.e. two turns after the hit (not while in stasis).
-- **Web (field +0x43):** at the end of the owner's turn the full value hits all four facings as normal damage, then
-  fades by 5 per turn.
+- **Web (field +0x43):** after the first turn of the **other** side in the round the full value hits all four facings as normal
+  damage, then fades by 5 (the order of a round: [`tactical-ai.md`](tactical-ai.md) "The round loop"; the calls at 0x48C4C and 0x48C85, read
+  again 2026-12-28).
 - **Start of a ship's turn** (0x42b70, oracle-verified 2026-12-15): the boarding flag (+0x48) and +0x49 are cleared (a
   ship being boarded is marked by the routine at 0x388e7). A ship with an ordered retreat (+0x4b = 1) leaves now
   (section 8; in a network game the routine first waits for the opponent). A departed ship gets 0 movement, cloak state
   2 and 0 shots. Otherwise: speed and movement points = the current speed; cloak state 2 becomes 3 and 6 becomes 7;
   per weapon slot the shots are the slot's count, except for weapon 0x20 slots: the number H of ships this ship holds
-  in stasis is shared out slot by slot (a slot with fewer units than H is switched off and H drops by its units; the
-  first slot with at least H keeps count minus the number of boarders); a slot not switched off (state 0xFF) is switched
+  in stasis is shared out slot by slot (a slot with fewer units than H is switched off and H drops by its units; **every** slot with at
+  least the H that is left then keeps count minus the number of boarders, for such a slot takes nothing from H); a slot not switched off (state 0xFF) is switched
   on (state 1); special 16 lets kind-0 slots fire again and special 12 kind-1 slots (fired flag 2 unless it is 1); a
   kind-2 weapon (torpedo) with stored ammunition uses up one.
 
@@ -225,7 +226,7 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   fires (its chance is negative), but it uses up a random number for every step at which it could.
 - **Energy store discharge** (0x3b077, oracle-verified): the stored energy E (field +0x45) is released as one hit:
   damage = (E x (ordnance percent - 100 + the beam damage percent of a shot with weapon 3 at the current range band) +
-  50) / 100; against a target with special 8 the hit does nothing with 69 % (rnd(100) > 30); halved on the planet
+  50) / 100; against a target with special 8 the hit does nothing with 70 % (rnd(100) > 30); halved on the planet
   slot. The hit is a normal ship damage with the **attacker's** specials 1 (armour bypass) and 32 passed on; a dead
   target is removed; E is cleared.
 - The animation of a shot has no rules of its own but the ones of [`tactical-ai.md`](tactical-ai.md) 9, 10 and 14; fighter launch and movement: section 7e.
@@ -462,7 +463,7 @@ the launch animation 0xaf37e and, in `launch` and `move`, the removal routine ar
   half the target hull's hit radius (truncated). Already at the point: return 1, nothing else. Otherwise (weapon above 0):
   step = the smaller of the step and the remaining flight points; the stack moves by the step vector; every stack aimed at
   this stack (target kind 1, weapon above 0) moves after it with the same step and resolves (0x3d2df) when its move returns
-  non-zero; then the position is clamped so that it never lies more than 3 beyond the point on an axis it moved along;
+  non-zero; then the position is clamped so that it stays at least 3 short of the point on an axis it moved along;
   hit = the hit test; flight points fall by the step; facing = the 16-way facing to the point. Finally a **seeker stack**
   (weapons 0x14 and 0x28) that has not hit and whose modifier word lacks bit 5 is removed when `damage - fuel <= 0` (16
   bit), where damage = the weapon's maximum x (the owner's ordnance percent, +50 with modifier bit 14) / 100 and fuel =
@@ -887,8 +888,8 @@ table is counted in `faults()`), one routine per routine of the model:
 
 Routines outside the combat rules (grid geometry, planets, animations, technology and leader lookups, texts) are `hooks`
 (`CombatHooks`, `StrategicHooks`): the campaign layer wires its own, the tests the small stand-ins of the oracle checks.
-Not ported yet: the damage to the planet slot (section 7a, hook `planet_damage`), the tactical ship fire loop with its rules
-routines, stack launch and flight, the spherical effect and the retreat bookkeeping (sections 7d, 7e, 8).
+The damage to the planet slot, the fire loop, stacks, the spherical effect and retreats (sections 7a, 7d, 7e, 8) are in `TacticalBattle`
+([`tactical-ai.md`](tactical-ai.md)).
 
 **Tests.** `tests/sim/combat_test.cpp` runs generated cases (`combat_cases_<group>.inc`, written by
 `original/tools/combat_unit_cases.py` from the model: random states with invented values, no game data; groups beam,

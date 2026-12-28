@@ -128,12 +128,12 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 - **Fonts and colours** (palette indices): heading font 3, entries font 2, glyph slot colours from three tables: normal `178 185 183 182 184 185 185 186`,
   chosen `178 191 183 185 187 188 191 191` (heading of the chosen group, the chosen entry and the tree mark), and the same shape with 190 in slot 1 for an
   application the **viewing (human) empire does not know** (its state byte is not 3). Palette entry 191 pulses (the original cycles three colours over it:
-  captures show (36,130,0), (93,186,12), (101,194,16), (125,219,20), (134,227,24), (158,251,28)); the remake draws it with the screen palette's entry and does not pulse.
+  captures show (36,130,0), (93,186,12), (101,194,16), (125,219,20), (134,227,24), (158,251,28)); the remake does the same.
 - **Tree mark** of the chosen entry: a vertical line at x 225 from group y + 13 down to the entry's y + 6, a horizontal stroke to x 231 and an arrow head (three
   pixels up and down, tip at x 231), all in colour 191.
 - **Choosing:** the original chooses the entry **under the pointer** (a hover callback), a click on a tab switches the list. With the pointer outside the list the
   captures show varying entries (first entry of a group, the last of another; in four openings of 2026-12-24 always the first of the list); the rule is not understood
-  (the routine selects by click-field ids, which collide with the previous screen's). The remake chooses by pointer and defaults to the **last** entry.
+  (the routine selects by click-field ids, which collide with the previous screen's). The remake chooses by pointer and begins with the **first** entry.
 - **Detail box** (the chosen application): a black 180 x 139 field with the grid picture (`APP_PICS.LBX` 0) at (433, 115) and the application's picture
   (`APP_PICS.LBX` entry = application number, its palette part 192..255 applied) over it; a fourth fill box (434..611, y 115..254, like the other three);
   the name (font 4, centred in 176 pixels from x 434, text top y 72, glyph slots as above); the description (`HELP.LBX` record = application number, text from

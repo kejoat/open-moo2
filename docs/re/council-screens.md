@@ -61,7 +61,7 @@ vote and the count run (`council_ai_votes`, `council_human_vote`, `council_count
 result. Messages of `JIMTEXT.LBX` (six languages interleaved, message n = entry 6 n + language): 0x0F opening, 0x10
 statements, 0x11 / 0x12 after a vote for a candidate / an abstention, 0x13 a candidate has two thirds, 0x14 no result,
 0x15 (+ 0x16 when the human was elected) the refusal, 0x17 the vote menu's title, 0x18 the word for the human
-himself in the menu, 0x19 abstain, 0x1A the answer menu's title, 0x1B accept, 0x1C refuse. Menu of the vote: the first
+himself in the menu, 0x19 abstain, 0x1A accept, 0x1B refuse, 0x1C the answer menu's title. Menu of the vote: the first
 candidate's leader name, the second's, abstain; the human is named by 0x18 when he is a candidate. Menu of the answer:
 accept (the ruling is recorded, the council-win flag set; when the human is the winner his ceremony, section 4, and then
 the winner's clips WININFIN and GENWINFN play), refuse (every other AI empire that may surrenders to the chosen candidate, absorption, the chosen

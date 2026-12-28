@@ -18,6 +18,7 @@ weapons are given by their number.
   640 x 480 mode). Turn steps and the frames of beams, shields and damage numbers wait one tick of the timer (18.2 a second).
   *Static*; the rate of the waiting screen is *verified* in DOSBox.
 - **Clicks** during an animation are lost: the buttons are not looked at, and the press is forgotten. *Verified* (DOSBox, flight).
+  Under AUTO the turn of a ship asks for a click before, between and after its actions (0x29837); whether one made during a flight stops AUTO is *open*.
 - The random numbers of the beams come from a copy of the battle's generator, which is put back at the end. *Verified.*
 
 ## Flight (`tactical_move_ship`, 0x3ee0f)
@@ -257,7 +258,7 @@ target like the towing beam. With the fast speed option every second picture is 
   picture / 4, 6 - picture / 4, picture / 3 (at most 20) and 12 - picture / 3; the map is picture modulo 16. The effects switch only counts for a
   ship that fires or boards.
 - **Teleporter** (0x3e598): when the new place is outside the view, the view jumps there first, which is one picture (*verified*). Then 10 pictures without a wait, the ship loses 10 percent more of its pixels in each at the old place and gets them at the
-  new one; sound 55, lower by 2500 for each hull class above 2. In the first one the list of weapons is a black box. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
+  new one; sound 55, its pitch (2 - hull class) x 2500: lower for the hulls above class 2, higher for the two smallest (*read* 2026-12-28). In the first one the list of weapons is a black box. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
 
 ## Retreat (`0x32d94`)
 
