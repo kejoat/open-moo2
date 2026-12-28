@@ -17,11 +17,14 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "seat_table.hpp"
@@ -347,4 +350,97 @@ TEST_CASE("hotseat: the lists of a talk hold what a computer player has no use f
     REQUIRE_FALSE(before.empty());
     REQUIRE(now.size() > before.size());
     CHECK(std::equal(before.begin(), before.end(), now.begin()));
+}
+
+TEST_CASE("hotseat: the Remake's replay draws the fleets of the one who watches (needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    // Human 0 has no ships, so it knows the fleets of no other colour, and it ends every turn last (#1949).
+    const auto t = given.open(given.made([](save::SaveFile& g) {
+        third_human(g);
+        take_ships(g, 0);
+    }));
+    for (int round = 0; round < 2; ++round) {
+        for (const std::uint16_t human : std::array<std::uint16_t, 3>{1, 2, 0}) {
+            t->sit(human);
+            t->end_turn();
+        }
+    }
+    t->sit(1);
+    const ui::Transition opened = app::open_replay(t->session);
+    auto* replay = dynamic_cast<app::ReplayScreen*>(opened.next.get());
+    REQUIRE(replay != nullptr);
+    REQUIRE(replay->player().turns() == 3);
+
+    const auto map = [replay] {
+        auto* found = dynamic_cast<ui::GalaxyMapScreen*>(replay->map());
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto drawn = [&map] {
+        CHECK_FALSE(map()->lacks_icons(map()->view()));
+        CHECK(std::ranges::any_of(map()->view().fleets,
+                                  [&map](const sim::FleetSight& f) { return f.owner == map()->view().viewer; }));
+    };
+    ui::Surface surface;
+    drawn();
+    replay->draw(surface);
+    const auto before = map()->view().values;
+    REQUIRE(before.has_value());
+
+    // Two turns are a way of several ticks: meanwhile the panel tells nothing of whoever ended the turn on it.
+    replay->press(app::ReplayButton::forward_ten);
+    for (int n = 0; n < 200 && replay->player().turn() < 2; ++n) {
+        replay->draw(surface);
+        CHECK(map()->view().values == before);
+        replay->tick();
+    }
+    REQUIRE(replay->player().turn() == 2);
+    CHECK(replay->player().problem().empty());
+    drawn();
+}
+
+TEST_CASE(
+    "hotseat: the Remake's replay that begins inside a turn shows no order of another human "
+    "(needs MOO2_LBX_DIR)",
+    "[app][hotseat][data]") {
+    const Given given;
+    const auto t = given.open(given.made([](save::SaveFile&) {}));
+    const auto ships_of_one = [&t] {
+        const auto view = app::session_galaxy_view(t->session);
+        REQUIRE(view.has_value());
+        int n = 0;
+        for (const sim::FleetSight& f : view->fleets) {
+            n += f.owner == 1 ? f.ships : 0;
+        }
+        return n;
+    };
+    t->sit(1);
+    std::optional<std::uint16_t> slot;
+    for (std::size_t i = 0; i < t->session.save->ships.size() && !slot; ++i) {
+        const save::Ship& ship = t->session.save->ships[i];
+        if (ship.owner == 1 && ship.mode == 0) {
+            slot = static_cast<std::uint16_t>(i);
+        }
+    }
+    REQUIRE(slot.has_value());
+    const auto scrapped = app::issue_command(t->session, {.player = 1, .order = sim::ScrapShips{.ships = {*slot}}});
+    INFO(scrapped.message);
+    REQUIRE(scrapped.ok());
+    t->end_turn();
+    t->sit(0);
+    const int shown = ships_of_one();
+    REQUIRE(shown > 0);
+    t->session.replay.reset();  // as with the switch off so far: the recording begins now, inside the turn
+
+    const ui::Transition opened = app::open_replay(t->session);
+    auto* replay = dynamic_cast<app::ReplayScreen*>(opened.next.get());
+    REQUIRE(replay != nullptr);
+    const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(replay->map());
+    REQUIRE(map != nullptr);
+    int in_replay = 0;
+    for (const sim::FleetSight& f : map->view().fleets) {
+        in_replay += f.owner == 1 ? f.ships : 0;
+    }
+    CHECK(in_replay == shown);
 }
