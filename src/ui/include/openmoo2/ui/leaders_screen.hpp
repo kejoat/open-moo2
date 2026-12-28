@@ -26,6 +26,7 @@
 #include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/leader_skill_help.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/running_frames.hpp"
@@ -262,6 +263,8 @@ struct LeadersHost {
     // What of the wide canvas is switched on (the Remake's settings; asked again and again), and storing a change.
     std::function<LeadersExtras()> extras{};
     std::function<void(const LeadersExtras&)> keep_extras{};
+    // Remake: a right click on a skill line explains it (#1872); Classic sets none.
+    SkillHelp skill_help{};
 };
 
 // The leaders screen: hire, assign, pool and dismiss leaders of ships and colonies.
@@ -282,6 +285,8 @@ public:
     [[nodiscard]] const sim::LeadersView& view() const noexcept { return view_; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
+    // The skill lines of the leader in panel `s` of the shown page, where they are drawn.
+    [[nodiscard]] std::vector<render::Rect> skill_rects(std::size_t s) const;
     [[nodiscard]] ScreenHelp help() const override;
     // The tooltip of a leader on offer at his portrait: the technologies he brings along (UTF-8; #1009). Remake only.
     [[nodiscard]] std::string tooltip(render::Point at) const;

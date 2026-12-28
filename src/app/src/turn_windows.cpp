@@ -18,6 +18,7 @@
 
 #include "battle_questions.hpp"
 #include "game_inputs.hpp"
+#include "leader_offers.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -279,8 +280,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> leader_notice(
         return Unexpected<std::string>{art.error()};
     }
     const std::string rank = ui::leader_rank_name((*art)->texts, view->row, view->kind);
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::LeaderNoticeScreen>(
-        *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank))};
+    auto screen = std::make_unique<ui::LeaderNoticeScreen>(
+        *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank));
+    screen->set_skill_help(skill_help(session, ui::BoxPlace::map), view->kind);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 constexpr render::Size kLeaderNoticeSize{309, 223};  // its picture (MAINPUPS.LBX 0x33)

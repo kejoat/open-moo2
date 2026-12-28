@@ -57,6 +57,7 @@ openmoo2_add_module(ui
         src/leaders_screen.cpp
         src/leader_gifts.cpp
         src/leaders_wide.cpp
+        src/leader_skill_help.cpp
         src/leader_words.cpp
         src/minefield_help.cpp
         src/map_glide.cpp

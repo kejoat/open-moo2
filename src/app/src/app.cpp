@@ -3631,6 +3631,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     // What the screen asks the program to do: ship window, preview of the steps, commit.
     host.assets = session.assets.get();
     host.note_box = session.program_is_classic();
+    host.skill_help = skill_help(session, ui::BoxPlace::screen);
     auto opened = std::make_shared<std::shared_ptr<const save::SaveFile>>(session.save);
     // The ship's window lies over this screen, so the screen outlives it.
     host.ship_window = [&session, opened, shown = screen.get()](std::uint16_t ship,
