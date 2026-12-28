@@ -87,7 +87,7 @@ So liest du das:
 
 - `nodes` sind die **Stationen** der Geschichte, hier eine Karte und ein Ende. `start` nennt die erste, `links` sagen, wohin es von dort geht. Jede `id` ist ein Name, den du
   erfindest (kleine Buchstaben, Ziffern, `_`, kein Umlaut), und du nimmst ihn überall, wo du die Sache meinst.
-- `empires` sind die Reiche dieser Karte: du und ein Computerspieler. Ein Volk, das nicht genannt ist, wird ausgelost.
+- `empires` sind die Reiche dieser Karte: du und ein Computergegner. Ein Volk, das nicht genannt ist, wird ausgelost.
 - `goals`: Du gewinnst, wenn du je nach Schwierigkeitsgrad bis Spielzug 90, 70 oder 50 drei Sternsysteme hältst. Den Satz dazu schreibt das Spiel selbst. Gelingt es nicht,
   darfst du die Karte noch einmal versuchen.
 - `"seed": "random"` macht jedes Mal eine andere Galaxie.
@@ -153,7 +153,7 @@ und diese Zeile in `text/de.json` (denk an das Komma hinter der Zeile davor):
 ```
 
 Im Spielzug 2 redet der Nachbar. Aus `{ruler}` wird der Name des Spielers; mehr solche Namen stehen im [Format](design/campaign.md#11-texts-and-languages) (englisch).
-Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects); verlorene Schiffe, Schlachten, Hunger und mehr: [was eine Karte zählt](campaign-start-guide.md#9-what-a-map-counts) (englisch).
+Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects); verlorene Schiffe, Kämpfe, Hunger und mehr: [was eine Karte zählt](campaign-start-guide.md#9-what-a-map-counts) (englisch).
 
 ## 5. Der Weg teilt sich
 
@@ -318,7 +318,7 @@ Ein Fehler sieht so aus: `campaign.json, Zeile 31, Station valley: ...`. Der Win
 | `Den Weg zu "siege" geht niemand` | ein Weg davor passt schon: Setz ihn ans Ende |
 
 Solange die Kampagne einen Fehler hat, steht sie grau in der Liste des Spiels, und die Liste sagt, welchen. Wovor die Prüfung nur warnt, das ist spielbar; das Spiel schreibt es in
-sein [Protokoll](logging.md).
+seine [Logdatei](logging.md).
 
 ## Weiter
 

@@ -74,7 +74,7 @@ constexpr ImportLabels kGerman{
     .restart_game = "Neu starten",
     .restart_note = "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü.",
     .saved_note = "Dein laufendes Spiel wurde auf Platz 10 gespeichert (automatischer Spielstand).",
-    .hint_keys_back = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / abbrechen",
+    .hint_keys_back = "Auf/Ab: wählen   Enter: importieren   Entf: entfernen   Esc: stoppen / abbrechen",
     .folder_key = 'o',
     .image_key = 'a',
     .drive_key = 'l',
@@ -84,7 +84,7 @@ constexpr ImportLabels kGerman{
     .empty_none =
         "Es wurde keine installierte Kopie gefunden. Füge den Ordner deines installierten Spiels, ein "
         "Disc-Abbild oder die Disc hinzu.",
-    .hint_keys = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / beenden",
+    .hint_keys = "Auf/Ab: wählen   Enter: importieren   Entf: entfernen   Esc: stoppen / beenden",
     .importing_title = "Deine Kopie wird importiert",
     .done_title = "Dein Spiel ist bereit",
     .unplayable_title = "Importiert, der Patch fehlt",
@@ -241,7 +241,7 @@ std::string late_files_text(const std::vector<content::LateFile>& missing, Langu
         switch (use) {
             case content::LateUse::research:
                 fails += de(l) ? "bei manchen Völkern die Bilder zur Forschung (in Classic öffnet sich dann auch die "
-                                 "Wahl eines Forschungsfelds nicht von selbst)"
+                                 "Wahl eines Forschungsgebiets nicht von selbst)"
                                : "the pictures of research for some races (in Classic the choice of a research field "
                                  "then does not open by itself either)";
                 break;

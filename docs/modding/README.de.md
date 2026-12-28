@@ -17,7 +17,7 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 ## Was heute geht
 
 - **Zahlen der Regeln:** 341 Tabellen mit fast 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude, Forschung, Wachstum,
-  Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computerspieler.
+  Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computergegner.
 - Noch nicht: Namen, Töne, Bilder (solche Dateien dürfen schon im Mod liegen; sie bleiben mit einem Hinweis weg) und Skripte (so ein Mod wird
   abgelehnt).
 - Für 1.0 nicht geplant: neue Völker, Technologien, Gebäude oder Schiffsgrößen neben denen des Originals.

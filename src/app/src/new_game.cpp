@@ -147,13 +147,13 @@ std::string refuse_new_game(Session& session, std::string_view english, std::str
 std::string refuse_tables(Session& session, const std::string& error) {
     if (session.rules.identity().own) {
         refuse_new_game(session, "No game can begin with your rule tables. The log names the table to look at.",
-                        "Mit deinen Regeltabellen kann kein Spiel beginnen. Das Protokoll nennt die Tabelle, um die "
+                        "Mit deinen Regeltabellen kann kein Spiel beginnen. Die Logdatei nennt die Tabelle, um die "
                         "es geht.");
     } else if (!session.new_game_mods.changes.empty()) {
         refuse_new_game(session,
                         "No game can begin with the numbers of the mods that are switched on. The log names the table "
                         "to look at.",
-                        "Mit den Zahlen der eingeschalteten Mods kann kein Spiel beginnen. Das Protokoll nennt die "
+                        "Mit den Zahlen der eingeschalteten Mods kann kein Spiel beginnen. Die Logdatei nennt die "
                         "Tabelle, um die es geht.");
     } else {
         refuse_new_game(session, "This galaxy could not be made. Please start the new game once more.",

@@ -118,7 +118,7 @@ TEST_CASE("campaign authors: every mistake has its sentence in English and in Ge
         {"\"need\": \"required\"", "\"need\": \"optional\"", "\"usual_victory\": \"wins_map\"",
          "ist nicht zu gewinnen"},
         {"\"from\": \"rival\"", "\"from\": \"rivall\"", "no empire \"rivall\"", "kein Reich \"rivall\""},
-        {"\"seed\": 7", "\"seed\": 7, \"fingerprint\": \"abc\"", "copy it from the log", "aus dem Protokoll"},
+        {"\"seed\": 7", "\"seed\": 7, \"fingerprint\": \"abc\"", "copy it from the log", "aus der Logdatei"},
         {"\"type\": \"counter\", \"min\": 0", "\"type\": \"counter\", \"min\": 50", "the smaller number",
          "die kleinere Zahl"},
         {"\"goals\": [", "\"map_of\": \"first\", \"goals\": [", "\"map_of\" of a map", "\"map_of\" einer Karte"},

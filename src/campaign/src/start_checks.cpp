@@ -462,7 +462,7 @@ private:
                  "with \"3-\" (the log of the program has it)",
                  "das Volk ist wählbar, und die Heimatplaneten richten sich danach: Diese Karte braucht den "
                  "Fingerabdruck, "
-                 "der mit \"3-\" beginnt (er steht im Protokoll des Programms)");
+                 "der mit \"3-\" beginnt (er steht in der Logdatei des Programms)");
         } else if (m.fingerprint.empty() && !m.places.empty()) {
             tell(s.line,
                  "the race can be chosen, and some races move stars and planets: with a \"fingerprint\" that begins "

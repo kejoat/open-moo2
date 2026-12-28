@@ -198,7 +198,7 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
      "Roughly estimates how a battle will end, from what you know: where the attack is chosen, and at the fleet panel "
      "while the pointer is on a star with enemies.",
-     "Schätzt grob, wie ein Kampf ausgeht, nach dem, was du weißt: bei der Wahl des Angriffs und am Flottenfenster, "
+     "Schätzt grob, wie ein Kampf ausgeht, nach dem, was du weißt: bei der Wahl des Angriffs und im Flottenfenster, "
      "wenn der Zeiger auf einem Stern mit Gegnern steht."},
     {"undo_orders", &ComfortFeatures::undo_orders, "Take back orders", "Befehle zurücknehmen",
      "{undo} takes back the last order of the turn: map, fleet window, colony, lists of colonies and planets, leaders, "

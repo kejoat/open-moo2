@@ -134,7 +134,7 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
         case FileNotice::Kind::race_unread:
         case FileNotice::Kind::race_damaged: {
             const bool held = notice.kind == FileNotice::Kind::race_unread;
-            return de ? std::format("Deine zuletzt gespielte eigene Rasse steht nicht zur Wahl: {} {}", name,
+            return de ? std::format("Dein zuletzt gespieltes eigenes Volk steht nicht zur Wahl: {} {}", name,
                                     held ? "lässt sich gerade nicht lesen. Vielleicht hat ein anderes Programm die "
                                            "Datei geöffnet."
                                          : "ist beschädigt.")

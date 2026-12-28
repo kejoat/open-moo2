@@ -82,7 +82,7 @@ constexpr std::array kWords{
           "\"at_start\" ends it; an event can do that after a turn",
           "\"at_start\" beendet sie; ein Ereignis kann das nach einem Spielzug"},
     Words{Fault::hold_of_human, "Only the ships of a computer player can be told to stay.",
-          "Nur den Schiffen eines Computerspielers kann man befehlen zu bleiben.", "\"hold\": true", "\"hold\": true"},
+          "Nur den Schiffen eines Computergegners kann man befehlen zu bleiben.", "\"hold\": true", "\"hold\": true"},
     Words{Fault::true_at_once, "\"%1\" comes true after the first turn already: nothing has been counted by then.",
           "\"%1\" ist schon nach dem ersten Spielzug erfüllt: Bis dahin ist noch nichts gezählt.",
           "with \"hold_turns\": 40 it must stay so for 40 turns",
