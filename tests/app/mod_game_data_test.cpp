@@ -119,6 +119,13 @@ TEST_CASE("game with a mod: a new game nobody could open again does not begin (n
         CHECK(s.in_game);
         CHECK(files() == written);
     }
+    // With rule tables of the player's own, either may be the cause, and the box says both (#2157).
+    auto own = std::make_shared<content::GameRules>(test::shipped_rules());
+    own->own = true;
+    s.rules = std::shared_ptr<const content::GameRules>{own};
+    s.data_notice.clear();
+    CHECK_FALSE(app::start_new_game(game.options, s, {.galaxy_size = 3, .players = 5}, people.front()).has_value());
+    CHECK(s.data_notice.find("mods") != std::string::npos);
     fs::remove_all(root);
 }
 

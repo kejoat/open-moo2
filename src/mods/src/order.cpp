@@ -25,12 +25,9 @@ public:
 
     LoadOrder run() {
         one_of_each();
-        needs();
+        circles();  // mods that need each other in a circle are out, whatever else is said of them
         conflicts();
-        needs();
-        while (!sorted()) {
-            needs();
-        }
+        circles();
         for (const LeftOut& l : out_.left_out) {
             OPENMOO2_LOG_WARN("mods", "mod {} {} does not count: {}", wish_[l.mod]->head.id,
                               wish_[l.mod]->head.version.text(), log::untrusted(l.why.en));
@@ -106,27 +103,87 @@ private:
         return true;
     }
 
-    // The mod that says so is left out, the other one stays. When both say so, the upper one in the player's order
-    // stays; these are looked at last, when it is known who counts at all.
-    void conflicts() {
-        const auto names = [this](std::size_t i, std::size_t k) {
-            return std::ranges::any_of(wish_[i]->not_with, [&](const NotWith& n) { return n.id == wish_[k]->head.id; });
+    // Who needs something that does not count is left out, and so are needs in a circle.
+    void circles() {
+        needs();
+        while (!sorted()) {
+            needs();
+        }
+    }
+
+    // Whether mod i gives way to mod k: it says so. When both say so, only the lower one in the player's order does.
+    [[nodiscard]] bool gives_way(std::size_t i, std::size_t k) const {
+        const auto names = [this](std::size_t a, std::size_t b) {
+            return std::ranges::any_of(wish_[a]->not_with, [&](const NotWith& n) { return n.id == wish_[b]->head.id; });
         };
-        const std::vector<bool> before = in_;
+        return in_[i] && in_[k] && i != k && names(i, k) && (i > k || !names(k, i));
+    }
+    // A mod that counts and that mod i gives way to.
+    [[nodiscard]] std::optional<std::size_t> gives_way_to(std::size_t i) const {
+        for (std::size_t k = 0; k < wish_.size(); ++k) {
+            if (gives_way(i, k)) {
+                return k;
+            }
+        }
+        return std::nullopt;
+    }
+    // The first mod that gives way to another one: mod k itself or one it needs, however far down.
+    [[nodiscard]] std::optional<std::size_t> open_beneath(std::size_t k) const {
+        std::vector<std::size_t> way{k};
+        for (std::size_t at = 0; at < way.size(); ++at) {
+            if (gives_way_to(way[at])) {
+                return way[at];
+            }
+            for (const package::Need& n : wish_[way[at]]->head.needs_mods) {
+                if (const auto other = find(n.id); other && std::ranges::find(way, *other) == way.end()) {
+                    way.push_back(*other);
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Of two mods that do not go together one is left out, but only beside a mod that counts: a mod is never left out
+    // because of another one that does not count itself (#2157). So a mod gives way first to those of which nothing can
+    // take them out any more. In a circle (A not with B, B not with C, C not with A) the upper one stays.
+    void conflicts() {
+        while (leave_one()) {
+            needs();
+        }
+    }
+    bool leave_one() {
+        std::optional<std::size_t> first;
         for (std::size_t i = 0; i < wish_.size(); ++i) {
             for (std::size_t k = 0; k < wish_.size(); ++k) {
-                if (before[i] && before[k] && names(i, k) && !names(k, i)) {
-                    leave_beside(i, k);
+                if (!gives_way(i, k)) {
+                    continue;
                 }
+                if (!open_beneath(k)) {
+                    leave_beside(i, k);
+                    return true;
+                }
+                first = first ? first : i;
             }
         }
-        for (std::size_t i = 0; i < wish_.size(); ++i) {
-            for (std::size_t k = 0; k < i; ++k) {
-                if (in_[i] && in_[k] && names(i, k)) {
-                    leave_beside(i, k);
-                }
+        if (!first) {
+            return false;
+        }
+        // Each one waits for another: walk until one comes again, and in that circle the uppermost one stays.
+        std::vector<std::size_t> way;
+        std::size_t at = *first;
+        while (std::ranges::find(way, at) == way.end()) {
+            way.push_back(at);
+            at = open_beneath(*gives_way_to(at)).value_or(at);
+        }
+        std::size_t loser = at, kept = *gives_way_to(at);
+        for (auto it = std::ranges::find(way, at); it != way.end(); ++it) {
+            if (const std::size_t k = *gives_way_to(*it); k < kept) {
+                loser = *it;
+                kept = k;
             }
         }
+        leave_beside(loser, kept);
+        return true;
     }
     // Leaves mod i out, which does not want to be beside mod k.
     void leave_beside(std::size_t i, std::size_t k) {
@@ -272,7 +329,10 @@ LoadOrder load_order(const std::vector<std::shared_ptr<const Mod>>& wish) {
 ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<const Mod>>& wish,
                         const std::vector<std::size_t>& order, const sim::RuleLimits& limits) {
     ChangedRules out{.numbers = base};
-    std::map<std::tuple<std::string_view, std::uint32_t, std::uint32_t>, std::size_t> last;  // who changed it last
+    // Who wants which value for a place, in the order they count in: the last one has it.
+    std::map<std::tuple<std::string_view, std::uint32_t, std::uint32_t>,
+             std::vector<std::pair<std::size_t, std::int32_t>>>
+        wanted;
     for (const std::size_t m : order) {
         for (const Number& n : wish[m]->numbers) {
             const auto table = out.numbers.tables.find(n.table);
@@ -280,18 +340,22 @@ ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<
                 continue;  // read_mod() has refused such a number
             }
             std::int32_t& value = table->second.values[(std::size_t{n.row} * table->second.cols) + n.col];
-            const auto [who, first] = last.try_emplace({n.table, n.row, n.col}, m);
-            if (!first) {
-                if (value != n.value) {
-                    const auto limit = limits.find(n.table);
-                    out.contests.push_back(
-                        {.place = limit == limits.end() ? n.table : place_name(n.table, limit->second, n.row, n.col),
-                         .loser = who->second,
-                         .winner = m});
-                }
-                who->second = m;
-            }
+            wanted[{n.table, n.row, n.col}].emplace_back(m, n.value);
             value = n.value;
+        }
+    }
+    // Every mod whose value does not count lost against the last one, not against the next (#2157).
+    for (const auto& [place, who] : wanted) {
+        const auto& [table, row, col] = place;
+        const auto limit = limits.find(table);
+        const auto& [winner, counts] = who.back();
+        for (const auto& [m, value] : who) {
+            if (m != winner && value != counts) {
+                out.contests.push_back(
+                    {.place = limit == limits.end() ? std::string{table} : place_name(table, limit->second, row, col),
+                     .loser = m,
+                     .winner = winner});
+            }
         }
     }
     return out;

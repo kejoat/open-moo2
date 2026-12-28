@@ -82,6 +82,10 @@ struct GameRules {
 // The same from numbers that are in memory: a set with the changes of mods. `own` and `ruleset` are the caller's.
 [[nodiscard]] Expected<GameRules, std::string> game_rules_of(RuleFile numbers);
 
+// Why a new game cannot be made of `numbers`, which are `base` with changes; empty = it can. Tables that are beyond a
+// limit themselves (#2078) are limited, so what comes on top of them is, too: the game and the tool for mods ask this.
+[[nodiscard]] std::string new_numbers_fault(const RuleFile& base, RuleFile numbers);
+
 // Every table the program reads, with its shape and its lowest and highest value.
 [[nodiscard]] sim::RuleLimits rule_limits(const RuleFile& numbers);
 

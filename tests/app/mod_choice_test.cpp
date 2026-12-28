@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -22,6 +23,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/saved_rules.hpp"
+#include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -1044,4 +1046,77 @@ TEST_CASE("mod choice: the window says what a mod replaces and which one wins (#
     CHECK(
         rows[0].text.starts_with("Ersetzt 1 Musikstück und 2 Töne. Aber \"Eigene Töne\" ist in den Optionen auf der "
                                  "Seite Audio aus."));
+}
+
+TEST_CASE("mod choice: a list too long for the settings gives up what is off, never what is on (#2157)",
+          "[app][mods]") {
+    Player p;
+    p.add("z.ommod", mod_files("test.z", R"("council.interval": 20)"));
+    const std::string z = p.entry("z.ommod");
+    p.session.mods = {z};
+    for (int i = 0; i < 200; ++i) {  // all of them listed before the one that is on
+        p.add(std::format("m{:03}.ommod", i), mod_files(std::format("test.m{:03}", i), ""));
+    }
+    const auto click = [&p](std::size_t row) {
+        const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session));
+        (void)app::mod_actions(p.session, shelf).toggle(row);
+    };
+    const auto holds = [&p](const std::string& entry) { return std::ranges::count(p.session.mods, entry) == 1; };
+    const auto read_back = [&p] {
+        PlayerConfig config;
+        config.comfort.mods = p.session.mods;
+        return parse_config(format_config(config)).config.comfort.mods;
+    };
+    click(1);  // the first of the folder's, behind the one that was not found
+    CHECK(p.session.mods.size() == 200);
+    CHECK(holds(z));
+    CHECK(std::ranges::count_if(p.session.mods, [](const std::string& m) { return m.starts_with("test.m000:"); }) == 1);
+    CHECK(read_back() == p.session.mods);
+
+    // Exactly 200 files, and the one that is on has another file now.
+    fs::remove(p.root / "m199.ommod");
+    p.add("z.ommod", mod_files("test.z", R"("council.interval": 30)", {}, "1.1.0"));
+    click(5);
+    CHECK(p.session.mods.size() == 200);
+    CHECK(holds(z));
+    CHECK(app::take_mods(p.options, p.session).find("The mod test.z has changed") != std::string::npos);
+}
+
+TEST_CASE("mod choice: with three mods for one number the window names the one that decides (#2157)", "[app][mods]") {
+    Player p;
+    const auto text = [](const std::vector<std::uint8_t>& bytes) { return std::string{bytes.begin(), bytes.end()}; };
+    for (const auto& [name, value] : {std::pair{"a", 20}, std::pair{"b", 30}, std::pair{"c", 40}}) {
+        auto files = mod_files(std::string{"test."} + name, std::format("\"council.interval\": {}", value));
+        files.emplace_back("sounds/click.wav", text(test::wav({})));
+        p.add(std::string{name} + ".ommod", files);
+    }
+    p.session.mods = {p.entry("a.ommod"), p.entry("b.ommod"), p.entry("c.ommod")};
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 3);
+    for (std::size_t i = 0; i < 2; ++i) {  // the number and the sound
+        CHECK(rows[i].text.find("Title of test.c stands lower and decides 2 of them.") != std::string::npos);
+        CHECK(rows[i].text.find("this one stands lower") == std::string::npos);
+    }
+    CHECK(rows[1].text.find("Title of test.a") == std::string::npos);
+    CHECK(rows[2].text.find("Title of test.a also changes 2 of them; this one stands lower") != std::string::npos);
+    CHECK(rows[2].text.find("Title of test.b also changes 2 of them; this one stands lower") != std::string::npos);
+}
+
+TEST_CASE("mod choice: a mod that counts later although it stands higher is not called the lower one (#2157)",
+          "[app][mods]") {
+    Player p;
+    p.add("a.ommod", mod_files("test.a", R"("council.interval": 20)", {}, "1.0.0",
+                               R"("needs_mods": [{"id": "test.b", "version": "1.0.0"}])"));
+    p.add("b.ommod", mod_files("test.b", R"("council.interval": 30)"));
+    p.session.mods = {p.entry("a.ommod"), p.entry("b.ommod")};
+    auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].text.find("Title of test.b also changes 1 of them; this one counts after it and decides.") !=
+          std::string::npos);
+    CHECK(rows[1].text.find("Title of test.a counts after this one and decides 1 of them.") != std::string::npos);
+    p.session.language = Language::german;
+    rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    CHECK(rows[0].text.find("Titel von test.b ändert auch 1 davon; dieser hier zählt danach und bestimmt.") !=
+          std::string::npos);
+    CHECK(rows[1].text.find("Titel von test.a zählt nach diesem hier und bestimmt 1 davon.") != std::string::npos);
 }

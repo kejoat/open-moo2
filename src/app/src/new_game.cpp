@@ -147,7 +147,13 @@ std::string refuse_new_game(Session& session, std::string_view english, std::str
 // No game can be made of these rule tables (#937): the player is told, the log has `error` with the table's name. With
 // the shipped tables nobody has seen this; the player's own can ask for a galaxy that cannot be.
 std::string refuse_tables(Session& session, const std::string& error) {
-    if (session.rules.identity().own) {
+    if (session.rules.identity().own && !session.new_game_mods.changes.empty()) {  // either may be it (#2157)
+        refuse_new_game(session,
+                        "No game can begin with your rule tables and the mods that are switched on. The log names the "
+                        "table to look at.",
+                        "Mit deinen Regeltabellen und den eingeschalteten Mods kann kein Spiel beginnen. Die Logdatei "
+                        "nennt die Tabelle, um die es geht.");
+    } else if (session.rules.identity().own) {
         refuse_new_game(session, "No game can begin with your rule tables. The log names the table to look at.",
                         "Mit deinen Regeltabellen kann kein Spiel beginnen. Die Logdatei nennt die Tabelle, um die "
                         "es geht.");

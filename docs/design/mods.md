@@ -102,7 +102,7 @@ stands what the chosen mod does; for a mixed one also what counts at once and wh
 | switches on a mod that changes the game | counts from the next new game; the running game says "this game goes on with its own rules" |
 | switches on a mod of looks | the screens are built anew when the window closes, also in a running game |
 | switches on a mod that does both | its numbers wait for the next new game, its names, sounds and pictures count at once; the text below the list says so |
-| moves a mod up or down | the lower one wins; a line says which mods want the same number or picture |
+| moves a mod up or down | the lower one wins, unless what another needs or an `after` puts them the other way; a line says which mods want the same number or picture and which decides |
 | looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables"), authors, version, licence, every note of the reader, the whole check number. COPY waits for a clipboard in the program |
 | starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0"; a box names those that are switched on and do not count, with the reason |
 | loads a game | the list of saves marks a game with numbers of mods with "Mods" behind its date |

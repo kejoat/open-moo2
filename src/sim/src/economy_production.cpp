@@ -249,15 +249,16 @@ bool Economy::first_item_bought(int c) const {
         const int full = r_.building_cost[static_cast<std::size_t>(q)];
         return std::ranges::any_of(discounts, [&](int less) { return paid == full - less; });
     };
+    const auto& price = r_.building_cost;  // of what was replaced, as in product_cost
     switch (q) {
         case 8:
-            return cheaper_by({400});
+            return cheaper_by({price[40]});
         case 0x17:
-            return cheaper_by({200, 80});
+            return cheaper_by({price[24], price[28]});
         case 0x18:
-            return cheaper_by({80});
+            return cheaper_by({price[28]});
         case 0x29:
-            return cheaper_by({1000, 400});
+            return cheaper_by({price[8], price[40]});
         default:
             return false;
     }
@@ -275,23 +276,26 @@ int Economy::product_cost(int c, int q) const {
         const int cost = r_.building_cost[static_cast<std::size_t>(q)];
         // A mod's price below what is counted against it must not turn into free production (#1764).
         const auto less = [cost](int off) { return std::max(0, cost - off); };
+        // What a replaced building costs comes off: the original's fixed amounts are these prices, and a mod's or an
+        // own table's price of the replaced one counts here too (#2157).
+        const auto& price = r_.building_cost;
         if (q == 8) {
-            return has_building(c, 40) ? less(400) : cost;  // what it replaces counts
+            return has_building(c, 40) ? less(price[40]) : cost;
         }
         if (q == 0x17) {
             if (has_building(c, 24)) {
-                return less(200);
+                return less(price[24]);
             }
         } else if (q != 0x18) {
             if (q == 0x29) {
                 if (has_building(c, 8)) {
-                    return less(1000);
+                    return less(price[8]);
                 }
-                return has_building(c, 40) ? less(400) : cost;
+                return has_building(c, 40) ? less(price[40]) : cost;
             }
             return q == 0x2C ? cost + s_.planets.u8(planet_of(c), 0x0C) * 250 : cost;
         }
-        return has_building(c, 28) ? less(80) : cost;
+        return has_building(c, 28) ? less(price[28]) : cost;
     }
     if (q < -99) {
         return s_.ships.i16(-(q + 100), 0x5E);

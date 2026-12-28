@@ -162,30 +162,7 @@ std::string RulesOfGame::new_game_fault(const RuleChangeLines& changes) const {
     }
     const std::scoped_lock guard(made_->lock);
     auto numbers = with_rule_changes(*made_->base->raw->numbers, changes.lines());
-    // Own tables that are beyond a limit themselves (#2078) are limited, so what comes on top of them is, too.
-    std::vector<sim::KeptNumber> own_beyond;
-    {
-        const sim::KeptNumbers running(&own_beyond);
-        (void)content::game_rules_of(RuleFile{*made_->base->raw->numbers});
-    }
-    if (!own_beyond.empty()) {
-        std::vector<sim::KeptNumber> all;
-        const sim::KeptNumbers running(&all);
-        const auto limited = content::game_rules_of(std::move(*numbers));
-        if (!limited) {
-            return limited.error();
-        }
-        for (const sim::KeptNumber& n : all) {
-            const bool owns = std::ranges::any_of(
-                own_beyond, [&n](const sim::KeptNumber& o) { return o.where == n.where && o.value == n.value; });
-            if (!owns) {
-                return std::format("{}: {} is outside {}..{}", n.where, n.value, n.lowest, n.highest);
-            }
-        }
-        return {};
-    }
-    const auto read = content::game_rules_of(std::move(*numbers));  // fault() has made them once already
-    return read ? std::string{} : read.error();
+    return content::new_numbers_fault(*made_->base->raw->numbers, std::move(*numbers));
 }
 std::string RulesOfGame::fault(const RuleChangeLines& changes) const {
     const std::scoped_lock guard(made_->lock);
@@ -199,7 +176,6 @@ const RuleFile& RulesOfGame::base() const {
 const sim::RuleLimits& RulesOfGame::limits() const {
     const std::scoped_lock guard(made_->lock);
     if (!made_->limits) {
-        const sim::KeptNumbers running;  // every table is read, also behind a number beyond its limit (#2078)
         made_->limits = content::rule_limits(*made_->base->raw->numbers);
     }
     return *made_->limits;

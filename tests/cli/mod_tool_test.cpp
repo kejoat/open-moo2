@@ -213,3 +213,47 @@ TEST_CASE("mod tool: the sounds of a mod, and the names there are (#1883)", "[cl
     CHECK(has(out.str(), "music/battle-1.wav"));
     CHECK(has(out.str(), "sounds/click.wav"));
 }
+
+TEST_CASE("mod tool: own rule tables beyond a limit are taken as the game takes them (#2157)", "[cli][mods]") {
+    const fs::path root = test::unique_root("openmoo2-mod-own");
+    fs::remove_all(root);
+    fs::create_directories(root);
+    fs::copy(kRules, root / "rules", fs::copy_options::recursive);
+    std::size_t changed = 0;
+    for (const auto& entry : fs::recursive_directory_iterator(root / "rules")) {
+        if (!entry.is_regular_file() || entry.path().filename() != "leaders.rules") {
+            continue;
+        }
+        std::string text = bytes(entry.path());
+        const std::string key = "value leaders.max_per_kind ";
+        const std::size_t at = text.find(key);
+        REQUIRE(at != std::string::npos);
+        const std::size_t number = at + key.size();
+        text.replace(number, text.find_first_not_of("0123456789", number) - number, "9");
+        std::ofstream(entry.path(), std::ios::binary) << text;
+        ++changed;
+    }
+    REQUIRE(changed == 1);
+    const std::string own = (root / "rules").string();
+    const auto with_own = [&own](std::initializer_list<std::string_view> args) {
+        std::vector<std::string_view> v(args);
+        v.insert(v.end(), {"--rules", own});
+        std::ostringstream out, err;
+        const int code = cli::Tool{}.run(v, out, err);
+        return Run{code, out.str(), err.str()};
+    };
+    const Run check = with_own({"mod", "check", kExample});
+    INFO(check.err);
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "note: your rule tables: "));
+    CHECK(has(check.out, "leaders.max_per_kind"));
+    CHECK(with_own({"mod", "rules", "leaders."}).code == 0);
+    CHECK(with_own({"mod", "pack", kExample, (root / "one.ommod").string()}).code == 0);
+    // The mod's own number beyond the limit is still refused.
+    const std::string folder =
+        made_folder(root / "mod", "leaders.json", R"({"set": {"leaders.max_per_kind": 9}})").string();
+    const Run beyond = with_own({"mod", "check", folder});
+    CHECK(beyond.code == 1);
+    CHECK(has(beyond.err, "leaders.max_per_kind"));
+    fs::remove_all(root);
+}

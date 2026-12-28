@@ -346,6 +346,44 @@ TEST_CASE("mod numbers: a price below what a building replaces is no price (#176
     CHECK(Economy(s, rules).item_cost(0, 8) == 0);
 }
 
+TEST_CASE("mod numbers: what a building replaces takes its own price off (#2157)", "[economy][mods]") {
+    constexpr int kQueue0 = 0x115, kProgress = 0x125, kCarry = 0x12C;
+    EconomyRules rules = classic_economy_rules();
+    // Colony 0 with the buildings `old` and nothing else of those looked at here.
+    const auto price = [&rules](int item, std::initializer_list<int> old) {
+        EconomyState s = state_of(false);
+        for (const int b : {8, 24, 28, 40}) {
+            s.colonies.w8(0, kBuildings + b, 0);
+        }
+        for (const int b : old) {
+            s.colonies.w8(0, kBuildings + b, 1);
+        }
+        return Economy(s, rules).item_cost(0, item);
+    };
+    const auto cost = [&rules](int b) { return rules.building_cost[static_cast<std::size_t>(b)]; };
+    CHECK(cost(40) == 400);  // the original's amounts are the shipped prices
+    CHECK(cost(24) == 200);
+    CHECK(cost(8) == 1000);
+    CHECK(cost(28) == 80);
+    rules.building_cost[40] = 50;
+    rules.building_cost[24] = 60;
+    rules.building_cost[28] = 70;
+    CHECK(price(8, {40}) == cost(8) - 50);
+    CHECK(price(0x17, {24}) == cost(0x17) - 60);
+    CHECK(price(0x17, {28}) == cost(0x17) - 70);
+    CHECK(price(0x18, {28}) == cost(0x18) - 70);
+    CHECK(price(0x29, {40}) == cost(0x29) - 50);
+    rules.building_cost[8] = 300;
+    CHECK(price(0x29, {8}) == cost(0x29) - 300);
+    // Bought for the lower price, and what it replaces is sold before the turn ends: it stays bought.
+    EconomyState s = state_of(false);
+    s.colonies.w8(0, kBuildings + 40, 0);
+    s.colonies.w16(0, kQueue0, 8);
+    s.colonies.w16(0, kProgress, 10);
+    s.colonies.w16(0, kCarry, static_cast<std::uint32_t>(cost(8) - 50 - 10));
+    CHECK(Economy(s, rules).first_item_bought(0));
+}
+
 TEST_CASE("mod numbers: a colony's upkeep stops at the end of its byte (#1764)", "[economy][mods]") {
     EconomyRules rules = classic_economy_rules();
     rules.building_upkeep[7] = 255;

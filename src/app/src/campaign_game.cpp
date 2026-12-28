@@ -986,6 +986,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
     if (const std::string error = open_data(options, session); !error.empty()) {
         return Unexpected<std::string>{error};
     }
+    // Of a new game before: a campaign, its list and its editor go by none of the player's mods (S57, #2157).
+    session.new_game_mods = {};
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
         return Unexpected<std::string>{art.error()};
