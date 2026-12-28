@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// An ambassador names what changes hands (#2040): a saved demand or present older than the treasury is settled before
+// the audience is shown. Classic names and takes the saved sum, as the original does.
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../../src/app/src/turn_windows.hpp"
+#include "../new_game_input.hpp"
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kMessage = 0x657, kGoodsMoney = 0x777, kMet = 0x584, kTreasury = 0x32;
+constexpr int kDemand = 0x69, kPresent = 0x60;
+constexpr std::uint8_t kMoneyFact = 0x90;
+
+// A game of one person and three computer empires in which empire 1 asks for 500 BC (or gives them), the one who pays
+// having `left`.
+fs::path made(const fs::path& folder, int message, int left) {
+    sim::NewGameSettings s;
+    s.players = 4;
+    s.galaxy_size = 1;
+    s.tech_level = 1;
+    auto game = save::build_new_game_save(test::make_input(s, 0x13572468, test::plain_picks()), "test");
+    REQUIRE(game.has_value());
+    auto state = save::to_turn_state(*game, "test");
+    REQUIRE(state.has_value());
+    state->stardate = 35060;
+    state->reports_done = 0;
+    state->players.w8(0, kMet + 1, 1);
+    state->players.w8(1, kMet, 1);
+    state->players.w32(0, kTreasury, message == kDemand ? left : 100);
+    state->players.w32(1, kTreasury, message == kDemand ? 1000 : left);
+    state->players.w16_of(1, kGoodsMoney, 0, 500);
+    if (message == kDemand) {
+        state->players.w16_of(0, kGoodsMoney, 1, 500);
+    }
+    state->players.w8_of(1, kMessage, 0, message);
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
+    const fs::path file = folder / "terms.GAM";
+    REQUIRE(save::write_original_save_file(file, *game).has_value());
+    return file;
+}
+
+std::int32_t money(const app::Session& session, int empire) {
+    const auto state = save::to_turn_state(*session.save, "test");
+    REQUIRE(state.has_value());
+    return static_cast<std::int32_t>(state->players.u32(empire, kTreasury));
+}
+
+}  // namespace
+
+TEST_CASE("ambassador terms: the sum named is the sum that changes hands (#2040, needs MOO2_LBX_DIR)", "[app][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto read = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(read.has_value());
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*read));
+    const fs::path folder = test::unique_root("ambassador-terms", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(folder);
+    struct Case {
+        int message;
+        int left;
+        save::SidecarMode mode;
+        Language language;
+    };
+    for (const Case c : {Case{kDemand, 80, save::SidecarMode::modern, Language::english},
+                         Case{kDemand, 80, save::SidecarMode::modern, Language::german},
+                         Case{kPresent, 80, save::SidecarMode::modern, Language::english},
+                         Case{kDemand, 0, save::SidecarMode::modern, Language::english},
+                         Case{kDemand, 80, save::SidecarMode::classic, Language::english}}) {
+        CAPTURE(c.message, c.left, c.mode == save::SidecarMode::classic, c.language == Language::german);
+        const bool classic = c.mode == save::SidecarMode::classic;
+        app::Options options;
+        options.data_dir = dir;
+        options.load = content::to_utf8(made(folder, c.message, c.left));
+        app::Session session;
+        session.rules = rules;
+        session.game_mode = c.mode;
+        session.program_mode = c.mode;
+        session.language = c.language;
+        session.language_chosen = true;
+        auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        if (!session.sidecar) {
+            session.sidecar.emplace();
+        }
+        // The switches of the game: the repair's in the Remake, none in Classic.
+        session.sidecar->options =
+            classic ? std::vector<std::string>{} : std::vector<std::string>{"fix.diplomacy.only_own_goods"};
+        const std::int32_t mine = money(session, 0);
+        auto window = app::message_window(session);
+        if (c.left == 0) {
+            CHECK_FALSE(window.has_value());  // nothing to ask for: nobody comes
+            const auto state = save::to_turn_state(*session.save, "test");
+            REQUIRE(state.has_value());
+            CHECK(state->players.u8_of(1, kMessage, 0) == 0);
+            CHECK(money(session, 0) == mine);
+            continue;
+        }
+        REQUIRE(window.has_value());
+        const auto* audience = dynamic_cast<const ui::AudienceScreen*>(window->next.get());
+        REQUIRE(audience != nullptr);
+        const auto named = audience->view().facts.find(kMoneyFact);
+        REQUIRE(named != audience->view().facts.end());
+        CHECK(named->second == (classic ? "500 BC" : "80 BC"));
+        // A present is taken as the window opens; a demand waits for the answer.
+        const sim::Command answer =
+            c.message == kDemand
+                ? sim::Command{.player = 0, .order = sim::AnswerEmpire{.empire = 1, .accept = true}}
+                : sim::Command{.player = 0,
+                               .order = sim::ReadReport{.kind = sim::ReadReport::Kind::message, .number = 1}};
+        if (c.message == kDemand) {
+            REQUIRE(app::issue_command(session, answer).ok());
+        }
+        CHECK(money(session, 0) == (c.message == kPresent ? mine + 80 : classic ? 0 : mine - 80));
+        CHECK_FALSE(app::issue_command(session, answer).ok());  // never twice
+    }
+}

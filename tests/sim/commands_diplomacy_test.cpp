@@ -17,6 +17,8 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -809,6 +811,35 @@ TEST_CASE("diplomacy commands: a system gift marks the star for the hand-over", 
     // the star is marked now: it cannot be handed over a second time
     CHECK(apply_command(s, rules, cmd(OfferGift{.other = kAi, .kind = 3, .amount = 1})).refusal ==
           CommandRefusal::not_possible);
+}
+
+TEST_CASE("diplomacy commands: a promised system the giver has lost is not handed over (#2040)",
+          "[commands][diplomacy][fixes]") {
+    constexpr int kMessageAt = 0x657, kGoodsStar = 0x7B7, kPeaceWithGoods = 0x55, kPlainPeace = 0x53, kWar = 5;
+    for (const bool repaired : {false, true}) {
+        for (const bool lost : {false, true}) {
+            CAPTURE(repaired, lost);
+            TurnRules rules = classic_rules();
+            if (repaired) {
+                apply_rule_fixes(rules, std::vector<std::string>{"fix.diplomacy.only_own_goods"});
+            }
+            TurnState s = diplomacy_state();
+            add_stars(s);
+            s.stars.w8(3, 0x38, 1 << kAi);  // the empire keeps another system
+            s.players.w16(kHuman, 0x324, 5);
+            s.players.w8_of(kAi, dip::kTreaty, kHuman, kWar);
+            s.players.w8_of(kHuman, dip::kTreaty, kAi, kWar);
+            s.players.w16_of(kAi, kGoodsStar, kHuman, 0);
+            s.players.w8_of(kAi, kMessageAt, kHuman, kPeaceWithGoods);
+            if (lost) {
+                s.stars.w8(0, 0x38, 0);
+            }
+            settle_requests(s, rules);
+            CHECK(s.players.u8_of(kAi, kMessageAt, kHuman) == (repaired && lost ? kPlainPeace : kPeaceWithGoods));
+            REQUIRE(apply_command(s, rules, cmd(AnswerEmpire{.empire = kAi, .accept = true})).ok());
+            CHECK((s.stars.i8(0, 0x67 + kAi) == kHuman) == !(repaired && lost));
+        }
+    }
 }
 
 TEST_CASE("diplomacy commands: an exchange of technology names what cannot change hands", "[commands][diplomacy]") {

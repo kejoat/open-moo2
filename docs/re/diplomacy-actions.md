@@ -334,7 +334,9 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
 - **Nothing asks whether the request still fits or the goods are there** (*verified (oracle)* 2026-12-27, 300 answers, `audience_ref.py --outdated`): 0x61 / 0x62 make a pact or an
   alliance out of a war, 0x63 / 0x64 sign trade and research in a war, 0x53 to 0x55 turn a pact or an alliance into a peace; a technology changes hands although the giver does not
   know it, and money comes in full although the giver's treasury holds less (it stops at 0). The Remake looks again before each window (`settle_requests`): switches
-  `fix.diplomacy.outdated_requests` (#1715) and `fix.diplomacy.only_own_goods` (#1714).
+  `fix.diplomacy.outdated_requests` (#1715) and `fix.diplomacy.only_own_goods` (#1714). With the second one (#2040) the terms are also
+  settled before the audience is shown (also for a save older than the treasury), a technology changes hands only when the taker can
+  get it (`Research::may_get`) and a system only while the giver has a colony there.
 
 ## Verification
 

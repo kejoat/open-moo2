@@ -279,7 +279,15 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             break;
         case ReadReport::Kind::message: {
             const int empire = o.number;
-            const int message = empire < ts.num_players ? ts.players.u8_of(empire, kMessage, player) : 0;
+            const bool waits = empire < ts.num_players && ts.players.u8_of(empire, kMessage, player) != 0;
+            if (waits) {
+                settle_requests(ts, rules);  // a game saved before can hold one that is out of date (#2040)
+            }
+            const int message = waits ? ts.players.u8_of(empire, kMessage, player) : 0;
+            if (waits && message == 0) {
+                done = std::format("the message of empire {} is out of date", empire);
+                break;
+            }
             if (message == 0 || empire == static_cast<int>(player) || is_proposal_message(message)) {
                 return refuse(
                     CommandRefusal::not_possible,

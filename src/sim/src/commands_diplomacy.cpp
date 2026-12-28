@@ -1138,6 +1138,20 @@ bool knows_tech(const RecordTable& players, int empire, int tech) {
     return players.u8(empire, dip::kAppState + tech) == 3;
 }
 
+// Whether `taker` may get the technology `giver` promised: not what it knows by now, not what its government cannot.
+bool may_take(Diplomacy& dip, const RecordTable& players, int giver, int taker, int tech) {
+    return knows_tech(players, giver, tech) && dip.may_get(taker, tech);
+}
+
+// `may_take` outside of a diplomacy routine.
+bool may_still_take(TurnState& ts, const TurnRules& rules, int giver, int taker, int tech) {
+    bool out = false;
+    with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) {
+        out = may_take(dip, ts.diplomacy.core.players, giver, taker, tech);
+    });
+    return out;
+}
+
 // 0x1AEB5: what `giver` has queued for `taker` changes hands: a tribute, a technology, money or a system.
 void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) {
     int star = -1;
@@ -1150,8 +1164,9 @@ void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) 
         if (const int tribute = pl.u8_of(giver, 0x75F, taker); tribute != 0) {
             dip.set_tribute(giver, taker, tribute == 1 ? 1 : 2);
         } else if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
-            if (rules.diplomacy.fix_only_own_goods && !knows_tech(pl, giver, tech)) {
-                return;  // the original hands over what the giver never had (#1714)
+            // The original hands over what the giver never had (#1714) and what the taker has or cannot have (#2040).
+            if (rules.diplomacy.fix_only_own_goods && !may_take(dip, pl, giver, taker, tech)) {
+                return;
             }
             dip.gain_tech(taker, tech);
             loan.gained(rules, dip);
@@ -1368,7 +1383,7 @@ constexpr int kMessage = 0x657;         // what an empire says to each of the ot
 
 // Whether the request still fits what is between the two and a third empire: something can have come between it and
 // the answer, another request in the same turn or the order of another person. A lock is asked about by `wish_locked`.
-bool request_fits(const TurnState& ts, int player, int empire, int message) {
+bool request_fits(TurnState& ts, const TurnRules& rules, int player, int empire, int message) {
     const RecordTable& pl = ts.players;
     constexpr int kFirstWar = 4, kPact = 1, kAllied = 2;
     const int treaty = pl.u8_of(player, dip::kTreaty, empire);
@@ -1396,7 +1411,7 @@ bool request_fits(const TurnState& ts, int player, int empire, int message) {
             return pl.u8_of(player, dip::kResearch, empire) == 0;
         case kExchangeRequest: {
             const int wanted = pl.u8_of(empire, 0x7AF, player);
-            return knows_tech(pl, player, wanted) && !knows_tech(pl, empire, wanted);
+            return may_still_take(ts, rules, player, empire, wanted);
         }
         case 0x66:
         case 0x67:
@@ -1415,7 +1430,7 @@ bool goods_left(TurnState& ts, const TurnRules& rules, int giver, int taker) {
         return true;  // a tribute
     }
     if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
-        return knows_tech(pl, giver, tech);
+        return may_still_take(ts, rules, giver, taker, tech);
     }
     if (const int bc = pl.i16_of(giver, 0x777, taker); bc != 0) {
         const int left = std::min(bc, std::max(treasury_of(ts, giver), 0));
@@ -1436,7 +1451,7 @@ void settle_request(TurnState& ts, const TurnRules& rules, int player, int empir
     const int message = ts.players.u8_of(empire, kMessage, player);
     int now = message;
     if (rules.diplomacy.fix_outdated_requests && is_proposal_message(message) &&
-        !request_fits(ts, player, empire, message)) {
+        !request_fits(ts, rules, player, empire, message)) {
         now = 0;
     }
     const bool demand = (now >= 0x1C && now <= 0x24) || now == 0x69 || now == 0x6A;

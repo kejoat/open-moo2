@@ -582,10 +582,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.diplomacy.only_own_goods", F, false, true, "Demands only for what you have", "Nur fordern, was da ist",
      "1.31: with several people at one computer a computer player can demand of you what only another one has, and "
      "gets it. If you agree to pay more than you have left, it still gets all of it. Fix: everybody is asked for what "
-     "they have, and only that changes hands.",
+     "they have, and only that changes hands. Nobody is given what they have or cannot have.",
      "1.31: Bei mehreren Spielern an einem Computer kann ein Computergegner von dir fordern, was nur ein anderer hat, "
      "und bekommt es. Sagst du mehr zu, als dir geblieben ist, erhält er trotzdem alles. Behoben: Von jedem wird nur "
-     "gefordert, was er hat, und nur das wechselt den Besitzer."},
+     "gefordert, was er hat, und nur das wechselt den Besitzer. Niemand bekommt, was er schon hat oder nicht haben "
+     "kann."},
     {"fix.diplomacy.outdated_requests", F, false, true, "Requests that are out of date are dropped",
      "Überholte Anfragen entfallen",
      "1.31: help an ally in a war and then accept the pact that same enemy offered in the same turn: the new war is "

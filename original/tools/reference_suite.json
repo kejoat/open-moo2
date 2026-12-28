@@ -1796,6 +1796,16 @@
    }
   },
   {
+   "id": "ambassador-terms",
+   "why": "an ambassador names what changes hands, also in a save older than the treasury (#2040)",
+   "tests": [
+    "ambassador terms: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game"
+   }
+  },
+  {
    "id": "same-view",
    "why": "two games that differ only in what the player must not know look the same at the places that told something once (#1470)",
    "tests": [
@@ -1872,7 +1882,8 @@
    "id": "one-door",
    "why": "a person at another computer goes through the same windows after a turn as at one computer, and the game stays the same byte for byte (#1722)",
    "tests": [
-    "one door: the windows after a turn at another computer*"
+    "one door: the windows after a turn at another computer*",
+    "one door: a present of money is named*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

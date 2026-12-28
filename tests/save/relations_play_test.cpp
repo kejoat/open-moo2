@@ -235,7 +235,8 @@ private:
             return true;
         }
         if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
-            return pl.u8(giver, dip::kAppState + tech) == kKnown;
+            // Nobody is asked for what the other one has by now (#2047).
+            return pl.u8(giver, dip::kAppState + tech) == kKnown && pl.u8(taker, dip::kAppState + tech) != kKnown;
         }
         if (pl.i16_of(giver, 0x777, taker) != 0) {
             return static_cast<std::int32_t>(pl.u32(giver, dip::kTreasury)) > 0;
@@ -385,6 +386,8 @@ private:
             const int sum = t().players.i16_of(giver, 0x777, taker);
             need(tribute != 0 || tech == 0 || t().players.u8(giver, dip::kAppState + tech) == kKnown, name,
                  [&] { return std::format("empire {} does not know technology {}", giver, tech); });
+            need(tribute != 0 || tech == 0 || t().players.u8(taker, dip::kAppState + tech) != kKnown, name,
+                 [&] { return std::format("empire {} knows technology {} already", taker, tech); });
             need(tribute != 0 || tech != 0 || sum <= std::max<std::int64_t>(money(giver), 0), name,
                  [&] { return std::format("empire {} has {} of {} BC", giver, money(giver), sum); });
             if (tribute == 0 && tech == 0 && sum == 0) {

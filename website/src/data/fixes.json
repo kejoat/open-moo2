@@ -14376,6 +14376,16 @@
 					"event": "built",
 					"issue": 1714,
 					"commit": null
+				},
+				{
+					"date": "2026-12-28",
+					"event": "built",
+					"issue": 2040,
+					"commit": null,
+					"note": {
+						"en": "Also: the ambassador names what will change hands, nobody is given a technology they have or cannot have, and nobody hands over a system they no longer hold.",
+						"de": "Auch: Der Botschafter nennt, was wirklich den Besitzer wechselt, niemand bekommt eine Technologie, die er hat oder nicht haben kann, und niemand übergibt ein System, das er nicht mehr hält."
+					}
 				}
 			]
 		},

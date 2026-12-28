@@ -22,10 +22,13 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "seat_table.hpp"
 
@@ -316,6 +319,74 @@ TEST_CASE("hotseat: who answers in a talk sits at the computer until the talk go
         ask();
         t->stack.reset(nullptr);  // broken off: every screen closes
         CHECK(t->here() == asker);
+    }
+}
+
+// A demand between two people: the Remake offers to accept or to reject, Classic keeps its third line (#2040).
+TEST_CASE("hotseat: who answers in a talk gets two answers to a demand (#2040, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    struct Case {
+        save::SidecarMode mode;
+        Language language;
+        bool accept;
+    };
+    for (const Case c : {Case{save::SidecarMode::modern, Language::english, true},
+                         Case{save::SidecarMode::modern, Language::german, false},
+                         Case{save::SidecarMode::classic, Language::english, false}}) {
+        CAPTURE(c.mode == save::SidecarMode::classic, c.language == Language::german, c.accept);
+        const Edit at_peace = [](save::SaveFile& game) {
+            game.players[0].raw[sim::dip::kTreaty + 1] = 0;
+            game.players[1].raw[sim::dip::kTreaty + 0] = 0;
+            for (std::size_t n = 0; n < 2; ++n) {  // no tribute runs either way
+                game.players[0].raw[sim::dip::kTribute + 2 + n] = 0;
+                game.players[1].raw[sim::dip::kTribute + n] = 0;
+            }
+        };
+        const auto t = given.open(given.made(at_peace), c.mode, c.language);
+        t->sit(0);
+        const auto press = [&t](ui::Key which) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = which;
+            t->stack.handle(e);
+            for (int k = 0; k < kScreenTicks; ++k) {
+                t->stack.tick();
+            }
+        };
+        for (int n = 0; n < 6 && t->shown() != "galaxy-map"; ++n) {
+            press(ui::Key::escape);
+        }
+        REQUIRE(t->shown() == "galaxy-map");
+        t->click({421, 447});  // RACES
+        t->click({378, 432});  // AUDIENCE
+        t->click({60, 93});    // the first portrait: the other human
+        REQUIRE(t->shown() == "audience");
+        for (int k = 0; k < 400; ++k) {  // the entrance and the greeting
+            t->stack.tick();
+        }
+        t->click({70, 188});  // demand
+        t->click({70, 209});  // a tribute of 5%
+        REQUIRE(t->shown() == "human-answer");
+        const auto* answer = dynamic_cast<const ui::HumanAnswerScreen*>(t->stack.top());
+        REQUIRE(answer != nullptr);
+        CHECK(answer->mark_fields().places.size() == (c.mode == save::SidecarMode::classic ? 3U : 2U));
+        if (c.accept) {
+            t->click({70, 146});
+        } else {
+            press(ui::Key::down);
+            press(ui::Key::enter);
+        }
+        REQUIRE(t->shown() == "audience");
+        const auto tribute = [&t] {
+            const auto state = save::to_turn_state(*t->session.save, "test");
+            REQUIRE(state.has_value());
+            return static_cast<int>(state->players.i16_of(1, sim::dip::kTribute, 0));
+        };
+        CHECK((tribute() > 0) == c.accept);
+        const int after = tribute();
+        t->click({70, 146});  // a second click sends nothing again
+        CHECK(tribute() == after);
     }
 }
 
