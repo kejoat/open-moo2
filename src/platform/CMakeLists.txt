@@ -17,9 +17,12 @@ openmoo2_add_module(platform
         src/monitor_gpu.cpp
         src/platform.cpp
         src/session_end.cpp
+        src/spatial_library.cpp
+        src/spatial_mixer.cpp
         src/window.cpp
     DEPS openmoo2::core openmoo2::render openmoo2::audio)
-target_link_libraries(openmoo2_platform PRIVATE SDL3::SDL3)
+target_link_libraries(openmoo2_platform PRIVATE SDL3::SDL3 ${CMAKE_DL_LIBS})
+target_include_directories(openmoo2_platform SYSTEM PRIVATE "${OPENMOO2_SPATIAL_HEADERS}")  # OpenAL Soft, never linked
 if(WIN32)
     target_link_libraries(openmoo2_platform PRIVATE comctl32)  # session_end.cpp
 endif()

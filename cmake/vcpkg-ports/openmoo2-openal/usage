@@ -1,0 +1,1 @@
+openmoo2-openal: the headers are in include/AL; the library is never linked, src/platform loads its file when it is needed.

@@ -1,0 +1,10 @@
+{
+  "name": "openmoo2-openal",
+  "version-semver": "1.25.2",
+  "description": "OpenAL Soft as a file of its own beside the program: sounds with a place, worked out in memory (docs/design/spatial-sound.md)",
+  "homepage": "https://github.com/kcat/openal-soft",
+  "license": "LGPL-2.0-or-later AND BSD-3-Clause AND MIT",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true }
+  ]
+}

@@ -52,12 +52,19 @@ Install-Package 'installed for one user' @('/CURRENTUSER', "/DIR=`"$dir`"")
 $line = (& $exe --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $line -notlike "OpenMOO2 $version*") { throw "the installed program says '$line', expected version $version" }
 foreach ($f in 'docs\THIRD_PARTY_NOTICES.md', 'docs\LICENSE', 'docs\licenses\sdl3.txt', 'docs\licenses\inno-setup.txt',
-    'data\rules\classic-1.31\galaxy.rules', 'msvcp140.dll', 'vcruntime140.dll') {
+    'data\rules\classic-1.31\galaxy.rules', 'msvcp140.dll', 'vcruntime140.dll', 'OpenAL32.dll', 'docs\licenses\openmoo2-openal.txt') {
     if (-not (Test-Path (Join-Path $dir $f))) { throw "missing in the install: $f" }
 }
 # A headless run without game data must not open the import screen and must end with 0.
 & $exe --headless --mute --frames 3 --window 640x480
 if ($LASTEXITCODE -ne 0) { throw "headless start failed: $LASTEXITCODE" }
+
+# Without the sound library (a player may exchange or remove it) the program starts all the same.
+$library = Join-Path $dir 'OpenAL32.dll'
+Rename-Item $library 'OpenAL32.away'
+& $exe --headless --mute --frames 3 --window 640x480
+if ($LASTEXITCODE -ne 0) { throw "headless start without OpenAL32.dll failed: $LASTEXITCODE" }
+Rename-Item (Join-Path $dir 'OpenAL32.away') 'OpenAL32.dll'
 
 # The guide for authors of mods (docs/modding/getting-started.md): the tool stands beside the game and works from any folder.
 $often = Join-Path $env:RUNNER_TEMP 'often-council'

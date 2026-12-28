@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the packaging files and of build.ps1 that need no package: values that must agree between two files, and the
 script's behaviour in Windows PowerShell 5.1 (those run on Windows only)."""
+import hashlib
 import os
 import re
 import shutil
@@ -9,9 +10,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "packaging"))
+import library_source  # noqa: E402
+
 ISS = (ROOT / "packaging/windows/openmoo2.iss").read_text(encoding="utf-8-sig")
 # Build number of the Windows 10 versions a document may name as the oldest one (Microsoft's release list)
 WINDOWS_BUILDS = {"1809": 17763, "1903": 18362, "1909": 18363, "2004": 19041}
@@ -61,6 +66,43 @@ class LicenceTest(unittest.TestCase):
         release = re.search(r"type2-runtime/releases/download/(\d+)/", script)[1]
         self.assertIn(f"release {release}", (ROOT / "packaging/licenses/linux/appimage-runtime.txt").read_text(encoding="utf-8"))
         self.assertIn(f"type2-runtime/tree/{release}", notices())
+
+
+class LibrarySourceTest(unittest.TestCase):
+    """The source of OpenAL Soft that goes out beside the packages (#1878)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="openmoo2 source ")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.recipe = self.root / library_source.RECIPE
+        shutil.copytree(ROOT / library_source.RECIPE, self.recipe)
+        shutil.copy(ROOT / "CMakeLists.txt", self.root)
+        version, self.sha = library_source.recipe_facts(self.recipe)
+        self.archive = self.root / f"kcat-openal-soft-{version}.tar.gz"
+        self.archive.write_bytes(b"a source")
+
+    def test_holds_the_source_the_recipe_and_every_patch(self):
+        portfile = self.recipe / "portfile.cmake"
+        fits = hashlib.sha512(b"a source").hexdigest()
+        portfile.write_text(portfile.read_text(encoding="utf-8").replace(self.sha, fits), encoding="utf-8")
+        with zipfile.ZipFile(library_source.write(self.root, self.root / "out", self.root)) as made:
+            names = set(made.namelist())
+        self.assertIn("openal-soft-1.25.2.tar.gz", names)
+        for patch in re.findall(r"^\s+([\w-]+\.patch)$", portfile.read_text(encoding="utf-8"), re.M):
+            self.assertIn(f"recipe/{patch}", names)
+        self.assertLessEqual({"README.txt", "recipe/portfile.cmake", "recipe/lgpl-2.1.txt"}, names)
+
+    def test_refuses_another_source(self):
+        with self.assertRaisesRegex(SystemExit, "the recipe wants"):
+            library_source.write(self.root, self.root / "out", self.root)
+
+    def test_the_file_names_are_the_same_everywhere(self):
+        loader = (ROOT / "src/platform/src/spatial_library.cpp").read_text(encoding="utf-8")
+        cmake = (ROOT / "cmake/OpenMOO2SpatialLibrary.cmake").read_text(encoding="utf-8")
+        for name in ("OpenAL32.dll", "libopenal.so.1"):
+            for text in (loader, cmake, notices()):
+                self.assertIn(name, text)
 
 
 @unittest.skipUnless(sys.platform == "win32" and shutil.which("powershell"), "Windows PowerShell 5.1 only")

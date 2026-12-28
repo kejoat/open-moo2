@@ -37,6 +37,11 @@ class CheckLayersTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("core", problems[0])
 
+    def test_openal_soft_is_loaded_by_platform_only(self):
+        self.assertEqual(self.run_check({"src/platform/src/a.cpp": "#include <AL/al.h>\n"}), [])
+        self.assertEqual(len(self.run_check({"src/app/src/a.cpp": "#include <AL/al.h>\n"})), 1)
+        self.assertEqual(len(self.run_check({"src/platform/CMakeLists.txt": "find_package(OpenAL CONFIG)\n"})), 1)
+
     def test_lower_layer_links_higher(self):
         problems = self.run_check({"src/sim/CMakeLists.txt": "openmoo2_add_module(sim DEPS openmoo2::app)\n"})
         self.assertEqual(len(problems), 1)

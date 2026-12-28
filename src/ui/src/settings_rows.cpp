@@ -46,6 +46,10 @@ constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Wid
 constexpr std::array<SettingChoice, 2> kMusicChoices{
     {{static_cast<int>(MusicChoice::original), {"As in the original", "Wie im Original"}},
      {static_cast<int>(MusicChoice::all), {"All, mixed", "Alle, gemischt"}}}};
+// What works today; 5.1 and 7.1 come with #1879.
+constexpr std::array<SettingChoice, 2> kSpeakerChoices{
+    {{static_cast<int>(Speakers::stereo), {"Two speakers", "Zwei Lautsprecher"}},
+     {static_cast<int>(Speakers::headphones), {"Headphones", "Kopfhörer"}}}};
 constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
@@ -286,6 +290,17 @@ std::vector<SettingRow> make_rows() {
         {"The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.",
          "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
         &ComfortSettings::music_ducking));
+    rows.push_back({"speakers", SettingKind::choice, {"Speakers", "Lautsprecher"},
+        {"Headphones: the sounds of a battle lie around your head. Switch off the spatial sound of Windows for it (Windows Sonic, Dolby Atmos).",
+         "Kopfhörer: Die Klänge eines Kampfes liegen rund um deinen Kopf. Schalte dafür den Raumklang von Windows aus (Windows Sonic, Dolby Atmos)."},
+        [](const ComfortSettings& v) {
+            return static_cast<int>(v.speakers == Speakers::headphones ? Speakers::headphones : Speakers::stereo);
+        },
+        [](ComfortSettings& v, int kind) {
+            v.speakers = kind == static_cast<int>(Speakers::headphones) ? Speakers::headphones : Speakers::stereo;
+        },
+        kSpeakerChoices});
+    rows.back().reset = [](ComfortSettings& v) { v.speakers = Speakers::automatic; };
     rows.push_back(switch_row("sound_places", {"Sound from its place", "Klang vom Ort des Geschehens"},
         {"In battles and on the ground a sound comes from where it happens: left, right, and quieter outside the picture. Off = from the middle, as in the original.",
          "In Kämpfen und am Boden kommt ein Klang von dort, wo er entsteht: links, rechts und leiser außerhalb des Bildes. Aus = aus der Mitte wie im Original."},

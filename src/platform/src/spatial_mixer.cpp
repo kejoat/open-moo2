@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/platform/spatial_mixer.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+#include "spatial_library.hpp"
+
+namespace openmoo2::platform {
+namespace {
+
+// The library allows no source to be louder than 1, the listener may be: so every source is this much quieter.
+constexpr float kListener = 4.0F;
+// Its head data make a sound quieter than two speakers do: by 5 to 6.6 dB, measured with noise (tests/platform).
+constexpr float kHeadphones = 2.0F;
+
+// Where a source stands, on a circle around the listener.
+struct Source {
+    float degrees = 0.0F;
+    float loud = 1.0F;
+};
+
+// The angle and the loudness that give exactly our own two sides (audio::gains_at) after the library has spread them.
+// For two speakers it takes one and a half times the angle a and makes the sides (1 + sin a) / 2 + k cos a and
+// (1 - sin a) / 2 + k cos a (its StereoConfig and ScaleAzimuthFront3_2).
+Source between_speakers(const audio::EffectPlace& place) {
+    constexpr float k = 0.0552305643F * std::numbers::sqrt3_v<float>;
+    const audio::SideGains sides = audio::gains_at(place);
+    const float both = sides.left + sides.right;
+    const float ratio = (sides.right - sides.left) / both;
+    float sine = ratio;
+    for (int i = 0; i < 6; ++i) {  // converges at once, the ratio stays below 0.6
+        sine = ratio * (1.0F + 2.0F * k * std::sqrt(1.0F - sine * sine));
+    }
+    return {.degrees = std::asin(sine) / 1.5F * 180.0F / std::numbers::pi_v<float>,
+            .loud = both / (1.0F + 2.0F * k * std::sqrt(1.0F - sine * sine))};
+}
+
+}  // namespace
+
+struct SpatialMixer::Impl {
+    const SpatialLibrary* al = nullptr;
+    ALCdevice* device = nullptr;
+    ALCcontext* context = nullptr;
+    audio::Listening wanted = audio::Listening::speakers;
+    bool around_head = false;  // the library does it, too
+    int resampler = -1;        // the best it has; -1 = its default
+
+    Impl() = default;
+    Impl(const Impl&) = delete;
+    Impl& operator=(const Impl&) = delete;
+    ~Impl() {
+        if (context != nullptr) {
+            al->make_current(nullptr);
+            al->destroy_context(context);
+        }
+        if (device != nullptr) {
+            al->close_device(device);
+        }
+    }
+
+    // Every order goes to the context that was made current last.
+    void use() const { al->make_current(context); }
+
+    // Floating point for two ears or two speakers, without the library's own limiter: ours comes after the sum of all.
+    [[nodiscard]] static std::array<ALCint, 15> format(audio::Listening how) {
+        const bool head = how == audio::Listening::headphones;
+        return {ALC_FREQUENCY,
+                static_cast<ALCint>(kRate),
+                ALC_FORMAT_CHANNELS_SOFT,
+                ALC_STEREO_SOFT,
+                ALC_FORMAT_TYPE_SOFT,
+                ALC_FLOAT_SOFT,
+                ALC_HRTF_SOFT,
+                head ? ALC_TRUE : ALC_FALSE,
+                ALC_OUTPUT_MODE_SOFT,
+                head ? ALC_STEREO_HRTF_SOFT : ALC_STEREO_BASIC_SOFT,
+                ALC_OUTPUT_LIMITER_SOFT,
+                ALC_FALSE,
+                ALC_MAX_AUXILIARY_SENDS,
+                0,  // rooms (#1880) will need one
+                0};
+    }
+    // What the library made of it.
+    void look(audio::Listening how) {
+        wanted = how;
+        ALCint head = ALC_FALSE;
+        al->device_values(device, ALC_HRTF_SOFT, 1, &head);
+        around_head = head != ALC_FALSE;
+        if (how == audio::Listening::headphones && !around_head) {
+            OPENMOO2_LOG_WARN("platform", "the sound library has no data of a head: sounds go from left to right only");
+        }
+    }
+    void find_resampler() {
+        const int count = al->value(AL_NUM_RESAMPLERS_SOFT);
+        for (int i = 0; al->text_at != nullptr && i < count; ++i) {
+            const char* const name = al->text_at(AL_RESAMPLER_NAME_SOFT, i);
+            if (name != nullptr && std::string_view{name} == "23rd order Sinc") {
+                resampler = i;
+            }
+        }
+    }
+};
+
+SpatialMixer::SpatialMixer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+SpatialMixer::~SpatialMixer() = default;
+
+std::unique_ptr<SpatialMixer> SpatialMixer::open(const std::filesystem::path& file, audio::Listening how) {
+    auto impl = std::make_unique<Impl>();
+    impl->al = load_spatial_library(file);
+    if (impl->al == nullptr) {
+        return nullptr;
+    }
+    const auto format = Impl::format(how);
+    impl->device = impl->al->open_device(nullptr);
+    if (impl->device != nullptr) {
+        impl->context = impl->al->create_context(impl->device, format.data());
+    }
+    if (impl->context == nullptr || impl->al->make_current(impl->context) == ALC_FALSE) {
+        OPENMOO2_LOG_WARN("platform",
+                          "the sound library does not start: sounds have their place from left to right only");
+        return nullptr;
+    }
+    impl->al->distance_model(AL_NONE);  // how loud a place is, we say
+    impl->al->listener(AL_GAIN, kListener);
+    impl->find_resampler();
+    impl->look(how);
+    const char* const version = impl->al->text(AL_VERSION);
+    OPENMOO2_LOG_INFO("platform", "sounds with a place: {} ({}), {}", file.filename().string(),
+                      version != nullptr ? version : "no version", impl->around_head ? "headphones" : "two speakers");
+    static_cast<void>(impl->al->error());
+    return std::unique_ptr<SpatialMixer>(new SpatialMixer(std::move(impl)));
+}
+
+audio::Listening SpatialMixer::listening() const noexcept {
+    return impl_->wanted;
+}
+
+void SpatialMixer::listen(audio::Listening how) {
+    if (how == impl_->wanted) {
+        return;
+    }
+    const auto format = Impl::format(how);
+    if (impl_->al->reset_device(impl_->device, format.data()) == ALC_FALSE) {
+        OPENMOO2_LOG_WARN("platform", "the sound library does not change to {}",
+                          how == audio::Listening::headphones ? "headphones" : "two speakers");
+    }
+    impl_->look(how);
+    OPENMOO2_LOG_INFO("platform", "sounds with a place: now {}", impl_->around_head ? "headphones" : "two speakers");
+}
+
+void SpatialMixer::render(std::span<float> out) noexcept {
+    impl_->al->render(impl_->device, out.data(), static_cast<ALCsizei>(out.size() / kChannels));
+    for (float& sample : out) {
+        // From an exchanged library: one value that is no number would silence our limiter for good.
+        sample = std::isfinite(sample) ? sample : 0.0F;
+    }
+}
+
+std::unique_ptr<SpatialMixer::Voice> SpatialMixer::voice() {
+    return std::make_unique<Voice>(*impl_);
+}
+
+SpatialMixer::Voice::Voice(Impl& mixer) : mixer_(mixer) {
+    mixer_.use();
+    mixer_.al->new_sources(1, &source_);
+    mixer_.al->new_buffers(1, &buffer_);
+    mixer_.al->set_int(source_, AL_SOURCE_RELATIVE, AL_TRUE);
+    if (mixer_.resampler >= 0) {
+        mixer_.al->set_int(source_, AL_SOURCE_RESAMPLER_SOFT, mixer_.resampler);
+    }
+}
+
+SpatialMixer::Voice::~Voice() {
+    stop();
+    mixer_.al->delete_sources(1, &source_);
+    mixer_.al->delete_buffers(1, &buffer_);
+}
+
+bool SpatialMixer::Voice::play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
+                               int percent) {
+    stop();
+    const SpatialLibrary& al = *mixer_.al;
+    static_cast<void>(al.error());
+    al.give_samples(buffer_, AL_FORMAT_MONO_FLOAT32, samples.data(), static_cast<ALsizei>(samples.size_bytes()),
+                    static_cast<ALsizei>(rate));
+    al.set_int(source_, AL_BUFFER, static_cast<ALint>(buffer_));
+    Source at = between_speakers(place);
+    if (mixer_.around_head) {
+        const audio::HeadPlace head = audio::head_place(place);
+        at = {.degrees = head.degrees, .loud = head.loud * kHeadphones};
+    }
+    const float turn = at.degrees * std::numbers::pi_v<float> / 180.0F;
+    al.set_point(source_, AL_POSITION, std::sin(turn), 0.0F, -std::cos(turn));
+    loud_ = at.loud;
+    percent_ = percent;
+    apply_volume();
+    al.play(source_);
+    if (const ALenum error = al.error(); error != AL_NO_ERROR) {
+        OPENMOO2_LOG_WARN("platform", "the sound library refuses a sound of {} samples, {} Hz: error {:#x}",
+                          samples.size(), rate, error);
+        stop();
+        return false;
+    }
+    length_ = samples.size();
+    return true;
+}
+
+std::size_t SpatialMixer::Voice::left() const {
+    if (length_ == 0) {
+        return 0;
+    }
+    mixer_.use();
+    ALint state = AL_STOPPED;
+    ALint at = 0;
+    mixer_.al->get_int(source_, AL_SAMPLE_OFFSET, &at);
+    mixer_.al->get_int(source_, AL_SOURCE_STATE, &state);
+    if (state != AL_PLAYING) {
+        return 0;
+    }
+    return length_ - std::min(length_ - 1, static_cast<std::size_t>(std::max(at, 0)));
+}
+
+void SpatialMixer::Voice::set_volume(int percent) {
+    percent_ = percent;
+    mixer_.use();
+    apply_volume();
+}
+
+void SpatialMixer::Voice::apply_volume() const {
+    const float share = static_cast<float>(std::clamp(percent_, 0, 100)) / 100.0F;
+    mixer_.al->set_float(source_, AL_GAIN, std::min(loud_ * share / kListener, 1.0F));
+}
+
+void SpatialMixer::Voice::stop() {
+    mixer_.use();
+    mixer_.al->stop(source_);
+    mixer_.al->set_int(source_, AL_BUFFER, 0);
+    length_ = 0;
+}
+
+}  // namespace openmoo2::platform

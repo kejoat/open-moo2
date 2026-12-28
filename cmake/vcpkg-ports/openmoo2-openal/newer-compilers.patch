@@ -1,0 +1,47 @@
+diff --git a/al/auxeffectslot.cpp b/al/auxeffectslot.cpp
+index 77cfa57..12b5336 100644
+--- a/al/auxeffectslot.cpp
++++ b/al/auxeffectslot.cpp
+@@ -211,7 +211,8 @@ void AddActiveEffectSlots(std::span<gsl::not_null<al::EffectSlot*> const> const
+         newarray = EffectSlotBase::CreatePtrArray(newcount<<1);
+         std::ranges::copy(*oldarray | std::views::take(newcount), newarray->begin());
+     }
+-    std::ranges::fill(*newarray | std::views::drop(newcount), nullptr);
++    /* Changed for OpenMOO2 (kejo.at), 2026-12-28, as vcpkg does it: libc++ has no view of this kind of array. */
++    std::ranges::fill(std::span{*newarray}.subspan(newcount), nullptr);
+ 
+     auto oldarray = context->mActiveAuxSlots.exchange(std::move(newarray),
+         std::memory_order_acq_rel);
+diff --git a/alc/alc.cpp b/alc/alc.cpp
+index 321b185..bb9868f 100644
+--- a/alc/alc.cpp
++++ b/alc/alc.cpp
+@@ -1781,7 +1781,7 @@ auto UpdateDeviceParams(gsl::not_null<al::Device*> device,
+          * configuration in aluInitEffectPanning.
+          */
+         std::ranges::for_each(context->mEffectSlotClusters
+-            | std::views::transform(&ContextBase::EffectSlotCluster::operator*)
++            | std::views::transform(al::dereference{})
+             | std::views::join, [](EffectSlotBase &slot)
+         {
+             slot.mWetBuffer.clear();
+diff --git a/common/opthelpers.h b/common/opthelpers.h
+index 2470904..bca69bc 100644
+--- a/common/opthelpers.h
++++ b/common/opthelpers.h
+@@ -74,6 +74,15 @@ template<typename T>
+ constexpr std::underlying_type_t<T> to_underlying(T e) noexcept
+ { return static_cast<std::underlying_type_t<T>>(e); }
+ 
++/* Taken over for OpenMOO2 (kejo.at), 2026-12-28, from the project's own change 7f9c6de of 2026-07-09: a pointer to a
++ * member function of the standard library may not be taken, and newer compilers refuse it.
++ */
++struct dereference {
++    template<typename T> [[nodiscard]] constexpr
++    auto operator()(T&& p) const noexcept(noexcept(*std::forward<T>(p))) -> decltype(auto)
++    { return *std::forward<T>(p); }
++};
++
+ /**
+  * Gets a not_null<T*> from a not_null<SmartPtr<T>>, hopefully avoiding ths
+  * extraneous null check from not_null's constructor.

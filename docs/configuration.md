@@ -316,8 +316,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #sound_device = auto
 
-## What you listen with. Nothing uses it yet: everything is played for two speakers, also the places of
-## sound_places.
+## What you listen with. headphones = with sound_places the sounds of a battle lie around your head; switch off
+## the spatial sound of Windows then (Windows Sonic, Dolby Atmos), both together sound wrong. All others are
+## two speakers for now, also 5.1 and 7.1.
 ## Values: auto, stereo, headphones, 5.1 or 7.1. Default: auto. Example: speakers = headphones
 ## Only in the Remake.
 #speakers = auto

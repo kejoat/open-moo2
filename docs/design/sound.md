@@ -1,6 +1,6 @@
 # The sound of the Remake
 
-Status 2026-12-28 (#1873, #1874, #1876). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
+Status 2026-12-28 (#1873, #1874, #1876, #1878). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
 the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything below.
 
 ## Who does what
@@ -12,9 +12,7 @@ the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything b
 | `app::SoundSystem` (`sound_of_player`) | what differs between the modes: where a stream comes from, how many voices |
 | `audio::AudioSink`: `platform::AudioStream`, `NullSink` | one stream of samples |
 | `platform::SoundOutput` | the one device of the Remake; `audio::Limiter` works on the finished mix |
-
-Another library for the sound is another `SoundSystem::stream` and a device of its own beside `SoundOutput`; the rest stays. It gets the place of an effect with
-`AudioBackend::play_effect_at`.
+| `platform::SpatialMixer` | OpenAL Soft: the sounds with a place, as one more stream of that device |
 
 ## Volumes
 
@@ -23,7 +21,7 @@ What is heard = the volume of the kind (music, effects, clicks, films) within th
 
 ## Places
 
-Step 1 of `spatial-sound.md`, without a library. An order of a sound (`EffectOrder`) says where in its scene it happens (`spot`): the muzzle, the ship, the target,
+Steps 1 to 3 of `spatial-sound.md`. An order of a sound (`EffectOrder`) says where in its scene it happens (`spot`): the muzzle, the ship, the target,
 the planet, the soldier. `TacticalPlayer::place_sounds` works it out from the event of the battle; nothing goes back into the rules. When its picture is shown, the screen makes a `place`
 of it: across from -100 (left edge) to 100 (right edge), and how far beyond an edge. So it counts from the middle of what is shown, in a wide window too. `audio::gains_at` makes the
 loudness of the two sides: at the edge 60 percent of the way to one side, both together equally loud everywhere; beyond the edge quieter, half a picture away about 55 percent, never below 35.
@@ -33,6 +31,27 @@ loudness of the two sides: at the edge 60 percent of the way to one side, both t
 - A beam that is thrown back sounds the other way round: the shot at the field, the hit at the ship that fired.
 - A sound keeps the place where it began: the engine of a ship that crosses the screen does not move with it.
 - Classic: `GameAudio` hands no place on, so its backend gets the same calls as before.
+
+## The library
+
+OpenAL Soft works out what a place does to a sound (#1878). It is a file of its own (`OpenAL32.dll`, `libopenal.so.1`), never linked: `spatial_library.cpp` loads it by its
+full path when the settings of the Remake first ask for places, so never in the middle of a battle. Classic, `--mute` and runs without a window never load it (`SoundSystem::listen` is unset there).
+
+- **One way for all sounds.** The voices, volumes, fades and the device stay ours. `AudioSink::open_at` opens a voice at a place; for `AudioStream` that is a source of
+  the library instead of an SDL stream, with the same position, volume and end. The library gives 48,000 samples a second for two channels into memory; they are one SDL
+  stream of the Remake's device, so SDL fits them to the sound card, and the limiter comes after the sum. The library's own limiter is off.
+- **Two speakers:** exactly the two sides of `audio::gains_at`; the mixer works out the angle and the loudness from which the library makes them. A test compares both.
+- **Headphones** (`speakers = headphones`): `audio::head_place` gives the direction. The edge of the picture is 50 degrees to the side; far beyond it a sound goes on to at
+  most 110, a little to the back. What is only above or below the picture stays in front. As loud as with two speakers within 1.5 dB.
+- **A change** of the setting counts at once, also for what plays: the stream leaves the device for that moment, the music goes on.
+- **No file, a broken or a wrong one:** one line in the log, `open_at` says no, and `audio::placed_sound` makes the two sides as in step 1. It is not tried again until the next start.
+- **Nothing from outside** reaches it: our patch takes out its setting files, the environment and head data from folders. Files of strangers (mods, campaigns) get to it only as samples
+  that our reader has checked, always as one channel of floating point; no script and no mod has a word for its settings.
+
+The recipe and both patches: `cmake/vcpkg-ports/openmoo2-openal`. Exchanging the file: [`../installation.md`](../installation.md#the-sound-library).
+
+**Places for the next steps.** More speakers (#1879): another value of `audio::Listening`, its format in `SpatialMixer::Impl::format`, and `kChannels` becomes a number of the mixer; the
+order of the channels is the one SDL has. Rooms (#1880): one effect slot of the mixer (`ALC_MAX_AUXILIARY_SENDS` is 0 today), its echo goes on in the same stream after the last sound.
 
 ## The mix
 
@@ -55,7 +74,8 @@ an effect once for each speed at which it is played. The sound is not later than
 
 ## The sound thread
 
-Only that and `audio::Limiter::process` run there, called by SDL with the finished mix. It takes no lock, allocates nothing and writes no log. Its state belongs to that thread
+Two things of ours run there, called by SDL: `audio::Limiter::process` with the finished mix, and before it `SpatialMixer::render` for the sounds with a place. Neither takes a lock that waits, asks for
+memory or writes a log; for the library a test counts it (`tests/platform/sound_thread`). SDL puts the samples of the second one into the queue of its stream, as it does with all others. Its state belongs to that thread
 as long as the device is open; SDL waits for the end of the call before it closes the device.
 
 ## Tests

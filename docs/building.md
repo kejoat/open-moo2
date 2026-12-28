@@ -81,7 +81,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 `ui`, `platform` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
 `platform` (#61; the screen structure: [`design/ui-screens.md`](design/ui-screens.md)). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
-A layer may link and include only layers with a lower number, and only `platform` uses SDL3. Two checks enforce it:
+A layer may link and include only layers with a lower number, and only `platform` uses SDL3 and OpenAL Soft. Two checks enforce it:
 `openmoo2_add_module()` in `cmake/OpenMOO2Options.cmake` stops the configure step on a linking violation, and
 `scripts/ci/check_layers.py` (ctest `layer_check`, also run by CI) checks `#include`s, CMake link lists and the SDL3
 rule. A new layer goes into both tables.
@@ -181,6 +181,9 @@ Both scripts put the symbols of the programs into the folder `symbols` beside th
 without the symbols of exactly that build a crash report shows addresses instead of names. For a release they must be
 kept as long as the release; they name folders of the machine that built them.
 Licences of parts that vcpkg does not know lie in `packaging/licenses/`.
+OpenAL Soft (#1878) is the one library that is not part of the programs: vcpkg builds it as a shared file
+(`cmake/vcpkg-ports/openmoo2-openal`), the build copies it beside `openmoo2` and the tests, `src/platform` loads it when it is needed.
+Both scripts put its source beside the package (`packaging/library_source.py`): it has to go out with it.
 Nothing is published, no tag, no release: releases happen only on the owner's word
 ([`release.md`](release.md), with the check for new versions of all libraries). The icons come from
 `packaging/make_icons.py` (an own design, committed). Usage for players: [`installation.md`](installation.md).

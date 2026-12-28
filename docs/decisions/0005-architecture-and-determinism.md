@@ -24,7 +24,7 @@ seeded from the clock at a new game.
 ## Decision
 
 - **Layers** (names as in a4): `core` < `formats` < `sim`, `package` (#158: files of strangers) < `content`, `save`, `campaign` (#620), `mods`, `scripting` < `editor` (#1498), `render`, `ui`,
-  `audio` < `app`, `cli`, `viewer`; `platform` alone talks to SDL3; a later `net` next to `app`. Lower layers never
+  `audio` < `app`, `cli`, `viewer`; `platform` alone talks to SDL3 and OpenAL Soft; a later `net` next to `app`. Lower layers never
   link higher ones (checked in CI).
   Implementation note (#61, 2026-12-13): `ui` draws into `render`'s canvas, so in the checked layer table it sits one
   step above `render`, beside `platform` (as `ui` uses `render` in a4); see

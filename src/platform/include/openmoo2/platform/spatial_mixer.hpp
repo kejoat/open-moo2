@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Sounds with a place, worked out by OpenAL Soft (#1878, docs/design/spatial-sound.md). The library is a file of its
+// own beside the program that a player can exchange. It is loaded when it is first needed and gives finished samples
+// into memory: it opens no sound card, reads no settings, and this is the only place of the program that talks to it.
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+
+#include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/audio/placed_sound.hpp"
+
+namespace openmoo2::platform {
+
+// Where the library lies for a program in this folder: beside it, on Linux also in ../lib (the package).
+[[nodiscard]] std::filesystem::path spatial_library_file(const std::filesystem::path& program_folder);
+// How many different files have been loaded so far. Classic leaves it at 0.
+[[nodiscard]] int spatial_libraries_loaded() noexcept;
+
+// One mix of many voices. Everything but render() belongs to the main thread.
+class SpatialMixer {
+public:
+    static constexpr std::uint32_t kRate = 48000;  // what render() gives, whatever the sound card wants
+    static constexpr std::size_t kChannels = 2;
+
+    // Null when the file is missing or not what it should be, with one line in the log; never a box of the system.
+    [[nodiscard]] static std::unique_ptr<SpatialMixer> open(const std::filesystem::path& file, audio::Listening how);
+    ~SpatialMixer();
+    SpatialMixer(const SpatialMixer&) = delete;
+    SpatialMixer& operator=(const SpatialMixer&) = delete;
+
+    [[nodiscard]] audio::Listening listening() const noexcept;
+    // Another way to listen; what plays goes on. Nobody may be in render() meanwhile.
+    void listen(audio::Listening how);
+    // The next samples, the channels interleaved. For the sound thread: no lock, no memory, no log.
+    void render(std::span<float> out) noexcept;
+
+    struct Impl;
+
+    // One sound at a time. It must end before its mixer.
+    class Voice {
+    public:
+        explicit Voice(Impl& mixer);
+        ~Voice();
+        Voice(const Voice&) = delete;
+        Voice& operator=(const Voice&) = delete;
+
+        // Plays this sound (one channel) from its beginning, in place of the one before.
+        bool play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place, int percent);
+        // Samples that have not been rendered yet; 0 = over.
+        [[nodiscard]] std::size_t left() const;
+        void set_volume(int percent);
+        void stop();
+
+    private:
+        void apply_volume() const;
+        Impl& mixer_;
+        unsigned source_ = 0;
+        unsigned buffer_ = 0;
+        std::size_t length_ = 0;
+        float loud_ = 1.0F;  // of its place
+        int percent_ = 100;
+    };
+    [[nodiscard]] std::unique_ptr<Voice> voice();
+
+private:
+    explicit SpatialMixer(std::unique_ptr<Impl> impl);
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace openmoo2::platform

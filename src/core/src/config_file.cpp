@@ -807,8 +807,9 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
     t.push_back(sound_device_key());
     t.push_back(
         choice_key("speakers",
-                   "What you listen with. Nothing uses it yet: everything is played for two speakers, also the places "
-                   "of sound_places.",
+                   "What you listen with. headphones = with sound_places the sounds of a battle lie around your head; "
+                   "switch off the spatial sound of Windows then (Windows Sonic, Dolby Atmos), both together sound "
+                   "wrong. All others are two speakers for now, also 5.1 and 7.1.",
                    std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
                    [](auto& c) -> auto& { return c.comfort.speakers; }));
     t.push_back(flag_key("sound_places",

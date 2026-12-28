@@ -34,4 +34,12 @@ The original game (*Master of Orion II: Battle at Antares*) and all of its data 
 part of this project, are never included and cannot be licensed here. The tools and a future remake load the user's
 own copy at run time.
 
+## Libraries of others
+
+They keep their own licences ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)); a commercial license covers only the
+project's own work. One of them, OpenAL Soft, is under the LGPL 2.1 and shipped as a file of its own. Who distributes it
+has the same duties as we do: its notice and licence text, its source with our changes, and customers who may exchange
+the file. So every commercial license, and every contract of the licensee with customers, allows them to modify the
+product for their own use and to reverse engineer it for debugging such modifications.
+
 This text is not legal advice; have a lawyer review it before you sign a commercial contract.
