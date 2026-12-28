@@ -309,6 +309,23 @@ TEST_CASE("mods: the example of the project is without a mistake or a warning", 
     CHECK(content::game_rules_of(changed.numbers).has_value());
 }
 
+TEST_CASE("mods: the example with other prices of the race picks is allowed and changes them (#1886)", "[mods]") {
+    const auto archive = package::Archive::open(
+        mods::mod_format(), std::filesystem::path(OPENMOO2_SOURCE_DIR) / "examples" / "mods" / "fair-picks");
+    REQUIRE(archive.has_value());
+    const auto read = mods::read_mod(**archive, *test::shipped_rules().numbers, test::shipped_limits());
+    CHECK(read.problems.empty());
+    REQUIRE(read.mod);
+    CHECK(read.mod->numbers.size() == 17);
+    CHECK(read.mod->tables == 3);
+    CHECK(read.mod->title("de") == "Faire Picks");
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const auto changed = mods::apply_mods(base, {read.mod}, {0}, test::shipped_limits());
+    CHECK(rule_change_lines(base, changed.numbers).size() == 17);  // every number changes something
+    const auto rules = content::game_rules_of(changed.numbers);
+    REQUIRE(rules.has_value());
+}
+
 TEST_CASE("mods: every two tables with the same meaning are a pair (#1663)", "[mods][rules]") {
     const auto notes = [](const std::string& numbers) {
         const auto read = test::read_mod(mod_files("test.pairs", numbers));

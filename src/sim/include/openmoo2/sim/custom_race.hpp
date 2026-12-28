@@ -44,6 +44,10 @@ struct RaceLimits {
 // The limits of the custom race screen of a new game of the Remake with these switches.
 [[nodiscard]] RaceLimits race_limits_of(std::span<const std::string> enabled) noexcept;
 
+// The prices of the race picks as the 64 bytes the score screen reads them from (RACESTUF.LBX entry 6 of the player's
+// data has the original's): the stat options at 3 * group + option, the governments from 27, the abilities from 31.
+[[nodiscard]] std::array<std::uint8_t, 64> race_cost_record(const RaceRules& rules) noexcept;
+
 // Whether any race keeps to these limits: a government that is not closed, paid by the picks and by weak sides within
 // `give_back`.
 [[nodiscard]] bool any_race_fits(const RaceRules& rules, const RaceLimits& limits);

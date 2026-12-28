@@ -3467,6 +3467,10 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
             OPENMOO2_LOG_WARN("app", "score: race cost record not read ({}), the score uses zero costs", entry.error());
         }
     }
+    // A game of the Remake counts the prices it is played with: a mod may have changed them (#1886, #2019).
+    if (session.game_is_remake()) {
+        costs = sim::race_cost_record(play_rules(session)->picks_again.race);
+    }
     for (const int who : end.score_empires) {
         session.end_scores.push_back(sim::make_score_view(drawn ? *drawn : state, play_rules(session)->endgame, costs,
                                                           who, rule_option_on(session, "fix.ui.score_icons")));
