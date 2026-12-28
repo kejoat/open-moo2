@@ -289,7 +289,7 @@ Key declined_states_key() {
         .example = "0123456789abcdef:133795812000000000",
         .read =
             [](PlayerConfig& c, std::string_view text) {
-                constexpr std::size_t kMost = 10000;  // ten games with forty times each
+                constexpr std::size_t kMost = 30000;  // ten games with a hundred times each
                 if (text.size() > kMost || text.find_first_not_of("0123456789abcdef:- ") != std::string_view::npos) {
                     return false;
                 }

@@ -4,6 +4,8 @@
 // The game menu behind the GAME button, and Continue / Load of the main menu (#236, docs/re/game-menu.md): connects
 // the screens of ui/game_menu.hpp with the save games of save_slots.hpp.
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -13,6 +15,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -64,8 +67,32 @@ struct MainMenuSaves {
     bool can_load = false;
 };
 [[nodiscard]] MainMenuSaves main_menu_saves(const Session& session);
+// One step of Continue (docs/design/save-games.md "What Continue opens"): what it asks, and what it opens when nothing
+// is left to ask. After a YES the save he took is the one the next step compares with, so nothing that may be newer
+// than what is opened goes unnamed.
+struct ContinueStep {
+    enum class Ask : std::uint8_t {
+        nothing,  // `opens` is opened; not ready = there is nothing to open
+        newer,    // `newer` was written after `opens`, or may have been; without `opens` a NO only goes on asking
+        further,  // `further` is a further state of the game in `opens`
+        damaged,  // `other` cannot be loaded: `opens` instead?
+        held,     // `other` cannot be read just now
+    };
+    Ask ask = Ask::nothing;
+    SaveSlot opens{};
+    SaveSlot other{};
+    std::optional<NewerState> newer{};
+    std::optional<FurtherState> further{};
+    std::filesystem::path own{};   // slot 10 or CLOSED: what Continue has by itself
+    std::filesystem::path left{};  // what `opens` takes the place of when he agrees to a question about a damaged save
+    bool picked = false;           // `opens` is a save he said YES to
+    std::string answers{};         // what he has said so far (no_to, settled_by)
+};
+[[nodiscard]] ContinueStep first_step(const Session& session);
+// After the answer to `before`. Not for a NO about a damaged save: that ends Continue.
+[[nodiscard]] ContinueStep next_step(const Session& session, const ContinueStep& before, bool yes);
 // Continue: loads the auto-save slot, or the newer save of a closed window (continue_slot). In the Remake the player is
-// asked first when something else was written later (newer_states); NO goes on with that slot.
+// asked first about everything else that may have been written later, one question after the other.
 [[nodiscard]] ui::Transition continue_game(const Options& options, Session& session);
 
 // The player leaves the program from inside a game: the game goes to the auto-save slot first, as in the original. An
