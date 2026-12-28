@@ -342,7 +342,8 @@ bool makes_design(const TurnState& state, const RecordTable& players, const Turn
 
 // The design of the largest class as the build screen of the original makes it, into slot 5 (OpenBuildScreen). Where
 // the simple design holds instead, the screen only repairs a support ship in the slot, in the Remake (#1813).
-CommandResult open_build_screen_order(TurnState& ts, const TurnRules& rules, PlayerId player) {
+CommandResult open_build_screen_order(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                      std::uint16_t seed_colony) {
     // The order works on the economy shell, which has the empires for the time of it (EconomyLoan).
     if (!makes_design(ts, ts.economy_shell.players, rules, player)) {
         return refuse(
@@ -368,7 +369,13 @@ CommandResult open_build_screen_order(TurnState& ts, const TurnRules& rules, Pla
     if (simple) {
         ai.store_simple_class_design(player);
     } else {
+        // The original keeps the generator aside while the screen is open and starts it from the number of the colony
+        // that was shown before.
+        Rng& rng = ts.economy_shell.rng;
+        const std::uint32_t kept = rng.seed();
+        rng.set_seed(seed_colony);
         ai.store_top_class_design(player);
+        rng.set_seed(kept);
     }
     ai.set_design_env(nullptr);
     return {.refusal = CommandRefusal::none,
@@ -1087,7 +1094,7 @@ CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command&
             } else if constexpr (std::is_same_v<T, BuyProduction>) {
                 return buy_production(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
-                return open_build_screen_order(state, rules, command.player);
+                return open_build_screen_order(state, rules, command.player, order.seed_colony);
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
                 return move_colonists(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, SellBuilding>) {
@@ -1313,7 +1320,7 @@ std::string to_text(const Command& command) {
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
                 return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
             } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
-                return std::format("build-screen {}", command.player);
+                return std::format("build-screen {} {}", command.player, order.seed_colony);
             } else if constexpr (std::is_same_v<T, TalkScene>) {
                 return std::format("talk {} {} {}", command.player, order.other, order.opens ? 1 : 0);
             } else if constexpr (std::is_same_v<T, MoveShips>) {
@@ -1445,8 +1452,8 @@ Expected<Command, std::string> read_command(std::string_view text) {
             return bad_count(3);
         }
     } else if (kind == "build-screen") {
-        if (words.size() != 2) {
-            return bad_count(1);
+        if (words.size() != 3 && words.size() != 2) {  // (without a colony: a game recorded before #1972)
+            return bad_count(2);
         }
     } else if (kind == "surrender" || kind == "ignore" || kind == "tax" || kind == "scrap-freighters") {
         if (words.size() != 3) {
@@ -1616,8 +1623,16 @@ Expected<Command, std::string> read_command(std::string_view text) {
         return out;
     }
     if (kind == "build-screen") {
+        OpenBuildScreen open;
+        if (words.size() == 3) {
+            const auto colony = number(words[2], "colony", 0, kMostColonySlots - 1);
+            if (!colony) {
+                return Unexpected<std::string>{colony.error()};
+            }
+            open.seed_colony = static_cast<std::uint16_t>(*colony);
+        }
         out.player = static_cast<PlayerId>(*player);
-        out.order = OpenBuildScreen{};
+        out.order = open;
         return out;
     }
     if (kind == "talk") {

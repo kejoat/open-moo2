@@ -49,7 +49,8 @@
 //     (fix.ai.ships_on_order, #1737), the wish for spies stops at 255 (fix.ai.spy_groups, #1738).
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
-//     colonies with the job memory, as the original; a recording holds which way its game goes.
+//     colonies with the job memory, as the original; a recording holds which way its game goes. The numbers of that
+//     design begin with the colony shown before, the game's own stay as they were (#1972).
 #include <cstdint>
 
 namespace openmoo2::sim {

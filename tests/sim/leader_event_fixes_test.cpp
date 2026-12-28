@@ -1586,24 +1586,26 @@ TEST_CASE("build screen: with simple battles the design of the largest class is 
         s->players.w8(0, kSlot + kSupportKind, 1);  // an order for a colony ship left its design there
         return s;
     };
-    const Command opens{.player = 0, .order = OpenBuildScreen{}};
-    CHECK(to_text(opens) == "build-screen 0");
-    const auto back = parse_command("build-screen 0");
+    constexpr std::uint16_t kShownBefore = 6;
+    const Command opens{.player = 0, .order = OpenBuildScreen{.seed_colony = kShownBefore}};
+    CHECK(to_text(opens) == "build-screen 0 6");
+    const auto back = parse_command("build-screen 0 6");
     REQUIRE(back);
     CHECK(*back == opens);
-    CHECK_FALSE(parse_command("build-screen 0 1"));
+    CHECK(parse_command("build-screen 0"));  // as games recorded before #1972 have it
+    CHECK_FALSE(parse_command("build-screen 0 6 1"));
     auto s = game(1);
     REQUIRE(apply_command(*s, *off, opens).ok());
     CHECK(s->players.u8(0, kSlot) == 'Q');
     CHECK(s->players.u8(0, kSlot + 1) == 'f');
     CHECK(s->players.u8(0, kSlot + kHull) == 5);
     CHECK(s->players.u8(0, kSlot + kSupportKind) == 0);
-    CHECK(s->rng.seed() != game(1)->rng.seed());  // it draws, as the original does
-    // The same as the planner's design of the computer players (0x56460), from the same numbers.
+    CHECK(s->rng.seed() == game(1)->rng.seed());  // the game's own numbers stay as they were (#1972)
+    // The same as the planner's design of the computer players (0x56460), its numbers begun with the colony's.
     auto e = std::make_unique<EconomyState>();
     e->num_players = 1;
     e->players = game(1)->players;
-    e->rng.set_seed(0x2468ACE1U);
+    e->rng.set_seed(kShownBefore);
     Ai ai(*e, off->economy, off->ai);
     AiDesignEnv tables;
     tables.design = &off->design;
@@ -1615,7 +1617,6 @@ TEST_CASE("build screen: with simple battles the design of the largest class is 
     ai.set_design_env(&tables);
     ai.store_top_class_design(0);
     CHECK(e->players.bytes() == s->players.bytes());
-    CHECK(e->rng.seed() == s->rng.seed());
     // With tactical battles, or with the repair, nothing is made and nothing is drawn.
     for (const auto& [rules, tactical_off] : {std::pair{off.get(), 0}, std::pair{on.get(), 1}}) {
         auto t = game(tactical_off);

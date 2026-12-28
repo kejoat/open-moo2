@@ -3346,6 +3346,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     }
     ui::LandingTexts texts = ui::landing_texts(**e, facts);
     auto sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
+    session.shown_colony = colony;
     OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
                       planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
     return ui::Transition::push(
@@ -4938,8 +4939,9 @@ namespace {
 
 // With simple battles the original makes the design of the largest class when the build screen opens
 // (sim::OpenBuildScreen, #1031); where the simple design holds, only a support ship in its slot gives way (#1813). It
-// is the program's own step: it takes back no order and ends no chain of them, so an undo makes it again.
-void make_largest_design(Session& session) {
+// is the program's own step: it takes back no order and ends no chain of them, so an undo makes it again, from the
+// same numbers: they begin with the colony shown before (#1972).
+void make_largest_design(Session& session, std::uint16_t shown_before) {
     if (!session.save || !session.rules || session.save->header.raw.at(save::kTacticalOffOffset) == 0) {
         return;
     }
@@ -4953,8 +4955,10 @@ void make_largest_design(Session& session) {
         return;
     }
     session.undo.observe(session);  // what stands since the last tick is a step of its own
-    if (issue_command(session, sim::Command{.player = session.viewer, .order = sim::OpenBuildScreen{}}).ok()) {
-        session.undo.absorb(session, make_largest_design);
+    if (issue_command(
+            session, sim::Command{.player = session.viewer, .order = sim::OpenBuildScreen{.seed_colony = shown_before}})
+            .ok()) {
+        session.undo.absorb(session, [shown_before](Session& s) { make_largest_design(s, shown_before); });
     }
 }
 
@@ -4968,7 +4972,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         !(rule_option_on(session, "fix.ui.list_put_back") && rule_option_on(session, "fix.economy.job_memory"))) {
         calculate_colony(session, colony);  // the original's screen does it with every pass
     }
-    make_largest_design(session);
+    make_largest_design(session, session.shown_colony);
+    session.shown_colony = colony;
     auto loaded = load_build_screen(session, colony, from_colonies_list);
     if (!loaded) {
         return Unexpected<std::string>{loaded.error()};

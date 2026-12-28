@@ -14,7 +14,9 @@ from the player's own data at run time.
 
 **Opening with Tactical Combat off** (*static*, 0xB4041, #1031): before anything is drawn the design of the largest ship class is made afresh with the
 design routine of the computer players (0x56460; it draws random numbers) and stored in the sixth design slot (player +0x515), whether the class is known
-or not. Ship item -16 is built from that slot, so are the colony ship, transport and outpost ship after their click. `<` and `>` leave the routine and enter
+or not. The game's own generator is put aside while the screen is open and comes back when it closes; the design's numbers start from the number of the colony whose
+screen was shown before (0x1977A8: the colony and build screens, the landing, the ground combat and the bombing of an own colony set it, 0 after the program's start). *Verified*
+2026-12-28 (#1972: the generator read after every click, a recorded game). Ship item -16 is built from that slot, so are the colony ship, transport and outpost ship after their click. `<` and `>` leave the routine and enter
 it again. OpenMOO2: `sim::OpenBuildScreen`.
 
 ## Opening and leaving

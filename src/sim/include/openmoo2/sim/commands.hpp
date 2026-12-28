@@ -310,7 +310,9 @@ struct TalkScene {
 // it into the sixth design slot, from which item -16 is built (#1031). With fix.design.largest_class_simple or in a
 // Remake game begun before, only a support ship in that slot gives way to the simple design
 // (TurnState::largest_design).
+// The numbers start from the number of the colony shown before; the game's own generator stays as it was (#1972).
 struct OpenBuildScreen {
+    std::uint16_t seed_colony = 0;
     friend bool operator==(const OpenBuildScreen&, const OpenBuildScreen&) = default;
 };
 
@@ -563,7 +565,7 @@ struct MovePlan {
 //   race-picks <player> <31 pick values>
 //   design <player> <slot 0..4> <design>     design-fill <player> <slot 0..4> <design> (the program's own, #700)
 //   spy-mode <player> <empire> <0 espionage, 1 sabotage, 2 hide>
-//   build-screen <player>     (the screen opens in simple battles, #1031)
+//   build-screen <player> <colony shown before>     (the screen opens in simple battles, #1031)
 //   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
 [[nodiscard]] std::string to_text(const Command& command);
 // The longest text of an order: more than any order needs, and as much as a line of a save's list of orders holds.

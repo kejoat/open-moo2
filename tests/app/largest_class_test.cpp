@@ -181,7 +181,7 @@ TEST_CASE("largest class: the switch gives the simple design, a new game the ori
     CHECK(simple.ship.at(1) == 0);
     app::Session classic = game(save::SidecarMode::classic, {}, true);
     const Made original = ordered(classic);
-    CHECK(original.seed != start.seed);  // it draws
+    CHECK(original.seed == start.seed);  // it draws from numbers of its own (#1972)
     CHECK(original.ship.at(0) == 5);
     CHECK(original.ship.at(1) == 0);
     CHECK(original.ship == behind_name(original.slot));
