@@ -365,6 +365,8 @@ Answer HostTable::sit(Chair& chair, sim::PlayerId empire) {
                 }
             }
         }
+        // A box about a file of this computer's data that cannot be read is no business of his.
+        std::erase_if(out.news->reports, [](const std::string& report) { return !data_file_of(report).empty(); });
         std::erase_if(out.news->new_ships.leaving, [&](Session::NewShipsCount::Leaving& l) {
             const auto his = save::his_ship(numbers, l.ship);
             l.ship = his.value_or(l.ship);

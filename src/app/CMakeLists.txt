@@ -33,6 +33,7 @@ openmoo2_add_module(app
         src/picture_row.cpp
         src/display_store.cpp
         src/game_inputs.cpp
+        src/game_list.cpp
         src/game_menu.cpp
         src/load_page.cpp
         src/save_shelf.cpp
@@ -61,6 +62,8 @@ openmoo2_add_module(app
         src/campaign_start.cpp
         src/menus.cpp
         src/mod_choice.cpp
+        src/net_messages.cpp
+        src/net_play.cpp
         src/new_game.cpp
         src/planet_facts.cpp
         src/open_windows.cpp
@@ -107,7 +110,7 @@ openmoo2_add_module(app
         src/undo.cpp
         src/wide_stage.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::campaign openmoo2::mods openmoo2::render
-         openmoo2::ui openmoo2::platform openmoo2::audio)
+         openmoo2::ui openmoo2::platform openmoo2::net openmoo2::audio)
 
 add_executable(openmoo2 main.cpp own_console.cpp)
 openmoo2_windows_program(openmoo2 "OpenMOO2")

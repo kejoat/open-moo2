@@ -16,6 +16,7 @@
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -43,6 +44,19 @@ sim::CommandResult result_of(Answer&& answer) {
     return r;
 }
 
+// The first number of a copy that leads nowhere; the goal of a ship whose order is hidden is the one odd number a copy
+// has (player-copy.md). The screens use these numbers as places in tables.
+std::optional<save::BrokenLink> broken_copy(const save::SaveFile& copy) {
+    constexpr std::uint16_t kHiddenGoal = 1500, kModeStep = 500;
+    save::SaveFile shown = copy;
+    for (save::Ship& ship : shown.ships) {
+        if (ship.star_or_trip == kHiddenGoal && ship.mode <= 2) {
+            ship.star_or_trip = static_cast<std::uint16_t>(ship.mode * kModeStep);
+        }
+    }
+    return save::broken_link(shown);
+}
+
 // His session holds the new copy.
 bool take_copy(Session& session, const Answer& answer) {
     if (answer.copy.empty()) {
@@ -68,6 +82,10 @@ Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t
     auto game = save::to_game_save(*save, "copy");
     if (!game) {
         return Unexpected<std::string>{game.error().message};
+    }
+    if (const auto broken = broken_copy(*game)) {
+        return Unexpected<std::string>{std::format("record {} of kind {} names number {}, there are {}", broken->record,
+                                                   static_cast<int>(broken->kind), broken->number, broken->count)};
     }
     return ReceivedCopy{.game = std::move(*game), .beside = save::remake_settings_sidecar(*save)};
 }
@@ -217,6 +235,11 @@ std::string sit_down_far(Session& session) {
     auto copy = copy_from_bytes(answer->copy);
     if (!copy) {
         return copy.error();
+    }
+    // The numbers of mods have to fit the tables of this program before a game goes by them.
+    if (const std::string fault = session.rules ? session.rules.fault(copy->beside.rule_changes) : std::string{};
+        !fault.empty()) {
+        return "the rules of the game do not fit: " + fault;
     }
     const sim::PlayerId person = session.door->person();
     // A program that has just joined or comes back after an end; or the other computer was started anew and may have an
