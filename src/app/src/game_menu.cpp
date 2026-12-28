@@ -761,11 +761,6 @@ static ui::Transition open_continued(const Options& options, Session& session, c
     return game;
 }
 
-// What follows a NO: a further question or a notice takes the place of the box.
-static ui::Transition after_no(ui::Transition next) {
-    return next.kind == ui::Transition::Kind::push ? ui::Transition::replace(std::move(next.next)) : std::move(next);
-}
-
 // Continue with what the program has saved by itself; `found`: of continue_slot(). `answers`: see look_for_continue.
 static ui::Transition continue_found(const Options& options, Session& session, const ContinueGame& found,
                                      const std::string& answers) {
@@ -798,8 +793,8 @@ static ui::Transition continue_found(const Options& options, Session& session, c
                 return open_continued(options, session, read_save_slot(file, kAutoSaveSlot), false, answers);
             },
             [&options, &session, found, file = further->file, answers] {
-                return after_no(
-                    continue_found(options, session, found, with_declined(answers, no_to(file, found.slot.file))));
+                // A further question takes the place of this one (ConfirmBoxScreen::answer).
+                return continue_found(options, session, found, with_declined(answers, no_to(file, found.slot.file)));
             });
         if (box) {
             return ui::Transition::push(std::move(box));
@@ -831,7 +826,7 @@ static ui::Transition continue_step(const Options& options, Session& session, co
     std::function<ui::Transition()> no;  // unset = the box closes
     if (slot.state == SlotState::ready || told_to_wait(session, slot)) {
         no = [&options, &session, file = state.file, chosen = slot.file, answers] {
-            return after_no(continue_step(options, session, with_declined(answers, no_to(file, chosen))));
+            return continue_step(options, session, with_declined(answers, no_to(file, chosen)));
         };
     }
     auto box = question_box(
