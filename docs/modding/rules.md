@@ -23,6 +23,10 @@ part of the program and cannot be changed.
 
 A few places of a table allow less than the table as a whole, and `mod check` says so: the divisor of a skill (`leaders.skill.N.3`) is at least 1, the lowest
 damage of a weapon is not above its highest one (raise `combat.weapons.N.4` together with `.3`), and every armour leaves some hit points.
+The price of a hull (`design.hull.N.0`) is at most 20000, a technology has a number from 0 to 211, and each of the eight research branches stands
+once in `research.column_order`. The `design` numbers end at 32767, and with a mod the sum of a ship's price or hit points stops there too.
+
+A game that was saved with a number that is no longer allowed still opens: the number is limited, and the log says so.
 
 Two things stand in tables but belong to the program: the date a game begins at (`*.start_stardate`) cannot be changed, and the value of a leader's skill
 (`leaders.skill.N.2` and `.3`) changes only what the window shows, but for the two skills that train crews. `mod check` says both.
@@ -30,6 +34,10 @@ Two things stand in tables but belong to the program: the date a game begins at 
 Some numbers stand in two tables, one for a screen and one for the battle: the top damage of the weapons (`combat.weapons.N.4` and `design.weapon.N.5`),
 the hit points of the hulls (`design.hull.N.2` and `combat.hull_tactical.N.0`), the speed of the drives, the range of the fuel cells, the
 food and the upkeep of the climates and some more. Change both. The check tells you the other name.
+
+What a pick of an own race gives stands in `newgame.pick_remap` (play) and `race.stat_amount` (the description of the race); food is five, industry
+and science ten and tax five times the number there. Change both. The score takes them from `newgame.pick_remap`, so `endgame.pick_codes` changes
+nothing, and `endgame.pick_budget` changes only the score, not the points of the screen for an own race. `mod check` says all of this.
 
 ## What to think of
 

@@ -3397,6 +3397,15 @@
 						"en": "The computer counts only the fighters that are aboard when it compares the two sides.",
 						"de": "Der Computer zählt nur die Jäger an Bord, wenn er die beiden Seiten vergleicht."
 					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 1990,
+					"note": {
+						"en": "Fighters that come home also fill a slot that is loaded already and has room.",
+						"de": "Heimkehrende Jäger füllen auch einen schon geladenen Platz, der noch frei ist."
+					}
 				}
 			]
 		},
@@ -3981,6 +3990,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 751
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 1991,
+					"note": {
+						"en": "The box after a raid names the right device when one was broken before the battle.",
+						"de": "Das Fenster nach einem Überfall nennt das richtige Gerät, wenn eines schon vor dem Kampf kaputt war."
+					}
 				}
 			]
 		},
