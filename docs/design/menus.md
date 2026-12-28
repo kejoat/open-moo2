@@ -395,6 +395,17 @@ For the texts that the program and the website write themselves. Names that come
 | to take a leader into service | anheuern | hire | anwerben |
 | one screen of the game | Bildschirm | screen | Schirm |
 | the hole in space | Schwarzes Loch | black hole | schwarzes Loch |
+| the peoples an empire is made of, as chosen at the start | Volk | race | people |
+| a treaty with another empire | Vertrag (Bündnis, Nichtangriff, Handel, Forschung) | treaty (alliance, non-aggression pact, trade, research) | peace, "No attack" |
+| the leader that speeds a fleet | Navigator | navigator | pilot (Fighter Pilot is another skill) |
+| a repair of a fault of the original | Korrektur | bug fix | correction, mistake |
+| a choice the player made himself | eigene Auswahl | custom (a choice of your own) | own choice |
+| what a colony builds next | Bauliste | build queue ("build list" is the Remake's template) | building list, building queue |
+| taking a colony by mind | Gedankenkontrolle | mind control | take over the minds |
+| what a planet's industry gives off | Verschmutzung | pollution | dirt |
+| the date of the game | Sternzeit | stardate | star date |
+| taking effect | gilt | applies, takes effect | counts, stays good |
+| the spelling of English | | British (defence, armour, licence); names of the original stay | |
 | money | the unit of the player's data: MC with German data, else BC (`ui::money_unit`); our texts write BC and it is put in when they are shown | | |
 
 ## Open
