@@ -4,6 +4,7 @@
 #include "openmoo2/app/rules_of_game.hpp"
 
 #include <algorithm>
+#include <format>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -159,6 +160,15 @@ std::string RulesOfGame::new_game_fault(const RuleChangeLines& changes) const {
     }
     const std::scoped_lock guard(made_->lock);
     auto numbers = with_rule_changes(*made_->base->raw->numbers, changes.lines());
+    // Own tables that are beyond a limit themselves (#2078) are limited, so what comes on top of them is, too.
+    std::vector<sim::KeptNumber> own_beyond;
+    {
+        const sim::KeptNumbers running(&own_beyond);
+        (void)content::game_rules_of(RuleFile{*made_->base->raw->numbers});
+    }
+    if (!own_beyond.empty()) {
+        return {};
+    }
     const auto read = content::game_rules_of(std::move(*numbers));  // fault() has made them once already
     return read ? std::string{} : read.error();
 }
@@ -174,6 +184,7 @@ const RuleFile& RulesOfGame::base() const {
 const sim::RuleLimits& RulesOfGame::limits() const {
     const std::scoped_lock guard(made_->lock);
     if (!made_->limits) {
+        const sim::KeptNumbers running;  // every table is read, also behind a number beyond its limit (#2078)
         made_->limits = content::rule_limits(*made_->base->raw->numbers);
     }
     return *made_->limits;
@@ -283,18 +294,45 @@ Expected<std::filesystem::path, std::string> rules_folder(const Options& options
     return content::find_rule_root(content::executable_dir(), content::from_utf8(options.rules_dir));
 }
 
-Expected<RulesOfGame, std::string> load_rules(const Options& options) {
+Expected<RulesOfGame, std::string> load_rules(const Options& options, std::vector<sim::KeptNumber>* limited) {
     const auto root = rules_folder(options);
     if (!root) {
         return Unexpected{root.error()};
     }
+    const sim::KeptNumbers running(limited);
     auto rules = content::load_game_rules(*root);
     if (!rules) {
         return Unexpected{"rule tables: " + rules.error()};
     }
     OPENMOO2_LOG_INFO("app", "rule tables '{}' from '{}'{}", content::kClassicRuleSet, log::path_str(*root),
                       rules->own ? ", not those of the program" : "");
+    // Own numbers can leave 16 bits as a mod's can: sums stop there (#1984, #2078).
+    rules->design.stop_sums = rules->own;
+    rules->combat.stop_sums = rules->own;
     return RulesOfGame{std::make_shared<const content::GameRules>(std::move(*rules))};
+}
+
+std::string limited_numbers_text(std::span<const sim::KeptNumber> limited, Language language) {
+    constexpr std::size_t kShown = 3;  // the box is small; the log names every one
+    if (limited.empty()) {
+        return {};
+    }
+    const bool german = language == Language::german;
+    std::string text = german ? "Zahlen deiner eigenen Regeltabellen liegen außerhalb des Erlaubten. Das Programm "
+                                "rechnet so weiter:"
+                              : "Numbers of your own rule tables are beyond what the game allows. The program goes on "
+                                "like this:";
+    for (const sim::KeptNumber& n : limited.first(std::min(kShown, limited.size()))) {
+        text += german ? std::format("\n{}: {}, erlaubt {} bis {}, es gilt {}.", n.where, n.value, n.lowest, n.highest,
+                                     n.used)
+                       : std::format("\n{}: {}, allowed {} to {}, counts as {}.", n.where, n.value, n.lowest, n.highest,
+                                     n.used);
+    }
+    if (limited.size() > kShown) {
+        text += german ? std::format("\nUnd {} weitere, siehe Logdatei.", limited.size() - kShown)
+                       : std::format("\nAnd {} more, see the log.", limited.size() - kShown);
+    }
+    return text;
 }
 
 }  // namespace openmoo2::app

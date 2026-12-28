@@ -5532,7 +5532,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (std::string problem = save_folder_problem(session.save_dir); !problem.empty()) {
         OPENMOO2_LOG_WARN("app", "{}", problem);
     }
-    auto rules = load_rules(options);
+    std::vector<sim::KeptNumber> limited;
+    auto rules = load_rules(options, &limited);
     if (!rules) {
         report_error(rules.error());
         return 1;
@@ -5540,6 +5541,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.rules = std::move(*rules);
     session.turn_save_dir = turn_dir(comfort);
     session.language = options.language.value_or(comfort.language);
+    session.tables_notice = limited_numbers_text(limited, session.language);
     ui::set_access_look(comfort.access, session.language);
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
     session.data_language = options.data_language.value_or(DataLanguage::automatic);
@@ -6778,6 +6780,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
         if (!session.data_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::string text = std::exchange(session.data_notice, {});
+            if (auto box = note_box(session, text); box.next) {
+                stack.push(std::move(box.next));
+            }
+        }
+        if (!session.tables_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+            const std::string text = render::utf8_to_font_text(std::exchange(session.tables_notice, {}));
             if (auto box = note_box(session, text); box.next) {
                 stack.push(std::move(box.next));
             }

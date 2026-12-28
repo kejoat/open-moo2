@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/core/rule_file.hpp"
@@ -137,7 +138,11 @@ private:
 // searched.
 [[nodiscard]] Expected<std::filesystem::path, std::string> rules_folder(const Options& options);
 // Finds and loads the rule tables (data/rules next to the program, or --rules DIR): the 1.31 base set, read once at
-// start. Errors name the folder, file, line and value, or every place that was searched.
-[[nodiscard]] Expected<RulesOfGame, std::string> load_rules(const Options& options);
+// start. Errors name the folder, file, line and value, or every place that was searched. A number of the player's own
+// tables beyond a limit is limited, not refused, as in a game that is running (#2078); `limited` gets each one.
+[[nodiscard]] Expected<RulesOfGame, std::string> load_rules(const Options& options,
+                                                            std::vector<sim::KeptNumber>* limited = nullptr);
+// What the player is told about them, "" when there is none.
+[[nodiscard]] std::string limited_numbers_text(std::span<const sim::KeptNumber> limited, Language language);
 
 }  // namespace openmoo2::app
