@@ -3,6 +3,7 @@
 // Loads the research tables (research_rules.hpp) from the rule file and cross-checks their indexes.
 #include "openmoo2/sim/research_rules.hpp"
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -25,8 +26,11 @@ Expected<bool, std::string> each_branch_once(const RuleFile& f, std::array<std::
             continue;
         }
         if (!reading_kept_numbers()) {
-            return Unexpected{rule_at(f, "research.column_order", 0, i) + ": branch " + std::to_string(order[i]) +
-                              " stands here a second time; each of 1.." + std::to_string(kResearchColumns) +
+            const auto first = static_cast<std::size_t>(std::ranges::find(order, order[i]) - order.begin());
+            // Both places are named: a mod may have changed either of them.
+            return Unexpected{rule_at(f, "research.column_order", 0, first) + " and " +
+                              rule_number(f, "research.column_order", 0, i) + " are both branch " +
+                              std::to_string(order[i]) + "; each of 1.." + std::to_string(kResearchColumns) +
                               " is allowed once"};
         }
         second.push_back(i);
