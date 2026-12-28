@@ -502,6 +502,8 @@ public:
     [[nodiscard]] const std::vector<Spot>& star_spots() const;
     // How often the last search for them compared a point with the icon of a fleet (for the tests, #1956).
     [[nodiscard]] std::size_t spot_compares() const noexcept { return spot_compares_; }
+    // How often the signs of the resting map were placed: once per change of what they depend on (#2096).
+    [[nodiscard]] std::size_t sign_layouts() const noexcept { return sign_layouts_; }
     // The nearest of them that way from `from`; when it lies near the edge of the window or outside, the map moves
     // along. `free` says which count; none = there is nothing that way.
     std::optional<std::int64_t> walk(std::int64_t from, MarkStep step, bool stars_only,
@@ -649,6 +651,19 @@ private:
     mutable std::vector<Spot> star_spots_{};
     mutable std::size_t spot_compares_ = 0;
     std::uint32_t view_number_ = 0;
+    // What the places of the resting map's signs depend on (#2096): placing them anew for every picture cost
+    // milliseconds with a large galaxy.
+    struct SignsOf {
+        SpotsOf map{};
+        std::array<double, 5>
+            look{};  // what `map` lacks: the letters' scale, the whole view's, the zoom cap and corner
+        Language language = Language::english;
+        bool limited = false;  // star_most: large stars are held back
+        friend bool operator==(const SignsOf&, const SignsOf&) = default;
+    };
+    [[nodiscard]] SpotsOf picture_of_map() const noexcept;
+    std::optional<SignsOf> signs_of_{};
+    std::size_t sign_layouts_ = 0;
     std::optional<std::size_t>* light_ = nullptr;
     std::optional<std::size_t> home_{};
     std::optional<std::size_t> lit_star_{};
