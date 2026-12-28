@@ -251,7 +251,7 @@ int Combat::resolve_raid(int a, int t, int n) {
         report.weapons[static_cast<std::size_t>(k)].id = S.i16(t, sf::weapon(k, sf::w_id));
     }
     for (int id = 0, k = 0; id < 0x27 && k < 8; ++id) {
-        if (bit(S, t, sf::specials, id)) {
+        if (bit(S, t, sf::specials, id) && !without_points(t, id)) {  // counted as internal_part counts (#1991)
             report.specials[static_cast<std::size_t>(k++)].id = id;
         }
     }
