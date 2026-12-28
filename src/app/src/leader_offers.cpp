@@ -81,7 +81,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
                                                           view.treasury, std::move(gifts), std::move(answer));
     screen->set_skill_help(skill_help(session, ui::BoxPlace::map));
     if (session.program_is_classic()) {
-        screen->set_reject_help([&session](std::string title, std::string text) -> std::unique_ptr<ui::Screen> {
+        screen->set_button_help([&session](std::string title, std::string text) -> std::unique_ptr<ui::Screen> {
             auto box = ui::load_notice_box_art(*session.assets);
             auto fonts = session.assets->fonts();
             if (!box || !fonts) {
