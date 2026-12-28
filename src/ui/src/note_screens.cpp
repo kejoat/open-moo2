@@ -25,6 +25,23 @@ constexpr std::int32_t kEditTextRow = 7;
 constexpr std::size_t kEditLines = 4;  // of the text that are seen at once
 constexpr std::int32_t kEditTextX = 96;
 
+// The letters of the marks as pixels of the program's own, 5 wide and 7 high (bit 4 = the left column): the fonts'
+// letters are taller than a mark's inside and lay on its frame (#1893).
+struct MarkLetter {
+    char letter;
+    std::array<std::uint8_t, 7> rows;
+};
+constexpr std::array<MarkLetter, 7> kMarkLetters{{
+    {'A', {0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001}},
+    {'B', {0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110}},
+    {'D', {0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110}},
+    {'N', {0b10001, 0b11001, 0b11001, 0b10101, 0b10011, 0b10011, 0b10001}},
+    {'S', {0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110}},
+    {'V', {0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100}},
+    {'X', {0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001}},
+}};
+constexpr render::Point kMarkLetterAt{3, 2};  // one column of black left and right of it at least, one row above, below
+
 // Top of a row of the editor.
 std::int32_t edit_row_top(std::int32_t row) noexcept {
     return kNotePanel.at.y + kMetalFirstRow + row * kMetalRowPitch;
@@ -63,8 +80,20 @@ void draw_note_mark(NativePainter& painter, render::Point at, NoteSign sign, Lan
     render::Framebuffer8& pixels = painter.surface().pixels();
     pixels.fill_rect({at.x, at.y, kNoteMarkSize.w, kNoteMarkSize.h}, painter.colour(look.body));
     pixels.fill_rect({at.x + 1, at.y + 1, kNoteMarkSize.w - 2, kNoteMarkSize.h - 2}, painter.colour({0, 0, 0}));
-    painter.text(look, {at.x + kNoteMarkSize.w / 2 + 1, at.y + 2},
-                 std::string(1, note_sign_letter(sign, language == Language::german)), TextPlace::centre);
+    const char letter = note_sign_letter(sign, language == Language::german);
+    const auto found = std::ranges::find(kMarkLetters, letter, &MarkLetter::letter);
+    if (found == kMarkLetters.end()) {
+        OPENMOO2_LOG_WARN("ui", "note mark: no pixels for the letter {}", letter);
+        return;
+    }
+    const std::uint8_t ink = painter.colour(look.body);
+    for (std::int32_t y = 0; y < static_cast<std::int32_t>(found->rows.size()); ++y) {
+        for (std::int32_t x = 0; x < 5; ++x) {
+            if ((found->rows[static_cast<std::size_t>(y)] >> (4 - x) & 1) != 0) {
+                pixels.put({at.x + kMarkLetterAt.x + x, at.y + kMarkLetterAt.y + y}, ink);
+            }
+        }
+    }
 }
 
 void draw_note_words(NativePainter& painter, render::Point near, const render::ClipRect& area, const MapNote& note,
