@@ -26,6 +26,9 @@ enum class BoxPlace : std::uint8_t { screen, map };
 
 [[nodiscard]] NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcept;
 
+// A title of an author, in the fonts' codes: with "..." at its end when even the smallest letters do not hold it
+// (#2001). No title of the game goes through here.
+[[nodiscard]] std::string fitting_box_title(const render::FontSet& fonts, std::string title);
 // The title in the middle of the top bar of a box that stands at `box`, in the largest font that fits; `ramp` = the
 // colours of the text below it (notice_text_ramp).
 void draw_box_title(Surface& surface, const render::FontSet& fonts,

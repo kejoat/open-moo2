@@ -59,6 +59,8 @@ inline constexpr std::size_t kRulerLetters = 14;
 // About the letters of a campaign's description that the list of campaigns shows at once; the player opens a box for
 // a longer one, which check_texts() tells (#1843).
 inline constexpr std::size_t kSummaryLetters = 380;
+// Signs of the title of a campaign or of a map, on one line, that the heading of a box holds, about (#2001).
+inline constexpr std::size_t kTitleSigns = 60;
 
 // Names of the player's own data and of the running map, UTF-8. A function that is not set, or gives an empty text,
 // makes the number (or id) appear instead.

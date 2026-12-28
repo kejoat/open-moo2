@@ -47,6 +47,8 @@ enum class Fault : std::uint8_t {
     star_name,                // name, place, longest
     name_cut,                 // key, letters, shown letters
     summary_long,             // key, letters, letters the list shows at once
+    title_long,               // key, longest; a title of more signs or with a line break
+    text_empty,               // key
     unknown_placeholder,      // key, placeholder
     letters_not_shown,        // key, signs; shown plain or as a question mark
     signs_of_german_letters,  // key, signs; the German game shows an umlaut

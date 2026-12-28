@@ -116,6 +116,7 @@ private:
     ui::TutorialLayer layer_{};
     const ui::Assets* art_of_ = nullptr;
     bool has_art_ = false;
+    std::shared_ptr<const ui::MetalArt> metal_{};  // measures a page's text
 
     // The campaign whose guide runs, and where it is.
     std::shared_ptr<const campaign::Package> package_{};
@@ -126,6 +127,10 @@ private:
     bool ended_ = false;
     std::size_t index_ = 0;
     std::size_t page_ = 0;
+    // A page filled with names may need more than one box (#2001): the piece shown, how many there are, and of what.
+    std::size_t part_ = 0;
+    std::size_t parts_ = 1;
+    std::string split_of_{};
     bool read_ = false;                            // NEXT was pressed on the last page
     bool chosen_ = false;                          // a marked button was clicked (GuideEnd::chosen)
     bool seen_ = false;                            // the screen of GuideEnd::left was open during the step

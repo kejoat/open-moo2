@@ -329,3 +329,10 @@ into its [log](logging.md).
 - The tool: [`tools/campaign.md`](tools/campaign.md).
 - **To give it to others:** pack the folder `two-roads` as a zip. Whoever gets it unpacks it into the folder `campaigns`, so that `campaigns/two-roads/campaign.json` is there. A
   campaign that is running keeps the files it was begun with, also when you change yours.
+
+## How long a text may be
+
+- **A title** (of the campaign and of a map): one line of at most 60 characters. A longer one is shown with "..."; an empty one is a heading without words. `campaign check` warns at both.
+- **The description** of the campaign: about 380 characters show in the list; the player opens the rest with R or a click. Line breaks are kept.
+- **A page of the guide** holds six lines. Write it to fit; if names filled in for `{ruler}`, `{race:N}` or `{technology:N}` make it longer, the box goes on in a second piece behind "Next". Line breaks are kept.
+- **A name of a place** has at most 14 characters, names of rulers and ship designs are cut to their fields.

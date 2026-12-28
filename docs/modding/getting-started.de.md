@@ -112,3 +112,7 @@ wenn es zum ersten Mal geöffnet wird. Auch dein Ordner `often-council` darf dor
 **Ein zweiter Mod:** Kopiere den Ordner und gib der Kopie eine eigene `id`.
 
 Weiter: [`package.md`](package.md), [`rules.md`](rules.md) (englisch).
+
+## Wie lang die Worte sein dürfen
+
+Der Titel einer Mod ist eine Zeile mit höchstens 60 Zeichen und darf nicht leer sein, ihre Zusammenfassung hat höchstens 1000 Zeichen. Bei Zeichen, die es in der Schrift des Spiels nicht gibt, warnt `mod check`.

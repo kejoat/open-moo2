@@ -193,26 +193,8 @@ template <class Tell>
 void letters_of(const Texts& texts, const TextUse& use, const std::string& language, const std::string& file,
                 Tell&& tell) {
     std::string missing, turned;
-    const auto add = [](std::string& list, std::string_view sign) {
-        constexpr std::size_t kMost = 40;
-        if (list.find(sign) == std::string::npos && list.size() < kMost) {
-            list += (list.empty() ? "" : " ") + std::string{sign};
-        }
-    };
     each_placeholder(
-        texts.find(use.key, language),
-        [&](std::string_view plain) {
-            for (std::size_t i = 0; i < plain.size();) {
-                const std::size_t length = utf8_sign(plain.substr(i));
-                const std::string_view sign = plain.substr(i, length);
-                if (!in_game_fonts(sign)) {
-                    add(missing, sign);
-                } else if (umlaut_in_german_fonts(sign)) {
-                    add(turned, sign);
-                }
-                i += length;
-            }
-        },
+        texts.find(use.key, language), [&](std::string_view plain) { add_unshown_signs(plain, missing, turned); },
         [](std::string_view) {});
     for (const auto& [fault, signs] :
          {std::pair{Fault::letters_not_shown, missing}, std::pair{Fault::signs_of_german_letters, turned}}) {
@@ -461,6 +443,30 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             problem(numbered(Fault::summary_long,
                              {campaign.summary, std::to_string(letters), std::to_string(kSummaryLetters)},
                              std::format("text/{}.json", language), texts.line(campaign.summary, language), {}, true));
+        }
+    }
+    // Titles and goals are headings and lines of their own: an empty one is a row without a name, a long title is cut.
+    const auto short_text = [&](const std::string& key, std::string_view station, bool title) {
+        for (const std::string& language : campaign.languages) {
+            if (key.empty() || !texts.has(key, language)) {
+                continue;
+            }
+            const std::string text = texts.find(key, language);
+            const std::string file = std::format("text/{}.json", language);
+            const std::uint32_t line = texts.line(key, language);
+            if (text.find_first_not_of(" \n") == std::string::npos) {
+                problem(numbered(Fault::text_empty, {key}, file, line, std::string{station}, true));
+            } else if (title && (utf8_length(text) > kTitleSigns || text.find('\n') != std::string::npos)) {
+                problem(numbered(Fault::title_long, {key, std::to_string(kTitleSigns)}, file, line,
+                                 std::string{station}, true));
+            }
+        }
+    };
+    short_text(campaign.title, {}, true);
+    for (const Station& s : campaign.stations) {
+        short_text(s.title, s.id, true);
+        for (const auto& goal : s.map.goals) {
+            short_text(goal.text, s.id, false);
         }
     }
     long_name(campaign.ruler, kRulerLetters, {});

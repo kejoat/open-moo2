@@ -13,6 +13,7 @@
 #include <tuple>
 #include <utility>
 
+#include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -260,6 +261,36 @@ private:
         }
     }
 
+    // Warns of signs that the game's letters do not show as they are written (#2001).
+    void signs_of(const std::string& name, const std::string& text, const std::string& file) {
+        std::string missing, turned;
+        add_unshown_signs(text, missing, turned);
+        if (!missing.empty()) {
+            package::tell(
+                out_.problems,
+                {.warning = true,
+                 .file = file,
+                 .text = {std::format("the text \"{}\" has signs that the letters of the game do not have: {}. "
+                                      "The player sees a question mark, or a letter without its accent.",
+                                      name, missing),
+                          std::format("der Text \"{}\" enthält Zeichen, die es in der Schrift des Spiels nicht "
+                                      "gibt: {}. Zu lesen ist dort ein Fragezeichen oder der Buchstabe ohne "
+                                      "Akzent.",
+                                      name, missing)}});
+        }
+        if (!turned.empty()) {
+            package::tell(
+                out_.problems,
+                {.warning = true,
+                 .file = file,
+                 .text = {std::format("the text \"{}\" has signs that show as umlauts with German game data: {}", name,
+                                      turned),
+                          std::format("der Text \"{}\" hat Zeichen, die mit deutschen Spieldaten als Umlaute "
+                                      "erscheinen: {}",
+                                      name, turned)}});
+        }
+    }
+
     // The texts that mod.json names: the default language must have them; the title fits a line.
     void words_there() {
         constexpr std::size_t kLongestTitle = 60, kLongestReason = 200, kLongestSummary = 1000;
@@ -277,6 +308,12 @@ private:
             for (const std::string& l : mod_->head.languages) {
                 const std::string text = mod_->words.find(name, l, language);
                 const bool one_line = longest != kLongestSummary;
+                if (one_line && text.find_first_not_of(" \n") == std::string::npos) {
+                    mistake(std::format("text/{}.json", l), 0, std::format("the text \"{}\" is empty", name),
+                            std::format("der Text \"{}\" ist leer", name));
+                    continue;
+                }
+                signs_of(name, text, std::format("text/{}.json", l));
                 if (utf8_length(text) > longest || (one_line && text.find('\n') != std::string::npos)) {
                     mistake(std::format("text/{}.json", l), 0,
                             one_line ? std::format("the text \"{}\" must be one line of at most {} characters", name,
