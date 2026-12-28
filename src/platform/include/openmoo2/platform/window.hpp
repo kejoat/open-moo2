@@ -4,6 +4,7 @@
 // The game window: SDL window + SDL_Renderer + one streaming RGBA texture for the indexed canvas. Presentation as
 // computed by render::compute_presentation() (ADR 0004): Classic = whole-number factor, nearest neighbour, centred
 // with black bars; Modern = canvas follows the window at a whole-number zoom.
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -193,6 +194,8 @@ public:
     void rest();
     // Whether the system is asked to leave the screen on: while a film or a scene is seen (#1850).
     [[nodiscard]] bool keeps_screen_awake() const noexcept;
+    // For test runs: as if nobody had touched the keyboard or the mouse for so long.
+    void idle_unseen(std::chrono::seconds by);
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;

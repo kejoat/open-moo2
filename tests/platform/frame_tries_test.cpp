@@ -190,6 +190,15 @@ TEST_CASE("the screen is left on while a film or a scene is seen, and only then 
     CHECK_FALSE(window.keeps_screen_awake());
     window.present_scene(picture, place, true, p);
     CHECK(window.keeps_screen_awake());
+    window.idle_unseen(std::chrono::minutes(6));  // a scene that only waits for a click
+    window.present_scene(picture, place, false, p);
+    CHECK_FALSE(window.keeps_screen_awake());
+    window.present_film(&picture, place, false);  // a film goes on by itself
+    CHECK(window.keeps_screen_awake());
+    window.press_unseen(platform::keys::space, 0, true);
+    static_cast<void>(window.poll_events());
+    window.present_scene(picture, place, false, p);
+    CHECK(window.keeps_screen_awake());
     CHECK_FALSE(window.unseen());
     window.minimise_unseen(true);
     CHECK(window.unseen());

@@ -921,7 +921,10 @@ TEST_CASE("closing the window: a second place takes the game when slot 10 cannot
         CHECK(app::main_menu_saves(g.session).can_continue == !classic);
         fs::remove_all(slot);
         REQUIRE(app::write_auto_save(g.session).empty());
-        fs::last_write_time(second, fs::last_write_time(slot) + std::chrono::hours(1));
+        // Both times in the past: one from the future would say nothing about when (#1853).
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(slot, now - std::chrono::hours(1));
+        fs::last_write_time(second, now);
         const app::SaveSlot ten = app::read_save_slot(slot, app::kAutoSaveSlot);
         CHECK(app::continue_slot(g.session, ten).slot.file == (classic ? slot : second));
         fs::last_write_time(second, fs::last_write_time(slot) - std::chrono::hours(1));

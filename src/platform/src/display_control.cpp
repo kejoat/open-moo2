@@ -208,8 +208,12 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
                                   *refuge);
         if (full_screen_) {
             (void)device_.fill_monitor(on_);
-        } else if ((moved || away_window_.w < waited.w || away_window_.h < waited.h) && !maximized_) {
-            device_.place(away_window_, false);
+        } else {
+            // Also a maximized one is told a smaller size: it is what it gives back (#1851).
+            const render::Rect& had = moved ? window_ : waited;
+            if ((moved && !maximized_) || away_window_.w < had.w || away_window_.h < had.h) {
+                device_.place(away_window_, maximized_);
+            }
         }
         return;
     }
@@ -239,7 +243,7 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
     if (lost) {
         window_ = fit_window(window_, *home);
     }
-    if (back || lost || ((changed || too_large) && !maximized_)) {
+    if (back || lost || too_large || (changed && !maximized_)) {
         OPENMOO2_LOG_INFO("platform", "window put to {},{} {}x{} on monitor {}", window_.x, window_.y, window_.w,
                           window_.h, on_);
         device_.place(window_, maximized_);

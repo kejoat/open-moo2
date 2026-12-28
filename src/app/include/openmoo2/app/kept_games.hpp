@@ -4,6 +4,7 @@
 // What stands in the way of a save (#556, #1122, docs/design/kept-games.md): it is kept as KEPT1, KEPT2 and so on in
 // the folder of the saves, for up to ten games. Of each game the end of every way he has played stays, up to five: the
 // orders in the saves tell the ways apart. Everybody who writes a save asks a Keeping first.
+#include <chrono>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -134,9 +135,12 @@ struct NewerStates {
     // An automatic save written later still that cannot be loaded, or not now.
     std::filesystem::path unreadable{};
 };
-// Saves of the folder whose time lies in the future (a clock that was wrong once) get the time of now, in their order;
-// what is in them stays (#1853). Else they count as newer than everything written from now on.
-void settle_future_times(const std::filesystem::path& dir);
+// Whether the time of a file says nothing about when it was written: it lies in the future (a clock that was wrong
+// once, #1853). Such a file counts as written now, in the order of those times; the file itself stays as it is. With a
+// clock that cannot be right itself, `today` before the program was built, no time does.
+[[nodiscard]] bool in_the_future(std::filesystem::file_time_type stamp, std::filesystem::file_time_type now,
+                                 std::chrono::system_clock::time_point today);
+[[nodiscard]] bool in_the_future(std::filesystem::file_time_type stamp);
 [[nodiscard]] NewerStates newer_states(const Session& session, const std::filesystem::path& chosen);
 // The remembered NOs with this one: one for each game, the last kKeptGames.
 [[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view mark);
