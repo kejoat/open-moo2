@@ -167,6 +167,8 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] MarkFields mark_fields() const override;  // the designs, the line below them and CANCEL
+    // A right click leaves here and explains nothing: Shift + Enter does nothing.
+    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     void draw(Surface& surface) override;
     [[nodiscard]] const RefitDesignState& state() const noexcept { return state_; }
 

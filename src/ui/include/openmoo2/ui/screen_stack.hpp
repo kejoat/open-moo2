@@ -227,6 +227,7 @@ private:
     bool move_in_areas(MarkStep step, const MarkFields& fields);
     void turn_list(Key key, MarkFields fields);  // Page Up, Page Down, Home and End in a long list
     void explain_lit(render::Point at);
+    bool open_help(render::Point at);
     void mark_place(const MarkFields& fields, std::size_t place);
     // What the top screen shows, as far as the keys are concerned.
     struct Sight {
