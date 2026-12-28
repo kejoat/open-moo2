@@ -1803,3 +1803,33 @@ TEST_CASE("tactical screen: what a planet launches comes from its middle, by its
         CHECK(*heard.front().spot == audio::EffectSpot{200 + half, 100 + half});
     }
 }
+
+TEST_CASE("tactical panel: the tabs are lit through the battle's first ship turn, then as the word says (#1781)",
+          "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState s = file->state;
+    s.round = 0;
+    s.current = 1;
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.enable(true);
+    const auto drawn = [&] {
+        while (!player.empty()) {
+            player.pop();
+        }
+        player.record({.kind = Kind::drawn, .ship = s.current, .computer = true}, s);
+        REQUIRE_FALSE(player.empty());
+        return player.front().first_turn;
+    };
+    player.record({.kind = Kind::panel, .ship = 1}, s);
+    CHECK(drawn());
+    player.record({.kind = Kind::panel, .ship = 1}, s);  // the screen made again, the same ship
+    CHECK(drawn());
+    s.current = 2;
+    player.record({.kind = Kind::panel, .ship = 2}, s);
+    CHECK_FALSE(drawn());
+    s.current = 1;  // the first ship again, in a later turn
+    player.record({.kind = Kind::panel, .ship = 1}, s);
+    CHECK_FALSE(drawn());
+}
