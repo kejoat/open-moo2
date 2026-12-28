@@ -312,6 +312,9 @@ bool on_the_way(const SavedState& a, const SavedState& b) {
         // an attempt: its number does not tell whether it was lost or is played on from an older save.
         return false;
     }
+    if (b.map_done && !a.map_done) {
+        return false;  // the state before a map was won: he may want to win it better (#2002)
+    }
     if (orders_tell(a, b)) {
         const auto [i, j] = std::ranges::mismatch(a.orders, b.orders);
         return a.progress <= b.progress && i == a.orders.end() &&
@@ -584,11 +587,15 @@ bool Keeping::make_way(const fs::path& file) {
     if (!session_.save || kind == fs::file_type::not_found || kind == fs::file_type::directory) {
         return true;  // over a folder nothing is written anyway
     }
+    // A map of a campaign that has just been won: the state before it is not on the way to this one (#2002).
+    const bool won = session_.campaign && !session_.campaign->state.result.empty() &&
+                     session_.campaign->state.result != sim::kMissionLost;
     // Byte for byte what the session wrote or loaded: nothing to take apart (#580). Anything else, and any doubt,
     // takes the whole check.
-    if (const auto known = own.files.find(file);
-        known != own.files.end() && known->second.game == running_ && known->second.progress.maps == now_.maps &&
-        (classic_ || known->second.progress <= now_) && holds(file, known->second.content)) {
+    if (const auto known = own.files.find(file); known != own.files.end() && !won && known->second.game == running_ &&
+                                                 known->second.progress.maps == now_.maps &&
+                                                 (classic_ || known->second.progress <= now_) &&
+                                                 holds(file, known->second.content)) {
         OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
         own.waited_for.erase(file);
         return true;
@@ -637,6 +644,7 @@ bool Keeping::make_way(const fs::path& file) {
                .progress = now_,
                .way = way_of(session_.campaign ? &session_.campaign->run : nullptr),
                .run = session_.campaign ? std::optional{session_.campaign->run} : std::nullopt,
+               .map_done = won,
                .whole = save::journal_is_whole(session_.journal),
                .origin = origin_of(session_),
                .orders = session_.journal};
@@ -648,8 +656,9 @@ bool Keeping::make_way(const fs::path& file) {
         }
         // Without orders: written after the state this game was loaded from, so another way, however far it is.
         const bool other_way = own.loaded_at && there.played >= *own.loaded_at;
-        if (orders_tell(there, now) || !same_playing(there, now) ? on_the_way(there, now)
-                                                                 : there.progress <= now_ && !other_way) {
+        if (orders_tell(there, now) || !same_playing(there, now)
+                ? on_the_way(there, now)
+                : there.progress <= now_ && !other_way && (there.map_done || !won)) {
             return true;
         }
     }
