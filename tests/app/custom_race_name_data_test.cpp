@@ -126,6 +126,11 @@ TEST_CASE("new game: whatever fails after the game is made, the game of before g
         const auto started = app::start_new_game(game.options, game.session, settings, humans, prepare);
         CHECK_FALSE(started.has_value());
         CHECK_FALSE(game.session.data_notice.empty());
+        // What the player reads is in his words: the program's own reason stays in the log (#2077).
+        if (fails == Fails::map || fails == Fails::next_player) {
+            CHECK(game.session.data_notice.find("galaxy map") == std::string::npos);
+            CHECK(game.session.data_notice.find("next player") == std::string::npos);
+        }
         CHECK(game.session.save == before);
         CHECK(game.session.save_name == "before");
         CHECK(game.session.journal == std::vector<std::string>{"a line of the game before"});
