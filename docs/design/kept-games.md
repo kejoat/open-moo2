@@ -61,7 +61,7 @@ than that leaves no trace; its times count as right.
 
 **4. An answer covers what lay there.** A NO covers the state it was said to and every state of that game in the folder that is surely older than it, each by its own time. So a state that is
 written, or put into the folder, afterwards is a new question, whatever the clock says then. A NO says nothing about a state of the other clock: that is the next question, at once. The same way counts that a
-damaged file was named, and that a save with a wrong time was loaded. All of it is remembered only when he has really played on.
+damaged file was named. Whoever loads a save with a wrong time and plays on is later than it, and later than everything that is surely older than it: that is answered, too, but for a further state of the same game. All of it is remembered only when he has really played on.
 
 **5. No time of a file is ever changed.** A kept copy has the time of its original, a wrong one too. The lists show and sort by the file's own date in both modes, as the original does
 ([`../re/game-menu.md`](../re/game-menu.md)). A question about such a save says "saved while the clock was wrong" instead of a date.

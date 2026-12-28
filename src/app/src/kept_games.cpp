@@ -1010,11 +1010,25 @@ std::string seen_damaged(const fs::path& file) {
 }
 
 std::string seen_by_loading(const Session& session, const fs::path& file) {
-    const WrittenAt at = written_at(file);
-    const auto known = session.own_files->files.find(file);
-    return at.clock == WrittenAt::Clock::right || known == session.own_files->files.end()
-               ? std::string{}
-               : mark_of(known->second.game) + stamp_text(at);
+    if (written_at(file).clock == WrittenAt::Clock::right) {
+        return {};  // the next save is surely later
+    }
+    const SavedState state = look_at(file);
+    std::string out = mark_of(state.game) + stamp_text(state.written);
+    if (!same_file(file.parent_path(), session.save_dir)) {
+        return out;
+    }
+    for (const fs::path& other : files_in(file.parent_path())) {
+        if (other == file || !either_format(other)) {
+            continue;
+        }
+        const SavedState s = look_at(other);
+        const bool further = s.game == state.game && s.progress > state.progress;  // still a question of its own
+        if (s.known && !further && surely_older(s, state)) {
+            out = with_declined(out, mark_of(s.game) + stamp_text(s.written));
+        }
+    }
+    return out;
 }
 
 NewerStates newer_states(const Session& session, const fs::path& chosen, std::string_view answers) {
