@@ -53,6 +53,24 @@ TEST_CASE("guide: a value that is set back is saved, too", "[editor][guide][revi
     set(true);  // back at the beginning: the document is the same, the file was not
 }
 
+TEST_CASE("guide: a campaign with the name of a device gets a folder that every system makes (#2145)",
+          "[editor][guide]") {
+    const fs::path root = test::unique_root("guide-device");
+    fs::create_directories(root / "work" / "con_2");
+    for (const auto& [title, folder] :
+         {std::pair{"CON", "con_3"}, std::pair{"lpt9", "lpt9_2"}, std::pair{"Com", "com"}}) {
+        CAPTURE(title);
+        const auto work = new_work(root);
+        REQUIRE(work->type(Work::Text::title, "t", title).empty());
+        REQUIRE(work->save_now());
+        CHECK(work->folder().filename() == folder);
+        const auto on_disk = Work::open(work->folder(), root, test::made_up_look());
+        REQUIRE(on_disk.has_value());
+        CHECK((*on_disk)->plan().title == title);
+    }
+    fs::remove_all(root);
+}
+
 #ifdef _WIN32
 TEST_CASE("guide: a folder in which nothing can be written goes away again", "[editor][guide][review]") {
     // A path in which the folder of the campaign has room and the one inside of it has none (Windows takes 247 signs).
