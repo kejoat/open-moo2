@@ -3,10 +3,12 @@
 // A saved game with a colony that no order reached any more (#1180): its bought item had left the build list with the
 // building it needed, the production that was paid for was still there. Loaded, it takes orders and waiting build lists
 // at once. Hand-made game without data.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
@@ -206,4 +208,42 @@ TEST_CASE("bought item gone: every new map of the same game gets the marks of th
         stack.request(ui::Transition::push(new_map()));
     }
     CHECK(without == 0);
+}
+
+// Here for its hand-made game with a colony of its own: with that colony busy there is none to go to.
+TEST_CASE("app: with every colony busy the next-colony action only clicks quietly, in Classic nothing (#1895)",
+          "[app][comforts]") {
+    const auto action = std::ranges::find(kKeyActions, "next_colony", &KeyAction::id);
+    REQUIRE(action != kKeyActions.end());
+    const KeyChord chord = action->keys[0];
+    ui::InputEvent pressed;
+    pressed.type = ui::InputEvent::Type::key_down;
+    pressed.key = chord.kind == KeyChord::Kind::tab ? ui::Key::tab : ui::Key::character;
+    pressed.character = chord.code;
+    pressed.shift = chord.shift;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        app::Session s = loaded_game();
+        s.program_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        auto busy = std::make_shared<save::SaveFile>(*s.save);
+        busy->colonies[0].queue[0] = kFactory;
+        busy->colonies[0].raw[0x115] = kFactory;
+        busy->colonies[0].raw[0x116] = 0;
+        s.save = busy;
+        const auto view = app::session_galaxy_view(s);
+        REQUIRE(view.has_value());
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<ui::GalaxyMapScreen>(*view, ui::MapViewport::whole_galaxy(15, 1),
+                                                         std::shared_ptr<const ui::GalaxyMapArt>{}));
+        ComfortSettings stored;
+        stored.comforts = ComfortFeatures{};
+        const ComfortSettings settings = effective_comfort_settings(stored, classic);
+        const app::Options options;
+        app::Comforts comforts(options, s, stack, settings);
+        CHECK(comforts.key(pressed) == !classic);
+        CHECK(stack.size() == 1);
+        CHECK(comforts.layer().shown_message().empty());
+        const std::vector<audio::EffectOrder> clicked{{audio::Effect::click}};
+        CHECK(s.pending_effects == (classic ? std::vector<audio::EffectOrder>{} : clicked));
+    }
 }
