@@ -2,8 +2,11 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The controls of the galaxy map without game data (issue #242, docs/re/galaxy-map.md "Zoom", "Keys", "With a box
 // open"): the original's zoom, its keys, which star a click picks, and what a box over the map hands down to it.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -1487,4 +1490,81 @@ TEST_CASE("fleet panel: after a panned map a slide from button to button clicks"
     stack.handle(move(*close));
     let_go(*close);
     CHECK(closed == 1);
+}
+
+// A covered icon tries every one of its points; each of them is compared with its neighbours alone.
+TEST_CASE("map with keys: many fleets on top of each other are looked for near themselves only (#1956)",
+          "[ui][galaxy][mark]") {
+    auto icon = std::make_shared<render::Sprite>();
+    icon->size = {24, 20};
+    auto small = std::make_shared<render::Sprite>();
+    small->size = {9, 9};
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    art->fleet_icons[0].fill(small);
+    art->fleet_icons[0][0] = icon;
+    sim::GalaxyView v = scattered(7, 90);
+    v.fleets.clear();
+    std::uint16_t ship = 0;
+    // Seven fleets at each star; those from the third on stand in one place, as the original puts them.
+    for (int n = 0; n < 7; ++n) {
+        for (std::uint16_t star = 0; star < 90; ++star) {
+            sim::FleetSight f{};
+            f.star = star;
+            f.spot = n == 0   ? sim::FleetSpot::star_primary
+                     : n == 1 ? sim::FleetSpot::star_second
+                              : sim::FleetSpot::star_third;
+            f.members = {ship++};
+            v.fleets.push_back(f);
+        }
+    }
+    for (const std::uint16_t scale : {std::uint16_t{30}, std::uint16_t{20}, std::uint16_t{10}}) {
+        CAPTURE(scale);
+        ui::MapViewport viewport = ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3);
+        viewport.scale = scale;
+        const ui::GalaxyMapScreen map(v, viewport, art);
+        // The plain search: each point of an icon from the middle outwards, compared with all icons from the top on.
+        std::vector<render::Rect> icons;
+        for (std::size_t i = 0; i < v.fleets.size(); ++i) {
+            const auto corner = map.icon_position(i);
+            REQUIRE(corner);
+            icons.push_back({corner->x, corner->y, map.icon_size(i).w, map.icon_size(i).h});
+        }
+        const auto topmost = [&icons](render::Point p) {
+            return static_cast<std::size_t>(std::ranges::find_if(icons,
+                                                                 [p](const render::Rect& r) {
+                                                                     return p.x >= r.x && p.x <= r.x + r.w &&
+                                                                            p.y >= r.y && p.y <= r.y + r.h;
+                                                                 }) -
+                                            icons.begin());
+        };
+        std::map<std::int64_t, render::Point> plain;
+        for (std::size_t i = 0; i < v.fleets.size(); ++i) {
+            const render::Rect& size = icons[i];
+            const render::Point middle{size.x + size.w / 2, size.y + size.h / 2};
+            std::optional<render::Point> found;
+            for (std::int32_t r = 0; r <= std::max(size.w, size.h) / 2 && !found; ++r) {
+                for (std::int32_t y = -r; y <= r && !found; ++y) {
+                    for (std::int32_t x = -r; x <= r && !found; x += std::abs(y) == r ? 1 : 2 * r) {
+                        const render::Point p{middle.x + x, middle.y + y};
+                        found = topmost(p) == i ? std::optional{p} : std::nullopt;
+                    }
+                }
+            }
+            if (found) {
+                plain.emplace(ui::GalaxyMapScreen::kFleetSpot + v.fleets[i].members.front(), *found);
+            }
+        }
+        std::map<std::int64_t, render::Point> spots;
+        for (const auto& s : map.spots()) {
+            if (s.name >= ui::GalaxyMapScreen::kFleetSpot) {
+                spots.emplace(s.name, s.at);
+            } else {
+                CHECK(topmost(s.at) == icons.size());
+            }
+        }
+        CHECK(spots == plain);
+        CHECK(spots.size() + 100 < v.fleets.size());  // many are covered whole
+        // Through all 630 icons each of those hundreds asked for millions of comparisons.
+        CHECK(map.spot_compares() < 700'000);
+    }
 }
