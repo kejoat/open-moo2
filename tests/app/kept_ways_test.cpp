@@ -300,6 +300,7 @@ TEST_CASE("kept games: without all orders a campaign's own automatic saves are n
     p.turn();
     p.save_in(10);
     const std::vector<int> first = kept();
+    CHECK(first == std::vector<int>{12, 15, 40});  // nothing was loaded before 40, so 15 is no state of that session
     for (int save = 0; save < 6; ++save) {
         for (int turn = 0; turn < 4; ++turn) {
             p.turn();
@@ -307,10 +308,49 @@ TEST_CASE("kept games: without all orders a campaign's own automatic saves are n
         p.save_in(10);
         CHECK(kept() == first);
     }
-    // What another program has put there meanwhile is still another way.
-    p.enter(at(run_at("map-a", 1, {}), 50), ten);
+    // What another program puts there meanwhile is still another way: the file is known, its bytes are not.
+    const auto memory = p.g.session.own_files;
+    const Moment here = p.now;
+    p.enter(at(run_at("map-a", 1, {}), 64), ten);  // the other program
     p.save_in(10);
-    CHECK(kept().size() == first.size() + 1);
+    const std::size_t before = kept().size();
+    p.g.session.own_files = memory;
+    p.now = here;
+    p.turn();
+    p.save_in(10);
+    CHECK(kept().size() == before + 1);
+}
+
+TEST_CASE("kept games: without all orders another program's state is kept, also when nothing was loaded (#2075)",
+          "[app][saves][kept][campaign]") {
+    for (const bool campaign : {true, false}) {
+        INFO("campaign: " << campaign);
+        Player p("openmoo2-kept-other-program");
+        p.cut = true;
+        const fs::path ten = p.g.root / "SAVE10.omsave";
+        const auto after = [&](int turns) {
+            return campaign ? at(run_at("map-a", 1, {}), turns) : Moment{.game = 1, .date = kFirstDate + turns};
+        };
+        const auto kept = [&](int turns) {
+            return std::ranges::count_if(p.files(), [&](const auto& file) {
+                return app::is_kept_game(file.first) && file.second.turns() == turns;
+            });
+        };
+        p.enter(after(60));  // a new map: nothing was loaded
+        p.save_in(10);
+        const auto memory = p.g.session.own_files;
+        p.enter(after(62), ten);  // the other program loads it and plays on
+        p.save_in(10);
+        p.enter(after(64));
+        p.g.session.own_files = memory;
+        p.save_in(10);
+        CHECK(kept(62) == 1);
+        p.enter(after(68));
+        p.g.session.own_files = memory;
+        p.save_in(10);
+        CHECK(kept(62) == 1);
+        CHECK(kept(64) == 0);  // its own
+    }
 }
 
 TEST_CASE("kept games: another branch of a campaign is a way of its own (#1575)", "[app][saves][kept][campaign]") {
@@ -512,7 +552,7 @@ TEST_CASE("kept games: whatever a player does, no end of a way is lost beyond th
                     // the state it was loaded from.
                     const bool own = p.cut && file == target && state.moment.game == p.now.game &&
                                      state.moment.run == p.now.run && state.moment.date <= p.now.date &&
-                                     (!loaded_at || state.time < loaded_at->time || state.time > p.entered);
+                                     ((loaded_at && state.time < loaded_at->time) || state.time > p.entered);
                     if (!own && std::ranges::none_of(left, [&](const Written& l) { return covers(l, state, p.cut); })) {
                         lost.push_back(state);
                     }

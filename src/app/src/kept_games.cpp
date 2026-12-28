@@ -765,9 +765,9 @@ bool Keeping::make_way(const fs::path& file) {
         if (const OpenWindow* unread = unread_window(session_); unread != nullptr) {
             now.orders.resize(std::min(unread->journal, now.orders.size()));
         }
-        // Without orders: written after the state this game was loaded from, so another way, however far it is; but not
-        // what the session itself has left there (#2075).
-        const bool other_way = !ours && own.loaded_at && !surely_older(there.written, *own.loaded_at);
+        // Without orders: what the session has not left there itself is another way, however far it is (#2075), unless
+        // it is older than the state this game was loaded from.
+        const bool other_way = !ours && (!own.loaded_at || !surely_older(there.written, *own.loaded_at));
         if (orders_tell(there, now) || !same_playing(there, now)
                 ? on_the_way(there, now)
                 : there.progress <= now_ && !other_way && there.result == result) {
@@ -1096,9 +1096,12 @@ std::string seen_damaged(const fs::path& file) {
     return std::string{kDamaged} + stamp_text(written_at(file));
 }
 
-std::string settled_by(const Session& session, const fs::path& file) {
+std::string settled_by(const Session& session, const fs::path& file, bool named) {
     const SavedState state = look_at(file);
-    std::string others, own = state.known ? mark_of(state.game) + stamp_text(state) : seen_damaged(file);
+    std::string others, own;
+    if (named) {
+        own = state.known ? mark_of(state.game) + stamp_text(state) : seen_damaged(file);
+    }
     if (same_file(file.parent_path(), session.save_dir)) {
         for (const fs::path& other : files_in(file.parent_path())) {
             if (other == file || !either_format(other)) {
@@ -1106,12 +1109,16 @@ std::string settled_by(const Session& session, const fs::path& file) {
             }
             const SavedState s = look_at(other);
             const bool older = surely_older(s.written, state.written) || surely_older(s, state);
-            if (s.known && state.known && s.game == state.game) {
+            if (!s.known) {  // also one that is only held just now: it is no newer when it is free again
+                others = older && is_automatic(other) ? add_answers(others, seen_damaged(other)) : others;
+            } else if (!named) {
+                continue;
+            } else if (state.known && s.game == state.game) {
                 if (on_the_way(s, state) || (older && s.progress <= state.progress)) {  // a further one is still asked
                     own += stamp_text(s);
                 }
-            } else if (older && is_automatic(other) && (s.known || s.broken)) {
-                others = add_answers(others, s.known ? mark_of(s.game) + stamp_text(s) : seen_damaged(other));
+            } else if (older && is_automatic(other)) {
+                others = add_answers(others, mark_of(s.game) + stamp_text(s));
             }
         }
     }
@@ -1149,18 +1156,30 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
     }
     std::ranges::sort(later, std::ranges::greater{},
                       [](const Later& l) { return std::tuple{l.surely, l.at.time, l.progress, l.file}; });
+    WrittenAt offered{};  // of `newest`
     for (const auto& [surely, at, file, progress] : later) {
+        // Behind the one that is offered only what is held and may be newer still counts: it is told before the
+        // question, for a YES would end at it (#2076).
+        if (out.newest && (out.held || !is_automatic(file) || surely_older(at, offered))) {
+            continue;
+        }
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         const bool rescued = stem == kErrorSaveName;
         const bool automatic = is_automatic(file);
         const SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
         if (slot.state != SlotState::ready) {
-            if (automatic && slot.state == SlotState::damaged && out.unreadable.empty() &&
+            const bool held = slot.trouble == SaveTrouble::held;
+            if (automatic && slot.state == SlotState::damaged &&
+                (held ? !out.held : out.unreadable.empty() && !out.newest) &&
                 !answered(session.options.declined_states, kDamaged, stamp_text(at)) &&
                 !answered(answers, kDamaged, stamp_text(at))) {
                 out.unreadable = file;
+                out.held = held;
             }
             continue;  // whose game another one is nobody can say
+        }
+        if (out.newest) {
+            continue;
         }
         const SavedState state = look_at(file);
         const bool same = mine.known && state.game == mine.game;
@@ -1198,7 +1217,7 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
                                                                       }),
                                 .ruler = ruler(file),
                                 .chosen_ruler = mine.known ? ruler(chosen) : std::string{}};
-        break;
+        offered = at;
     }
     return out;
 }

@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "../held_file.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -52,7 +53,7 @@ void put(Game& g, const std::string& name, int date, const std::string& way, std
 // One Continue: what it names, and what is opened (empty = nothing). `answers`: Y and N in turn, begun anew at its end.
 struct Walk {
     std::vector<std::string> asked{};
-    std::vector<std::string> chosen{};  // what it had to open by itself, and what got a YES
+    std::vector<std::string> chosen{};  // what a question compared with, what got a YES, and what is opened
     std::string damaged{};              // the damaged files among them
     fs::path opened{};
     std::string answers{};
@@ -61,10 +62,12 @@ Walk walk_through(const app::Session& session, const std::string& answers) {
     using Ask = app::ContinueStep::Ask;
     Walk out;
     app::ContinueStep step = app::first_step(session);
-    const bool readable = app::read_save_slot(step.own, app::kAutoSaveSlot).state == app::SlotState::ready;
-    if (!step.own.empty() && readable) {
-        out.chosen.push_back(step.own.filename().string());
-    }
+    const auto note = [&out](const app::SaveSlot& slot) {
+        const std::string name = slot.file.filename().string();
+        if (slot.state == app::SlotState::ready && std::ranges::find(out.chosen, name) == out.chosen.end()) {
+            out.chosen.push_back(name);
+        }
+    };
     for (std::size_t n = 0; step.ask != Ask::nothing; ++n) {
         REQUIRE(n < 20);  // else it asks for ever
         // Without a YES the question about a damaged save ends Continue.
@@ -79,6 +82,9 @@ Walk walk_through(const app::Session& session, const std::string& answers) {
         if (step.ask == Ask::held || (step.ask == Ask::damaged && !yes)) {
             return out;
         }
+        if (step.ask != Ask::damaged) {
+            note(step.opens);  // the question names both; that about a damaged save only the one it offers (#2076)
+        }
         const std::string name = named.filename().string();
         const bool his = std::ranges::find(out.chosen, name) != out.chosen.end();  // named beside the damaged one
         if (step.ask != Ask::damaged || !his) {
@@ -89,6 +95,7 @@ Walk walk_through(const app::Session& session, const std::string& answers) {
         }
         step = app::next_step(session, step, yes);
     }
+    note(step.opens);
     out.opened = step.opens.state == app::SlotState::ready ? step.opens.file : fs::path{};
     out.answers = step.answers;
     return out;
@@ -160,8 +167,10 @@ void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::
         for (std::size_t way = 0; way < ways; ++way) {
             const std::size_t chosen_way = ways == kWays ? way : turn % kWays;
             const std::optional<std::size_t> bad = chosen_way < 8 ? std::nullopt : std::optional{chosen_way - 8};
-            const std::string& answers = kAnswers.at(!bad ? chosen_way % 4 : row % 2 == 0 ? 1 : 3);
-            const bool two_games = !bad ? chosen_way >= 4 : row % 3 == 0;
+            const std::size_t mix =
+                ways == kWays ? row : turn / kWays;  // a sample has all of them for each damaged one
+            const std::string& answers = kAnswers.at(!bad ? chosen_way % 4 : mix % 2 == 0 ? 1 : 3);
+            const bool two_games = !bad ? chosen_way >= 4 : mix % 3 == 0;
             const fs::path& from = ready.at(two_games ? 1 : 0);
             std::array<Time, 6> kind{};
             std::map<std::string, std::size_t> there;
@@ -423,6 +432,93 @@ TEST_CASE("wrong clock: a save he has said YES to is not named again after a dam
     CHECK(walk.asked == Names{"SAVE10.GAM", "CLOSED.omsave"});
     CHECK(walk.damaged == "RESCUED.omsave ");
     CHECK(walk.opened.filename() == "CLOSED.omsave");
+}
+
+TEST_CASE(
+    "wrong clock: a further slot 10 the question about a damaged save did not name is asked about next time (#2076)",
+    "[app][saves][wrong-clock]") {
+    Game g = running_game("openmoo2-clock-damaged-further", kRemake);
+    put(g, "SAVE10.omsave", 35060, "a", 60min);
+    put(g, "RESCUED.omsave", 35050, "b", 30min);
+    std::ofstream(g.root / "AUTOSAVE.omsave", std::ios::binary) << "half a save";
+    fs::last_write_time(g.root / "AUTOSAVE.omsave", fs::file_time_type::clock::now() - 10min);
+    const Walk walk = walk_through(g.session, "Y");
+    CHECK(walk.damaged == "AUTOSAVE.omsave ");
+    CHECK(walk.asked == Names{"RESCUED.omsave"});
+    CHECK(walk.opened.filename() == "RESCUED.omsave");
+    play_on(g, walk);
+    const Walk again = say_no(g.session);
+    REQUIRE(again.asked.size() == 1);  // the kept copy of slot 10
+    CHECK(app::read_save_slot(g.root / again.asked.front(), 1).stardate_x10 == 35060);
+}
+
+TEST_CASE("wrong clock: a save that is held just now is told before any question, never after a YES (#2076)",
+          "[app][saves][wrong-clock]") {
+    using Ask = app::ContinueStep::Ask;
+    Game g = running_game("openmoo2-clock-held", kRemake);
+    const auto damage = [&](const std::string& name, std::chrono::minutes ago) {
+        std::ofstream(g.root / name, std::ios::binary) << "half a save";
+        fs::last_write_time(g.root / name, fs::file_time_type::clock::now() - ago);
+    };
+    std::string held = "SAVE10.omsave", first,
+                opened;  // `first`: what is told at once; `opened`: with YES to everything
+    SECTION("slot 10 of a wrong clock, beside a damaged save") {
+        put(g, "SAVE10.omsave", 35030, "b", -24h);
+        put(g, "RESCUED.omsave", 35040, "a", 30min);
+        damage("AUTOSAVE.omsave", 10min);
+        first = held;
+    }
+    SECTION("slot 10 of a wrong clock, nothing damaged") {
+        put(g, "SAVE10.omsave", 35030, "b", -24h);
+        put(g, "RESCUED.omsave", 35040, "a", 30min);
+        first = held;
+    }
+    SECTION("slot 10, and nothing else that can be loaded") {
+        put(g, "SAVE10.omsave", 35030, "b", 60min);
+        damage("AUTOSAVE.omsave", 10min);
+        first = held;
+    }
+    SECTION("slot 10 is surely older") {
+        put(g, "SAVE10.omsave", 35030, "b", 60min);
+        put(g, "RESCUED.omsave", 35040, "a", 30min);
+        damage("AUTOSAVE.omsave", 10min);
+        opened = "RESCUED.omsave";
+    }
+    SECTION("another one that may be newer than what is offered") {
+        put(g, "SAVE10.omsave", 35030, "b", 60min);
+        put(g, "RESCUED.omsave", 35040, "a", 30min);
+        put(g, "AUTOSAVE.omsave", 35035, "c", -24h);
+        first = held = "AUTOSAVE.omsave";
+    }
+    SECTION("another one, surely older than slot 10") {
+        put(g, "SAVE10.omsave", 35030, "b", 30min);
+        put(g, "AUTOSAVE.omsave", 35020, "c", 60min);
+        put(g, "SAVE3.omsave", 35040, "a", -24h);
+        held = "AUTOSAVE.omsave";
+        opened = "SAVE3.omsave";
+    }
+    SECTION("another one, surely older than a slot 10 that is named after the damaged save") {
+        put(g, "SAVE10.omsave", 35030, "b", -24h);
+        put(g, "AUTOSAVE2.omsave", 35020, "c", -23h);
+        put(g, "RESCUED.omsave", 35040, "a", 30min);
+        damage("AUTOSAVE.omsave", 10min);
+        held = "AUTOSAVE2.omsave";
+        opened = "SAVE10.omsave";
+    }
+    const test::HeldFile other_program(g.root / held);
+    if (!other_program.holds()) {
+        SKIP("this user may read everything");
+    }
+    const app::ContinueStep step = app::first_step(g.session);
+    CHECK((step.ask == Ask::held) == !first.empty());
+    CHECK(app::main_menu_saves(g.session).can_continue);
+    if (!first.empty()) {
+        CHECK(step.other.file.filename() == first);
+        return;
+    }
+    const Walk walk = walk_through(g.session, "Y");
+    CHECK(walk.opened.filename() == opened);
+    CHECK(walk.damaged.find(held) == std::string::npos);
 }
 
 TEST_CASE("wrong clock: two evenings with an empty battery, and a game of Classic from such an evening",

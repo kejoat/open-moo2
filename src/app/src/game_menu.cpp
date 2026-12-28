@@ -734,11 +734,18 @@ static ContinueStep look_for_newer(const Session& session, std::string answers, 
     const auto older = [](const std::filesystem::path& a, const std::filesystem::path& b) {
         return written_order(written_at(a), written_at(b)) < 0;
     };
+    // Slot 10 is held and may be newer than what could be offered: that is told first, for a YES would end at it
+    // (#2076).
+    if (told_to_wait(session, out.opens) && (!newer.newest || !older(out.opens.file, newer.newest->state.file))) {
+        out.ask = Ask::held;
+        out.other = out.opens;
+        return out;
+    }
     std::optional<SaveSlot> unreadable;
     if (base.instead_of && (!newer.newest || !older(base.instead_of->file, newer.newest->state.file))) {
         unreadable = std::move(base.instead_of);
     }
-    if (!newer.unreadable.empty() && (!unreadable || older(unreadable->file, newer.unreadable))) {
+    if (!newer.unreadable.empty() && (!unreadable || newer.held || older(unreadable->file, newer.unreadable))) {
         unreadable = read_save_slot(newer.unreadable, kAutoSaveSlot);
     }
     if (unreadable) {
@@ -754,9 +761,6 @@ static ContinueStep look_for_newer(const Session& session, std::string answers, 
     } else if (newer.newest) {
         out.ask = Ask::newer;
         out.newer = std::move(newer.newest);
-    } else if (told_to_wait(session, out.opens)) {
-        out.ask = Ask::held;
-        out.other = out.opens;
     }
     return out;
 }
@@ -782,11 +786,11 @@ ContinueStep next_step(const Session& session, const ContinueStep& before, bool 
     const std::filesystem::path stays = before.picked ? before.opens.file : std::filesystem::path{};
     if (before.ask == Ask::damaged) {
         std::string answers = add_answers(before.answers, seen_damaged(before.other.file));
-        // The question has not named it: when it may be newer, the next one does (#2076). One he has said YES to was
-        // named before.
-        if (!before.left.empty() && before.left != before.opens.file &&
-            (before.picked || written_order(written_at(before.left), written_at(before.opens.file)) < 0)) {
-            answers = add_answers(answers, settled_by(session, before.left));
+        // The question has not named slot 10: when it may be newer the next one does, when it is further the next
+        // Continue
+        // (#2076). One he has said YES to was named before.
+        if (!before.left.empty() && before.left != before.opens.file) {
+            answers = add_answers(answers, settled_by(session, before.left, before.picked));
         }
         return look_for_step(session, std::move(answers), before.opens.file);
     }
