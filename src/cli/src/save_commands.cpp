@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/content/rule_set.hpp"  // raw rules: the original has no mods, and its file is what is written
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colony_state.hpp"
@@ -558,7 +558,7 @@ std::string release_held_sales(save::SaveFile& game, const save::RemakeSave& s) 
     if (!root) {
         return root.error();
     }
-    const auto rules = content::load_game_rules(*root);
+    const auto rules = content::load_game_rules(*root);  // raw rules: for a file of the original
     if (!rules) {
         return rules.error();
     }

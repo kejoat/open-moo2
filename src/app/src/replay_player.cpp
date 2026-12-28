@@ -509,7 +509,8 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             if (!apply_replay_patch(image, entry.data) || !load(image, part.tables)) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
             }
-            if (!notes.empty()) {
+            // In the turn that is played last, load() has taken them already.
+            if (!notes.empty() && shadow_.save->before_orders == save::BeforeOrders{}) {
                 auto with = std::make_shared<save::SaveFile>(*shadow_.save);
                 save::read_before_orders(*with, notes);
                 shadow_.save = std::move(with);

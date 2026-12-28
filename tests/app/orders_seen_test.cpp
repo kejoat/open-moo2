@@ -597,9 +597,9 @@ struct Sold {
     void sell() {
         const sim::SellBuilding sale{.colony = held.colony, .building = 45};
         held.give(sale);
-        at_once.s.program_mode = save::SidecarMode::classic;
+        at_once.s.game_mode = save::SidecarMode::classic;
         at_once.give(sale);
-        at_once.s.program_mode = save::SidecarMode::modern;
+        at_once.s.game_mode = save::SidecarMode::modern;
     }
     // Both turns run; the two games are then the same to the byte.
     void same_after_the_turn() {
@@ -639,6 +639,11 @@ TEST_CASE("orders seen: a sold building stops slowing the others' ships when the
     games.sell();
     CHECK(games.turns(games.held) == games.slowed);
     CHECK(games.turns(games.at_once) < games.slowed);  // Classic: the box says so at once
+    // A game of the Remake that Classic has loaded is stored and recorded in the same way.
+    Sold loaded;
+    loaded.held.s.program_mode = save::SidecarMode::classic;
+    loaded.sell();
+    CHECK(loaded.turns(loaded.held) == loaded.slowed);
 
     // The seller reads the new turns at once, also in the copy for another computer.
     const int free = games.turns(games.at_once);
@@ -692,9 +697,9 @@ TEST_CASE("orders seen: two buildings that slow ships at one star, both sold", "
     CHECK(games.turns(games.at_once) == games.slowed);  // the other one still slows them
     const sim::SellBuilding sale{.colony = second, .building = 45};
     games.held.give(sale);
-    games.at_once.s.program_mode = save::SidecarMode::classic;
+    games.at_once.s.game_mode = save::SidecarMode::classic;
     games.at_once.give(sale);
-    games.at_once.s.program_mode = save::SidecarMode::modern;
+    games.at_once.s.game_mode = save::SidecarMode::modern;
     CHECK(games.turns(games.held) == games.slowed);
     CHECK(games.turns(games.at_once) < games.slowed);
     games.same_after_the_turn();
