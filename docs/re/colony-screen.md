@@ -226,8 +226,8 @@ then the order of the population list (*verified* with five kinds in one colony)
 **What is under the pointer.** Font 3 centred at x 319, y 467, on a darkened box 10 px wider at both sides, y 463..478. Colonist: E 0x4C
 (conquered E 0x256, race name or E 0xB3 android / 0x255 native, nothing, job E 0x123 / 0x22D / 0x1C7; the Italian data: job, race,
 conquered). Garrison: E 0x0E (count, unit name = entry 457 / 458 of the technology name list). Buildings and satellites: their name;
-the four house ids E 0x142, the ruin (id 8 in the grid) E 0x1C4. Hit test: the colonist fields (30 px high, the picture whose left edge is
-left of the pointer, up to x 509), the garrison, the satellites' 57 x 70 boxes, then the grid cells from the front: the box x +-20,
+the four house ids E 0x142, the ruin (id 8 in the grid) E 0x1C4. Hit test: the colonist fields (30 px high, the first picture whose slot
+ends at or right of the pointer as in [`colony-jobs.md`](colony-jobs.md), up to x 509), the garrison, the satellites' 57 x 70 boxes, then the grid cells from the front: the box x +-20,
 y -30..+10 around the cell's middle or the cell's ground. The thing itself is drawn darkened (its pixels through blend class 2) in every
 other 30 ticks, over the normal picture (a ground pad counts twice, #253). *Verified:* buildings, houses and both garrison kinds; satellites and colonists 2026-12-24 (#920: two
 pictures take turns while the pointer rests on them, one without it).

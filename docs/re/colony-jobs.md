@@ -9,7 +9,7 @@ memory reads after every click and saves before / after one turn); *static* = re
 A job change is two clicks, with a "carried" state in between (a screen mode flag):
 
 1. **Pick up.** A click in a population row (the three rows at y = 62 + 30 job, x 310 to 510; the click field is the whole
-   row, 30 high) takes the colonist under the pointer: the icon whose slot right edge is past the pointer, or the last icon
+   row, 30 high) takes the colonist under the pointer: the first icon whose slot ends at or right of the pointer (310 + pitch x (k + 1) >= x: the pixel where a slot ends is still his, *verified* 2026-12-28, a recorded click, #1974), or the last icon
    when the pointer is right of them all. A row without colonists does nothing. The colonist *and every identical colonist
    after it in the pop list* lose their working bit (`0x200`): same job, same class (kind 9 / kind 8 / other), same race
    nibble, same origin bit (`0x400`); identical colonists *before* it stay. A colonist of kind 9 cannot be picked up (the
