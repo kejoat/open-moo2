@@ -176,7 +176,7 @@
 				"de": "Fehler des Galaxiegenerators"
 			},
 			"sees": {
-				"en": "Three slips while a galaxy is made: the world that shall feed one home can lie near another, full galaxies drop the wrong planet, and monsters stand closer together on larger maps.",
+				"en": "Three slips while a galaxy is made: the world that should feed one home can lie near another, full galaxies drop the wrong planet, and monsters stand closer together on larger maps.",
 				"de": "Drei Fehler beim Erzeugen einer Galaxie: Die Welt, die eine Heimat ernähren soll, kann bei einer anderen liegen, volle Galaxien lassen den falschen Planeten weg, und auf größeren Karten stehen Monster dichter beieinander."
 			},
 			"when": {
@@ -1845,7 +1845,7 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "OpenMOO2 copies this in no mode, like crashes and endless loops of the original: a game that cannot go on is of no use to anybody. A save that already has a few more than 42 is put right when it is loaded.",
+				"en": "OpenMOO2 does not copy this in either mode, like crashes and endless loops of the original: a game that cannot go on is of no use to anybody. A save that already has a few more than 42 is put right when it is loaded.",
 				"de": "OpenMOO2 macht das in keinem Modus nach, wie Abstürze und Endlosschleifen des Originals: Eine Partie, die nicht weitergeht, nützt niemandem. Ein Spielstand, der schon ein paar mehr als 42 hat, wird beim Laden in Ordnung gebracht."
 			},
 			"play": "only_then",
@@ -3940,7 +3940,7 @@
 				"de": "Reparierte Waffen, Geräte und Schildgeneratoren tun nichts."
 			},
 			"when": {
-				"en": "In every battle with a repair unit, an engineer or a race that repairs its ships by itself. After the battle lost weapons are missing until the ship is at an own colony.",
+				"en": "In every battle with a repair unit, an engineer or a race that repairs its ships by itself. After the battle lost weapons are missing until the ship is at one of your own colonies.",
 				"de": "In jedem Kampf mit Reparatureinheit, Ingenieur oder einem Volk, das seine Schiffe selbst repariert. Nach dem Kampf fehlen verlorene Waffen, bis das Schiff an einer eigenen Kolonie ist."
 			},
 			"right": {
@@ -5447,7 +5447,7 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "OpenMOO2 never had this fault, in no mode: its drawing cannot leave the screen.",
+				"en": "OpenMOO2 never had this fault in either mode: its drawing cannot leave the screen.",
 				"de": "OpenMOO2 hatte diesen Fehler nie, in keinem Modus: Beim Zeichnen kann es den Bildschirm nicht verlassen."
 			},
 			"play": "no",
@@ -5492,7 +5492,7 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "OpenMOO2 never had this fault, in no mode: its drawing cannot leave the screen.",
+				"en": "OpenMOO2 never had this fault in either mode: its drawing cannot leave the screen.",
 				"de": "OpenMOO2 hatte diesen Fehler nie, in keinem Modus: Beim Zeichnen kann es den Bildschirm nicht verlassen."
 			},
 			"play": "no",
@@ -7935,8 +7935,8 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "No new ships to unexplored stars",
-				"de": "Neue Schiffe nie zu unerforschten Sternen"
+				"en": "No relocation to an unexplored star",
+				"de": "Keine Verlegung zu einem unerforschten Stern"
 			},
 			"sees": {
 				"en": "A message tells the name of a star the empire has never visited, and the ships fly there.",
@@ -8185,7 +8185,7 @@
 				"de": "Eine Meldung berichtet von Technologien aus einem gekaperten Schiff, nennt aber keine oder eine davon zweimal."
 			},
 			"when": {
-				"en": "When a captured ship is scrapped at an own colony and its place for a computer is empty, or it has the same weapon in two places.",
+				"en": "When a captured ship is scrapped at one of your own colonies and its place for a computer is empty, or it has the same weapon in two places.",
 				"de": "Wenn ein gekapertes Schiff bei einer eigenen Kolonie verschrottet wird und keinen Computer hat oder dieselbe Waffe an zwei Stellen."
 			},
 			"right": {
@@ -8315,7 +8315,7 @@
 				"de": "Du schickst mehrere Kolonisten zu einem anderen Stern, und einige dürfen nicht mit. Der Bericht über die abgereisten nennt 0 Spielzüge und verschweigt eine Blockade."
 			},
 			"when": {
-				"en": "When the freighters do not suffice for all, 25 colonists are under way already or the last colonist would leave.",
+				"en": "When there are not enough freighters for all, 25 colonists are under way already or the last colonist would leave.",
 				"de": "Wenn die Frachter nicht für alle reichen, schon 25 Kolonisten unterwegs sind oder der letzte Kolonist gehen würde."
 			},
 			"right": {
@@ -8445,7 +8445,7 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "OpenMOO2 copies this in no mode, like crashes and endless loops of the original. The natives wait: a ship at their star finds them as soon as a place is free. Until 2026-12-27 they were told as joined and were lost.",
+				"en": "OpenMOO2 does not copy this in either mode, like crashes and endless loops of the original. The natives wait: a ship at their star finds them as soon as a place is free. Until 2026-12-27 they were told as joined and were lost.",
 				"de": "OpenMOO2 macht das in keinem Modus nach, wie Abstürze und Endlosschleifen des Originals. Die Eingeborenen warten: Ein Schiff an ihrem Stern findet sie, sobald ein Platz frei ist. Bis zum 27.12.2026 wurden sie als angeschlossen gemeldet und waren verloren."
 			},
 			"play": "only_then",
@@ -8532,11 +8532,11 @@
 				"de": "Zahlen eines Schiffs"
 			},
 			"sees": {
-				"en": "Attack, defense or strength of a ship on the screens are not those of the battle.",
+				"en": "Attack, defence or strength of a ship on the screens are not those of the battle.",
 				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Bildschirmen sind nicht die des Kampfes."
 			},
 			"when": {
-				"en": "With a design that has one of the two devices, a race with a trait for ship defense, a race with fast ships, damaged ships without Tactical Combat, and planets with a shield but no defenses.",
+				"en": "With a design that has one of the two devices, a race with a trait for ship defence, a race with fast ships, damaged ships without Tactical Combat, and planets with a shield but no defences.",
 				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, einem Volk mit schnellen Schiffen, beschädigten Schiffen ohne taktischen Kampf und Planeten mit Schild, aber ohne Verteidigung."
 			},
 			"right": {
@@ -8545,7 +8545,7 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Takes every number from the rules of the battle; damage without Tactical Combat goes off the armor first.",
+				"en": "Takes every number from the rules of the battle; damage without Tactical Combat goes off the armour first.",
 				"de": "Nimmt jede Zahl aus den Regeln des Kampfes; Schaden ohne taktischen Kampf geht zuerst von der Panzerung ab."
 			},
 			"play": "no",
@@ -8766,7 +8766,7 @@
 				"de": "Zahlen der Bodentruppen"
 			},
 			"sees": {
-				"en": "The strength below the troops is not the sum of the lines above it. After a raid only the strength of the defense is told.",
+				"en": "The strength below the troops is not the sum of the lines above it. After a raid only the strength of the defence is told.",
 				"de": "Die Stärke unter den Truppen ist nicht die Summe der Zeilen darüber. Nach einem Überfall steht nur die Stärke der Verteidigung da."
 			},
 			"when": {
@@ -9508,7 +9508,7 @@
 				"de": "Preis des Umrüstens in der Auswahl"
 			},
 			"sees": {
-				"en": "The windows for refitting a ship show one price, and the build list then shows another one.",
+				"en": "The windows for refitting a ship show one price, and the build queue then shows another one.",
 				"de": "Die Fenster zum Umrüsten eines Schiffs zeigen einen Preis, und in der Bauliste steht danach ein anderer."
 			},
 			"when": {
@@ -9692,7 +9692,7 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Leaves the mark for the repeat out after a NO. The standstill is in neither mode, also without the switch.",
+				"en": "Leaves the mark for the repeat out after a NO. Neither mode has the standstill, even without the switch.",
 				"de": "Lässt das Zeichen für die Wiederholung nach einem NEIN weg. Den Stillstand gibt es in keinem Modus, auch ohne den Schalter nicht."
 			},
 			"play": "only_then",
@@ -11257,7 +11257,7 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Invaders choose who counts less more seldom",
+				"en": "Invaders spare those who count less",
 				"de": "Invasoren: Wer weniger zählt, kommt seltener dran"
 			},
 			"sees": {
@@ -12440,11 +12440,11 @@
 			"state": "switch",
 			"group": "leaders",
 			"title": {
-				"en": "A pilot's real speed is shown",
+				"en": "A navigator's real speed is shown",
 				"de": "Das wahre Tempo eines Navigators"
 			},
 			"sees": {
-				"en": "A pilot of the third level shows +2, but the fleet flies only one faster.",
+				"en": "A navigator of the third level shows +2, but the fleet flies only one faster.",
 				"de": "Ein Navigator der dritten Stufe zeigt +2, aber die Flotte fliegt nur um eins schneller."
 			},
 			"when": {
@@ -12457,7 +12457,7 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Shows the speed the pilot really gives, in the lists and in the windows about a leader.",
+				"en": "Shows the speed the navigator really gives, in the lists and in the windows about a leader.",
 				"de": "Zeigt das Tempo, das der Navigator wirklich gibt, in den Listen und in den Fenstern über einen Anführer."
 			},
 			"play": "no",
@@ -12496,24 +12496,24 @@
 			"state": "switch",
 			"group": "leaders",
 			"title": {
-				"en": "A fleet follows its pilot at once",
+				"en": "A fleet follows its navigator at once",
 				"de": "Eine Flotte folgt ihrem Navigator sofort"
 			},
 			"sees": {
-				"en": "A pilot joins a fleet under way and it gets no faster. One who leaves right after the order goes on helping it.",
+				"en": "A navigator joins a fleet under way and it gets no faster. One who leaves right after the order goes on helping it.",
 				"de": "Ein Navigator stößt zu einer Flotte unterwegs, und sie wird nicht schneller. Einer, der gleich nach dem Befehl geht, hilft ihr weiter."
 			},
 			"when": {
-				"en": "Whenever the pilot of a fleet under way changes. So one pilot can start many fleets one after the other.",
+				"en": "Whenever the navigator of a fleet under way changes. So one navigator can start many fleets one after the other.",
 				"de": "Immer wenn der Navigator einer Flotte unterwegs wechselt. So kann ein Navigator viele Flotten nacheinander losschicken."
 			},
 			"right": {
-				"en": "The bonus belongs to the pilot on board.",
+				"en": "The bonus belongs to the navigator on board.",
 				"de": "Der Bonus gehört zum Navigator an Bord."
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Looks at the pilots of every fleet under way after every order, at the end of a turn and before it flies on, and corrects its speed and its turns left.",
+				"en": "Looks at the navigators of every fleet under way after every order, at the end of a turn and before it flies on, and corrects its speed and its turns left.",
 				"de": "Sieht nach jedem Befehl, am Ende eines Spielzugs und vor jedem Weiterflug nach den Navigatoren einer Flotte und berichtigt ihr Tempo und die restlichen Spielzüge."
 			},
 			"play": "yes",
@@ -12962,7 +12962,7 @@
 				"de": "Diplomatische Ereignisse ändern Beziehungen"
 			},
 			"sees": {
-				"en": "The news tell of an insult or a marriage between you and another empire, and nothing follows.",
+				"en": "The news tells of an insult or a marriage between you and another empire, and nothing follows.",
 				"de": "Die Nachrichten melden eine Beleidigung oder eine Hochzeit zwischen dir und einem anderen Reich, und nichts folgt daraus."
 			},
 			"when": {
@@ -12970,7 +12970,7 @@
 				"de": "Bei jedem der beiden Ereignisse."
 			},
 			"right": {
-				"en": "The relation falls or rises: the news say so.",
+				"en": "The relation falls or rises: the news says so.",
 				"de": "Die Beziehung sinkt oder steigt: So steht es in den Nachrichten."
 			},
 			"basis": "program",
@@ -13085,7 +13085,7 @@
 				"de": "Kein Forschungsereignis ohne Forschung"
 			},
 			"sees": {
-				"en": "The news say that your scientists have finished a field or lost their work, but the name of the field makes no sense. The points you had saved up are gone.",
+				"en": "The news says that your scientists have finished a field or lost their work, but the name of the field makes no sense. The points you had saved up are gone.",
 				"de": "Die Nachrichten melden, deine Forscher hätten ein Gebiet abgeschlossen oder ihre Arbeit verloren, aber der Name des Gebiets ergibt keinen Sinn. Die gesammelten Punkte sind weg."
 			},
 			"when": {
@@ -13258,7 +13258,7 @@
 				"de": "Was vorbei ist, bleibt vorbei"
 			},
 			"sees": {
-				"en": "The news say that a comet is destroyed to 133 %, or it strikes the same colony twice. A plague goes on although no points are missing.",
+				"en": "The news says that a comet is destroyed to 133 %, or it strikes the same colony twice. A plague goes on although no points are missing.",
 				"de": "Die Nachrichten melden, ein Komet sei zu 133 % zerstört, oder er trifft dieselbe Kolonie zweimal. Eine Seuche geht weiter, obwohl keine Punkte mehr fehlen."
 			},
 			"when": {
@@ -13372,7 +13372,7 @@
 				"de": "Jede Tat eines Monsters wird gemeldet"
 			},
 			"sees": {
-				"en": "A monster empties a colony, and the news say only that it has left, or nothing at all.",
+				"en": "A monster empties a colony, and the news says only that it has left, or nothing at all.",
 				"de": "Ein Monster entvölkert eine Kolonie, und die Nachrichten sagen nur, es sei abgezogen, oder gar nichts."
 			},
 			"when": {
@@ -13755,7 +13755,7 @@
 			"state": "switch",
 			"group": "events",
 			"title": {
-				"en": "A promise not to spy goes to who asked",
+				"en": "A promise not to spy goes to the one who asked",
 				"de": "Spionageverzicht gilt für den, der fragt"
 			},
 			"sees": {
@@ -13878,7 +13878,7 @@
 			"state": "switch",
 			"group": "events",
 			"title": {
-				"en": "No dear technology for a mere demand",
+				"en": "No valuable technology just for the asking",
 				"de": "Wertvolle Technologie nicht auf bloße Forderung"
 			},
 			"sees": {
@@ -14421,7 +14421,7 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Who is left after a minefield wins",
+				"en": "Whoever survives a minefield can win",
 				"de": "Wer nach dem Minenfeld übrig ist, siegt"
 			},
 			"sees": {
@@ -14704,7 +14704,7 @@
 			"state": "switch",
 			"group": "ai",
 			"title": {
-				"en": "Computer players arm against whom they know",
+				"en": "Computer players arm against empires they know",
 				"de": "Computergegner rüsten gegen die, die sie kennen"
 			},
 			"sees": {
@@ -14824,7 +14824,7 @@
 				"de": "Ein kleines Computerreich hört für immer auf zu siedeln, obwohl freie Planeten in seiner Reichweite liegen."
 			},
 			"when": {
-				"en": "When any empire, also one it has never met, has 50 colonies more. In large galaxies of the Remake often, in those of the original seldom.",
+				"en": "When any empire, also one it has never met, has 50 more colonies. In large galaxies of the Remake often, in those of the original seldom.",
 				"de": "Wenn irgendein Reich, auch ein unbekanntes, 50 Kolonien mehr hat. In großen Galaxien des Remakes oft, in denen des Originals selten."
 			},
 			"right": {
