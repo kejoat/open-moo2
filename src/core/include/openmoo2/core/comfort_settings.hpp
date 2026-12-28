@@ -141,6 +141,7 @@ struct ComfortSettings {
     MusicChoice music_choice = MusicChoice::original;
     std::string sound_device{};  // the name of the sound device (UTF-8, #1875); empty = the system's default
     Speakers speakers = Speakers::automatic;
+    bool clean_sound = false;  // Remake: the 8 bit sounds smoother and with less hiss (#1881)
     bool music_ducking = false;
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
