@@ -109,6 +109,24 @@ TEST_CASE("build lists window: what waits at the colony can be forgotten", "[ui]
     CHECK(f.screen.selected() == 0U);  // the line is gone
 }
 
+// "From queue" reads what waits when the editor opens: forgotten items are gone from it as well (#2022).
+TEST_CASE("build lists window: from queue takes what waits, and not what was forgotten (#2022)", "[ui][build-lists]") {
+    Lists f({{"one", {}, {1}}}, {2});
+    const auto from_queue = [&f] {
+        ui::Transition next = f.screen.handle(key(ui::Key::character, 'n'));
+        REQUIRE(next.kind == Kind::push);
+        auto* edit = dynamic_cast<ui::BuildListEditScreen*>(next.next.get());
+        REQUIRE(edit != nullptr);
+        click(*edit, ui::build_edit_button_rect(0));
+        return edit->list().items;
+    };
+    CHECK(from_queue() == Items{3, 1, 2});
+    f.screen.handle(key(ui::Key::down));  // the waiting line
+    click(f.screen, ui::build_lists_button_rect(0));
+    REQUIRE(f.forgotten == 1);
+    CHECK(from_queue() == Items{3, 1});
+}
+
 TEST_CASE("build lists window: a new list from the queue, with its own name", "[ui][build-lists]") {
     Lists f({{"List 2", {}, {1}}});
     ui::Transition next = f.screen.handle(key(ui::Key::character, 'n'));

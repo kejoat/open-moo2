@@ -189,7 +189,9 @@ of a name is red as well). Verified: one line of font 2 in the
 - **Turns** to complete the queue head: `cost` = the item's cost (as the economy's product cost, `economy.md`; an s16),
   `progress` = s16 +0x125, `net` = s16 +0xE9 minus byte +0xF0. If `progress < cost`: no net industry (`net < 1`) means
   "never" (10000), else `ceil((cost - progress) / net)`, at least 1; otherwise 1. A colony whose u16 +0x12C (BC paid
-  this turn) is non-zero shows 1. The text shows the count for 1..9999 only.
+  this turn) is non-zero shows 1. The text shows the count for 1..9999 only. So also for a building bought cheaper than
+  it costs now (the building it replaces was sold since), which the turn does not finish; with
+  `fix.colony.bought_item_locked` the remake counts `progress` + the paid production against the cost instead (#2027).
 - **BUY** is usable when the item is buyable (codes -38, -37, -3, -2 and -1 are not), the cost to buy is above 0 and
   not more than the treasury, +0x12C is 0 and the star has no blockade bit of the viewer (*verified* 2026-12-24, #920: with 5,000 BC the rows of trade goods, housing, an empty queue and of the
   blockaded star have a field without a button). A colony whose +0x12C is non-zero
