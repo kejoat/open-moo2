@@ -221,14 +221,16 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
         if (cache[1] == 0xFF) {
             // The same two numbers from the lined-up copies, when they are made (data_tables).
             const std::size_t row = static_cast<std::size_t>(p) * static_cast<std::size_t>(fd_.stars);
+            // Only for places inside the copies; anything else is read through the checked table (#1561).
+            const auto inside = [n = fd_.stars](int star) { return star >= 0 && star < n; };
+            const bool lined = !turns_from_.empty() && inside(a) && inside(b) && p >= 0 &&
+                               p < std::min(st().num_players, fd_.rows.slots);
             const std::uint8_t* const from =
-                turns_from_.empty()
-                    ? nullptr
-                    : turns_from_.data() + (row + static_cast<std::size_t>(a)) * static_cast<std::size_t>(fd_.stars);
+                !lined ? nullptr
+                       : turns_from_.data() + (row + static_cast<std::size_t>(a)) * static_cast<std::size_t>(fd_.stars);
             const std::uint8_t* const to =
-                turns_to_.empty()
-                    ? nullptr
-                    : turns_to_.data() + (row + static_cast<std::size_t>(b)) * static_cast<std::size_t>(fd_.stars);
+                !lined ? nullptr
+                       : turns_to_.data() + (row + static_cast<std::size_t>(b)) * static_cast<std::size_t>(fd_.stars);
             for (int k = env_.num_stars - 1; cache[0] > 1 && k >= 0; --k) {
                 if (!in(rx, k, p)) {
                     continue;
