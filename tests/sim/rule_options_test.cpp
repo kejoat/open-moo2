@@ -314,6 +314,12 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(available_in(*find_rule_option(reg, kZoom), RuleMode::classic));
     CHECK_FALSE(available_in(*find_rule_option(reg, kZoom), RuleMode::remake));
     CHECK_FALSE(find_rule_option(reg, kZoom)->recommended);
+    // The help of a repair that is held back says so, and no other help says it (#2098).
+    for (const auto& d : reg) {
+        CAPTURE(d.id);
+        CHECK((d.help_en.find("ecommended") != std::string_view::npos) == held_back(d.id));
+        CHECK((d.help_de.find("mpfohlen") != std::string_view::npos) == held_back(d.id));
+    }
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.newgame.room_for_ships");  // more ships in large games (S152)
     remake_recommended.emplace_back("opt.ui.refit_price_shown");

@@ -228,10 +228,11 @@ private:
             const std::string_view points = ui::research_unit(assets_.language());
             // With the half price of further technologies: what this field costs the player next (#1692).
             std::int64_t price = r.cost_of(field);
-            if (r.half_further && session_.save) {
-                if (const auto state = save::to_research_state(*session_.save);
-                    state && session_.viewer < state->num_players) {
-                    price = sim::next_field_cost(state->players, session_.viewer, field, r);
+            // In a hot seat the viewer may be another one than who sits there, and a half price tells what an empire
+            // has.
+            if (const auto reader = human_at_computer(session_); r.half_further && reader) {
+                if (const auto state = save::to_research_state(*session_.save); state && *reader < state->num_players) {
+                    price = sim::next_field_cost(state->players, *reader, field, r);
                 }
             }
             std::string cost = std::format("{} {}", price, points);
@@ -638,10 +639,11 @@ private:
              "Eine Kolonie, die Handelswaren oder nichts baut, macht aus der nicht benötigten Industrie Geld: Zwei "
              "Punkte geben 1 BC. Ein Volk mit der passenden Handelseigenschaft erhält 1 BC für jeden Punkt.");
         rule("Pay of leaders", "Sold der Anführer",
-             "A hired leader costs a hundredth of the hiring price every turn, rounded up and at least 1 BC. Some "
-             "leaders take no pay.",
-             "Ein angeheuerter Anführer kostet in jedem Spielzug ein Hundertstel des Preises der Anheuerung, "
-             "aufgerundet und mindestens 1 BC. Manche Anführer verlangen keinen Sold.");
+             "Every turn a leader in service costs a hundredth of what hiring the same leader would cost now, rounded "
+             "up and at least 1 BC. So the pay rises with the rank. Some leaders take no pay.",
+             "Ein Anführer im Dienst kostet in jedem Spielzug ein Hundertstel dessen, was seine Anheuerung jetzt "
+             "kosten würde, aufgerundet und mindestens 1 BC. Der Sold steigt also mit dem Rang. Manche Anführer "
+             "verlangen keinen Sold.");
     }
 
     // The pages of the planets name each other.

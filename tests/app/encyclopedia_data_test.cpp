@@ -14,12 +14,14 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -176,6 +178,101 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
         session.sidecar->options = {"opt.research.dearer_late_fields"};
         CHECK(prices("25000 ") == 8);
     }
+}
+
+// The pay of a leader is worked out from what hiring would cost now, so the page names the rank (#2098).
+TEST_CASE("encyclopedia: the page about the pay of leaders says that it rises with the rank", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    for (const auto& [language, name, rank] :
+         {std::tuple{Language::english, "Pay of leaders", "rises with the rank"},
+          std::tuple{Language::german, "Sold der Anf", "steigt also mit dem Rang"}}) {
+        session.language = language;
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        const auto found =
+            std::ranges::find_if((*book)->pages, [name](const ui::BookPage& p) { return p.name.starts_with(name); });
+        REQUIRE(found != (*book)->pages.end());
+        CAPTURE(found->text);
+        CHECK(found->text.find(rank) != std::string::npos);
+    }
+}
+
+// With the half price of further technologies a price tells what an empire has: only the one of whoever sits at the
+// computer is shown, and in a hot seat that need not be the viewer (#2098).
+TEST_CASE("encyclopedia: the price of a technology is that of whoever sits at the computer", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.language = Language::english;
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::modern;
+    session.sidecar = save::Sidecar{};
+    session.sidecar->mode = save::SidecarMode::modern;
+    session.sidecar->options = {"opt.research.repeat_each_tech_half"};
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    for (std::size_t p = 0; p < 2; ++p) {
+        parsed->players[p].raw[save::kSeatEliminatedOffset] = 0;
+        parsed->players[p].raw[save::kSeatControlOffset] = save::kHumanControl;
+    }
+    // A field with two technologies: empire 0 has the second one (`other`), empire 1 has neither.
+    const auto held = app::play_rules(session);
+    const sim::ResearchRules& research = held->research;
+    int app = 0;
+    int field = 0;
+    int other = 0;
+    while (other == 0 && ++app < sim::kResearchApps) {
+        field = research.app_field[static_cast<std::size_t>(app)];
+        if (field <= 0 || field >= sim::kFirstRepeatField || field == sim::kUnreachableField) {
+            continue;
+        }
+        for (const int one : research.field_apps[static_cast<std::size_t>(field)]) {
+            other = one != app && one != 0 ? one : other;
+        }
+    }
+    REQUIRE(other != 0);
+    constexpr std::size_t kAppState = 0x117;  // player byte per technology: 3 = the empire has it
+    parsed->players[0].raw[kAppState + static_cast<std::size_t>(other)] = 3;
+    session.save = std::make_shared<save::SaveFile>(std::move(*parsed));
+    session.viewer = 0;
+    session.seats = std::make_shared<app::SeatMemory>();
+    const std::int64_t full = research.cost_of(field);
+    const auto price = [&session, app] {
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        const auto at = (*book)->page_of_record(static_cast<std::uint16_t>(app));
+        REQUIRE(at.has_value());
+        for (const ui::BookFact& fact : (*book)->pages[*at].facts) {
+            if (fact.label == "Research:") {
+                return fact.value;
+            }
+        }
+        return std::string{};
+    };
+    const auto points = [](std::int64_t cost) { return std::to_string(cost) + " "; };
+    CAPTURE(app, field, full);
+    session.seats->window_for = 0;  // the one who has it sits there: half
+    CHECK(price().starts_with(points(full / 2)));
+    session.seats->window_for = 1;  // another one is called to a battle: nothing about empire 0
+    CHECK(price().starts_with(points(full)));
+    session.seats->window_for = -1;  // two humans at one battle, or nobody
+    CHECK(price().starts_with(points(full)));
 }
 
 // Our page about the council names the stars the running game needs, with both ways of the rule (#1430).
