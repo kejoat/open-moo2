@@ -91,6 +91,7 @@ struct Shelf {
     std::vector<ReadSave> saves{};
     std::size_t files = 0;     // so many there are to read
     std::size_t left_out = 0;  // of a folder with very many saves: older ones that are not shown
+    std::size_t too_long = 0;  // saves whose own path is too long to open: not shown (#2094)
     Trouble trouble = Trouble::none;
 };
 inline constexpr std::size_t kMostShelfSaves = 1000;

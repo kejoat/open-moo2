@@ -27,6 +27,7 @@ TEST_CASE("long paths: the shipped programs tell Windows that they can use them 
 
 TEST_CASE("long paths: files are written, read, copied and listed past 260 letters (#2094)", "[core][long-path]") {
     if (!long_paths_usable()) {
+        REQUIRE_FALSE(test::windows_has_long_paths());  // else the manifest is lost
         SKIP("long paths are switched off in this Windows");
     }
     const fs::path dir = test::long_folder(test::unique_root("openmoo2-long-path"));

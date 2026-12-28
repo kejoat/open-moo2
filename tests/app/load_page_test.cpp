@@ -645,6 +645,7 @@ TEST_CASE("load page: no line names one of several people", "[app][load-page][ho
 TEST_CASE("load page: a folder past 300 letters is read, its saves load, and saving goes there (#2094)",
           "[app][load-page][long-path]") {
     if (!long_paths_usable()) {
+        REQUIRE_FALSE(test::windows_has_long_paths());  // else the manifest is lost
         SKIP("long paths are switched off in this Windows");
     }
     Game g = quiet_game("openmoo2-shelf-long");
@@ -727,4 +728,75 @@ TEST_CASE("load page: a save that another program holds keeps its line in its pl
         CHECK(screen.saves().lines.size() == 1);
     }
     CHECK(click_on(screen, ui::load_row_rect(ui::LoadPage::saves, 0)).kind == ui::Transition::Kind::restart);
+}
+
+// A name that makes the path of `dir / name.GAM` exactly this long.
+namespace {
+fs::path padded(const fs::path& dir, std::size_t letters) {
+    const std::size_t rest = (dir / ".GAM").native().size();
+    REQUIRE(letters > rest);
+    return dir / (std::string(letters - rest, 'x') + ".GAM");
+}
+}  // namespace
+
+TEST_CASE("load page: one save with too long a path is counted, the others stay (#2094)",
+          "[app][load-page][long-path]") {
+    if (!long_paths_usable()) {
+        REQUIRE_FALSE(test::windows_has_long_paths());  // else the manifest is lost
+        SKIP("long paths are switched off in this Windows: the file cannot be made");
+    }
+    Game g = quiet_game("openmoo2-shelf-one-long");
+    const fs::path dir = g.root.parent_path() / "picked";
+    put(dir / "SAVE1.GAM", 7, 35001, 1);
+    put(padded(dir, 270), 8, 35002, 2);
+    fs::copy_file(dir / "SAVE1.GAM", fs::path(padded(dir, 270)) += ".backup");
+    const LongPathsAssumedOff off;
+    g.session.save_dir = dir;
+    g.session.options.load_folder = content::to_utf8(dir);
+    for (const char* place : {"Last Folder", "Current Saves"}) {
+        INFO(place);
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, place));
+        const ui::LoadLines lines = host->saves();
+        CHECK(lines.lines.size() == 1);
+        CHECK(lines.note == "1 save is not shown: its path is too long.");
+    }
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->take_place(place_named(*host, "Backups"));
+    CHECK(host->saves().note == "1 save is not shown: its path is too long.");
+}
+
+TEST_CASE("load page: Backups of a folder that cannot be listed for its length says so (#2094)",
+          "[app][load-page][long-path]") {
+    if (!long_paths_usable()) {
+        REQUIRE_FALSE(test::windows_has_long_paths());  // else the manifest is lost
+        SKIP("long paths are switched off in this Windows: the folder cannot be made");
+    }
+    Game g = quiet_game("openmoo2-shelf-long-backups");
+    const fs::path deep = test::long_folder(g.root.parent_path() / "far");
+    put(deep / "SAVE1.GAM.backup", 7, 35001, 1);
+    g.session.save_dir = deep;
+    const LongPathsAssumedOff off;
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->take_place(place_named(*host, "Backups"));
+    CHECK(host->saves().lines.empty());
+    CHECK(host->saves().note == "1 save is not shown: its path is too long.");
+}
+
+TEST_CASE("load page: an original save whose companion's path is too long is not loaded without it (#2094)",
+          "[app][load-page][long-path]") {
+    if (!long_paths_usable()) {
+        REQUIRE_FALSE(test::windows_has_long_paths());  // else the manifest is lost
+        SKIP("long paths are switched off in this Windows: the file cannot be made");
+    }
+    const fs::path dir = test::unique_root("openmoo2-long-companion");
+    const fs::path file = padded(dir, 255);  // its companion has 264 letters
+    put(file, 7, 35001, 1);
+    const fs::path companion = save::sidecar_path(file);
+    const LongPathsAssumedOff off;
+    CHECK(app::read_save_slot(file, 1).state == app::SlotState::ready);  // it never had one
+    std::ofstream(companion) << "anything";
+    const app::SaveSlot slot = app::read_save_slot(file, 1);
+    CHECK(slot.state == app::SlotState::damaged);
+    CHECK(slot.trouble == app::SaveTrouble::too_long);
 }

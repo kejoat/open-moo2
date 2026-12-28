@@ -55,6 +55,11 @@ foreach ($f in 'docs\THIRD_PARTY_NOTICES.md', 'docs\LICENSE', 'docs\licenses\sdl
     'data\rules\classic-1.31\galaxy.rules', 'msvcp140.dll', 'vcruntime140.dll', 'OpenAL32.dll', 'docs\licenses\openmoo2-openal.txt') {
     if (-not (Test-Path (Join-Path $dir $f))) { throw "missing in the install: $f" }
 }
+# Both programs tell Windows that they can use long paths (#2094).
+foreach ($f in 'openmoo2.exe', 'openmoo2-tool.exe') {
+    $bytes = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes((Join-Path $dir $f)))
+    if (-not $bytes.Contains('longPathAware')) { throw "$f was built without the manifest entry for long paths" }
+}
 # A headless run without game data must not open the import screen and must end with 0.
 & $exe --headless --mute --frames 3 --window 640x480
 if ($LASTEXITCODE -ne 0) { throw "headless start failed: $LASTEXITCODE" }
