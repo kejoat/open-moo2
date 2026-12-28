@@ -135,6 +135,34 @@ TEST_CASE("chart page review: with six answers the one under the pointer is take
     }
 }
 
+TEST_CASE("chart page review: on the smallest cards no answer of a choice is taken by chance",
+          "[ui][editor][chart][review]") {
+    Table t({1600, 900});
+    REQUIRE(t.work().tell_story("s", editor::Story::choice).fault.en.empty());
+    const std::string choice = t.of_kind(StationKind::choice), second = t.of_kind(StationKind::map, 1);
+    grow_answers(t, choice, editor::kMostAnswers);
+    t.desk->place.chart.detail = 4;
+    const std::size_t steps = t.work().document().steps();
+    for (std::size_t way = 0; way < editor::kMostAnswers; ++way) {
+        INFO("answer " << way);
+        const auto from = t.chart().socket({choice, way});
+        REQUIRE(from.has_value());
+        t.desk->place.chart.station = "map";
+        t.fields.click(*from);
+        CHECK(t.chart().station() == choice);
+        CHECK_FALSE(t.chart().picking().has_value());
+        t.desk->place.chart.station = "map";
+        t.fields.drag(*from, t.middle_of(second));
+        CHECK(t.chart().station() == choice);
+        CHECK(t.work().document().steps() == steps);
+    }
+    // A map has one way for the victory and one for the defeat, far enough from each other.
+    const auto won = t.chart().socket({second, 0});
+    REQUIRE(won.has_value());
+    t.fields.click(*won);
+    CHECK(t.chart().picking() == WayRef{second, 0});
+}
+
 TEST_CASE("chart page review: a line of the list is hit where it is seen", "[ui][editor][chart][review]") {
     Table t({640, 480});
     std::string last = "map";

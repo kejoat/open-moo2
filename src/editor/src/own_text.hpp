@@ -14,6 +14,9 @@ namespace openmoo2::editor {
 
 // "text/en.json" of the main language; "" = the file names none.
 [[nodiscard]] std::string words_file_of(const Document& document);
+// Whether a member of a part names another part (a place, an empire, a station ...): that is never a text, also when
+// somebody has given both the same name.
+[[nodiscard]] bool names_id(std::string_view member) noexcept;
 // How often campaign.json names this text.
 [[nodiscard]] std::size_t uses_of_text(const Document& document, std::string_view name);
 // Takes a text away in every language. A script may name any text, so with one all of them stay.

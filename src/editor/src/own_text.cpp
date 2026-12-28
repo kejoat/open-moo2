@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "own_text.hpp"
 
+#include <algorithm>
+#include <array>
 #include <format>
 #include <utility>
 
@@ -20,12 +22,19 @@ std::size_t count_text(const JsonValue& v, std::string_view text) {
         out += count_text(item, text);
     }
     for (const JsonMember& m : v.members) {
-        out += count_text(m.value, text);
+        out += !names_id(m.key) ? count_text(m.value, text) : std::size_t{0};
     }
     return out;
 }
 
 }  // namespace
+
+bool names_id(std::string_view member) noexcept {
+    constexpr std::array<std::string_view, 15> kIds{"id",    "to",     "on",       "start",  "from",
+                                                    "place", "who",    "whom",     "goal",   "look_at",
+                                                    "group", "design", "variable", "map_of", "outcome"};
+    return std::ranges::find(kIds, member) != kIds.end();
+}
 
 std::string words_file_of(const Document& document) {
     const JsonValue* package = document.find({std::string{kMain}, std::string{"package"}});

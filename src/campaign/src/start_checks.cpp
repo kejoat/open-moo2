@@ -583,6 +583,16 @@ private:
         return out;
     }
 
+    // A story that stops because no way fits: `result` = after which end of the map.
+    void stops(std::uint32_t line, const std::string& result, std::string en, std::string de) {
+        const std::size_t before = problems_.size();
+        tell(line, std::move(en), std::move(de));
+        if (problems_.size() > before) {
+            problems_.back().fault = Fault::no_way_fits;
+            problems_.back().values = {result};
+        }
+    }
+
     // From a map or a sequence a link must lead on whatever happened, for each result that has links at all.
     void leads_on(const Station& s, int race, const KnownAnswers& known) {
         std::set<std::string> results, given;  // `given` = by an order of the map, and named by no link
@@ -622,11 +632,11 @@ private:
             }
             if (open != nullptr) {
                 if (stops_.insert(open).second) {  // not once more for every race
-                    tell(open->line,
-                         "when no \"when\" of these links is true, the story stops here: put a last link without "
-                         "\"when\" behind them",
-                         "trifft kein \"when\" dieser Wege zu, hört die Geschichte hier auf: Setze einen letzten Weg "
-                         "ohne \"when\" dahinter");
+                    stops(open->line, result,
+                          "when no \"when\" of these links is true, the story stops here: put a last link without "
+                          "\"when\" behind them",
+                          "trifft kein \"when\" dieser Wege zu, hört die Geschichte hier auf: Setze einen letzten Weg "
+                          "ohne \"when\" dahinter");
                 }
             } else if (given.contains(result) && unsure != nullptr) {
                 // Only a warning: such a campaign opened before. A set of its own, so that it hides no mistake.
@@ -648,13 +658,13 @@ private:
                                  race_name(race, true), result),
                      true);
             } else if (result.empty()) {
-                tell(s.line, std::format("no link leads on for {}", race_name(race, false)),
-                     std::format("für {} führt kein Weg weiter", race_name(race, true)));
+                stops(s.line, result, std::format("no link leads on for {}", race_name(race, false)),
+                      std::format("für {} führt kein Weg weiter", race_name(race, true)));
             } else {
-                tell(s.line,
-                     std::format("no link leads on for {} after the result \"{}\"", race_name(race, false), result),
-                     std::format("für {} führt nach dem Ergebnis \"{}\" kein Weg weiter", race_name(race, true),
-                                 result));
+                stops(s.line, result,
+                      std::format("no link leads on for {} after the result \"{}\"", race_name(race, false), result),
+                      std::format("für {} führt nach dem Ergebnis \"{}\" kein Weg weiter", race_name(race, true),
+                                  result));
             }
         }
     }

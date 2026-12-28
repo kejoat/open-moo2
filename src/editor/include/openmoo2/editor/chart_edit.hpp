@@ -29,6 +29,9 @@ class ChartEdit {
 public:
     ChartEdit(const Document& document, const Chart& chart) : document_(document), chart_(chart) {}
 
+    // Whether the file with the texts of the main language is there: nothing new can be made without it.
+    [[nodiscard]] bool has_words() const;
+
     // ---- ways ----
     // The way leads to this station from now on; "" = to none (a map that is lost is tried again).
     [[nodiscard]] ChartResult lead(const WayRef& way, std::string_view to) const;
@@ -38,13 +41,14 @@ public:
     // another one leads, for an ending the defeat; else the main way. The error: a way must be chosen first.
     [[nodiscard]] Expected<WayRef, Words> way_for(StationKind kind, std::string_view station) const;
     // A new station inside the way: it leads on to where the way has led. `map` = a campaign whose first station is
-    // the new map. An ending ends the way.
+    // the new map; before the end of a defeat it is the defeat of the map that leads there. An ending ends the way.
     [[nodiscard]] ChartResult add(StationKind kind, const WayRef& way, std::optional<Cell> cell = std::nullopt,
                                   const Document* map = nullptr) const;
     // The same before an ending: every way that leads to it leads to the new station first.
     [[nodiscard]] ChartResult add_before(StationKind kind, std::string_view station,
                                          const Document* map = nullptr) const;
-    // Its ways are joined: what led to it leads to where its main way leads.
+    // Its ways are joined: what led to it leads to where its main way leads, for a map that comes after a defeat to
+    // where its own defeat leads. Where that would join a victory and a defeat, the way stays open.
     [[nodiscard]] ChartResult remove(std::string_view station) const;
     // To another place; a station that stands there takes the old one.
     [[nodiscard]] ChartResult move(std::string_view station, Cell cell) const;
@@ -71,8 +75,20 @@ private:
     void put_text(std::vector<Command>& out, const std::string& name, std::string_view words) const;
     void put_cells(std::vector<Command>& out, const std::vector<Cell>& cells) const;
     void turn(std::vector<Command>& out, const WayRef& way, std::string_view to) const;
-    // Whether the story comes to this way only after a defeat, with scenes and choices between them at most.
-    [[nodiscard]] bool after_defeat(const WayRef& way) const;
+    // A victory and a defeat never lead into each other, whatever is put between them or taken out (#1948). What lies
+    // before a way, or behind a station, with scenes and choices between them at most: a map that was won or lost, a
+    // good or a bad ending; `other` = the start, another result, a map that comes, a way that leads nowhere yet.
+    struct Sides {
+        bool good = false, bad = false, other = false;
+        [[nodiscard]] bool only_good() const noexcept { return good && !bad && !other; }
+        [[nodiscard]] bool only_bad() const noexcept { return bad && !good && !other; }
+    };
+    [[nodiscard]] Sides comes_from(const WayRef& way) const;
+    [[nodiscard]] Sides goes_to(std::string_view station) const;
+    // Whether a way behind these may lead to the station.
+    [[nodiscard]] bool fits(const Sides& from, std::string_view to) const;
+    // Where a way that leads to `gone` leads without it; "" = nowhere, and the chart says so.
+    [[nodiscard]] std::string without(const WayRef& way, const ChartStation& gone) const;
     void erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const;
     // The place of a new station inside the way; `cells` = the places of all others after that.
     [[nodiscard]] Cell room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const;

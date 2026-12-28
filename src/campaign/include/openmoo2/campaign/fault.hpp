@@ -19,6 +19,7 @@ enum class Fault : std::uint8_t {
     nothing_wins,           // -
     victory_leads_nowhere,  // -
     result_leads_nowhere,   // result
+    no_way_fits,            // result, "" behind a sequence; every way that is left has a condition
     no_such_result,         // result
     // names inside a map
     no_such_empire,     // empire
