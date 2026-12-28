@@ -82,6 +82,7 @@ struct ChartPlace {
     std::string station{};  // the chosen one
     std::optional<editor::WayRef> pick{};  // this way is asked for a target
     std::string aim{};                     // and the keys are at this station
+    std::size_t first_way = 0;             // of its ways in the panel, where not all have room
     std::size_t page = 0, answer = 0;      // of the chosen station
     int detail = -1;                       // how much a card shows, 0 the most; -1 = by the room there is
     render::Point scroll{};                // the first column and row of the chart in sight, in pixels
