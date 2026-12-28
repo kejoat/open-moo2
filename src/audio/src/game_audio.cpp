@@ -253,10 +253,20 @@ void GameAudio::set_volumes(int music_percent, int effects_percent) {
         track_ = 0;
         pending_follow_ = false;
     } else if (!was_on && music_ > 0) {
-        const MusicCue wanted = requested_;
-        requested_ = MusicCue::silence;  // forces the cue to be applied again
-        request_music(wanted, theme_);
+        begin_again();
     }
+}
+
+void GameAudio::begin_again() {
+    if (followed_) {  // the jingle of the screen is over: not once more
+        if (const auto plan = plan_music(MusicCue::background, 0, pick_)) {
+            start(*plan, MusicCue::background);
+        }
+        return;
+    }
+    const MusicCue wanted = requested_;
+    requested_ = MusicCue::silence;  // forces the cue to be applied again
+    request_music(wanted, theme_);
 }
 
 // Starts the planned track, unless it is playing already.
@@ -282,6 +292,7 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     }
     requested_ = cue;
     theme_ = theme;
+    followed_ = false;
     OPENMOO2_LOG_TRACE("audio", "music asked: cue {}, theme {}", cue_name(cue), theme);
     if (music_ == 0) {
         return;  // remembered, applied when the music volume rises above 0
@@ -341,9 +352,7 @@ void GameAudio::device_came() {
         return;
     }
     OPENMOO2_LOG_INFO("audio", "a sound device came: the music is tried again");
-    const MusicCue wanted = requested_;
-    requested_ = MusicCue::silence;  // forces the cue to be applied again
-    request_music(wanted, theme_);
+    begin_again();
 }
 
 // Plays one effect unless effects are off.
@@ -381,6 +390,7 @@ void GameAudio::tick() {
     backend_.tick();
     if (pending_follow_ && music_ > 0 && !backend_.music_playing()) {
         pending_follow_ = false;
+        followed_ = true;
         if (const auto plan = plan_music(MusicCue::background, 0, pick_)) {
             start(*plan, MusicCue::background);
         }

@@ -309,3 +309,33 @@ TEST_CASE("game audio: the orders of the ground combat screen name the original'
     CHECK(backend.log == std::vector<std::string>{"effect 1", "effect 9", "effect 12", "effect 13", "effect 19",
                                                   "effect 28", "effect 30", "effect 31", "fade 31", "stop effects"});
 }
+
+TEST_CASE("game audio: the jingle of the science room does not come again with the volume or a device (#1918)",
+          "[audio]") {
+    Recorder r;
+    audio::GameAudio game(r, pick_second);
+    game.follow_screen("science");
+    REQUIRE(r.started == std::vector<int>{117});
+    for (int n = 0; n < 5; ++n) {
+        game.follow_screen("science");
+        game.tick();
+    }
+    REQUIRE(r.started == std::vector<int>{117, 2});
+    game.set_volumes(0, 100);
+    game.set_volumes(50, 100);
+    CHECK(r.started == std::vector<int>{117, 2, 2});
+    r.playing = false;  // the device went, another one comes
+    game.device_came();
+    CHECK(r.started == std::vector<int>{117, 2, 2, 2});
+    game.follow_screen("science");  // the same scene goes on
+    CHECK(r.started.size() == 4);
+    // The next one has its jingle, and in the middle of it the volume begins it anew.
+    game.follow_screen("galaxy-map");
+    game.follow_screen("science");
+    CHECK(r.started.back() == 117);
+    const std::size_t before = r.started.size();
+    game.set_volumes(0, 100);
+    game.set_volumes(50, 100);
+    CHECK(r.started.size() == before + 1);
+    CHECK(r.started.back() == 117);
+}
