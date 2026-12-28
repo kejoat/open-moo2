@@ -38,7 +38,7 @@ One note per star and empire: a sign (attack, defend, settle, avoid, note) and a
 - A line being typed (find, build list names, the encyclopedia's search) never leaves its window: the part with the
   cursor is shown, "..." stands for a hidden beginning (`line_view`).
 - **On the map** each note is a small plate with its letter (A, D, S, X, N; German A, V, B, X, N) in the sign's colour
-  at the lower right of the star. With the pointer on the star or the plate the words are shown.
+  at the lower right of the star. The letters are pixels of our own, with black between them and the frame (#1893). With the pointer on the star or the plate the words are shown.
 - **B on the map** lists all notes: a click or Enter goes to the star, a right click or E changes a note, Del removes it,
   NEW NOTE or N chooses a star by name (the find window with stars only). Up / Down / Page Up / Page Down / Home / End move the
   mark, which is always on a note that is seen: Del never removes another one (#1346). B or the player's own key closes the list.
