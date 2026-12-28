@@ -273,6 +273,9 @@ public:
     [[nodiscard]] const sim::BuildScreenView& view() const noexcept { return view_; }
     [[nodiscard]] const BuildScreenArt& art() const noexcept { return *art_; }
     [[nodiscard]] const BuildScreenState& state() const noexcept { return state_; }
+    // The original looks in every pass at what lies under the pointer, moved or not (#2127).
+    void first_look(render::Point pointer) override { hover(pointer); }
+    void look_back(render::Point pointer) override { hover(pointer); }
     [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
 private:

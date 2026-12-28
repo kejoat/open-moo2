@@ -168,7 +168,7 @@ TEST_CASE("refused orders: no second reason when no order is possible at all (#1
     // The colonists of a colony put down on another job of their own.
     const auto handlers = app::colonist_handlers(s);
     const ui::Transition dropped =
-        handlers.drop({.colony = colony, .pop = 0}, colony, 1, [](std::optional<ui::CarriedColonists>) {});
+        handlers.drop({.colony = colony, .pop = 0}, colony, 1, [](std::optional<ui::CarriedColonists>) {}, [] {});
     CHECK(dropped.next == nullptr);
     CHECK_FALSE(s.data_notice.empty());
 

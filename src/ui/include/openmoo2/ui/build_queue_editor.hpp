@@ -45,7 +45,8 @@ public:
     [[nodiscard]] bool repeat_mode() const noexcept { return repeat_mode_; }
     [[nodiscard]] bool in_queue(std::int16_t code) const noexcept;
     [[nodiscard]] int count_of(std::int16_t code) const noexcept;
-    [[nodiscard]] int first_empty() const noexcept;  // -1 when full
+    [[nodiscard]] int first_empty() const noexcept;                 // -1 when full
+    [[nodiscard]] static bool is_ship(std::int16_t code) noexcept;  // under construction already, or chosen just now
 
     // A click on an entry of the building list: not queued = appended, queued = removed (toggle).
     BuildNotice click_building(std::int16_t code);

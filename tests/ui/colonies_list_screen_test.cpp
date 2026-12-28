@@ -6,7 +6,9 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <functional>
 #include <memory>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -613,7 +615,7 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
          },
          .drop =
              [&](ui::CarriedColonists c, std::uint16_t to, std::int8_t job,
-                 const ui::ColoniesListScreen::ColonistHandlers::Done& done) {
+                 const ui::ColoniesListScreen::ColonistHandlers::Done& done, const auto&) {
                  drops.push_back({c, to, job});
                  done(left);
                  return ui::Transition::stay();
@@ -725,7 +727,7 @@ TEST_CASE("colonies list screen: under the box of a departure Classic keeps the 
             {.pick_up = [&](ui::CarriedColonists) { return ui::ColoniesListScreen::Update{with_income(-18), art}; },
              .drop =
                  [&](ui::CarriedColonists, std::uint16_t, std::int8_t,
-                     const ui::ColoniesListScreen::ColonistHandlers::Done& done) {
+                     const ui::ColoniesListScreen::ColonistHandlers::Done& done, const auto&) {
                      sent = true;
                      done(std::nullopt);
                      return ui::Transition::push(
@@ -763,6 +765,48 @@ TEST_CASE("colonies list screen: after a box Classic's colonists in hand are at 
         screen.look_back({300, 200});  // a box over the list is gone, the mouse has not moved since
         CHECK(screen.state().pointer == (classic ? render::Point{300, 200} : render::Point{135, 110}));
     }
+}
+
+TEST_CASE("colonies list screen: no notice about a journey shows the colonists in hand (#2126)", "[ui][colonies]") {
+    // Stands for a box by its name; the list asks for nothing else.
+    struct Named final : ui::Screen {
+        explicit Named(std::string_view n) : called(n) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return called; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::pop(); }
+        void draw(ui::Surface&) override {}
+        std::string_view called;
+    };
+    using Box = ui::ColoniesListState::Box;
+    std::string_view opens;
+    std::function<void()> refused;
+    const auto art = test_art();
+    ui::ColoniesListScreen screen(colonies_with_people(), art, nullptr);
+    screen.set_colonist_handlers(
+        {.pick_up = [&](ui::CarriedColonists) -> std::optional<ui::ColoniesListScreen::Update> {
+             return ui::ColoniesListScreen::Update{.view = colonies_with_people(), .art = art};
+         },
+         .drop =
+             [&](ui::CarriedColonists, std::uint16_t, std::int8_t, const auto&,
+                 const ui::ColoniesListScreen::ColonistHandlers::Told& told) {
+                 refused = told;
+                 return ui::Transition::push(std::make_unique<Named>(opens));
+             }});
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
+    REQUIRE(screen.state().carried);
+    // A question over a job cell of another colony leaves them where they were put down ...
+    opens = "confirm-box";
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 50));
+    CHECK(screen.state().box == Box::question);
+    // ... until a refusal follows its YES.
+    refused();
+    CHECK(screen.state().box == Box::message);
+    // The notice without a reason (an event holds the star or the colony).
+    opens = "notice-box";
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 50));
+    CHECK(screen.state().box == Box::message);
+    // The notice about a job of their own colony is no journey.
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 300, 110));
+    CHECK(screen.state().box == Box::none);
 }
 
 TEST_CASE("colonies list screen: the help of every place; the Remake keeps the names for the planet (#251, #258)",
@@ -1418,7 +1462,7 @@ TEST_CASE("colonies list with keys: a colonist goes to another job and to anothe
                     return std::optional{ui::ColoniesListScreen::Update{.view = without, .art = test_art()}};
                 },
             .drop =
-                [&](const ui::CarriedColonists& c, std::uint16_t to, std::int8_t job, const auto& done) {
+                [&](const ui::CarriedColonists& c, std::uint16_t to, std::int8_t job, const auto& done, const auto&) {
                     asked.push_back(std::to_string(c.pop) + " of " + std::to_string(c.colony) + " to " +
                                     std::to_string(to) + " job " + std::to_string(job));
                     done(std::nullopt);

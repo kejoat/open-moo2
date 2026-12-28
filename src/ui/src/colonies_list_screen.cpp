@@ -993,27 +993,37 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     const auto put_down = [&](std::int8_t job) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} carried from colony {} put down on colony {}, job {}",
                            state_.carried->pop, state_.carried->colony, colony, job);
-        return colonists_.drop(*state_.carried, colony, job, [this, colony, job](std::optional<CarriedColonists> left) {
-            if (state_.box != ColoniesListState::Box::none) {
-                state_.box = ColoniesListState::Box::message;
-            }
-            if (original_ && colony != state_.carried->colony) {
-                departing_ = Departing{
-                    .before = view_, .carried = state_.carried, .asked = state_.box != ColoniesListState::Box::none};
-            }
-            state_.carried = left;
-            if (!refresh()) {
-                departing_.reset();  // nobody goes: the box that follows tells why
-            }
-            carry(left);
-            if (departing_ &&
-                !departing_->asked) {  // the original adds the empire up only when the box is closed (0xB9E94)
-                view_.empire = departing_->before.empire;
-            }
-            if (!state_.carried) {
-                mark_colonists(colony, job);
-            }
-        });
+        const bool sent = colony != state_.carried->colony;
+        Transition next = colonists_.drop(
+            *state_.carried, colony, job,
+            [this, colony, job](std::optional<CarriedColonists> left) {
+                if (state_.box != ColoniesListState::Box::none) {
+                    state_.box = ColoniesListState::Box::message;
+                }
+                if (original_ && colony != state_.carried->colony) {
+                    departing_ = Departing{.before = view_,
+                                           .carried = state_.carried,
+                                           .asked = state_.box != ColoniesListState::Box::none};
+                }
+                state_.carried = left;
+                if (!refresh()) {
+                    departing_.reset();  // nobody goes: the box that follows tells why
+                }
+                carry(left);
+                if (departing_ &&
+                    !departing_->asked) {  // the original adds the empire up only when the box is closed (0xB9E94)
+                    view_.empire = departing_->before.empire;
+                }
+                if (!state_.carried) {
+                    mark_colonists(colony, job);
+                }
+            },
+            [this] { state_.box = ColoniesListState::Box::message; });
+        // No notice about a journey shows the colonists in hand, the one without a reason neither.
+        if (sent && next.kind == Transition::Kind::push && next.next && next.next->name() == "notice-box") {
+            state_.box = ColoniesListState::Box::message;
+        }
+        return next;
     };
     if (list_name_field(row, layout_).contains(at)) {
         if (state_.carried && colonists_.drop) {

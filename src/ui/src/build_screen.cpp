@@ -1572,6 +1572,10 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
         if (code <= kDesignSlotFirst && code > kDesignSlotFirst - 50 && open_design_) {
             OPENMOO2_LOG_DEBUG("ui", "build screen: design screen opens on slot {}", kDesignSlotFirst - code);
             state_.design_mode = false;
+            // The original comes back with the screen as it opens, only the list is kept (0xB4041, #2127).
+            state_.hover_code = BuildScreenState::kNoHover;
+            state_.queue_slot = -1;
+            state_.redrawn = true;
             return open_design_(kDesignSlotFirst - code);
         }
         return Transition::stay();
@@ -1646,6 +1650,8 @@ Transition BuildScreen::click_queue(int slot) {
         });
     }
     const BuildNotice answer = slot_clicked(slot);
+    // The original draws the whole screen anew when a ship leaves the list (0xB1E77).
+    state_.redrawn = state_.redrawn || (answer == BuildNotice::none && BuildQueueEditor::is_ship(code));
     give_back_refits();
     return notice(answer);
 }

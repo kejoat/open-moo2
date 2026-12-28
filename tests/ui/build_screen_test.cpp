@@ -334,9 +334,17 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     CHECK(!screen.editor().in_queue(sim::kQueueFreighters));
     CHECK(!screen.editor().in_queue(5));
     CHECK(screen.design_mode());
+    ui::InputEvent over = click(490, 20 + 19 * 2);
+    over.type = ui::InputEvent::Type::mouse_move;
+    screen.handle(over);
+    CHECK(screen.state().hover_code == -52);
     screen.handle(click(490, 20 + 19 * 2));  // design slot -52 = slot 2
     REQUIRE(opened.size() == 1);
     CHECK(opened[0] == 2);
+    CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);  // it comes back as it opens (#2127)
+    CHECK(screen.state().redrawn);
+    screen.look_back({490, 21});  // and shows what lies under the pointer that has not moved
+    CHECK(screen.state().hover_code == sim::kQueueFreighters);
     CHECK(!screen.design_mode());
     // A click on a line of the queue, also an empty one, ends the mode and picks nothing (#2042).
     for (const std::int32_t line : {0, 5}) {
@@ -352,6 +360,23 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     ui::BuildScreen plain(view(), art, nullptr);
     press(plain, 570, 385);
     CHECK(!plain.design_mode());
+}
+
+TEST_CASE("build screen: a deleted item gives way to what stands under the resting pointer now (#2127)",
+          "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = sim::kQueueFreighters;
+    v.queue[1] = sim::kQueueHousing;
+    ui::BuildScreen screen(v, synthetic_art(), nullptr);
+    screen.handle(click(300, 340));
+    screen.handle(click(300, 340));  // the second click on the line takes the item out
+    REQUIRE(screen.editor().queue()[0] == sim::kQueueHousing);
+    CHECK(screen.state().hover_code == sim::kQueueHousing);
+    CHECK(screen.state().queue_slot == 0);
+    screen.handle(click(300, 340));
+    screen.handle(click(300, 340));
+    CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
 }
 
 TEST_CASE("build screen: the largest warship is what stood in its slot at the click (#2071)", "[ui][build]") {

@@ -31,6 +31,10 @@ int holds_record(const std::array<std::int16_t, sim::kQueueSlots>& queue, const 
 
 }  // namespace
 
+bool BuildQueueEditor::is_ship(std::int16_t code) noexcept {
+    return code <= -100 || takes_record(code);
+}
+
 BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
     : ships_(view.ships),
       free_planets_(view.free_planets),
