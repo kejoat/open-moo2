@@ -450,3 +450,14 @@ TEST_CASE("options: mods belong to the Remake (#158)", "[app][options][mods]") {
     CHECK_FALSE(parse({"--classic", "--mods-dir", "all"}).error.empty());
     CHECK(parse({"--classic", "--no-mods"}).error.empty());
 }
+
+TEST_CASE("options: --mute, a headless run and OPENMOO2_MUTE each keep the game silent (#1914)", "[app][options]") {
+    app::Options options;
+    CHECK_FALSE(app::stays_silent(options, false));
+    CHECK(app::stays_silent(options, true));
+    options.mute = true;
+    CHECK(app::stays_silent(options, false));
+    options.mute = false;
+    options.headless = true;
+    CHECK(app::stays_silent(options, false));
+}

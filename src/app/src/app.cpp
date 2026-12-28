@@ -105,6 +105,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/platform/audio_device.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -5738,11 +5739,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                              .unseen = options.headless || shots,
                              .monitor = comfort.monitor.values()});
     DisplayKeeper keeper(window, display_start);
+    const bool silent = stays_silent(options, platform::mute_requested_by_environment());
     // Declared after the platform and before the stack: players close the sink when the stack goes away.
     std::unique_ptr<audio::AudioSink> sink;
     {
         std::unique_ptr<audio::AudioSink> device;
-        if (options.mute || options.headless) {
+        if (silent) {
             device = std::make_unique<audio::NullSink>();
         } else {
             device = std::make_unique<platform::AudioStream>();
@@ -5838,10 +5840,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     }
     // Music and sound effects of the game (#206): the screens' cues and the game's actions go to GameAudio, which tells
-    // GameSound what to play. --mute and headless runs use silent sinks (the decisions are still logged at info level).
-    // Declared after the session: it reads the music and sounds from the session's data files.
-    GameSound game_sound(session.files.get(), options.mute || options.headless, comfort.music_volume,
-                         comfort.effects_volume);
+    // GameSound what to play. --mute, OPENMOO2_MUTE and headless runs use silent sinks (the decisions are still logged
+    // at info level). Declared after the session: it reads the music and sounds from the session's data files.
+    GameSound game_sound(session.files.get(), silent, comfort.music_volume, comfort.effects_volume);
     game_sound.watch_film(sink.get());
     // The choice among the tracks comes from the clock, as in the original; a test run always hears the same.
     const auto clock = std::chrono::system_clock::now().time_since_epoch();
