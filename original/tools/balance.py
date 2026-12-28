@@ -153,16 +153,16 @@ def read(folder):
     """{game: (settings, {arm: {turn: ([empire's fields], so far)}})} of the games that are complete."""
     games = {}
     for f in sorted(Path(folder).glob("*.out")):
-        arms, done = defaultdict(lambda: defaultdict(lambda: [{}, {}])), False
-        name = f.stem
-        for w in map(str.split, f.read_text(encoding="utf-8").splitlines()):
+        arms = defaultdict(lambda: defaultdict(lambda: [{}, {}]))
+        name, text = f.stem, f.read_text(encoding="utf-8")
+        if not text.endswith(f"done {name}\n"):
+            continue  # still being played, or stopped in the middle
+        for w in map(str.split, text.splitlines()):
             if w[0] == "at":
                 arms[w[2]][int(w[3])][0][int(w[4])] = dict(zip(FIELDS, map(int, w[5:])))
             elif w[0] == "so-far":
                 arms[w[2]][int(w[3])][1] = dict(zip(SO_FAR, map(int, w[4:])))
-            elif w[0] == "done":
-                done = True
-        if done and arms:
+        if arms:
             games[name] = (game(int(name[1:]), 300).split(), arms)
     return games
 
