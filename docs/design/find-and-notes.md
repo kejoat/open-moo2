@@ -50,6 +50,7 @@ One note per star and empire: a sign (attack, defend, settle, avoid, note) and a
 
 The ancillary section `note` of the Remake save ([`remake-save.md`](remake-save.md)); not in the sidecar of a save in
 the original's format, so a game given back to the original has none (as the message log, [`message-log.md`](message-log.md)).
+However many and long the notes are, they never stop a save (#2143).
 
 ## Typing
 

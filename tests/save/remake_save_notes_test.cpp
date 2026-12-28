@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The notes on the map in the Remake save (#304, section `note`): written and read back, absent without notes.
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 
+#include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "synthetic_save.hpp"
@@ -71,4 +73,49 @@ TEST_CASE("remake save: a note that is not text is mended, the game is saved", "
     CHECK(kept({"@0", "3 attack", "@1\x02", "4 own", "5 own", "@2", "6 own"}) ==
           Lines{"@0", "3 attack", "@2", "6 own"});
     CHECK(kept({std::string("a\x01", 2)}) == Lines{"a?"});
+}
+
+// Whatever 13 people write at every star there can be, the game is saved and read again (#2143).
+TEST_CASE("remake save: the fullest notes of 13 people never stop a save", "[save][notes]") {
+    MapNotes most;
+    const std::string breaks = "a" + std::string(kNoteTextMax - 2, '\n') + "b";  // three bytes each in the save
+    for (std::uint16_t star = 0; star < kMaxGameStarSlots; ++star) {
+        most.set({.star = star, .sign = NoteSign::defend, .text = breaks});
+    }
+    std::vector<std::string> lines;
+    for (int empire = 0; empire < 13; ++empire) {
+        lines.push_back(std::format("@{}", empire));
+        const std::vector<std::string> own = most.to_lines();
+        lines.insert(lines.end(), own.begin(), own.end());
+    }
+    const auto bytes = serialize_remake_save(game(lines), "n.omsave");
+    INFO((bytes ? std::string{} : bytes.error().message));
+    REQUIRE(bytes.has_value());
+    const auto read = parse_remake_save(*bytes, "n.omsave");
+    INFO((read ? std::string{} : read.error().message));
+    REQUIRE(read.has_value());
+    CHECK(read->map_notes == lines);
+    MapNotes back;
+    for (std::size_t i = lines.size() - most.all().size(); i < lines.size(); ++i) {
+        REQUIRE(back.add_line(read->map_notes[i]));
+    }
+    CHECK(back == most);
+}
+
+// Only a damaged or edited original has such a name; the Remake must be able to save the game all the same (#2144).
+TEST_CASE("remake save: a line break in the name of an original save does not stop the save", "[save]") {
+    auto original = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
+    REQUIRE(original.has_value());
+    original->header.header_u32_0 = kFormatVersion;
+    original->header.description = "two\r\nlines";
+    const auto taken = from_original_save(*original, std::nullopt, kOriginOriginal131, "", "s.gam");
+    REQUIRE(taken.has_value());
+    CHECK(taken->description == "two  lines");
+    const auto bytes = serialize_remake_save(*taken, "s.omsave");
+    INFO((bytes ? std::string{} : bytes.error().message));
+    REQUIRE(bytes.has_value());
+    const auto back = to_original_save(*taken, "s.gam");
+    INFO((back ? std::string{} : back.error().message));
+    REQUIRE(back.has_value());
+    CHECK(back->header.description == "two\r\nlines");  // an import that was not changed goes back as it came
 }
