@@ -402,6 +402,16 @@ CommandResult check_kept_designs(const TurnState& ts, const EconomyState& st, co
         if (!largest && (code > kFirstDesignCode || code <= kFirstDesignCode - kDesignSlotLargest)) {
             return bad(std::format("{} is no ship of a design slot", code));
         }
+        // The slot's own bytes: the item without a design of its own takes them unchecked, too (a running game of the
+        // Remake without the switch may hold a colony ship there).
+        bool own = largest;
+        for (int b = 0; own && b < kDesignRecordBytes; ++b) {
+            own = st.players.u8(player, kPlayerDesignBase + kDesignRecordBytes * kDesignSlotLargest + b) ==
+                  k.design[static_cast<std::size_t>(b)];
+        }
+        if (own) {
+            continue;
+        }
         if (const auto why = check_kept_design(st.players, ts, rules.design, player, k.design)) {
             return bad(*why);
         }
