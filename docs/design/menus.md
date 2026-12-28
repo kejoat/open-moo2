@@ -216,10 +216,13 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
-| Volume | 1 | music | `music_volume` | F, game menu |
-|  | 2 | effects and films | `effects_volume` | F, game menu |
+| Volume | 1 | everything together | `master_volume` | new (#1873) |
+|  | 2 | music | `music_volume` | F, game menu |
+|  | 3 | effects | `effects_volume` | F, game menu |
+|  | 4 | clicks; as the effects until set | `clicks_volume` | new (#1873) |
+|  | 5 | films; as the effects until set | `films_volume` | new (#1873) |
 
-2 rows, 1 headings.
+5 rows, 1 headings.
 
 ### Gameplay
 
