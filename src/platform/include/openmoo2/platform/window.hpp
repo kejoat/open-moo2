@@ -87,6 +87,7 @@ struct Event {
     // key_down: kMod* bits. mouse_down: kModCtrl when Ctrl was down at the press, not when the event is read.
     std::uint8_t modifiers = 0;
     std::uint32_t sign = 0;   // key_down: '<' or '>' when the press writes one of them, else 0
+    bool repeat = false;      // key_down: the key is held down, this is no new press
     bool pad_extra = false;   // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
     render::Point pos{};      // mouse events: position in window pixels (the same units as output_size())
     std::uint8_t button = 0;  // mouse_down / mouse_up: 1 left, 2 middle, 3 right

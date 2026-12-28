@@ -6,10 +6,14 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/data_language.hpp"
+
 namespace openmoo2::app {
 
 struct Session;
 
+// The language of the open data, in whose signs every name of the running game is stored; English without data.
+[[nodiscard]] DataLanguage names_language(const Session& session);
 // `codes` as the map draws them (the fonts of the session's data) as UTF-8, see render::font_text_to_utf8.
 [[nodiscard]] std::string data_name(const Session& session, std::string_view codes);
 

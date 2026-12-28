@@ -194,6 +194,30 @@ TEST_CASE("text field: which signs are taken", "[ui][text-edit]") {
         CHECK(ui::text_sign(static_cast<std::uint32_t>(c), TextSigns::own_german).empty());
         CHECK(ui::text_sign(static_cast<std::uint32_t>(c), TextSigns::original).size() == 1);
     }
+    // Every language: a letter its fonts have is the sign that shows it, and that sign itself is not taken; so what is
+    // typed, seen, copied and found is one text (#2147).
+    for (const DataLanguage data :
+         {DataLanguage::german, DataLanguage::french, DataLanguage::spanish, DataLanguage::italian}) {
+        CAPTURE(static_cast<int>(data));
+        const TextSigns names = ui::name_signs(data);
+        for (std::uint32_t c = 0x20; c < 0x100; ++c) {
+            CAPTURE(c);
+            const std::string sign = ui::text_sign(c, names);
+            const auto letter = std::ranges::find(render::font_letters(data), c, &render::FontLetter::latin1);
+            if (letter != render::font_letters(data).end()) {
+                CHECK(sign == std::string(1, letter->sign));
+                CHECK(ui::copied_text(sign, names) == render::font_text_to_utf8(sign, data));
+                CHECK(ui::pasted_text(ui::copied_text(sign, names), names, false) == sign);
+            } else if (c < 0x7F && !sign.empty()) {
+                CHECK(ui::copied_text(sign, names) == std::string(1, static_cast<char>(c)));
+            }
+        }
+    }
+    CHECK(ui::pasted_text("A&B d\xC3\xA9j\xC3\xA0", TextSigns::french, false) == "AB d#j&");
+    CHECK(ui::text_sign('&', TextSigns::spanish) == "&");
+    CHECK(ui::name_signs(DataLanguage::english) == TextSigns::game);
+    CHECK(ui::own_signs(DataLanguage::french) == TextSigns::own);
+    CHECK(ui::own_signs(DataLanguage::german) == TextSigns::own_german);
     CHECK(ui::text_sign(0xFC, TextSigns::german) == "#");
     CHECK(ui::text_sign(0xFC, TextSigns::own_german) == "ü");
     CHECK(ui::text_sign(0xFC, TextSigns::game).empty());
@@ -304,7 +328,8 @@ TEST_CASE("text field: random input never breaks the text", "[ui][text-edit]") {
                                ui::Key::backspace, ui::Key::space, ui::Key::enter, ui::Key::tab, ui::Key::other};
     constexpr std::array kPieces{"ä", "ß", "a", " ", "\n", "\xCC\x88", "\xC3", "\x80", "\xF0\x9F\x98\x80",
                                  "[", "“", "…"};
-    for (const TextSigns signs : {TextSigns::own, TextSigns::own_german, TextSigns::game, TextSigns::german}) {
+    for (const TextSigns signs : {TextSigns::own, TextSigns::own_german, TextSigns::game, TextSigns::german,
+                                  TextSigns::french, TextSigns::spanish, TextSigns::italian}) {
         for (const bool lines : {false, true}) {
             Field f("", 37, lines, signs);
             for (int step = 0; step < 20000; ++step) {

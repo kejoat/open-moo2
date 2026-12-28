@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/input.hpp"
 
@@ -19,16 +20,24 @@ namespace openmoo2::ui {
 
 // Which signs a field takes, by what its font can draw (#874).
 enum class TextSigns : std::uint8_t {
-    original,    // Classic: 0x20 to 0x7E without the underscore, as the original's fields
-    game,        // a name of the game in the Remake: 0x20 to 0x7D without the underscore and `|`, which the font of
-                 // the ruler's and the stars' names does not have
-    german,      // the same with German data: its fonts draw the umlauts in the place of seven signs, `[ ] { } # $ |`
+    original,  // Classic: 0x20 to 0x7E without the underscore, as the original's fields
+    game,      // a name of the game in the Remake: 0x20 to 0x7D without the underscore and `|`, which the font of
+               // the ruler's and the stars' names does not have
+    german,    // the same with German data: its fonts draw the umlauts in the place of seven signs, `[ ] { } # $ |`
+    french,    // with French, Spanish and Italian data the same way: their fonts draw letters in the place of other
+    spanish,   // signs (render::font_letters), so the letters are taken and those signs are not
+    italian,
     own,         // a text of the Remake's own windows, UTF-8: 0x20 to 0x7D and the umlauts
     own_german,  // the same with German data: without those seven signs
 };
 [[nodiscard]] constexpr bool is_utf8_text(TextSigns signs) noexcept {
     return signs == TextSigns::own || signs == TextSigns::own_german;
 }
+
+// What the fields of the Remake take with data of this language: the one place that decides it
+// (docs/design/data-language.md "Names in a game").
+[[nodiscard]] TextSigns name_signs(DataLanguage data) noexcept;
+[[nodiscard]] TextSigns own_signs(DataLanguage data) noexcept;
 
 // A character of the keyboard as the field stores it, "" when it does not take it. Curly quotes and long dashes become
 // the plain ones the fonts have (not in Classic).
