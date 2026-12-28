@@ -438,7 +438,7 @@ TEST_CASE("tall fleets: every part is clicked where it is drawn", "[ui][fleets][
             CHECK_FALSE(screen.state().support);
             click({ui::kFleetsRelocateAt.x + dx / 2 + 5, 390 + more});
             CHECK(screen.state().mode == ui::FleetsMode::relocate);
-            CHECK(screen.click_sound({ui::kFleetsAllAt.x + 5, 390 + more}) == ui::ClickSound::button);
+            CHECK(screen.click_sound({ui::kFleetsAllAt.x + 5, 390 + more}) == ui::ClickSound::none);  // no field now
             const ui::ScreenHelp help = l.help(3);
             CHECK(help.record_at({ui::kFleetsAllAt.x + 5, 390 + more}) == 368);
             CHECK(help.record_at({ui::kFleetsReturnAt.x + dx + 5, 440 + more}) == 374);

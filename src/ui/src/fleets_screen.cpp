@@ -256,6 +256,16 @@ render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, 
     }
 }
 
+render::Rect fleets_icon_field(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon,
+                               const FleetsMapLayout& layout) {
+    const auto& sprite = art.small_icons[std::min<std::size_t>(view.icons[icon].picture, kFleetsSmallPictures - 1)][0];
+    if (!sprite) {
+        return {};
+    }
+    const render::Point at = fleets_icon_at(view, art, icon, layout);
+    return {at.x, at.y, sprite->size.w + 1, sprite->size.h + 1};
+}
+
 // The course lines of fleets on their way.
 void fleets_draw_courses(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
                          const FleetsMapLayout& layout, std::uint32_t phase) {

@@ -155,6 +155,9 @@ void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Poin
 // The top-left corner of the small icon of fleet `icon` on the map (docs/re/fleets-screen.md "Small icons").
 [[nodiscard]] render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon,
                                            const FleetsMapLayout& layout = kFleetsMapLayout);
+// The field of that icon the pointer can hit: a pixel wider and higher than the picture, empty without a picture.
+[[nodiscard]] render::Rect fleets_icon_field(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon,
+                                             const FleetsMapLayout& layout = kFleetsMapLayout);
 
 // The courses of the fleets on their way on a small map: dashed lines from the icon to the star, the viewer's green,
 // the others' red where the view names their destination. `phase` 0..7 moves the pattern.
@@ -280,6 +283,9 @@ private:
     void scan(render::Point at);
     void plan_trip();
     [[nodiscard]] bool own_fleet() const;
+    [[nodiscard]] bool all_lit() const;
+    [[nodiscard]] bool scrap_lit() const;
+    [[nodiscard]] bool scrolls() const;
     [[nodiscard]] std::int32_t cell_at(render::Point at) const;  // index of the ship in the fleet, -1 none
     [[nodiscard]] std::int32_t star_at(render::Point at) const;
     [[nodiscard]] std::int32_t icon_at(render::Point at) const;

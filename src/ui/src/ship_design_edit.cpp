@@ -15,6 +15,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
 #include "text_edit_draw.hpp"
@@ -260,6 +261,14 @@ ClickSound ShipDesignScreen::click_sound(Point at) const {
         default:
             return ClickSound::field;
     }
+}
+
+// A message is one field with the key Escape; the box of a weapon has more keys than the others.
+ClickSound ShipDesignScreen::key_sound(const InputEvent& event) const {
+    if (!warning_.empty() || !notice_.empty()) {
+        return original_key_sound("notice-box", event);
+    }
+    return original_key_sound(weapon_ ? "ship-design-weapon" : box_open() ? "ship-design-box" : "ship-design", event);
 }
 
 // Opens the box with the running lights.

@@ -357,8 +357,7 @@ std::int32_t FleetsScreen::star_at(render::Point at) const {
 // The fleet icon of the small map under a point, or -1.
 std::int32_t FleetsScreen::icon_at(render::Point at) const {
     for (std::size_t i = 0; i < view_.icons.size(); ++i) {
-        const auto& pics = art_->small_icons[std::min<std::size_t>(view_.icons[i].picture, kFleetsSmallPictures - 1)];
-        if (pics[0] && button(fleets_icon_at(view_, *art_, i), pics[0]->size.w, pics[0]->size.h).contains(at)) {
+        if (fleets_icon_field(view_, *art_, i).contains(at)) {
             return static_cast<std::int32_t>(i);
         }
     }
@@ -559,9 +558,8 @@ MarkFields FleetsScreen::mark_fields() const {
     }
     std::vector<render::Rect> icons;
     for (std::size_t i = 0; i < view_.icons.size(); ++i) {
-        const auto& pics = art_->small_icons[std::min<std::size_t>(view_.icons[i].picture, kFleetsSmallPictures - 1)];
-        if (pics[0]) {
-            icons.push_back(button(fleets_icon_at(view_, *art_, i), pics[0]->size.w, pics[0]->size.h));
+        if (const render::Rect field = fleets_icon_field(view_, *art_, i); !field.empty()) {
+            icons.push_back(field);
         }
     }
     std::vector<render::Rect> near_fields;  // only what overlaps a star's field counts: 254 stars took 7 ms without
@@ -618,15 +616,13 @@ std::vector<HeldButton> FleetsScreen::held_buttons() const {
     };
     add(back, b.back);
     // The dim buttons (draw_fleets) cannot be pressed.
-    const bool ships = own_fleet() && !fleets_listed(view_, state_).empty();
     if (view_.officers) {
         add(leaders, b.leaders);
     }
-    if (ships && state_.mode != FleetsMode::relocate &&
-        std::ranges::find(state_.selected, true) != state_.selected.end()) {
+    if (scrap_lit()) {
         add(scrap_, b.scrap);
     }
-    if (ships && state_.mode == FleetsMode::orders) {
+    if (all_lit()) {
         add(all, b.all);
     }
     if (state_.mode != FleetsMode::relocate_all) {
@@ -636,11 +632,27 @@ std::vector<HeldButton> FleetsScreen::held_buttons() const {
         out.push_back(held_button(art_->support[state_.support ? 0 : 1], {b.support.x, b.support.y}));
         out.push_back(held_button(art_->combat[state_.combat ? 0 : 1], {b.combat.x, b.combat.y}));
     }
-    add(up, b.up);
-    add(down, b.down);
+    if (scrolls()) {
+        add(up, b.up);
+        add(down, b.down);
+    }
     add(prev, kPrevButton);
     add(next, kNextButton);
     return out;
+}
+
+// ALL and SCRAP: only for ships of the player's own that the grid shows, SCRAP for marked ones.
+bool FleetsScreen::all_lit() const {
+    return own_fleet() && !fleets_listed(view_, state_).empty() && state_.mode == FleetsMode::orders;
+}
+bool FleetsScreen::scrap_lit() const {
+    return own_fleet() && !fleets_listed(view_, state_).empty() && state_.mode != FleetsMode::relocate &&
+           std::ranges::find(state_.selected, true) != state_.selected.end();
+}
+
+// More ships than the grid shows: only then the original has fields for its arrows.
+bool FleetsScreen::scrolls() const {
+    return layout_.rows_of(fleets_listed(view_, state_).size()) > layout_.grid_rows();
 }
 
 // A left click: buttons, a ship (mark), a star of the map (order), an icon (show it).
@@ -1079,13 +1091,20 @@ ClickSound FleetsScreen::key_sound(const InputEvent& event) const {
 // RELOCATE, the two filters, ships, stars and fleets are fields; empty places are silent.
 ClickSound FleetsScreen::click_sound(render::Point at) const {
     const Buttons b(layout_);
-    for (const render::Rect& r : {b.all, b.scrap, b.leaders, b.back, b.up, b.down, kPrevButton, kNextButton}) {
+    // ALL without ships of the player, SCRAP without a marked one and the arrows of a short grid are no fields there.
+    for (const auto& [r, field] : {std::pair{b.all, all_lit()}, std::pair{b.scrap, scrap_lit()},
+                                   std::pair{b.up, scrolls()}, std::pair{b.down, scrolls()}}) {
+        if (r.contains(at)) {
+            return field ? ClickSound::button : ClickSound::none;
+        }
+    }
+    for (const render::Rect& r : {b.leaders, b.back, kPrevButton, kNextButton}) {
         if (r.contains(at)) {
             return ClickSound::button;
         }
     }
-    const bool field = b.relocate.contains(at) || b.support.contains(at) || b.combat.contains(at) || cell_at(at) >= 0 ||
-                       star_at(at) >= 0 || icon_at(at) >= 0;
+    const bool field = b.relocate.contains(at) || b.support.contains(at) || b.combat.contains(at) ||
+                       (own_fleet() && cell_at(at) >= 0) || star_at(at) >= 0 || icon_at(at) >= 0;
     return field ? ClickSound::field : ClickSound::none;
 }
 

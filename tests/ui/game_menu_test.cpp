@@ -251,6 +251,24 @@ TEST_CASE("game menu: the settings change with a click on the line or its key", 
     CHECK(screen.state().options.*(kGameOptionFields[0].field) == !summary);
 }
 
+TEST_CASE(
+    "game menu: the box of a switch sounds as a button, its text as a field, between two lines is nothing (#1977)",
+    "[ui][game-menu]") {
+    Log log;
+    ui::GameMenuScreen screen(blank_art(false), still(), actions(log));
+    screen.handle(letter('o'));
+    // The original's fields: the box at 170,66, 23 x 13, its text beside it 195 x 13, the lines 17 apart.
+    CHECK(screen.click_sound({175, 70}) == ui::ClickSound::button);
+    CHECK(screen.click_sound({300, 70}) == ui::ClickSound::field);
+    CHECK(screen.click_sound({300, 81}) == ui::ClickSound::none);
+    CHECK(screen.click_sound({390, 70}) == ui::ClickSound::none);
+    const bool before = screen.state().options.*(kGameOptionFields[0].field);
+    click(screen, {300, 81});
+    CHECK(screen.state().options.*(kGameOptionFields[0].field) == before);
+    click(screen, {300, 78});
+    CHECK(screen.state().options.*(kGameOptionFields[0].field) == !before);
+}
+
 TEST_CASE("game menu: a click on a save loads it, the button the one used last", "[ui][game-menu]") {
     Log log;
     ui::GameMenuScreen screen(blank_art(false), still(), actions(log, 3));
