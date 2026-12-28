@@ -243,10 +243,11 @@ TEST_CASE("largest class: opening a build screen ends no undo, and an undo makes
     s.undo.observe(s);
     CHECK(s.undo.size() == 1);
     const Made shown = slot_of(s);
-    CHECK(shown.seed != start.seed);  // the screen made the design
+    CHECK(shown.slot != start.slot);  // the screen made the design
+    CHECK(shown.seed == start.seed);  // from numbers of its own (#1972)
     REQUIRE(s.undo.take_back(s).has_value());
     const Made again = slot_of(s);
-    CHECK(again.slot == shown.slot);  // the same draws from the same generator
+    CHECK(again.slot == shown.slot);  // from the same numbers
     CHECK(again.seed == shown.seed);
     CHECK(s.save != before);
 }
