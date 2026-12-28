@@ -1442,3 +1442,49 @@ TEST_CASE("fleet panel: a map panned beside it and let go over a button clicks n
         camera = {.scale = 10, .middle = {700, 600}};
     }
 }
+
+TEST_CASE("fleet panel: after a panned map a slide from button to button clicks", "[ui][galaxy][fleet-panel]") {
+    ui::MapCamera camera{.scale = 10, .middle = {700, 600}};
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    m.set_camera(&camera);
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    sim::FleetPanelView fleet;
+    fleet.ships.resize(1);
+    fleet.takes_orders = true;
+    int closed = 0;
+    ui::FleetPanelHooks h;
+    h.star_at = [&m](render::Point at) { return m.star_at(at); };
+    h.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); };
+    h.navigate = [&m](const ui::InputEvent& e) { return m.navigate(e); };
+    h.map_dragged = [&m] { return m.drag_from({}); };
+    h.closed = [&closed] { ++closed; };
+    auto panel = std::make_unique<ui::FleetPanel>(fleet, std::make_shared<ui::FleetPanelArt>(), render::Point{121, 121},
+                                                  std::move(h));
+    const ui::FleetPanel& shown = *panel;
+    stack.push(std::move(panel));
+    const render::Rect box = shown.layout().box;
+    const render::Point ground{box.x > 200 ? 100 : box.x + box.w + 30, 330};
+    const auto let_go = [&stack](render::Point at) {
+        ui::InputEvent up = press(at);
+        up.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(up);
+    };
+    stack.handle(press(ground));
+    stack.handle(move({ground.x + 20, ground.y + 10}));
+    let_go({ground.x + 20, ground.y + 10});
+    std::optional<render::Point> close;
+    for (std::size_t k = 0; k < shown.layout().buttons.size(); ++k) {
+        if (shown.layout().buttons[k] == ui::PanelButton::close) {
+            const render::Rect r = shown.layout().button(k);
+            close = render::Point{r.x + r.w / 2, r.y + r.h / 2};
+        }
+    }
+    REQUIRE(close);
+    const render::Rect all = shown.layout().all_button();
+    stack.handle(press({all.x + all.w / 2, all.y + all.h / 2}));
+    stack.handle(move(*close));
+    let_go(*close);
+    CHECK(closed == 1);
+}

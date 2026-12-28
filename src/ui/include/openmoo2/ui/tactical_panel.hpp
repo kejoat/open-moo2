@@ -264,6 +264,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { sliding_ = false; }
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }  // raid or capture
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
     }

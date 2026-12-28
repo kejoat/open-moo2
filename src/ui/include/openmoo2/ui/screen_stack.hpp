@@ -289,7 +289,8 @@ private:
     };
     std::optional<Asked> asked_at_first_{};
     // Whether the left press is a further click of a series that began before the question it would answer was there.
-    [[nodiscard]] bool answers_unread(const InputEvent& press);
+    [[nodiscard]] bool answers_unread(const InputEvent& press) const;
+    [[nodiscard]] std::optional<Asked> asked_now() const;  // by the top screen
     // Held now by a press that came here: a release without one is dropped (its press was, or the focus was lost).
     std::array<bool, 3> down_{};
     std::int64_t rests_until_ = 0;       // rest_window()
