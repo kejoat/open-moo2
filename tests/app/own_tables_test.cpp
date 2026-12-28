@@ -111,6 +111,8 @@ TEST_CASE("own rule tables: every number beyond a narrower limit is named once, 
         {"leaders.max_per_kind", 0, 0, 9, 4},
         {"leaders.max_total", 0, 0, 50, 8},
         {"research.column_order", 0, 1, first_branch, 0},  // twice; which one is missing depends on the table
+        {"research.field", 4, 0, 0, 1},                    // no price: it would never be finished (#2087)
+        {"research.field", 4, 1, 0, 0},                    // a branch without a repeatable field ends there (#2086)
     };
     for (const Case& c : cases) {
         CAPTURE(c.table, c.row, c.col, c.value);
