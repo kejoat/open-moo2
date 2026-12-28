@@ -7,15 +7,21 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/cli/tool.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -27,6 +33,7 @@
 #include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
+#include "running_game.hpp"
 #include "two_people.hpp"
 
 using namespace openmoo2;
@@ -565,37 +572,217 @@ TEST_CASE("orders seen: the sale of any building shows the other person nothing 
     }
 }
 
-// The building that slows other empires' ships near its star (#2099): the sale takes effect when the turn runs, and
-// then the game is the same as if it had taken effect at once. In Classic it does at once, as in the original.
-TEST_CASE("orders seen: a sold building stops slowing the others' ships when the turn runs", "[app][hotseat]") {
+namespace {
+
+// Two games alike in which the first person's ship flies to the home of the second one, who has building 45 there. The
+// sale in `held` is kept from the others, the one in `at_once` counts at once, as in the original.
+struct Sold {
     Game held;
     Game at_once;
     int ship = -1;
-    for (Game* g : {&held, &at_once}) {
-        far_range(*g);
-        build(*g, 45);
-        ship = sets_out(*g);
+    int slowed = 0;
+
+    // Before the sale.
+    Sold() {
+        for (Game* g : {&held, &at_once}) {
+            far_range(*g);
+            build(*g, 45);
+            ship = sets_out(*g);
+        }
+        slowed = turns(held);
     }
-    const auto turns = [&ship](const Game& g) {
+    [[nodiscard]] int turns(const Game& g) const {
         return int{g.s.save->ships[static_cast<std::size_t>(ship)].trip_turns_left};
-    };
-    const int slowed = turns(held);
-    const sim::SellBuilding sale{.colony = held.colony, .building = 45};
-    held.give(sale);
-    at_once.s.program_mode = save::SidecarMode::classic;
-    at_once.give(sale);
-    at_once.s.program_mode = save::SidecarMode::modern;
-    CHECK(turns(held) == slowed);
-    CHECK(turns(at_once) < slowed);  // Classic: the box says so at once
-    for (Game* g : {&held, &at_once}) {
-        REQUIRE(app::end_turn(g->s) == "");
     }
-    CHECK(turns(held) == turns(at_once));
-    const auto a = save::serialize_save(*held.s.save, "test");
-    const auto b = save::serialize_save(*at_once.s.save, "test");
-    REQUIRE(a.has_value());
-    REQUIRE(b.has_value());
-    CHECK((*a == *b));
+    void sell() {
+        const sim::SellBuilding sale{.colony = held.colony, .building = 45};
+        held.give(sale);
+        at_once.s.program_mode = save::SidecarMode::classic;
+        at_once.give(sale);
+        at_once.s.program_mode = save::SidecarMode::modern;
+    }
+    // Both turns run; the two games are then the same to the byte.
+    void same_after_the_turn() {
+        for (Game* g : {&held, &at_once}) {
+            REQUIRE(app::end_turn(g->s) == "");
+        }
+        CHECK(turns(held) == turns(at_once));
+        const auto a = save::serialize_save(*held.s.save, "test");
+        const auto b = save::serialize_save(*at_once.s.save, "test");
+        REQUIRE(a.has_value());
+        REQUIRE(b.has_value());
+        CHECK((*a == *b));
+    }
+};
+
+// The turns of the first person's ship in the map that `viewer` gets.
+int on_the_map_of(Game& g, int viewer, int ship) {
+    g.edit([](sim::TurnState& t) { t.players.w8(1, kSeesAll, 1); });
+    g.s.viewer = static_cast<std::uint16_t>(viewer);
+    const auto map = app::session_galaxy_view(g.s);
+    REQUIRE(map.has_value());
+    for (const sim::FleetSight& f : map->fleets) {
+        const auto slot = save::slot_of_fleet(*g.s.save, f);
+        if (slot && static_cast<int>(*slot) == ship) {
+            return int{f.eta};
+        }
+    }
+    return -1;
+}
+
+}  // namespace
+
+// The building that slows other empires' ships near its star (#2099): the sale takes effect when the turn runs, and
+// then the game is the same as if it had taken effect at once. In Classic it does at once, as in the original.
+TEST_CASE("orders seen: a sold building stops slowing the others' ships when the turn runs", "[app][hotseat]") {
+    Sold games;
+    games.sell();
+    CHECK(games.turns(games.held) == games.slowed);
+    CHECK(games.turns(games.at_once) < games.slowed);  // Classic: the box says so at once
+
+    // The seller reads the new turns at once, also in the copy for another computer.
+    const int free = games.turns(games.at_once);
+    const auto ship = static_cast<std::size_t>(games.ship);
+    CHECK(int{save::shown_turns(*games.held.s.save, ship, 1)} == free);
+    CHECK(int{save::shown_turns(*games.held.s.save, ship, 0)} == games.slowed);
+    CHECK(int{save::as_seen_by(*games.held.s.save, 1).ships[ship].trip_turns_left} == free);
+    CHECK(int{save::as_seen_by(*games.held.s.save, 0).ships[ship].trip_turns_left} == games.slowed);
+    const int seen = on_the_map_of(games.held, 1, games.ship);
+    CHECK(seen == free);
+    on_the_map_of(games.at_once, 1, games.ship);  // the same change in the other game
+    games.held.save_and_load();                   // a save between the seats keeps it held
+    CHECK(games.turns(games.held) == games.slowed);
+    CHECK(int{save::shown_turns(*games.held.s.save, ship, 1)} == free);
+    games.same_after_the_turn();
+}
+
+TEST_CASE("orders seen: a held sale is taken back with the order, and runs without its notes", "[app][hotseat]") {
+    Sold games;
+    games.sell();
+    games.held.s.viewer = 1;
+    REQUIRE(games.held.s.undo.take_back(games.held.s).has_value());
+    CHECK(games.held.s.save->before_orders == save::BeforeOrders{});
+    CHECK(int{save::shown_turns(*games.held.s.save, static_cast<std::size_t>(games.ship), 1)} == games.slowed);
+
+    // A turn of a recording has no notes any more: the star's mask alone says what is held.
+    Sold bare;
+    bare.sell();
+    auto next = std::make_shared<save::SaveFile>(*bare.held.s.save);
+    next->before_orders = {};
+    bare.held.s.save = std::move(next);
+    bare.same_after_the_turn();
+}
+
+TEST_CASE("orders seen: two buildings that slow ships at one star, both sold", "[app][hotseat]") {
+    Sold games;
+    std::uint16_t second = 0;
+    for (Game* g : {&games.held, &games.at_once}) {
+        g->edit([&](sim::TurnState& t) {
+            t.ships.w8(g->ships[0], kShipKind, 1);
+            t.stars.w8(g->own, 0x37, 1);
+        });
+        const auto planet = static_cast<std::int16_t>(free_planet(*g));
+        g->order(sim::FoundByShip{.ship = g->ships[0], .planet = planet});
+        g->begin_turn();
+        second = g->s.save->planets[static_cast<std::size_t>(planet)].colony;
+        g->edit([&](sim::TurnState& t) { t.colonies.w8(second, kBuildings + 45, 1); });
+    }
+    games.sell();
+    CHECK(games.turns(games.held) == games.slowed);
+    CHECK(games.turns(games.at_once) == games.slowed);  // the other one still slows them
+    const sim::SellBuilding sale{.colony = second, .building = 45};
+    games.held.give(sale);
+    games.at_once.s.program_mode = save::SidecarMode::classic;
+    games.at_once.give(sale);
+    games.at_once.s.program_mode = save::SidecarMode::modern;
+    CHECK(games.turns(games.held) == games.slowed);
+    CHECK(games.turns(games.at_once) < games.slowed);
+    games.same_after_the_turn();
+}
+
+TEST_CASE("orders seen: the export to the original's file lets a held sale take effect", "[app][hotseat][cli]") {
+    Sold games;
+    games.sell();
+    const auto dir = test::unique_root("orders-seen-export");
+    std::filesystem::create_directories(dir);
+    const auto in = dir / "GAME.omsave";
+    const auto out = dir / "SAVE1.GAM";
+    REQUIRE(app::write_game_save(games.held.s, *games.held.s.save, in) == "");
+    const std::string from = in.string();
+    const std::string to = out.string();
+    const std::vector<std::string_view> args{"save", "convert", from, to};
+    std::ostringstream said;
+    std::ostringstream err;
+    INFO(err.str());
+    REQUIRE(cli::Tool{}.run(args, said, err) == 0);
+    const auto exported = save::read_save_file(out);
+    REQUIRE(exported.has_value());
+    CHECK(int{exported->ships[static_cast<std::size_t>(games.ship)].trip_turns_left} == games.turns(games.at_once));
+    CHECK((exported->stars[static_cast<std::size_t>(games.held.own)].raw[0x39] & 2) == 0);
+}
+
+TEST_CASE("orders seen: a recording plays a turn in which a held sale took effect", "[app][hotseat][replay]") {
+    Game g;
+    g.s.comforts.replays = true;
+    g.s.files = std::make_unique<content::DataFiles>(test::make_galaxy_data("orders-seen-replay"));
+    far_range(g);
+    build(g, 45);
+    sets_out(g);
+    g.give(sim::SellBuilding{.colony = g.colony, .building = 45});
+    (void)app::finish_seat(g.s);  // a change between two seats, which takes no notes with it
+    REQUIRE(app::end_turn(g.s) == "");
+    REQUIRE(app::end_turn(g.s) == "");
+    auto player = app::ReplayPlayer::open(g.s);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    CHECK((*player)->problem() == "");
+}
+
+// An officer dismissed or moved while his ship flies changes its turns at once; only his empire reads that (#2114).
+TEST_CASE("orders seen: the others read the old turns of a ship whose officer was dismissed", "[app][hotseat]") {
+    Game g;
+    const auto ship = static_cast<std::size_t>(g.ships[1]);
+    g.edit([&](sim::TurnState& t) {
+        t.ships.w8(g.ships[1], kShipMode, 1);
+        t.ships.w8(g.ships[1], kShipTurns, 3);
+    });
+    const save::SaveFile before = *g.s.save;
+    g.edit([&](sim::TurnState& t) { t.ships.w8(g.ships[1], kShipTurns, 5); });
+    save::SaveFile next = *g.s.save;
+    save::hold_back_orders(next, before, {.player = 1, .order = sim::LeaderOrders{}});
+    CHECK(int{save::shown_turns(next, ship, 0)} == 3);
+    CHECK(int{save::shown_turns(next, ship, 1)} == 5);
+    CHECK(int{save::as_seen_by(next, 0).ships[ship].trip_turns_left} == 3);
+    g.s.save = std::make_shared<const save::SaveFile>(std::move(next));
+    g.save_and_load();
+    CHECK(int{save::shown_turns(*g.s.save, ship, 0)} == 3);
+}
+
+// A free planet of the first person's home, settled by the second one, radiated and shielded: what stands beside the
+// first person's own colony on the colony screen (#2112).
+TEST_CASE("orders seen: a sold shield beside the other person's colony shows him nothing", "[app][hotseat]") {
+    Game g;
+    const std::uint16_t colony = neighbour(g);
+    g.edit([&](sim::TurnState& t) {
+        t.colonies.w8(colony, kBuildings + 23, 1);
+        t.planets.w8(t.colonies.i16(colony, 0x02), 8, 1);
+        t.colonies.w8(colony, static_cast<int>(save::kColonyPlanetTypeOffset), 2);
+    });
+    const std::string before = everything(g);
+    g.order(sim::SellBuilding{.colony = colony, .building = 23});
+    CHECK(first_difference(before, everything(g)) == "");
+}
+
+// Sitting down that fails leaves the computer free, as at another computer.
+TEST_CASE("orders seen: whoever cannot sit down does not sit there", "[app][hotseat]") {
+    Game g;
+    auto next = std::make_shared<save::SaveFile>(*g.s.save);
+    next->ship_count = 0xFFFF;  // no turn state can be made of this
+    g.s.save = std::move(next);
+    CHECK_FALSE(app::take_seat(g.s, 1, "test").has_value());
+    CHECK_FALSE(app::human_at_computer(g.s).has_value());
 }
 
 // The exception (docs/re/hotseat.md): who is offered a star system is told how many people live there now.

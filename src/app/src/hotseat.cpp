@@ -464,7 +464,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     // His first look at the reports of this turn: what they tell goes into his log, once.
     const bool first_look = first_look_open(*next, empire);
     if (auto err = begin_seat(session, *next)) {
-        leave_seat(session);
+        leave_seat(session);  // nobody sits there who did not get his turn, as at another computer
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
     restore_waiting_windows(session);

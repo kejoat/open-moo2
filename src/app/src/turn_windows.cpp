@@ -12,6 +12,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -747,8 +749,10 @@ std::vector<Session::NewShipsCount::Leaving> new_ships_leaving(int viewer, const
     return out;
 }
 
-Expected<sim::GameState, save::SaveError> map_game_state(const Session& session, const save::SaveFile& game,
+Expected<sim::GameState, save::SaveError> map_game_state(const Session& session, const save::SaveFile& stored,
                                                          std::string_view name) {
+    std::optional<save::SaveFile> held;
+    const save::SaveFile& game = save::with_held_turns(stored, session.viewer, held);
     const auto& leaving = session.new_ships_unread.leaving;
     if (leaving.empty()) {
         return save::to_game_state(game, name);
