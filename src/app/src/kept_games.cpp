@@ -701,10 +701,11 @@ bool Keeping::make_way(const fs::path& file) {
     const std::string result = session_.campaign ? session_.campaign->state.result : std::string{};
     // Byte for byte what the session wrote or loaded: nothing to take apart (#580). Anything else, and any doubt,
     // takes the whole check. So does a campaign: whether the file holds an ended map is only in it (#2002).
-    if (const auto known = own.files.find(file);
-        known != own.files.end() && !session_.campaign && known->second.game == running_ &&
-        known->second.progress.maps == now_.maps && (classic_ || known->second.progress <= now_) &&
-        holds(file, known->second)) {
+    const auto known = own.files.find(file);
+    const bool ours = known != own.files.end() && known->second.game == running_ &&
+                      known->second.progress.maps == now_.maps && (classic_ || known->second.progress <= now_) &&
+                      holds(file, known->second);
+    if (ours && !session_.campaign) {
         OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
         own.waited_for.erase(file);
         return true;
@@ -764,8 +765,9 @@ bool Keeping::make_way(const fs::path& file) {
         if (const OpenWindow* unread = unread_window(session_); unread != nullptr) {
             now.orders.resize(std::min(unread->journal, now.orders.size()));
         }
-        // Without orders: written after the state this game was loaded from, so another way, however far it is.
-        const bool other_way = own.loaded_at && !surely_older(there.written, *own.loaded_at);
+        // Without orders: written after the state this game was loaded from, so another way, however far it is; but not
+        // what the session itself has left there (#2075).
+        const bool other_way = !ours && own.loaded_at && !surely_older(there.written, *own.loaded_at);
         if (orders_tell(there, now) || !same_playing(there, now)
                 ? on_the_way(there, now)
                 : there.progress <= now_ && !other_way && there.result == result) {
