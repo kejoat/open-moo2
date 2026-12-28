@@ -750,11 +750,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     // the player is told why (#2000).
     RunningGame before(session);
     const auto save_to_before = session.save_to;
-    const auto taken_back = [&session, &before, &save_to_before](const std::string& why) {
+    // `in_words`: the reason is a sentence for the player already (a save that could not be written); the others are
+    // the program's own English and go to the log alone (#2077).
+    const auto taken_back = [&session, &before, &save_to_before](const std::string& why, bool in_words = false) {
         OPENMOO2_LOG_ERROR("app", "new game not started, the game of before goes on: {}", why);
         std::move(before).restore(session);
         session.save_to = save_to_before;
-        refuse_new_game(session, why, why);
+        if (in_words) {
+            refuse_new_game(session, why, why);
+        } else {
+            refuse_new_game(session, "The new game could not be opened. The log says why.",
+                            "Das neue Spiel ließ sich nicht öffnen. Die Logdatei nennt den Grund.");
+        }
         return Unexpected<std::string>{why};
     };
     session.in_game = true;
@@ -787,7 +794,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.save_to = content::from_utf8(options.save_to);
     if (!session.save_to.empty()) {
         if (const std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
-            return taken_back(err);
+            return taken_back(err, true);
         }
         OPENMOO2_LOG_INFO("app", "new game written to {}", log::path_str(session.save_to));
     }
