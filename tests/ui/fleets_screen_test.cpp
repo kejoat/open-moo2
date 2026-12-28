@@ -917,9 +917,13 @@ TEST_CASE("fleets screen: the first star of a relocation is given back by a seco
 }
 
 TEST_CASE("fleets screen: a right button that went down first does not end the marking", "[ui][fleets]") {
+    auto art = std::make_shared<ui::FleetsArt>(*screen_art());
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {60, 24};
+    art->pressed.at(10) = picture;  // RETURN: without its picture it is no button
     ui::ScreenStack stack;
     stack.push(std::make_unique<Under>());
-    stack.push(std::make_unique<ui::FleetsScreen>(order_view(), screen_art(), ui::FleetsHooks{}));
+    stack.push(std::make_unique<ui::FleetsScreen>(order_view(), art, ui::FleetsHooks{}));
     using Type = ui::InputEvent::Type;
     const render::Point ground{ui::kFleetsMapBox.x + 1, ui::kFleetsMapBox.y + 160};
     send(stack, Type::mouse_down, ground, ui::MouseButton::right);
