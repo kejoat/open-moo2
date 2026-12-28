@@ -655,6 +655,26 @@ TEST_CASE("damage repairs: missiles that reach a flying ship meet it where it is
     CHECK(hit[0] != hit[1]);  // behind, not where it took off
 }
 
+TEST_CASE("damage repairs: the weapon that strikes all round stays quiet in flight (#1828)", "[tactical]") {
+    constexpr int kAllRound = 0x0D;
+    both("fix.combat.defence_range_at_moment", [&](const std::string& id, bool) {
+        for (int behind = 40; behind <= 200; behind += 2) {
+            CAPTURE(behind);
+            Arena a(id);
+            a.speed(kMe, 40);
+            a.weapon(kMe, 0, kAllRound, 1);
+            a.put(kFoe, 70, 60);
+            a.stack(14, kFoe, kMe, 9);
+            a.stacks().w16(0, mf::x, 30 * 20 - behind);
+            a.stacks().w8(0, mf::speed, 80);
+            a.state().current = kMe;
+            a.battle().fill_grid(kMe);
+            Access::move_ship(a.battle(), kMe, 55, 30);
+            CHECK(a.ships().u8(kMe, sf::weapon(0, sf::w_shots)) == 1);
+        }
+    });
+}
+
 TEST_CASE("damage repairs: the speed of the animations does not change a battle (#744, #745, #748)", "[tactical]") {
     both("fix.combat.screen_independent_rules", [](const std::string& id, bool repaired) {
         int different = 0;

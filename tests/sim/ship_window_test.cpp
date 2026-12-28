@@ -247,3 +247,15 @@ TEST_CASE("ship window: the scan of a battle names the parsecs of a race with fa
     battle.combat.players.w8(0, 0x8BC, 0);
     CHECK(parsecs() == plain);
 }
+
+TEST_CASE("ship window: an orbital base of a race with fast ships flies no parsecs (#1833)", "[sim][ship-window]") {
+    TurnRules rules = classic_rules();
+    rules.combat.fix_ship_numbers = true;
+    TacticalState battle;
+    battle.combat = CombatState(2, 1, 8, 1);
+    battle.combat.ships.w8(1, sf::owner, 0);
+    battle.combat.ships.w8(1, sf::drive, 0);
+    battle.combat.players.w8(0, 0x8BC, 1);
+    const int bonus = rules.movement.fast_ships_bonus;
+    CHECK(combat_ship_window(battle, rules.combat, rules.design, 1, bonus).drive_parsecs == 0);
+}

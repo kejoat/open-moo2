@@ -14,10 +14,12 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/build_screen_parts.hpp"
 #include "../../src/app/src/fleet_handlers.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/forecast.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -263,5 +265,70 @@ TEST_CASE("switches of screens: information, races and planets (needs MOO2_LBX_D
         ++s.revision;  // as after any order
         (void)screen->tick();
         CHECK(list.state().ship_button == (on ? 1 : 0));
+    }
+}
+
+namespace {
+
+// Star 0 has never been seen by the viewer, who has an officer who knows the galaxy; a monster stands there.
+constexpr std::uint8_t kMonsterOwner = 14;
+void guard_at_an_unknown_star(app::Session& s) {
+    constexpr std::size_t kLoreByte = 0xE75, kExploredByte = 0x33;
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    game->players[s.viewer].raw[kLoreByte] = 1;
+    game->stars[0].raw[kExploredByte] = 0;
+    const auto free = std::ranges::find_if(game->ships, [](const save::Ship& ship) { return !ship.used(); });
+    REQUIRE(free != game->ships.end());
+    const auto own = std::ranges::find_if(
+        game->ships, [&](const save::Ship& ship) { return ship.used() && ship.owner == s.viewer && ship.mode == 0; });
+    REQUIRE(own != game->ships.end());
+    own->raw[save::kShipKindOffset] = 0;  // one armed ship of his own to mark
+    *free = *own;
+    free->owner = kMonsterOwner;
+    free->mode = 0;
+    free->star_or_trip = 0;
+    free->x = game->stars[0].x;
+    free->y = game->stars[0].y;
+    s.save = std::move(game);
+}
+
+}  // namespace
+
+TEST_CASE("switches of screens: the forecast counts the guard the star's box names (#1834)", "[app][rules]") {
+    app::Session s = made_up_game();
+    guard_at_an_unknown_star(s);
+    s.comforts.battle_forecast = true;
+    std::vector<std::uint16_t> marked;
+    for (std::size_t slot = 0; slot < s.save->ships.size(); ++slot) {
+        const save::Ship& ship = s.save->ships[slot];
+        if (ship.used() && ship.owner == s.viewer && ship.raw[save::kShipKindOffset] == 0) {
+            marked.push_back(static_cast<std::uint16_t>(slot));
+        }
+    }
+    REQUIRE_FALSE(marked.empty());
+    choose(s, {});
+    CHECK(app::panel_forecast(s, marked, 0).empty());
+    choose(s, {"fix.ui.unseen_guard"});
+    CHECK_FALSE(app::panel_forecast(s, marked, 0).empty());
+}
+
+TEST_CASE("switches of screens: the star's box as the program opens it shows the guard (#1834, needs MOO2_LBX_DIR)",
+          "[app][rules][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session s = made_up_game();
+    guard_at_an_unknown_star(s);
+    s.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
+    app::open_assets(s);
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        choose(s, repaired ? std::vector<std::string>{"fix.ui.unseen_guard"} : std::vector<std::string>{});
+        sim::StarSystemView view;
+        const auto art = app::system_box_art(s, *s.save, 0, s.viewer, {}, &view);
+        REQUIRE(art);
+        CHECK(std::ranges::count_if(view.fleets, [](const sim::SystemFleet& f) { return f.owner == kMonsterOwner; }) ==
+              (repaired ? 1 : 0));
     }
 }

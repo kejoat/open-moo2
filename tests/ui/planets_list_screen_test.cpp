@@ -1020,3 +1020,25 @@ TEST_CASE(
         CHECK(lone->state().colony_button == (repaired ? 0 : 1));
     }
 }
+
+TEST_CASE("planets list: a list opened empty chooses a kind of ship when it first fills (#1830)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    view.colony_ship = true;
+    for (sim::PlanetsListPlanet& p : view.planets) {
+        p.food = 0;  // every planet is hostile
+    }
+    auto screen = std::make_unique<ui::PlanetsListScreen>(view, std::make_shared<ui::PlanetsListArt>());
+    screen->set_keep_send_choice(true);
+    screen->handle(key(ui::Key::character, '3'));  // none is left
+    REQUIRE(screen->state().list.order.empty());
+    auto opened = std::make_unique<ui::PlanetsListScreen>(view, std::make_shared<ui::PlanetsListArt>());
+    auto choices = std::make_shared<ui::PlanetsListChoices>();
+    choices->filters = screen->state().filters;
+    opened->set_keep_send_choice(true);
+    opened->keep_choices(choices);
+    REQUIRE(opened->state().list.order.empty());
+    REQUIRE(opened->state().ship_button == -1);
+    opened->handle(key(ui::Key::character, '3'));
+    REQUIRE_FALSE(opened->state().list.order.empty());
+    CHECK(opened->state().ship_button == 0);
+}
