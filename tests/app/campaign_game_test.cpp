@@ -28,6 +28,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
@@ -1068,4 +1069,26 @@ TEST_CASE("campaign list: a title of blanks gives the folder's name (needs MOO2_
     REQUIRE_FALSE(screen->rows().empty());
     CHECK(screen->rows().front().title == "nameless");
     std::filesystem::remove_all(root);
+}
+
+TEST_CASE("campaign game: a full disk at the end of a map takes no save that was there (#2002)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-won-full", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::campaign_map_ended(g.session));
+    const std::size_t size = fs::file_size(g.session.save_dir / "SAVE10.omsave");
+    // Room for nothing, for a part of the copy, for the copy and a part of the new save.
+    for (const std::size_t room : {std::size_t{0}, size / 2, size + size / 2}) {
+        INFO("room for " << room << " bytes");
+        const DiskFullAfter disk(room);
+        CHECK_FALSE(app::write_closing_save(g.session).empty());
+        CHECK(date_in(g, "SAVE10") == 35000);  // the state before the victory
+    }
+    REQUIRE(app::write_closing_save(g.session).empty());
+    CHECK(date_in(g, "SAVE10") == 35002);
+    CHECK(date_in(g, "KEPT1") == 35000);
 }
