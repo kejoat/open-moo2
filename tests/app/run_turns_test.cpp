@@ -30,6 +30,7 @@
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
@@ -334,6 +335,40 @@ TEST_CASE("run turns: an own ship that arrives stops a run, at a star visited be
     CHECK(arrivals_after(*game(1, 500 + kTo), lost) == 0);
     g.session.run.active = false;  // outside a run nobody asks
     CHECK(arrivals_after(*game(1, 500 + kTo), there) == 0);
+}
+
+TEST_CASE("run turns: every window of a very large turn is read, however many there are (#2073)", "[app][run]") {
+    constexpr std::size_t kStars = 254, kLeaders = 3, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A, kLevel = 0x38;
+    constexpr int kArrived = 0x34, kSpecial = 0x28, kSeesAll = 0x8BA;
+    Game g;
+    setup(g, "openmoo2-run-many-windows");
+    const auto viewer = static_cast<sim::PlayerId>(g.session.viewer);
+    auto save = std::make_shared<save::SaveFile>(*g.session.save);
+    save->stars.resize(kStars + 1, save->stars.front());
+    save->star_count = static_cast<std::uint16_t>(kStars);
+    auto state = save::to_turn_state(*save, "x.gam");
+    REQUIRE(state.has_value());
+    for (std::size_t s = 0; s < kStars; ++s) {
+        state->stars.w8(static_cast<int>(s), kSpecial, 0);
+        state->stars.w8(static_cast<int>(s), kArrived, 1 << viewer);
+    }
+    state->players.w8(viewer, kSeesAll, 0);
+    for (std::size_t l = 0; l < kLeaders; ++l) {
+        state->leaders.w8(static_cast<int>(l), kLeaderStatus, 0);
+        state->leaders.w8(static_cast<int>(l), kLeaderEmployer, viewer);
+        state->leaders.w8(static_cast<int>(l), kLevel, 1);
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*save, *state, "x.gam"));
+    g.session.save = save;
+    g.session.run.active = true;
+    g.session.run.limit = 10;
+    g.session.run.done = 1;
+    g.session.run.pending.clear();
+    CHECK(app::run_after_turn(g.session, true));
+    const auto after = save::to_turn_state(*g.session.save, "x.gam");
+    REQUIRE(after.has_value());
+    CHECK_FALSE(sim::next_arrival_report(*after, viewer));
+    CHECK_FALSE(sim::next_leader_level(*after, viewer));  // the windows behind the 256th
 }
 
 TEST_CASE("run turns: not with more than one human, not in Classic, not when switched off", "[app][run]") {

@@ -20,6 +20,7 @@
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/run_status_screen.hpp"
 #include "shown_names.hpp"
@@ -48,8 +49,11 @@ void read_windows(Session& session) {
     // Nobody looks at these windows: a missing picture is no news either.
     const std::vector<std::string> reports = session.pending_reports;
     const std::set<std::string> told = session.lost_told;
-    constexpr int kMax = 256;
-    for (int n = 0; n < kMax; ++n) {
+    // At most one window per star, leader, spy record and empire: no game reaches this, so only a report that cannot
+    // be read away ends the loop (#2073).
+    const std::size_t stars_and_empires = session.save ? session.save->stars.size() + session.save->players.size() : 0;
+    const std::size_t most = stars_and_empires + sim::kLeaderSlotCount + sim::kWideSpyReportSlots;
+    for (std::size_t n = 0; n < most; ++n) {
         if (arrival_window(session) || leader_window(session) || spy_window(session) || message_window(session)) {
             continue;
         }
