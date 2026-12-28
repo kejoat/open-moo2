@@ -54,7 +54,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 55> kHelp{{
+constexpr std::array<KeyHelp, 60> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -98,12 +98,19 @@ constexpr std::array<KeyHelp, 55> kHelp{{
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Bauvorlagen", &ComfortFeatures::build_lists},
     {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",
      &ComfortFeatures::battle_tiles},
-    {"Tab", "Tab", "Battle, wide: tabs of your ship", "Kampf, breit: Reiter eigenes Schiff",
-     &ComfortFeatures::battle_tiles, "battle_tab_own"},
-    {"Shift + Tab", "Umschalt + Tab", "Battle, wide: tabs of the target", "Kampf, breit: Reiter des Ziels",
+    {"N", "N", "Battle, wide: tabs of your ship", "Kampf, breit: Reiter eigenes Schiff", &ComfortFeatures::battle_tiles,
+     "battle_tab_own"},
+    {"Shift + N", "Umschalt + N", "Battle, wide: tabs of the target", "Kampf, breit: Reiter des Ziels",
      &ComfortFeatures::battle_tiles, "battle_tab_target"},
     {"Shift + W", "Umschalt + W", "Battle: all ships wait", "Kampf: alle Schiffe warten",
      &ComfortFeatures::battle_wait_all},
+    {"Arrows, Enter", "Pfeile, Enter", "Battle: fly there, fire", "Kampf: hinfliegen, feuern", nullptr,
+     "battle_light"},  // no action either (tactical_light.cpp)
+    {"Page Down", "Bild ab", "Battle: to the next enemy", "Kampf: zum nächsten Gegner", nullptr, "battle_light"},
+    {"Home", "Pos1", "Battle: back to your ship", "Kampf: zurück zum eigenen Schiff", nullptr, "battle_light"},
+    {"Shift + Enter", "Umschalt + Enter", "Battle: turn the ship there", "Kampf: Schiff dorthin drehen", nullptr,
+     "battle_light"},
+    {"Tab", "Tab", "Battle: field, weapons, buttons", "Kampf: Feld, Waffen, Knöpfe", nullptr, "battle_light"},
     {"Esc", "Esc", "Battle: game menu", "Kampf: Spielmenü", &ComfortFeatures::save_in_battle},
     {"Letters", "Buchstaben", "On the map and over its boxes", "Auf der Karte und über ihren Fenstern",
      &ComfortFeatures::screen_keys},
@@ -226,7 +233,7 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
                 return std::nullopt;
         }
     }
-    if (event.key == Key::tab && on.battle_tiles && screen == "tactical") {
+    if (event.key == Key::character && event.character == 'n' && on.battle_tiles && screen == "tactical") {
         return event.shift ? ComfortAction::battle_tab_target : ComfortAction::battle_tab_own;
     }
     if (event.key == Key::character && event.character == 'n' && on.idle_keys) {  // Tab goes through the map's areas

@@ -60,7 +60,8 @@ enum class MonitorState : std::uint8_t {
 enum class EventType : std::uint8_t {
     quit,
     key_down,
-    text,  // a character for the open text field (Window::take_text), as the system's keyboard makes it
+    arrow_up,  // an arrow of the keyboard or of its number pad was let go
+    text,      // a character for the open text field (Window::take_text), as the system's keyboard makes it
     resized,
     mouse_move,
     mouse_down,

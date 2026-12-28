@@ -86,6 +86,11 @@ public:
     // screen with places (Screen::mark_fields) shows the mark, the next ones move it and press. The mouse takes it
     // away. While `on` is false the mark is not shown and gets no key (a guide holds the keys).
     void allow_mark(bool on) noexcept { mark_allowed_ = on; }
+    // An arrow that has just been handled is held down: from now on tick() walks on, slowly at first, where the top
+    // screen allows it (Screen::walks_on). It ends with let_go(), with every other key or click, and when the window
+    // changes or something moves in it.
+    void hold_key(const InputEvent& arrow);
+    void let_go() noexcept { walk_.reset(); }
     // Enter and Space press only what has stood there for kMarkRestTicks (Remake): a second quick press, meant for what
     // was there before, does nothing. rest_keys(): something above the screens has just taken such a press.
     // next_key_counts(): the next event is the program's own (a guide) and counts at once.
@@ -269,6 +274,17 @@ private:
     void point_at(render::Point at, bool by_mark = false);  // it hears of a pointer there, moved by no hand
     [[nodiscard]] render::Point shown_at(render::Point at) const noexcept;  // the other way of unzoomed()
     bool by_keys_ = false;
+    // The arrow that is held: hold_key().
+    struct Walk {
+        InputEvent arrow{};
+        std::uint64_t window = 0;
+        std::int64_t next = 0;  // the tick of its next step
+        int steps = 0;
+    };
+    std::optional<Walk> walk_{};
+    void walk_on();
+    Key last_down_ = Key::other;  // the last key handled, and when
+    std::int64_t last_down_at_ = -1;
     bool mark_allowed_ = true;
     bool clicking_ = false;         // the mouse events come from the mark
     render::Point hand_{-1, -1};    // where the real pointer is, as handle() got it

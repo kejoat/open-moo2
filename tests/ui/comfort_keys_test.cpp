@@ -238,7 +238,9 @@ TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][
     ui::InputEvent down;
     down.type = ui::InputEvent::Type::key_down;
     down.key = ui::Key::page_down;
-    CHECK(help.handle(down).kind == ui::Transition::Kind::stay);
+    for (std::size_t n = 0; n < lines; n += ui::kKeyHelpRows) {
+        CHECK(help.handle(down).kind == ui::Transition::Kind::stay);
+    }
     CHECK(help.first() == lines - ui::kKeyHelpRows);  // the end, not past it
     ui::InputEvent wheel;
     wheel.type = ui::InputEvent::Type::mouse_wheel;

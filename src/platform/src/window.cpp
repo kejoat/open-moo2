@@ -159,6 +159,10 @@ constexpr bool edits_text(std::uint32_t key) noexcept {
     return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right;
 }
 
+constexpr bool is_arrow_key(std::uint32_t code) noexcept {
+    return code == keys::left || code == keys::right || code == keys::up || code == keys::down;
+}
+
 // Keys that are no press of their own: Shift, Ctrl, Alt, the Windows key, the locks, Print Screen, the volume and the
 // player of music. Alt + Tab or a louder sound must not close a message that any key closes, nor end a film.
 constexpr bool is_side_key(std::uint32_t key) noexcept {
@@ -601,6 +605,9 @@ std::vector<Event> Window::poll_events() {
             case SDL_EVENT_KEY_UP:
                 impl_->ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
                 impl_->text.mute = false;
+                if (is_arrow_key(pad_key(e.key.key, false, false).key)) {
+                    events.push_back({.type = EventType::arrow_up});
+                }
                 break;
             case SDL_EVENT_TEXT_INPUT:
                 if (impl_->text.on && !impl_->text.mute) {

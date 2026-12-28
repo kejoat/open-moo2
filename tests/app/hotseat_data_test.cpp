@@ -178,6 +178,7 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         INFO((first_screen ? std::string{} : first_screen.error()));
         REQUIRE(first_screen.has_value());
         ui::ScreenStack stack;
+        stack.set_original_keys([&session] { return session.program_is_classic(); });  // as the program does
         stack.push(std::move(*first_screen));
         render::Rect region{0, 0, 640, 480};
         std::vector<render::Rect> ignore;

@@ -1193,6 +1193,38 @@ Transition TacticalBoardScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+MarkFields TacticalBoardScreen::mark_fields() const {
+    MarkFields out;
+    out.at_once = true;
+    out.begin_area();
+    out.add_step(kBoardFields[less]);
+    out.add_step(kBoardFields[more]);
+    out.areas.back().first = out.first = 1;  // all of them are chosen: one more is none
+    out.begin_area();
+    out.add_button(kBoardFields[raid]);
+    out.add_button(kBoardFields[capture]);
+    return out;
+}
+
+bool TacticalBoardScreen::walk_mark(MarkStep step) {
+    const auto on = [this](BoardField f) { return marked_name() == MarkFields::button_name(kBoardFields[f]); };
+    const auto go = [this](BoardField f) {  // in the order of mark_fields()
+        constexpr std::array<std::size_t, 4> kPlace{2, 3, 0, 1};
+        set_marked(kPlace[f], MarkFields::button_name(kBoardFields[f]), kBoardFields[f]);
+    };
+    const bool number = on(less) || on(more);
+    if (step == MarkStep::up || step == MarkStep::down) {
+        go(number ? (on(less) ? raid : capture) : on(raid) ? less : more);
+        return true;
+    }
+    if (!number) {
+        return false;
+    }
+    value_ = std::clamp(value_ + (step == MarkStep::left ? -1 : 1), 0, max_);
+    go(step == MarkStep::left ? less : more);
+    return true;
+}
+
 bool TacticalBoardScreen::drag_from(render::Point press) const {
     return kSliderField.contains(press);
 }

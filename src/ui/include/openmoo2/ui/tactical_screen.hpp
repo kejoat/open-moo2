@@ -36,6 +36,7 @@
 #include "openmoo2/sim/tactical_events.hpp"
 #include "openmoo2/sim/tactical_moves.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_light.hpp"
 #include "openmoo2/ui/battle_tiles.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/live_language.hpp"
@@ -369,6 +370,21 @@ public:
     // The quiet line above the buttons that names that key (#1053, Remake), UTF-8; empty = none.
     void set_wait_line(std::string line) { wait_line_ = std::move(line); }
     [[nodiscard]] const std::string& wait_line() const noexcept { return wait_line_; }
+    // ---- Playing without a mouse (Remake, #2052, tactical_light.cpp) ----
+    // The places of the keys: the light on the field, the weapons with the tabs, the buttons.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    bool walk_mark(MarkStep step) override;
+    bool jump_mark(Key to) override;
+    [[nodiscard]] bool walks_on() const override;
+    // The ways of the light, without any key: a cell on, to the next or the previous enemy, back to the ship whose turn
+    // it is. False when it stays. A press at it is a click there (handle()).
+    bool light_step(render::Point by);
+    bool light_to_enemy(bool back);
+    bool light_home();
+    [[nodiscard]] BattleLight light() const;
+    [[nodiscard]] BattleAim light_aim() const;  // what a press would act on
+    [[nodiscard]] std::string light_words() const;
+
     // How many ships the player let wait one by one in this battle.
     [[nodiscard]] int single_waits() const noexcept { return single_waits_; }
     // The Remake's keys for the tabs of the panel (#1015): opens the next one of a side that is not seen.
@@ -425,7 +441,8 @@ private:
     Transition notice(int message);
     Transition own_notice(std::string_view text);                      // one of the remake's own texts
     Transition refused(sim::TacticalRefusal refusal, bool also_hard);  // also_hard: a second box names the hard shield
-    Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
+    Transition ask(std::string question, const sim::TacticalOrder& order, bool close_options = false,
+                   bool weighs = false);  // weighs: ConfirmBoxScreen::set_weighs
     // The one place that knows which point of the shown pointer counts on the map.
     [[nodiscard]] std::int32_t hot() const noexcept { return system_pointer() ? kSystemPointerHot : kBattlePointerHot; }
     [[nodiscard]] TacticalPick pick(render::Point at) const { return pick(at, hot()); }
@@ -437,6 +454,24 @@ private:
     [[nodiscard]] std::int32_t down() const noexcept { return canvas_height() - kScreenSize.h; }
     [[nodiscard]] render::Point in_panel_rows(render::Point at) const noexcept { return {at.x, at.y - down()}; }
     Transition click_tile(const BattleTileHit& hit, render::Point at);
+    void scroll_by(render::Point cells);  // the view, as the pointer at the edge does
+    [[nodiscard]] render::Point way_left(render::Point way) const;
+    // The light (tactical_light.cpp).
+    bool note_hand(const InputEvent& event);  // keys or the mouse? false: the event is not for this screen
+    [[nodiscard]] bool light_on_field() const;
+    [[nodiscard]] BattleHidden hidden_ships() const;
+    [[nodiscard]] render::Rect light_place() const;  // pixels of the canvas, above the panel
+    [[nodiscard]] bool light_in_sight() const;
+    void put_light(const BattleLight& light);
+    bool follow_turn();         // another ship has its turn, or what the light was on is gone; true: the view has moved
+    void keep_light_in_view();  // the player has moved the view: the light comes along at its edge
+    void aim_at_ships();        // SCAN or BOARD was lit by a key
+    [[nodiscard]] bool pressed_too_soon(const InputEvent& event);
+    Transition ask_retreat();
+    void add_weapon_places(MarkFields& out) const;
+    void add_button_places(MarkFields& out) const;
+    void add_option_places(MarkFields& out) const;
+    void draw_light_words(Surface& surface) const;
 
     TacticalSetup setup_;
     std::unique_ptr<TacticalCamera> camera_;
@@ -467,7 +502,14 @@ private:
     std::vector<int> to_pass_{};  // ships that get WAIT when they come up in this round (let_all_wait)
     std::string wait_line_{};
     int single_waits_ = 0;
-    int scrolled_ = 0;  // passes the pointer has been at the screen's edge
+    std::optional<BattleLight> light_{};  // none: on the ship whose turn it is
+    bool by_light_ = false;               // the player goes by keys: the light counts, not the pointer
+    bool by_key_ = false;                 // what is handled now comes from a key
+    bool look_at_light_ = false;          // it has moved by itself: the view goes there when it has to
+    int light_turn_ = -1;                 // the ship for whose turn it was put home
+    PressRest turn_rest_{};               // a letter meant for the ship before does nothing to the next one
+    PressRest box_rest_{};                // nor does a key close a box that has just come up
+    int scrolled_ = 0;                    // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)

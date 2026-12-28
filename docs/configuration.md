@@ -981,11 +981,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Battle: all ships wait. Default: Shift+W, none.
 #key_battle_wait_all = Shift+W, none
 
-## Battle: next tab, own ship. Default: Tab, none.
-#key_battle_tab_own = Tab, none
+## Battle: next tab, own ship. Default: N, none.
+#key_battle_tab_own = N, none
 
-## Battle: next tab, target. Default: Shift+Tab, none.
-#key_battle_tab_target = Shift+Tab, none
+## Battle: next tab, target. Default: Shift+N, none.
+#key_battle_tab_target = Shift+N, none
 
 [interface]
 ## Language, help, and what the map, the lists, the messages and the battles show. No rule changes.

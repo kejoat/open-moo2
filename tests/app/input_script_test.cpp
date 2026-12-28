@@ -9,6 +9,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
@@ -367,4 +368,20 @@ TEST_CASE("input script: Ctrl held down and let go (#1601)", "[app][input-script
     CHECK_FALSE(r->events[0].shift.has_value());
     CHECK(r->events[2].ctrl == false);
     CHECK_FALSE(app::parse_input_script("at 1 ctrl down\n", "s.txt"));
+}
+
+TEST_CASE("input script: a key held down is its press and, later, its end (#2052)", "[app][script]") {
+    const auto script = app::parse_input_script("at 5 hold right 40\nat 6 key down\n", "t");
+    REQUIRE(script.has_value());
+    REQUIRE(script->events.size() == 3);
+    const auto& [press, other, end] = std::tie(script->events[0], script->events[1], script->events[2]);
+    CHECK(press.tick == 5);
+    CHECK(press.held);
+    CHECK(press.event.key == ui::Key::right);
+    CHECK_FALSE(other.held);
+    CHECK(end.tick == 45);
+    CHECK(end.let_go);
+    for (const char* bad : {"at 1 hold right\n", "at 1 hold right 0\n", "at 1 hold right x\n", "at 1 hold nokey 5\n"}) {
+        CHECK_FALSE(app::parse_input_script(bad, "t").has_value());
+    }
 }

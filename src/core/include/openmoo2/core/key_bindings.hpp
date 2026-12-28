@@ -141,12 +141,12 @@ inline constexpr auto kKeyActions = std::to_array<KeyAction>({
     {"battle_tab_own",
      "Battle: next tab, own ship",
      "Kampf: Reiter, eigenes Schiff",
-     {kTabKey, {}},
+     {key_of('n'), {}},
      {KeyScope::battle, KeyScope::battle}},
     {"battle_tab_target",
      "Battle: next tab, target",
      "Kampf: Reiter, Ziel",
-     {kShiftTabKey, {}},
+     {key_of('n', true), {}},
      {KeyScope::battle, KeyScope::battle}},
 });
 

@@ -261,6 +261,7 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
             }
             fresh = false;
             if (++given > 24) {
+                g->run(ui::kMarkRestTicks + 1);   // the key rests when a ship has just got its turn (#2052)
                 g->key(ui::Key::character, 'z');  // AUTO without pictures to the end
                 continue;
             }

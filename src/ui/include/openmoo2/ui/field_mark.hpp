@@ -58,6 +58,10 @@ struct MarkFields {
     MarkLight light = MarkLight::metal;
     // The window lights the pointed place itself, a dark word becomes a bright one: more light would swallow the word.
     bool own_light = false;
+    // The arrows had a meaning here before there was a mark: the first one counts at once, too.
+    bool at_once = false;
+    // Page Up, Page Down, Home and End are ways of the mark that the window goes itself (Screen::jump_mark).
+    bool jumps = false;
     // What each place stands for, for windows whose lines move: the mark stays with its name when the list is sorted or
     // scrolled. Empty = the number of the place counts.
     std::vector<std::int64_t> names{};
