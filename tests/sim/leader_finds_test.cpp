@@ -191,6 +191,33 @@ TEST_CASE("leader finds: nobody offers himself to a beaten empire (#1425)", "[si
     CHECK(with_the_beaten(*game) == 0);
 }
 
+TEST_CASE("leader finds: who has left does not come back with the ship an event takes (#2072)",
+          "[sim][leaders][fixes]") {
+    constexpr int kOfficer = 4, kLostInFlight = 26;
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto rules =
+            with(repaired ? std::vector<std::string>{"fix.leaders.gone_stays_gone"} : std::vector<std::string>{});
+        const auto state = flight(true);  // two ships in flight, the empire can rescue an officer
+        TurnState& t = *state;
+        t.events.w8(kLostInFlight, 0, 0);
+        t.events.w8(kLostInFlight, 1, 2);
+        t.events.w16(kLostInFlight, 3, 0xFFFF);
+        t.events.w16(kLostInFlight, 5, 0xFFFF);
+        const auto look = std::make_unique<TurnState>(t);
+        REQUIRE(run_events(*look, *rules));
+        const int lost = look->ships.u8(0, kShipMode) == 8 ? 0 : 1;
+        t.leaders.w8(kOfficer, kStatus, kFree);  // he is nobody's, but the ship of an old save still names him
+        t.leaders.w8(kOfficer, kEmployer, kNobody);
+        t.leaders.w16(kOfficer, kPlace, lost);
+        t.ships.w16(lost, kShipOfficer, kOfficer);
+        REQUIRE(run_events(t, *rules));
+        REQUIRE(t.ships.u8(lost, kShipMode) == 8);
+        CHECK(t.leaders.u8(kOfficer, kStatus) == (repaired ? kFree : kPosted));
+        CHECK(t.ships.i16(1 - lost, kShipOfficer) == (repaired ? -1 : kOfficer));
+    }
+}
+
 TEST_CASE("leader finds: an officer on his way does not die with the ship an event takes (#1426)",
           "[sim][leaders][fixes]") {
     constexpr int kOfficer = 4, kDestroyed = 8, kLostInFlight = 26;
