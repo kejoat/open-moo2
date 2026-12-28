@@ -259,6 +259,8 @@ public:
     // The pointer is no longer over the window; the next mouse event brings it back. A screen that does something for
     // as long as the pointer stays at a place (the battle scrolls at its edge) stops then.
     virtual void pointer_left() {}
+    // Sound is possible again: a film that plays without it takes it up.
+    virtual void sound_device_came() {}
     // The sound of a left click at a screen pixel; when it is heard: app/click_sounds.hpp.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // Classic: the sound of a key that presses a field here (key_sounds.cpp).

@@ -100,19 +100,45 @@ void VideoPlayer::begin() {
         OPENMOO2_LOG_DEBUG("ui", "video '{}': sound {} Hz, {} channels, {}", name_, track.rate, track.channels(),
                            sound_ ? "open" : "unavailable");
     }
-    const auto queue = [this](const std::vector<std::uint8_t>& sound) {
-        if (sound_ && !sound.empty()) {
-            sink_.queue(sound);
-            queued_total_ += sound.size();
-        }
-    };
-    queue(first_sound_);
-    first_sound_.clear();
-    for (Pending& p : pending_) {
-        queue(p.sound);
-        p.sound.clear();
-    }
+    queue_kept_sound();
     decode_ahead(0);
+}
+
+// All that is decoded and not over yet. Its first byte stands at sound_from_ of the whole film.
+void VideoPlayer::queue_kept_sound() {
+    if (sound_ && !kept_sound_.empty()) {
+        sink_.queue(kept_sound_);
+    }
+    queued_total_ = sound_from_ + kept_sound_.size();
+}
+
+// The bytes of sound that belong to the time before the clock, in whole samples.
+std::uint64_t VideoPlayer::sound_before_now() const noexcept {
+    const std::uint64_t bytes = clock_ * format_.bytes_per_second() / kMicrosPerSecond;
+    return bytes - bytes % std::max(format_.channels, 1U);
+}
+
+void VideoPlayer::drop_old_sound(std::uint64_t at_least) {
+    const std::uint64_t now = sound_before_now();
+    if (now >= sound_from_ + at_least && now > sound_from_) {
+        const auto old = static_cast<std::size_t>(std::min<std::uint64_t>(now - sound_from_, kept_sound_.size()));
+        kept_sound_.erase(kept_sound_.begin(), kept_sound_.begin() + static_cast<std::ptrdiff_t>(old));
+        sound_from_ += old;
+    }
+}
+
+void VideoPlayer::sound_device_came() {
+    if (!begun_ || finished_ || format_.rate == 0 || (sound_ && sink_.is_clock())) {
+        return;
+    }
+    sound_ = sink_.open(format_);
+    OPENMOO2_LOG_INFO("ui", "video '{}': a sound device came, its sound {}", name_, sound_ ? "goes on" : "stays off");
+    if (sound_) {
+        drop_old_sound(0);
+        queue_kept_sound();
+        clock_lost_ = false;
+        stalled_micros_ = 0;
+    }
 }
 
 void VideoPlayer::show_due(std::uint32_t due) {
@@ -121,9 +147,6 @@ void VideoPlayer::show_due(std::uint32_t due) {
         picture_ = std::move(p.pixels);
         palette_ = p.palette;
         shown_ = p.index;
-        if (!begun_) {
-            first_sound_.insert(first_sound_.end(), p.sound.begin(), p.sound.end());
-        }
         pending_.pop_front();
     }
 }
@@ -143,15 +166,13 @@ void VideoPlayer::decode_ahead(std::uint32_t due) {
             finished_ = true;
             return;
         }
+        kept_sound_.insert(kept_sound_.end(), frame->audio[0].begin(), frame->audio[0].end());
         if (sound_ && !frame->audio[0].empty()) {
             sink_.queue(frame->audio[0]);
             queued_total_ += frame->audio[0].size();
         }
         pending_.push_back(
-            {frame->index, std::vector<std::uint8_t>(frame->pixels.begin(), frame->pixels.end()), frame->palette, {}});
-        if (!begun_) {
-            pending_.back().sound.assign(frame->audio[0].begin(), frame->audio[0].end());
-        }
+            {frame->index, std::vector<std::uint8_t>(frame->pixels.begin(), frame->pixels.end()), frame->palette});
     }
 }
 
@@ -192,6 +213,7 @@ void VideoPlayer::advance(std::uint64_t micros) {
     const auto due = static_cast<std::uint32_t>(std::min<std::uint64_t>(due64, frames));
     decode_ahead(due);
     show_due(due);
+    drop_old_sound(format_.bytes_per_second());
     if (!finished_ && decoder_->done() && pending_.empty() && clock_ >= std::uint64_t{frames} * frame_micros_) {
         finished_ = true;
     }
@@ -209,6 +231,12 @@ VideoSequenceScreen::VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoad
                                          LogoLoader logos)
     : steps_(std::move(steps)), loader_(std::move(loader)), fit_(fit), pace_(pace), logos_(std::move(logos)) {
     start_next();
+}
+
+void VideoSequenceScreen::sound_device_came() {
+    if (player_) {
+        player_->sound_device_came();
+    }
 }
 
 // Opens the film or the logo of a step; false = it is not there.
