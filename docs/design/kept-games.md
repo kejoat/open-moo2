@@ -150,6 +150,9 @@ Only a full disk or a folder without the right to write is left as a reason.
 >
 > "Auf Platz 3 liegt eine andere Partie: [Herrscher], Sternzeit 3520.0. Eine Kopie ist gerade nicht möglich. Speicherst du hier, ist sie verloren. Trotzdem hier speichern?"
 
+Of a game of several people this box, the one about a failed save and the questions of *Continue* name no ruler but the number of people ("3 people",
+"3 Personen"), for everybody at the computer reads them (#572, #1951).
+
 ENTER does not count in this box, for the player has just pressed it behind the name of his save; YES needs the mouse or its key. The cause in
 detail (disk, folder) goes to the log. **F5** does not ask: it says that the game could not be saved, and writes nothing. A game of **Classic** is written, as in the original; the log says it.
 

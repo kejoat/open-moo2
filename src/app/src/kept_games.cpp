@@ -113,9 +113,13 @@ std::string origin_of(const Session& session) {
                        session.origin_sha256);
 }
 
-// The ruler of the person whose game it is, UTF-8.
+// Whose game it is, for a question (UTF-8): the ruler of its person. Of several people only how many they are, for
+// whoever sits at this computer reads it (#572, #1951).
 std::string ruler_of(const Session& session, const save::SaveFile& save) {
     const auto seats = save::living_seats(save);
+    if (seats.size() > 1) {
+        return std::format("{} {}", seats.size(), session.language == Language::german ? "Personen" : "people");
+    }
     const std::size_t empire = seats.empty() ? 0 : seats.front().empire;
     return empire < save.players.size() ? data_name(session, save.players[empire].leader) : std::string{};
 }
