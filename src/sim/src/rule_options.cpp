@@ -1643,6 +1643,54 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "that cost up to 250 research points. The other start levels stay as they are.",
      "1.31: Bei einem durchschnittlichen Start kennst du sechs Forschungsgebiete. Option: Jedes Reich kennt dann auch "
      "die Technologien, die bis zu 250 Forschungspunkte kosten. Die anderen Startstufen bleiben, wie sie sind."},
+    {"opt.newgame.race_picks_0", O, false, true, "Picks for your own race: 0", "Picks für das eigene Volk: 0",
+     "1.31: a race you put together has 10 picks. Option: it has 0. Weak sides still give at most 10 back. The score "
+     "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "
+     "computer players stay as they are. In a campaign its author sets the number.",
+     "1.31: Ein selbst zusammengestelltes Volk hat 10 Picks. Option: Es hat 0. Schwächen bringen weiter höchstens "
+     "10 zurück. Die Wertung zählt wie mit 10 Picks: Jeder davon, der übrig bleibt, bringt 10 %, mehr ausgeben "
+     "kostet nichts. Fertige Völker und Computergegner bleiben, wie sie sind. In einer Kampagne legt ihr Autor die "
+     "Zahl fest."},
+    {"opt.newgame.race_picks_15", O, false, true, "Picks for your own race: 15", "Picks für das eigene Volk: 15",
+     "1.31: a race you put together has 10 picks. Option: it has 15. Weak sides still give at most 10 back. The score "
+     "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "
+     "computer players stay as they are. In a campaign its author sets the number.",
+     "1.31: Ein selbst zusammengestelltes Volk hat 10 Picks. Option: Es hat 15. Schwächen bringen weiter höchstens "
+     "10 zurück. Die Wertung zählt wie mit 10 Picks: Jeder davon, der übrig bleibt, bringt 10 %, mehr ausgeben "
+     "kostet nichts. Fertige Völker und Computergegner bleiben, wie sie sind. In einer Kampagne legt ihr Autor die "
+     "Zahl fest."},
+    {"opt.newgame.race_picks_20", O, false, true, "Picks for your own race: 20", "Picks für das eigene Volk: 20",
+     "1.31: a race you put together has 10 picks. Option: it has 20. Weak sides still give at most 10 back. The score "
+     "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "
+     "computer players stay as they are. In a campaign its author sets the number.",
+     "1.31: Ein selbst zusammengestelltes Volk hat 10 Picks. Option: Es hat 20. Schwächen bringen weiter höchstens "
+     "10 zurück. Die Wertung zählt wie mit 10 Picks: Jeder davon, der übrig bleibt, bringt 10 %, mehr ausgeben "
+     "kostet nichts. Fertige Völker und Computergegner bleiben, wie sie sind. In einer Kampagne legt ihr Autor die "
+     "Zahl fest."},
+    {"opt.newgame.race_picks_25", O, false, true, "Picks for your own race: 25", "Picks für das eigene Volk: 25",
+     "1.31: a race you put together has 10 picks. Option: it has 25. Weak sides still give at most 10 back. The score "
+     "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "
+     "computer players stay as they are. In a campaign its author sets the number.",
+     "1.31: Ein selbst zusammengestelltes Volk hat 10 Picks. Option: Es hat 25. Schwächen bringen weiter höchstens "
+     "10 zurück. Die Wertung zählt wie mit 10 Picks: Jeder davon, der übrig bleibt, bringt 10 %, mehr ausgeben "
+     "kostet nichts. Fertige Völker und Computergegner bleiben, wie sie sind. In einer Kampagne legt ihr Autor die "
+     "Zahl fest."},
+    {"opt.newgame.race_picks_30", O, false, true, "Picks for your own race: 30", "Picks für das eigene Volk: 30",
+     "1.31: a race you put together has 10 picks. Option: it has 30. Weak sides still give at most 10 back. The score "
+     "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "
+     "computer players stay as they are. In a campaign its author sets the number.",
+     "1.31: Ein selbst zusammengestelltes Volk hat 10 Picks. Option: Es hat 30. Schwächen bringen weiter höchstens "
+     "10 zurück. Die Wertung zählt wie mit 10 Picks: Jeder davon, der übrig bleibt, bringt 10 %, mehr ausgeben "
+     "kostet nichts. Fertige Völker und Computergegner bleiben, wie sie sind. In einer Kampagne legt ihr Autor die "
+     "Zahl fest."},
+    {"opt.newgame.race_picks_5", O, false, true, "Picks for your own race: 5", "Picks für das eigene Volk: 5",
+     "1.31: a race you put together has 10 picks. Option: it has 5. Weak sides still give at most 10 back. The score "
+     "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "
+     "computer players stay as they are. In a campaign its author sets the number.",
+     "1.31: Ein selbst zusammengestelltes Volk hat 10 Picks. Option: Es hat 5. Schwächen bringen weiter höchstens "
+     "10 zurück. Die Wertung zählt wie mit 10 Picks: Jeder davon, der übrig bleibt, bringt 10 %, mehr ausgeben "
+     "kostet nichts. Fertige Völker und Computergegner bleiben, wie sie sind. In einer Kampagne legt ihr Autor die "
+     "Zahl fest."},
     {"opt.newgame.room_for_ships", O, true, true, "Room for more ships in large games",
      "Platz für mehr Schiffe in großen Spielen",
      "1.31: all empires together have at most 500 ships and 250 colonies, and the last free places go to you first. "
@@ -1747,7 +1795,15 @@ constexpr std::array<RuleChoice::Way, 3> kEachTechWays{
     {{"", "off", "aus"},
      {"opt.research.repeat_each_tech", "full price", "voller Preis"},
      {"opt.research.repeat_each_tech_half", "half price", "halber Preis"}}};
-constexpr std::array<RuleChoice, 3> kChoices{{
+// A click goes from the original's 10 up to 30, then to the small budgets.
+constexpr std::array<RuleChoice::Way, 7> kRacePickWays{{{"", "10", "10"},
+                                                        {"opt.newgame.race_picks_15", "15", "15"},
+                                                        {"opt.newgame.race_picks_20", "20", "20"},
+                                                        {"opt.newgame.race_picks_25", "25", "25"},
+                                                        {"opt.newgame.race_picks_30", "30", "30"},
+                                                        {"opt.newgame.race_picks_0", "0", "0"},
+                                                        {"opt.newgame.race_picks_5", "5", "5"}}};
+constexpr std::array<RuleChoice, 4> kChoices{{
     {"Two ships in each other's black hole", "Zwei Schiffe im Schwarzen Loch des anderen",
      "Two ships hold each other in black holes, and both are due in the same round. Original: the attacker's ship is "
      "lost and the defender's is free (at the invaders' home the other way round). Both: both are lost. Defender: his "
@@ -1783,6 +1839,16 @@ constexpr std::array<RuleChoice, 3> kChoices{{
      "wählen kann, bekommt die nächste durch das Los. Völker, die alles auf einmal bekommen, bleiben, wie sie sind. "
      "Ein Klick wählt die nächste Möglichkeit.",
      kEachTechWays},
+    {"Picks for your own race", "Picks für das eigene Volk",
+     "How many picks you have when you put your own race together. Original: 10. With another number the score counts "
+     "as with 10: each of those 10 picks left over adds 10 %, spending more costs nothing. Weak sides still give at "
+     "most 10 back. Ready-made races and computer players stay as they are; in a campaign its author sets the number. "
+     "Click for the next number.",
+     "Wie viele Picks du hast, wenn du dein eigenes Volk zusammenstellst. Original: 10. Mit einer anderen Zahl zählt "
+     "die Wertung wie mit 10: Jeder dieser 10 Picks, der übrig bleibt, bringt 10 %, mehr ausgeben kostet nichts. "
+     "Schwächen bringen weiter höchstens 10 zurück. Fertige Völker und Computergegner bleiben, wie sie sind. In "
+     "einer Kampagne legt ihr Autor die Zahl fest. Ein Klick wählt die nächste Zahl.",
+     kRacePickWays},
 }};
 
 // The ids a preset switches on, sorted.

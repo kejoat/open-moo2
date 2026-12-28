@@ -126,6 +126,9 @@ Transition PicksAgainScreen::handle(const InputEvent& event) {
                 return accept_ ? accept_(state_.race().to_picks()) : Transition::pop();
             }
             shown_ = state_;
+            if (state_.begin_again_if_stuck(rules)) {
+                OPENMOO2_LOG_DEBUG("ui", "picks again: no way back by clicks, the owned race again");
+            }
             warn(kRefusedAccept);
             OPENMOO2_LOG_DEBUG("ui", "picks again: refused, not acceptable");
         }

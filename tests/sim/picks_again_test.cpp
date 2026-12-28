@@ -276,3 +276,172 @@ TEST_CASE("picks again: the text form", "[sim][commands][picks-again]") {
     bad.back() = '9';
     CHECK_FALSE(parse_command(bad).has_value());
 }
+
+TEST_CASE("picks again: with another budget a race gets its 4 picks as with the original's 10 (#1887)",
+          "[sim][commands][picks-again]") {
+    CustomRace owned;  // spends 6 picks; with two abilities on top more than 10
+    owned.stat[kGrowth] = 3;
+    REQUIRE(10 - owned.picks_left(race_rules()) == 6);
+    CustomRace dear = owned;
+    dear.ability[kMachineBody] = true;
+    dear.ability[14] = true;
+    const int much = 10 - dear.picks_left(race_rules());
+    REQUIRE(much > 10);
+
+    // What the screen of the technology offers to a race of this record, with this budget of the rule.
+    const auto offered = [](const CustomRace& race, std::optional<int> budget) {
+        TurnRules rules = classic();
+        rules.picks_again.creation_picks = budget;
+        auto s = std::make_unique<TurnState>();
+        s->num_players = 1;
+        const auto bytes = record_of_race(rules.picks_again, race);
+        for (std::size_t k = 0; k < kPickBytes; ++k) {
+            s->players.w8(0, 0x89F + static_cast<int>(k), static_cast<std::uint8_t>(bytes[k]));
+        }
+        s->players.w8(0, 0x155, 3);
+        const auto pending = pending_picks_again(*s, rules.picks_again, 0);
+        REQUIRE(pending.has_value());
+        const PicksAgain screen{rules.picks_again.race, *pending, true};
+        // The order that changes nothing is accepted exactly when the screen could be.
+        const Command same{.player = 0, .order = ChoosePicksAgain{.picks = race.to_picks()}};
+        const CommandResult done = apply_command(*s, rules, same);
+        INFO(done.message);
+        CHECK(done.ok() == screen.acceptable(rules.picks_again.race));
+        return screen.picks_left(rules.picks_again.race);
+    };
+    CHECK(offered(owned, std::nullopt) == 4 + kPicksAgainBonus);
+    CHECK(offered(owned, 30) == 4 + kPicksAgainBonus);  // the leftover of 10 picks, not of 30
+    CHECK(offered(owned, 5) == kPicksAgainBonus);       // spent 6 of 5: nothing left, not less than nothing
+    CHECK(offered(owned, 0) == kPicksAgainBonus);
+    CHECK(offered(dear, 30) == kPicksAgainBonus);
+    CHECK(offered(dear, std::nullopt) == kPicksAgainBonus);  // also without the rule: never less than nothing
+}
+
+namespace {
+// The window of the technology for a race held by a record, as pending_picks_again opens it.
+struct Window {
+    TurnRules rules;
+    std::unique_ptr<TurnState> state = std::make_unique<TurnState>();
+    CustomRace owned;
+    PicksAgain screen;
+};
+
+Window window_of(const CustomRace& race, const RaceRules& prices, std::optional<int> budget) {
+    Window w;
+    w.rules = classic();
+    w.rules.picks_again.race = prices;
+    w.rules.picks_again.creation_picks = budget;
+    w.state->num_players = 1;
+    const auto bytes = record_of_race(w.rules.picks_again, race);
+    for (std::size_t k = 0; k < kPickBytes; ++k) {
+        w.state->players.w8(0, 0x89F + static_cast<int>(k), static_cast<std::uint8_t>(bytes[k]));
+    }
+    w.state->players.w8(0, 0x155, 3);
+    const auto pending = pending_picks_again(*w.state, w.rules.picks_again, 0);
+    REQUIRE(pending.has_value());
+    w.owned = *pending;
+    w.screen = PicksAgain{w.rules.picks_again.race, *pending, true};
+    return w;
+}
+
+// The score the end counts for the race as the window has it: the original's 10 picks and the 4.
+int counted_at_the_end(const Window& w) {
+    const CustomRace& now = w.screen.race();
+    const int spent = now.limits.picks - now.picks_left(w.rules.picks_again.race);
+    return 100 + 10 * std::max(0, 14 - spent);
+}
+}  // namespace
+
+TEST_CASE("picks again: the window shows the score the end counts (#1887)", "[sim][race][picks-again]") {
+    CustomRace ten;  // spends exactly 10
+    ten.stat[kGrowth] = 3;
+    ten.ability[kMachineBody] = true;
+    REQUIRE(10 - ten.picks_left(race_rules()) == 10);
+    for (const std::optional<int> budget : {std::optional<int>{}, std::optional<int>{5}, std::optional<int>{30}}) {
+        Window w = window_of(ten, race_rules(), budget);
+        CHECK(w.screen.score_percent(w.rules.picks_again.race) == 140);
+        (void)w.screen.click_stat(w.rules.picks_again.race, kFood, 1);  // takes the 4 picks
+        CHECK(w.screen.picks_left(w.rules.picks_again.race) == 0);
+        CHECK(w.screen.score_percent(w.rules.picks_again.race) == counted_at_the_end(w));
+        CHECK(w.screen.score_percent(w.rules.picks_again.race) == 100);
+    }
+    CustomRace dear = ten;  // spent 30 picks of the rule, say
+    dear.ability[14] = true;
+    dear.ability[2] = true;
+    REQUIRE(10 - dear.picks_left(race_rules()) > 14);
+    const Window w = window_of(dear, race_rules(), 30);
+    CHECK(w.screen.score_percent(w.rules.picks_again.race) == 100);
+}
+
+TEST_CASE("picks again: whatever a race was made of and whatever was clicked, ACCEPT can be reached (#1887)",
+          "[sim][commands][picks-again]") {
+    std::uint32_t seed = 1887;
+    const auto draw = [&seed](int limit) {
+        seed = seed * 1103515245U + 12345U;
+        return static_cast<int>((seed >> 8U) % static_cast<std::uint32_t>(limit));
+    };
+    for (int round = 0; round < 4000; ++round) {
+        CAPTURE(round);
+        RaceRules prices = race_rules();
+        if (round % 2 == 1) {  // a mod's prices, also with signs of its own
+            for (auto& group : prices.stat_cost) {
+                for (auto& cost : group) {
+                    cost = draw(31) - 10;
+                }
+            }
+            for (auto& cost : prices.ability_cost) {
+                cost = draw(31) - 10;
+            }
+        }
+        // Races of 0 to 50 picks and more: a campaign, a lost companion file, a mod.
+        CustomRace race;
+        for (std::size_t g = 0; g < kStatGroups; ++g) {
+            race.stat[g] = static_cast<std::uint8_t>(draw(3) == 0 ? 1 + draw(3) : 0);
+        }
+        for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+            const std::size_t other = CustomRace::opposite(a);
+            race.ability[a] = draw(5) == 0 && (other >= kAbilityOptions || !race.ability[other]);
+        }
+        if (race.ability[kRockEater]) {
+            race.stat[kFood] = 0;
+        }
+        const std::optional<int> budget = draw(2) == 0 ? std::optional<int>{} : std::optional<int>{draw(7) * 5};
+        Window w = window_of(race, prices, budget);
+        const RaceRules& r = w.rules.picks_again.race;
+        REQUIRE(w.screen.acceptable(r));  // as it opens
+        for (int click = 0; click < 30; ++click) {
+            if (draw(2) == 0) {
+                (void)w.screen.click_stat(r, static_cast<std::size_t>(draw(9)), static_cast<std::size_t>(draw(3)));
+            } else {
+                (void)w.screen.click_ability(r, static_cast<std::size_t>(draw(22)));
+            }
+        }
+        if (!w.screen.acceptable(r)) {
+            if (w.screen.begin_again_if_stuck(r)) {
+                CHECK(w.screen.acceptable(r));
+            } else {
+                CHECK(w.screen.way_back(r));
+            }
+        }
+        // The race as owned is always taken as an order.
+        const Command same{.player = 0, .order = ChoosePicksAgain{.picks = w.owned.to_picks()}};
+        const CommandResult done = apply_command(*w.state, w.rules, same);
+        INFO(done.message);
+        CHECK(done.ok());
+    }
+}
+
+TEST_CASE("picks again: a refused ACCEPT without a way back begins again, with the original's numbers never (#1887)",
+          "[sim][race][picks-again]") {
+    // The original's prices and a race of 10 picks: whatever is taken can be given back.
+    CustomRace ten;
+    ten.stat[kGrowth] = 3;
+    ten.ability[kMachineBody] = true;
+    Window w = window_of(ten, race_rules(), std::nullopt);
+    const RaceRules& r = w.rules.picks_again.race;
+    (void)w.screen.click_stat(r, kFood, 1);  // 4 and 3 of the 4 picks there are
+    (void)w.screen.click_stat(r, 2, 1);
+    REQUIRE_FALSE(w.screen.acceptable(r));
+    CHECK_FALSE(w.screen.begin_again_if_stuck(r));
+    CHECK(w.screen.race().stat[kFood] == 2);  // the choice stays, as the original keeps it
+}

@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 
+#include "openmoo2/sim/custom_race.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 
 using namespace openmoo2;
@@ -562,4 +564,32 @@ TEST_CASE("rule options: a rule with three ways is one choice (#756)", "[options
     CHECK(on.size() == 3);
     set_rule_choice(on, *choice, 0);
     CHECK(on == before);
+}
+
+TEST_CASE("rule options: the picks of an own race are one line with seven numbers, Remake only (#1887)", "[options]") {
+    const auto reg = rule_option_registry();
+    const RuleChoice* const choice = rule_choice_of("opt.newgame.race_picks_30");
+    REQUIRE(choice != nullptr);
+    REQUIRE(choice->ways.size() == 7);
+    std::vector<std::string> on;
+    std::vector<std::string_view> numbers;
+    for (std::size_t click = 0; click < 7; ++click) {
+        const std::size_t way = rule_choice_way(*choice, on);
+        numbers.push_back(choice->ways[way].name_en);
+        CHECK(validate_rule_options(reg, RuleMode::remake, on));
+        CHECK(static_cast<bool>(validate_rule_options(reg, RuleMode::classic, on)) == on.empty());  // not in Classic
+        set_rule_choice(on, *choice, (way + 1) % choice->ways.size());
+    }
+    CHECK(numbers == std::vector<std::string_view>{"10", "15", "20", "25", "30", "0", "5"});
+    CHECK(on.empty());
+    for (std::size_t k = 1; k < choice->ways.size(); ++k) {
+        const RuleOptionDef* const def = find_rule_option(reg, choice->ways[k].id);
+        REQUIRE(def != nullptr);
+        CHECK_FALSE(def->recommended);
+        CHECK_FALSE(available_in(*def, RuleMode::classic));
+        CHECK(chosen_race_picks(std::vector<std::string>{std::string{def->id}}) ==
+              std::stoi(std::string{choice->ways[k].name_en}));
+    }
+    CHECK(std::ranges::count_if(
+              reg, [&](const RuleOptionDef& d) { return rule_choice_of(d.id) == choice && has_rule_line(d); }) == 1);
 }

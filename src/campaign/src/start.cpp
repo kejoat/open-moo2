@@ -511,6 +511,9 @@ bool fewer_stars(std::string_view id) noexcept {
 }  // namespace
 
 bool rule_is_open(const Campaign& campaign, std::string_view id) noexcept {
+    if (id.starts_with("opt.newgame.race_picks_")) {
+        return false;  // the campaign's author sets the number with the own race
+    }
     if (fewer_stars(id) && std::ranges::none_of(campaign.open.open_rules, fewer_stars) &&
         std::ranges::none_of(campaign.rule_options, fewer_stars)) {
         return false;

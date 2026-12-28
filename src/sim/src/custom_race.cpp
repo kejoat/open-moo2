@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -67,6 +68,31 @@ std::size_t CustomRace::opposite(std::size_t index) noexcept {
         default:
             return kAbilityOptions;
     }
+}
+
+std::optional<int> chosen_race_picks(std::span<const std::string> enabled) noexcept {
+    // In the order of the window's clicks (rule_options.cpp): of two in a file changed by hand both take the same.
+    constexpr std::array<std::pair<std::string_view, int>, 6> kBudgets{{{"opt.newgame.race_picks_15", 15},
+                                                                        {"opt.newgame.race_picks_20", 20},
+                                                                        {"opt.newgame.race_picks_25", 25},
+                                                                        {"opt.newgame.race_picks_30", 30},
+                                                                        {"opt.newgame.race_picks_0", 0},
+                                                                        {"opt.newgame.race_picks_5", 5}}};
+    for (const auto& [id, picks] : kBudgets) {
+        if (std::ranges::find(enabled, id) != enabled.end()) {
+            return picks;
+        }
+    }
+    return std::nullopt;
+}
+
+RaceLimits race_limits_of(std::span<const std::string> enabled) noexcept {
+    RaceLimits limits{};
+    if (const std::optional<int> picks = chosen_race_picks(enabled)) {
+        limits.picks = *picks;
+        limits.score_from_original = true;
+    }
+    return limits;
 }
 
 bool any_race_fits(const RaceRules& rules, const RaceLimits& limits) {
@@ -178,6 +204,9 @@ int CustomRace::picks_left(const RaceRules& rules) const noexcept {
 }
 
 int CustomRace::score_percent(const RaceRules& rules) const noexcept {
+    if (limits.score_from_original) {
+        return 100 + 10 * std::max(0, picks_left(rules) - limits.picks + kCustomRaceBudget);
+    }
     const int score = 100 + 10 * picks_left(rules);
     return score < 0 ? 0 : score;  // the screen shows 0 % for any deeper overspending (verified)
 }

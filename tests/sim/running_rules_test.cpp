@@ -91,7 +91,9 @@ TEST_CASE("running rules: the ways of one rule are open or locked together (#109
         set_rule_choice(rules, choice, 2);
         CHECK(rule_changes({std::string{one}}, rules).on == Ids{std::string{other}});
         CHECK(rule_changes({std::string{one}}, rules).off == Ids{std::string{one}});
-        CHECK(with_open_ones(registry, {std::string{one}}, rules) == rules);
+        // A choice that is locked in a running game stays as the game has it (#1887).
+        const bool open = running_mark(one) == RunningMark::open;
+        CHECK(with_open_ones(registry, {std::string{one}}, rules) == (open ? rules : Ids{std::string{one}}));
         CHECK(validate_rule_options(registry, RuleMode::remake, rules).has_value());
     }
 }

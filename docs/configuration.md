@@ -584,6 +584,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.very_rare_space_monsters: Space monsters very rare
 ##    opt.galaxy.very_rare_specials: Special finds very rare
 ##    opt.newgame.post_warp_start: Start with more technologies
+##    opt.newgame.race_picks_0: Picks for your own race: 0
+##    opt.newgame.race_picks_15: Picks for your own race: 15
+##    opt.newgame.race_picks_20: Picks for your own race: 20
+##    opt.newgame.race_picks_25: Picks for your own race: 25
+##    opt.newgame.race_picks_30: Picks for your own race: 30
+##    opt.newgame.race_picks_5: Picks for your own race: 5
 ##  * opt.newgame.room_for_ships: Room for more ships in large games
 ##    opt.research.dearer_late_fields: Late technologies cost more
 ##    opt.research.keep_surplus: Surplus research is kept
