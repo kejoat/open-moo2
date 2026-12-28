@@ -27,6 +27,8 @@ GAME_ASKED = {
     ("src/app.cpp", "game_save_path"): (1, "the suffix of the save"),
     ("src/app.cpp", "prepare_end_of_game"): (1, "the prices the final score counts"),
     ("src/hotseat.cpp", "seat_rows"): (1, "the same for the score beside a name"),
+    ("src/app.cpp", "issue_command"): (1, "a sale held back between the seats is stored so and recorded so (#2099)"),
+    ("src/app.cpp", "prepare_turn"): (1, "the sales held back take effect in the turn (#2099)"),
     ("src/app.cpp", "zoom_of_turn"): (1, "the turn of a Classic game reads the zoom of the map"),
     ("src/app.cpp", "issue_command"): (1, "which orders of a build screen the journal and the recording keep (#2137)"),
     ("src/app.cpp", "end_turn"): (2, "the order in which several people are calculated; what the colonies list leaves for the turn of a Classic game (#2049)"),

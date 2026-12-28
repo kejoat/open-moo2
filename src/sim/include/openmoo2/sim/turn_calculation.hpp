@@ -68,8 +68,7 @@
 //     a price costs 1, and a branch that stops before a repeatable field ends there; in the Remake the chance of a
 //     breakthrough keeps the whole product.
 //  13 2026-12-28, several people at one computer in the Remake (#2099): the sale of the building that slows foreign
-//  ships
-//     near its star takes effect when the turn runs, and then changes the turns of the ships the zone slows only.
+//     ships near its star takes effect when the turn runs, and then changes the turns of the ships the zone slows only.
 #include <cstdint>
 
 namespace openmoo2::sim {
