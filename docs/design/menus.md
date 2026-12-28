@@ -227,10 +227,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 9 | tracks overlap when the music changes | `music_crossfade` | new (#1877) |
 |  | 10 | music steps back for blasts, boardings and the call of a new turn | `music_ducking` | new (#1877) |
 | Output | 11 | sound device | `sound_device` | new (#1875) |
-|  | 12 | speakers; counts when sound has a place in space | `speakers` | new (#1875) |
-|  | 13 | less hiss | `clean_sound` | new (#1881) |
+|  | 12 | less hiss | `clean_sound` | new (#1881) |
 
-13 rows, 3 headings.
+12 rows, 3 headings.
 
 ### Gameplay
 
@@ -358,6 +357,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `mode` | which game starts; a start parameter does the same |
 | `data_dir`, `save_dir` | folders, wrong ones lock the player out |
 | `window_size`, `fullscreen` | in a window the row "resolution" sets the first; the second is the older form of `start_as` |
+| `speakers` | does nothing until sounds have a place in space (`spatial-sound.md`); the row comes with them |
 | `voice_volume` | does nothing: the game has no voices outside its films. The row comes back when it does something |
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |

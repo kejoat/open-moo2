@@ -278,6 +278,36 @@ TEST_CASE("game sound: a sound that stays where it is, is tried more and more se
     CHECK(film.server.connections == 2);
 }
 
+TEST_CASE("game sound: a film whose chosen device was pulled out gets a new connection (#1875)", "[app][audio]") {
+    for (const bool there : {true, false}) {  // another device went, or the chosen one
+        CAPTURE(there);
+        Play p;
+        app::SoundSystem system = p.system();
+        system.choose = [](const std::string&, bool) {};
+        system.has = [there](const std::string&) { return there; };
+        app::GameSound sound{p.files.get(), system, 100, 100};
+        sound.choose_device("Headphones");
+        MadeUpSink film(p.server);
+        REQUIRE(film.open({kRate, 1}));
+        sound.watch_film(&film);
+        film.queue(std::vector<std::uint8_t>(kRate * 60, 0x80));
+        const auto run = [&](int ticks) {
+            for (int i = 0; i < ticks; ++i) {
+                p.server.now += kTick;
+                film.queued -= std::min(film.queued, std::size_t{440});  // SDL plays into nothing
+                sound.tick();
+            }
+        };
+        run(20);
+        CHECK(p.server.connections == 1);
+        sound.device_gone();
+        run(100);
+        CHECK(p.server.connections == (there ? 1 : 2));
+        CHECK(sound.take_reconnected() != there);  // the film is told to take its sound up
+        CHECK(film.is_open == there);
+    }
+}
+
 TEST_CASE("game sound: a server that hangs is never asked by the game itself, which stays silent (#1579)",
           "[app][audio]") {
     Play p;
