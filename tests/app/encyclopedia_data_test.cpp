@@ -23,6 +23,7 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
@@ -225,7 +226,10 @@ TEST_CASE("encyclopedia: the price of a technology is that of whoever sits at th
     session.sidecar = save::Sidecar{};
     session.sidecar->mode = save::SidecarMode::modern;
     session.sidecar->options = {"opt.research.repeat_each_tech_half"};
-    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    save::Bytes bytes = test::loadable_galaxy_save_bytes();
+    bytes[0x102] = 1;                 // the difficulty
+    bytes[0x25B] = bytes[0x25C] = 0;  // no colonies
+    auto parsed = save::parse_save(bytes, "s.gam");
     REQUIRE(parsed.has_value());
     for (std::size_t p = 0; p < 2; ++p) {
         parsed->players[p].raw[save::kSeatEliminatedOffset] = 0;
@@ -257,6 +261,11 @@ TEST_CASE("encyclopedia: the price of a technology is that of whoever sits at th
     session.viewer = 0;
     session.seats = std::make_shared<app::SeatMemory>();
     const std::int64_t full = research.cost_of(field);
+    // The set-up is right: empire 0 would pay half for this field and empire 1 the whole.
+    const auto state = save::to_research_state(*session.save);
+    REQUIRE(state.has_value());
+    REQUIRE(sim::next_field_cost(state->players, 0, field, research) == (full + 1) / 2);
+    REQUIRE(sim::next_field_cost(state->players, 1, field, research) == full);
     const auto price = [&session, app] {
         const auto book = app::make_book(session);
         REQUIRE(book.has_value());
