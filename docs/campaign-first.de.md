@@ -3,7 +3,7 @@
 [English](campaign-first.md)
 
 Eine Geschichte mit zwei Karten, von Hand in einem Texteditor: ein Ziel, ein Nachbar, der redet, ein Weg, der sich teilt, zwei Enden. Du brauchst OpenMOO2, einmal mit deiner
-Kopie des Spiels gestartet, und keine Programmierkenntnisse. (Das Spiel baut mit dir auch auf fünf Seiten eine Kampagne aus einer Karte: **Kampagne**, **Selbst bauen**.)
+Kopie des Spiels gestartet, und keine Programmierkenntnisse. (Das Spiel baut mit dir auch Kampagnen, mit einem Assistenten und einem Bild der Geschichte: **Kampagne**, **Selbst bauen**.)
 
 **Unter Windows lass dir zuerst die Endungen der Dateien zeigen:** im Fenster eines Ordners "Ansicht", "Einblenden", "Dateinamenerweiterungen". Sonst heißt eine Datei
 `campaign.json` in Wahrheit vielleicht `campaign.json.txt`. Im Editor (Notepad) wähle beim Speichern als Typ "Alle Dateien" und als Codierung "UTF-8".
