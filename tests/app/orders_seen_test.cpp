@@ -22,6 +22,7 @@
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "two_people.hpp"
 
 using namespace openmoo2;
@@ -340,7 +341,12 @@ std::vector<Line> table() {
                                  return sim::SendSpies{.from = 1, .to = 0, .count = 3};
                              }),
         line<sim::OpenBuildScreen>(Seen::nothing, "opens a screen",
-                                   [](Game&) -> Order { return sim::OpenBuildScreen{}; }),
+                                   [](Game& g) -> Order {
+                                       // A game begun now: its screen makes the original's design (#1818).
+                                       g.s.sidecar = save::Sidecar{.mode = save::SidecarMode::modern,
+                                                                   .options = {std::string{sim::kOriginalWays}}};
+                                       return sim::OpenBuildScreen{};
+                                   }),
     };
 }
 

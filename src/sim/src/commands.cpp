@@ -324,12 +324,28 @@ void officer_to_pool(EconomyState& st, const TurnRules& rules, int leader) {
     st.leaders.w16(leader, kLeaderTarget, 0xFFFF);
 }
 
+// The sixth slot holds a support ship: the kind byte of its design is not that of a warship.
+bool support_design_in_slot(const RecordTable& players, int player) {
+    return players.u8(player, kPlayerDesignBase + kDesignRecordBytes * kDesignSlotLargest + 0x11) != 0;
+}
+
+// build_screen_makes_design with the empires' table of whoever asks: inside an order they are in the economy shell.
+bool makes_design(const TurnState& state, const RecordTable& players, const TurnRules& rules, PlayerId player) {
+    if (state.options.tactical_combat_off == 0) {
+        return false;
+    }
+    if (!rules.design.fix_largest_class_simple && state.largest_design != LargestDesign::remake_begun_before) {
+        return true;
+    }
+    return state.largest_design != LargestDesign::original && support_design_in_slot(players, player);
+}
+
 // The design of the largest class as the build screen of the original makes it, into slot 5 (OpenBuildScreen). Where
 // the simple design holds instead, the screen only repairs a support ship in the slot, in the Remake (#1813).
 CommandResult open_build_screen_order(TurnState& ts, const TurnRules& rules, PlayerId player,
                                       std::uint16_t seed_colony) {
     // The order works on the economy shell, which has the empires for the time of it (EconomyLoan).
-    if (!build_screen_makes_design(ts, rules, player)) {
+    if (!makes_design(ts, ts.economy_shell.players, rules, player)) {
         return refuse(
             CommandRefusal::unsupported,
             std::format("the build screen of empire {} makes no design: tactical battles {}, simple design of "
@@ -916,21 +932,8 @@ CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
 
 }  // namespace
 
-namespace {
-// The sixth slot holds a support ship: the kind byte of its design is not that of a warship.
-bool support_design_in_slot(const RecordTable& players, int player) {
-    return players.u8(player, kPlayerDesignBase + kDesignRecordBytes * kDesignSlotLargest + 0x11) != 0;
-}
-}  // namespace
-
 bool build_screen_makes_design(const TurnState& state, const TurnRules& rules, PlayerId player) {
-    if (state.options.tactical_combat_off == 0) {
-        return false;
-    }
-    if (!rules.design.fix_largest_class_simple && state.largest_design != LargestDesign::remake_begun_before) {
-        return true;
-    }
-    return state.largest_design != LargestDesign::original && support_design_in_slot(state.players, player);
+    return makes_design(state, state.players, rules, player);
 }
 
 bool ship_takes_orders(const TurnState& ts, int ship) {
