@@ -47,6 +47,7 @@ struct Places {
     std::int32_t answers_top = 0;
     render::Rect answer_more{}, answer_less{};
     std::vector<render::Rect> ways{}, way_names{};
+    std::size_t first_way = 0;  // the number of the first of them: a station written by hand can have many
 
     // The campaign.
     render::Rect campaign_title{};
