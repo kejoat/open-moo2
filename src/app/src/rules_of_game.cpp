@@ -123,6 +123,8 @@ RulesOfGame::Tables* RulesOfGame::Made::tables(const RuleChangeLines& changes, s
     }
     read->design.stop_sums = true;
     read->combat.stop_sums = true;
+    read->leaders.stop_sums = true;
+    read->economy.stop_sums = true;
     read->ruleset = base->raw->ruleset;
     read->own = base->raw->own;
     OPENMOO2_LOG_DEBUG("app", "rule tables with {} changed numbers made, SHA-256 {}", changes.lines().size(),
@@ -322,6 +324,8 @@ Expected<RulesOfGame, std::string> load_rules(const Options& options, std::vecto
     // Own numbers can leave 16 bits as a mod's can: sums stop there (#1984, #2078).
     rules->design.stop_sums = rules->own;
     rules->combat.stop_sums = rules->own;
+    rules->leaders.stop_sums = rules->own;
+    rules->economy.stop_sums = rules->own;
     return RulesOfGame{std::make_shared<const content::GameRules>(std::move(*rules))};
 }
 

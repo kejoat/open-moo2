@@ -240,6 +240,14 @@ LeaderOrderResult run_leader_steps(TurnState& ts, const TurnRules& rules, Player
                 if (r = run([&](Leaders& l) { cost = l.officer_cost(me, lid); }); !r.ok()) {
                     return r;
                 }
+                bool place = true;
+                if (r = run([&](Leaders& l) { place = l.has_place(lid, me, true); }); !r.ok()) {
+                    return r;
+                }
+                if (!place) {
+                    return refuse(LeaderRefusal::not_possible,
+                                  std::format("empire {} has no place for leader {}", me, lid));
+                }
                 const int have = treasury(ts, me);
                 if (have < cost) {
                     return refuse(LeaderRefusal::cannot_afford,
@@ -319,9 +327,20 @@ LeaderOrderResult answer_leader_offer(TurnState& ts, const TurnRules& rules, Pla
         return refuse(LeaderRefusal::not_possible, std::format("no leader waits for an answer of empire {}", me));
     }
     int cost = 0;
-    if (std::string e = run_leader_routine(ts, rules, [&](Leaders& l) { cost = l.officer_cost(me, *lid); });
+    bool place = true;
+    if (std::string e = run_leader_routine(ts, rules,
+                                           [&](Leaders& l) {
+                                               cost = l.officer_cost(me, *lid);
+                                               place = l.has_place(*lid, me, accept);
+                                               if (!place) {
+                                                   l.withdraw_offer(*lid, me);
+                                               }
+                                           });
         !e.empty()) {
         return refuse(LeaderRefusal::not_possible, std::move(e));
+    }
+    if (!place) {
+        return LeaderOrderResult{};  // nothing is paid and nobody joins (#2117)
     }
     const int have = treasury(ts, me);
     if (accept && have < cost) {

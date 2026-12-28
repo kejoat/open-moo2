@@ -318,6 +318,12 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
                            row.cost, view_.treasury);
         return notice(text_of(art_->texts, kHTooExpensive, {view_.treasury, std::string_view{full}, row.cost}));
     }
+    if (row.no_place) {  // a game with a mod's numbers, saved before a limit was narrowed (#2117)
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, no place", row.record);
+        const Bilingual text{"All places are taken. Dismiss a leader of this kind first.",
+                             "Alle Plätze sind besetzt. Entlasse zuerst einen Anführer dieser Art."};
+        return notice(render::utf8_to_font_text(text.in(art_->texts.language)));
+    }
     auto art = load_leader_offer_art(*host_.assets, row, art_->rules, LeaderOfferMode::leaders_screen);
     if (!art) {
         OPENMOO2_LOG_WARN("ui", "leaders screen: {}", art.error());
@@ -337,6 +343,7 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
     };
     auto box = std::make_unique<LeaderOfferScreen>(*art, row, page(), LeaderOfferMode::leaders_screen, view_.treasury,
                                                    std::string{}, std::move(answer));
+    box->set_skill_help(host_.skill_help);
     follow_extras();
     if (extras_.gifts) {
         box->set_brings(gift_words(art_->texts, row.gifts, extras_.language));

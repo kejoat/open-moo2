@@ -37,6 +37,7 @@ Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(scalar(f, "leaders.hero_value_b", r.hero_value_b, 0, 10000));
     OPENMOO2_TRY(scalar(f, "leaders.hero_divisor", r.hero_divisor, 1, 1000));
     OPENMOO2_TRY(scalar(f, "leaders.no_famous_leader", r.no_famous_leader, 0, 66));
+    OPENMOO2_TRY(scalar(f, "leaders.cost_scale", r.cost_scale, 0, 1000));
     OPENMOO2_LOG_TRACE("sim", "economy rules read");
     return r;
 }

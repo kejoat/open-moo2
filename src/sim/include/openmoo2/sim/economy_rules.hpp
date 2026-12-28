@@ -35,11 +35,13 @@ struct EconomyRules {
     std::array<std::int32_t, 8> ground_force_base{};     // by planet size
     std::array<std::int32_t, 3> buy_rate{};  // BC per missing point: above half the cost, down to a tenth, below
     // Of the leaders' tables, which the economy and the spies read too (leaders.level_start, .hero_value_a,
-    // .hero_value_b, .hero_divisor, .no_famous_leader): the experience a level begins with, the discount of a famous
-    // one, and who is never famous. The values of the original where no file is read.
+    // .hero_value_b, .hero_divisor, .no_famous_leader, .cost_scale): the experience a level begins with, the discount
+    // of a famous one, and who is never famous. The values of the original where no file is read.
     std::array<std::int32_t, 6> level_start{0, 60, 150, 300, 500, 1000};
     std::int32_t hero_value_a = 600, hero_value_b = 900, hero_divisor = 10;
     std::int32_t no_famous_leader = 66;
+    std::int32_t cost_scale = 10;  // leaders.cost_scale: the pay follows the hire price
+    bool stop_sums = false;        // as LeaderRules::stop_sums
     // What an empire gets back for a finished building 11 that it gives up: half its cost.
     [[nodiscard]] std::int32_t base_refund() const noexcept { return building_cost[11] / 2; }
     // fix.colony.garrison_limit (set per game, not read from files): ground units within the limit by population stay

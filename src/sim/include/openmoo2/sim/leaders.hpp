@@ -90,6 +90,9 @@ public:
     // ---- hiring and assignment ----
     void gift_techs(int player, int lid);
     void commit(int lid, int player, bool hire);
+    // Only a game with its own numbers can have no place for an offered leader (#2117); else `has_place` is true.
+    [[nodiscard]] bool has_place(int lid, int player, bool hire) const;
+    void withdraw_offer(int lid, int player);
     void assign_colony(int player, int lid, int star, int travel);
     void assign_ship(int lid, int ship, int travel);
 
@@ -110,6 +113,7 @@ public:
     void turn();
 
 private:
+    [[nodiscard]] bool own_limits() const;
     // Fields of a leader record.
     [[nodiscard]] int status(int lid) const { return s_.leaders.u8(lid, 0x39); }
     [[nodiscard]] int employer(int lid) const { return s_.leaders.i8(lid, 0x3A); }

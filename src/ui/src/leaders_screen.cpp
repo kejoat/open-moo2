@@ -230,7 +230,8 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
             status = row.place;
             break;
         case 4:
-            status = format_h(art.texts, kHForHire, 30 - row.timer);
+            // The original prints 30 less the age, the lifetime of its offers; a mod's can be another (#2117).
+            status = format_h(art.texts, kHForHire, art.rules.offer_lifetime + 1 - row.timer);
             status_colours = kRed;
             break;
         default:  // 5: a hero who waits at a star; the original lists him when a save names an empire there

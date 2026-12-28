@@ -37,6 +37,9 @@ struct LeaderRules {
     std::int32_t range_cap = 0;
     std::array<std::int32_t, 2> never_offered{};
     std::int32_t cost_scale = 0;
+    // The game has numbers of its own (mods): sums stay in 16 bits (kept16.hpp), and nobody pays for a leader who
+    // finds no place (#2117). Set per game, not read from files.
+    bool stop_sums = false;
     std::int32_t hero_value_a = 0;
     std::int32_t hero_value_b = 0;
     std::int32_t hero_divisor = 0;
