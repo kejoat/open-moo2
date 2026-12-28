@@ -284,7 +284,8 @@ opening (without icons) and again after a box of an order. So:
 - a single ship: its button loses its field when its icon gets one, the number stays, and every notice closes with Escape;
 - the table outlives the visit. The list opens without the field of the icon, so the RETURN of the longer list before stands at
   the first place of the box: the first notice of the second visit ignores Escape, too (*verified*). The fleets and the leaders
-  overwrite the places (*verified*), the map, the colonies, the races and the info screen do not; what a turn leaves is *open*.
+  overwrite the places (*verified*), the map, the colonies, the races and the info screen do not; what a turn leaves is *open*: in one recorded turn a key of an
+  earlier turn was still there, the same turn from a fresh load had none.
 
 In the same way a question can lose its Y or N after a question answered with NO (*static*). Classic does the same
 (`PlanetsFieldTable`, cleared by the fleets, the leaders and a new date); the Remake closes every notice with Escape.
