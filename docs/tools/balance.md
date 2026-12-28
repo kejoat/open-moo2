@@ -13,7 +13,7 @@ the results are compared game by game. It needs the player's data, so it runs on
 ## For a batch: one command, then the guard
 
 ```
-py -3 -I local/tmp/heavy.py --light -- py -3 -I original/tools/balance.py run local/tmp/TASK/sum --program PATH/openmoo2_tests.exe --games 800 --jobs 8
+py -3 -I local/tmp/heavy.py --light -- py -3 -I original/tools/balance.py run local/tmp/TASK/sum --program PATH/openmoo2_tests.exe --games 1600 --jobs 8
 py -3 -I original/tools/balance.py guard local/tmp/TASK/sum
 py -3 -I original/tools/balance.py keep local/tmp/TASK/sum --batch 156
 ```
@@ -29,7 +29,8 @@ py -3 -I original/tools/balance.py keep local/tmp/TASK/sum --batch 156
 
 | Plan | Arms |
 |---|---|
-| `--plan sum` | `O` the original's rules, `M` the original's rules on the maps of the repaired generator, `R` recommended, `D` recommended with other luck |
+| `--plan sum` | `O` the original's rules, `R` the recommended ones of the Remake |
+| `--plan chance` | `R`, and `D`: recommended with other luck; shows how far two games drift apart without any change |
 | `--plan groups` | `O`, and for each group of switches the original's rules with that group alone |
 | `--plan switches --group economy` | `O`, and each switch of the group alone |
 | `--plan without` | `R`, and `R` without each group |
