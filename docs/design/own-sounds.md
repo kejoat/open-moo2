@@ -1,7 +1,7 @@
 # Own music and sounds (issue #1883)
 
-Status 2026-12-28: WAV files of mods and of the player in place of the game's music and sounds. Remake only; Classic looks into no folder. OGG and FLAC need
-a library of others and wait for the owner's answer. For authors and players: [`../modding/sounds.md`](../modding/sounds.md). The rest of the sound: [`sound.md`](sound.md).
+Status 2026-12-28: WAV files of mods and of the player in place of the game's music and sounds. Remake only; Classic looks into no folder. OGG and FLAC are
+decided (S171) and not built yet: "Where FLAC and OGG come in" below. For authors and players: [`../modding/sounds.md`](../modding/sounds.md). The rest of the sound: [`sound.md`](sound.md).
 
 ## Who does what
 
@@ -48,6 +48,24 @@ that is pulled out), the game's own piece begins. A file that another program ho
 
 Tests: `tests/formats/own_sound_test.cpp`, `tests/audio/own_sound_test.cpp`, `tests/app/own_sounds_test.cpp`; fuzz target `fuzz_sound` with seeds of our own making
 (`tests/fuzz/make_sound_seeds.py`). All tones are made by the tests.
+
+## Where FLAC and OGG come in
+
+The libraries belong into `formats`, privately, as Wuffs does. These places know today that a sound is a WAV file:
+
+| Place | What changes |
+|---|---|
+| `mods::mod_format()` in `mods/src/mod.cpp` | the places `sounds/` and `music/` allow `.wav` alone; each further ending is one more line |
+| `sound_file()` in the same file | cuts the four letters of the ending off, asks `sound_place` for the name and `read_wav_shape` for the content. It has to choose by the content, and say which file counts when two have one name |
+| `formats::read_wav_shape` | a reader for each format that gives rate, channels and frames from the head, with the same limits and `SoundFault` |
+| `audio::OwnSound` (`open`, `read`) | the only one that opens and reads samples: `read(first, count)` gives any piece as floating point. Loudness jumps to 100 places and a loop back to the beginning, so a decoder has to jump, or the piece is decoded once |
+| `sounds_of_folder()` and `kOtherKinds` in `app/src/own_sounds.cpp` | the endings of the player's folders, and those that are told as "only WAV" |
+| `sound_fault_text` in `app/src/file_notices.cpp`, the pages for authors | say WAV only |
+| `track_size`, `track_frame` in `app/src/game_sound.hpp` | count a track in bytes of its WAV samples; a packed file has to give the number they would have |
+
+Files are opened by `package::open_packed` alone, as a `formats::ByteSource`; a decoder reads through it and never from a path. The length has to be limited by what comes out, not by the size of
+the file, and again while it is decoded: the head may lie. Everything runs in the program's own thread today, two seconds of sound at each pass; decoding must fit into that or get a thread of its own.
+The fuzz target `fuzz_sound` goes through `OwnSound::open` and `read`, so it sees a new format as soon as they know it.
 
 ## Limits
 
