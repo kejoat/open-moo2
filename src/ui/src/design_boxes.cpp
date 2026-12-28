@@ -367,6 +367,27 @@ void DesignListScroll::drag_to(int from_bottom) {
 
 // ---- shield and computer ----
 
+namespace {
+// What the first field with this point does; the box itself does nothing.
+DesignBoxHit hit_of(const std::vector<DesignBoxField>& fields, Point at) {
+    const auto found = std::ranges::find_if(fields, [at](const DesignBoxField& f) { return f.rect.contains(at); });
+    return found == fields.end() ? DesignBoxHit{} : found->hit;
+}
+}  // namespace
+
+// CANCEL and the lines of the shield or computer box.
+std::vector<DesignBoxField> DesignPartBox::fields() const {
+    const int height = kSystemTop + kPartMiddle + kSystemBottom;
+    const int top = box_top(height);
+    std::vector<DesignBoxField> out{{system_cancel_at(top, height), {.kind = Kind::cancel}}};
+    for (int k = 0; k < static_cast<int>(options.size()); ++k) {
+        const int y = top + kPartFirstRow + kPartPitch * k;
+        out.push_back(
+            {from_corners(kSystemX + 10, y, kSystemX + 600, y + kPartPitch - 1), {.kind = Kind::row, .index = k}});
+    }
+    return out;
+}
+
 // What a point of the shield or computer box hits.
 DesignBoxHit DesignPartBox::hit(Point at) const {
     const int height = kSystemTop + kPartMiddle + kSystemBottom;
@@ -374,16 +395,7 @@ DesignBoxHit DesignPartBox::hit(Point at) const {
     if (!from_corners(kSystemX, top, kSystemX + kSystemWidth, top + height).contains(at)) {
         return {.kind = Kind::outside};
     }
-    if (system_cancel_at(top, height).contains(at)) {
-        return {.kind = Kind::cancel};
-    }
-    for (int k = 0; k < static_cast<int>(options.size()); ++k) {
-        const int y = top + kPartFirstRow + kPartPitch * k;
-        if (from_corners(kSystemX + 10, y, kSystemX + 600, y + kPartPitch - 1).contains(at)) {
-            return {.kind = Kind::row, .index = k};
-        }
-    }
-    return {};
+    return hit_of(fields(), at);
 }
 
 // The help fields.
@@ -452,6 +464,23 @@ int special_middle(std::size_t rows) {
 }
 }  // namespace
 
+// CANCEL, the arrows and the lines in sight of the special box.
+std::vector<DesignBoxField> DesignSpecialBox::fields() const {
+    const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
+    const int top = box_top(height);
+    std::vector<DesignBoxField> out{{system_cancel_at(top, height), {.kind = Kind::cancel}}};
+    if (scroll.scrolls()) {
+        out.push_back({{kSpecialArrowX, top + kSpecialUp, 10, 15}, {.kind = Kind::up}});
+        out.push_back({{kSpecialArrowX, top + kSpecialDown, 10, 15}, {.kind = Kind::down}});
+    }
+    for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < static_cast<int>(options.size()); ++k) {
+        const int y = top + kSpecialFirstRow + kSpecialPitch * k;
+        out.push_back({from_corners(kSystemX + 25, y, kSystemX + 584, y + kSpecialPitch - 1),
+                       {.kind = Kind::row, .index = scroll.first() + k}});
+    }
+    return out;
+}
+
 // What a point of the special box hits.
 DesignBoxHit DesignSpecialBox::hit(Point at) const {
     const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
@@ -459,27 +488,11 @@ DesignBoxHit DesignSpecialBox::hit(Point at) const {
     if (!from_corners(kSystemX, top, kSystemX + kSystemWidth, top + height).contains(at)) {
         return {.kind = Kind::outside};
     }
-    if (system_cancel_at(top, height).contains(at)) {
-        return {.kind = Kind::cancel};
+    const DesignBoxHit on = hit_of(fields(), at);
+    if (on.kind == Kind::none && scroll.scrolls() && Rect{kSpecialArrowX, top + 93, 9, kSpecialTrack}.contains(at)) {
+        return {.kind = Kind::bar, .index = top + 93 + kSpecialTrack - at.y};
     }
-    if (scroll.scrolls()) {
-        if (Rect{kSpecialArrowX, top + kSpecialUp, 10, 15}.contains(at)) {
-            return {.kind = Kind::up};
-        }
-        if (Rect{kSpecialArrowX, top + kSpecialDown, 10, 15}.contains(at)) {
-            return {.kind = Kind::down};
-        }
-        if (Rect{kSpecialArrowX, top + 93, 9, kSpecialTrack}.contains(at)) {
-            return {.kind = Kind::bar, .index = top + 93 + kSpecialTrack - at.y};
-        }
-    }
-    for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < static_cast<int>(options.size()); ++k) {
-        const int y = top + kSpecialFirstRow + kSpecialPitch * k;
-        if (from_corners(kSystemX + 25, y, kSystemX + 584, y + kSpecialPitch - 1).contains(at)) {
-            return {.kind = Kind::row, .index = scroll.first() + k};
-        }
-    }
-    return {};
+    return on;
 }
 
 // The help fields.
@@ -549,57 +562,53 @@ void DesignSpecialBox::draw(Surface& surface, const DesignBoxArt& art, const ren
 
 // ---- weapons ----
 
-// What a point of the weapon box hits.
-DesignBoxHit DesignWeaponBox::hit(Point at) const {
+// The buttons, filters, lines in sight, arcs or racks and modifications of the weapon box.
+std::vector<DesignBoxField> DesignWeaponBox::fields() const {
     const auto n = static_cast<int>(rows.size());
     const WeaponLayout l = weapon_layout(n);
-    if (!from_corners(kWeaponX, l.top, kWeaponX + kWeaponWidth, l.low + kWeaponBottom).contains(at)) {
-        return {.kind = Kind::outside};
-    }
     // CANCEL and ACCEPT keep their distance to the lower picture.
-    if (Rect{539, l.low + 82, 73, 23}.contains(at)) {
-        return {.kind = Kind::cancel};
-    }
-    if (Rect{540, l.low + 130, 72, 23}.contains(at)) {
-        return {.kind = Kind::accept};
-    }
+    std::vector<DesignBoxField> out{{{539, l.low + 82, 73, 23}, {.kind = Kind::cancel}},
+                                    {{540, l.low + 130, 72, 23}, {.kind = Kind::accept}}};
     for (int k = 0; k < 4; ++k) {
         const auto i = static_cast<std::size_t>(k);
-        if (from_corners(kWeaponX + kFilterLeft[i], l.low + 10, kWeaponX + kFilterRight[i], l.low + 34).contains(at)) {
-            return {.kind = Kind::filter, .index = k};
-        }
+        out.push_back({from_corners(kWeaponX + kFilterLeft[i], l.low + 10, kWeaponX + kFilterRight[i], l.low + 34),
+                       {.kind = Kind::filter, .index = k}});
     }
     if (scroll.scrolls()) {
-        const int x = kWeaponX + 604;
-        if (Rect{x, l.list + 1, 10, 15}.contains(at)) {
-            return {.kind = Kind::up};
-        }
-        if (Rect{x, l.low - 14, 10, 15}.contains(at)) {
-            return {.kind = Kind::down};
-        }
-        if (Rect{x + 1, l.list + 20, 9, kWeaponTrack}.contains(at)) {
-            return {.kind = Kind::bar, .index = l.list + 20 + kWeaponTrack - at.y};
-        }
+        out.push_back({{kWeaponX + 604, l.list + 1, 10, 15}, {.kind = Kind::up}});
+        out.push_back({{kWeaponX + 604, l.low - 14, 10, 15}, {.kind = Kind::down}});
     }
     for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < n; ++k) {
         const int y = l.list + kWeaponFirstRow + kWeaponPitch * k;
-        if (from_corners(kWeaponX + 28, y, kWeaponX + 598, y + 12).contains(at)) {
-            return {.kind = Kind::row, .index = scroll.first() + k};
-        }
+        out.push_back(
+            {from_corners(kWeaponX + 28, y, kWeaponX + 598, y + 12), {.kind = Kind::row, .index = scroll.first() + k}});
     }
     const bool rack = racks();
     for (int k = 0; k < 5; ++k) {
         const Rect field = rack
                                ? from_corners(kWeaponX + 119, l.low + 84 + 15 * k, kWeaponX + 204, l.low + 99 + 15 * k)
                                : from_corners(kWeaponX + 119, l.low + 84 + 16 * k, kWeaponX + 211, l.low + 97 + 16 * k);
-        if ((rack || kind == 0) && field.contains(at)) {
-            return {.kind = Kind::rack, .index = k};
+        if (rack || kind == 0) {
+            out.push_back({field, {.kind = Kind::rack, .index = k}});
         }
     }
     for (const auto& [bit, place] : mod_places(*this, l.low)) {
-        if (Rect{place.x, place.y, 140, 13}.contains(at)) {
-            return {.kind = Kind::mod, .index = bit};
-        }
+        out.push_back({{place.x, place.y, 140, 13}, {.kind = Kind::mod, .index = bit}});
+    }
+    return out;
+}
+
+// What a point of the weapon box hits.
+DesignBoxHit DesignWeaponBox::hit(Point at) const {
+    const WeaponLayout l = weapon_layout(static_cast<int>(rows.size()));
+    if (!from_corners(kWeaponX, l.top, kWeaponX + kWeaponWidth, l.low + kWeaponBottom).contains(at)) {
+        return {.kind = Kind::outside};
+    }
+    if (const DesignBoxHit on = hit_of(fields(), at); on.kind != Kind::none) {
+        return on;
+    }
+    if (scroll.scrolls() && Rect{kWeaponX + 605, l.list + 20, 9, kWeaponTrack}.contains(at)) {
+        return {.kind = Kind::bar, .index = l.list + 20 + kWeaponTrack - at.y};
     }
     if (Rect{kWeaponX + 29, l.low + 70, 185, 101}.contains(at)) {
         return {.kind = Kind::panel};

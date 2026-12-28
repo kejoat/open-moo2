@@ -294,7 +294,8 @@ void ScreenStack::handle(const InputEvent& event) {
         }
         return;
     }
-    const bool explains = mark_explains(event) && !screens_.back()->takes_text() && !fields_now().places.empty();
+    const bool explains = mark_explains(event) && !screens_.back()->takes_text() &&
+                          (!fields_now().places.empty() || screens_.back()->lit_point());
     const Screen& top = *screens_.back();
     const bool types =
         (event.key == Key::space && top.takes_text()) || (event.key == Key::enter && event.shift && top.takes_lines());
@@ -633,6 +634,11 @@ bool ScreenStack::mark_key(const InputEvent& event) {
         press_place(*place);
         return true;
     }
+    if (const auto lit = explains && fields.places.empty() ? top.lit_point() : std::nullopt) {
+        by_keys_ = true;
+        explain_lit(*lit);
+        return true;
+    }
     if (fields.places.empty()) {  // the window's own key; the next window has its mark at once
         by_keys_ = true;
         return false;
@@ -772,6 +778,23 @@ void ScreenStack::turn_list(Key key, MarkFields fields) {
         mark_place(fields, whole || moved == 0 ? fields.end_of_list(stood, down) : fields.nearest_in_list(stood));
     }
     follow_mark();
+}
+
+// A right click at a point of the top screen, without moving the pointer: the window goes on lighting what it lit.
+void ScreenStack::explain_lit(render::Point at) {
+    const ScreenHelp areas = screens_.back()->help();
+    if (const auto record = areas.record_at(at); record && help_) {
+        if (auto box = help_(*record, areas.look)) {
+            push(std::move(box));
+            return;
+        }
+    }
+    InputEvent click;
+    click.type = InputEvent::Type::mouse_down;
+    click.button = MouseButton::right;
+    click.pos = at;
+    click.by_mark = true;
+    apply(screens_.back()->handle(click));
 }
 
 // Sends the click the way of the mouse, so no rule of a screen has a second way.

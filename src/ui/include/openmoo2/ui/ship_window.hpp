@@ -76,6 +76,17 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return typing_ && text_tools() != nullptr && name_field().contains(press);
     }
+    // The name; in a window without one to change every key of the mark closes it, as a click does.
+    [[nodiscard]] MarkFields mark_fields() const override {
+        if (typing_) {
+            return {};
+        }
+        MarkFields out{.anywhere = !rename_};
+        if (rename_) {
+            out.add_button(name_field());
+        }
+        return out;
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
 

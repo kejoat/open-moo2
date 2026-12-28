@@ -3,8 +3,12 @@
 // The input side of the ship design screen (docs/re/ship-design-screen.md "Editing", issue #246): what a click or key
 // does to the working copy, and the open replacement box.
 #include <algorithm>
+#include <bit>
 #include <cctype>
+#include <cstdlib>
 #include <format>
+#include <initializer_list>
+#include <iterator>
 #include <tuple>
 #include <utility>
 
@@ -105,20 +109,15 @@ bool ShipDesignScreen::can_build() const {
     return store_ && design_.view().can_build;
 }
 
-// The part of the screen under a point.
-ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
-    if (Rect{kLeftAt.x, kLeftAt.y, 21, 14}.contains(at)) {
-        return {Part::left};
-    }
-    if (Rect{kRightAt.x, kRightAt.y, 21, 14}.contains(at)) {
-        return {Part::right};
-    }
+// What a click can hit on the main screen, and where.
+std::vector<ShipDesignScreen::Field> ShipDesignScreen::fields() const {
+    std::vector<Field> out{{{kLeftAt.x, kLeftAt.y, 21, 14}, {Part::left}},
+                           {{kRightAt.x, kRightAt.y, 21, 14}, {Part::right}}};
     constexpr std::array<std::pair<int, int>, 6> kSizes{
         {{54, 69}, {70, 84}, {85, 102}, {103, 117}, {118, 132}, {133, 149}}};
     for (std::size_t k = 0; k < kSizes.size(); ++k) {
-        if (corners(kDesignSizeListX, kSizes[k].first, 227, kSizes[k].second).contains(at)) {
-            return {Part::size, static_cast<int>(k)};
-        }
+        out.push_back(
+            {corners(kDesignSizeListX, kSizes[k].first, 227, kSizes[k].second), {Part::size, static_cast<int>(k)}});
     }
     // Weapon rows: the count buttons, then the row itself.
     const sim::ShipDesignView view = design_.view();
@@ -127,55 +126,105 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
         const bool filled = row < static_cast<int>(view.weapons.size());
         if (filled) {
             const sim::DesignWeaponLine& w = view.weapons[static_cast<std::size_t>(row)];
-            if (w.can_add && Rect{kPlusX, y, 11, 9}.contains(at)) {
-                return {Part::plus, w.slot};
-            }
-            if (w.count > 1 && Rect{kMinusX, y, 11, 9}.contains(at)) {
-                return {Part::minus, w.slot};
-            }
+            out.push_back({{kPlusX, y, 11, 9}, {Part::plus, w.slot}, !w.can_add});
+            out.push_back({{kMinusX, y, 11, 9}, {Part::minus, w.slot}, w.count <= 1});
         }
-        if ((filled || design_.weapon_known()) && corners(77, y, 556 + places_.right_x(), y + kRowPitch).contains(at)) {
-            return {Part::weapon, row};
+        if (filled || design_.weapon_known()) {
+            out.push_back({corners(77, y, 556 + places_.right_x(), y + kRowPitch), {Part::weapon, row}});
         }
     }
     // Special rows.
     for (int row = 0; row < sim::kDesignPartSlots; ++row) {
         const int y = kSpecialRows + places_.specials_y() + kRowPitch * row;
-        if ((row < static_cast<int>(view.specials.size()) || design_.special_known()) &&
-            corners(17, y, 623 + places_.right_x(), y + kRowPitch).contains(at)) {
-            return {Part::special, row};
+        if (row < static_cast<int>(view.specials.size()) || design_.special_known()) {
+            out.push_back({corners(17, y, 623 + places_.right_x(), y + kRowPitch), {Part::special, row}});
         }
     }
-    // The two read-outs on the right move with a wide canvas.
-    const Point in_panel{
-        at.x < kShieldField.x + places_.shield_x() ? -1 : std::max(at.x - places_.right_x(), kShieldField.x), at.y};
-    if (kShieldField.contains(in_panel)) {
-        return {Part::shield};
-    }
-    if (kComputerField.contains(in_panel)) {
-        return {Part::computer};
-    }
-    if (kNameField.contains(at)) {
-        return {Part::name};
-    }
-    if (Rect{kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y + places_.down(), 68, 23}.contains(at)) {
-        return {Part::clear};
-    }
-    if (Rect{kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y + places_.down(), 68, 23}.contains(at)) {
-        return {Part::cancel};
-    }
-    if (can_build() &&
-        Rect{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down(), 70, 23}.contains(at)) {
-        return {Part::build};
+    // The two read-outs on the right are wider on a wide canvas.
+    const auto panel = [this](Rect field) {
+        field.x += places_.shield_x();
+        field.w += places_.right_x() - places_.shield_x();
+        return field;
+    };
+    out.push_back({panel(kShieldField), {Part::shield}});
+    out.push_back({panel(kComputerField), {Part::computer}});
+    out.push_back({kNameField, {Part::name}});
+    out.push_back({{kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y + places_.down(), 68, 23}, {Part::clear}});
+    out.push_back(
+        {{kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y + places_.down(), 68, 23}, {Part::cancel}});
+    if (can_build()) {
+        out.push_back(
+            {{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down(), 70, 23}, {Part::build}});
     }
     if (const auto fill = places_.fill_at(); fill && fill_ && art_->fill) {
-        const Rect button{fill->x + kDesignFillButton.x, fill->y + kDesignFillButton.y, kDesignFillButton.w,
-                          kDesignFillButton.h};
-        if (button.contains(at)) {
-            return {Part::fill};
-        }
+        out.push_back(
+            {{fill->x + kDesignFillButton.x, fill->y + kDesignFillButton.y, kDesignFillButton.w, kDesignFillButton.h},
+             {Part::fill}});
     }
-    return {};
+    return out;
+}
+
+// The part of the screen under a point.
+ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
+    const std::vector<Field> all = fields();
+    const auto found = std::ranges::find_if(all, [at](const Field& f) { return !f.dull && f.rect.contains(at); });
+    return found == all.end() ? Hit{} : found->hit;
+}
+
+// The places of the keyboard. Of the empty rows, which all do the same, only the first one is a place.
+MarkFields ShipDesignScreen::mark_fields() const {
+    if (typing_ || !warning_.empty() || !notice_.empty()) {
+        return {};
+    }
+    if (box_open()) {
+        return box_mark_fields();
+    }
+    constexpr std::int64_t kPerPart = 100;  // names: the part times this and its index
+    const std::vector<Field> all = fields();
+    const sim::ShipDesignView view = design_.view();
+    MarkFields out;
+    out.light = MarkLight::green;
+    // One area: all fields of these parts.
+    const auto area = [&](std::initializer_list<Part> parts) {
+        const std::size_t begin = out.places.size();
+        for (const Field& f : all) {
+            const bool empty_row = (f.hit.part == Part::weapon && f.hit.index > std::ssize(view.weapons)) ||
+                                   (f.hit.part == Part::special && f.hit.index > std::ssize(view.specials));
+            if (std::ranges::find(parts, f.hit.part) == parts.end() || empty_row) {
+                continue;
+            }
+            if (out.places.size() == begin) {
+                out.begin_area();
+            }
+            Rect place = f.rect;
+            if (f.hit.part == Part::weapon || f.hit.part == Part::special) {
+                place.h = kRowPitch;  // the field reaches into the next row
+                out.lit_rows.push_back({17, place.y, 607 + places_.right_x(), kRowPitch});
+            }
+            out.add(place, static_cast<std::int64_t>(f.hit.part) * kPerPart + f.hit.index);
+            if (f.hit.part == Part::left || f.hit.part == Part::right || f.hit.part == Part::plus ||
+                f.hit.part == Part::minus) {
+                out.steps.push_back(place);
+            }
+        }
+    };
+    // Tab comes to this part of the last area first.
+    const auto begins_on = [&](Part part, int index) {
+        const auto at = out.named(static_cast<std::int64_t>(part) * kPerPart + index);
+        if (at && *at >= out.areas.back().begin) {
+            out.areas.back().first = *at;
+        }
+    };
+    area({Part::name, Part::left, Part::right, Part::size});
+    begins_on(Part::size, view.hull);
+    area({Part::shield, Part::computer});
+    area({Part::weapon, Part::plus, Part::minus});
+    begins_on(Part::weapon, 0);
+    area({Part::special});
+    area({Part::fill, Part::clear, Part::cancel, Part::build});
+    begins_on(Part::cancel, 0);  // BUILD replaces the old design for good
+    out.first = out.named(static_cast<std::int64_t>(Part::weapon) * kPerPart).value_or(out.areas.front().first);
+    return out;
 }
 
 // Button or field sound by what is under the pointer.
@@ -226,6 +275,16 @@ void ShipDesignScreen::close_box() {
         darkened_ = {};
     }
     design_.set_name_changed(false);
+    forget_mark();  // that of the box
+    if (const auto below = std::exchange(mark_below_, std::nullopt)) {
+        set_marked(0, below);
+    }
+}
+
+// A box is open: the mark begins in it.
+void ShipDesignScreen::box_opened() {
+    mark_below_ = marked_name();
+    forget_mark();
 }
 
 // Ends typing the name; `keep` takes the typed text.
@@ -613,6 +672,7 @@ void ShipDesignScreen::open_part(bool computer) {
     part_ = DesignPartBox{.computer = computer,
                           .current = computer ? view.computer : view.shield,
                           .options = computer ? design_.computer_options() : design_.shield_options()};
+    box_opened();
 }
 
 // The box of one special slot.
@@ -625,6 +685,7 @@ void ShipDesignScreen::open_special(int slot) {
     }
     OPENMOO2_LOG_DEBUG("ui", "ship design: special box of slot {} opened", slot);
     special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()), kListTrackSpecials);
+    box_opened();
 }
 
 // The box of one weapon slot.
@@ -635,6 +696,7 @@ void ShipDesignScreen::open_weapon(int slot) {
     weapon_ = DesignWeaponBox{.slot = slot, .filter = memory_->filter, .choice = design_.weapon_choice(slot, weapon)};
     fill_weapon_rows(true);
     OPENMOO2_LOG_DEBUG("ui", "ship design: weapon box of slot {} opened", slot);
+    box_opened();
 }
 
 // The list for the current filters. When it does not show the chosen weapon any more, "no weapon" is chosen.
@@ -723,6 +785,81 @@ DesignBoxHit ShipDesignScreen::box_hit(Point at) const {
     at.x -= places_.middle();  // the boxes stand in the middle
     at.y -= places_.down() / 2;
     return part_ ? part_->hit(at) : special_ ? special_->hit(at) : weapon_ ? weapon_->hit(at) : DesignBoxHit{};
+}
+
+// The places of the open box: its list, the filters, the arcs or racks, the modifications, the buttons.
+MarkFields ShipDesignScreen::box_mark_fields() const {
+    constexpr std::int64_t kPerKind = 10'000;  // names: the kind times this and the number of the part, or the index
+    const std::vector<DesignBoxField> all = part_ ? part_->fields() : special_ ? special_->fields() : weapon_->fields();
+    const auto part_of = [this](int row) {
+        const auto k = static_cast<std::size_t>(row);
+        return part_ ? part_->options[k].type : special_ ? special_->options[k].special : weapon_->rows[k].weapon;
+    };
+    const auto name_of = [](BoxKind kind, int index) {
+        return static_cast<std::int64_t>(kind) * kPerKind + index + 1;  // the line that fills has the number -1
+    };
+    MarkFields out;
+    out.light = MarkLight::green;
+    const auto area = [&](std::initializer_list<BoxKind> kinds) {
+        const std::size_t begin = out.places.size();
+        for (const DesignBoxField& f : all) {
+            if (std::ranges::find(kinds, f.hit.kind) == kinds.end()) {
+                continue;
+            }
+            if (out.places.size() == begin) {
+                out.begin_area();
+            }
+            const bool row = f.hit.kind == BoxKind::row;
+            const Rect place{f.rect.x + places_.middle(), f.rect.y + places_.down() / 2, f.rect.w, f.rect.h};
+            out.add(place, name_of(f.hit.kind, row ? part_of(f.hit.index) : f.hit.index));
+            if (row) {
+                out.lit_rows.push_back(place);
+            }
+        }
+    };
+    const auto begins_on = [&](BoxKind kind, int index) {
+        const auto at = out.named(name_of(kind, index));
+        if (at && *at >= out.areas.back().begin) {
+            out.areas.back().first = *at;
+        }
+    };
+    area({BoxKind::row});
+    if (!out.places.empty()) {
+        const Rect& top = out.places.front();
+        const Rect& last = out.places.back();
+        out.list = Rect{top.x, top.y, top.w, last.y + last.h - top.y};
+        out.lines = static_cast<std::int32_t>(out.places.size());
+        begins_on(BoxKind::row, part_      ? part_->current
+                                : special_ ? design_.special_at(special_->slot)
+                                           : weapon_->choice.weapon);
+    }
+    area({BoxKind::filter});
+    area({BoxKind::rack});
+    if (weapon_) {  // the chosen arc or rack
+        begins_on(BoxKind::rack, weapon_->racks() ? weapon_->choice.rack
+                                                  : std::countr_zero(static_cast<unsigned>(weapon_->choice.arc) | 16U));
+    }
+    area({BoxKind::mod});
+    area({BoxKind::accept, BoxKind::cancel});
+    begins_on(BoxKind::accept, 0);
+    out.first = out.areas.front().first;
+    return out;
+}
+
+std::int32_t ShipDesignScreen::scroll_list(std::int32_t lines) {
+    DesignListScroll* const list = open_list();
+    if (list == nullptr) {
+        return 0;
+    }
+    const int before = list->first();
+    for (int n = std::min(std::abs(lines), list->rows()); n > 0; --n) {
+        if (lines > 0) {
+            list->down();
+        } else {
+            list->up();
+        }
+    }
+    return list->first() - before;
 }
 
 // "a" or "an" for the refusal text.
@@ -837,7 +974,7 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
 
 // Buttons that act when let go.
 void ShipDesignScreen::box_release(const DesignBoxHit& h) {
-    DesignListScroll* scroll = special_ ? &special_->scroll : weapon_ ? &weapon_->scroll : nullptr;
+    DesignListScroll* const scroll = open_list();
     if (h.kind == BoxKind::cancel) {
         close_box();
     } else if (h.kind == BoxKind::accept && weapon_) {

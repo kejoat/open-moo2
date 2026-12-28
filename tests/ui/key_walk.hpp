@@ -32,6 +32,16 @@ inline bool arrows_reach_all(const ui::MarkFields& fields) {
     return std::ranges::count(seen, false) == 0;
 }
 
+// The same inside each area of a window that has some.
+inline bool arrows_reach_areas(const ui::MarkFields& fields) {
+    for (std::size_t a = 0; a < fields.areas.size(); ++a) {
+        if (!arrows_reach_all(fields.inside(a))) {
+            return false;
+        }
+    }
+    return !fields.areas.empty();
+}
+
 // One window in a stack of the Remake or of Classic.
 struct KeyWalk {
     ui::ScreenStack stack;
@@ -88,6 +98,18 @@ struct KeyWalk {
             press({ui::Key::tab});
         }
         REQUIRE(stack.top()->marked() == place);
+    }
+    [[nodiscard]] std::size_t area() { return stack.top()->mark_fields().area_of(stack.top()->marked().value_or(0)); }
+    // Shows the mark and takes it to an area with Tab.
+    void to_area(std::size_t to) {
+        if (!stack.marked_place()) {
+            press({ui::Key::tab});
+        }
+        const std::size_t count = stack.top()->mark_fields().areas.size();
+        for (std::size_t n = 0; n < count && area() != to; ++n) {
+            press({ui::Key::tab});
+        }
+        REQUIRE(area() == to);
     }
     // Shift + Enter.
     void explain() {

@@ -132,6 +132,8 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
+    [[nodiscard]] MarkFields mark_fields() const override;  // the ships in sight and CANCEL
+    std::int32_t scroll_list(std::int32_t lines) override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
     [[nodiscard]] const RefitShipState& state() const noexcept { return state_; }
@@ -164,6 +166,7 @@ public:
                                         : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] MarkFields mark_fields() const override;  // the designs, the line below them and CANCEL
     void draw(Surface& surface) override;
     [[nodiscard]] const RefitDesignState& state() const noexcept { return state_; }
 

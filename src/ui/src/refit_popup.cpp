@@ -3,7 +3,9 @@
 #include "openmoo2/ui/refit_popup.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
+#include <optional>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -483,6 +485,30 @@ std::vector<HeldButton> RefitShipScreen::held_buttons() const {
     return out;
 }
 
+MarkFields RefitShipScreen::mark_fields() const {
+    MarkFields out;
+    if (pending_) {
+        return out;  // the question is answered, the popup closes
+    }
+    const std::size_t last = std::min(state_.first + static_cast<std::size_t>(kRefitCells), view_->refit_ships.size());
+    for (std::size_t i = state_.first; i < last; ++i) {
+        out.add(refit_cell_rect(static_cast<int>(i - state_.first)), static_cast<std::int64_t>(i));
+    }
+    out.list =
+        render::Rect{kRefitGridAt.x, kRefitGridAt.y, kRefitColumns * kRefitCellPitchX, kRefitRows * kRefitCellPitchY};
+    out.lines = kRefitRows;
+    out.add_button(held_button(art_->cancel[0], kRefitCancelAt).field);
+    return out;
+}
+
+std::int32_t RefitShipScreen::scroll_list(std::int32_t lines) {
+    const std::size_t before = state_.first;
+    for (std::size_t n = std::min(static_cast<std::size_t>(std::abs(lines)), view_->refit_ships.size()); n > 0; --n) {
+        scroll(lines > 0);
+    }
+    return (static_cast<std::int32_t>(state_.first) - static_cast<std::int32_t>(before)) / kRefitColumns;
+}
+
 // Scroll bar, hover, keys, then clicks: cancel, arrows, a ship.
 Transition RefitShipScreen::handle(const InputEvent& event) {
     const auto notice = [&](std::size_t number) {
@@ -615,6 +641,28 @@ std::vector<HeldButton> RefitDesignScreen::held_buttons() const {
             out.push_back({.field = refit_design_row_rect(row)});
         }
     }
+    return out;
+}
+
+// It begins on the first design that fits the ship, else on the line that leads to the design screen.
+MarkFields RefitDesignScreen::mark_fields() const {
+    MarkFields out;
+    std::optional<std::size_t> fits;
+    for (int row = 0; row < 5; ++row) {
+        const sim::RefitDesign& d = view_->refit_designs[static_cast<std::size_t>(row)];
+        if (!d.named) {
+            continue;
+        }
+        if (!fits && d.hull == view_->refit_ships[state_.ship].hull) {
+            fits = out.places.size();
+        }
+        out.add(refit_design_row_rect(row), row);
+        out.lit_rows.push_back(out.places.back());
+    }
+    out.first = fits.value_or(out.places.size());
+    out.add(refit_design_row_rect(kRefitDesignLineField), kRefitDesignLineField);
+    out.lit_rows.push_back(out.places.back());
+    out.add_button(held_button(art_->cancel[0], kRefitCancelAt).field);
     return out;
 }
 

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <optional>
 #include <utility>
 
 #include "info_draw.hpp"
@@ -55,6 +56,9 @@ constexpr render::Point kMoreAt{385, 427};
 constexpr std::int32_t kPageWordsGap = 10;  // "page 1 of 4" left of it ...
 constexpr std::size_t kFullPages = 8;       // ... with more empires than the original has
 constexpr render::Rect kReturnField{535, 434, 91, 30};
+// Names of the places for the mark: those of a page, and those of the traits on one page of the race statistics.
+constexpr std::int64_t kNamesPerPage = 1'000'000;
+constexpr std::size_t kTraitNames = 1000;
 
 // The chart: seven colours per bar and eight per legend text.
 // The chart: seven colours per bar and eight per legend text.
@@ -586,9 +590,108 @@ Transition InfoScreen::click(render::Point at) {
         }
         info::click_summary(*art_, state_, at);
     } else if (state_.page == InfoPage::reference) {
+        const auto opened = info::opened_row(state_);
         info::click_reference(*art_, state_, at);
+        if (opened && !info::opened_row(state_)) {
+            set_marked(0, opened);  // BACK: the mark is on the row that led there
+        }
     }
     return Transition::stay();
+}
+
+// What the page lists: the names beside the curves (a game with more than 8 empires), the technologies, the traits of
+// the races (a right click explains them), the messages, the rows and entries of the reference.
+void InfoScreen::add_list(MarkFields& out) const {
+    switch (state_.page) {
+        case InfoPage::history:
+            if (info::lights_curves(view_)) {
+                out.begin_area();
+                for (std::size_t k = 0; k < view_.graph_empires.size(); ++k) {
+                    out.add(info::name_field(view_, state_.places, k), static_cast<std::int64_t>(k));
+                }
+            }
+            break;
+        case InfoPage::technology:
+            add_technology_entries(art_->technology, state_.technology, out);
+            break;
+        case InfoPage::races: {
+            constexpr std::size_t kPageAreas = 3;  // the last ones of the help: buttons, income, the whole page
+            const std::vector<HelpArea> areas = help().areas;
+            const std::size_t traits = areas.size() - std::min(areas.size(), kPageAreas);
+            if (traits > 0) {
+                out.begin_area();
+            }
+            for (std::size_t k = 0; k < traits; ++k) {
+                const HelpArea& a = areas[k];
+                const render::Rect field{a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1};
+                out.add(field, static_cast<std::int64_t>(state_.race_page * kTraitNames + k));
+                out.lit_rows.push_back(field);
+            }
+            break;
+        }
+        case InfoPage::summary:
+            info::mark_summary(*art_, state_, out);
+            break;
+        case InfoPage::reference:
+            info::mark_reference(*art_, state_, out);
+            break;
+    }
+}
+
+MarkFields InfoScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::green;
+    const std::int32_t down = state_.places.down();
+    const std::int32_t middle = state_.places.middle();
+    out.begin_area();
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        if (p == static_cast<std::size_t>(state_.page)) {
+            out.areas.back().first = out.places.size();
+        }
+        out.add_button(info::field_of(art_->page_buttons[p][0], kPageButtonAt[p]));
+    }
+    // An entry of one page must not have the name of one of another page.
+    const std::size_t listed = out.places.size();
+    add_list(out);
+    for (std::size_t k = listed; k < out.names.size(); ++k) {
+        out.names[k] += static_cast<std::int64_t>(state_.page) * kNamesPerPage;
+    }
+    out.begin_area();
+    if (state_.page == InfoPage::history) {
+        for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
+            out.add_button(info::field_of(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + down}));
+        }
+    } else if (state_.page == InfoPage::technology) {
+        add_technology_tabs(art_->technology, state_.technology, out);
+    } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1) {
+        const render::Rect more = info::field_of(art_->more_button[0], {kMoreAt.x + middle, kMoreAt.y + down});
+        if (more.w > 0) {
+            out.add_step(more);
+        }
+    } else if (state_.page == InfoPage::reference) {
+        out.add_button(info::reference_back(*art_, state_));
+    }
+    out.add_button({kReturnField.x + state_.places.extra(), kReturnField.y + down, kReturnField.w, kReturnField.h});
+    out.first = out.areas.front().first;
+    return out;
+}
+
+// In a list of several pages up and down go through all of it and turn the pages.
+bool InfoScreen::walk_mark(MarkStep step) {
+    const std::int64_t base = static_cast<std::int64_t>(state_.page) * kNamesPerPage;
+    const std::int64_t name = marked_name().value_or(-1) - base;  // of a button: below 0
+    std::optional<std::int64_t> next;
+    if (state_.page == InfoPage::technology) {
+        next = next_technology_entry(art_->technology, state_.technology, name, step);
+    } else if (state_.page == InfoPage::summary) {
+        next = info::next_message(*art_, state_, name, step);
+    } else if (state_.page == InfoPage::reference) {
+        next = info::next_reference_entry(*art_, state_, name, step);
+    }
+    if (next) {
+        set_marked(0, base + *next);
+    }
+    return next.has_value();
 }
 
 // Another page of the race statistics; after the last one comes the first.

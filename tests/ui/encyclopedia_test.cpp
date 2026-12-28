@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "field_stack.hpp"
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
@@ -158,15 +159,63 @@ TEST_CASE("encyclopedia: without the search word the list is that of the open pa
     CHECK(s.page() == 3);
 }
 
-TEST_CASE("encyclopedia: opens at the page of a record, Tab goes through the areas", "[ui][book]") {
+TEST_CASE("encyclopedia: opens at the page of a record, Tab goes through the parts of the window (#1970)",
+          "[ui][book][mark]") {
+    using Part = ui::EncyclopediaScreen::BookPart;
     ui::EncyclopediaScreen s(nullptr, book(), Language::german, 4);
     CHECK(s.page() == 4);
     CHECK(s.area() == Area::planets);
-    s.handle(key(ui::Key::tab));
+    CHECK(s.part() == Part::list);
+    s.handle(key(ui::Key::tab));  // the page has no link
+    CHECK(s.part() == Part::chapters);
+    s.handle(key(ui::Key::down));
+    CHECK(s.area() == Area::planets);  // Enter presses
+    s.handle(key(ui::Key::enter));
     CHECK(s.area() == Area::races);
     CHECK(s.shown().empty());
-    s.handle(key(ui::Key::tab, 0, true));
+    CHECK(s.part() == Part::chapters);
+    s.handle(key(ui::Key::up));
+    s.handle(key(ui::Key::enter));
     CHECK(s.area() == Area::planets);
+    s.handle(key(ui::Key::tab, 0, true));
+    CHECK(s.part() == Part::list);
+    s.handle(key(ui::Key::tab, 0, true));
+    CHECK(s.part() == Part::buttons);
+    s.handle(key(ui::Key::character, 'g'));  // letters search from everywhere
+    CHECK(s.part() == Part::list);
+    CHECK(s.query() == "g");
+}
+
+TEST_CASE("encyclopedia with keys: links and buttons (#1970)", "[ui][book][mark]") {
+    using Part = ui::EncyclopediaScreen::BookPart;
+    using ui::Key;
+    int trees = 0;
+    auto made = std::make_unique<ui::EncyclopediaScreen>(nullptr, book(), Language::english, 0,
+                                                         [&trees](const std::shared_ptr<bool>&) {
+                                                             ++trees;
+                                                             return ui::Transition::stay();
+                                                         });
+    const auto& s = *made;
+    test::KeyWalk walk(std::move(made));
+    walk.press({Key::tab});
+    CHECK(s.part() == Part::links);
+    walk.press({Key::enter});
+    CHECK(s.page() == 2);
+    CHECK(s.part() == Part::list);  // the links of the page before are gone
+    walk.press_quickly(Key::enter);
+    CHECK(s.page() == 2);
+    walk.press({Key::tab, Key::tab, Key::enter});  // chapters, then Back
+    CHECK(s.page() == 0);
+    CHECK(s.part() == Part::list);  // there is nothing more to go back to
+    walk.press({Key::tab, Key::tab, Key::tab, Key::enter});
+    CHECK(trees == 1);
+    // What the mouse has put out is not pressed.
+    walk.point({5, 5});
+    walk.press({Key::enter});
+    CHECK(trees == 1);
+    CHECK_FALSE(walk.stack.finished());
+    walk.press({Key::tab, Key::tab, Key::tab, Key::left, Key::enter});
+    CHECK(walk.stack.finished());
 }
 
 TEST_CASE("encyclopedia: the parts stand inside the canvas, wider with it", "[ui][book]") {
@@ -410,4 +459,55 @@ TEST_CASE("lost press: encyclopedia and the tree of technologies (#1507)", "[ui]
             });
         },
         {.acts = [&acts] { return acts; }});
+}
+
+TEST_CASE("technology tree with keys: every line with a page, the buttons (#1970)", "[ui][book][mark]") {
+    using ui::Key;
+    std::vector<ui::TreeBranch> branches(8);
+    std::size_t pages = 0;
+    for (ui::TreeBranch& b : branches) {
+        for (std::size_t i = 0; i < 50; ++i) {
+            const bool field = i % 5 == 0;  // no page
+            b.lines.push_back({.kind = field ? ui::TreeLineKind::field : ui::TreeLineKind::open, .text = "Line"});
+            if (!field) {
+                b.lines.back().page = pages++;
+            }
+        }
+    }
+    std::size_t opened = 9999;
+    auto made = std::make_unique<ui::TechTreeScreen>(nullptr, branches, Language::english, [&](std::size_t n) {
+        opened = n;
+        return ui::Transition::stay();
+    });
+    const auto& tree = *made;
+    test::KeyWalk walk(std::move(made));
+    walk.press({Key::tab, Key::enter});
+    CHECK(opened == 0);
+    std::vector<bool> seen(pages);
+    for (std::size_t b = 0; b < branches.size(); ++b) {
+        for (std::size_t n = 0; n < 40; ++n) {
+            const auto name = static_cast<std::size_t>(tree.marked_name().value_or(0));
+            const auto page = branches.at(name / 10'000).lines.at(name % 10'000).page;
+            REQUIRE(page);
+            seen.at(*page) = true;
+            CHECK(walk.stack.marked_place()->h == ui::kTreeLine);
+            walk.press({Key::down});
+        }
+        walk.press({Key::right});
+    }
+    CHECK(std::ranges::count(seen, false) == 0);
+    CHECK(tree.first_branch() == 0);  // round the end
+    walk.press({Key::end, Key::enter});
+    CHECK(opened == 39);
+    // RIGHT stays lit at the end of the tree, and nothing else happens there.
+    walk.to_area(1);
+    walk.press({Key::right, Key::right});
+    for (int n = 0; n < 12; ++n) {
+        walk.press_quickly(Key::enter);
+    }
+    CHECK(tree.first_branch() == 5);
+    CHECK(opened == 39);
+    CHECK(walk.area() == 1);
+    walk.press({Key::escape});
+    CHECK(walk.stack.finished());
 }

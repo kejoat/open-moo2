@@ -11,7 +11,7 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 | Wanted | Keyboard | Controller, later |
 |---|---|---|
 | to the next place in a direction | arrows | cross, left stick |
-| to the next and the previous place, in order; in a window with areas (the map, the fleet panel) to the next and the previous area | Tab, Shift + Tab | shoulder buttons |
+| to the next and the previous place, in order; in a window with areas (the map, the fleet panel, ship design, information, race report, technology tree) to the next and the previous area | Tab, Shift + Tab | shoulder buttons |
 | press the marked place | Enter, Space | A |
 | go back | Escape (not where an answer is needed) | B |
 | turn a page, the next part of a long list | Page Up, Page Down | triggers |
@@ -43,7 +43,7 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   - Letters, Escape, the arrows and the mouse never rest. Classic has none of this.
 - **A window that goes on with a click anywhere** (`MarkFields::anywhere`, so far the landing on a new colony) has no mark; Enter, Space and
   Escape are that click.
-- **An answer that binds** (war, the end of a treaty, a trade, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
+- **An answer that binds** (war, the end of a treaty, a trade, a vote in the council, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
   alone never agrees, somebody has to go to the YES. The question before an attack that breaks a treaty and the one about too few freighters do the
   same (`ConfirmBoxScreen::set_weighs`); in every other question Enter is YES and Escape NO, as before.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of
@@ -104,7 +104,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 - **A colour that is chosen by its look stays:** round a banner its recess lights up, the banner keeps its colours (`MarkFields::parts`). Of an
   option of a new game the picture and the plate light up, not the ground between them; of a planet only the planet (`LitPart::only`). A strong colour that cannot get
   brighter (full red, full blue) gets paler.
-- **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia, search, notes, list of keys, tiles
+- **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia with its own parts, search, notes, list of keys, tiles
   of the battle panel, campaigns, mods) have no places, but their line is lit in the same way while the player goes by keys.
 - **The choice of the race** has a light of its own, which stays alone (`own_light`): the dark word of the button becomes a bright
   one, and more light would swallow it. It is seen from the start, so the first arrow moves at once.
@@ -176,9 +176,24 @@ go on beside the light. A new window with a list gets its line there.
 | 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command); with them the beaten colony and the offer of a leader | built (#1786, #1783) |
 | 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | built (#1801, S168) |
 | 12 | a colony and what is built: colonists, the build screen, the box to send colonists (the build lists had their keys) | built (#1788) |
-| 13 | ship design, refit; information, encyclopedia and technology tree; then the battle map | the battle needs a design of its own |
+| 13 | ship design, refit; information, race report, encyclopedia and technology tree; the name in the window of a ship | built (#1970) |
+| 13b | the battle by hand | proposed, see "The battle"; waits for the owner's choice |
 | 14 | from the main menu to the end of a game without a mouse: a test, and the page for players | |
 | 15 | the controller (#308) | |
+
+**Ship design** (step 13) has five areas: name, picture and size; shield and computer; the weapons with their count buttons; the special systems; the
+buttons. It begins on the first weapon, and in the last area on CANCEL, because BUILD replaces the old design for good. Of the empty rows, which all
+do the same, only the first one is a place. A count button stays a place when it can do nothing more: Enter does nothing there, and the light does not jump
+to another button. An open box has areas of its own (list, filters, arcs or racks, modifications, ACCEPT and CANCEL); when it closes, the light is back
+where the box was opened. The mouse and the mark ask the same list of fields (`ShipDesignScreen::fields`, `DesignWeaponBox::fields` and the others).
+**Refit:** the ships are a grid that scrolls by rows; the choice of the design begins on the first one that fits the ship, else on the line to the design screen.
+**Information and race report:** the five pages (not in the report), what the page lists, the buttons with RETURN. In a list of several pages up and down go
+through all of it and turn the pages. The traits of the races are places although a click does nothing there: Shift + Enter explains them. BACK in
+the reference leads to the row that was opened. With more than 8 empires the names beside the curves are places, and Page Up and Page Down still go from curve to curve.
+**Encyclopedia:** letters search at any time, so it keeps its keys and has four parts of its own (`EncyclopediaScreen::BookPart`): list, links of the page,
+chapters, buttons. Tab was "next chapter" before. The space bar is a letter there. A movement of the mouse leads back to the list, so Enter never presses what is not lit.
+**Technology tree:** the lines with a page and the buttons; the arrows go through the whole tree, which moves along (`TechTreeScreen::walk_mark`). Tab closed it
+before; Escape still does.
 
 Colonists are dragged with the mouse. Without one: press takes them up, a direction goes to the other jobs, press lets them go, back puts
 them back. The same for everything else that is dragged (an item of a build list, a ship in a fleet).
@@ -193,6 +208,42 @@ are places; Escape puts them back first there, too.
 **The build screen:** the lines of both lists, the queue (its empty places only while an item is picked up) and the buttons. The build lists keep
 the arrow keys they had.
 
+## The battle (a proposal, nothing of it is built)
+
+What a player does there with the mouse: fly (click a free cell), turn (right click), fire (click an enemy), take another ship (click it), switch a weapon (click its
+line), SCAN and BOARD (button, then a ship), WAIT, DONE, RETREAT, AUTO, OPTIONS, move the map (its edge or the radar). The letters A, S, B, R, W, D, T, O, C, Z
+work today; cells, ships and weapons need the mouse.
+
+**The same in both ways**
+
+- Areas with Tab: the field, the weapons, the buttons. The field comes first whenever a ship has its turn. On the wide panel its tabs belong to the area of the weapons, so Tab
+  and Shift + Tab are free; a key of his own the player keeps.
+- Enter is a click at the lit place, with everything the rules say about it. What it would do stands beside the light in words: "fly here, 6 of 11", "fire: 3 weapons reach".
+- No light while something flies, turns or is hit; the keys rest a third of a second when it is the player's turn again, so an Enter too many fires nothing.
+- A target that is destroyed or out of sight hands the light to the ship whose turn it is, never to another enemy. Enter there does nothing.
+- The buttons begin on SCAN, which costs nothing. RETREAT asks as today, with the light on NO. After SCAN or BOARD the light goes to the ships; Escape ends both.
+- Weapons: up and down the list, Enter switches (held for one volley, off, on).
+- The map moves along with the light; Shift + arrows move it alone.
+
+**A: a light on the field.** It begins on the ship whose turn it is. The arrows take it from cell to cell, a held arrow goes on faster. Page Down and Page Up jump to the next and the
+previous enemy, the nearest one first, Home back to the ship. Enter does what a click does there: fly to a free cell, fire at an enemy, take an own ship.
+Shift + Enter is the right click: the ship turns towards the light.
+
+**B: from ship to ship, flying is a step of its own.** The arrows go from ship to ship as on the galaxy map, beginning at the nearest enemy; Enter fires or takes an own ship. Enter on the
+ship whose turn it is begins to fly: now the arrows take a second light over the cells it can reach, Enter flies, Shift + Enter turns, Escape goes back.
+
+| | A | B |
+|---|---|---|
+| fire at the nearest enemy | Page Down, Enter | Enter |
+| fly 6 cells | 6 arrows, Enter | arrow to the own ship, Enter, 6 arrows, Enter |
+| turn without flying | arrows, Shift + Enter | arrow to the own ship, Enter, arrows, Shift + Enter |
+| wait, end, scan | W, D, S, or Tab and the button | the same |
+| what an arrow does | always one cell | depends on the step one is in |
+| controller | stick: the light; triggers: next enemy; A: click; Y: turn | stick: next ship; A on the own ship, then stick: cells |
+
+**Recommended: A.** One light and one meaning of every key, all of it a click or a right click, so no rule gets a second way. The triggers of a controller are Page Up and Page Down in the table above already.
+Its price: a far cell takes many presses, which the held arrow makes good. It needs a repeat for held arrows, which a controller needs as well.
+
 ## How a controller goes the same way (#308), nothing of it is built
 
 It sends the keys above and nothing else, so no window needs to know of it: the shoulder buttons are Tab and Shift + Tab, the cross and the left stick the arrows, one
@@ -206,6 +257,51 @@ goal, A sends. What it needs on top:
 - **A line of buttons** at the edge of the picture with what they do now, in the signs of that controller.
 - **A free pointer** on the right stick for what has no places yet.
 - **Sizes:** at the distance of a couch the larger letters and boxes ([`accessibility.md`](accessibility.md)) should be offered.
+
+## All windows (2026-12-28)
+
+What a mouse can do in each window of the Remake, and the key for it. "Mark" = arrows, Tab, Enter and Shift + Enter as above.
+
+| Window | With the mouse | With keys |
+|---|---|---|
+| main menu | choose, explain (right click) | arrows and Enter, letters; Shift + Enter explains (`Screen::lit_point`) |
+| new game: galaxy, race, own race, banner, race picks again | choose, change values | mark |
+| name of the ruler, of a star | type, ACCEPT | typing, Enter, Escape |
+| several people: kind of play, seats, next player, "your turn" | choose, go on | mark; Enter, Space or Escape |
+| GAME menu, load, save, settings, options, rules, changed rules, galaxy settings | choose, change, scroll | mark or the page's own arrows |
+| list of keys (F1), key page | scroll, choose a key | arrows, Page Up, Page Down, Enter |
+| galaxy map | stars, fleets, numbers, bar, TURN, zoom, move | mark with areas, + and -, Shift + arrows |
+| fleet panel | ships, goal, orders | mark with areas |
+| box of a star, choice of a planet, of a target | planets, fleets, CLOSE | mark |
+| boxes for tax, freighters, command points, summary | choose, close | mark; any key closes the last two |
+| colony, build screen, box to send colonists, garrison | colonists, jobs, items, queue | mark; any key closes the garrison |
+| colonies, planets, fleets, leaders, races, turn summary, message log | lines, columns, buttons | mark |
+| ships are pulled aside with the mouse (box of a star, fleet panel) | move the box | not needed: the map moves, the stars below are chosen after that |
+| ship design with its boxes, refit | all parts, counts, name, buttons; wheel | mark with areas; 1 to 5 the design slots, F fills |
+| window of a ship | the name, close | mark, Escape |
+| information, race report | pages, lists, curves, traits, colony of a message | mark with areas, Page Up, Page Down |
+| encyclopedia | search, list, links, chapters, buttons | letters, Tab from part to part, arrows, Enter |
+| technology tree | lines, buttons, scroll | mark with areas |
+| help box | More, close | H is More, any other key closes |
+| research, its box and the advisor | choose, explain | mark |
+| talks, requests, demand of a monster, offer of a leader | choose | mark |
+| council | choose | mark, beginning on the row that gives no vote or refuses; 1 to 3 |
+| news, reports, landing, science, invaders, films, score, hall of fame | go on | Enter (most of them: any key) |
+| question, notice, warning | YES, NO, CLOSE | Enter, Escape, Y, N |
+| beaten colony, report of a battle or a bombing | orders, close | mark; Enter |
+| **battle by hand** | everything | letters of the buttons only: **gap 1** |
+| tiles of the battle panel (settings) | choose | its own arrows |
+| search, notes, one note, build lists, their editor, "Which colonies?" | choose, type, buttons | its own arrows, letters, Tab |
+| campaigns, mods | choose, buttons | its own arrows |
+| campaign editor | desk, map, fields | Tab, arrows, Enter |
+| guide of a campaign, tutorial box | NEXT, END GUIDE | mark while a step locks the rest; **else gap 2** |
+| replay | bar and buttons | Space, arrows, Page Up, Page Down, +, V, Escape |
+| import | choose, folder, image, start | arrows, Enter, letters, Escape |
+
+The gaps that are left:
+
+1. **The battle by hand** (large): "The battle" above.
+2. **A guide that locks nothing** (small): its NEXT and END GUIDE need the mouse, because the keys belong to the window below.
 
 ## What stays out
 

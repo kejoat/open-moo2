@@ -85,6 +85,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
 // point, or -1.
 [[nodiscard]] bool lights_curves(const sim::InfoView& view) noexcept;
 [[nodiscard]] int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at);
+[[nodiscard]] render::Rect name_field(const sim::InfoView& view, const InfoPlaces& places, std::size_t empire);
 // The help areas of the lines of the statistics page (none on the other pages).
 [[nodiscard]] std::vector<help::StatisticsHelp> statistics_help(const render::FontSet& fonts, const sim::InfoView& view,
                                                                 const InfoState& state);
@@ -108,6 +109,27 @@ void turn_summary_page(const InfoArt& art, InfoState& state, int step);
 void turn_category_page(const InfoArt& art, InfoState& state, int step);
 void hover_reference(const InfoArt& art, InfoState& state, render::Point at);
 void click_reference(const InfoArt& art, InfoState& state, render::Point at);
+// The places of the keyboard on these two pages, as an area of their own when there is one, with the arrows that turn
+// the page: the messages in sight; the two lists, or the entries in sight of an open category.
+void mark_summary(const InfoArt& art, const InfoState& state, MarkFields& out);
+void mark_reference(const InfoArt& art, const InfoState& state, MarkFields& out);
+// BACK of an open category or topic; empty on the main page.
+[[nodiscard]] render::Rect reference_back(const InfoArt& art, const InfoState& state);
+// Up or down from the marked entry of a paged list: the name of the next one, whose page is shown then. None = `name`
+// is no entry of one.
+std::optional<std::int64_t> next_message(const InfoArt& art, InfoState& state, std::int64_t name, MarkStep step);
+std::optional<std::int64_t> next_reference_entry(const InfoArt& art, InfoState& state, std::int64_t name,
+                                                 MarkStep step);
+// The number after or before `at` of `count`, round the end.
+[[nodiscard]] inline std::size_t beside(std::size_t at, std::size_t count, MarkStep step) noexcept {
+    return (at + (step == MarkStep::down ? 1 : count - 1)) % count;
+}
+// The name of the row of the main page that opens `state`'s category or topic; none when neither is open.
+[[nodiscard]] std::optional<std::int64_t> opened_row(const InfoState& state);
+// The field of an arrow picture, empty without one.
+[[nodiscard]] inline render::Rect field_of(const InfoSprite& sprite, render::Point at) {
+    return sprite ? render::Rect{at.x, at.y, sprite->size.w, sprite->size.h} : render::Rect{};
+}
 // The message under the pointer, or -1.
 [[nodiscard]] int message_at(const InfoArt& art, const InfoState& state, render::Point at);
 

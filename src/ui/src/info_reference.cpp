@@ -4,6 +4,7 @@
 // topics, the entries of a category with the text of the chosen one, and a topic's text.
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <optional>
 
@@ -273,6 +274,85 @@ void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& 
     } else {
         draw_main(surface, art, state);
     }
+}
+
+namespace {
+// Names of the places: the rows of the main page (category, then topic) and the entries of a category.
+constexpr std::int64_t kCategoryNames = 1000, kTopicNames = 2000, kEntryNames = 10'000;
+}  // namespace
+
+render::Rect reference_back(const InfoArt& art, const InfoState& state) {
+    const bool open = open_topic(art, state) != nullptr || open_category(art, state) != nullptr;
+    return open ? field_of(art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y + state.places.down()})
+                : render::Rect{};
+}
+
+std::optional<std::int64_t> opened_row(const InfoState& state) {
+    return state.topic >= 0      ? std::optional{kTopicNames + state.topic}
+           : state.category >= 0 ? std::optional{kCategoryNames + state.category}
+                                 : std::nullopt;
+}
+
+void mark_reference(const InfoArt& art, const InfoState& state, MarkFields& out) {
+    if (open_topic(art, state) != nullptr) {
+        return;
+    }
+    const auto line = [&out](const render::Rect& field, std::int64_t name) {
+        out.add(field, name);
+        out.lit_rows.push_back(field);
+    };
+    const InfoPlaces& places = state.places;
+    if (const InfoReference::Category* category = open_category(art, state)) {
+        if (category->entries.empty()) {
+            return;
+        }
+        const int columns = columns_of(*category, places);
+        const std::int32_t wider = places.entries(columns);
+        out.begin_area();
+        for (std::size_t k = 0; k < category->entries.size(); ++k) {
+            const InfoListEntry& entry = category->entries[k];
+            if (shown_page(entry, columns) != state.category_page) {
+                continue;
+            }
+            if (k == state.chosen_entry) {
+                out.areas.back().first = out.places.size();
+            }
+            line({kListX + wider * (static_cast<std::int32_t>(entry.page) % columns), entry.y,
+                  entry_width(places, columns) + 1, entry.height},
+                 kEntryNames + static_cast<std::int64_t>(k));
+        }
+        if (state.category_page > 0) {
+            out.page_up = field_of(art.arrows[0], {kArrowUpAt.x + wider, kArrowUpAt.y});
+        }
+        if (state.category_page + 1 < shown_pages(*category, columns)) {
+            out.page_down = field_of(art.arrows[1], {kArrowDownAt.x + wider, kArrowDownAt.y + places.down()});
+        }
+        return;
+    }
+    if (art.reference.categories.empty() && art.reference.topics.empty()) {
+        return;
+    }
+    out.begin_area();
+    const auto rows = [&](std::int32_t x, std::size_t count, std::int64_t names) {
+        for (std::size_t k = 0; k < count; ++k) {
+            line({x, kRowTop - 2 + kRowPitch * static_cast<std::int32_t>(k), kRowWidth + places.half() + 1, kRowPitch},
+                 names + static_cast<std::int64_t>(k));
+        }
+    };
+    rows(kCategoryX, art.reference.categories.size(), kCategoryNames);
+    rows(kTopicX + places.half(), art.reference.topics.size(), kTopicNames);
+}
+
+std::optional<std::int64_t> next_reference_entry(const InfoArt& art, InfoState& state, std::int64_t name,
+                                                 MarkStep step) {
+    const InfoReference::Category* category = open_category(art, state);
+    if (category == nullptr || name < kEntryNames || name >= kEntryNames + std::ssize(category->entries) ||
+        (step != MarkStep::up && step != MarkStep::down)) {
+        return std::nullopt;
+    }
+    const std::size_t next = beside(static_cast<std::size_t>(name - kEntryNames), category->entries.size(), step);
+    state.category_page = shown_page(category->entries[next], columns_of(*category, state.places));
+    return kEntryNames + static_cast<std::int64_t>(next);
 }
 
 // The pointer chooses an entry or lights a row.

@@ -349,11 +349,15 @@ bool lights_curves(const sim::InfoView& view) noexcept {
     return view.graph_empires.size() > kEight;
 }
 
-int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at) {
+render::Rect name_field(const sim::InfoView& view, const InfoPlaces& places, std::size_t empire) {
     const NamePlaces names = name_places(view.graph_empires.size(), places);
+    const render::Point corner = name_place(names, empire);
+    return {corner.x - 3, corner.y - 1, names.step - 3, kNamePitch};
+}
+
+int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at) {
     for (std::size_t k = 0; k < view.graph_empires.size(); ++k) {
-        const render::Point corner = name_place(names, k);
-        if (render::Rect{corner.x - 3, corner.y - 1, names.step - 3, kNamePitch}.contains(at)) {
+        if (name_field(view, places, k).contains(at)) {
             return static_cast<int>(k);
         }
     }

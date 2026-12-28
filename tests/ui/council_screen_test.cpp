@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -488,4 +489,43 @@ TEST_CASE("council screen: a draw never moves anything, the picture follows the 
         return std::make_unique<ui::CouncilScreen>(
             view(), art, [](int) { return sim::CouncilOutcome{}; }, [](int, int) { return ui::Transition::pop(); });
     });
+}
+
+TEST_CASE("council screen with keys: the light begins on the row that binds to nothing; Classic has none (#1970)",
+          "[ui][council][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Fixture f;
+        sim::CouncilOutcome win;
+        win.winner = 1;
+        f.art->text.assign(0x1C - 0x0B + 1, "x");
+        auto made = std::make_unique<ui::CouncilScreen>(
+            view(), f.art, [win](int) { return win; }, [](int, int) { return ui::Transition::pop(); });
+        made->set_remake(!classic);
+        const auto& s = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        for (int i = 0; i < 4; ++i) {
+            walk.press({Key::enter});
+        }
+        REQUIRE(s.state().stage == ui::CouncilStage::vote_menu);
+        if (classic) {
+            walk.press({Key::down, Key::up, Key::tab, Key::space});
+            CHECK(s.state().stage == ui::CouncilStage::vote_menu);
+            CHECK(s.state().hover == -1);
+            CHECK_FALSE(walk.stack.marked_place());
+            continue;
+        }
+        CHECK(s.state().hover == 2);
+        walk.press({Key::up});
+        CHECK(s.state().hover == 1);
+        walk.press({Key::enter});
+        CHECK(s.state().stage == ui::CouncilStage::vote_cast);
+        CHECK(s.state().vote == 1);
+        walk.press({Key::enter, Key::enter});
+        REQUIRE(s.state().stage == ui::CouncilStage::answer_menu);
+        CHECK(s.state().hover == 1);  // the refusal
+        walk.press({Key::enter});
+        CHECK(s.state().stage == ui::CouncilStage::refused);
+    }
 }

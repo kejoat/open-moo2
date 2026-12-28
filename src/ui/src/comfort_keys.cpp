@@ -116,6 +116,7 @@ constexpr std::array<KeyHelp, 54> kHelp{{
      "map_areas"},
     {"Arrows, Enter", "Pfeile, Enter", "In windows: mark and press", "In Fenstern: markieren, drücken", nullptr,
      "window_mark"},  // no action: these keys cannot be changed (field_mark.hpp)
+    {"Tab", "Tab", "In windows: to the next part", "In Fenstern: zum nächsten Teil", nullptr, "window_mark"},
     {"Shift + Enter", "Umschalt + Enter", "In windows: explain the mark", "In Fenstern: Markiertes erklären", nullptr,
      "window_mark"},
     {"Number pad", "Ziffernblock", "Digits; without Num Lock arrows", "Ziffern; ohne Num Lock Pfeile", nullptr},

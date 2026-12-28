@@ -199,6 +199,9 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
+    // Three areas: the five pages, what the page lists (if anything), the buttons below with RETURN.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    bool walk_mark(MarkStep step) override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const InfoState& state() const noexcept { return state_; }
@@ -215,6 +218,7 @@ private:
     void turn_to(InfoPage page);
     void turn_race_page(int step);
     void light(int empire);
+    void add_list(MarkFields& out) const;  // the places of what the page lists
 
     sim::InfoView view_;
     std::shared_ptr<const InfoArt> art_;

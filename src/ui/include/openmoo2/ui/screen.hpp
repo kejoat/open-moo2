@@ -349,6 +349,9 @@ public:
     virtual std::int32_t scroll_list(std::int32_t /*lines*/) { return 0; }
     // Scrolls until the entry with this name is in sight; false when the list does not have it.
     virtual bool show_entry(std::int64_t /*name*/) { return false; }
+    // For a window without places whose keys light something (the main menu): a point of it, which Shift + Enter
+    // explains as a right click there does. None = nothing is lit.
+    [[nodiscard]] virtual std::optional<render::Point> lit_point() const { return std::nullopt; }
     // Whether the list has got another order since the last question (list_sorted).
     [[nodiscard]] bool take_sorted() noexcept { return std::exchange(sorted_, false); }
     // Whether the window has forgotten what it shows for the marked place since the last question (tell_mark_again).
