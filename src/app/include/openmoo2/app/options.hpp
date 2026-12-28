@@ -146,6 +146,11 @@ struct ParseResult {
 // The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern.
 [[nodiscard]] PointerStyle pointer_style(const Options& options) noexcept;
 
+// Whether no sound card is used: --mute, a run without a window, or OPENMOO2_MUTE (`by_environment`).
+[[nodiscard]] constexpr bool stays_silent(const Options& options, bool by_environment) noexcept {
+    return options.mute || options.headless || by_environment;
+}
+
 // A run with a script, a limit of frames or pictures of itself, or --headless: nobody sits in front of it.
 [[nodiscard]] bool scripted_run(const Options& options) noexcept;
 // The one decision whether a run belongs to a machine and not to a person at the screen (#556): a scripted run, or a
