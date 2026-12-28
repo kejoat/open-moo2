@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <map>
 #include <memory>
 #include <set>
@@ -544,4 +545,112 @@ TEST_CASE("campaign story: the first map behind a story decides what the windows
     json = with(with(json, "{ \"to\": \"fork\" }] }", "{ \"to\": \"first\" }] }"),
                 "{ \"on\": \"won\", \"to\": \"tale\" }", "{ \"on\": \"won\", \"to\": \"fork\" }");
     CHECK(room_at_start(read(json), choices, Level::normal) == most);
+}
+
+namespace {
+
+// No mistake and no warning that holds these words.
+void silent(const std::string& json, std::string_view words) {
+    const ReadResult r = read_campaign(json);
+    const auto opened = open_package(openmoo2::test::small_files(json));
+    const std::string all = sentences_of(opened ? (*opened)->warnings : opened.error());
+    INFO(all);
+    CHECK(r.campaign.has_value());
+    CHECK_FALSE(contains(all, words));
+}
+
+// A warning of the whole package with both sentences and its line.
+void warns(const PackageFiles& files, std::string_view en, std::string_view de) {
+    const auto opened = open_package(files);
+    INFO((opened ? sentences_of((*opened)->warnings) : sentences_of(opened.error())));
+    REQUIRE(opened);
+    const auto found = std::ranges::find_if((*opened)->warnings,
+                                            [&](const Problem& p) { return contains(p.sentence(false), en); });
+    REQUIRE(found != (*opened)->warnings.end());
+    CHECK(found->warning);
+    CHECK(contains(found->sentence(true), de));
+}
+
+}  // namespace
+
+TEST_CASE("campaign story: a goal that can never be reached is told (#1959)", "[campaign][authors]") {
+    const std::string hold = "\"hold_turns\": 2, \"until_turn\": { \"easy\": 30, \"normal\": 20, \"hard\": 10 }";
+    const auto held = [&](const char* to) { return with(small_campaign(), hold, to); };
+    silent(held("\"hold_turns\": 30, \"until_turn\": 30"), "until_turn");
+    warns(openmoo2::test::small_files(held("\"hold_turns\": 31, \"until_turn\": 30")), "cannot be reached before",
+          "nicht zu erreichen");
+    // On one level only.
+    warns(openmoo2::test::small_files(held("\"hold_turns\": { \"easy\": 2, \"normal\": 2, \"hard\": 11 }, "
+                                           "\"until_turn\": { \"easy\": 30, \"normal\": 20, \"hard\": 10 }")),
+          "cannot be reached before", "nicht zu erreichen");
+    const std::string when = "\"when\": { \"is\": \"treasury\", \"who\": \"player\", \"at_least\": 500 }";
+    const auto rich = [&](const char* to) { return with(small_campaign(), when, to); };
+    warns(openmoo2::test::small_files(
+              rich("\"until_turn\": 30, \"when\": { \"is\": \"turn_reached\", \"turn\": 31 }")),
+          "cannot be reached before", "nicht zu erreichen");
+    const std::string counter = "\"text\": \"title\", \"when\": { \"is\": \"counter\", \"variable\": \"trust\", ";
+    silent(rich((counter + "\"at_least\": 10 }").c_str()), "of its counter");
+    warns(openmoo2::test::small_files(rich((counter + "\"at_least\": 11 }").c_str())), "of its counter",
+          "seines Zählers");
+}
+
+TEST_CASE("campaign story: links by difficulty and a way that only one race has (#1960)", "[campaign][authors]") {
+    const auto level = [](const char* name, const char* to) {
+        return std::format(R"({{ "on": "won", "when": {{ "is": "difficulty", "level": "{}" }}, "to": "{}" }})", name,
+                           to);
+    };
+    const std::string three = level("easy", "good") + ", " + level("normal", "good") + ", " + level("hard", "bad");
+    says(with(small_campaign(), kWon, three), "the story stops here", "hört die Geschichte hier auf");
+    CHECK(read_campaign(with(small_campaign(), kWon, three + ", { \"on\": \"won\", \"to\": \"good\" }"))
+              .campaign.has_value());
+    const std::string ends =
+        with(small_campaign(), "\"then\": [{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }]",
+             "\"then\": [{ \"do\": \"end_map\", \"outcome\": \"fled\" }]");
+    const std::string race =
+        "{ \"when\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, \"to\": \"bad\" }";
+    says(with(with(ends, "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2"), kWon,
+              std::string{kWon} + ", " + race + ", { \"on\": \"lost\", \"to\": \"bad\" }"),
+         "the map would start again", "Die Karte begänne von vorn", true);
+}
+
+TEST_CASE("campaign story: a goal on a flag without words is told (#1963)", "[campaign][authors]") {
+    const std::string when = "\"when\": { \"is\": \"treasury\", \"who\": \"player\", \"at_least\": 500 }";
+    const std::string flag = "\"when\": { \"is\": \"flag\", \"variable\": \"met\" }";
+    warns(openmoo2::test::small_files(with(small_campaign(), when, flag)), "has no \"text\"", "hat keinen");
+    silent(with(small_campaign(), when, "\"text\": \"title\", " + flag), "has no \"text\"");
+}
+
+TEST_CASE("campaign story: a script does not hide a map that nothing wins (#1961)", "[campaign][authors]") {
+    const std::string json = with(with(small_campaign(), "\"need\": \"required\"", "\"need\": \"optional\""),
+                                  "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": [");
+    const auto files = [](const std::string& campaign, const char* script) {
+        PackageFiles out = openmoo2::test::small_files(campaign);
+        out.files.emplace_back("script/main.lua", script);
+        std::ranges::sort(out.files);
+        return out;
+    };
+    warns(files(json, "on('turn_end', function() act.add('trust', 1) end)"), "cannot be won", "nicht zu gewinnen");
+    const auto ends = open_package(files(json, "on('turn_end', function() act.end_map('won') end)"));
+    REQUIRE(ends);
+    CHECK((*ends)->warnings.empty());
+    warns(files(with(json, kWon, std::string{kWon} + ", { \"on\": \"paece\", \"to\": \"bad\" }"),
+                "on('turn_end', function() act.end_map('won') end)"),
+          "paece", "paece");
+}
+
+TEST_CASE("campaign story: a text that only the script shows is checked in every language (#1962)",
+          "[campaign][authors]") {
+    PackageFiles files = openmoo2::test::small_files(
+        with(small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+    std::string german = openmoo2::test::small_texts();
+    for (auto& [name, text] : files.files) {
+        if (name == "text/en.json") {
+            text = with(text, "{ ", "{ \"help\": \"Help, {empire:nobody}.\", ");
+        }
+    }
+    files.files.emplace_back("text/de.json", german);
+    files.files.emplace_back("script/main.lua", "on('turn_end', function() act.message('help') end)");
+    std::ranges::sort(files.files);
+    warns(files, "\"help\" is not translated", "nicht übersetzt");
+    warns(files, "{empire:nobody}", "{empire:nobody}");
 }

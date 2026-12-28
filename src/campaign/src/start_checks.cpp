@@ -590,7 +590,8 @@ private:
             results.insert(std::string{});
         }
         for (const std::string& result : results) {
-            const Link* open = nullptr;  // the last one that hangs on the story
+            const Link* open = nullptr;    // the last one that hangs on the story
+            const Link* unsure = nullptr;  // the last one that hangs on the difficulty or another answer
             bool led = false;
             for (const Link& l : s.links) {
                 if (!l.on.empty() && l.on != result) {
@@ -599,9 +600,13 @@ private:
                 const Truth t = truth_of(c_, l.when, known);
                 led = led || t == Truth::yes;
                 open = t == Truth::unknown && asks_story(l.when) ? &l : open;
+                unsure = t == Truth::unknown ? &l : unsure;
             }
             if (led) {
                 continue;
+            }
+            if (open == nullptr && !given.contains(result)) {
+                open = unsure;
             }
             if (open != nullptr) {
                 if (stops_.insert(open).second) {  // not once more for every race
@@ -612,7 +617,14 @@ private:
                          "ohne \"when\" dahinter");
                 }
             } else if (given.contains(result)) {
-                continue;  // that hangs on the race alone was never a mistake: older campaigns stay playable
+                // On the race alone it was never a mistake: older campaigns stay playable.
+                tell(s.line,
+                     std::format("for {} no link is sure to lead on after the result \"{}\": the map would start again",
+                                 race_name(race, false), result),
+                     std::format("für {} führt nach dem Ergebnis \"{}\" nicht sicher ein Weg weiter: Die Karte begänne "
+                                 "von vorn",
+                                 race_name(race, true), result),
+                     true);
             } else if (result.empty()) {
                 tell(s.line, std::format("no link leads on for {}", race_name(race, false)),
                      std::format("für {} führt kein Weg weiter", race_name(race, true)));
