@@ -59,14 +59,26 @@ SoundSystem system_of_player(bool silent) {
 }
 }  // namespace
 
-// Music and effects of the player's data: one channel of music and a few of effects.
-GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent)
-    : GameSound(files, system_of_player(silent), music_percent, effects_percent) {}
+audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept {
+    const audio::Volumes each{in_use.music_volume, in_use.effects_volume, in_use.clicks_volume, in_use.films_volume};
+    return each.within(in_use.master_volume);
+}
 
-GameSound::GameSound(content::DataFiles* files, SoundSystem system, int music_percent, int effects_percent)
-    : files_(files), system_(std::move(system)), music_sink_(make_sink(music_percent)), music_percent_(music_percent) {
+// Music and effects of the player's data: one channel of music and a few of effects.
+GameSound::GameSound(content::DataFiles* files, bool silent, const audio::Volumes& volumes)
+    : GameSound(files, system_of_player(silent), volumes) {}
+
+GameSound::GameSound(content::DataFiles* files, SoundSystem system, const audio::Volumes& volumes)
+    : files_(files), system_(std::move(system)), music_sink_(make_sink(volumes.music)), volumes_(volumes) {
     for (auto& sink : effect_sinks_) {
-        sink = make_sink(effects_percent);
+        sink = make_sink(volumes.effects);
+    }
+}
+
+void GameSound::watch_film(audio::AudioSink* film) {
+    film_ = film;
+    if (film_ != nullptr) {
+        static_cast<void>(film_->set_gain(volumes_.films));
     }
 }
 
@@ -75,15 +87,18 @@ std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
     return std::make_unique<audio::VolumeSink>(system_.stream(), percent);
 }
 
-void GameSound::set_volumes(int music_percent, int effects_percent) {
-    music_percent_ = music_percent;
+void GameSound::set_volumes(const audio::Volumes& volumes) {
+    volumes_ = volumes;
     if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
-        const int wanted = level_of(music_percent);
+        const int wanted = level_of(volumes.music);
         level_ = fade_step_ > 0 ? std::min(level_, wanted) : wanted;
         music_sink_->set_volume(percent_for(level_));
     }
-    for (auto& sink : effect_sinks_) {
-        sink->set_volume(effects_percent);
+    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+        effect_sinks_[c]->set_volume(volumes.of(audio::group_of_entry(playing_[c].entry)));
+    }
+    if (film_ != nullptr) {
+        static_cast<void>(film_->set_gain(volumes.films));
     }
 }
 
@@ -159,7 +174,7 @@ bool GameSound::open_track(const Track& track) {
 // The music goes down and ends; at once when nobody hears it.
 void GameSound::stop_music() {
     next_.reset();
-    if (active_ && level_ > 0 && music_percent_ > 0) {
+    if (active_ && level_ > 0 && volumes_.music > 0) {
         fade_step_ = -kStopStep;
         return;
     }
@@ -186,7 +201,7 @@ void GameSound::fade_music(std::chrono::microseconds passed) {
     fade_clock_ += passed;
     while (fade_step_ != 0 && fade_clock_ >= kPass) {
         fade_clock_ -= kPass;
-        const int wanted = level_of(music_percent_);
+        const int wanted = level_of(volumes_.music);
         level_ = fade_step_ > 0 ? std::min(level_of(percent_read(level_) + fade_step_), wanted)
                                 : std::max(level_ + fade_step_, 0);
         if (fade_step_ > 0 && level_ == wanted) {
@@ -388,6 +403,7 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     }
     next_effect_ = (pick + 1) % kEffectChannels;
     audio::VolumeSink& sink = *effect_sinks_[pick];
+    sink.set_volume(volumes_.of(audio::group_of_entry(entry)));
     const auto rate = static_cast<std::uint32_t>(std::max(1, static_cast<int>(clip->rate) + pitch));
     if (!sink.open({rate, clip->channels})) {
         return false;

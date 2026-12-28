@@ -3,6 +3,7 @@
 // Which music belongs to a screen and which sound to an action; the app's backend plays it.
 #include "openmoo2/audio/game_audio.hpp"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <utility>
@@ -112,6 +113,34 @@ std::uint8_t effect_entry(Effect e) noexcept {
 std::string_view effect_name(Effect e) noexcept {
     const auto i = static_cast<std::size_t>(e);
     return i < kEffects.size() ? kEffects[i].name : std::string_view{"?"};
+}
+
+Volumes Volumes::within(int master) const noexcept {
+    const int all = std::clamp(master, 0, 100);
+    const auto scaled = [all](int percent) {
+        const int own = std::clamp(percent, 0, 100);
+        return own == 0 || all == 0 ? 0 : std::max(1, (own * all + 50) / 100);
+    };
+    return {scaled(music), scaled(effects), scaled(clicks), scaled(films)};
+}
+
+int Volumes::of(SoundGroup group) const noexcept {
+    switch (group) {
+        case SoundGroup::music:
+            return music;
+        case SoundGroup::effects:
+            return effects;
+        case SoundGroup::clicks:
+            return clicks;
+        case SoundGroup::films:
+            return films;
+    }
+    return effects;
+}
+
+SoundGroup group_of_entry(std::uint8_t entry) noexcept {
+    const bool click = entry == effect_entry(Effect::click) || entry == effect_entry(Effect::button);
+    return click ? SoundGroup::clicks : SoundGroup::effects;
 }
 
 std::string_view cue_name(MusicCue c) noexcept {
@@ -241,18 +270,18 @@ GameAudio::GameAudio(AudioBackend& backend, std::uint32_t seed) : backend_(backe
 GameAudio::GameAudio(AudioBackend& backend, std::function<unsigned(unsigned)> pick)
     : backend_(backend), pick_(std::move(pick)) {}
 
-void GameAudio::set_volumes(int music_percent, int effects_percent) {
-    const bool was_on = music_ > 0;
-    music_ = music_percent < 0 ? 0 : (music_percent > 100 ? 100 : music_percent);
-    effects_ = effects_percent < 0 ? 0 : (effects_percent > 100 ? 100 : effects_percent);
-    OPENMOO2_LOG_DEBUG("audio", "volumes: music {} %, effects {} %", music_, effects_);
-    if (was_on && music_ == 0) {
+void GameAudio::set_volumes(const Volumes& volumes) {
+    const bool was_on = volumes_.music > 0;
+    volumes_ = volumes.within(100);
+    OPENMOO2_LOG_DEBUG("audio", "volumes: music {} %, effects {} %, clicks {} %, films {} %", volumes_.music,
+                       volumes_.effects, volumes_.clicks, volumes_.films);
+    if (was_on && volumes_.music == 0) {
         if (track_ != 0) {
             backend_.stop_music();
         }
         track_ = 0;
         pending_follow_ = false;
-    } else if (!was_on && music_ > 0) {
+    } else if (!was_on && volumes_.music > 0) {
         begin_again();
     }
 }
@@ -294,7 +323,7 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     theme_ = theme;
     followed_ = false;
     OPENMOO2_LOG_TRACE("audio", "music asked: cue {}, theme {}", cue_name(cue), theme);
-    if (music_ == 0) {
+    if (volumes_.music == 0) {
         return;  // remembered, applied when the music volume rises above 0
     }
     if (cue == MusicCue::silence) {
@@ -348,20 +377,17 @@ void GameAudio::follow_screen(std::string_view screen_name, int theme) {
 
 void GameAudio::device_came() {
     // A track can be asked for and not play: it waited for the end of another one, and then there was no device.
-    if (music_ == 0 || (track_ != 0 && backend_.music_playing()) || requested_ == MusicCue::silence) {
+    if (volumes_.music == 0 || (track_ != 0 && backend_.music_playing()) || requested_ == MusicCue::silence) {
         return;
     }
     OPENMOO2_LOG_INFO("audio", "a sound device came: the music is tried again");
     begin_again();
 }
 
-// Plays one effect unless effects are off.
+// Plays one effect unless its kind is off.
 void GameAudio::effect(Effect e, int pitch) {
-    if (effects_ == 0) {
-        return;
-    }
     const std::uint8_t entry = effect_entry(e);
-    if (entry == 0) {
+    if (entry == 0 || volumes_.of(group_of_entry(entry)) == 0) {
         return;
     }
     OPENMOO2_LOG_DEBUG("audio", "effect: {} (entry {})", effect_name(e), entry);
@@ -388,7 +414,7 @@ void GameAudio::order(const EffectOrder& o) {
 // Feeds the backend; a finished one-shot track is followed by background music.
 void GameAudio::tick() {
     backend_.tick();
-    if (pending_follow_ && music_ > 0 && !backend_.music_playing()) {
+    if (pending_follow_ && volumes_.music > 0 && !backend_.music_playing()) {
         pending_follow_ = false;
         followed_ = true;
         if (const auto plan = plan_music(MusicCue::background, 0, pick_)) {

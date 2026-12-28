@@ -339,3 +339,32 @@ TEST_CASE("game audio: the jingle of the science room does not come again with t
     CHECK(r.started.size() == before + 1);
     CHECK(r.started.back() == 117);
 }
+
+TEST_CASE("game audio: clicks and effects are switched off apart from each other (#1873)", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    CHECK(audio::group_of_entry(41) == audio::SoundGroup::clicks);
+    CHECK(audio::group_of_entry(40) == audio::SoundGroup::clicks);
+    CHECK(audio::group_of_entry(24) == audio::SoundGroup::effects);
+    CHECK(audio::group_of_entry(51) == audio::SoundGroup::effects);  // the call of a new turn
+    game.set_volumes({.music = 100, .effects = 50, .clicks = 0, .films = 100});
+    game.effect(Effect::click);
+    game.effect(Effect::button);
+    CHECK(rec.log.empty());
+    game.effect(Effect::explosion_small);
+    CHECK(rec.log == std::vector<std::string>{"effect 24"});
+    game.set_volumes({.music = 100, .effects = 0, .clicks = 50, .films = 100});
+    game.effect(Effect::explosion_small);
+    game.effect(Effect::click);
+    CHECK(rec.log.back() == "effect 41");
+    CHECK(rec.log.size() == 2);
+}
+
+TEST_CASE("game audio: the volume over all scales the others and silences none by rounding (#1873)", "[audio]") {
+    const audio::Volumes own{.music = 100, .effects = 50, .clicks = 1, .films = 0};
+    CHECK(own.within(100) == own);
+    CHECK(own.within(50) == audio::Volumes{.music = 50, .effects = 25, .clicks = 1, .films = 0});
+    CHECK(own.within(0) == audio::Volumes{.music = 0, .effects = 0, .clicks = 0, .films = 0});
+    CHECK(audio::Volumes{.music = 140, .effects = -3, .clicks = 5, .films = 5}.within(100) ==
+          audio::Volumes{.music = 100, .effects = 0, .clicks = 5, .films = 5});
+}

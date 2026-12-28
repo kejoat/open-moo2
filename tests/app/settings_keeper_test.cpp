@@ -374,6 +374,7 @@ TEST_CASE("settings cancel: a program that ends with a page open keeps the chang
     Running run("end", kPlayersFile);
     const auto page = run.open(ui::SettingsPage::sound);
     page->handle(key(ui::Key::down));
+    page->handle(key(ui::Key::down));  // the music
     page->handle(key(ui::Key::right));
     CHECK(bytes(run.file) == kPlayersFile);
     run.keeper.finish();
@@ -385,6 +386,7 @@ TEST_CASE("settings cancel: what the program itself wrote meanwhile stays, in th
     Running run("written", kPlayersFile);
     const auto page = run.open(ui::SettingsPage::sound);
     page->handle(key(ui::Key::down));
+    page->handle(key(ui::Key::down));  // the music
     page->handle(key(ui::Key::right));
     run.stored.game.last_slot = 4;  // a save before an import of another copy
     run.stored.tutorial_offered = true;
@@ -427,6 +429,7 @@ TEST_CASE("settings cancel: what the program remembered before the page opened s
         const auto page = run.open(ui::SettingsPage::sound);
         if (changed) {
             page->handle(key(ui::Key::down));
+            page->handle(key(ui::Key::down));  // the music
             page->handle(key(ui::Key::right));
         }
         page->handle(key(ui::Key::escape));
@@ -472,6 +475,7 @@ TEST_CASE("settings held: what was accepted is written at the end, also the line
         }
         const auto page = run.open(ui::SettingsPage::sound);
         page->handle(key(ui::Key::down));
+        page->handle(key(ui::Key::down));  // the music
         page->handle(key(ui::Key::right));
         page->handle(key(ui::Key::enter));
         CHECK(run.stored.music_volume == 50);
