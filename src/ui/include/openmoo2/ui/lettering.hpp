@@ -77,6 +77,15 @@ inline constexpr LetterStyle kHeadingLetters{.height = 8,
                                              .bar = 5,
                                              .special = 50};
 
+// How soft our words on painted buttons are, in thirds of the way from the hard letters of before (0) to edges as the
+// painted words have them (kSoftest): race choice (#1682), game menu and options screen (#1885). One number for all.
+inline constexpr std::int32_t kSoftest = 3;
+inline constexpr std::int32_t kLetterSoftness = kSoftest;
+// A measure at this softness, rounded.
+[[nodiscard]] constexpr std::int32_t softened(std::int32_t hard, std::int32_t soft, std::int32_t softness) noexcept {
+    return (hard * (kSoftest - softness) + soft * softness + kSoftest / 2) / kSoftest;
+}
+
 // The names on the buttons of the race choice (#1439) and the title above them.
 inline constexpr LetterStyle kNameLetters{.height = 15,
                                           .width = 10,
@@ -147,8 +156,8 @@ struct LetterWord {
 [[nodiscard]] LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::size_t tier);
 // The word in the widest tier that is not wider than `room` (the narrowest when none is).
 [[nodiscard]] LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int32_t room);
-// The same word with every stroke a pixel wider to the right, in the same place.
-[[nodiscard]] LetterWord heavier_word(const LetterWord& word);
+// The same word with every stroke a pixel wider to the right, in the same place; `percent` = how full that pixel is.
+[[nodiscard]] LetterWord heavier_word(const LetterWord& word, std::int32_t percent = 100);
 // How much of the edge's colour the pixel takes, in percent.
 [[nodiscard]] std::int32_t edge_percent(const LetterWord& word, const LetterEdge& edge, std::int32_t x, std::int32_t y);
 // Draws a word; `at` is the upper left corner of its capitals.

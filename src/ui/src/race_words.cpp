@@ -34,6 +34,27 @@ constexpr LetterLook kLit{
     .body = {53, 38, 0},
     .soft = LetterEdge{.colour = {32, 32, 27}, .left = 30, .right = 30, .above = 28, .below = 30, .most = 40}};
 
+// The letters and the edges at a softness (kLetterSoftness); the hard ones are those from before #1682.
+LetterStyle name_letters(std::int32_t softness) {
+    constexpr std::array<std::int32_t, kLetterTiers> kHardStem{14, 13, 12, 10, 8};
+    constexpr std::int32_t kHardGap = 1, kHardBar = 8, kHardThin = 10;
+    LetterStyle out = kNameLetters;
+    for (std::size_t tier = 0; tier < kLetterTiers; ++tier) {
+        out.stem[tier] = softened(kHardStem.at(tier), kNameLetters.stem[tier], softness);
+        out.gap[tier] = softened(kHardGap, kNameLetters.gap[tier], softness);
+    }
+    out.bar = softened(kHardBar, kNameLetters.bar, softness);
+    out.thin = softened(kHardThin, kNameLetters.thin, softness);
+    return out;
+}
+LetterLook softened_look(LetterLook look, std::int32_t softness) {
+    for (std::int32_t* part :
+         {&look.soft->left, &look.soft->right, &look.soft->above, &look.soft->below, &look.soft->most}) {
+        *part = softened(0, *part, softness);
+    }
+    return look;
+}
+
 // The titles stand in the middle over the two columns.
 constexpr std::int32_t kTitleMiddle = 475;
 constexpr std::int32_t kTitleTop = 53;
@@ -149,9 +170,11 @@ Expected<RaceWords, std::string> german_race_words(Assets& assets) {
     return out;
 }
 
-std::size_t race_name_tier(std::string_view utf8) {
+std::size_t race_name_tier(std::string_view utf8, std::int32_t softness) {
+    const LetterStyle style = name_letters(softness);
+    const std::int32_t long_room = softened(kWordRoom, kLongRoom, softness);
     for (std::size_t tier = 0; tier + 1 < kLetterTiers; ++tier) {
-        if (letter_word(utf8, kNameLetters, tier).size.w <= (tier == 0 ? kWordRoom : kLongRoom)) {
+        if (letter_word(utf8, style, tier).size.w <= (tier == 0 ? kWordRoom : long_room)) {
             return tier;
         }
     }
@@ -255,7 +278,8 @@ std::array<PixelImage, kRaceButtons> bare_race_buttons(const RaceSelectArt& art)
     return out;
 }
 
-std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceSelectArt> art, const RaceWords& words) {
+std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceSelectArt> art, const RaceWords& words,
+                                                     std::int32_t softness) {
     const auto bare = bare_race_buttons(*art);
     if (bare[0].size.w == 0) {
         return art;  // no pictures, or not those the words belong to
@@ -268,13 +292,14 @@ std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceS
         if (!can_write(text)) {
             return;
         }
-        const LetterWord word = letter_word(text, kNameLetters, race_name_tier(text));
+        const LetterWord word = letter_word(text, name_letters(softness), race_name_tier(text, softness));
         if (word.size.w > kMetalWidth) {
             return;
         }
         const render::Point at{kWordMiddle[place / kColumn] - word.size.w / 2, kWordTop};
-        button = {written(bare[place], word, kDark, at, colours),
-                  written(bare[place], heavier_word(word), kLit, at, colours)};
+        const LetterWord heavier = heavier_word(word, softened(0, 100, softness));
+        button = {written(bare[place], word, softened_look(kDark, softness), at, colours),
+                  written(bare[place], heavier, softened_look(kLit, softness), at, colours)};
     };
     for (std::size_t b = 0; b < kRaceButtons; ++b) {
         write(out->buttons[b], b, words.buttons[b]);
