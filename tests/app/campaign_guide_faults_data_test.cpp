@@ -705,3 +705,54 @@ TEST_CASE(
         CHECK((large > 0) == (way.chosen.box_factor > 1));
     }
 }
+
+// A page that is longer than its box is told in pieces: NEXT turns them, the marked place reacts and is marked only
+// at the last one, and another language begins anew (#2009).
+TEST_CASE("guide faults: a long page is turned piece by piece (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = folder("guide-pieces");
+    const fs::path copy = changed_copy(root, {{kNever, kAnyTime}});
+    for (const auto& [language, letter] : {std::pair{"de", 'd'}, std::pair{"en", 'e'}}) {
+        const fs::path file = copy / "text" / (std::string{language} + ".json");
+        std::string text;
+        {
+            std::ifstream in(file, std::ios::binary);
+            text.assign(std::istreambuf_iterator<char>(in), {});
+        }
+        const std::string at = "\"step.look.1\": \"";
+        const std::size_t from = text.find(at);
+        REQUIRE(from != std::string::npos);
+        std::size_t to = from + at.size();
+        while (text.at(to) != '"' || text.at(to - 1) == '\\') {
+            ++to;
+        }
+        std::string lines;
+        for (int k = 1; k <= 10; ++k) {
+            lines += std::string{k == 1 ? "" : "\\n"} + letter + std::to_string(k);
+        }
+        text.replace(from + at.size(), to - from - at.size(), lines);
+        std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+    }
+    Play play(data_dir(), root, 0, 0, copy);
+    play.session.language = Language::german;
+    skip_to(play, kLook);
+    wait(play, 8);
+    const auto shown = [&play] { return play.guide->layer().shown().value(); };
+    CHECK(shown().text == "d1\nd2\nd3\nd4\nd5\nd6");
+    CHECK(shown().buttons.front() == "Weiter");
+    CHECK_FALSE(shown().mark);  // nothing is marked before the page is read
+    click(play, box_button(play, 0));
+    wait(play, 8);
+    CHECK(shown().text == "d7\nd8\nd9\nd10");
+    play.session.language = Language::english;
+    wait(play, 8);
+    CHECK(shown().text == "e1\ne2\ne3\ne4\ne5\ne6");
+    CHECK_FALSE(shown().mark);
+    click(play, box_button(play, 0));
+    wait(play, 8);
+    CHECK(shown().text == "e7\ne8\ne9\ne10");
+    CHECK(play.guide->step() == kLook);
+}

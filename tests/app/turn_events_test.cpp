@@ -430,3 +430,23 @@ TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269
     CHECK(s.pending_news.size() == 1);
     CHECK(s.loaded_windows.empty());
 }
+
+// A save of a version before holds a long message as one cut line: the message is known by it and not told again
+// (#1843).
+TEST_CASE("turn events: the cut line of an older save stands for the long message", "[app][log]") {
+    TurnEvent event;
+    for (int k = 0; k < 60; ++k) {
+        event.text += "Technology " + std::to_string(k) + ", ";
+    }
+    TurnEvent cut = event;
+    std::vector<std::string> known{openmoo2::event_to_line(cut)};
+    CHECK(openmoo2::app::take_known_line(known, event));
+    CHECK(known.empty());
+    for (const std::string& part : openmoo2::message_parts(event.text)) {
+        cut.text = part;
+        known.push_back(openmoo2::event_to_line(cut));
+    }
+    CHECK(openmoo2::app::take_known_line(known, event));
+    CHECK(known.empty());
+    CHECK_FALSE(openmoo2::app::take_known_line(known, event));
+}

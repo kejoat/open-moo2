@@ -140,7 +140,7 @@ private:
             if (text.ends_with('.')) {
                 text.pop_back();  // the sentence around it has its own (#2001)
             }
-            return ": " + text;
+            return text.find_first_not_of(' ') == std::string::npos ? std::string{} : ": " + text;
         };
         leave(i, std::format("it does not go together with {}{}", title(k, "en"), why("en")),
               std::format("er verträgt sich nicht mit {}{}", title(k, "de"), why("de")));
