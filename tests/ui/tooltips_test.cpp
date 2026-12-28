@@ -129,6 +129,15 @@ TEST_CASE("tooltips: a fleet says whose it is, how many ships and when it arrive
     CHECK(ui::fleet_tooltip(f, 2, Language::german) == "Eigene Flotte: 4 Schiffe\nAnkunft in 6 Spielzügen");
 }
 
+TEST_CASE("tooltips: one research point is one point", "[ui][comforts]") {
+    sim::MapValues one{};
+    one.research = 1;
+    CHECK(ui::map_panel_tooltip({580, 380}, {640, 480}, one, Language::english, 0)
+              .starts_with("Research: 1 point a turn"));
+    CHECK(ui::map_panel_tooltip({580, 380}, {640, 480}, one, Language::german, 1)
+              .starts_with("Forschung: 1 Punkt pro Spielzug"));
+}
+
 TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     const sim::ColonyView v = colony();
     CHECK(ui::colony_tooltip({150, 40}, v, Language::english, 0) == "Money: 12 BC earned, 3 BC upkeep");
