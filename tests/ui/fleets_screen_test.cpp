@@ -10,6 +10,7 @@
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/fleets_panel.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
@@ -259,6 +260,41 @@ TEST_CASE("fleets screen: a black hole in the way does not tell the name of an u
             CHECK(told == (classic || known ? "Secret: text" : "text"));
         }
     }
+}
+
+TEST_CASE("fleets screen: the line of a trip that can be made is not the black hole's (#2024)", "[ui][fleets]") {
+    ui::FleetsTexts texts = screen_art()->texts;
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 8;
+        face.advance.fill(4);
+        for (auto& glyph : face.glyphs) {
+            glyph.push_back({0, 0, 1});
+        }
+    }
+    texts.fonts = fonts;
+    sim::FleetsView view = order_view();
+    for (std::size_t s = 0; s < view.stars.size(); ++s) {
+        view.stars[s].black_hole = false;
+    }
+    const auto line = [&](bool ok, bool blocked) {
+        sim::MovePlan plan;
+        plan.ok = ok;
+        plan.eta = 3;
+        plan.blocked = blocked;
+        ui::Surface surface;
+        ui::draw_fleets_star_line(surface, texts, view, 0, plan);
+        std::vector<std::uint8_t> out;
+        for (std::int32_t y = 0; y < surface.height(); ++y) {
+            for (std::int32_t x = 0; x < surface.width(); ++x) {
+                out.push_back(surface.pixels().at({x, y}));
+            }
+        }
+        return out;
+    };
+    const auto goes = line(true, false);
+    CHECK(line(true, true) == goes);  // a navigator: marked as blocked, and still possible
+    CHECK(line(false, true) != goes);
 }
 
 TEST_CASE("fleets screen: a click on a black hole without a marked ship is refused aloud in Classic only (#1776)",
