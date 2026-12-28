@@ -92,6 +92,22 @@ class CampaignSchema(unittest.TestCase):
             with self.subTest(str(change)):
                 self.assertNotEqual(faults({**campaign, **change}, SCHEMA), [])
 
+    def test_a_map_has_two_empires_unless_others_are_added(self):
+        campaign = json.loads((FORMAT / "one-map" / "campaign.json").read_text(encoding="utf-8"))
+        node = next(n for n in campaign["nodes"] if n["kind"] == "map")
+        node["empires"] = [e for e in node["empires"] if e["control"] == "human"]
+        node.pop("others", None)
+        self.assertNotEqual(faults(campaign, SCHEMA), [])
+        node["others"] = 4
+        self.assertEqual(faults(campaign, SCHEMA), [])
+
+    def test_the_guide_lists_every_condition(self):
+        reader = (ROOT / "src" / "campaign" / "src" / "reader.cpp").read_text(encoding="utf-8")
+        table = reader[reader.index("constexpr std::array kConditions{"):reader.index("// Known to the format")]
+        guide = (ROOT / "docs" / "campaign-start-guide.md").read_text(encoding="utf-8")
+        missing = [n for n in re.findall(r'\.name = "([a-z_]+)"', table) if f"`{n}`" not in guide]
+        self.assertEqual(missing, [])
+
     def test_the_schema_knows_every_name_the_game_reads(self):
         names = set()
 

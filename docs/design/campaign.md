@@ -117,6 +117,8 @@ Every number may be one value or one per difficulty: `{"easy": 120, "normal": 10
 If `text` is left out, the game writes the sentence itself in the player's language ("Hold 3 systems for 5 turns, until
 turn 100"). So a goal is never without words, and translations of simple goals are free.
 
+The fields that each condition and effect takes: [`../campaign-start-guide.md`](../campaign-start-guide.md), sections 9 and 10.
+
 Conditions are combined with `all`, `any`, `not` and `some` with `count` ("at least so many of these"; four levels at most). `who` is the id of an empire of this map.
 
 **What the simulation can answer today.** "Today" = the value is in the state at the end of a turn and existing code
@@ -453,7 +455,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 
 **What the simulation lacked when this was written:** built since then are the state of a map and its evaluation, the end of a map
 without the original's end check, opponents chosen by the author, gifts and reinforcements, marks for ship groups, locks for treaties
-and held ships (sections 18, 19). Still missing: counters for battles, losses and other events; orders to move and attack; lists of
+and held ships (sections 18, 19), and the counts of a map (section 22). Still missing: orders to move and attack; lists of
 forbidden technologies and buildings; a galaxy that does not come from the generator; a map with the human alone (the generator makes
 2 to 8 empires).
 
@@ -669,7 +671,7 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
 - The computed battle (hand-fought battles off) asks other numbers of a ship: there the same good ship was lost in 26 of 100. For a
   map without hand-fought battles give the player more than one ship.
 
-**Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`), counters for battles and losses,
+**Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`),
 `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`, `scene`.
 
 ## 20. A guide on a map (#532, #529)
