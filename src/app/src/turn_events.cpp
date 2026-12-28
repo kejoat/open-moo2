@@ -396,7 +396,7 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
 }
 
 // Notes what stays of a colony's or a fleet's place.
-void anchor_place(const Session& session, TurnEvent& event) {
+void anchor_place(const Session& session, const sim::GalaxyView* view, TurnEvent& event) {
     const auto n = static_cast<std::size_t>(event.number);
     event.anchor = -1;
     event.owner = -1;
@@ -406,13 +406,19 @@ void anchor_place(const Session& session, TurnEvent& event) {
     if (event.place == EventPlace::colony && n < session.save->colonies.size()) {
         event.anchor = session.save->colonies[n].planet;
     } else if (event.place == EventPlace::fleet && n < session.save->ships.size()) {
-        const auto view = session_galaxy_view(session);
-        const auto at = view ? save::fleet_of_slot(*session.save, *view, static_cast<std::uint16_t>(n)) : std::nullopt;
+        const auto at =
+            view != nullptr ? save::fleet_of_slot(*session.save, *view, static_cast<std::uint16_t>(n)) : std::nullopt;
         if (at) {  // as the viewer sees it
             event.anchor = shown_star(*session.save, view->fleets[*at], n);
             event.owner = session.save->ships[n].owner;
         }
     }
+}
+
+// One message: the view is built only for a fleet, which needs it.
+void anchor_place(const Session& session, TurnEvent& event) {
+    const auto view = event.place == EventPlace::fleet ? session_galaxy_view(session) : std::nullopt;
+    anchor_place(session, view ? &*view : nullptr, event);
 }
 
 // Where a message leads now: the number of its colony or ship may belong to another one since.
@@ -779,7 +785,8 @@ void record_collected(Session& session) {
     CollectedTurn turn = collect_turn_events(session);
     session.news_events.clear();
     // What the player may not know never enters: a message about a place he does not know has no place.
-    if (const auto view = session_galaxy_view(session)) {
+    const auto view = session_galaxy_view(session);  // one for all messages: a view costs some milliseconds (#2096)
+    if (view) {
         for (CollectedEvent& e : turn.events) {
             if (e.event.place != EventPlace::none && !event_place_known(session, *view, e.event)) {
                 e.event.place = EventPlace::none;
@@ -788,7 +795,7 @@ void record_collected(Session& session) {
         }
     }
     for (CollectedEvent& e : turn.events) {
-        anchor_place(session, e.event);
+        anchor_place(session, view ? &*view : nullptr, e.event);
     }
     session.log.seen_fleets = std::move(turn.fleets_now);
     OPENMOO2_LOG_DEBUG("app", "events of the turn: {} collected, {} fleets at own colonies", turn.events.size(),

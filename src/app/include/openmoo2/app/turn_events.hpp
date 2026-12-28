@@ -56,6 +56,8 @@ struct CollectedTurn {
 
 // Notes at a message about a colony or a fleet what stays of its place (#1144): the planet, or the star and the owner.
 void anchor_place(const Session& session, TurnEvent& event);
+// The same with the viewer's view of the game as it is now (null: there is none), for many messages at once (#2096).
+void anchor_place(const Session& session, const sim::GalaxyView* view, TurnEvent& event);
 // Where a message leads now: its colony as long as the viewer has one on that planet, its fleet as long as the viewer
 // sees it at (or on its way to) that star; else the star. A message without an anchor stays as it is.
 [[nodiscard]] TurnEvent place_now(const Session& session, const sim::GalaxyView& view, TurnEvent event);
