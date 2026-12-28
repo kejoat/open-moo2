@@ -5858,6 +5858,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         game_audio.tick();
         if (game_sound.take_reconnected()) {
             game_audio.device_came();  // music that could not start meanwhile
+            stack.sound_device_came();
         }
     };
     // Clicks of the left button sound as in the original: one sound for fields, another one for the buttons of the
@@ -6500,6 +6501,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 case platform::EventType::sound_device:
                     game_sound.device_came();
                     game_audio.device_came();
+                    stack.sound_device_came();
                     break;
                 case platform::EventType::sound_device_gone:
                     game_sound.device_gone();

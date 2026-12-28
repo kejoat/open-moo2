@@ -57,6 +57,10 @@ public:
     // Real or screen-clock time passed since the last call, in microseconds.
     void advance(std::uint64_t micros);
 
+    // A sound device was plugged in, or there is a new connection to the sound server: a film that plays without sound
+    // gets it from where it is.
+    void sound_device_came();
+
     // True after the last frame has been shown for its full duration, or after a decode error (see error()).
     [[nodiscard]] bool finished() const noexcept { return finished_; }
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
@@ -75,15 +79,17 @@ public:
 private:
     VideoPlayer(std::vector<std::uint8_t> file, std::string name, audio::AudioSink& sink);
     void decode_ahead(std::uint32_t due);
-    void begin();                      // opens the sound and queues what is decoded already
-    void show_due(std::uint32_t due);  // the newest decoded frame that is due becomes the picture
+    void begin();  // opens the sound and queues what is decoded already
+    void queue_kept_sound();
+    [[nodiscard]] std::uint64_t sound_before_now() const noexcept;
+    void drop_old_sound(std::uint64_t at_least);  // only when it is so many bytes
+    void show_due(std::uint32_t due);             // the newest decoded frame that is due becomes the picture
 
     // A decoded frame waiting for its time.
     struct Pending {
         std::uint32_t index = 0;
         std::vector<std::uint8_t> pixels;
         formats::Palette palette;
-        std::vector<std::uint8_t> sound{};  // while the film waits
     };
 
     std::vector<std::uint8_t> file_;  // before decoder_: the decoder points into it
@@ -93,7 +99,7 @@ private:
     bool begun_ = false;
     bool sound_ = false;
     audio::PcmFormat format_{};
-    std::uint64_t queued_total_ = 0;  // bytes given to the sink
+    std::uint64_t queued_total_ = 0;  // the place in the sound of the film up to which the sink has got it
     std::uint64_t frame_micros_ = 0;
     std::uint64_t clock_ = 0;
     std::uint64_t screen_elapsed_ = 0;  // sum of the advance() times
@@ -101,7 +107,9 @@ private:
     std::uint64_t stalled_micros_ = 0;  // screen time since the sound position last moved
     bool clock_lost_ = false;           // the device stopped being a usable clock: screen clock from now on
     std::deque<Pending> pending_;
-    std::vector<std::uint8_t> first_sound_;  // of the frames shown while the film waits
+    // The decoded sound that is not over yet, for a sink that opens later, and where in the film it begins.
+    std::vector<std::uint8_t> kept_sound_;
+    std::uint64_t sound_from_ = 0;
     std::vector<std::uint8_t> picture_;
     formats::Palette palette_{};
     std::uint32_t shown_ = 0;
@@ -164,6 +172,7 @@ public:
     [[nodiscard]] bool black_surround() const noexcept override { return true; }
     void draw(Surface& surface) override;
     [[nodiscard]] std::optional<FilmFrame> film() const override;
+    void sound_device_came() override;
 
     // Clock ticks of black after the last clip that filled the window.
     static constexpr int kBlackTicks = 8;
