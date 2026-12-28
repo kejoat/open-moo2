@@ -5916,9 +5916,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     ui::TextTools text_tools{.paste = [&window] { return window.copied_text(ui::kPasteMax); },
                              .copy = [&window](const std::string& text) { window.copy_text(text); }};
     stack.set_text_tools([&session, &text_tools] {
-        const bool german = session.assets && session.assets->language() == 1;
-        text_tools.names = german ? ui::TextSigns::german : ui::TextSigns::game;
-        text_tools.own = german ? ui::TextSigns::own_german : ui::TextSigns::own;
+        const DataLanguage data = names_language(session);
+        text_tools.names = ui::name_signs(data);
+        text_tools.own = ui::own_signs(data);
         return &text_tools;
     });
     // Order on the stack: base, end of game, research, colony or list, rule choice, start videos.
@@ -6294,13 +6294,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto deliver_text = [&](std::uint32_t character) {
         const bool classic = session.program_is_classic();
         const bool field = !stack.empty() && stack.top()->takes_text();
-        const bool german = session.assets && session.assets->language() == 1;
-        const bool own = field && stack.top()->takes_umlauts();
-        const FieldText takes = classic           ? FieldText::original
-                                : own && german   ? FieldText::own_german
-                                : own             ? FieldText::own
-                                : field && german ? FieldText::german
-                                                  : FieldText::game;
+        const DataLanguage data = names_language(session);
+        const FieldText takes = classic                        ? FieldText::original
+                                : !field                       ? FieldText::game
+                                : stack.top()->takes_umlauts() ? ui::own_signs(data)
+                                                               : ui::name_signs(data);
         const auto typed = typed_event(character, takes);
         if (!typed) {
             return;
@@ -6611,9 +6609,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         deliver_text(e.key);
                         break;
                     }
-                    if (const ui::InputEvent pressed = key_event(e.key, e.modifiers, e.sign);
+                    if (ui::InputEvent pressed = key_event(e.key, e.modifiers, e.sign);
                         !(pressed.key == ui::Key::character && (pressed.ctrl || pressed.alt) && !stack.empty() &&
                           stack.top()->takes_text() && session.program_is_classic())) {
+                        pressed.repeat = e.repeat;
                         deliver_key(pressed);  // the original's fields take no letter pressed with Ctrl or Alt (#874)
                         stack.hold_key(pressed);
                     }

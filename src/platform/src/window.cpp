@@ -598,6 +598,7 @@ std::vector<Event> Window::poll_events() {
                                       .key = pad.key,
                                       .modifiers = mods,
                                       .sign = written_sign(e.key.key, written, (mods & kModShift) != 0),
+                                      .repeat = e.key.repeat,
                                       .pad_extra = pad.extra});
                 }
                 break;

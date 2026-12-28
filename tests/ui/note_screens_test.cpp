@@ -252,12 +252,11 @@ TEST_CASE("note editor: Delete takes letters, and the note only when there never
     f.key(ui::Key::del);  // the cursor stands behind the last letter
     f.key(ui::Key::home);
     for (int i = 0; i < 9; ++i) {  // held down
-        f.key(ui::Key::del);
+        f.key(ui::Key::del, false, false, i > 0);
     }
     CHECK(note.note().text.empty());
     CHECK(erased == 0);
-    f.key(ui::Key::tab);
-    f.key(ui::Key::del);
+    f.key(ui::Key::del);  // let go and pressed again
     CHECK(erased == 1);
 }
 

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
@@ -13,14 +14,28 @@
 namespace openmoo2::ui {
 namespace {
 
-// The umlauts and the sharp s with the sign the German fonts draw each with (docs/re/formats/lbx-text.md "Letters
-// beyond ASCII").
-struct Letter {
-    std::uint32_t code;
-    char symbol;
-};
-constexpr std::array<Letter, 7> kLetters{
-    {{0xC4, ']'}, {0xE4, '['}, {0xD6, '{'}, {0xF6, '}'}, {0xDC, '$'}, {0xFC, '#'}, {0xDF, '|'}}};
+// The umlauts and the sharp s: the Remake's own windows draw them with every data.
+constexpr std::array<std::uint32_t, 7> kUmlauts{0xC4, 0xE4, 0xD6, 0xF6, 0xDC, 0xFC, 0xDF};
+
+// The data whose fonts draw what the field stores.
+constexpr DataLanguage data_of(TextSigns signs) noexcept {
+    switch (signs) {
+        case TextSigns::german:
+        case TextSigns::own_german:
+            return DataLanguage::german;
+        case TextSigns::french:
+            return DataLanguage::french;
+        case TextSigns::spanish:
+            return DataLanguage::spanish;
+        case TextSigns::italian:
+            return DataLanguage::italian;
+        case TextSigns::original:
+        case TextSigns::game:
+        case TextSigns::own:
+            break;
+    }
+    return DataLanguage::english;
+}
 
 constexpr bool follows(char c) noexcept {
     return (static_cast<unsigned char>(c) & 0xC0U) == 0x80U;
@@ -132,14 +147,39 @@ std::string written(const InputEvent& e, TextSigns signs) {
 
 }  // namespace
 
+TextSigns name_signs(DataLanguage data) noexcept {
+    switch (data) {
+        case DataLanguage::german:
+            return TextSigns::german;
+        case DataLanguage::french:
+            return TextSigns::french;
+        case DataLanguage::spanish:
+            return TextSigns::spanish;
+        case DataLanguage::italian:
+            return TextSigns::italian;
+        case DataLanguage::english:
+        case DataLanguage::automatic:
+            break;
+    }
+    return TextSigns::game;
+}
+
+TextSigns own_signs(DataLanguage data) noexcept {
+    return data == DataLanguage::german ? TextSigns::own_german : TextSigns::own;
+}
+
 std::string text_sign(std::uint32_t character, TextSigns signs) {
     const std::uint32_t c = signs == TextSigns::original ? character : plain_sign(character);
-    const bool german = signs == TextSigns::german || signs == TextSigns::own_german;
-    if (const auto letter = std::ranges::find(kLetters, c, &Letter::code); letter != kLetters.end()) {
+    const std::span<const render::FontLetter> letters = render::font_letters(data_of(signs));
+    if (!is_utf8_text(signs)) {
+        const auto letter = std::ranges::find(letters, c, &render::FontLetter::latin1);
+        if (letter != letters.end()) {
+            return std::string(1, letter->sign);
+        }
+    }
+    if (std::ranges::find(kUmlauts, c) != kUmlauts.end()) {
         std::string out;
-        if (signs == TextSigns::german) {
-            out += letter->symbol;
-        } else if (is_utf8_text(signs)) {
+        if (is_utf8_text(signs)) {
             append_utf8(out, c);
         }
         return out;
@@ -148,8 +188,9 @@ std::string text_sign(std::uint32_t character, TextSigns signs) {
         return std::string(1, base);  // a letter with an accent the fonts do not have everywhere (#1565)
     }
     const std::uint32_t last = signs == TextSigns::original ? 0x7E : 0x7D;
-    if (c < ' ' || c > last || (c == '_' && !is_utf8_text(signs)) || (c == '|' && signs == TextSigns::game) ||
-        (german && std::ranges::find(kLetters, static_cast<char>(c), &Letter::symbol) != kLetters.end())) {
+    if (c < ' ' || c > last || (c == '_' && !is_utf8_text(signs)) ||
+        (c == '|' && !is_utf8_text(signs) && signs != TextSigns::original) ||
+        std::ranges::find(letters, static_cast<char>(c), &render::FontLetter::sign) != letters.end()) {
         return {};
     }
     return std::string(1, static_cast<char>(c));
@@ -199,7 +240,7 @@ std::string copied_text(std::string_view stored, TextSigns signs) {
     if (is_utf8_text(signs)) {
         return std::string{stored};
     }
-    return render::font_text_to_utf8(stored, signs == TextSigns::german ? DataLanguage::german : DataLanguage::english);
+    return render::font_text_to_utf8(stored, data_of(signs));
 }
 
 TextRule own_text_rule(const TextTools* tools, std::size_t most, bool lines) {

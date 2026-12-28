@@ -247,7 +247,6 @@ Transition NoteEditScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         const auto sign = static_cast<std::size_t>(note_.sign);
         const bool several = lines().size() > 1;
-        const bool erasing = std::exchange(erasing_, false);
         switch (e.key) {
             case Key::escape:
                 return Transition::pop();
@@ -257,11 +256,9 @@ Transition NoteEditScreen::handle(const InputEvent& e) {
                 }
                 break;
             case Key::del:
-                if (note_.text.empty()) {  // no letter to take away: the note itself, as its button
-                    erasing_ = erasing;
-                    return buttons_.enabled(1) && !erasing ? press(1) : Transition::stay();
+                if (note_.text.empty()) {  // no letter to take away: the note itself, as its button; not while held
+                    return buttons_.enabled(1) && !e.repeat ? press(1) : Transition::stay();
                 }
-                erasing_ = true;
                 break;
             case Key::up:
             case Key::down:

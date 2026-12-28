@@ -47,7 +47,7 @@ struct FieldStack {
         return out;
     }
     // Enter as somebody presses it who has seen the window (#1420).
-    void key(ui::Key k, bool shift = false, bool ctrl = false) {
+    void key(ui::Key k, bool shift = false, bool ctrl = false, bool held = false) {
         for (int n = 0; k == ui::Key::enter && !shift && n < ui::kMarkRestTicks; ++n) {
             stack.tick();
         }
@@ -55,6 +55,7 @@ struct FieldStack {
         e.key = k;
         e.shift = shift;
         e.ctrl = ctrl;
+        e.repeat = held;
         stack.handle(e);
     }
     // Letters as the keyboard's characters come: a capital is the capital itself.
