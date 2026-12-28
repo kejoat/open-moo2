@@ -5,6 +5,7 @@
 // still settle, with the facts of their rows and the flags of the five display restrictions, plus the star map. Only
 // reads.
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string_view>
 
@@ -55,10 +56,18 @@ void add_known_guard(sim::StarSystemView& view, const SaveFile& save, sim::Playe
 // planet with little gravity; `fixed` gives what the economy takes.
 [[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept;
 
+// Whether the list works out the trips of the viewer's colony and outpost ships to every star. Left out, every star is
+// refused to them (PlanetsListShip::eta 255): for who asks only about planets, guards or free ships, or brings the
+// trips himself (#1957).
+enum class ListTrips : std::uint8_t { planned, left_out };
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.
 [[nodiscard]] Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
                                                                              const sim::EconomyRules& rules,
                                                                              std::string_view name,
-                                                                             const sim::ViewOptions& options);
+                                                                             const sim::ViewOptions& options,
+                                                                             ListTrips trips = ListTrips::planned);
+// The trip of one of those ships to one star as the list plans it: by the rules a save alone can answer.
+void plan_list_trip(const SaveFile& save, const sim::PlanetsListView& view, sim::PlanetsListShip& ship,
+                    std::size_t star);
 
 }  // namespace openmoo2::save
