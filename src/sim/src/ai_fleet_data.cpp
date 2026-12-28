@@ -959,7 +959,7 @@ void AiFleets::star_value_and_threat() {
             wr32(sv, 4 * rows.at(s, e), value);
             threat = u32v(static_cast<std::int64_t>(threat) + 7) >> 3;
             wr32(sthr, 4 * rows.at(s, e),
-                 u32v(static_cast<std::int64_t>(threat) * (u32v(static_cast<std::int64_t>(value) + 7) >> 3)));
+                 kept_threat(std::uint64_t{threat} * (u32v(static_cast<std::int64_t>(value) + 7) >> 3)));
         }
     }
 }
