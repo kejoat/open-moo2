@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What can be done on the chart of a campaign (#1948), as commands for the document: each function gives one step to
+// undo and changes nothing itself. A new station can be played at once: it has words, and what stood behind it before
+// stands behind it again. Parts written by hand stay as they are.
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/editor/chart.hpp"
+#include "openmoo2/editor/document.hpp"
+
+namespace openmoo2::editor {
+
+struct ChartChange {
+    std::vector<Command> commands{};
+    std::string chosen{};  // the station to look at afterwards
+};
+using ChartResult = Expected<ChartChange, Words>;  // the error: why it is not possible
+
+inline constexpr std::size_t kFewestAnswers = 2, kMostAnswers = 6;
+
+// The document as it is, with its chart.
+class ChartEdit {
+public:
+    ChartEdit(const Document& document, const Chart& chart) : document_(document), chart_(chart) {}
+
+    // ---- ways ----
+    // The way leads to this station from now on; "" = to none (a map that is lost is tried again).
+    [[nodiscard]] ChartResult lead(const WayRef& way, std::string_view to) const;
+
+    // ---- stations ----
+    // Which way gets a new station when `station` is the chosen one: one that leads nowhere, an answer that leads where
+    // another one leads, for an ending the defeat; else the main way. The error: a way must be chosen first.
+    [[nodiscard]] Expected<WayRef, Words> way_for(StationKind kind, std::string_view station) const;
+    // A new station inside the way: it leads on to where the way has led. `map` = a campaign whose first station is
+    // the new map. An ending ends the way.
+    [[nodiscard]] ChartResult add(StationKind kind, const WayRef& way, std::optional<Cell> cell = std::nullopt,
+                                  const Document* map = nullptr) const;
+    // The same before an ending: every way that leads to it leads to the new station first.
+    [[nodiscard]] ChartResult add_before(StationKind kind, std::string_view station,
+                                         const Document* map = nullptr) const;
+    // Its ways are joined: what led to it leads to where its main way leads.
+    [[nodiscard]] ChartResult remove(std::string_view station) const;
+    // To another place; a station that stands there takes the old one.
+    [[nodiscard]] ChartResult move(std::string_view station, Cell cell) const;
+    [[nodiscard]] ChartResult arrange() const;
+
+    // ---- inside a station ----
+    [[nodiscard]] ChartResult add_answer(std::string_view station) const;
+    [[nodiscard]] ChartResult remove_answer(std::string_view station, std::size_t number) const;
+    [[nodiscard]] ChartResult add_page(std::string_view station) const;
+    [[nodiscard]] ChartResult remove_page(std::string_view station, std::size_t number) const;
+    [[nodiscard]] ChartResult set_victory(std::string_view station, bool victory) const;
+    // A title of its own for a station that shares its text with the campaign or with another station; with it the
+    // place of the text. No commands = it has one.
+    struct OwnTitle {
+        std::vector<Command> commands{};
+        Path at{};
+    };
+    [[nodiscard]] OwnTitle own_title(std::string_view station) const;
+
+private:
+    [[nodiscard]] bool german() const;
+    [[nodiscard]] std::string words_file() const;
+    [[nodiscard]] std::string free_text(const std::string& name) const;
+    void put_text(std::vector<Command>& out, const std::string& name, std::string_view words) const;
+    void put_cells(std::vector<Command>& out, const std::vector<Cell>& cells) const;
+    void turn(std::vector<Command>& out, const WayRef& way, std::string_view to) const;
+    void erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const;
+    // Makes room for a new station behind `from`; the places of all others after that.
+    [[nodiscard]] Cell room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const;
+    [[nodiscard]] ChartResult add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target,
+                                     Cell cell, std::vector<Cell> cells, const Document* map) const;
+
+    const Document& document_;
+    const Chart& chart_;
+};
+
+// The words the program gives a text that nobody has written.
+[[nodiscard]] Words own_station_title(const Chart& chart, StationKind kind);
+[[nodiscard]] Words own_page(StationKind kind, bool victory);
+[[nodiscard]] Words own_question();
+[[nodiscard]] Words own_answer(std::size_t number);
+
+}  // namespace openmoo2::editor

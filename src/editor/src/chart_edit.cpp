@@ -1,0 +1,627 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/editor/chart_edit.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <set>
+#include <utility>
+
+#include "json_parts.hpp"
+#include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/core/json_write.hpp"
+#include "openmoo2/editor/ids.hpp"
+
+namespace openmoo2::editor {
+
+using namespace parts;
+
+namespace {
+
+Path node_path(std::size_t node, std::initializer_list<Step> more = {}) {
+    Path out{std::string{kMain}, std::string{kStations}, node};
+    out.insert(out.end(), more.begin(), more.end());
+    return out;
+}
+JsonValue cell_value(Cell cell) {
+    return list_of({number_value(cell.column), number_value(cell.row)});
+}
+ChartResult refuse(std::string_view en, std::string_view de) {
+    return Unexpected<Words>{Words{std::string{en}, std::string{de}}};
+}
+ChartResult not_there() {
+    return refuse("There is no such station.", "Diese Station gibt es nicht.");
+}
+
+// Every text below a value.
+template <class F>
+void each_text(const JsonValue& v, F&& use) {
+    if (v.is_string()) {
+        use(v.string);
+    }
+    for (const JsonValue& item : v.items) {
+        each_text(item, use);
+    }
+    for (const JsonMember& m : v.members) {
+        each_text(m.value, use);
+    }
+}
+// Gives texts of a part other names.
+void rename_texts(JsonValue& v, const std::vector<std::pair<std::string, std::string>>& names) {
+    if (v.is_string()) {
+        const auto at = std::ranges::find(names, v.string, &std::pair<std::string, std::string>::first);
+        v.string = at != names.end() ? at->second : v.string;
+    }
+    for (JsonValue& item : v.items) {
+        rename_texts(item, names);
+    }
+    for (JsonMember& m : v.members) {
+        rename_texts(m.value, names);
+    }
+}
+
+std::string_view name_in_file(StationKind kind) {
+    constexpr std::array<std::string_view, 5> kNames{"map", "sequence", "choice", "ending", ""};
+    return kNames[static_cast<std::size_t>(kind)];
+}
+
+}  // namespace
+
+// ---- the program's own words ----
+
+Words own_station_title(const Chart& chart, StationKind kind) {
+    const auto same = std::ranges::count(chart.stations, kind, &ChartStation::kind);
+    Words out = kind_words(kind);
+    out.en.front() = static_cast<char>(out.en.front() - 'a' + 'A');
+    if (same > 0) {
+        out.en += std::format(" {}", same + 1);
+        out.de += std::format(" {}", same + 1);
+    }
+    return out;
+}
+Words own_page(StationKind kind, bool victory) {
+    if (kind == StationKind::scene) {
+        return {"Days go by, and the stars keep their secret.", "Tage vergehen, und die Sterne hüten ihr Geheimnis."};
+    }
+    return victory ? Words{"The stars are ours. This is how the story ends.",
+                           "Die Sterne gehören uns. So endet die Geschichte."}
+                   : Words{"It is over. Others will tell what has happened here.",
+                           "Es ist vorbei. Andere werden erzählen, was hier geschehen ist."};
+}
+Words own_question() {
+    return {"What do we do now?", "Was tun wir jetzt?"};
+}
+Words own_answer(std::size_t number) {
+    constexpr std::array<std::pair<std::string_view, std::string_view>, kMostAnswers> kAnswers{
+        {{"We go on.", "Wir machen weiter."},
+         {"We take another way.", "Wir gehen einen anderen Weg."},
+         {"We wait.", "Wir warten ab."},
+         {"We ask for help.", "Wir bitten um Hilfe."},
+         {"We turn back.", "Wir kehren um."},
+         {"We say nothing.", "Wir schweigen."}}};
+    const auto& [en, de] = kAnswers[std::min(number, kAnswers.size() - 1)];
+    return {std::string{en}, std::string{de}};
+}
+
+// ---- the texts ----
+
+std::string ChartEdit::words_file() const {
+    const JsonValue* package = document_.find({std::string{kMain}, std::string{"package"}});
+    return package != nullptr ? campaign::text_file_name(text_in(*package, "default_language")) : std::string{};
+}
+bool ChartEdit::german() const {
+    const JsonValue* package = document_.find({std::string{kMain}, std::string{"package"}});
+    return package != nullptr && text_in(*package, "default_language") == "de";
+}
+// A name no text of the campaign has.
+std::string ChartEdit::free_text(const std::string& name) const {
+    std::string out = name;
+    for (int n = 2; document_.find({words_file(), out}) != nullptr; ++n) {
+        out = std::format("{}.{}", name, n);
+    }
+    return out;
+}
+void ChartEdit::put_text(std::vector<Command>& out, const std::string& name, std::string_view words) const {
+    out.push_back(set_value({words_file(), name}, text_value(words)));
+}
+
+// Takes away the texts of a part that goes, in every language, unless somebody else shows them, too. A script may name
+// any text, so with one all of them stay.
+void ChartEdit::erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const {
+    const JsonValue* file = document_.find({std::string{kMain}});
+    if (file == nullptr || file->find("script") != nullptr) {
+        return;
+    }
+    std::set<std::string, std::less<>> names;
+    each_text(gone, [&](const std::string& s) { names.insert(s); });
+    // What the rest of the file says: everything without this part.
+    const auto look = [&](const auto& self, const JsonValue& v, Path& here) -> void {
+        if (here == at) {
+            return;
+        }
+        if (v.is_string()) {
+            names.erase(v.string);
+        }
+        for (std::size_t i = 0; i < v.items.size(); ++i) {
+            here.emplace_back(i);
+            self(self, v.items[i], here);
+            here.pop_back();
+        }
+        for (const JsonMember& m : v.members) {
+            here.emplace_back(m.key);
+            self(self, m.value, here);
+            here.pop_back();
+        }
+    };
+    Path here{std::string{kMain}};
+    look(look, *file, here);
+    for (const std::string& name : document_.file_names()) {
+        if (!name.starts_with("text/")) {
+            continue;
+        }
+        for (const std::string& text : names) {
+            if (document_.find({name, text}) != nullptr) {
+                out.push_back(erase_value({name, text}));
+            }
+        }
+    }
+}
+
+// ---- ways ----
+
+// One way gets another target. A link that ends is taken out, so whoever turns several of a station begins with the
+// last one.
+void ChartEdit::turn(std::vector<Command>& out, const WayRef& ref, std::string_view to) const {
+    const ChartWay& way = *find_way(chart_, ref);
+    const auto list_of_links = [&] { return node_path(chart_.find(ref.station)->node, {std::string{"links"}}); };
+    const auto links = [&] {
+        const JsonValue* list = document_.find(list_of_links());
+        return list != nullptr ? list->items.size() : std::size_t{0};
+    };
+    if (way.at.empty()) {  // one everybody expects, but the file does not have it yet
+        if (to.empty()) {
+            return;
+        }
+        std::vector<Member> link;
+        if (way.kind != WayKind::next) {
+            link.emplace_back("on", text_value(way.kind == WayKind::won ? "won" : "lost"));
+        }
+        link.emplace_back("to", text_value(to));
+        Path at = list_of_links();
+        if (const std::size_t count = links(); count == 0) {
+            out.push_back(set_value(std::move(at), list_of({object_of(std::move(link))})));
+        } else {
+            // A victory first, as everybody writes it; what a scene does without a condition stands last.
+            at.emplace_back(way.kind == WayKind::won ? std::size_t{0} : count);
+            out.push_back(insert_value(std::move(at), object_of(std::move(link))));
+        }
+        return;
+    }
+    Path target = way.at;
+    if (way.kind != WayKind::start || document_.find(way.at)->is_object()) {
+        target.emplace_back(std::string{"to"});
+    }
+    if (!to.empty()) {
+        out.push_back(set_value(std::move(target), text_value(to)));
+    } else if (way.kind == WayKind::answer) {
+        if (document_.find(target) != nullptr) {
+            out.push_back(erase_value(std::move(target)));  // the answer stays, and it is told that it leads nowhere
+        }
+    } else if (way.kind != WayKind::start) {
+        // The file has no empty list of links.
+        const Path list = list_of_links();
+        const auto gone = std::ranges::count_if(out, [&](const Command& c) {
+            return c.kind == Command::Kind::erase && c.at.size() == list.size() + 1 &&
+                   std::equal(list.begin(), list.end(), c.at.begin());
+        });
+        out.push_back(erase_value(links() == static_cast<std::size_t>(gone) + 1 ? list : way.at));
+    }
+}
+
+ChartResult ChartEdit::lead(const WayRef& way, std::string_view to) const {
+    const ChartWay* w = find_way(chart_, way);
+    if (w == nullptr) {
+        return not_there();
+    }
+    if (to.empty() && w->kind == WayKind::start) {
+        return refuse("The story has to begin somewhere.", "Irgendwo muss die Geschichte beginnen.");
+    }
+    if (!to.empty()) {
+        if (auto why = why_not(chart_, way, to)) {
+            return Unexpected<Words>{std::move(*why)};
+        }
+    }
+    ChartChange out{.chosen = way.station};
+    if (w->to != to) {
+        turn(out.commands, way, to);
+    }
+    return out;
+}
+
+// ---- places ----
+
+void ChartEdit::put_cells(std::vector<Command>& out, const std::vector<Cell>& cells) const {
+    for (std::size_t i = 0; i < chart_.stations.size(); ++i) {
+        const std::size_t node = chart_.stations[i].node;
+        Path at = node_path(node, {std::string{"at"}});
+        const JsonValue value = cell_value(cells[i]);
+        const JsonValue* now = document_.find(at);
+        if (now == nullptr) {
+            constexpr std::size_t kBehindTitle = 3;
+            out.push_back(insert_value(std::move(at), value, kBehindTitle));
+        } else if (!same_json(*now, value)) {
+            out.push_back(set_value(std::move(at), value));
+        }
+    }
+}
+
+Cell ChartEdit::room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const {
+    const ChartStation* from = way.station.empty() ? nullptr : chart_.find(way.station);
+    const ChartStation* to = target.empty() ? nullptr : chart_.find(target);
+    // The start stands before the first station.
+    const Cell source = from != nullptr ? from->cell
+                        : to != nullptr ? Cell{to->cell.column - 1, to->cell.row}
+                                        : Cell{-1, 0};
+    Cell out{source.column + 1, source.row};
+    const bool straight = way.way == 0 && to != nullptr && to->cell.column > source.column;
+    out.row = straight ? to->cell.row : source.row + (way.way > 0 ? 1 : 0);
+    // What stood behind the way moves on, and everything beside and behind that with it.
+    if (to != nullptr && to->cell.column == out.column) {
+        for (Cell& c : cells) {
+            c.column += c.column >= out.column ? 1 : 0;
+        }
+    }
+    while (std::ranges::find(cells, out) != cells.end()) {
+        ++out.row;
+    }
+    return out;
+}
+
+ChartResult ChartEdit::move(std::string_view station, Cell cell) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr) {
+        return not_there();
+    }
+    constexpr int kFarthest = 999;
+    cell = {std::clamp(cell.column, -kFarthest, kFarthest), std::clamp(cell.row, -kFarthest, kFarthest)};
+    std::vector<Cell> cells;
+    for (const ChartStation& other : chart_.stations) {
+        cells.push_back(&other == s ? cell : other.cell == cell ? s->cell : other.cell);
+    }
+    ChartChange out{.chosen = s->id};
+    if (s->cell != cell) {
+        put_cells(out.commands, cells);
+    }
+    return out;
+}
+
+ChartResult ChartEdit::arrange() const {
+    ChartChange out;
+    put_cells(out.commands, arranged_cells(chart_));
+    return out;
+}
+
+// ---- stations ----
+
+Expected<WayRef, Words> ChartEdit::way_for(StationKind kind, std::string_view station) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr) {
+        return WayRef{};  // before everything else
+    }
+    const auto choose = [&](std::size_t way) { return WayRef{s->id, way}; };
+    for (std::size_t i = 0; i < s->ways.size(); ++i) {
+        if (s->ways[i].open()) {
+            return choose(i);
+        }
+    }
+    if (s->kind == StationKind::choice) {
+        // An answer that leads where one before it leads makes nobody homeless.
+        for (std::size_t i = s->ways.size(); i-- > 1;) {
+            const auto before = s->ways.begin() + static_cast<std::ptrdiff_t>(i);
+            if (std::ranges::find(s->ways.begin(), before, s->ways[i].to, &ChartWay::to) != before) {
+                return choose(i);
+            }
+        }
+    }
+    if (kind != StationKind::ending && !s->ways.empty()) {
+        return choose(0);
+    }
+    const auto lost =
+        std::ranges::find_if(s->ways, [](const ChartWay& w) { return w.kind == WayKind::lost && w.to.empty(); });
+    if (lost != s->ways.end()) {
+        return choose(static_cast<std::size_t>(lost - s->ways.begin()));
+    }
+    return Unexpected<Words>{Words{"Every way from here leads somewhere already. Choose one of them first.",
+                                   "Jeder Weg von hier führt schon irgendwohin. Wähle zuerst einen davon."}};
+}
+
+ChartResult ChartEdit::add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target, Cell cell,
+                              std::vector<Cell> cells, const Document* map) const {
+    if (chart_.stations.size() >= campaign::kMaxStations) {
+        return refuse("A campaign has at most 200 stations.", "Eine Kampagne hat höchstens 200 Stationen.");
+    }
+    if (words_file().empty() || document_.find({words_file()}) == nullptr) {
+        return refuse("The texts of this campaign are missing.", "Die Texte dieser Kampagne fehlen.");
+    }
+    const bool in_german = german();
+    const auto say = [&](const Words& w) -> const std::string& { return in_german ? w.de : w.en; };
+    ChartChange out;
+    const Ids taken = ids_of(document_, IdKind::station);
+    // The first way of all is the start, so something always leads to a new station.
+    const bool after_defeat = !ways.empty() && find_way(chart_, ways.front())->kind == WayKind::lost;
+    const std::string id = id_from(kind_words(kind).en, taken);
+    out.chosen = id;
+    std::string title = free_text(id + ".title");
+    put_text(out.commands, title, say(own_station_title(chart_, kind)));
+
+    JsonValue node;
+    if (kind == StationKind::map) {
+        // The map of the other campaign, with names of texts that are free here.
+        const JsonValue* made = map != nullptr ? map->find(node_path(0)) : nullptr;
+        const JsonValue* words = map != nullptr ? map->find({words_file()}) : nullptr;
+        if (made == nullptr || words == nullptr) {
+            return refuse("The map could not be made.", "Die Karte ließ sich nicht anlegen.");
+        }
+        node = *made;
+        std::set<std::string, std::less<>> shown;
+        each_text(node, [&](const std::string& s) { shown.insert(s); });
+        std::vector<std::pair<std::string, std::string>> names{{text_in(node, "title"), title}};
+        for (const JsonMember& m : words->members) {
+            if (m.key != names.front().first && shown.contains(m.key)) {
+                const std::size_t dot = m.key.starts_with("map.") ? m.key.find('.') + 1 : 0;
+                names.emplace_back(m.key, free_text(std::format("{}.{}", id, m.key.substr(dot))));
+                put_text(out.commands, names.back().second, m.value.string);
+            }
+        }
+        rename_texts(node, names);
+        for (JsonMember& m : node.members) {
+            m.value = m.key == "id" ? text_value(id) : std::move(m.value);
+        }
+        std::erase_if(node.members, [](const JsonMember& m) { return m.key == "links"; });
+    } else {
+        node =
+            object_of({{"id", text_value(id)}, {"kind", text_value(name_in_file(kind))}, {"title", text_value(title)}});
+    }
+    node.members.insert(node.members.begin() + 3, {std::string{"at"}, cell_value(cell)});
+    const auto put = [&](std::string_view name, JsonValue value) {
+        node.members.push_back({std::string{name}, std::move(value)});
+    };
+    const std::string text = free_text(id + ".text");
+    switch (kind) {
+        case StationKind::map:
+            if (!target.empty()) {
+                put("links", list_of({object_of({{"on", text_value("won")}, {"to", text_value(target)}})}));
+            }
+            break;
+        case StationKind::scene:
+            put_text(out.commands, text, say(own_page(kind, true)));
+            put("steps", list_of({object_of({{"show", text_value("text")}, {"text", text_value(text)}})}));
+            if (!target.empty()) {
+                put("links", list_of({object_of({{"to", text_value(target)}})}));
+            }
+            break;
+        case StationKind::choice: {
+            put_text(out.commands, text, say(own_question()));
+            put("text", text_value(text));
+            std::vector<JsonValue> options;
+            for (std::size_t i = 0; i < kFewestAnswers; ++i) {
+                const std::string option = std::format("answer_{}", i + 1);
+                const std::string name = free_text(std::format("{}.{}", id, option));
+                put_text(out.commands, name, say(own_answer(i)));
+                options.push_back(object_of({{"id", text_value(option)}, {"text", text_value(name)}}));
+                if (!target.empty()) {
+                    options.back().members.push_back({"to", text_value(target)});
+                }
+            }
+            put("options", list_of(std::move(options)));
+            break;
+        }
+        case StationKind::ending:
+            put_text(out.commands, text, say(own_page(kind, !after_defeat)));
+            put("result", text_value(after_defeat ? "defeat" : "victory"));
+            put("epilogue", list_of({object_of({{"text", text_value(text)}})}));
+            break;
+        case StationKind::unknown:
+            return not_there();
+    }
+    put_cells(out.commands, cells);
+    const std::size_t end = document_.find({std::string{kMain}, std::string{kStations}})->items.size();
+    out.commands.push_back(insert_value(node_path(end), std::move(node)));
+    for (const WayRef& way : ways) {
+        turn(out.commands, way, id);
+    }
+    return out;
+}
+
+ChartResult ChartEdit::add(StationKind kind, const WayRef& way, std::optional<Cell> cell, const Document* map) const {
+    const ChartWay* w = find_way(chart_, way);
+    if (w == nullptr) {
+        return not_there();
+    }
+    const std::string target = kind == StationKind::ending ? std::string{} : w->to;
+    std::vector<Cell> cells;
+    std::ranges::transform(chart_.stations, std::back_inserter(cells), &ChartStation::cell);
+    const bool free = cell && std::ranges::find(cells, *cell) == cells.end();
+    const Cell place = free ? *cell : room_for(way, target, cells);
+    return add_at(kind, {way}, target, place, std::move(cells), map);
+}
+
+ChartResult ChartEdit::add_before(StationKind kind, std::string_view station, const Document* map) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr) {
+        return not_there();
+    }
+    if (kind == StationKind::ending) {
+        return refuse("Behind an ending nothing comes any more. Choose the station it belongs to.",
+                      "Hinter einem Ende kommt nichts mehr. Wähle die Station, zu der es gehört.");
+    }
+    // It stands where the ending stood, and the ending moves on.
+    std::vector<Cell> cells;
+    for (const ChartStation& other : chart_.stations) {
+        cells.push_back(other.cell);
+        cells.back().column += other.cell.column >= s->cell.column ? 1 : 0;
+    }
+    return add_at(kind, ways_to(chart_, station), s->id, s->cell, std::move(cells), map);
+}
+
+ChartResult ChartEdit::remove(std::string_view station) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr) {
+        return not_there();
+    }
+    if (chart_.stations.size() == 1) {
+        return refuse("The last station has to stay.", "Die letzte Station muss bleiben.");
+    }
+    const auto first = std::ranges::find_if(s->ways, [](const ChartWay& w) { return !w.to.empty(); });
+    std::string target = first != s->ways.end() ? first->to : std::string{};
+    ChartChange out;
+    std::vector<WayRef> before = ways_to(chart_, station);
+    // Links that go are taken out from the last one on, so the numbers of the others stay right.
+    std::ranges::reverse(before);
+    for (const WayRef& way : before) {
+        std::string to = target;
+        if (to.empty() && way.station.empty()) {
+            const auto other = std::ranges::find_if(chart_.stations, [&](const ChartStation& o) { return &o != s; });
+            to = other->id;
+        }
+        turn(out.commands, way, to);
+    }
+    out.chosen = !target.empty()                                     ? target
+                 : !before.empty() && !before.back().station.empty() ? before.back().station
+                                                                     : std::string{};
+    const Path at = node_path(s->node);
+    const JsonValue& gone = *document_.find(at);
+    erase_texts(out.commands, gone, at);
+    out.commands.push_back(erase_value(at));
+    return out;
+}
+
+// ---- inside a station ----
+
+ChartResult ChartEdit::add_answer(std::string_view station) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || s->kind != StationKind::choice) {
+        return not_there();
+    }
+    const Path list = node_path(s->node, {std::string{"options"}});
+    const JsonValue* options = document_.find(list);
+    if (options == nullptr || !options->is_array() || options->items.size() >= kMostAnswers) {
+        return refuse("A choice has at most six answers.", "Eine Entscheidung hat höchstens sechs Antworten.");
+    }
+    Ids taken;
+    for (const JsonValue& o : options->items) {
+        taken.insert(text_in(o, "id"));
+    }
+    const std::size_t count = options->items.size();
+    const std::string id = id_from(std::format("answer {}", count + 1), taken);
+    const std::string name = free_text(std::format("{}.{}", s->id, id));
+    ChartChange out{.chosen = s->id};
+    const Words words = own_answer(count);
+    put_text(out.commands, name, german() ? words.de : words.en);
+    JsonValue option = object_of({{"id", text_value(id)}, {"text", text_value(name)}});
+    // It leads where the last one leads, until somebody chooses.
+    if (!s->ways.empty() && !s->ways.back().to.empty()) {
+        option.members.push_back({"to", text_value(s->ways.back().to)});
+    }
+    Path at = list;
+    at.emplace_back(count);
+    out.commands.push_back(insert_value(std::move(at), std::move(option)));
+    return out;
+}
+
+ChartResult ChartEdit::remove_answer(std::string_view station, std::size_t number) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || s->kind != StationKind::choice || number >= s->ways.size()) {
+        return not_there();
+    }
+    if (s->ways.size() <= kFewestAnswers) {
+        return refuse("A choice needs two answers at least.", "Eine Entscheidung braucht mindestens zwei Antworten.");
+    }
+    ChartChange out{.chosen = s->id};
+    const Path& at = s->ways[number].at;
+    erase_texts(out.commands, *document_.find(at), at);
+    out.commands.push_back(erase_value(at));
+    return out;
+}
+
+ChartResult ChartEdit::add_page(std::string_view station) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || (s->kind != StationKind::scene && s->kind != StationKind::ending)) {
+        return not_there();
+    }
+    const bool scene = s->kind == StationKind::scene;
+    if (s->pages >= (scene ? campaign::kMaxSteps : campaign::kMaxEpilogue)) {
+        return refuse("There is no room for another page.", "Für eine weitere Seite ist kein Platz.");
+    }
+    const std::string name = free_text(std::format("{}.text", s->id));
+    ChartChange out{.chosen = s->id};
+    const Words words = own_page(s->kind, s->victory);
+    put_text(out.commands, name, german() ? words.de : words.en);
+    JsonValue page = scene ? object_of({{"show", text_value("text")}, {"text", text_value(name)}})
+                           : object_of({{"text", text_value(name)}});
+    Path at = node_path(s->node, {std::string{scene ? "steps" : "epilogue"}});
+    if (document_.find(at) == nullptr) {
+        out.commands.push_back(set_value(std::move(at), list_of({std::move(page)})));
+    } else {
+        at.emplace_back(s->pages);
+        out.commands.push_back(insert_value(std::move(at), std::move(page)));
+    }
+    return out;
+}
+
+ChartResult ChartEdit::remove_page(std::string_view station, std::size_t number) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || number >= s->pages) {
+        return not_there();
+    }
+    if (s->pages == 1) {
+        return refuse("One page has to stay.", "Eine Seite muss bleiben.");
+    }
+    ChartChange out{.chosen = s->id};
+    const Path at = node_path(s->node, {std::string{s->kind == StationKind::scene ? "steps" : "epilogue"}, number});
+    erase_texts(out.commands, *document_.find(at), at);
+    out.commands.push_back(erase_value(at));
+    return out;
+}
+
+ChartResult ChartEdit::set_victory(std::string_view station, bool victory) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || s->kind != StationKind::ending) {
+        return not_there();
+    }
+    ChartChange out{.chosen = s->id};
+    if (s->victory != victory) {
+        out.commands.push_back(
+            set_value(node_path(s->node, {std::string{"result"}}), text_value(victory ? "victory" : "defeat")));
+        // The program's own words follow, as long as nobody has written others.
+        const ChartText page = page_of(document_, *s);
+        const Words was = own_page(s->kind, s->victory), now = own_page(s->kind, victory);
+        if (!page.at.empty() && page.words == (german() ? was.de : was.en)) {
+            out.commands.push_back(set_value(page.at, text_value(german() ? now.de : now.en)));
+        }
+    }
+    return out;
+}
+
+ChartEdit::OwnTitle ChartEdit::own_title(std::string_view station) const {
+    const ChartStation* s = chart_.find(station);
+    const JsonValue* file = document_.find({std::string{kMain}});
+    if (s == nullptr || file == nullptr || words_file().empty()) {
+        return {};
+    }
+    const Path at = node_path(s->node, {std::string{"title"}});
+    const JsonValue* title = document_.find(at);
+    std::size_t uses = 0;
+    if (title != nullptr && title->is_string()) {
+        each_text(*file, [&](const std::string& t) { uses += t == title->string ? std::size_t{1} : std::size_t{0}; });
+    }
+    if (uses == 1) {
+        return {.at = {words_file(), title->string}};
+    }
+    const std::string name = free_text(s->id + ".title");
+    return {.commands = {set_value(at, text_value(name))}, .at = {words_file(), name}};
+}
+
+}  // namespace openmoo2::editor

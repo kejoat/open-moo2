@@ -1,24 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// One campaign while the guide of the editor is open (docs/design/campaign-editor-steps.md sections 3.4 and 4, #1638):
-// the document, the plan it holds, the galaxy that belongs to it, and saving by itself. The pages
-// (ui/editor_screen.hpp) ask and tell only this; whoever makes galaxies is given by the program.
+// One campaign while the editor is open (docs/design/campaign-editor-steps.md sections 3.4 and 4, #1638): the document,
+// its chart (#1948), the plan of the map that is worked on with the galaxy that belongs to it, and saving by itself.
+// The pages (ui/editor_screen.hpp, ui/editor_chart.hpp) ask and tell only this; whoever makes galaxies is given by the
+// program.
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/editor/advice.hpp"
+#include "openmoo2/editor/chart.hpp"
+#include "openmoo2/editor/chart_check.hpp"
+#include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/document.hpp"
 #include "openmoo2/editor/galaxy_facts.hpp"
 #include "openmoo2/editor/plan.hpp"
 #include "openmoo2/editor/storage.hpp"
+#include "openmoo2/editor/story.hpp"
 
 namespace openmoo2::editor {
 
@@ -44,15 +50,50 @@ public:
     [[nodiscard]] static Expected<std::unique_ptr<Work>, std::string> begin(std::string_view language,
                                                                             std::filesystem::path campaigns,
                                                                             std::uint32_t seed, Look look);
-    // One that lies in work_folder(). The error: not to be opened, or more than the guide can show.
+    // One that lies in work_folder(). The error: why it cannot be opened.
     [[nodiscard]] static Expected<std::unique_ptr<Work>, Words> open(const std::filesystem::path& folder,
                                                                      std::filesystem::path campaigns, Look look);
 
     [[nodiscard]] const Plan& plan() const noexcept { return plan_; }
     [[nodiscard]] const GalaxyFacts& galaxy() const noexcept { return facts_; }
     [[nodiscard]] const Document& document() const noexcept { return document_; }
-    // What is wrong, the worst first: from the guide, else from the game's own reader.
+    // What is wrong with the map, the worst first: from the guide, else from the game's own reader.
     [[nodiscard]] const Advice& advice() const noexcept { return advice_; }
+
+    // ---- the chart ----
+    [[nodiscard]] const Chart& chart() const noexcept { return chart_; }
+    // Another number whenever the campaign has changed, for whoever keeps something made from it.
+    [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
+    // Everything that is wrong or missing in the campaign; what stops it comes first.
+    [[nodiscard]] const std::vector<Point>& points() const noexcept { return points_; }
+    // Whether plan() is that of a map: without one the pages of the guide have nothing to show.
+    [[nodiscard]] bool has_map() const noexcept { return has_map_; }
+    // The guide shows the whole campaign: one map and nothing but an ending behind it.
+    [[nodiscard]] bool guide_shows_all() const noexcept;
+    // Whether the guide can show it as far as it goes: there is one map, and it is none made by hand.
+    [[nodiscard]] bool guide_fits() const noexcept { return has_map_ && chart_.maps == 1; }
+    // The pages of the guide are about this map from now on; false = it was made by hand.
+    bool show_map(std::string_view station);
+    // The plan of a map, and its galaxy as far as that was looked at; null = made by hand, or not yet.
+    [[nodiscard]] const Plan* plan_of(std::string_view station) const noexcept;
+    [[nodiscard]] const GalaxyFacts* galaxy_of_map(std::string_view station) const;
+    // Looks at the galaxy of one more map; false = all are known. For the time in which nobody does anything.
+    bool look_at_next_map();
+
+    // One step on the chart. `station` = the one to look at afterwards.
+    struct Did {
+        Words fault{};  // why nothing was changed, empty = done
+        std::string station{};
+    };
+    Did change_chart(std::string step, const std::function<ChartResult(const ChartEdit&)>& make);
+    // A new station inside this way, behind the station, or before it when that is an ending.
+    Did add_station(std::string step, StationKind kind, const WayRef& way, std::optional<Cell> cell = std::nullopt);
+    Did add_station(std::string step, StationKind kind, std::string_view station);
+    Did tell_story(std::string step, Story story);
+    Did repair(std::string step, Point point);  // a copy: the points are made anew by it
+    // What stands in a text of the chart while it is typed; `own` = what it gets when it is left empty.
+    std::string type_title(std::string step, std::string_view station, const std::string& words);  // "" = the campaign
+    std::string type_text(std::string step, const Path& at, const std::string& words, const Words& own);
 
     // ---- changing ----
     // The document becomes what `to` says, as one step; numbers and texts nobody has touched follow. The result says
@@ -67,7 +108,7 @@ public:
     void finish_typing();
     // Another galaxy, and the one before it (as long as the editor is open).
     std::string another_galaxy(std::string step, std::uint32_t seed);
-    [[nodiscard]] bool has_galaxy_before() const noexcept { return !seeds_.empty(); }
+    [[nodiscard]] bool has_galaxy_before() const noexcept;
     std::string galaxy_before(std::string step);
 
     [[nodiscard]] std::string undo_name() const { return document_.undo_name(); }
@@ -97,9 +138,16 @@ public:
 private:
     Work(Document document, std::filesystem::path campaigns, Look look)
         : document_(std::move(document)), campaigns_(std::move(campaigns)), look_(std::move(look)) {}
-    // Reads the plan again after the document has changed; false = the guide cannot show it any more.
-    bool renew();
+    // Reads chart and plan again after the document has changed.
+    void renew();
     [[nodiscard]] Expected<GalaxyFacts, std::string> galaxy_of(const Plan& plan);
+    [[nodiscard]] const GalaxyFacts* known_galaxy(const Plan& plan) const;
+    // The commands for a map and, with another people for the player, for all other maps.
+    [[nodiscard]] Expected<std::vector<Command>, std::string> commands_for(const Plan& to);
+    [[nodiscard]] Expected<Document, std::string> new_map(Card card);
+    // A plan with the first fair galaxy from its seed on.
+    [[nodiscard]] static Expected<GalaxyFacts, std::string> fair_plan(Plan& plan, const Look& look);
+    Did done(ChartResult change, std::string step);
     void changed();
     [[nodiscard]] std::optional<Words> make_folder();
     void judge();
@@ -111,8 +159,16 @@ private:
     Plan plan_{};
     GalaxyFacts facts_{};
     Advice advice_{};
-    std::vector<std::uint32_t> seeds_{};                       // of the galaxies that were left
-    std::vector<std::pair<std::string, GalaxyFacts>> made_{};  // the last few, for undo and redo
+    Chart chart_{};
+    std::uint64_t version_ = 0;
+    std::vector<Plan> plans_{};  // of all maps the guide can show
+    std::vector<Point> points_{};
+    std::string map_{};  // the station plan_ is about
+    bool has_map_ = false;
+    std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
+    std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
+    std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
+    std::vector<std::pair<std::string, GalaxyFacts>> made_{};     // the last ones, for undo, redo and the chart
     Lamp lamp_ = Lamp::untouched;
     Words why_{};
     bool rescued_ = false;                            // this state lies among the copies

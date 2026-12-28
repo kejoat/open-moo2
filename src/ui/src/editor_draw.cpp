@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <format>
 
+#include "editor_parts.hpp"
 #include "editor_places.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/chart_art.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -107,6 +109,7 @@ Expected<std::shared_ptr<const EditorArt>, std::string> load_editor_art(Assets& 
         }
         out->portraits[r] = to_pixels(**portrait);
     }
+    out->chart = load_chart_art(assets, out->frame->colours, out->stars, out->portraits, out->portrait_colours);
     return std::shared_ptr<const EditorArt>{std::move(out)};
 }
 
@@ -164,7 +167,7 @@ void EditorScreen::draw_map(NativePainter& painter, render::Rect area, bool plac
                                                                      : std::size_t{2},
                            .sky = console_};
     if (console_) {
-        draw_sky(stars, area);
+        backdrop_->draw_sky(stars, art_->stars, area);
     }
     draw_star_map(stars, art_->stars, galaxy, area, names, look);
     // The place that is open, and the star the keys or the pointer are at.
@@ -311,9 +314,9 @@ void EditorScreen::draw_tasks(NativePainter& painter) {
 }
 
 void EditorScreen::draw_words(NativePainter& painter) {
-    const std::string& text = place_->after_victory ? plan().end : plan().begin;
+    const std::string& text = area_text();
     const std::string title =
-        render::utf8_to_font_text(place_->after_victory ? say({"The end", "Das Ende"}) : plan().title);
+        render::utf8_to_font_text(place_->after_victory ? say({"The end", "Das Ende"}) : heading());
     // The box of the game itself, moved here.
     NoticeLayout box = titled_box_layout(static_cast<std::int32_t>(kEditorLines) * kWordsPitch - 1, BoxPlace::screen);
     box.close_at.x += kWordsBox.x - box.at.x;
@@ -322,7 +325,7 @@ void EditorScreen::draw_words(NativePainter& painter) {
     Surface& surface = painter.surface();
     draw_notice_frame_at(surface, *art_->box, box);
     draw_box_title(surface, *art_->metal->fonts, notice_text_ramp(*art_->box, surface, kNoticeTextBase), box.at, title);
-    const std::vector<TextLine> all = area_lines();
+    const std::vector<TextLine> all = area_field(places()).all_lines(text);
     const std::size_t cursor = line_of(all, place_->edit.cursor(text));
     for (std::size_t i = first_line_; i < std::min(all.size(), first_line_ + kEditorLines); ++i) {
         draw_typed_part(
@@ -337,12 +340,7 @@ void EditorScreen::draw_words(NativePainter& painter) {
 }
 
 std::string EditorScreen::lamp_words() const {
-    constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
-                                               {"saved", "gespeichert"},
-                                               {"saving ...", "speichert ..."},
-                                               {"not saved", "nicht gesichert"},
-                                               {"changed outside", "außen geändert"}}};
-    return say(kLamps[static_cast<std::size_t>(work().lamp())]);
+    return say(editor_parts::lamp_words(work().lamp()));
 }
 
 // The line at the bottom, the lamp "saved" and the number of the page.

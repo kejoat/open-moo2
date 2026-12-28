@@ -87,7 +87,8 @@ public:
     // would make a file that cannot be read again (a name twice, too deep, too large, no UTF-8).
     [[nodiscard]] ChangeResult change(std::string name, std::vector<Command> commands);
     // Typing in one field: changes of the same value are one step until finish_typing() or any other change.
-    [[nodiscard]] ChangeResult type(std::string name, Path at, JsonValue value);
+    // `before` belongs to the step of the first letter (a text that gets a name of its own).
+    [[nodiscard]] ChangeResult type(std::string name, Path at, JsonValue value, std::vector<Command> before = {});
     void finish_typing() noexcept { typing_.reset(); }
     // Other files in place of all of these (an older copy, a change from outside), as one step to undo.
     [[nodiscard]] ChangeResult take(std::string name, const campaign::PackageFiles& files);

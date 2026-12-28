@@ -535,16 +535,15 @@ void Document::tidy() noexcept {
     }
 }
 
-ChangeResult Document::type(std::string name, Path at, JsonValue value) {
+ChangeResult Document::type(std::string name, Path at, JsonValue value, std::vector<Command> before) {
     if (typing_ == at && !done_.empty()) {
         // The step knows already what stood here before the first letter.
         std::vector<Command> back, one;
         one.push_back(set_value(std::move(at), std::move(value)));
         return apply_all(std::move(one), back);
     }
-    std::vector<Command> one;
-    one.push_back(set_value(at, std::move(value)));
-    if (auto done = change(std::move(name), std::move(one)); !done) {
+    before.push_back(set_value(at, std::move(value)));
+    if (auto done = change(std::move(name), std::move(before)); !done) {
         return done;
     }
     typing_ = std::move(at);

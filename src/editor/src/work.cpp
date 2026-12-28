@@ -6,6 +6,7 @@
 #include <format>
 #include <system_error>
 
+#include "json_parts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/ids.hpp"
@@ -18,8 +19,9 @@ constexpr int kSaveAfter = 1000;       // milliseconds without a change
 constexpr int kFirstSaveAfter = 3000;  // the folder gets the name of the campaign: its title is typed to the end first
 constexpr int kTryAgain = 5000;        // after a fault
 constexpr int kSearch = 12;            // galaxies looked at for a fair one
-constexpr std::size_t kKeptGalaxies = 8;
-constexpr int kFirstRace = 5, kFirstRival = 10;
+constexpr std::size_t kKeptGalaxies = 256;  // more than a campaign can have maps
+constexpr int kFirstRace = 5, kFirstRival = 10, kRaces = 13;
+constexpr std::uint32_t kNextSeeds = 1009;  // from the seed of one map to where the search for the next one begins
 
 // What decides about the galaxy: the size, the seed and the races in their order.
 std::string galaxy_mark(const Plan& plan) {
@@ -41,19 +43,14 @@ std::filesystem::path copies_folder(const std::filesystem::path& campaigns) {
 
 // ---- opening ----
 
-Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view language, std::filesystem::path campaigns,
-                                                         std::uint32_t seed, Look look) {
-    Plan plan;
-    plan.language = language;
-    plan.title = own_title(language);
-    plan.race = kFirstRace;
-    plan.rivals.push_back({.id = "rival", .race = kFirstRival});
+Expected<GalaxyFacts, std::string> Work::fair_plan(Plan& plan, const Look& look) {
     GalaxyFacts facts;
+    const std::uint32_t seed = plan.seed;
     for (int n = 0; n < kSearch; ++n) {
         plan.seed = seed + static_cast<std::uint32_t>(n);
         auto made = look(plan);
         if (!made) {
-            return Unexpected<std::string>{made.error()};
+            return made;
         }
         facts = std::move(*made);
         if (fair_galaxy(facts)) {
@@ -61,7 +58,22 @@ Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view langua
         }
     }
     plan.fingerprint = facts.fingerprint;
-    if (auto first = new_task(Card::hold, plan, facts, language == "de")) {
+    return facts;
+}
+
+Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view language, std::filesystem::path campaigns,
+                                                         std::uint32_t seed, Look look) {
+    Plan plan;
+    plan.language = language;
+    plan.title = own_title(language);
+    plan.race = kFirstRace;
+    plan.rivals.push_back({.id = "rival", .race = kFirstRival});
+    plan.seed = seed;
+    auto facts = fair_plan(plan, look);
+    if (!facts) {
+        return Unexpected<std::string>{facts.error()};
+    }
+    if (auto first = new_task(Card::hold, plan, *facts, language == "de")) {
         plan.tasks.push_back(std::move(*first));
     }
     plan.begin = own_begin(plan);
@@ -74,9 +86,10 @@ Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view langua
         return Unexpected<std::string>{document.error()};
     }
     std::unique_ptr<Work> out{new Work(std::move(*document), std::move(campaigns), std::move(look))};
-    out->facts_ = std::move(facts);
+    out->facts_ = std::move(*facts);
     out->made_.emplace_back(galaxy_mark(plan), out->facts_);
-    if (!out->renew()) {
+    out->renew();
+    if (!out->has_map_) {
         return Unexpected<std::string>{std::string{"the new campaign has another shape than the guide expects"}};
     }
     OPENMOO2_LOG_INFO("editor", "a new campaign, seed {}", plan.seed);
@@ -90,19 +103,17 @@ Expected<std::unique_ptr<Work>, Words> Work::open(const std::filesystem::path& f
         const campaign::Problem& first = opened.error().front();
         return Unexpected<Words>{{plain_words(first, false), plain_words(first, true)}};
     }
-    auto plan = read_plan(opened->document);
-    if (!plan) {
-        return Unexpected<Words>{plan.error()};
+    const JsonValue* stations = opened->document.find({std::string{parts::kMain}, std::string{parts::kStations}});
+    if (stations != nullptr && stations->items.size() > campaign::kMaxStations) {
+        return Unexpected<Words>{{std::format("This campaign has {} stations; at most {} are possible.",
+                                              stations->items.size(), campaign::kMaxStations),
+                                  std::format("Diese Kampagne hat {} Stationen; höchstens {} sind möglich.",
+                                              stations->items.size(), campaign::kMaxStations)}};
     }
     std::unique_ptr<Work> out{new Work(std::move(opened->document), std::move(campaigns), std::move(look))};
     out->storage_.emplace(std::move(opened->storage));
     out->lamp_ = Lamp::saved;
-    auto facts = out->galaxy_of(*plan);
-    if (!facts) {
-        return Unexpected<Words>{{facts.error(), facts.error()}};
-    }
-    out->facts_ = std::move(*facts);
-    (void)out->renew();
+    out->renew();
     OPENMOO2_LOG_INFO("editor", "opened {}", log::path_str(folder));
     return out;
 }
@@ -125,45 +136,104 @@ Expected<GalaxyFacts, std::string> Work::galaxy_of(const Plan& plan) {
     return facts;
 }
 
-bool Work::renew() {
-    auto plan = read_plan(document_);
-    if (!plan) {
-        return false;
-    }
-    if (galaxy_mark(*plan) != galaxy_mark(plan_)) {
-        if (auto facts = galaxy_of(*plan)) {
-            facts_ = std::move(*facts);
-        } else {
-            OPENMOO2_LOG_WARN("editor", "no galaxy: {}", facts.error());
+const GalaxyFacts* Work::known_galaxy(const Plan& plan) const {
+    const auto found = std::ranges::find(made_, galaxy_mark(plan), &std::pair<std::string, GalaxyFacts>::first);
+    return found != made_.end() ? &found->second : nullptr;
+}
+
+void Work::renew() {
+    chart_ = read_chart(document_);
+    ++version_;
+    plans_.clear();
+    for (const ChartStation& s : chart_.stations) {
+        if (s.kind == StationKind::map && !s.by_hand) {
+            plans_.push_back(std::move(*read_plan(document_, s.id)));
         }
     }
-    plan_ = std::move(*plan);
+    // The map that was worked on, else the first one the guide can show.
+    const auto same = std::ranges::find(plans_, map_, &Plan::map);
+    has_map_ = !plans_.empty();
+    if (has_map_) {
+        Plan plan = same != plans_.end() ? *same : plans_.front();
+        map_ = plan.map;
+        if (galaxy_mark(plan) != galaxy_mark(plan_) || facts_.stars.empty()) {
+            if (auto facts = galaxy_of(plan)) {
+                facts_ = std::move(*facts);
+            } else {
+                OPENMOO2_LOG_WARN("editor", "no galaxy: {}", facts.error());
+            }
+        }
+        plan_ = std::move(plan);
+    } else {
+        plan_ = Plan{.map = {}};
+        const JsonValue* package = document_.find({std::string{parts::kMain}, std::string{"package"}});
+        plan_.language = package != nullptr ? parts::text_in(*package, "default_language") : plan_.language;
+        const JsonValue* title = document_.find(title_path(document_));
+        plan_.title = title != nullptr && title->is_string() ? title->string : std::string{};
+    }
     judge();
+}
+
+bool Work::show_map(std::string_view station) {
+    if (plan_of(station) == nullptr) {
+        return false;
+    }
+    if (map_ != station) {
+        finish_typing();
+        map_ = station;
+        renew();
+    }
     return true;
+}
+
+const Plan* Work::plan_of(std::string_view station) const noexcept {
+    const auto at = std::ranges::find(plans_, station, &Plan::map);
+    return at != plans_.end() ? &*at : nullptr;
+}
+
+const GalaxyFacts* Work::galaxy_of_map(std::string_view station) const {
+    const Plan* plan = plan_of(station);
+    return plan != nullptr ? known_galaxy(*plan) : nullptr;
+}
+
+bool Work::guide_shows_all() const noexcept {
+    return guide_fits() && chart_.stations.size() <= 2 && !chart_.by_hand;
+}
+
+bool Work::look_at_next_map() {
+    for (const Plan& plan : plans_) {
+        const std::string mark = galaxy_mark(plan);
+        if (known_galaxy(plan) != nullptr || no_galaxy_.contains(mark)) {
+            continue;
+        }
+        if (const auto facts = galaxy_of(plan); !facts) {
+            OPENMOO2_LOG_WARN("editor", "no galaxy for {}: {}", log::untrusted(plan.map), facts.error());
+            no_galaxy_.insert(mark);
+        }
+        judge();
+        return true;
+    }
+    return false;
 }
 
 // The guide's own checks know a repair, so they go first; what the game itself refuses stops the start in any case.
 void Work::judge() {
-    advice_ = advice_for(plan_, facts_);
+    const std::vector<Finding> found = document_.check();
+    points_ = points_of(document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); });
+    advice_ = has_map_ ? advice_for(plan_, facts_) : Advice{};
     if (advice_.kind == Advice::Kind::stop) {
         return;
     }
-    const std::vector<Finding> found = document_.check();
-    const auto tell = [&](bool warning, Advice::Kind kind) {
-        const auto first = std::ranges::find_if(found, [&](const Finding& f) {
-            // A blank behind a star's name goes when the field is left: the next word may follow.
-            const bool only_blank = f.problem.fault == campaign::Fault::star_name && !f.problem.values.empty() &&
-                                    campaign::star_name_fault(trimmed(f.problem.values.front())).empty();
-            return f.problem.warning == warning && !only_blank;
-        });
-        if (first == found.end()) {
-            return false;
+    const auto tell = [&](Advice::Kind kind) {
+        const auto first = std::ranges::find_if(
+            points_, [&](const Point& p) { return p.kind == kind && p.repair != Point::Repair::plan; });
+        if (first != points_.end()) {
+            advice_ = {.kind = kind, .text = first->text};
         }
-        advice_ = {.kind = kind, .text = {plain_words(first->problem, false), plain_words(first->problem, true)}};
-        return true;
+        return first != points_.end();
     };
-    if (!tell(false, Advice::Kind::stop) && advice_.kind == Advice::Kind::fine) {
-        (void)tell(true, Advice::Kind::look);
+    if (!tell(Advice::Kind::stop) && advice_.kind == Advice::Kind::fine) {
+        (void)tell(Advice::Kind::look);
     }
 }
 
@@ -178,7 +248,7 @@ void Work::changed() {
 std::string Work::set_field(std::string step, const Task& value, FieldKind field) {
     // The step before is taken back when it was about the same field, so this one leads from where it began.
     if (same_field_ == std::pair{value.id, field} && document_.undo()) {
-        (void)renew();
+        renew();
         changed();  // the files hold the value before, also when nothing is different in the end
     }
     Plan to = plan_;
@@ -219,9 +289,42 @@ std::string Work::set_field(std::string step, const Task& value, FieldKind field
     return fault;
 }
 
+// Another people of the player changes the galaxies of all maps, and an opponent cannot have it, too.
+Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
+    auto out = plan_changes(document_, to);
+    if (!out || to.race == plan_.race) {
+        return out;
+    }
+    for (const Plan& before : plans_) {
+        if (before.map == to.map) {
+            continue;
+        }
+        Plan other = before;
+        other.race = to.race;
+        for (Rival& r : other.rivals) {
+            r.race = r.race == to.race ? plan_.race : r.race;
+        }
+        const auto was = galaxy_of(before), now = galaxy_of(other);
+        if (!was || !now) {
+            return Unexpected<std::string>{!was ? was.error() : now.error()};
+        }
+        other.fingerprint = now->fingerprint;
+        const auto more = plan_changes(document_, fitted(before, std::move(other), *was, *now));
+        if (!more) {
+            return more;
+        }
+        out->insert(out->end(), more->begin(), more->end());
+    }
+    return out;
+}
+
 std::string Work::change(std::string step, Plan to) {
     same_field_ = {};
     document_.finish_typing();
+    own_words_ = {};
+    if (!has_map_) {
+        return "there is no map";
+    }
     GalaxyFacts facts = facts_;
     if (galaxy_mark(to) != galaxy_mark(plan_)) {
         auto other = galaxy_of(to);
@@ -235,11 +338,15 @@ std::string Work::change(std::string step, Plan to) {
     if (to.begin == plan_.begin && plan_.begin == own_begin(plan_)) {
         to.begin = own_begin(to);
     }
-    if (to.end == plan_.end && plan_.end == own_end(plan_)) {
+    if (to.ends && to.end == plan_.end && plan_.end == own_end(plan_)) {
         to.end = own_end(to);
     }
     const std::size_t steps = document_.steps();
-    if (const auto done = change_plan(document_, std::move(step), to); !done) {
+    auto commands = commands_for(to);
+    const auto done = !commands           ? ChangeResult{Unexpected<std::string>{commands.error()}}
+                      : commands->empty() ? ChangeResult{std::monostate{}}
+                                          : document_.change(std::move(step), std::move(*commands));
+    if (!done) {
         OPENMOO2_LOG_WARN("editor", "refused: {}", done.error());
         return done.error();
     }
@@ -247,7 +354,7 @@ std::string Work::change(std::string step, Plan to) {
         return {};  // nothing was different
     }
     facts_ = std::move(facts);
-    (void)renew();
+    renew();
     changed();
     return {};
 }
@@ -255,16 +362,17 @@ std::string Work::change(std::string step, Plan to) {
 std::string Work::type(Text text, std::string step, const std::string& words, std::string_view place) {
     same_field_ = {};
     Path at = text == Text::title   ? title_path(document_)
-              : text == Text::begin ? begin_path(document_)
-              : text == Text::end   ? end_path(document_)
-                                    : name_path(document_, place);
+              : text == Text::begin ? begin_path(document_, plan_.map)
+              : text == Text::end   ? end_path(document_, plan_.map)
+                                    : name_path(document_, place, plan_.map);
     if (at.empty()) {
         return "there is no such text";
     }
     if (const auto done = document_.type(std::move(step), std::move(at), text_value(words)); !done) {
         return done.error();
     }
-    (void)renew();
+    own_words_ = {};
+    renew();
     changed();
     return {};
 }
@@ -274,19 +382,28 @@ void Work::finish_typing() {
     // Blanks at the ends of a star's name are no part of it; taking them off belongs to the typing.
     for (const Task& t : std::vector<Task>{plan_.tasks}) {
         if (const std::string name = trimmed(t.name); t.card == Card::settle && !name.empty() && name != t.name) {
-            (void)document_.type("the name of a star", name_path(document_, t.place), text_value(name));
-            (void)renew();
+            (void)document_.type("the name of a star", name_path(document_, t.place, plan_.map), text_value(name));
+            renew();
+            changed();
+        }
+    }
+    // A text of the chart that was left empty gets the program's words, in the same step.
+    if (const auto [at, own] = std::exchange(own_words_, {}); !at.empty()) {
+        const JsonValue* now = document_.find(at);
+        if (now != nullptr && now->is_string() && trimmed(now->string).empty()) {
+            (void)document_.type("words of the program", at, text_value(plan_.language == "de" ? own.de : own.en));
+            renew();
             changed();
         }
     }
     document_.finish_typing();
-    if (!plan_.begin.empty() && !plan_.end.empty()) {
+    if (!has_map_ || (!plan_.begin.empty() && (!plan_.ends || !plan_.end.empty()))) {
         return;
     }
     const bool german = plan_.language == "de";
     Plan filled = plan_;
     filled.begin = plan_.begin.empty() ? own_begin(plan_) : plan_.begin;
-    filled.end = plan_.end.empty() ? own_end(plan_) : plan_.end;
+    filled.end = plan_.ends && plan_.end.empty() ? own_end(plan_) : plan_.end;
     (void)change(german ? "Text des Programms" : "text of the program", std::move(filled));
 }
 
@@ -296,50 +413,226 @@ std::string Work::another_galaxy(std::string step, std::uint32_t seed) {
     to.seed = seed;
     std::string fault = change(std::move(step), std::move(to));
     if (fault.empty() && left != seed) {
-        seeds_.push_back(left);
+        seeds_.emplace_back(plan_.map, left);
     }
     return fault;
 }
 
+bool Work::has_galaxy_before() const noexcept {
+    return std::ranges::find(seeds_, plan_.map, &std::pair<std::string, std::uint32_t>::first) != seeds_.end();
+}
+
 std::string Work::galaxy_before(std::string step) {
-    if (seeds_.empty()) {
+    const auto last =
+        std::ranges::find(seeds_.rbegin(), seeds_.rend(), plan_.map, &std::pair<std::string, std::uint32_t>::first);
+    if (last == seeds_.rend()) {
         return {};
     }
     Plan to = plan_;
-    to.seed = seeds_.back();
+    to.seed = last->second;
     std::string fault = change(std::move(step), std::move(to));
     if (fault.empty()) {
-        seeds_.pop_back();
+        seeds_.erase(std::next(last).base());
     }
     return fault;
+}
+
+// ---- the chart ----
+
+Work::Did Work::done(ChartResult change, std::string step) {
+    if (!change) {
+        return {.fault = change.error()};
+    }
+    if (change->commands.empty()) {
+        return {.station = change->chosen};
+    }
+    if (const auto changed_now = document_.change(std::move(step), std::move(change->commands)); !changed_now) {
+        OPENMOO2_LOG_WARN("editor", "refused: {}", changed_now.error());
+        return {.fault = {changed_now.error(), changed_now.error()}};
+    }
+    renew();
+    changed();
+    return {.station = change->chosen};
+}
+
+Work::Did Work::change_chart(std::string step, const std::function<ChartResult(const ChartEdit&)>& make) {
+    finish_typing();
+    return done(make(ChartEdit{document_, chart_}), std::move(step));
+}
+
+// A campaign with a new map: the people of the player, and an opponent the maps before did not have.
+Expected<Document, std::string> Work::new_map(Card card) {
+    const JsonValue* player = document_.find({std::string{parts::kMain}, std::string{"player"}, std::string{"race"}});
+    const bool german = plan_.language == "de";
+    if (player == nullptr || !player->is_integer()) {
+        return Unexpected<std::string>{german ? "Wer spielt, wurde in dieser Kampagne von Hand gemacht. Eine neue "
+                                                "Karte lässt sich hier nicht anlegen."
+                                              : "Who plays was made by hand in this campaign. A new map cannot be "
+                                                "made here."};
+    }
+    Plan plan;
+    plan.language = plan_.language;
+    plan.title = "-";
+    plan.race = static_cast<int>(player->integer);
+    std::set<int> seen{plan.race};
+    std::uint32_t seed = plan_.seed;
+    for (const Plan& p : plans_) {
+        seed = std::max(seed, p.seed);
+        for (const Rival& r : p.rivals) {
+            seen.insert(r.race);
+        }
+    }
+    int race = kFirstRival;
+    for (int n = 0; n < kRaces && (race == plan.race || (seen.contains(race) && n + 1 < kRaces)); ++n) {
+        race = (race + 1) % kRaces;
+    }
+    race = race == plan.race ? (race + 1) % kRaces : race;
+    plan.rivals.push_back({.id = "rival", .race = race});
+    plan.seed = seed + kNextSeeds;
+    auto facts = fair_plan(plan, look_);
+    if (!facts) {
+        return Unexpected<std::string>{facts.error()};
+    }
+    auto task = new_task(card, plan, *facts, german);
+    task = task ? std::move(task) : new_task(Card::hold, plan, *facts, german);
+    if (task) {
+        plan.tasks.push_back(std::move(*task));
+    }
+    plan.begin = own_begin(plan);
+    made_.emplace_back(galaxy_mark(plan), std::move(*facts));
+    return new_document(plan);
+}
+
+Work::Did Work::add_station(std::string step, StationKind kind, const WayRef& way, std::optional<Cell> cell) {
+    finish_typing();
+    std::optional<Document> map;
+    if (kind == StationKind::map) {
+        auto made = new_map(Card::hold);
+        if (!made) {
+            return {.fault = {made.error(), made.error()}};
+        }
+        map = std::move(*made);
+    }
+    return done(ChartEdit{document_, chart_}.add(kind, way, cell, map ? &*map : nullptr), std::move(step));
+}
+
+Work::Did Work::add_station(std::string step, StationKind kind, std::string_view station) {
+    finish_typing();
+    const ChartEdit edit{document_, chart_};
+    if (const ChartStation* s = chart_.find(station); s == nullptr || !s->ways.empty()) {
+        const auto way = edit.way_for(kind, station);
+        return way ? add_station(std::move(step), kind, *way) : Did{.fault = way.error()};
+    }
+    if (kind != StationKind::map) {
+        return done(edit.add_before(kind, station), std::move(step));
+    }
+    const auto map = new_map(Card::hold);
+    return map ? done(edit.add_before(kind, station, &*map), std::move(step))
+               : Did{.fault = {map.error(), map.error()}};
+}
+
+Work::Did Work::tell_story(std::string step, Story story) {
+    finish_typing();
+    auto made = make_story(document_, story, has_map_ ? plans_.front().map : std::string{}, [&](Card card) {
+        auto map = new_map(card);
+        // The next one of the same story has another opponent and another galaxy.
+        if (map) {
+            if (auto plan = read_plan(*map)) {
+                plans_.push_back(std::move(*plan));
+            }
+        }
+        return map;
+    });
+    if (!made) {
+        renew();
+        return {.fault = made.error()};
+    }
+    if (const auto taken = document_.take(std::move(step), made->files()); !taken) {
+        renew();
+        return {.fault = {taken.error(), taken.error()}};
+    }
+    renew();
+    changed();
+    return {.station = chart_.start.empty() ? std::string{} : chart_.start.back().to};
+}
+
+Work::Did Work::repair(std::string step, Point point) {
+    switch (point.repair) {
+        case Point::Repair::none:
+            break;
+        case Point::Repair::ending:
+            return point.way ? add_station(std::move(step), StationKind::ending, *point.way) : Did{};
+        case Point::Repair::begin:
+            return change_chart(std::move(step), [&](const ChartEdit& edit) {
+                return edit.lead(point.way.value_or(WayRef{}), point.station);
+            });
+        case Point::Repair::remove:
+            return change_chart(std::move(step), [&](const ChartEdit& edit) { return edit.remove(point.station); });
+        case Point::Repair::plan:
+            if (point.plan && show_map(point.plan->map)) {
+                const std::string fault = change(std::move(step), *point.plan);
+                return {.fault = {fault, fault}, .station = point.station};
+            }
+            break;
+    }
+    return {.station = point.station};
+}
+
+std::string Work::type_title(std::string step, std::string_view station, const std::string& words) {
+    if (station.empty()) {
+        std::string fault = type(Text::title, std::move(step), words);
+        own_words_ = {title_path(document_), {own_title("en"), own_title("de")}};
+        return fault;
+    }
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr) {
+        return "there is no such station";
+    }
+    same_field_ = {};
+    ChartEdit::OwnTitle own = ChartEdit{document_, chart_}.own_title(station);
+    const Words title = own_station_title(chart_, s->kind);
+    if (const auto done = document_.type(std::move(step), own.at, text_value(words), std::move(own.commands)); !done) {
+        return done.error();
+    }
+    own_words_ = {own.at, title};
+    renew();
+    changed();
+    return {};
+}
+
+std::string Work::type_text(std::string step, const Path& at, const std::string& words, const Words& own) {
+    same_field_ = {};
+    const Path place = at;  // `at` may come from a chart that is read anew here
+    if (place.empty()) {
+        return "there is no such text";
+    }
+    if (const auto done = document_.type(std::move(step), place, text_value(words)); !done) {
+        return done.error();
+    }
+    own_words_ = {place, own};
+    renew();
+    changed();
+    return {};
 }
 
 bool Work::undo() {
     same_field_ = {};
-    document_.finish_typing();
+    own_words_ = {};
     if (!document_.undo()) {
         return false;
     }
-    if (!renew()) {  // back to a state from outside that the guide cannot show: stay here
-        (void)document_.redo();
-        (void)renew();
-        return false;
-    }
+    renew();
     changed();
     return true;
 }
 
 bool Work::redo() {
     same_field_ = {};
-    document_.finish_typing();
+    own_words_ = {};
     if (!document_.redo()) {
         return false;
     }
-    if (!renew()) {
-        (void)document_.undo();
-        (void)renew();
-        return false;
-    }
+    renew();
     changed();
     return true;
 }
@@ -470,20 +763,12 @@ std::string Work::take_outside() {
     if (!storage_) {
         return {};
     }
-    const bool german = plan_.language == "de";
     if (const auto taken = storage_->take_outside(document_, now()); !taken) {
         return taken.error();
     }
+    own_words_ = {};
     lamp_ = Lamp::saved;
-    if (!renew()) {
-        // The guide cannot show what is there now: the campaign stays as it was, and the other one is in the copies.
-        (void)document_.undo();
-        (void)renew();
-        changed();
-        return german ? "Was dort steht, kann der Assistent nicht zeigen. Deine Fassung bleibt; die andere liegt bei "
-                        "den Kopien."
-                      : "The guide cannot show what is there. Yours stays; the other one is with the copies.";
-    }
+    renew();
     return {};
 }
 

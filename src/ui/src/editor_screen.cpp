@@ -11,8 +11,10 @@
 #include <limits>
 #include <utility>
 
+#include "editor_parts.hpp"
 #include "editor_places.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 #include "text_edit_draw.hpp"
@@ -70,13 +72,27 @@ EditorScreen::EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr
       place_(&desk_->place),
       language_(language),
       host_(std::move(host)),
-      console_(place_->page == EditorPage::console) {
+      console_(place_->page == EditorPage::console),
+      backdrop_(std::make_unique<editor_parts::Backdrop>()) {
+    map_ = plan().map;
+    place_->after_victory = place_->after_victory && shows_end();
     if (place_->focus == 0 && console_) {
         show_view(place_->view);
     } else if (place_->focus == 0) {
         go(place_->page);
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(place_->page));
+}
+
+EditorScreen::~EditorScreen() = default;
+
+std::unique_ptr<Screen> open_editor_page(std::shared_ptr<const EditorArt> art, std::shared_ptr<const EditorNames> names,
+                                         std::shared_ptr<EditorDesk> desk, Language language, EditorHost host) {
+    if (desk->place.page == EditorPage::chart) {
+        return std::make_unique<ChartScreen>(std::move(art), std::move(names), std::move(desk), language,
+                                             std::move(host));
+    }
+    return std::make_unique<EditorScreen>(std::move(art), std::move(names), std::move(desk), language, std::move(host));
 }
 
 EditorDesk::~EditorDesk() {
@@ -105,6 +121,23 @@ std::string EditorScreen::in_money_of_data(std::string text) const {
 }
 
 // ---- where everything is ----------------------------------------------------------------------------------------
+
+// The name the player sees over the texts: that of the map, which is the campaign's as long as it has none of its own.
+std::string EditorScreen::heading() const {
+    const editor::ChartStation* map = work().chart().find(plan().map);
+    return map != nullptr && !map->title.empty() ? map->title : plan().title;
+}
+
+bool EditorScreen::shows_end() const {
+    if (!place_->from_chart) {
+        return plan().ends;
+    }
+    // On the chart every ending is a station of its own; here only one that belongs to this map alone.
+    const editor::ChartStation* map = work().chart().find(plan().map);
+    const editor::ChartStation* end =
+        map != nullptr && !map->ways.empty() ? work().chart().find(map->ways.front().to) : nullptr;
+    return plan().ends && end != nullptr && end->kind == editor::StationKind::ending;
+}
 
 std::string EditorScreen::race_name(int race) const {
     if (names_ == nullptr || race < 0 || static_cast<std::size_t>(race) >= kEditorRaces) {
@@ -149,12 +182,20 @@ std::vector<EditorScreen::Spot> EditorScreen::spots() const {
         case EditorPage::console:
             console_spots(out);
             return out;
+        case EditorPage::chart:
+            return out;  // a screen of its own
+    }
+    if (place_->page == EditorPage::name || place_->page == EditorPage::words) {
+        out.push_back({.id = kStory,
+                       .rect = place_->page == EditorPage::name ? kStoryOfName : kStoryOfWords,
+                       .label = say({"The story", "Die Geschichte"})});
     }
     status_spots(out);
     const bool last = place_->page == EditorPage::words, first = place_->page == EditorPage::name;
-    out.push_back({.id = kBack,
-                   .rect = kFooter[0],
-                   .label = first ? say({"To the list", "Zur Liste"}) : say({"Back", "Zurück"})});
+    out.push_back(
+        {.id = kBack,
+         .rect = kFooter[0],
+         .label = first && !place_->from_chart ? say({"To the list", "Zur Liste"}) : say({"Back", "Zurück"})});
     out.push_back({.id = kUndo,
                    .rect = kFooter[1],
                    .label = say({"Undo", "Rückgängig"}),
@@ -364,7 +405,8 @@ void EditorScreen::words_spots(std::vector<Spot>& out) const {
                        .kind = Spot::Kind::lamp,
                        .rect = at.which[i],
                        .label = say(kNames[i]),
-                       .on = place_->after_victory == (i == 1)});
+                       .on = place_->after_victory == (i == 1),
+                       .enabled = i == 0 || shows_end()});
     }
     out.push_back({.id = kArea, .kind = Spot::Kind::area, .rect = at.area});
     if (!console_) {
@@ -430,7 +472,8 @@ void EditorScreen::go(EditorPage page) {
             put_focus(kArea);
             break;
         case EditorPage::console:
-            break;  // a screen of its own (change_screen)
+        case EditorPage::chart:
+            break;  // screens of their own (change_screen)
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(page));
 }
@@ -597,43 +640,26 @@ void EditorScreen::store(const Typed& t) {
     }
 }
 
-std::vector<TextLine> EditorScreen::area_lines() const {
+const std::string& EditorScreen::area_text() const {
+    return place_->after_victory ? plan().end : plan().begin;
+}
+
+editor_parts::TypedField EditorScreen::area_field(const Places& at) const {
+    return {.rect = at.area, .width = area_width(at), .lines = true, .pitch = at.area_pitch, .rows = at.area_lines};
+}
+
+// The field the keys write into.
+editor_parts::TypedField EditorScreen::typed_field() const {
     const Places at = places();
-    return text_lines(place_->after_victory ? plan().end : plan().begin, std::max(at.area.w - 8, 1), area_width(at));
+    if (place_->focus == kArea) {
+        return area_field(at);
+    }
+    return {.rect = place_->focus == kTitle ? kTitleField : at.star_name,
+            .width = at.font ? at.font->measure() : measure(art_ ? art_->metal.get() : nullptr)};
 }
 
 void EditorScreen::show_cursor() {
-    const std::string& text = place_->after_victory ? plan().end : plan().begin;
-    const std::vector<TextLine> all = area_lines();
-    const std::size_t at = line_of(all, place_->edit.cursor(text));
-    const std::size_t seen = std::max<std::size_t>(places().area_lines, 1);
-    const std::size_t lowest = all.size() > seen ? all.size() - seen : 0;
-    first_line_ = std::min({first_line_, at, lowest});
-    if (at >= first_line_ + seen) {
-        first_line_ = at + 1 - seen;
-    }
-}
-
-std::size_t EditorScreen::area_place(render::Point at) const {
-    const std::string& text = place_->after_victory ? plan().end : plan().begin;
-    const std::vector<TextLine> all = area_lines();
-    const Places now = places();
-    const std::int64_t row = at.y < now.area.y ? -1 : (at.y - now.area.y) / now.area_pitch;
-    const std::int64_t line =
-        std::clamp<std::int64_t>(static_cast<std::int64_t>(first_line_) + row, 0, std::ssize(all) - 1);
-    const TextLine& on = all[static_cast<std::size_t>(line)];
-    const std::size_t place = on.from + sign_at(std::string_view{text}.substr(on.from, on.to - on.from),
-                                                at.x - now.area.x - 4, area_width(now));
-    return std::min(place, last_place(text, on));
-}
-
-std::size_t EditorScreen::line_place(render::Point at) const {
-    const auto t = typed();
-    const Places now = places();
-    const render::Rect field = place_->focus == kTitle ? kTitleField : now.star_name;
-    return t ? typed_line_at({{field.x + 4, field.y + 4}, field.w - 8}, t->text, place_->edit,
-                             now.font ? now.font->measure() : measure(art_ ? art_->metal.get() : nullptr), at)
-             : 0;
+    area_field(places()).show_cursor(area_text(), place_->edit, first_line_);
 }
 
 // Keys inside a text; false = the key is not the text's.
@@ -642,39 +668,11 @@ bool EditorScreen::text_key(const InputEvent& e) {
     if (!t) {
         return false;
     }
-    const TextRule limits = rule(*t);
-    const bool area = place_->focus == kArea;
-    if (area && e.key == Key::enter) {
-        if (place_->edit.insert(t->text, "\n", limits)) {
-            store(*t);
-            show_cursor();
-        }
-        return true;
-    }
-    if (area && (e.key == Key::up || e.key == Key::down || ((e.key == Key::home || e.key == Key::end) && !e.ctrl))) {
-        const std::vector<TextLine> all = area_lines();
-        const std::size_t cursor = place_->edit.cursor(t->text);
-        const std::size_t at = line_of(all, cursor);
-        if (e.key == Key::home || e.key == Key::end) {
-            place_->edit.put(t->text, e.key == Key::home ? all[at].from : last_place(t->text, all[at]), e.shift);
-        } else if (e.key == Key::down ? at + 1 < all.size() : at > 0) {
-            const TextLine& to = all[e.key == Key::down ? at + 1 : at - 1];
-            const TextWidth width = area_width(places());
-            const std::string_view text = t->text;
-            const std::int32_t x = width(text.substr(all[at].from, cursor - all[at].from));
-            place_->edit.put(
-                t->text,
-                std::min(to.from + sign_at(text.substr(to.from, to.to - to.from), x, width), last_place(text, to)),
-                e.shift);
-        }
-        show_cursor();
-        return true;
-    }
-    const TextEdit::Did did = place_->edit.key(t->text, e, limits, text_tools());
+    const TextEdit::Did did = typed_field().key(t->text, place_->edit, e, rule(*t), text_tools());
     if (did == TextEdit::Did::changed) {
         store(*t);
     }
-    if (area && did != TextEdit::Did::nothing) {
+    if (place_->focus == kArea && did != TextEdit::Did::nothing) {
         show_cursor();
     }
     return did != TextEdit::Did::nothing;
@@ -806,12 +804,15 @@ Transition EditorScreen::change_screen(EditorPage page) {
     desk_->work->finish_typing();
     place_->page = page;
     place_->focus = 0;
-    return Transition::replace(std::make_unique<EditorScreen>(art_, names_, desk_, language_, host_));
+    return Transition::replace(open_editor_page(art_, names_, desk_, language_, host_));
 }
 
 Transition EditorScreen::back() {
     if (console_) {
         return change_screen(place_->guide);
+    }
+    if (place_->from_chart) {
+        return change_screen(EditorPage::chart);
     }
     if (place_->page != EditorPage::name) {
         leave_anyway_ = false;
@@ -843,19 +844,25 @@ Transition EditorScreen::press(int id) {
     if (id != kBack && id != kNext) {
         tell({});
     }
+    const auto after_step = [&](std::string_view what, const std::string& name) {
+        if (!desk.has_map() || desk.plan().map != map_) {  // the map of this page is gone: the chart shows the rest
+            return change_screen(EditorPage::chart);
+        }
+        tell(std::format("{} {}", what, name));
+        text_is_another();
+        return Transition::stay();
+    };
     switch (id) {
         case kBack:
             return back();
         case kUndo:
             if (const std::string name = desk.undo_name(); desk.undo()) {
-                tell(std::format("{} {}", say({"Taken back:", "Zurückgenommen:"}), name));
-                text_is_another();
+                return after_step(say({"Taken back:", "Zurückgenommen:"}), name);
             }
             return Transition::stay();
         case kRedo:
             if (const std::string name = desk.redo_name(); desk.redo()) {
-                tell(std::format("{} {}", say({"Done again:", "Wiederholt:"}), name));
-                text_is_another();
+                return after_step(say({"Done again:", "Wiederholt:"}), name);
             }
             return Transition::stay();
         case kPlay:
@@ -864,16 +871,23 @@ Transition EditorScreen::press(int id) {
             place_->guide = place_->page;
             place_->view = place_->page == EditorPage::words ? ConsoleView::words : ConsoleView::goals;
             return change_screen(EditorPage::console);
+        case kStory:
+            if (!place_->from_chart) {
+                place_->chart.from = place_->page;
+            }
+            return change_screen(EditorPage::chart);
         case kNext:
             if (place_->page == EditorPage::words) {
-                return leave();
+                return place_->from_chart ? change_screen(EditorPage::chart) : leave();
             }
             go(static_cast<EditorPage>(static_cast<int>(place_->page) + 1));
             return Transition::stay();
         case kTakeIt:
-            tell(desk.take_outside());
-            text_is_another();
-            return Transition::stay();
+            if (std::string fault = desk.take_outside(); !fault.empty()) {
+                tell(std::move(fault));
+                return Transition::stay();
+            }
+            return after_step(say({"Taken over:", "Übernommen:"}), plan().title);
         case kRepair:
             if (desk.lamp() == Lamp::outside) {
                 tell(desk.keep_mine());
@@ -890,9 +904,9 @@ Transition EditorScreen::press(int id) {
             return Transition::stay();
         case kShow:
             desk.finish_typing();
-            return host_.show_box ? host_.show_box(place_->after_victory ? say({"The end", "Das Ende"}) : plan().title,
-                                                   place_->after_victory ? plan().end : plan().begin)
-                                  : Transition::stay();
+            return host_.show_box
+                       ? host_.show_box(place_->after_victory ? say({"The end", "Das Ende"}) : heading(), area_text())
+                       : Transition::stay();
         case kWhich:
         case kWhich + 1:
             desk.finish_typing();
@@ -1014,8 +1028,11 @@ Transition EditorScreen::key(const InputEvent& e) {
                 next_view(down ? 1 : -1);
                 return Transition::stay();
             }
-            const EditorPage last = down ? EditorPage::words : EditorPage::name;
-            return place_->page == last ? Transition::stay() : press(down ? kNext : kBack);
+            const EditorPage last = down ? EditorPage::words : place_->from_chart ? EditorPage::who : EditorPage::name;
+            if (place_->page != last) {
+                go(static_cast<EditorPage>(static_cast<int>(place_->page) + (down ? 1 : -1)));
+            }
+            return Transition::stay();
         }
         default:
             break;
@@ -1090,12 +1107,11 @@ Transition EditorScreen::handle(const InputEvent& e) {
     }
     // A text that is being marked, then the button that is held.
     if (const auto t = typed()) {
-        const bool area = place_->focus == kArea;
-        const Places now = places();
-        const render::Rect field = area ? now.area : place_->focus == kTitle ? kTitleField : now.star_name;
-        if (place_->edit.mouse(e, field, t->text,
-                               [&](render::Point at) { return area ? area_place(at) : line_place(at); })) {
-            if (area) {
+        const editor_parts::TypedField field = typed_field();
+        if (place_->edit.mouse(e, field.rect, t->text, [&](render::Point at) {
+                return field.place_at(t->text, place_->edit, first_line_, at);
+            })) {
+            if (field.lines) {
                 show_cursor();
             }
             return Transition::stay();
@@ -1116,7 +1132,7 @@ Transition EditorScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (const Places now = places(); e.type == InputEvent::Type::mouse_wheel && now.area.w > 0) {
-        const std::size_t count = area_lines().size();
+        const std::size_t count = area_field(now).all_lines(area_text()).size();
         const std::int64_t lowest = count > now.area_lines ? static_cast<std::int64_t>(count - now.area_lines) : 0;
         first_line_ = static_cast<std::size_t>(
             std::clamp<std::int64_t>(static_cast<std::int64_t>(first_line_) - e.wheel, 0, lowest));
@@ -1147,7 +1163,7 @@ Transition EditorScreen::handle(const InputEvent& e) {
             put_focus(under->id);
             if (const auto t = typed()) {
                 (void)place_->edit.mouse(e, under->rect, t->text, [&](render::Point at) {
-                    return place_->focus == kArea ? area_place(at) : line_place(at);
+                    return typed_field().place_at(t->text, place_->edit, first_line_, at);
                 });
             }
             return Transition::stay();
@@ -1333,6 +1349,13 @@ std::optional<std::pair<std::string, std::string>> EditorScreen::help_of(int id)
               "back.",
               "Solange du nichts änderst, schreibt das Programm diesen Text nach deinen Zielen. Ein leerer Text "
               "bekommt ihn wieder."}},
+        Help{kStory,
+             kStory,
+             {"The story", "Die Geschichte"},
+             {"Shows your campaign as a chart: more maps, scenes with text, choices and several endings. Ready-made "
+              "stories to begin with are there, too. This map stays as it is.",
+              "Zeigt deine Kampagne als Bild: mehr Karten, Szenen mit Text, Entscheidungen und mehrere Enden. Auch "
+              "fertige Geschichten zum Anfangen gibt es dort. Diese Karte bleibt, wie sie ist."}},
         Help{kConsole,
              kConsole,
              {"All at once", "Alles zugleich"},
