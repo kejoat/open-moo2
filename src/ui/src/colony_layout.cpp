@@ -430,6 +430,15 @@ const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {
 }
 
 // See the header.
+std::int32_t ground_horizon(const ColonyLayout& shown) noexcept {
+    const auto stands = [&](std::size_t a, std::size_t b) { return shown.cell.at(a).at(b) != 0; };
+    if (stands(0, 0) || stands(1, 0) || stands(0, 1) || stands(1, 1)) {
+        return 430;
+    }
+    return stands(2, 0) || stands(0, 2) || stands(2, 1) || stands(1, 2) || stands(2, 2) ? 404 : kGroundHorizon;
+}
+
+// See the header.
 bool building_came_back(const sim::ColonyView& before, const sim::ColonyView& now) noexcept {
     for (std::size_t id = 0; id < now.buildings.size(); ++id) {
         if (now.buildings[id] && !before.buildings[id]) {

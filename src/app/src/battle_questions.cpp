@@ -341,7 +341,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     session.shown_colony = static_cast<std::uint16_t>(q.colony);
     auto screen = std::make_unique<ui::GroundScreen>(
         std::move(*art), ui::ground_texts(**e, facts), std::move(lines), q.replay, [] { return ui::Transition::pop(); },
-        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); });
+        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); },
+        session.program_is_classic() ? session.ground_horizon : ui::kGroundHorizon);
+    session.ground_horizon = ui::kGroundHorizon;  // its own colony leaves the front cells empty
     screen->set_original_clicks(session.program_is_classic());
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }

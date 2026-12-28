@@ -49,6 +49,13 @@ struct ColonyLayout {
 inline constexpr int kBattlefieldBuildings = 18;
 [[nodiscard]] ColonyLayout build_battlefield_layout(const sim::ColonyView& view);
 
+// The troops of a ground combat stay below this row when the front cells are empty. The colony of that screen itself
+// leaves them so: its buildings begin at the back.
+inline constexpr std::int32_t kGroundHorizon = 381;
+// The row the troops of a ground combat stay below when this is the colony that was shown last (0xB77A6): 430 with
+// something in one of the four front cells, 404 in the next row, else 381.
+[[nodiscard]] std::int32_t ground_horizon(const ColonyLayout& shown) noexcept;
+
 // Whether a building stands now that was missing before: its sale was taken back while the screen is open. The placing
 // that is kept has a ruin there or no place at all.
 [[nodiscard]] bool building_came_back(const sim::ColonyView& before, const sim::ColonyView& now) noexcept;
