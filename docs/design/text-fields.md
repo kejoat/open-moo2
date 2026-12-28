@@ -20,6 +20,7 @@ Every place, looked up in the code on 2026-12-27:
 | Find by name | `FindScreen` | nowhere | 40 bytes |
 | Search of the encyclopedia | `EncyclopediaScreen` | nowhere | 30 bytes |
 | Campaign editor (#1638): name, words of the two boxes | `EditorScreen` | files of the campaign | 60 bytes; 1500 bytes, several lines (Enter makes a new one) |
+| Chart of the campaign editor (#1948): names; answers; the question of a choice; pages of a scene or an ending | `ChartScreen` | files of the campaign | 60, 90, 300 and 1500 bytes; question and pages have several lines |
 | Campaign editor: name of a star | `EditorScreen` | files of the campaign | 14 letters, the text so far at most 112 pixels, as in the game |
 
 A colony has no name of its own: it has that of its star. The page for own keys takes one key press, no text. The import screen chooses folders

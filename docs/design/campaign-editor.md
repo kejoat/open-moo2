@@ -1,6 +1,6 @@
 # Campaign editor (issue #288)
 
-Status 2026-12-27: **design; building has begun with low priority (S154)**: the document (step E2, #1498), the guide of five pages (step E3, #1638) and the first large page in the frame of the main screen (step E4, #1726) are there, the chart is not. The first ten minutes, what is missing in the program and the steps to the first
+Status 2026-12-28: **design; building has begun with low priority (S154)**: the document (step E2, #1498), the guide of five pages (step E3, #1638) the first large page in the frame of the main screen (step E4, #1726) and the chart in the simple view (step E5, #1948) are there. The first ten minutes, what is missing in the program and the steps to the first
 line of code: [`campaign-editor-steps.md`](campaign-editor-steps.md) (font, order and frame decided 2026-12-24). The campaign system it edits: [`campaign.md`](campaign.md)
 (#287); decisions: ADR [0014](../decisions/0014-campaigns.md). The owner chose the look from three local
 mock-ups (section 9).
