@@ -22,6 +22,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -203,7 +204,14 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         REQUIRE(loaded.has_value());
         REQUIRE(wanted.has_value());
         TurnState ts = std::move(*loaded);
-        const TurnState orig = std::move(*wanted);
+        TurnState orig = std::move(*wanted);
+        // The recorder stands in for the routine that counts a ship of the invaders as home and only notes the calls
+        // (0x6485F, battle_search_ref.py): what it would have counted (#1766).
+        for (const auto& call : bc.calls) {
+            if (call.size() == 2 && call[0] == "antaran_restock") {
+                invader_ship_home(orig.invaders, std::stoi(call[1]));
+            }
+        }
         ts.options.tactical_combat_off = bc.tactical_off;  // the reference run sets the option, not the save
         ts.hull_names = hull_names;
         TurnHooks hooks;
