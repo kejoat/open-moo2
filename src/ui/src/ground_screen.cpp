@@ -530,12 +530,12 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
 
 GroundScreen::GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts texts,
                            std::array<std::vector<GroundLine>, 2> lines, const sim::InvasionResult& replay, Done done,
-                           Sound sound)
+                           Sound sound, std::int32_t horizon)
     : given_(std::move(art)),
       art_(given_),
       texts_(std::move(texts)),
       lines_(std::move(lines)),
-      model_(replay, {.horizon = kGroundHorizon, .alt_armour = art_->alt_armour}),
+      model_(replay, {.horizon = horizon, .alt_armour = art_->alt_armour}),
       done_(std::move(done)),
       sound_(std::move(sound)) {}
 

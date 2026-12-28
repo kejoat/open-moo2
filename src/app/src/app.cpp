@@ -4955,6 +4955,7 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
+    session.ground_horizon = ui::ground_horizon((*art)->colony->layout);
     return BuildScreenParts{.view = std::move(*view), .art = std::move(*art)};
 }
 

@@ -39,8 +39,6 @@ inline constexpr std::int32_t kGroundBoxW = 261;
 inline constexpr std::int32_t kGroundBoxH = 149;
 inline constexpr std::int32_t kGroundHeadingY = 50;
 inline constexpr std::int32_t kGroundItemPitch = 11;
-// The colony's buildings never reach the front cells on this screen, so the troops stay below this row.
-inline constexpr std::int32_t kGroundHorizon = 381;
 // No troop's picture reaches above this row: they appear from row 361 on and rise at most to the landscape's edge.
 inline constexpr std::int32_t kGroundTroopsTop = 330;
 inline constexpr std::int32_t kGroundOpeningPasses = 16;  // the first picture stands for that long before the fight
@@ -161,7 +159,7 @@ public:
     using Done = std::function<Transition()>;
     using Sound = std::function<void(const audio::EffectOrder&)>;
     GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts texts, std::array<std::vector<GroundLine>, 2> lines,
-                 const sim::InvasionResult& replay, Done done, Sound sound = {});
+                 const sim::InvasionResult& replay, Done done, Sound sound = {}, std::int32_t horizon = kGroundHorizon);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ground-combat"; }
     // The fight ends by itself; from then on Enter leaves.

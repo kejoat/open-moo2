@@ -105,6 +105,20 @@ TEST_CASE("colony layout: the battlefield fills the cells in drawing order, at m
         const auto& [a, b] = ui::cell_draw_order()[k];
         CHECK((full[a][b] != 0) == (k < 18));
     }
+    CHECK(ui::ground_horizon(ui::build_battlefield_layout(view_of(7, {1, 2, 4, 5, 6, 7, 9, 10, 11, 12}, 42))) ==
+          ui::kGroundHorizon);
+}
+
+TEST_CASE("colony layout: the front cells of the colony shown last hold the troops of a ground combat back (#2142)",
+          "[ui][colony]") {
+    CHECK(ui::ground_horizon({}) == 381);
+    for (std::size_t a = 0; a < 6; ++a) {
+        for (std::size_t b = 0; b < 6; ++b) {
+            ui::ColonyLayout shown;
+            shown.cell[a][b] = 9;
+            CHECK(ui::ground_horizon(shown) == (a < 2 && b < 2 ? 430 : a < 3 && b < 3 ? 404 : 381));
+        }
+    }
 }
 
 TEST_CASE("colony layout: roads follow the grid, the plants need the picture sizes", "[ui][colony]") {
