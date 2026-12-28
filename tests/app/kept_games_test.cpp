@@ -1075,6 +1075,7 @@ TEST_CASE("kept games: a question about a game of several people names none of t
         for (std::size_t i = 0; i < 3; ++i) {
             theirs->players[i].raw[save::kSeatControlOffset] = save::kHumanControl;
             theirs->players[i].leader = "Somebody";
+            theirs->players[i].raw[save::kSeatEliminatedOffset] = 0;
         }
         g.session.save = theirs;
         const auto names_none = [&people](const std::string& text) {
@@ -1084,7 +1085,8 @@ TEST_CASE("kept games: a question about a game of several people names none of t
         };
 
         // What CONTINUE asks.
-        REQUIRE(app::write_error_save(g.session).empty());
+        fs::create_directories(g.root);
+        REQUIRE(app::write_game_save(g.session, *g.session.save, g.root / "AUTOSAVE.omsave").empty());
         const app::NewerStates newer = app::newer_states(g.session, {});
         REQUIRE(newer.newest.has_value());
         names_none(app::newer_state_question(g.session, *newer.newest, {}));
