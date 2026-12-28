@@ -367,7 +367,7 @@ std::shared_ptr<const campaign::Package> two_maps(bool story) {
     return *package;
 }
 
-bool box_there(const Program& p) {
+bool box_there(Program& p) {
     return dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top()) != nullptr;
 }
 
