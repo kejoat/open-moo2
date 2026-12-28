@@ -150,7 +150,9 @@ TEST_CASE("sound output: another device is taken while something plays, and one 
     const platform::SoundOutput output;
     output.choose("no such device");
     const auto music = output.stream();
+    CHECK_FALSE(output.lost());
     REQUIRE(music->open({22050, 1}));  // the default
+    CHECK_FALSE(output.lost());        // it was never on the chosen one, so nothing is lost when any device goes
     music->queue(std::vector<std::uint8_t>(22050 * 20, 0x80));
     const auto effect = output.stream();
     REQUIRE(effect->open({22050, 1}));
@@ -162,6 +164,7 @@ TEST_CASE("sound output: another device is taken while something plays, and one 
         output.move();
         CHECK(music->is_clock());
         CHECK(effect->is_clock());
+        CHECK_FALSE(output.lost());
         CHECK(music->queued_bytes() > before - 11025);  // nothing is lost
         const std::size_t there = music->queued_bytes();
         CHECK(test::wait_until([&] { return music->queued_bytes() < there; }));  // and it goes on

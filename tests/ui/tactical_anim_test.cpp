@@ -1690,7 +1690,9 @@ TEST_CASE("tactical screen: no sound tells where a cloaked ship is (#1979)", "[u
             REQUIRE(heard.front().effect == audio::Effect::engine_start);
             CHECK(heard.front().spot.has_value() == (!cloaked || own));
             if (heard.front().spot) {
-                CHECK(*heard.front().spot == audio::EffectSpot{200, 200});
+                const int hull = state.combat.ships.u8(kShip, sf::hull_class);
+                const int half = hull == 0 ? 10 : hull < 3 ? 20 : 30;
+                CHECK(*heard.front().spot == audio::EffectSpot{200 + half, 200 + half});  // the middle of its picture
             }
         }
     }
@@ -1709,5 +1711,95 @@ TEST_CASE(
         CHECK(with.places > 0);
         CHECK(with.places <= with.sounds);
         CHECK(with.strange == 0);
+    }
+}
+
+TEST_CASE("tactical screen: a beam that is thrown back sounds the other way round, and never tells a secret (#1979)",
+          "[ui][tactical]") {
+    using audio::Effect;
+    namespace sf = sim::sf;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalEvent volley{.kind = sim::TacticalEvent::Kind::volley,
+                              .ship = 1,
+                              .target = 2,
+                              .x = 100,
+                              .y = 200,
+                              .x2 = 400,
+                              .y2 = 200,
+                              .centre = 20,
+                              .centre2 = 30};
+    volley.shots = {
+        {.weapon = 3, .count = 1},
+        {.weapon = 3, .count = 1, .damage = 9, .absorbed = 5, .shield_hit = true, .hull_hit = true, .reflected = true}};
+    const audio::EffectSpot shooter{120, 220};
+    const audio::EffectSpot field{430, 230};
+    const int owner = file->state.combat.ships.u8(1, sf::owner);
+    for (const bool cloaked : {false, true}) {
+        CAPTURE(cloaked);
+        sim::TacticalState state = file->state;
+        state.combat.ships.w8(1, sf::cloak_state, cloaked ? 4 : 0);
+        ui::TacticalPlayer player(
+            [owner](const sim::TacticalState& s) { return ui::tactical_setup_at(s, owner + 1, {}); });
+        player.record(volley, state);
+        std::vector<audio::EffectSpot> shots;
+        std::vector<audio::EffectSpot> hits;
+        for (const audio::EffectOrder& o : sounds_in(player)) {
+            if (o.kind != audio::EffectOrder::Kind::play) {
+                continue;
+            }
+            CHECK(o.spot.has_value() == !cloaked);
+            if (o.spot) {
+                (ui::at_the_target(o.effect) ? hits : shots).push_back(*o.spot);
+            }
+        }
+        if (!cloaked) {
+            CHECK(shots == std::vector{shooter, field});
+            REQUIRE_FALSE(hits.empty());
+            CHECK(std::ranges::all_of(hits, [&](const audio::EffectSpot& s) { return s == shooter; }));
+        }
+    }
+}
+
+TEST_CASE("tactical screen: a ship that comes out of its cloak is heard where it appears (#1979)", "[ui][tactical]") {
+    namespace sf = sim::sf;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState state = file->state;
+    state.combat.ships.w8(1, sf::cloak_state, 4);
+    const int viewer = state.combat.ships.u8(1, sf::owner) + 1;
+    ui::TacticalPlayer player([viewer](const sim::TacticalState& s) { return ui::tactical_setup_at(s, viewer, {}); });
+    player.record({.kind = sim::TacticalEvent::Kind::cloak, .ship = 1, .roll = 5}, state);
+    const auto heard = sounds_in(player);
+    REQUIRE_FALSE(heard.empty());
+    CHECK(heard.front().effect == audio::Effect::device_10);
+    CHECK(heard.front().spot.has_value());
+    // Outside the picture nothing is seen of it, and nothing is heard.
+    player.record({.kind = sim::TacticalEvent::Kind::cloak, .ship = 1, .visible = false, .roll = 5}, state);
+    CHECK(sounds_in(player).empty());
+}
+
+TEST_CASE("tactical screen: what a planet launches comes from its middle, by its size (#1979)", "[ui][tactical]") {
+    namespace sf = sim::sf;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState state = file->state;
+    state.combat.ships.w8(0, sf::grid_x, 10);
+    state.combat.ships.w8(0, sf::grid_y, 5);
+    constexpr std::array<int, 5> kMiddle{30, 40, 60, 70, 80};  // as the rules count it
+    for (int size = 0; size < 5; ++size) {
+        CAPTURE(size);
+        ui::TacticalPlayer player([size](const sim::TacticalState& s) {
+            ui::TacticalSetup setup = ui::tactical_setup_at(s, 0, {});
+            setup.planet_size = size;
+            return setup;
+        });
+        player.record({.kind = sim::TacticalEvent::Kind::launch, .ship = 0, .weapon = 15}, state);
+        player.record({.kind = sim::TacticalEvent::Kind::stack_field, .ship = 1, .x = 40, .y = 60}, state);
+        const auto heard = sounds_in(player);
+        REQUIRE_FALSE(heard.empty());
+        REQUIRE(heard.front().spot);
+        const int half = kMiddle.at(static_cast<std::size_t>(size));
+        CHECK(*heard.front().spot == audio::EffectSpot{200 + half, 100 + half});
     }
 }
