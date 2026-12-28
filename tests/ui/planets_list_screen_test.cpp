@@ -764,6 +764,37 @@ TEST_CASE("planets list: a map star without listed planets opens a modal warning
     CHECK_FALSE(screen.state().filters.in_range);
 }
 
+TEST_CASE("planets list: the warning box does not hear Escape where an older box left its key (#2039)",
+          "[ui][planets]") {
+    sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    for (const bool left : {false, true}) {
+        INFO("a key was left " << left);
+        const auto fields = std::make_shared<ui::PlanetsFieldTable>();
+        if (left) {
+            fields->list_made(1);  // a longer list before: its RETURN stands where the box begins now
+        }
+        ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+        screen.keep_fields(fields);
+        ui::InputEvent click;
+        click.type = ui::InputEvent::Type::mouse_down;
+        click.button = ui::MouseButton::left;
+        click.pos = ui::map_star_at(view, 7);  // no planet: opens the box
+        screen.handle(click);
+        REQUIRE(screen.state().warning_open);
+        screen.handle(key(ui::Key::escape));
+        CHECK(screen.state().warning_open == left);
+        screen.handle(key(ui::Key::enter));
+        CHECK_FALSE(screen.state().warning_open);
+    }
+}
+
 TEST_CASE("planets list: the click that closes a warning box scans the star under it and opens no new box (#231)",
           "[ui][planets]") {
     sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets

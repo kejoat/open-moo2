@@ -354,6 +354,8 @@ private:
     PlanetsListState state_{};
     std::shared_ptr<PlanetsListChoices> kept_{};   // null: every visit starts with the start values
     std::shared_ptr<PlanetsFieldTable> fields_{};  // null: every box hears its keys
+    void open_warning(std::string text);
+    bool warning_deaf_ = false;  // the open warning box does not hear Escape (Classic, #2039)
     BarHold bar_hold_{};
     Send send_{};
     Undo undo_{};
