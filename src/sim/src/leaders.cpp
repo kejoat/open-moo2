@@ -370,7 +370,9 @@ bool Leaders::finds_place(int lid, int player) const {
             ++n;
         }
     }
-    return n != r_.max_per_kind || older;
+    // More than the limit can serve only in a game whose limit was lowered (LeaderRules::limited_per_kind).
+    const bool room = r_.limited_per_kind ? n < r_.max_per_kind : n != r_.max_per_kind;
+    return room || older;
 }
 
 // The answer to an offer: hired, or kept as an offer. A full kind first drops its oldest offer.
@@ -389,7 +391,7 @@ void Leaders::commit(int lid, int player, bool hire) {
             ++n;
         }
     }
-    if (n == r_.max_per_kind) {
+    if (n == r_.max_per_kind || (r_.limited_per_kind && n > r_.max_per_kind)) {
         if (oldest == -1) {
             OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {} and no older offer to drop", player, lid);
             return;

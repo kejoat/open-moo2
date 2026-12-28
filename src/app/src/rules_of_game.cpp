@@ -13,6 +13,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_limits.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -112,10 +113,13 @@ RulesOfGame::Tables* RulesOfGame::Made::tables(const RuleChangeLines& changes, s
     if (!numbers) {
         return no(numbers.error());
     }
+    // A game that has these numbers already must go on: one beyond a limit narrowed since is limited (#1983).
+    const sim::KeptNumbers running;
     auto read = content::game_rules_of(std::move(*numbers));
     if (!read) {
         return no(read.error());
     }
+    read->design.stop_sums = true;
     read->ruleset = base->raw->ruleset;
     read->own = base->raw->own;
     OPENMOO2_LOG_DEBUG("app", "rule tables with {} changed numbers made, SHA-256 {}", changes.lines().size(),
@@ -146,6 +150,15 @@ const RulesIdentity& RulesOfGame::identity() const {
 const RulesIdentity& RulesOfGame::identity(const RuleChangeLines& changes) const {
     const std::scoped_lock guard(made_->lock);
     return made_->tables_or_base(changes).identity;
+}
+std::string RulesOfGame::new_game_fault(const RuleChangeLines& changes) const {
+    if (std::string why = fault(changes); !why.empty() || changes.empty()) {
+        return why;
+    }
+    const std::scoped_lock guard(made_->lock);
+    auto numbers = with_rule_changes(*made_->base->raw->numbers, changes.lines());
+    const auto read = content::game_rules_of(std::move(*numbers));  // fault() has made them once already
+    return read ? std::string{} : read.error();
 }
 std::string RulesOfGame::fault(const RuleChangeLines& changes) const {
     const std::scoped_lock guard(made_->lock);

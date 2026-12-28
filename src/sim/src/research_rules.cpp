@@ -3,12 +3,48 @@
 // Loads the research tables (research_rules.hpp) from the rule file and cross-checks their indexes.
 #include "openmoo2/sim/research_rules.hpp"
 
+#include <utility>
+#include <vector>
+
 #include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
 
 using namespace rule_read;
+
+namespace {
+
+// The research choice shows the branches in this order (#1989): one that stands twice hides another one. A game that
+// has it already shows the missing branches in the places of the second ones.
+Expected<bool, std::string> each_branch_once(const RuleFile& f, std::array<std::int32_t, kResearchColumns>& order) {
+    std::array<bool, kResearchColumns + 1> seen{};
+    std::vector<std::size_t> second;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        if (!std::exchange(seen[static_cast<std::size_t>(order[i])], true)) {
+            continue;
+        }
+        if (!reading_kept_numbers()) {
+            return Unexpected{rule_at(f, "research.column_order", 0, i) + ": branch " + std::to_string(order[i]) +
+                              " stands here a second time; each of 1.." + std::to_string(kResearchColumns) +
+                              " is allowed once"};
+        }
+        second.push_back(i);
+    }
+    std::size_t missing = 1;
+    for (const std::size_t i : second) {
+        while (seen[missing]) {
+            ++missing;
+        }
+        OPENMOO2_LOG_WARN("sim", "{}: branch {} stands twice; this game shows branch {} there",
+                          rule_at(f, "research.column_order", 0, i), order[i], missing);
+        order[i] = static_cast<std::int32_t>(missing);
+        seen[missing] = true;
+    }
+    return true;
+}
+
+}  // namespace
 
 // All research.* tables; the applications of each field are collected from the app table.
 Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFile& f) {
@@ -28,6 +64,7 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
     OPENMOO2_TRY(row(f, "research.tier_factor", r.tier_factor, 0, 1'000'000));
     OPENMOO2_TRY(row(f, "research.column_chain_start", r.column_chain_start, 0, kResearchFields - 1));
     OPENMOO2_TRY(row(f, "research.column_order", r.column_order, 1, kResearchColumns));
+    OPENMOO2_TRY(each_branch_once(f, r.column_order));
     OPENMOO2_TRY(scalar(f, "research.hyper_step", r.hyper_step, 0, 1'000'000));
     // The one table of another file; the start of a game (new_game_rules.cpp) reads it, too.
     if (f.find("newgame.excluded_apps") != nullptr) {

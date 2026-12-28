@@ -28,4 +28,19 @@ private:
     RuleLimits* before_;
 };
 
+// While one lives, the readers on this thread read the numbers of a game that is running or saved already. A number
+// outside a limit that was narrowed later (#1983) is then limited where it is used, with a line in the log, so that
+// the game still opens. Without one (a mod being checked, a new game) it is refused.
+class KeptNumbers {
+public:
+    KeptNumbers() noexcept;
+    ~KeptNumbers();
+    KeptNumbers(const KeptNumbers&) = delete;
+    KeptNumbers& operator=(const KeptNumbers&) = delete;
+
+private:
+    bool before_;
+};
+[[nodiscard]] bool reading_kept_numbers() noexcept;
+
 }  // namespace openmoo2::sim

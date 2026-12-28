@@ -420,6 +420,8 @@ private:
     void pairs() {
         for (const Number& n : mod_->numbers) {
             only_shown(n);
+            without_effect(n);
+            stat_pick(n);
             for (const Twins& t : kTwins) {
                 for (const auto& [here, there, step] :
                      {std::tuple{t.one, t.other, t.step}, std::tuple{t.other, t.one, -t.step}}) {
@@ -451,6 +453,80 @@ private:
                                             "Fähigkeit bewirkt",
                                             mine)}});
     }
+    // Tables whose numbers do less than their place in the rule files suggests (#1987).
+    void without_effect(const Number& n) {
+        std::string en, de;
+        if (n.table == "endgame.pick_codes") {
+            en = "changes nothing: the score takes these amounts from \"newgame.pick_remap\"";
+            de = "ändert nichts: Die Wertung nimmt diese Werte aus \"newgame.pick_remap\"";
+        } else if (n.table == "endgame.pick_budget") {
+            en = "changes only the score, not the picks the screen of an own race gives";
+            de = "ändert nur die Wertung, nicht die Picks, die der Bildschirm für das eigene Volk gibt";
+        } else {
+            return;
+        }
+        const std::string mine = place_name(n.table, limits_.find(n.table)->second, n.row, n.col);
+        package::tell(out_.problems,
+                      {.warning = true,
+                       .file = n.file,
+                       .line = n.line,
+                       .text = {std::format("\"{}\" {}", mine, en), std::format("\"{}\" {}", mine, de)}});
+    }
+
+    // What a pick of a group gives stands in newgame.pick_remap (play) and in race.stat_amount (the description of
+    // the race), food, industry, science and tax in other units there (#1987). `n` is one of the two.
+    void stat_pick(const Number& n) {
+        constexpr std::array<std::int32_t, 9> kScale{1, 5, 10, 10, 5, 1, 1, 1, 1};
+        std::size_t group = 0, option = 0;
+        if (n.table == "newgame.pick_remap" && n.col >= 4) {
+            group = (n.col - 1) / 3 - 1;
+            option = (n.col - 1) % 3 + 1;
+        } else if (n.table == "race.stat_amount" && n.col >= 1) {
+            group = n.row;
+            option = n.col;
+        } else {
+            return;
+        }
+        const RuleTable* play = base_.find("newgame.pick_remap");
+        const RuleTable* shown = base_.find("race.stat_amount");
+        const std::size_t at = 3 * (group + 1) + option;
+        if (play == nullptr || shown == nullptr || group >= kScale.size() || at >= play->values.size()) {
+            return;
+        }
+        const auto value = [&](std::string_view table, std::size_t row, std::size_t col, std::int32_t own) {
+            const auto changed = std::ranges::find_if(
+                mod_->numbers, [&](const Number& m) { return m.table == table && m.row == row && m.col == col; });
+            return changed == mod_->numbers.end() ? own : changed->value;
+        };
+        const std::int32_t given = value("newgame.pick_remap", 0, at, play->values[at]);
+        const std::int32_t told =
+            value("race.stat_amount", group, option,
+                  shown->at(static_cast<std::uint32_t>(group), static_cast<std::uint32_t>(option)));
+        if (given * kScale[group] == told) {
+            return;
+        }
+        const std::string one = std::format("newgame.pick_remap.{}", at);
+        const std::string other = std::format("race.stat_amount.{}.{}", group, option);
+        const std::string mine = n.table == "race.stat_amount" ? other : one;
+        const std::string its = n.table == "race.stat_amount" ? one : other;
+        const std::string factor = kScale[group] == 1
+                                       ? std::string{"the same number"}
+                                       : std::format("race.stat_amount = {} x newgame.pick_remap", kScale[group]);
+        const std::string faktor = kScale[group] == 1
+                                       ? std::string{"dieselbe Zahl"}
+                                       : std::format("race.stat_amount = {} x newgame.pick_remap", kScale[group]);
+        package::tell(out_.problems,
+                      {.warning = true,
+                       .file = n.file,
+                       .line = n.line,
+                       .text = {std::format("\"{}\" and \"{}\" mean the same amount ({}): change both, or the race "
+                                            "description says something else than the game does",
+                                            mine, its, factor),
+                                std::format("\"{}\" und \"{}\" meinen denselben Wert ({}): Ändere beide, sonst sagt "
+                                            "die Beschreibung des Volks etwas anderes, als im Spiel gilt",
+                                            mine, its, faktor)}});
+    }
+
     // Warns when the mod leaves entry `at` of the other column as it is, or gives it another value.
     void twin_of(const Number& n, const Column& there, int at) {
         const auto table = base_.tables.find(there.table);
