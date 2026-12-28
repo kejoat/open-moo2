@@ -1790,17 +1790,24 @@ void GalaxyMapScreen::bring_near(render::Point at) {
     look();
 }
 
+// Of its window, not of the galaxy.
+render::Point GalaxyMapScreen::middle_of_map() const noexcept {
+    const render::ClipRect a = map_layout_.area();
+    return {(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+}
+
 std::optional<std::int64_t> GalaxyMapScreen::walk(std::int64_t from, MarkStep step, bool stars_only,
                                                   const std::function<bool(const Spot&)>& free) {
     const std::vector<Spot>& all = stars_only ? star_spots() : spots();
     const auto start = std::ranges::find(all, from, &Spot::name);
-    if (start == all.end()) {
+    if (start == all.end() && from != kNoSpot) {
         return std::nullopt;
     }
+    const render::Point begin = start == all.end() ? middle_of_map() : start->at;
     std::int64_t least = 0;
     std::optional<Spot> to;
     for (const Spot& s : all) {
-        const std::int64_t way = way_to(start->at, s.at, step);
+        const std::int64_t way = way_to(begin, s.at, step);
         if (way > 0 && (!to || way < least) && (!free || free(s))) {
             least = way;
             to = s;
@@ -1816,10 +1823,11 @@ std::optional<std::int64_t> GalaxyMapScreen::walk(std::int64_t from, MarkStep st
 
 bool GalaxyMapScreen::walk_mark(MarkStep step) {
     const auto now = marked_name();
-    if (!now || std::ranges::find(spots(), *now, &Spot::name) == spots().end()) {
+    if (!now || (*now != kNoSpot && std::ranges::find(spots(), *now, &Spot::name) == spots().end())) {
         return false;  // another area
     }
-    if (const auto to = walk(*now, step, false)) {
+    // Out of sight still when the map may not move now: the light stays.
+    if (const auto to = walk(*now, step, false); to && mark_fields().named(*to)) {
         set_marked(0, *to);
         if (light_ != nullptr) {
             if (const auto star = spot_star(*to)) {
@@ -1842,8 +1850,7 @@ MarkFields GalaxyMapScreen::mark_fields() const {
         button(kGameButton, true);
     }
     // The stars and fleets in sight; the others are reached with the arrows, which move the map along.
-    const render::ClipRect a = map_layout_.area();
-    const render::Point middle{(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+    const render::Point middle = middle_of_map();
     const std::size_t begin = out.places.size();
     std::array<std::optional<std::size_t>, 3> first{};  // the last star, the home star, the nearest to the middle
     std::int64_t least = 0;
@@ -1866,11 +1873,13 @@ MarkFields GalaxyMapScreen::mark_fields() const {
             first[2] = at;
         }
     }
-    if (out.places.size() > begin) {
-        const std::size_t on = first[0] ? *first[0] : first[1] ? *first[1] : *first[2];
-        out.areas.push_back({.begin = begin, .first = on});
-        out.first = on;
+    if (out.places.size() == begin) {  // nothing in sight: Enter does nothing here, the arrows find a star
+        out.add({middle.x - 6, middle.y - 6, 13, 13}, kNoSpot);
+        first[2] = begin;
     }
+    const std::size_t on = first[0] ? *first[0] : first[1] ? *first[1] : *first[2];
+    out.areas.push_back({.begin = begin, .first = on});
+    out.first = on;
     std::optional<std::size_t> numbers;
     for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
         const bool research = static_cast<ValueBox>(k) == ValueBox::research;
@@ -2153,6 +2162,9 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         return original_key(event);
     }
     const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    if (left_click && event.by_mark && marked_name() == kNoSpot) {
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
         relocating_ = false;
     }

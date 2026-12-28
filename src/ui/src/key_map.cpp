@@ -192,6 +192,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
     const std::string_view closes = window_action(screen);
     bool moved_away = false;
     bool letter_moved = false;
+    bool standard = false;  // it is the program's own key of an action
     for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
         const KeyAction& action = kKeyActions[i];
         for (std::size_t slot = 0; slot < 2; ++slot) {
@@ -209,7 +210,11 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
             }
             const KeyChord& known = action.keys[slot].none() ? action.keys[0] : action.keys[slot];
             if (!own.none() && same_key(own, pressed)) {
-                return own == action.keys[slot] || known.none() ? event : with_key(event, known);
+                if (own == action.keys[slot]) {
+                    standard = true;  // a key the player has chosen for another action goes before it
+                    continue;
+                }
+                return known.none() ? event : with_key(event, known);
             }
             moved_away = moved_away ||
                          (!action.keys[slot].none() && same_key(action.keys[slot], pressed) && !same_key(own, pressed));
@@ -218,6 +223,9 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
             letter_moved = letter_moved || (shifted && !action.keys[slot].none() &&
                                             same_key(action.keys[slot], plain) && !same_key(own, plain));
         }
+    }
+    if (standard) {
+        return event;
     }
     if (!moved_away && letter_moved) {
         // Many screens take a letter with Shift as the letter: the press counts as the one without Shift.

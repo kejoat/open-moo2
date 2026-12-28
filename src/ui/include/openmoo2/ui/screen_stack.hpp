@@ -208,10 +208,9 @@ private:
     bool mark_key(const InputEvent& event);  // true: the key was the mark's
     // A whole click on a place of the top screen; the right button explains it.
     void press_place(const render::Rect& own, MouseButton button = MouseButton::left);
-    void move_mark(MarkStep step);
-    bool move_in_areas(MarkStep step,
-                       const MarkFields& fields);  // to the next place; a long list scrolls at its last line
-    void turn_list(Key key, MarkFields fields);    // Page Up, Page Down, Home and End in a long list
+    void move_mark(MarkStep step);  // to the next place; a long list scrolls at its last line
+    bool move_in_areas(MarkStep step, const MarkFields& fields);
+    void turn_list(Key key, MarkFields fields);  // Page Up, Page Down, Home and End in a long list
     void mark_place(const MarkFields& fields, std::size_t place);
     // What the top screen shows, as far as the keys are concerned.
     struct Sight {

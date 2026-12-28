@@ -333,6 +333,8 @@ public:
     virtual bool show_entry(std::int64_t /*name*/) { return false; }
     // Whether the list has got another order since the last question (list_sorted).
     [[nodiscard]] bool take_sorted() noexcept { return std::exchange(sorted_, false); }
+    // Whether the window has forgotten what it shows for the marked place since the last question (tell_mark_again).
+    [[nodiscard]] bool take_tell_again() noexcept { return std::exchange(tell_again_, false); }
     // Where a right click explains a place whose middle is `at`: on a leader only his portrait does.
     [[nodiscard]] virtual render::Point explained_at(render::Point at) const { return at; }
     // A button that opens nothing but lets time pass lies here (the map's TURN, under the RETURN of the screens): in
@@ -540,6 +542,9 @@ protected:
     }
     // The list has another order now: the mark stays with its entry, and the list scrolls to it.
     void list_sorted() noexcept { sorted_ = true; }
+    // What the window shows for the place under the pointer or the mark is gone, but the mark still stands there: it
+    // hears of it again before the next key counts.
+    void tell_mark_again() noexcept { tell_again_ = true; }
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
@@ -557,6 +562,7 @@ private:
     std::vector<std::optional<std::int64_t>> area_marks_{};
     std::uint32_t marks_forgotten_ = 0;
     bool sorted_ = false;
+    bool tell_again_ = false;
     bool system_pointer_ = false;
     bool fading_out_ = false;
     std::optional<LiveBox> box_above_{};

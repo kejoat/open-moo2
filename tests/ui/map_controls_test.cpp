@@ -1305,3 +1305,88 @@ TEST_CASE("map with keys: Classic's map has none of it (#1801)", "[ui][galaxy][m
     CHECK_FALSE(walk.stack.marked_place());
     CHECK(did.empty());
 }
+
+TEST_CASE("map with keys: whoever comes back from a window begins on the map, not on TURN (#1801)",
+          "[ui][galaxy][mark]") {
+    using ui::Key;
+    std::vector<std::string> did;
+    ui::MapCamera camera;
+    std::optional<std::size_t> last;
+    auto made = remake_map(galaxy(), camera, did);
+    made->set_light(&last, std::size_t{1});
+    ui::GalaxyMapScreen& map = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    // Another window opens over the map and closes with Escape.
+    struct Over final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "over"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            return e.type == ui::InputEvent::Type::key_down && e.key == Key::escape ? ui::Transition::pop()
+                                                                                    : ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+    };
+    const auto over = [&walk] {
+        walk.stack.push(std::make_unique<Over>());
+        walk.wait(200);
+        walk.press({Key::escape});
+        walk.wait(200);
+        REQUIRE(walk.stack.size() == 1);
+    };
+    walk.press({Key::tab, Key::tab, Key::tab, Key::tab});  // the first shows the light: the numbers, the bar, TURN
+    walk.press({Key::enter});
+    REQUIRE(did.back() == "turn");
+    did.clear();
+    over();
+    walk.press({Key::enter});
+    CHECK(did == std::vector<std::string>{"star 1"});
+    CHECK(map.marked_name() == std::int64_t{1});
+    // From the other areas it comes back to where it was.
+    walk.press({Key::tab, Key::down});
+    did.clear();
+    over();
+    walk.press({Key::enter});
+    CHECK(did == std::vector<std::string>{"number 1"});
+}
+
+TEST_CASE("map with keys: with no star in sight the map stays an area of its own (#1801)", "[ui][galaxy][mark]") {
+    using ui::Key;
+    std::vector<std::string> did;
+    ui::MapCamera camera;
+    std::optional<std::size_t> last;
+    sim::GalaxyView v = galaxy();
+    v.fleets.clear();
+    v.stars.resize(1);
+    v.stars[0].x = 1200;
+    v.stars[0].y = 900;
+    auto made = remake_map(v, camera, did);
+    made->set_light(&last, std::size_t{0});
+    ui::GalaxyMapScreen& map = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.press({Key::down});
+    REQUIRE(map.marked_name() == std::int64_t{0});
+    for (int n = 0; n < 3; ++n) {
+        walk.letter('+');
+    }
+    for (int n = 0; n < 200; ++n) {
+        walk.stack.handle(named(Key::left, true));
+        walk.stack.handle(named(Key::up, true));
+    }
+    walk.wait(1);
+    REQUIRE_FALSE(map.spots().front().seen);
+    REQUIRE(walk.stack.marked_place());
+    did.clear();
+    walk.press({Key::enter});
+    CHECK(did.empty());  // nothing is there to be pressed, least of all the tax
+    walk.press({Key::tab, Key::enter});
+    CHECK(did == std::vector<std::string>{"number 0"});
+    walk.stack.handle(named(Key::tab, true));
+    did.clear();
+    walk.press({Key::enter});
+    CHECK(did.empty());
+    // The arrows find the star again.
+    walk.press({Key::right});
+    CHECK(map.marked_name() == std::int64_t{0});
+    CHECK(map.spots().front().seen);
+    walk.press({Key::enter});
+    CHECK(did == std::vector<std::string>{"star 0"});
+}

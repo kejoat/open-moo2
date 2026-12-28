@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <limits>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -519,6 +520,7 @@ void FleetPanel::show(sim::FleetPanelView view) {
         // the same ships: the list stays where it was scrolled (#280)
         state_.first_row = std::clamp(first_row, 0, std::max(0, state_.total_rows - 3));
     }
+    tell_mark_again();
 }
 
 // Save slots of all ships of the box.
@@ -554,11 +556,9 @@ std::vector<std::uint16_t> FleetPanel::marked_slots() const {
     return out;
 }
 
-// The scanned star changed: plan the trip of the marked ships and tell the map its line.
+// The scanned star changed: plan the trip of the marked ships and tell the map its line. The light of the keyboard does
+// not go with it: only where the mark stands decides about that (handle, mouse_move).
 void FleetPanel::hover(std::optional<std::size_t> star) {
-    if (!star && hooks_.light_star) {
-        hooks_.light_star(std::nullopt);
-    }
     if (star == hover_star_) {
         return;
     }
@@ -635,6 +635,7 @@ bool FleetPanel::move_map(const InputEvent& event) {
         return false;
     }
     hover(std::nullopt);  // the map moved under the pointer
+    tell_mark_again();
     return true;
 }
 
@@ -702,6 +703,7 @@ bool FleetPanel::mark(FleetMark what) {
     state_.marked = std::move(*marks);
     all_marked_ = marked_slots().size() == view_.ships.size();
     hover(std::nullopt);  // the trip belonged to the ships marked before
+    tell_mark_again();
     return true;
 }
 
@@ -771,8 +773,9 @@ bool FleetPanel::covers(render::Point at) const {
 }
 
 namespace {
-constexpr std::int64_t kGoalName = 1'000'000;  // MarkFields::names: a ship has its slot, a star this and its number
-}
+constexpr std::int64_t kGoalName = 1'000'000;    // MarkFields::names: a ship has its slot, a star this and its number
+constexpr std::int64_t kNoGoal = kGoalName - 1;  // no star is in sight
+}  // namespace
 
 MarkFields FleetPanel::mark_fields() const {
     MarkFields out;
@@ -803,29 +806,39 @@ MarkFields FleetPanel::mark_fields() const {
     }
     const std::size_t begin = out.places.size();
     std::size_t first = begin;
+    std::int64_t least = std::numeric_limits<std::int64_t>::max();  // how far the first one is from the ships
     for (const auto& [star, at] : hooks_.stars_in_sight()) {
         const render::Point own = in_frame(at);
         if (covers(own) || star_under(own) != star) {  // under the box, or lost between larger dots
             continue;
         }
-        if (star == view_.star) {
+        const std::int64_t dx = own.x - anchor_.x;
+        const std::int64_t dy = own.y - anchor_.y;
+        const std::int64_t far = star == view_.star ? -1 : dx * dx + dy * dy;
+        if (far < least) {
+            least = far;
             first = out.places.size();
         }
         out.parts.push_back({.place = out.places.size()});  // the map lights it
         out.add({own.x, own.y, 1, 1}, kGoalName + static_cast<std::int64_t>(star));
     }
-    if (out.places.size() > begin) {
-        out.areas.push_back({.begin = begin, .first = first});
+    if (out.places.size() == begin) {  // the line that names the goal; Enter does nothing there, the arrows find a star
+        const std::int32_t room = panel_status_room(layout_.large);
+        out.add({layout_.box.x + (layout_.large ? 138 : 128) - room / 2,
+                 layout_.box.y + kPanelNameHeight + layout_.grid_h + 5, room, 18},
+                kNoGoal);
     }
+    out.areas.push_back({.begin = begin, .first = first});
     return out;
 }
 
 // From star to star; the map moves along when the next one lies near its edge.
 bool FleetPanel::walk_mark(MarkStep step) {
-    if (!marked_name() || *marked_name() < kGoalName || !hooks_.next_star) {
+    if (!marked_name() || *marked_name() < kNoGoal || !hooks_.next_star) {
         return false;
     }
-    const auto from = static_cast<std::size_t>(*marked_name() - kGoalName);
+    const auto from =
+        *marked_name() == kNoGoal ? std::nullopt : std::optional{static_cast<std::size_t>(*marked_name() - kGoalName)};
     if (const auto to = hooks_.next_star(from, step, [this](render::Point at) { return !covers(in_frame(at)); })) {
         const std::int64_t name = kGoalName + static_cast<std::int64_t>(*to);
         // The map has moved: the star can lie under the box now, then the map goes on that way until it looks out.
@@ -836,7 +849,9 @@ bool FleetPanel::walk_mark(MarkStep step) {
                                            : Key::down;
         for (int n = 0; n < 20 && !mark_fields().named(name) && move_map(on); ++n) {
         }
-        set_marked(0, name);
+        if (mark_fields().named(name)) {  // else it lies under the box at the edge of the galaxy: the light stays
+            set_marked(0, name);
+        }
     }
     return true;
 }
@@ -891,11 +906,6 @@ Transition FleetPanel::handle(const InputEvent& event) {
         hover(std::nullopt);
         return close();
     }
-    if (event.type == InputEvent::Type::mouse_up && event.by_mark && hooks_.light_star && marked_name() &&
-        *marked_name() >= kGoalName) {
-        // The order took the light away, but the keyboard is still at this star.
-        hooks_.light_star(static_cast<std::size_t>(*marked_name() - kGoalName));
-    }
     if (pull_aside(event)) {
         return Transition::stay();
     }
@@ -925,6 +935,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
             return Transition::stay();
         }
         hover(std::nullopt);
+        tell_mark_again();
         if (pass == BoxPass::close && hooks_.closed) {
             hooks_.closed();
         }
