@@ -237,6 +237,8 @@ struct Session {
     std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
     // The same for the planets list (sort order, restrictions) and the leaders screen (page); only Classic uses them.
     std::shared_ptr<ui::PlanetsListChoices> planets_choices = std::make_shared<ui::PlanetsListChoices>();
+    // What the original's table of mouse fields still holds from the planets list (Classic, #2039).
+    std::shared_ptr<ui::PlanetsFieldTable> planets_fields = std::make_shared<ui::PlanetsFieldTable>();
     std::shared_ptr<std::size_t> leaders_page = std::make_shared<std::size_t>(1);
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.

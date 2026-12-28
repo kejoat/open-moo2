@@ -889,13 +889,62 @@ TEST_CASE("screen stack: a notice that ignores Escape stays with the original's 
     }
 }
 
-TEST_CASE("planets list: notices ignore Escape only when no ship is left to send (#409)", "[ui][screens]") {
-    sim::PlanetsListView view;
-    CHECK(ui::planets_list_none_free(view));
-    view.ships.resize(2);
-    CHECK(ui::planets_list_none_free(view));
-    view.ships[1].free = true;
-    CHECK_FALSE(ui::planets_list_none_free(view));
+TEST_CASE("planets list: a key an older box left in the table of mouse fields is lost (#409, #2039)", "[ui][screens]") {
+    constexpr char kEscape = ui::PlanetsFieldTable::kEscape;
+    // Seen in the original on 2026-12-28 (fields counted there as 76, 77, 57 and 58).
+    ui::PlanetsFieldTable several;  // three free ships: the field of SEND COLONY SHIP
+    several.list_made(1);
+    CHECK(several.lost_key() == 0);
+    several.box_opens(true);  // a question with NO, then a course: both hear their keys
+    several.list_made(1);
+    CHECK(several.lost_key() == 0);
+    several.box_opens(false);
+    several.list_made(2);  // the icon of the ordered ship: the second notice does not hear Escape
+    CHECK(several.lost_key() == kEscape);
+    several.box_opens(false);
+    several.list_made(2);  // nor does any other while the number stays
+    CHECK(several.lost_key() == kEscape);
+    several.list_made(1);  // the next visit begins without the icon: RETURN of the last list stands there
+    CHECK(several.lost_key() == kEscape);
+    several.clear();  // the fleets or the leaders were open in between
+    several.list_made(1);
+    CHECK(several.lost_key() == 0);
+
+    ui::PlanetsFieldTable single;  // one ship: its button goes when its icon comes, every notice hears Escape
+    single.list_made(1);
+    single.box_opens(false);
+    single.list_made(1);
+    CHECK(single.lost_key() == 0);
+    single.box_opens(true);
+    single.list_made(1);
+    CHECK(single.lost_key() == 0);
+
+    ui::PlanetsFieldTable letters;  // a question answered with NO, then one more field
+    letters.list_made(1);
+    letters.box_opens(true);
+    letters.list_made(2);
+    CHECK(letters.lost_key() == 'y');
+    letters.list_made(3);
+    CHECK(letters.lost_key() == 'n');
+}
+
+TEST_CASE("planets list: a question that does not hear a letter stays with the original's keys (#2039)",
+          "[ui][screens]") {
+    for (const bool original : {true, false}) {
+        INFO("original keys " << original);
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::make_unique<Buttoned>());
+        auto box = std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "text", nullptr);
+        box->lose_key('y');
+        stack.push(std::move(box));
+        ui::InputEvent letter;
+        letter.type = ui::InputEvent::Type::key_down;
+        letter.key = ui::Key::character;
+        letter.character = 'y';
+        stack.handle(letter);
+        CHECK((stack.top()->name() == "confirm-box") == original);
+    }
 }
 
 namespace {
