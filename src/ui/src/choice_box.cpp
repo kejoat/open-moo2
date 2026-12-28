@@ -245,7 +245,7 @@ Transition ChoiceBoxScreen::choose(std::size_t option) {
     return next.kind == Transition::Kind::restart ? std::move(next) : Transition::pop();
 }
 
-Transition ChoiceBoxScreen::click(render::Point at) {
+Transition ChoiceBoxScreen::click(render::Point at, bool again) {
     const auto hit = [&](const std::optional<render::Rect>& field) { return field && field->contains(at); };
     if (hit(back_rect())) {
         turn(false);
@@ -255,7 +255,7 @@ Transition ChoiceBoxScreen::click(render::Point at) {
         return hooks_.leave ? hooks_.leave() : Transition::stay();
     }
     if (hit(next_rect()) || only_text()) {
-        if (page_ == 0 && rest_ > 0 && !hit(next_rect())) {
+        if (page_ == 0 && rest_ > 0 && again && !hit(next_rect())) {
             return Transition::stay();  // the second click of a double click on the box before
         }
         turn(true);
@@ -291,7 +291,8 @@ Transition ChoiceBoxScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     pointer_ = event.pos;
-    return event.type == Type::mouse_down && event.button == MouseButton::left ? click(event.pos) : Transition::stay();
+    return event.type == Type::mouse_down && event.button == MouseButton::left ? click(event.pos, event.clicks > 1)
+                                                                               : Transition::stay();
 }
 
 void ChoiceBoxScreen::draw(Surface& surface) {

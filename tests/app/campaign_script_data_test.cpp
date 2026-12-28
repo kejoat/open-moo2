@@ -367,6 +367,10 @@ std::shared_ptr<const campaign::Package> two_maps(bool story) {
     return *package;
 }
 
+bool box_there(Program& p) {
+    return dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top()) != nullptr;
+}
+
 // Reads every box until another screen is on top; its name.
 std::string read_on(Program& p) {
     for (int n = 0; n < 200; ++n) {
@@ -429,6 +433,22 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
             q.stack.reset(std::move(*map));
         }
         REQUIRE(app::campaign_map_ended(q.session));
+        if (refused) {
+            // Up to the box that says why: the program may end while it stands, and the map is saved already (#2002).
+            const auto title = [&q] {
+                const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(q.stack.top());
+                return box != nullptr ? box->title() : std::string{};
+            };
+            for (int n = 0; n < 200 && title() != "Campaign"; ++n) {
+                if (box_there(q)) {
+                    q.press(ui::Key::enter);
+                } else {
+                    q.stack.tick();
+                }
+            }
+            REQUIRE(title() == "Campaign");
+            CHECK(fs::exists(q.session.save_dir / "SAVE10.omsave"));
+        }
         CHECK(read_on(q) == (refused ? "main-menu" : "confirm-box"));
     };
     {
