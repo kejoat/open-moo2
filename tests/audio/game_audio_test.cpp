@@ -3,7 +3,9 @@
 // Which music plays where and which effect on which action (#206), with a recording backend instead of a sound card.
 #include "openmoo2/audio/game_audio.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -39,6 +41,8 @@ public:
         playing = false;
     }
     bool music_playing() const override { return playing; }
+    bool has_track(audio::TrackId track) const override { return missing.count(track) == 0; }
+    std::set<int> missing;
     bool play_effect(std::uint8_t entry, int pitch) override {
         log.push_back("effect " + std::to_string(entry) + (pitch == 0 ? "" : " pitch " + std::to_string(pitch)));
         return true;
@@ -367,4 +371,108 @@ TEST_CASE("game audio: the volume over all scales the others and silences none b
     CHECK(own.within(0) == audio::Volumes{.music = 0, .effects = 0, .clicks = 0, .films = 0});
     CHECK(audio::Volumes{.music = 140, .effects = -3, .clicks = 5, .films = 5}.within(100) ==
           audio::Volumes{.music = 100, .effects = 0, .clicks = 5, .films = 5});
+}
+
+TEST_CASE("game audio: with all pieces each one has its turn, and none comes twice in a row (#1882)", "[audio]") {
+    Recorder r;
+    r.one_shot_ticks = 2;
+    r.missing = {120};  // not in this copy of the game
+    audio::GameAudio game(r, 7U);
+    game.set_all_tracks(true);
+    game.follow_screen("galaxy-map");
+    for (int n = 0; n < 400; ++n) {
+        game.follow_screen(n % 3 == 0 ? "colony" : "galaxy-map");
+        game.tick();
+    }
+    REQUIRE(r.started.size() >= 52);
+    CHECK(std::ranges::adjacent_find(r.started) == r.started.end());
+    for (const std::size_t round : {std::size_t{0}, std::size_t{26}}) {
+        const auto from = r.started.begin() + static_cast<std::ptrdiff_t>(round);
+        const std::set<int> heard(from, from + 26);
+        CHECK(heard.size() == 26);
+        CHECK_FALSE(heard.contains(117));  // the jingle
+        CHECK_FALSE(heard.contains(120));
+    }
+    CHECK(r.log.back().ends_with("once"));
+    // A battle and a talk have their own; the map goes on with the mixed order.
+    game.follow_screen("tactical");
+    CHECK(r.log.back().ends_with("loop"));
+    CHECK(r.started.back() >= 4);
+    CHECK(r.started.back() <= 6);
+    game.follow_screen("audience", 3);
+    CHECK(r.log.back() == "music 103 loop");
+    game.follow_screen("galaxy-map");
+    CHECK(r.log.back().ends_with("once"));
+    // No device: one try, and no more until one comes.
+    r.fail = true;
+    r.playing = false;
+    game.tick();
+    const std::size_t tries = r.started.size();
+    for (int n = 0; n < 20; ++n) {
+        game.tick();
+    }
+    CHECK(r.started.size() == tries);
+    r.fail = false;
+    game.device_came();
+    CHECK(game.current_track() != 0);
+}
+
+TEST_CASE("game audio: the switch between the original's music and all pieces is heard at once (#1882)", "[audio]") {
+    Recorder r;
+    audio::GameAudio game(r, 3U);
+    game.set_all_tracks(false);
+    CHECK(r.log.empty());
+    game.follow_screen("galaxy-map");
+    CHECK(r.log.back().ends_with("loop"));
+    game.set_all_tracks(true);
+    CHECK(r.log.back().ends_with("once"));
+    game.set_all_tracks(false);
+    CHECK(r.log.back().ends_with("loop"));
+    CHECK(r.started.back() <= 3);
+    CHECK(r.started.size() == 3);
+    game.follow_screen("tactical");
+    game.set_all_tracks(true);  // in a battle nothing changes
+    CHECK(r.started.size() == 4);
+}
+
+TEST_CASE("game audio: another piece on demand, and the screens go on choosing (#1882)", "[audio]") {
+    Recorder r;
+    audio::GameAudio game(r, 11U);
+    game.next_track();  // nothing is wanted yet
+    CHECK(r.log.empty());
+    const auto next = [&] {
+        const int before = r.started.back();
+        game.next_track();
+        CHECK(r.started.back() != before);
+        return r.started.back();
+    };
+    game.follow_screen("galaxy-map");
+    for (int n = 0; n < 20; ++n) {
+        CHECK(next() <= 3);
+        CHECK(r.log.back().ends_with("loop"));
+    }
+    game.follow_screen("tactical");
+    for (int n = 0; n < 20; ++n) {
+        const int track = next();
+        CHECK(track >= 4);
+        CHECK(track <= 6);
+    }
+    game.follow_screen("ship-design");
+    CHECK(r.started.back() == 8);
+    static_cast<void>(next());  // this screen has one piece only: any other
+    const std::size_t before = r.started.size();
+    game.follow_screen("ship-design");
+    CHECK(r.started.size() == before);
+    game.follow_screen("science");
+    CHECK(r.started.back() == 117);
+    CHECK(next() <= 3);  // the jingle gives way to the music after it
+    game.tick();
+    CHECK(r.started.back() <= 3);
+    game.follow_screen("video");
+    const std::size_t at_film = r.started.size();
+    game.next_track();
+    game.set_volumes(0, 100);
+    game.follow_screen("galaxy-map");
+    game.next_track();
+    CHECK(r.started.size() == at_film);
 }

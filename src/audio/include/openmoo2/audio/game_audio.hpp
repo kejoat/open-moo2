@@ -10,6 +10,7 @@
 #include <functional>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace openmoo2::audio {
 
@@ -163,6 +164,8 @@ public:
     virtual void stop_music() = 0;
     // True while a started track is still sounding (a looping track keeps sounding).
     [[nodiscard]] virtual bool music_playing() const = 0;
+    // Whether the player's data have this track.
+    [[nodiscard]] virtual bool has_track(TrackId /*track*/) const { return true; }
     // `pitch` is added to the sound's rate.
     virtual bool play_effect(std::uint8_t entry, int pitch) = 0;
     // The newest sound of the entry that still plays fades out within about half a second.
@@ -196,6 +199,12 @@ public:
     // A screen was in front, perhaps only until its next clock tick, which may open another one: a box that comes then
     // gets its music, not that of the closed screen before it. Nothing starts before follow_screen.
     void pass_screen(std::string_view screen_name, int theme = 0);
+    // Remake (#1882): the everyday screens play every piece of the game, one after the other in a mixed order, instead
+    // of one of the original's three over and over. A change is heard at once.
+    void set_all_tracks(bool all);
+    // Another piece now: of the three for the everyday screens or for a battle, else any of the game. The screens go on
+    // choosing as before. Nothing while no music is wanted.
+    void next_track();
     // A sound device was plugged in: music that could not start before starts now; music that plays goes on.
     void device_came();
     void effect(Effect e, int pitch = 0);
@@ -213,6 +222,8 @@ private:
         int theme = 0;
     };
     void start(const MusicPlan& plan, MusicCue cue);
+    [[nodiscard]] TrackId draw_track();  // the next of the mixed order
+    [[nodiscard]] std::optional<MusicPlan> plan(MusicCue cue, int theme);
     void begin_again();  // the music that was last asked for, or what has followed it since
 
     AudioBackend& backend_;
@@ -225,8 +236,10 @@ private:
     bool after_film_ = false;                 // the last screen with a cue was a film
     int theme_ = 0;
     TrackId track_ = 0;
-    bool pending_follow_ = false;  // the current one-shot track is followed by background music
-    bool followed_ = false;        // and that has begun, while the same screen is still in front
+    bool all_tracks_ = false;
+    std::vector<TrackId> to_come_{};  // the mixed order, the next one last
+    bool pending_follow_ = false;     // the current one-shot track is followed by background music
+    bool followed_ = false;           // and that has begun, while the same screen is still in front
 };
 
 }  // namespace openmoo2::audio

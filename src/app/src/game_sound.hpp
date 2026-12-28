@@ -92,6 +92,7 @@ public:
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
+    [[nodiscard]] bool has_track(audio::TrackId track) const override { return find_track(track, false).has_value(); }
     bool play_effect(std::uint8_t entry, int pitch) override;
     void fade_effect(std::uint8_t entry) override;
     void stop_effects() override;
@@ -170,7 +171,7 @@ private:
     void feed();
     void fade_music(std::chrono::microseconds passed);
 
-    audio::Volumes volumes_{};                 // the player's
+    audio::Volumes volumes_{};  // the player's
     bool away_ = false;
     std::chrono::microseconds front_;  // the way back from silence, kFrontWay = as loud as set
     SoundFeatures features_{};
