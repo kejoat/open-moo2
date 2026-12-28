@@ -12,11 +12,15 @@
 #include <vector>
 
 #include "lost_press.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/options_screen.hpp"
+#include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
 using ui::MenuWord;
@@ -237,6 +241,101 @@ TEST_CASE("menu words: a last Y stands as close as other letters do", "[ui][menu
             least = std::min(least, gap);
         }
         CHECK(least <= 1);
+    }
+}
+
+namespace {
+
+// How hard the letters on a button are: of the steps in brightness from a pixel to the one at its right, the percent
+// that go from dark to the plain metal at once (#1885). `light`: brightness 0 .. 255 of a pixel. The rows and columns
+// of the word only.
+template <class Light>
+std::int32_t hard_steps(std::int32_t width, const Light& light) {
+    constexpr std::int32_t kStep = 20, kHard = 85, kTop = 8, kBottom = 21, kBeside = 14;
+    std::int32_t steps = 0;
+    std::int32_t hard = 0;
+    for (std::int32_t y = kTop; y < kBottom; ++y) {
+        for (std::int32_t x = kBeside; x + 1 < width - kBeside; ++x) {
+            const std::int32_t step = std::abs(light(x + 1, y) - light(x, y));
+            steps += step > kStep ? 1 : 0;
+            hard += step > kHard ? 1 : 0;
+        }
+    }
+    return steps == 0 ? 100 : 100 * hard / steps;
+}
+constexpr std::int32_t light_of(const formats::Vga6& c) {
+    return 4 * (c.r * 30 + c.g * 59 + c.b * 11) / 100;
+}
+
+}  // namespace
+
+TEST_CASE("game menu of the Remake: our letters end softly, with light at their right and below (#1885)",
+          "[ui][menus]") {
+    // Grey values as colours; every button is plain metal.
+    formats::Vga6Palette palette{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        palette[i] = {v, v, v};
+    }
+    constexpr std::int16_t kMetal = 28;
+    const auto plain = [](std::int32_t w, std::int32_t h) { return ui::PixelImage({w, h}, kMetal); };
+    ui::GameMenuSource source;
+    source.panel = plain(279, 378);
+    for (std::int16_t i = 0; i < 64; ++i) {
+        source.panel.set(i, 0, i);
+    }
+    for (auto& faces : source.buttons) {
+        faces.fill(plain(91, 28));
+    }
+    source.dimmed.fill(plain(91, 28));
+    const ui::GameMenuPictures made = ui::make_game_menu_pictures(source, palette, Language::german);
+    for (std::size_t b = 0; b < made.buttons.size(); ++b) {
+        CAPTURE(b);
+        const ui::PixelImage& button = made.buttons.at(b).at(static_cast<std::size_t>(ui::MenuLook::plain));
+        const auto light = [&](std::int32_t x, std::int32_t y) { return 4 * std::int32_t{button.at(x, y)}; };
+        CHECK(hard_steps(button.size.w, light) <= 50);
+        std::int32_t wrong = 0;
+        std::int32_t lit = 0;
+        for (std::int32_t y = 1; y < button.size.h; ++y) {
+            for (std::int32_t x = 1; x + 1 < button.size.w; ++x) {
+                const bool lighter = button.at(x, y) > kMetal;
+                lit += lighter ? 1 : 0;
+                wrong += lighter && button.at(x - 1, y) >= kMetal && button.at(x, y - 1) >= kMetal ? 1 : 0;
+            }
+        }
+        CHECK(lit > 20);
+        CHECK(wrong == 0);  // light only where a letter is at the left or above
+    }
+}
+
+TEST_CASE("game menu of the Remake: our letters are as soft as the painted ones (needs MOO2_LBX_DIR)",
+          "[ui][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_game_menu_art(assets, false, Language::english);
+    REQUIRE(art);
+    REQUIRE((*art)->remake);
+    const formats::Vga6Palette& palette = (*art)->made_for ? *(*art)->made_for : (*art)->palette;
+    const auto hard = [&](std::size_t button) {
+        const auto& sprite = (*art)->remake->buttons.at(button).at(static_cast<std::size_t>(ui::MenuLook::plain));
+        ui::Surface surface;
+        surface.draw(*sprite, {0, 0});
+        return hard_steps(sprite->size.w, [&](std::int32_t x, std::int32_t y) {
+            return light_of(palette[surface.pixels().at({x, y})]);
+        });
+    };
+    // SAVE, LOAD, NEW, QUIT and RETURN keep the player's painted words, the others have our letters.
+    std::int32_t painted = 0;
+    for (const std::size_t b : {0U, 1U, 2U, 3U, 11U}) {
+        painted = std::max(painted, hard(b));
+    }
+    for (std::size_t b = 4; b < 11; ++b) {
+        CAPTURE(b, painted);
+        CHECK(hard(b) <= painted + 15);  // a short word has few steps; before #1885 it was twice the painted share
     }
 }
 
