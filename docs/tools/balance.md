@@ -22,13 +22,24 @@ The program is the ordinary test program of the joined batch (`windows-checked`)
 2. prints the sum: original against recommended,
 3. with `--before`, prints the recommended rules of the batch before against those of now. The games are the same, so where nothing changed they are
    equal to the last number, and a change of half a percent shows. This is the table to look at for a single change,
-4. runs the guard and ends with code 1 when a number of the sum is surely more than 2 percent away from the original.
+4. runs the guard.
 
-The guard leaves out what happened less than 100 times in all games together. It names what is **outside** (the whole range beyond the limit) and what **cannot be told** with so few games; the rest is inside. It also names the
-switches nobody has measured since the last batch that was kept. `balance.py guard` alone looks at the kept numbers.
+**Exit codes:** 0 = every game is there and no number is surely beyond 2 percent; 1 = at least one is; 2 = nothing can be said: a game is
+missing or broken, there are fewer than 1000, a guarded measure has no number, the folder was played by another program or with another list of games, or
+the kept numbers are about other switches. A sentence says which. The tool never says that all is well without the games it names. A folder belongs to one program:
+`balance-run.json` in it keeps the program's SHA-256, the sets of rules, the turns and the list of games.
 
-After the batch has landed, `balance.py keep local/balance/156 --batch 156` adds its numbers to `balance.json`; commit that file. Keep the folder: the next batch
-is compared with it. A difference the owner has accepted stands under `accepted` in `balance.json` (measure, turn, percent), and the guard measures from there.
+**What the guard says about each number:** *surely outside* (the whole range is beyond the limit), *surely inside*, *cannot be told* with so few games, or
+*too rare* (less than 100 times in all games under both sets of rules). All four are counted, and all but the inside ones are named, so read them: "0 outside" does not mean "all inside".
+It looks at some 50 numbers at once, so it takes a wider range than the tables show, 3.3 standard errors instead of 1.96. A single number just
+outside is still worth a second look with other games: `run OTHERDIR --plan sum --first 1200 --games 1200 --turns 300`.
+
+It also names the switches that changed since the batch kept last. `balance.py guard` alone looks at the kept numbers and ends with code 2 when the
+source recommends other switches than those that were measured.
+
+After the batch has landed, `balance.py keep local/balance/156 --batch 156` adds its numbers to `balance.json`, with the switches the program itself says
+it played; commit that file. Keep the folder: the next batch is compared with it. A difference the owner has accepted stands under `accepted` in
+`balance.json` (measure, turn, percent), and the guard measures from there.
 
 ## Find the switch
 
@@ -53,6 +64,13 @@ also when they would be over.
 the planners of the original's computer players (without our repairs), with their bonus; he says yes to every offer, no
 to every demand, and attacks whom he is at war with. The others treat him as a person. He plays like a computer empire,
 not like a good player: the measure tells whether things get harder or easier, not how hard they are.
+
+His orders are made by a turn inside the turn that runs only the planners' steps. The flag `idle` does the same without any step in a game without a
+person: the game must stay the same to the last number (40 of 40 on 2026-12-28). Until then that inner turn left the money switch half on and lost the
+job memory in every game with a person; numbers of that day from before the repair are not used here.
+
+**The maps:** both sets of rules get the same seed, but the recommended ones hold repairs of the galaxy generator, so a game can begin on another map.
+An early difference in a single game can come from that; over many maps it evens out, except for what the repairs themselves give. `--plan groups` shows their part.
 
 ## How to read the numbers
 

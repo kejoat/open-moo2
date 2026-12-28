@@ -532,5 +532,16 @@ def main():
     return args.run(args)
 
 
+def run_program():
+    """The exit code; a refusal is told and ends with 2, so that it is neither "fine" nor "outside the limit"."""
+    try:
+        return main()
+    except SystemExit as refused:
+        if not isinstance(refused.code, str):
+            raise
+        print(f"nothing can be said: {refused.code}", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_program())
