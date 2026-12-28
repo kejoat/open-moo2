@@ -766,6 +766,15 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.comfort.films_volume; }));
     t.push_back(flag_key("background_mute", "Silent while you work in another window or the game is minimised.",
                          [](auto& c) -> auto& { return c.comfort.background_mute; }));
+    t.push_back(
+        flag_key("music_crossfade",
+                 "When the music changes, the new piece comes up while the old one goes down; false = one after "
+                 "the other, as in the original.",
+                 [](auto& c) -> auto& { return c.comfort.music_crossfade; }));
+    t.push_back(flag_key("music_ducking",
+                         "The music gets quieter for a moment when something blows up, a ship is boarded or a new turn "
+                         "is called.",
+                         [](auto& c) -> auto& { return c.comfort.music_ducking; }));
     t.push_back(number_key("voice_volume", "Voices (kept for later: the game has none outside its videos).", kVolumeMin,
                            kVolumeMax, 80, [](auto& c) -> auto& { return c.comfort.voice_volume; }));
 
