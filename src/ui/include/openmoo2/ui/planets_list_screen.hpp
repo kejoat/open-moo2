@@ -154,6 +154,27 @@ struct PlanetsListChoices {
     sim::PlanetsSort sort = sim::PlanetsSort::climate;
 };
 
+// Classic (#2039): the keys the original's table of mouse fields holds behind the fields that change their number. A
+// box over the list puts its fields behind those of the list, and its first place, which stands for "no field", is
+// never cleared: a key an older box or list left there is found first and does nothing. Counted from the first SEND
+// field; the fields that are always there are left out (docs/re/planets-list.md "Escape and the notices over the
+// list").
+class PlanetsFieldTable {
+public:
+    void list_made(std::size_t fields);  // the list makes its SEND and icon fields; the last field is RETURN (Escape)
+    void box_opens(bool question);       // a question has the keys Y and N, a notice has Escape
+    [[nodiscard]] char lost_key() const noexcept;  // the key a box over the list does not hear; 0 = none
+    void clear() { keys_.fill(0); }                // other screens have used the places
+
+    static constexpr char kEscape = 27;
+    static constexpr std::size_t kPlaces = 32;  // two SEND fields, two icons in each of the eight rows and a box
+    std::uint32_t stardate = 0;                 // of the last visit: what a turn leaves in the table is not known
+
+private:
+    std::array<char, kPlaces> keys_{};
+    std::size_t fields_ = 0;
+};
+
 // The state on entering: the list built and sorted for `choices`, scrolled to the top with the thumb at the top.
 [[nodiscard]] PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view,
                                                           const PlanetsListChoices& choices = {});
@@ -172,9 +193,6 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
 // The repair of that check after an order (fix.ui.planets_send_choice): the kind `chosen` stays while such a ship is
 // free; when the last one has its order nothing is chosen, so no click sends another kind unasked.
 void planets_list_keep_choice(PlanetsListState& state, const sim::PlanetsListView& view, std::int8_t chosen);
-
-// No colony or outpost ship is left to send: then the original's notices over the list ignore Escape (#409).
-[[nodiscard]] bool planets_list_none_free(const sim::PlanetsListView& view) noexcept;
 
 // One drawing pass of the original's generic vertical scroll bar: a position that moved more than half a thumb since
 // the last recomputation, or that had to be clamped to the track, makes the first row follow from the position (so a
@@ -289,6 +307,8 @@ public:
     void set_unexplored_text(std::string text) { unexplored_text_ = std::move(text); }
     // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
     void keep_choices(std::shared_ptr<PlanetsListChoices> kept);
+    // Classic: the table the boxes over the list look into; called last, when the ships of the view are set.
+    void keep_fields(std::shared_ptr<PlanetsFieldTable> fields);
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
     struct Update {
         sim::PlanetsListView view;
@@ -330,7 +350,8 @@ private:
     sim::PlanetsListView view_;
     std::shared_ptr<const PlanetsListArt> art_;
     PlanetsListState state_{};
-    std::shared_ptr<PlanetsListChoices> kept_{};  // null: every visit starts with the start values
+    std::shared_ptr<PlanetsListChoices> kept_{};   // null: every visit starts with the start values
+    std::shared_ptr<PlanetsFieldTable> fields_{};  // null: every box hears its keys
     BarHold bar_hold_{};
     Send send_{};
     Undo undo_{};

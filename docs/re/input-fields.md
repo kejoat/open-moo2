@@ -199,6 +199,15 @@ screen as if it were clicked with the right button, but only while the word 0x17
 fame opens for the first time; nothing sets it back. So in a game Escape does nothing at the offer of a leader and at the report of an arrival. Two older entries here said that it opens the help of REJECT and the
 facts of a planet: that is what happens with the word at 0; how they came to see it is not known.
 
+## The first place of a box
+
+*Verified* 2026-12-28 over the planets list (#2039), the code is the same for every box (*static*): a box gets a table of fields
+of its own directly behind the fields of the screen below (0x10FE41 moves the pointer 0x17C480 on by the number of fields,
+0x10FEC1 moves it back). Place 0 stands for "no field"; it is not written when a box opens and keeps what an older table left
+there. The search for a key (0x11CACE) begins at place 0. When the key of an older field stands there, it finds "no field" and
+the box does not hear this key; the mouse and Enter are not touched. It needs an older box or a longer screen whose field with
+this key stood exactly there. Seen for the planets list only; for other screens *open*.
+
 ## Keys pressed one by one
 
 *Verified* 2026-12-27 (1.31 English, headless DOSBox, throw-away copies): each key alone, picture and field table before and after, the pointer beside the fields. F = F1 to F10: each of

@@ -20,6 +20,25 @@
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
+
+// The original's table of mouse fields may hide a key of a box over the planets list (Classic only, #2039).
+void planets_box_opens(Session& session, ui::NoticeBoxScreen& box) {
+    if (session.program_is_classic()) {
+        if (session.planets_fields->lost_key() == ui::PlanetsFieldTable::kEscape) {
+            OPENMOO2_LOG_DEBUG("app", "planets list: the notice does not hear Escape");
+            box.ignore_escape();
+        }
+        session.planets_fields->box_opens(false);
+    }
+}
+
+void planets_box_opens(Session& session, ui::ConfirmBoxScreen& box) {
+    if (session.program_is_classic()) {
+        box.lose_key(session.planets_fields->lost_key());
+        session.planets_fields->box_opens(true);
+    }
+}
+
 namespace {
 
 constexpr std::size_t kHOutOfReachColony = 0x149, kHOutOfReachOutpost = 0x14A, kHOneTurn = 0x14B, kHTurns = 0x14C,
@@ -36,7 +55,9 @@ ui::Transition message(Session& session, const std::string& text) {
         OPENMOO2_LOG_WARN("app", "undo of an order: {}", !art ? art.error() : fonts.error());
         return ui::Transition::stay();
     }
-    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap));
+    auto box = std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap);
+    planets_box_opens(session, *box);
+    return ui::Transition::push(std::move(box));
 }
 
 }  // namespace
@@ -94,6 +115,7 @@ ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(question), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
+    planets_box_opens(session, *box);
     box->set_follow_up([&session, slot = ship.slot, star = *star, out_of_reach](bool yes) -> ui::Transition {
         OPENMOO2_LOG_DEBUG("app", "undo of the order of ship {}, star {}: yes={}", slot, star, yes);
         if (!yes) {
