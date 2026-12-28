@@ -29,22 +29,6 @@
 			"why": "There is one light and one meaning for every key, so nobody flies who wanted to fire. The next enemy is only one key away. On a controller the stick moves the light and a trigger jumps to the next enemy."
 		},
 		{
-			"id": "Q128",
-			"when": "later",
-			"issue": 1883,
-			"title": "Which files may own music and sounds be: only WAV, or also FLAC and OGG?",
-			"asked": "2026-12-28",
-			"about": "Own music and sounds work with WAV files without any new library. WAV is large: 3 minutes of music in CD quality have 32 MB, which is also the most one file in a mod may have. FLAC is the same sound at roughly half the size, OGG about a tenth with a small loss. Both need a decoder, a library of others that reads files of strangers. Looked up on 2026-12-28 in public pages; nothing was loaded or built, so the size of the programs with it is not measured (expected: well below one megabyte more). The library that reads your pictures (Wuffs) lists no decoder for sound. MP3 is not part of this question.",
-			"options": [
-				{ "key": "a", "name": "Only WAV", "means": "No new library, no new risk. Authors save their music as WAV; a long piece may be too large for a mod unless it is saved with 22,050 samples a second or in mono." },
-				{ "key": "b", "name": "FLAC as well", "means": "libFLAC 1.5.0 of 2025-02-11 (Xiph, the makers of the format; BSD licence; in our package source vcpkg). Looked after: changes up to October 2026, tested all the time with damaged files by Google's OSS-Fuzz. Three security notices of 2026 are open, none of them in the reading of music: one in writing files, one in changing the notes inside a file, one in its command line program. We would build only what reads. Also needs libogg from the same makers." },
-				{ "key": "c", "name": "FLAC and OGG", "means": "As b, and libvorbis (Xiph, BSD licence, in vcpkg). Its last release 1.3.7 is of July 2020 and has known faults, among them one with which a small file can crash a program (repaired in Firefox in 2026). Repairs stand in its repository since May 2026, but in no release. So we would take one fixed newer state of the repository with a recipe of our own, as with Wuffs. Two more notices of 2026 (jumping inside a file) name no repaired version; we would not call those functions, and our own test with damaged files runs over it. More to watch before every release." },
-				{ "key": "d", "name": "FLAC and OGG with two very small libraries", "means": "dr_flac (one person, public domain) and stb_vorbis (public domain, part of a collection). Smallest and simplest to build. But stb_vorbis has several published memory faults of 2023 that Debian still lists as not repaired, and dr_flac had two notices in 2025 and 2026, both repaired. Not advised for files of strangers." }
-			],
-			"recommend": "c",
-			"why": "OGG is what most authors of mods use, and it is the only one with which an hour of music fits into a mod. Both libraries come from the makers of the formats and are in use everywhere, and we read them behind our own limits. If you want as little to watch as possible, b is the careful choice."
-		},
-		{
 			"id": "Q126",
 			"when": "later",
 			"issue": 1897,
@@ -62,6 +46,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S171", "issue": 1883, "date": "2026-12-28", "title": "Own music and sounds of a mod may be FLAC and OGG", "decision": "FLAC and OGG, beside WAV (answer c).", "effect": "The libraries of the makers of the formats come in, only their readers: libFLAC and, from one fixed newer state of its repository with the repairs of May 2026, libvorbis. Our own limits and tests with damaged files stand before them." },
 		{ "id": "S170", "issue": 1892, "date": "2026-12-28", "title": "Two new buttons in the bottom bar of the galaxy map", "decision": "Only DESIGN and CODEX, one on each side of ZOOM; the other new buttons are left out for now, also on wider windows, even if the buttons become larger there.", "effect": "From 16:9 on the bar has COLONIES, PLANETS, FLEETS, DESIGN, ZOOM, LEADERS, RACES, INFO and CODEX, with the same number of buttons on both sides. NEXT COLONY, UNDO, FIND and LOG get no button. The new words are English like the painted ones, as proposed (the answer did not speak of the language). 4:3 and Classic keep the original's six." },
 		{ "id": "S169", "issue": 1878, "date": "2026-12-28", "title": "OpenAL Soft may come into the Remake", "decision": "Yes, OpenAL Soft, in steps (answer a).", "effect": "The library comes in as a file of its own that the player can exchange, built without its setting files and head data from folders of the PC. First the same places as today, then headphones, 5.1 and 7.1, then rooms; each step can be listened to. Without its file the places stay. Classic never loads it." },
 		{ "id": "S168", "issue": 1801, "date": "2026-12-27", "title": "The arrow keys on the galaxy map", "decision": "Tab goes from area to area: the GAME button, the map with its stars, the column at the right (money, command points, food, freighters, research), the bar at the bottom, and TURN as an area of its own. The arrow keys move inside the area: on the map from star to star, in the right column up and down, in the bar left and right, and up and down for the zoom there.", "effect": "Step 11 of playing without a mouse (Remake only). A controller uses the same way later: its shoulder buttons do what Tab does, its stick does what the arrows do." },
