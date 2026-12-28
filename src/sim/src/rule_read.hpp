@@ -16,6 +16,15 @@
 #include "openmoo2/sim/research_rules.hpp"
 #include "openmoo2/sim/rule_limits.hpp"
 
+// Passes a failed step on to the caller.
+#define OPENMOO2_TRY(expr)                          \
+    do {                                            \
+        auto try_result_ = (expr);                  \
+        if (!try_result_) {                         \
+            return Unexpected{try_result_.error()}; \
+        }                                           \
+    } while (false)
+
 namespace openmoo2::sim::rule_read {
 
 // Helpers that read one rule table with range checks and clear error messages.
@@ -174,11 +183,3 @@ Expected<bool, std::string> column_sums(const RuleFile& f, std::string_view name
 }
 
 }  // namespace openmoo2::sim::rule_read
-
-#define OPENMOO2_TRY(expr)                          \
-    do {                                            \
-        auto try_result_ = (expr);                  \
-        if (!try_result_) {                         \
-            return Unexpected{try_result_.error()}; \
-        }                                           \
-    } while (false)
