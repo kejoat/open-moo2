@@ -83,6 +83,8 @@ public:
     // Two areas: the lines with a page, and the buttons. The arrows go through the whole tree, which moves along.
     [[nodiscard]] MarkFields mark_fields() const override;
     bool walk_mark(MarkStep step) override;
+    // A right click leaves here and explains nothing: Shift + Enter does nothing.
+    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     std::int32_t scroll_list(std::int32_t lines) override;
     void draw(Surface& surface) override;
 

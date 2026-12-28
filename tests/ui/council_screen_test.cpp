@@ -494,8 +494,10 @@ TEST_CASE("council screen: a draw never moves anything, the picture follows the 
 TEST_CASE("council screen with keys: the light begins on the row that binds to nothing; Classic has none (#1970)",
           "[ui][council][mark]") {
     using ui::Key;
-    for (const bool classic : {false, true}) {
-        CAPTURE(classic);
+    // Every vote: the row of the ruling must not be that of the vote.
+    for (const auto& [classic, vote] :
+         {std::pair{false, 0}, std::pair{false, 1}, std::pair{false, 2}, std::pair{true, 0}}) {
+        CAPTURE(classic, vote);
         Fixture f;
         sim::CouncilOutcome win;
         win.winner = 1;
@@ -517,13 +519,19 @@ TEST_CASE("council screen with keys: the light begins on the row that binds to n
             continue;
         }
         CHECK(s.state().hover == 2);
-        walk.press({Key::up});
-        CHECK(s.state().hover == 1);
+        for (int row = 2; row > vote; --row) {
+            walk.press({Key::up});
+            CHECK(s.state().hover == row - 1);
+        }
+        if (vote == 2) {
+            walk.press({Key::up, Key::down});  // the first key moves at once here
+        }
         walk.press({Key::enter});
         CHECK(s.state().stage == ui::CouncilStage::vote_cast);
-        CHECK(s.state().vote == 1);
+        CHECK(s.state().vote == vote);
         walk.press({Key::enter, Key::enter});
         REQUIRE(s.state().stage == ui::CouncilStage::answer_menu);
+        walk.wait(ui::kMarkRestTicks);
         CHECK(s.state().hover == 1);  // the refusal
         walk.press({Key::enter});
         CHECK(s.state().stage == ui::CouncilStage::refused);

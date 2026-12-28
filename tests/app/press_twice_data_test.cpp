@@ -25,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -998,6 +999,124 @@ TEST_CASE("mark light: in every window with a list the whole line lights up, and
             }
             CHECK(found);
         }
+    }
+}
+
+namespace {
+
+// Shift + Enter on some places of the open window, or on its lit line: it may open an explanation and nothing else.
+// Says on how many.
+int check_explains(World& w) {
+    const auto lines = [&w] { return w.session.journal.size(); };
+    const std::vector<std::string_view> before = w.stack.names();
+    const std::string here = sight(w.stack);
+    const std::size_t orders = lines();
+    if (w.stack.top()->takes_lines()) {
+        return 0;
+    }
+    int asked = 0;
+    const std::size_t count = w.stack.top()->mark_fields().places.size();
+    for (const std::size_t place : some_places(std::max<std::size_t>(count, 1))) {
+        if (count > 0) {
+            w.go_to(place);
+        } else {
+            w.press(Key::down);
+            if (!w.stack.top()->mark_fields().chosen) {
+                return asked;
+            }
+        }
+        w.run(kSettle);
+        const render::Framebuffer8 plain = picture_of(w, false);
+        INFO("place " << place << " of " << count);
+        w.press(Key::enter, 0, 0, true);
+        w.run(1);
+        ++asked;
+        REQUIRE_FALSE(w.stack.finished());
+        const std::vector<std::string_view> after = w.stack.names();
+        REQUIRE(after.size() >= before.size());
+        REQUIRE(std::equal(before.begin(), before.end(), after.begin()));
+        CHECK(lines() == orders);
+        for (int n = 0; n < 5 && w.stack.size() > before.size(); ++n) {
+            w.run(kSettle);
+            w.press(Key::escape);
+        }
+        REQUIRE(w.stack.names() == before);
+        if (sight(w.stack) != here) {
+            return asked;  // it explains inside the window
+        }
+        if (count == 0) {
+            CHECK(picture_of(w, false).pixels().size() == plain.pixels().size());
+            CHECK(std::ranges::equal(picture_of(w, false).pixels(), plain.pixels()));  // no value has changed
+        }
+    }
+    return asked;
+}
+
+}  // namespace
+
+TEST_CASE("press twice: Shift + Enter explains and never closes or does anything (needs MOO2_LBX_DIR)",
+          "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string battles = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || battles.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_BATTLE_SAVE_CASES or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    Files files{.data = dir,
+                .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                .battles = test::read_cases(content::from_utf8(battles)),
+                .councils = {},
+                .reports = read_reports(content::from_utf8(reports)),
+                .folder = test::unique_root("openmoo2-explains"),
+                .filled_lists = true};
+    fs::create_directories(files.folder);
+    files.battles.insert(files.battles.end(), files.reports.begin(), files.reports.end());
+    // A game with ships that can be refitted.
+    files.battles.push_back(
+        {.save = content::from_utf8(reports).parent_path().parent_path() / "ui-build" / "files" / "e6b0c267-tac.GAM",
+         .start = {},
+         .clicks = {}});
+    std::vector<Listed> windows = windows_with_lists();
+    for (const Listed& more :
+         std::initializer_list<Listed>{{.name = "refit-ships", .way = "c=((=r"},
+                                       {.name = "refit-designs", .way = "c=((=r="},
+                                       {.name = "galaxy-map"},
+                                       {.name = "fleets", .way = "f"},
+                                       {.name = "colony", .way = "c=="},
+                                       {.name = "races", .way = "r"},
+                                       {.name = "info", .way = "i"},
+                                       {.name = "new-game-options", .start = Start::menu, .way = "n"},
+                                       {.name = "race-select", .start = Start::menu, .way = "n="},
+                                       {.name = "main-menu", .start = Start::menu}}) {
+        windows.push_back(more);
+    }
+    std::set<std::string> asked;
+    for (const Listed& listed : windows) {
+        if (listed.after_turn || listed.deep) {
+            continue;  // both lists have the guard of their own
+        }
+        const std::size_t tries = listed.start == Start::menu     ? 1
+                                  : listed.start == Start::report ? files.reports.size()
+                                                                  : files.battles.size();
+        for (std::size_t n = 0; n < tries; ++n) {
+            INFO("window " << listed.name << ", way '" << listed.way << "', save " << n);
+            World w(files, Way{.start = listed.start, .number = n, .steps = steps_of(listed.way)});
+            if (w.stack.finished() || w.stack.top()->name() != listed.name) {
+                continue;
+            }
+            if (check_explains(w) > 0) {
+                asked.insert(std::string{listed.name});
+                break;
+            }
+        }
+    }
+    for (const char* name :
+         {"tech-tree", "refit-ships", "refit-designs", "ship-design", "info", "report", "build", "settings", "rules",
+          "encyclopedia", "find", "leaders", "fleets", "colony", "galaxy-map"}) {
+        INFO(name);
+        CHECK(asked.contains(name));
     }
 }
 

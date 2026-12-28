@@ -209,6 +209,12 @@ TEST_CASE("encyclopedia with keys: links and buttons (#1970)", "[ui][book][mark]
     CHECK(s.part() == Part::list);  // there is nothing more to go back to
     walk.press({Key::tab, Key::tab, Key::tab, Key::enter});
     CHECK(trees == 1);
+    // Backspace goes back, too: the light leaves the dead button, and Enter does not close the window (#1970).
+    walk.press({Key::tab, Key::tab, Key::enter, Key::tab, Key::tab});
+    CHECK(s.part() == Part::buttons);
+    walk.press({Key::backspace, Key::enter});
+    CHECK(s.part() == Part::list);
+    CHECK_FALSE(walk.stack.finished());
     // What the mouse has put out is not pressed.
     walk.point({5, 5});
     walk.press({Key::enter});

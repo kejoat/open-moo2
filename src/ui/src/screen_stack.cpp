@@ -297,6 +297,9 @@ void ScreenStack::handle(const InputEvent& event) {
     const bool explains = mark_explains(event) && !screens_.back()->takes_text() &&
                           (!fields_now().places.empty() || screens_.back()->lit_point());
     const Screen& top = *screens_.back();
+    if (mark_explains(event) && !explains && !top.takes_lines() && fields_now().chosen) {
+        return;  // a window that takes the arrows itself: its lit line has no explanation, and must not be pressed
+    }
     const bool types =
         (event.key == Key::space && top.takes_text()) || (event.key == Key::enter && event.shift && top.takes_lines());
     if (!types && ((event.key == Key::enter && !explains) || event.key == Key::space)) {
@@ -485,13 +488,8 @@ void ScreenStack::pass_on(const InputEvent& event) {
     // Not during a drag: the box would get the release of the left button, and the screen would go on dragging.
     const bool dragging = slide_ && screens_.back()->drag_from(*slide_);
     if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && !dragging) {
-        const ScreenHelp areas = screens_.back()->help();
-        if (const auto record = areas.record_at(e.pos)) {
-            if (auto box = help_(*record, areas.look)) {
-                OPENMOO2_LOG_DEBUG("ui", "help record {} of screen '{}'", *record, screens_.back()->name());
-                push(std::move(box));
-                return;
-            }
+        if (open_help(e.pos)) {
+            return;
         }
     }
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
@@ -669,7 +667,10 @@ bool ScreenStack::mark_key(const InputEvent& event) {
         const render::Point spot = top.explained_at({own.x + own.w / 2, own.y + own.h / 2});
         if (!top.left_by_right_click(spot)) {
             OPENMOO2_LOG_DEBUG("ui", "screen '{}': key explains place {}", top.name(), at);
-            press_place({spot.x, spot.y, 1, 1}, MouseButton::right);
+            // Where a help text belongs but none can be shown, the click would be the window's, and may close it.
+            if (!open_help(spot) && !top.help().record_at(spot)) {
+                press_place({spot.x, spot.y, 1, 1}, MouseButton::right);
+            }
         }
     } else {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': key presses place {} of {}", top.name(), at, fields.places.size());
@@ -780,14 +781,23 @@ void ScreenStack::turn_list(Key key, MarkFields fields) {
     follow_mark();
 }
 
+// Opens the help text of a point of the top screen; false = it has none, or it cannot be shown.
+bool ScreenStack::open_help(render::Point at) {
+    const ScreenHelp areas = screens_.back()->help();
+    const auto record = areas.record_at(at);
+    auto box = record && help_ ? help_(*record, areas.look) : nullptr;
+    if (!box) {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "help record {} of screen '{}'", *record, screens_.back()->name());
+    push(std::move(box));
+    return true;
+}
+
 // A right click at a point of the top screen, without moving the pointer: the window goes on lighting what it lit.
 void ScreenStack::explain_lit(render::Point at) {
-    const ScreenHelp areas = screens_.back()->help();
-    if (const auto record = areas.record_at(at); record && help_) {
-        if (auto box = help_(*record, areas.look)) {
-            push(std::move(box));
-            return;
-        }
+    if (open_help(at)) {
+        return;
     }
     InputEvent click;
     click.type = InputEvent::Type::mouse_down;

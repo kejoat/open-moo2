@@ -757,6 +757,7 @@ Transition CouncilScreen::finish(int answer) {
 void CouncilScreen::open_menu(CouncilStage menu) {
     state_.stage = menu;
     if (remake_) {
+        forget_mark();  // the row of the vote stands for another answer here
         state_.hover = static_cast<std::int32_t>(council_menu_rows(*art_, view_, menu).size()) - 1;
     } else if (menu == CouncilStage::answer_menu) {
         state_.hover = -1;
@@ -855,7 +856,7 @@ Transition CouncilScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (menu) {
-        // A digit or a click on a row chooses; Enter takes the highlighted row (the first one by default).
+        // A digit or a click on a row chooses; Enter takes the highlighted row (at first the last one).
         // Classic: Enter arrives as a click; a function key abstains, or ends the meeting without an answer to the
         // ruling (neither accepted nor refused: what follows then in the original was not looked at).
         if (event.type == InputEvent::Type::key_down && !remake_ && event.key == Key::function) {
