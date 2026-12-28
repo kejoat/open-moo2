@@ -1173,23 +1173,25 @@ TEST_CASE("tactical screen: the guide sends nobody to the radar while a missile 
     const bool warned = GENERATE(false, true);
     INFO("warning " << warned);
     constexpr int kCampaignShip = 0x1E;
-    auto run = human_run();
-    sim::CombatState& c = run->state.combat;
-    int target = 0;  // a ship of the computer's side, far from where the player's ships are looked at
-    for (int i = 1; i < c.count; ++i) {
-        c.ships.w16(i, kCampaignShip, static_cast<std::uint16_t>(i));
-        if (c.ships.i8(i, sf::owner) != c.attacker_player) {
-            c.ships.w8(i, sf::grid_x, 60);
-            c.ships.w8(i, sf::grid_y, 30);
-            target = target == 0 ? i : target;
+    auto screen = open_screen(human_run());
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    // The test's own ship is moved after the battle has come to rest, far from what is looked at.
+    auto& s = const_cast<sim::TacticalState&>(screen->run()->state);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    sim::CombatState& c = s.combat;
+    int target = 0;
+    for (int i = 1; i < c.count && target == 0; ++i) {
+        if (i != s.current && c.ships.u8(i, sf::removed) == 0) {
+            target = i;
         }
     }
     REQUIRE(target > 0);
-    run->state.step_word = warned ? 1 : 0;
-    auto screen = open_screen(std::move(run));
-    ticks_to_wait(*screen);
-    REQUIRE(screen->waiting());
-    const std::vector<std::uint16_t> ships{static_cast<std::uint16_t>(target)};
+    const int x = c.ships.u8(s.current, sf::grid_x), y = c.ships.u8(s.current, sf::grid_y);
+    c.ships.w8(target, sf::grid_x, x < sim::kTacticalGridW / 2 ? sim::kTacticalGridW - 4 : 1);
+    c.ships.w8(target, sf::grid_y, y < sim::kTacticalGridH / 2 ? sim::kTacticalGridH - 4 : 1);
+    c.ships.w16(target, kCampaignShip, 7);
+    s.step_word = warned ? 1 : 0;
+    const std::vector<std::uint16_t> ships{7};
     ui::GuideAnswer out;
     screen->guide_place({.part = ui::GuidePart::radar, .ships = ships}, out);
     REQUIRE_FALSE(out.done);
