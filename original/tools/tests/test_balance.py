@@ -28,7 +28,7 @@ class Balance(unittest.TestCase):
 
     def test_arms(self):
         ids = ["fix.ai.a", "fix.galaxy.b", "fix.ui.c"]
-        self.assertEqual(balance.arms_of("sum", ids), ["O=none", "M=none,+fix.galaxy.b", "R=rec", "D=rec,dice"])
+        self.assertEqual(balance.arms_of("sum", ids), ["O=none", "R=rec"])
         self.assertIn("map=rec,-fix.galaxy.b", balance.arms_of("without", ids))
         self.assertEqual(balance.arms_of("switches", ids, "screens"), ["O=none", "fix.ui.c=none,+fix.ui.c"])
         with self.assertRaises(SystemExit):

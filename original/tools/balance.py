@@ -13,8 +13,8 @@ only, through local/tmp/heavy.py.
   balance.py keep DIR --batch 154                                              adds our own numbers to docs/tools/balance.json
   balance.py guard [DIR]                                                       exit code 1 when the sum leaves the limit
 
-Plans: sum (O original, M original on the repaired maps, R recommended, D recommended with other luck), groups (O and
-one arm for each group of switches), switches GROUP (O and one arm for each switch of the group), without (R and one
+Plans: sum (O original, R recommended), chance (R, and D: R with other luck), groups (O and one arm for each group of
+switches), switches GROUP (O and one arm for each switch of the group), without (R and one
 arm less each group).
 """
 import argparse
@@ -84,7 +84,9 @@ def arms_of(plan, switches, group=None):
     def on(ids):
         return "".join(",+" + i for i in ids)
     if plan == "sum":
-        return ["O=none", "M=none" + on(by_group["map"]), "R=rec", "D=rec,dice"]
+        return ["O=none", "R=rec"]
+    if plan == "chance":
+        return ["R=rec", "D=rec,dice"]
     if plan == "groups":
         return ["O=none"] + [f"{g}=none{on(ids)}" for g, ids in sorted(by_group.items())]
     if plan == "without":
@@ -150,9 +152,10 @@ def play(args):
 
 
 def read(folder):
-    """{game: (settings, {arm: {turn: ([empire's fields], so far)}})} of the games that are complete."""
+    """{game: (settings, {arm: {turn: ([empire's fields], so far)}})} of the complete games of one folder or several,
+    with commas between them."""
     games = {}
-    for f in sorted(Path(folder).glob("*.out")):
+    for f in sorted(f for one in str(folder).split(",") for f in Path(one).glob("*.out")):
         arms = defaultdict(lambda: defaultdict(lambda: [{}, {}]))
         name, text = f.stem, f.read_text(encoding="utf-8")
         if not text.endswith(f"done {name}\n"):
