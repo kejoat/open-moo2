@@ -147,7 +147,8 @@ StarLine name_of_star(const Surface& surface, const FleetsTexts& t, const sim::F
 StarLine trip_line(const FleetsTexts& t, const sim::FleetsView& view, std::size_t star, const sim::MovePlan& p) {
     const std::string_view name{view.stars[star].name};
     const bool explored = view.star_facts[star].explored;
-    if (view.stars[star].black_hole || p.blocked) {
+    // Between stars a fleet with a navigator passes a black hole: marked as blocked, and still possible (#2024).
+    if (view.stars[star].black_hole || (p.blocked && !p.ok)) {
         return {t.h_string(kHBlackHole), kGrey};
     }
     if (p.ok) {
