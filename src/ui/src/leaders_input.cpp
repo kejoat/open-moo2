@@ -12,6 +12,7 @@
 #include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
@@ -322,7 +323,8 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
         OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, no place", row.record);
         const Bilingual text{"All places are taken. Dismiss a leader of this kind first.",
                              "Alle Plätze sind besetzt. Entlasse zuerst einen Anführer dieser Art."};
-        return notice(render::utf8_to_font_text(text.in(art_->texts.language)));
+        follow_extras();
+        return notice(render::utf8_to_font_text(std::string{text.in(extras_.language)}));
     }
     auto art = load_leader_offer_art(*host_.assets, row, art_->rules, LeaderOfferMode::leaders_screen);
     if (!art) {
