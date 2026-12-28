@@ -533,3 +533,53 @@ TEST_CASE("battle: the click that closes a waiting result box presses nothing of
     CHECK(boxes > 0);
     ui::set_access_look({});
 }
+
+// The same without the switches of the access page, and by Enter in Classic: it used to press what lay below (#2053).
+TEST_CASE("battle: the result of a boarding takes the whole click that closes it (#2053)", "[ui][tactical]") {
+    for (const bool classic : {false, true}) {
+        for (const ui::TacticalButton below :
+             {ui::TacticalButton::done, ui::TacticalButton::retreat, ui::TacticalButton::auto_play}) {
+            CAPTURE(classic, static_cast<int>(below));
+            int boxes = 0;
+            for (unsigned number = 0; number < 400 && boxes < 3; ++number) {
+                INFO("battle " << number);
+                ui::ScreenStack stack;
+                stack.set_original_keys([classic] { return classic; });
+                stack.push(open_screen(battle(number), 640));
+                auto& screen = dynamic_cast<ui::TacticalScreen&>(*stack.top());
+                Random random(number + 9000);
+                for (int k = 0; k < 150; ++k) {
+                    to_box(screen);
+                    if (screen.box_waiting() || screen.ended() || !screen.waiting()) {
+                        break;
+                    }
+                    screen.order(any_order(screen.run()->state, random));
+                }
+                if (!screen.box_waiting()) {
+                    continue;
+                }
+                ++boxes;
+                const std::string before = sim::format_tactical_state(screen.run()->state);
+                ui::InputEvent e;
+                const render::ClipRect& r = ui::kTacticalButtons[static_cast<std::size_t>(below)].hit;
+                e.pos = {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2};
+                e.type = ui::InputEvent::Type::mouse_move;
+                stack.handle(e);
+                if (classic && boxes % 2 == 0) {
+                    ui::InputEvent enter;
+                    enter.key = ui::Key::enter;
+                    stack.handle(enter);
+                } else {
+                    e.type = ui::InputEvent::Type::mouse_down;
+                    stack.handle(e);
+                    CHECK(screen.box_waiting());  // it goes when the button is let go
+                    e.type = ui::InputEvent::Type::mouse_up;
+                    stack.handle(e);
+                }
+                CHECK_FALSE(screen.box_waiting());
+                CHECK(sim::format_tactical_state(screen.run()->state) == before);
+            }
+            CHECK(boxes > 0);
+        }
+    }
+}

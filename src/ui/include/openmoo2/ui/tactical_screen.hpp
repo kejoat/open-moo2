@@ -260,7 +260,8 @@ struct TacticalRun {
     // Remake Z only leaves the pictures out.
     bool super_fast_rules = false;
     // The key Z is taken only while a ship waits for its orders, as in the original. Goes with the rules above, but a
-    // Remake game in the Classic program has this alone.
+    // Remake game in the Classic program has this alone. It also says that clicks wait: while the other side moves the
+    // original has one field over the whole screen.
     bool fast_key_waits = false;
     bool shorten_names = false;  // the Remake: a name too wide for the panel's list ends in "..." (#1840)
     // The switches of the Remake's additions in use, which the player may change during the battle; null = none.

@@ -1829,10 +1829,10 @@ bool TacticalScreen::drag_from(render::Point press) const {
 // Buttons that look pressed while they are held.
 std::vector<HeldButton> TacticalScreen::held_buttons() const {
     std::vector<HeldButton> out;
-    if (box_waiting() && (access_look().large_boxes || access_look().messages_stay)) {
+    if (box_waiting()) {
         return {held_everywhere()};  // the click that closes the box presses no button of the panel, AUTO goes on
     }
-    if (!playable() || box_waiting()) {
+    if (!playable()) {
         return out;
     }
     if (run_->panel && waiting()) {
@@ -2069,6 +2069,9 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     }
     if (battle_ && auto_on() && !waiting()) {
         return press_auto();  // one field over the whole screen: any click stops the player's AUTO
+    }
+    if (battle_ && run_->fast_key_waits && !waiting()) {
+        return Transition::stay();  // Classic: that field lies there while the other side moves, too
     }
     const BoxScale boxes = box_scale();
     options_.shift = options_shift(boxes.picture);
