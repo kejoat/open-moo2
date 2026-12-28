@@ -143,6 +143,10 @@ private:
     void keep_pulse();
     void over_stored(TacticalFrame& frame) const;
     void in_turn(TacticalFrame& frame, const sim::TacticalState& state);
+    // Tells the new sounds of an event where they come from (#1979): those behind the first `waiting` ones in the
+    // frames from `known` on and in pending_.
+    void place_sounds(const sim::TacticalEvent& event, const sim::TacticalState& state, std::size_t known,
+                      std::size_t waiting);
     // record() without the beam colours, then one recorder for each kind of event.
     void record_event(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);

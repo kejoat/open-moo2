@@ -322,6 +322,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #speakers = auto
 
+## In battles by hand and on the ground a sound comes from where it happens: left, right, and quieter outside
+## the picture; false = from the middle, as in the original.
+## Values: true or false. Default: true. Example: sound_places = false
+## Only in the Remake.
+#sound_places = true
+
 ## Music and effects smoother and with less hiss: the old 8 bit sounds are worked out anew with 48,000 samples
 ## a second. false = as recorded.
 ## Values: true or false. Default: false. Example: clean_sound = true

@@ -7,7 +7,9 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -19,6 +21,7 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/content/data_files.hpp"
 
 using namespace openmoo2;
@@ -773,4 +776,44 @@ TEST_CASE("game sound: a sound that falls to silence already can be stopped, too
     for (const Heard::Sink* const sink : heard.sinks) {
         CHECK(sink->refused == 0);
     }
+}
+
+TEST_CASE("game sound: an effect from the left is louder there, also when it has less hiss (#1979)", "[app][audio]") {
+    const std::filesystem::path dir = test::unique_root("openmoo2-game-sound-places");
+    std::filesystem::create_directories(dir);
+    formats::Bytes wave = sound(400);
+    for (std::size_t i = wave.size() - 8820; i < wave.size(); ++i) {
+        wave[i] = 192;  // a level of a half
+    }
+    test::write_galaxy_file(dir / "SOUND.LBX", test::make_lbx(std::vector<formats::Bytes>(42, wave)));
+    content::DataFiles files(dir);
+    REQUIRE(files.error().empty());
+    for (const bool clean : {false, true}) {
+        CAPTURE(clean);
+        Heard heard;
+        app::GameSound out(&files, heard.system(app::kRemakeVoices), 100, 100);
+        out.set_features({.clean = clean});
+        REQUIRE(out.play_effect_at(24, 0, {.across = -100}));
+        const Heard::Sink& sink = *heard.effects().front();
+        CHECK(sink.format == audio::PcmFormat{clean ? 48000U : kRate, 2, audio::SampleKind::f32});
+        std::array<float, 2> middle{};
+        std::memcpy(middle.data(), &sink.samples[sink.samples.size() / 2 / 8 * 8], sizeof(middle));
+        const audio::SideGains want = audio::gains_at({.across = -100});
+        CHECK(std::abs(middle[0] - 0.5F * want.left) < 0.01F);
+        CHECK(std::abs(middle[1] - 0.5F * want.right) < 0.01F);
+        CHECK(out.effect_playing(24));
+        // It fades and ends like every other one.
+        const std::size_t whole = sink.samples.size();
+        out.fade_effect(24);
+        CHECK(sink.samples.size() <= whole);
+        CHECK(sink.samples.size() % 8 == 0);
+        std::memcpy(middle.data(), sink.samples.data(), sizeof(middle));
+        CHECK(std::abs(middle[0] * want.right - middle[1] * want.left) < 0.001F);  // still from there
+        CHECK(middle[0] > 0.1F);
+        out.stop_effects();
+        CHECK(heard.effects().front()->samples.size() <= sink.format.bytes_per_second() / 100);
+    }
+    CHECK(default_comfort_settings().sound_places);
+    CHECK(effective_comfort_settings({}, false).sound_places);
+    CHECK_FALSE(effective_comfort_settings({}, true).sound_places);
 }

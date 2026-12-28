@@ -20,6 +20,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -426,6 +427,8 @@ struct Played {
     int rounds = 0;
     std::int64_t ticks = 0;
     std::size_t sounds = 0;
+    std::size_t places = 0;   // of them with a place in the picture
+    std::size_t strange = 0;  // a spot without a place, or far outside of any battlefield
     bool animated = false;
 };
 
@@ -442,7 +445,14 @@ Played play(std::string_view battle, bool animations, bool skip, std::int32_t ca
     run->wait_for_auto = true;
     run->animations = animations;
     Played out;
-    run->sound = [&out](const audio::EffectOrder&) { ++out.sounds; };
+    run->sound = [&out](const audio::EffectOrder& order) {
+        ++out.sounds;
+        out.places += order.place ? 1U : 0U;
+        out.strange +=
+            order.spot.has_value() != order.place.has_value() || (order.place && std::abs(order.place->across) > 600)
+                ? 1U
+                : 0U;
+    };
     run->on_end = [&out](const ui::TacticalRun& r, int, int rounds, std::string_view) {
         out.state = sim::format_tactical_state(r.state, r.pictures);
         out.rounds = rounds;
@@ -1571,5 +1581,133 @@ TEST_CASE("tactical screen: the lists lose a weapon before the fighters' next sh
         REQUIRE_FALSE(player.empty());
         REQUIRE(player.front().panel != nullptr);
         CHECK(player.front().panel->state.combat.ships.u8(1, slot) == (answered ? 2 : 7));
+    }
+}
+
+// The sounds that wait in the player's frames; `flush`: pictures that take those without one of their own.
+static std::vector<audio::EffectOrder> sounds_in(ui::TacticalPlayer& player) {
+    std::vector<audio::EffectOrder> out;
+    while (!player.empty()) {
+        std::ranges::copy(player.front().effects, std::back_inserter(out));
+        player.pop();
+    }
+    return out;
+}
+
+TEST_CASE("tactical screen: a sound comes from the ship that acts or from what it reaches (#1979)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    using audio::Effect;
+    namespace sf = sim::sf;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState state = file->state;
+    ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
+    const auto spot_of = [&](const std::vector<audio::EffectOrder>& orders, Effect effect, int which = 0) {
+        for (const audio::EffectOrder& o : orders) {
+            if (o.effect == effect && o.kind == audio::EffectOrder::Kind::play && which-- == 0) {
+                return o.spot;
+            }
+        }
+        FAIL_CHECK("no such sound: " << audio::effect_name(effect));
+        return std::optional<audio::EffectSpot>{};
+    };
+    using Spot = audio::EffectSpot;
+    // Bombs: they go off on the planet; a transporter's line begins at the ship.
+    sim::TacticalEvent bombs{.kind = Kind::bombs, .ship = 1, .x = 600, .y = 200, .x2 = 220, .y2 = 180, .damage = 5};
+    bombs.at_stack = true;
+    player.record(bombs, state);
+    auto heard = sounds_in(player);
+    CHECK(spot_of(heard, Effect::blast_20) == Spot{600, 200});
+    CHECK(spot_of(heard, Effect::explosion_small) == Spot{220, 180});
+    // A device: its beam at the ship, its work at the target.
+    sim::TacticalEvent freeze{.kind = Kind::device,
+                              .ship = 1,
+                              .target = 2,
+                              .x = 100,
+                              .y = 120,
+                              .x2 = 500,
+                              .y2 = 240,
+                              .centre = 20,
+                              .centre2 = 30,
+                              .weapon = sim::kWeaponFreeze};
+    player.record(freeze, state);
+    heard = sounds_in(player);
+    CHECK(spot_of(heard, Effect::device_10) == Spot{120, 140});
+    CHECK(spot_of(heard, Effect::device_10, 1) == Spot{530, 270});
+    // A volley: the shot at the ship, the shield and the hull at the target.
+    sim::TacticalEvent volley{.kind = Kind::volley,
+                              .ship = 1,
+                              .target = 2,
+                              .x = 100,
+                              .y = 120,
+                              .x2 = 500,
+                              .y2 = 240,
+                              .centre = 20,
+                              .centre2 = 20};
+    volley.shots = {{.weapon = 2, .count = 1, .damage = 9, .absorbed = 4, .shield_hit = true, .hull_hit = true}};
+    player.record(volley, state);
+    heard = sounds_in(player);
+    CHECK(spot_of(heard, Effect::beam_15) == Spot{120, 140});
+    CHECK(spot_of(heard, Effect::beam_hit_shield) == Spot{520, 260});
+    // A sound that waits for the next picture keeps its place when another ship brings that picture.
+    sim::RecordTable& ships = state.combat.ships;
+    ships.w8(1, sf::hull_class, 0);
+    ships.w8(1, sf::grid_x, 7);
+    ships.w8(1, sf::grid_y, 5);
+    player.record({.kind = Kind::launch, .ship = 1, .weapon = 15}, state);
+    player.record({.kind = Kind::cloak, .ship = 2, .roll = 1}, state);
+    heard = sounds_in(player);
+    CHECK(spot_of(heard, Effect::missile_launch) == Spot{150, 110});
+    CHECK(spot_of(heard, Effect::device_10).has_value());
+    // A ship that falls apart on its way does so where it is, not in the cell it left.
+    player.record({.kind = Kind::break_up, .ship = 1, .x = 333, .y = 222, .roll = 2}, state);
+    CHECK(spot_of(sounds_in(player), Effect::explosion_small) == Spot{343, 232});
+    // A box has none.
+    player.record({.kind = Kind::boarding, .ship = 1, .target = 2}, state);
+    CHECK_FALSE(spot_of(sounds_in(player), Effect::boarding).has_value());
+}
+
+TEST_CASE("tactical screen: no sound tells where a cloaked ship is (#1979)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    namespace sf = sim::sf;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    constexpr int kShip = 1;
+    const int owner = file->state.combat.ships.u8(kShip, sf::owner);
+    for (const bool cloaked : {false, true}) {
+        for (const bool own : {false, true}) {
+            CAPTURE(cloaked, own);
+            sim::TacticalState state = file->state;
+            state.combat.ships.w8(kShip, sf::cloak_state, cloaked ? 4 : 0);
+            const int viewer = own ? owner : owner + 1;
+            ui::TacticalPlayer player(
+                [viewer](const sim::TacticalState& s) { return ui::tactical_setup_at(s, viewer, {}); });
+            player.record({.kind = Kind::flight_begin, .ship = kShip, .x = 200, .y = 200, .x2 = 400, .y2 = 200}, state);
+            // The sound waits for a picture that another ship brings: its place does not become that one's.
+            player.record({.kind = Kind::stack_field, .ship = 2, .x = 40, .y = 60}, state);
+            const auto heard = sounds_in(player);
+            REQUIRE_FALSE(heard.empty());
+            REQUIRE(heard.front().effect == audio::Effect::engine_start);
+            CHECK(heard.front().spot.has_value() == (!cloaked || own));
+            if (heard.front().spot) {
+                CHECK(*heard.front().spot == audio::EffectSpot{200, 200});
+            }
+        }
+    }
+}
+
+TEST_CASE(
+    "tactical screen: a whole battle is the same with places, and its sounds lie where the window shows them "
+    "(#1979)",
+    "[ui][tactical]") {
+    // More sounds than places only for boxes; the end is that of the battle without anybody who listens.
+    for (const std::int32_t canvas : {640, 1280}) {
+        CAPTURE(canvas);
+        const Played with = play(sim::tactical_cases::kBattles[0].state, true, false, canvas);
+        const Played without = play(sim::tactical_cases::kBattles[0].state, false, false, canvas);
+        CHECK(with.state == without.state);
+        CHECK(with.places > 0);
+        CHECK(with.places <= with.sounds);
+        CHECK(with.strange == 0);
     }
 }

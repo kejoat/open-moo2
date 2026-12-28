@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <iterator>
 #include <memory>
 #include <utility>
@@ -137,6 +138,16 @@ int Volumes::of(SoundGroup group) const noexcept {
             return films;
     }
     return effects;
+}
+
+EffectPlace place_in_picture(int x, int y, int width, int height) noexcept {
+    const auto percent = [](int at, int size) {
+        const int half = std::max(size / 2, 1);
+        return (at - half) * 100 / half;
+    };
+    const int across = percent(x, width);
+    const int down = percent(y, height);
+    return {.across = across, .away = std::max({0, std::abs(across) - 100, std::abs(down) - 100})};
 }
 
 SoundGroup group_of_entry(std::uint8_t entry) noexcept {
@@ -463,12 +474,17 @@ void GameAudio::device_came() {
 }
 
 // Plays one effect unless its kind is off.
-void GameAudio::effect(Effect e, int pitch) {
+void GameAudio::effect(Effect e, int pitch, const std::optional<EffectPlace>& place) {
     const std::uint8_t entry = effect_entry(e);
     if (entry == 0 || volumes_.of(group_of_entry(entry)) == 0) {
         return;
     }
     OPENMOO2_LOG_DEBUG("audio", "effect: {} (entry {})", effect_name(e), entry);
+    if (places_ && place) {
+        OPENMOO2_LOG_DEBUG("audio", "effect {}: from {} % across, {} % away", entry, place->across, place->away);
+        backend_.play_effect_at(entry, pitch, *place);
+        return;
+    }
     backend_.play_effect(entry, pitch);
 }
 
@@ -476,7 +492,7 @@ void GameAudio::effect(Effect e, int pitch) {
 void GameAudio::order(const EffectOrder& o) {
     switch (o.kind) {
         case EffectOrder::Kind::play:
-            effect(o.effect, o.pitch);
+            effect(o.effect, o.pitch, o.place);
             break;
         case EffectOrder::Kind::fade:
             OPENMOO2_LOG_DEBUG("audio", "effect: {} (entry {}) fades", effect_name(o.effect), effect_entry(o.effect));

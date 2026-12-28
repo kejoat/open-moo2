@@ -47,6 +47,10 @@ public:
         log.push_back("effect " + std::to_string(entry) + (pitch == 0 ? "" : " pitch " + std::to_string(pitch)));
         return true;
     }
+    bool play_effect_at(std::uint8_t entry, int pitch, const audio::EffectPlace& place) override {
+        log.push_back("placed " + std::to_string(place.across));
+        return play_effect(entry, pitch);
+    }
     void fade_effect(std::uint8_t entry) override { log.push_back("fade " + std::to_string(entry)); }
     void stop_effects() override { log.emplace_back("stop effects"); }
     void tick() override {
@@ -475,4 +479,20 @@ TEST_CASE("game audio: another piece on demand, and the screens go on choosing (
     game.follow_screen("galaxy-map");
     game.next_track();
     CHECK(r.started.size() == at_film);
+}
+
+TEST_CASE("game audio: the backend hears of a place only when the Remake wants it (#1979)", "[audio][classic]") {
+    const audio::EffectOrder shot{
+        .effect = Effect::rifle_1, .spot = audio::EffectSpot{10, 20}, .place = audio::EffectPlace{.across = -40}};
+    Recorder classic;
+    audio::GameAudio plain(classic, pick_second);  // as it is without a word of the settings
+    plain.order(shot);
+    CHECK(classic.log == std::vector<std::string>{"effect 1"});
+    Recorder remake;
+    audio::GameAudio game(remake, pick_second);
+    game.set_places(true);
+    game.order(shot);
+    game.effect(Effect::click);  // no place
+    game.order({.effect = Effect::rifle_1, .kind = audio::EffectOrder::Kind::fade});
+    CHECK(remake.log == std::vector<std::string>{"placed -40", "effect 1", "effect 41", "fade 1"});
 }

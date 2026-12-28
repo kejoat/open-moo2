@@ -286,6 +286,10 @@ std::vector<SettingRow> make_rows() {
         {"The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.",
          "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
         &ComfortSettings::music_ducking));
+    rows.push_back(switch_row("sound_places", {"Sound from its place", "Klang vom Ort des Geschehens"},
+        {"In battles and on the ground a sound comes from where it happens: left, right, and quieter outside the picture. Off = from the middle, as in the original.",
+         "In Kämpfen und am Boden kommt ein Klang von dort, wo er entsteht: links, rechts und leiser außerhalb des Bildes. Aus = aus der Mitte wie im Original."},
+        &ComfortSettings::sound_places));
     rows.push_back(switch_row("clean_sound", {"Less hiss", "Weniger Rauschen"},
         {"Music and effects sound smoother: the old 8 bit recordings are worked out anew. Off = as recorded.",
          "Musik und Effekte klingen glatter: Die alten 8-Bit-Aufnahmen werden neu berechnet. Aus = wie aufgenommen."},

@@ -13,13 +13,25 @@ the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything b
 | `audio::AudioSink`: `platform::AudioStream`, `NullSink` | one stream of samples |
 | `platform::SoundOutput` | the one device of the Remake; `audio::Limiter` works on the finished mix |
 
-Another library for the sound is another `SoundSystem::stream` and a device of its own beside `SoundOutput`; the rest stays. A place in space for an effect is one more
-value of `EffectOrder`, which `GameSound` hands to the voice it has chosen (`voice_for_next`).
+Another library for the sound is another `SoundSystem::stream` and a device of its own beside `SoundOutput`; the rest stays. It gets the place of an effect with
+`AudioBackend::play_effect_at`.
 
 ## Volumes
 
 What is heard = the volume of the kind (music, effects, clicks, films) within the volume of everything (`Volumes::within`). Clicks are the entries 40 and 41
 (`group_of_entry`). Clicks and films stand on `auto` until the player sets them: as loud as the effects, which held all three before. So an old file sounds as it did.
+
+## Places
+
+Step 1 of `spatial-sound.md`, without a library. An order of a sound (`EffectOrder`) says where in its scene it happens (`spot`): the muzzle, the ship, the target,
+the planet, the soldier. `TacticalPlayer::place_sounds` works it out from the event of the battle; nothing goes back into the rules. When its picture is shown, the screen makes a `place`
+of it: across from -100 (left edge) to 100 (right edge), and how far beyond an edge. So it counts from the middle of what is shown, in a wide window too. `audio::gains_at` makes the
+loudness of the two sides: at the edge 60 percent of the way to one side, both together equally loud everywhere; beyond the edge quieter, half a picture away about 55 percent, never below 35.
+
+- No place, so in the middle: clicks, boxes (raid, boarding), landings, music, films, and everything about a cloaked ship the player does not see.
+- A stereo effect becomes one point. An effect exactly in the middle of the view sounds as loud as without a place.
+- A sound keeps the place where it began: the engine of a ship that crosses the screen does not move with it.
+- Classic: `GameAudio` hands no place on, so its backend gets the same calls as before.
 
 ## The mix
 
