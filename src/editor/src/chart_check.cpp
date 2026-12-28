@@ -66,7 +66,7 @@ std::string station_of(const Document& document, const Finding& f) {
     return node != nullptr ? text_in(*node, "id") : std::string{};
 }
 
-// A blank behind a star's name goes when the field is left: the next word may follow.
+// Whether nothing is wrong with a star's name but blanks at its ends.
 bool only_blank(const campaign::Problem& p) {
     return p.fault == Fault::star_name && !p.values.empty() &&
            campaign::star_name_fault(trimmed(p.values.front())).empty();
@@ -92,6 +92,18 @@ void open_ways(const Chart& chart, std::vector<Point>& out) {
         const std::string title = shown_title(chart, s.id);
         for (std::size_t w = 0; w < s.ways.size(); ++w) {
             const ChartWay& way = s.ways[w];
+            if (way.broken()) {
+                out.push_back(
+                    {.kind = Advice::Kind::stop,
+                     .text = {std::format("The defeat on \"{}\" leads to a station that is not there.", title),
+                              std::format("Die Niederlage auf \"{}\" führt zu einer Station, die es nicht "
+                                          "gibt.",
+                                          title)},
+                     .station = s.id,
+                     .way = WayRef{s.id, w},
+                     .repair = Point::Repair::again,
+                     .button = {"Try again", "Noch einmal"}});
+            }
             if (!way.open()) {
                 continue;
             }
@@ -127,7 +139,7 @@ void open_ways(const Chart& chart, std::vector<Point>& out) {
 }  // namespace
 
 std::vector<Point> points_of(const Document& document, const Chart& chart, const std::vector<Finding>& found,
-                             const std::vector<Plan>& plans, const KnownGalaxy& known) {
+                             const std::vector<Plan>& plans, const KnownGalaxy& known, std::string_view naming) {
     std::vector<Point> out;
     open_ways(chart, out);
     std::set<std::string, std::less<>> told;  // stations with a mistake that has its sentence already
@@ -159,8 +171,24 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
     }
     for (const Finding& f : found) {
         const std::string station = station_of(document, f);
-        if (f.problem.fault == Fault::never_reached || f.problem.fault == Fault::victory_leads_nowhere ||
-            only_blank(f.problem) || (!f.problem.warning && told.contains(station))) {
+        const bool blank = only_blank(f.problem);
+        if (f.problem.fault == Fault::never_reached || (blank && station == naming) ||
+            (!f.problem.warning && told.contains(station))) {
+            continue;
+        }
+        if (const auto plan = std::ranges::find(plans, station, &Plan::map); blank && plan != plans.end()) {
+            Plan clean = *plan;
+            for (Task& t : clean.tasks) {
+                t.name = trimmed(t.name);
+            }
+            out.push_back({.kind = Advice::Kind::stop,
+                           .text = {"The name of a star has a blank at its end.",
+                                    "Der Name eines Sterns hat ein Leerzeichen am Ende."},
+                           .station = station,
+                           .repair = Point::Repair::plan,
+                           .button = {"Take it off", "Wegnehmen"},
+                           .plan = std::move(clean)});
+            told.insert(station);
             continue;
         }
         out.push_back({.kind = f.problem.warning ? Advice::Kind::look : Advice::Kind::stop,

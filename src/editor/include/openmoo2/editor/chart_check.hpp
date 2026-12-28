@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/editor/advice.hpp"
@@ -23,6 +24,7 @@ struct Point {
         begin,   // the story begins with `station`
         remove,  // the station goes
         plan,    // the map becomes `plan`
+        again,   // a defeat leads nowhere: the map is tried again
     };
     Advice::Kind kind = Advice::Kind::look;
     Words text{};
@@ -36,9 +38,10 @@ struct Point {
 // The galaxy of a plan if it was looked at already, else null.
 using KnownGalaxy = std::function<const GalaxyFacts*(const Plan&)>;
 
-// `found` = what the reader says, `plans` = the maps the guide can show. What stops the campaign comes first.
+// `found` = what the reader says, `plans` = the maps the guide can show. What stops the campaign comes first. `naming`
+// = the map on which the name of a star is being typed: a blank at its end goes when the field is left.
 [[nodiscard]] std::vector<Point> points_of(const Document& document, const Chart& chart,
                                            const std::vector<Finding>& found, const std::vector<Plan>& plans,
-                                           const KnownGalaxy& known);
+                                           const KnownGalaxy& known, std::string_view naming = {});
 
 }  // namespace openmoo2::editor

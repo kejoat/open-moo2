@@ -346,7 +346,7 @@ TEST_CASE("chart: titles, pages and answers are typed as one step each", "[edito
     CHECK(work->chart().find("map")->title == own_title("en"));
     // A text that is left empty gets the program's words, in the same step.
     const std::string scene = added(*work, StationKind::scene, "map");
-    const Path at = page_of(work->document(), *work->chart().find(scene)).at;
+    const Path at = page_of(work->document(), *work->chart().find(scene)).named;
     REQUIRE(work->type_text("w", at, "", own_page(StationKind::scene, true)).empty());
     CHECK(page_of(work->document(), *work->chart().find(scene)).words.empty());
     work->finish_typing();
@@ -450,7 +450,7 @@ TEST_CASE("chart: a map whose galaxy cannot be made is opened and can be put rig
     const std::string second = added(*work, StationKind::map, "map");
     REQUIRE(work->save_now());
     const std::uint32_t bad = work->plan_of(second)->seed;
-    const Work::Look look = [&](const Plan& plan) -> Expected<GalaxyFacts, std::string> {
+    const Work::Look look = [&](const Plan& plan, const std::string& /*rules*/) -> Expected<GalaxyFacts, std::string> {
         if (plan.seed == bad) {
             return Unexpected<std::string>{std::string{"no such galaxy"}};
         }

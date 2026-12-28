@@ -34,8 +34,9 @@ namespace openmoo2::editor {
 
 class Work {
 public:
-    // Makes the galaxy of a plan as the game will; the error is a sentence for the author.
-    using Look = std::function<Expected<GalaxyFacts, std::string>(const Plan&)>;
+    // Makes the galaxy of a plan as the game will; `rules` = what the campaign says about its rules, as JSON, "" = the
+    // recommended ones. The error is a sentence for the author.
+    using Look = std::function<Expected<GalaxyFacts, std::string>(const Plan&, const std::string& rules)>;
     enum class Lamp : std::uint8_t {
         untouched,  // new, and nothing was done yet: nothing lies on the disk
         saved,
@@ -93,7 +94,8 @@ public:
     Did repair(std::string step, Point point);  // a copy: the points are made anew by it
     // What stands in a text of the chart while it is typed; `own` = what it gets when it is left empty.
     std::string type_title(std::string step, std::string_view station, const std::string& words);  // "" = the campaign
-    std::string type_text(std::string step, const Path& at, const std::string& words, const Words& own);
+    // `named` = where campaign.json names the text (ChartText).
+    std::string type_text(std::string step, const Path& named, const std::string& words, const Words& own);
 
     // ---- changing ----
     // The document becomes what `to` says, as one step; numbers and texts nobody has touched follow. The result says
@@ -146,7 +148,10 @@ private:
     [[nodiscard]] Expected<std::vector<Command>, std::string> commands_for(const Plan& to);
     [[nodiscard]] Expected<Document, std::string> new_map(Card card);
     // A plan with the first fair galaxy from its seed on.
-    [[nodiscard]] static Expected<GalaxyFacts, std::string> fair_plan(Plan& plan, const Look& look);
+    [[nodiscard]] static Expected<GalaxyFacts, std::string> fair_plan(Plan& plan, const Look& look,
+                                                                      const std::string& rules);
+    // What decides about the galaxy of a plan in this campaign.
+    [[nodiscard]] std::string mark_of(const Plan& plan) const;
     Did done(ChartResult change, std::string step);
     void changed();
     [[nodiscard]] std::optional<Words> make_folder();
@@ -158,6 +163,8 @@ private:
     std::optional<Storage> storage_{};
     Plan plan_{};
     GalaxyFacts facts_{};
+    std::string facts_of_{};  // the mark of the plan they belong to
+    std::string rules_{};     // as Look gets them
     Advice advice_{};
     Chart chart_{};
     std::uint64_t version_ = 0;
@@ -165,6 +172,7 @@ private:
     std::vector<Point> points_{};
     std::string map_{};  // the station plan_ is about
     bool has_map_ = false;
+    bool naming_ = false;                             // the name of a star is being typed on that map
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left

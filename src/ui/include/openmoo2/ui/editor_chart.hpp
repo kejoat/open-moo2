@@ -84,7 +84,7 @@ public:
 private:
     enum class Drag : std::uint8_t { none, card, way, view };
     struct Typed {
-        editor::Path at{};  // empty = a title (`station`, "" = that of the campaign)
+        editor::Path named{};  // where the file names it; empty = a title (`station`, "" = that of the campaign)
         bool title = false;
         std::string station{};
         std::string text{};
@@ -143,6 +143,7 @@ private:
     void next_tab(int by);
     void show_tab(Tab tab);
     void next_point();
+    void show_point_station(std::string station);
     void tell(std::string text);
     [[nodiscard]] Transition change_screen(EditorPage page);
     Transition open_map(EditorPage page);
@@ -155,6 +156,7 @@ private:
     Transition drop_on_chart(render::Point at);
     [[nodiscard]] std::optional<std::string> station_under(render::Point at) const;
     [[nodiscard]] std::optional<editor::WayRef> way_under(render::Point at) const;
+    [[nodiscard]] std::optional<editor::WayRef> plate_under(render::Point at) const;
     // ---- texts ----
     [[nodiscard]] std::optional<Typed> typed() const;
     [[nodiscard]] editor_parts::TypedField field_of(int id, const editor_chart::Places& at) const;

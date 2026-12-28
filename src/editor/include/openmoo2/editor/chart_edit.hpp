@@ -71,6 +71,8 @@ private:
     void put_text(std::vector<Command>& out, const std::string& name, std::string_view words) const;
     void put_cells(std::vector<Command>& out, const std::vector<Cell>& cells) const;
     void turn(std::vector<Command>& out, const WayRef& way, std::string_view to) const;
+    // Whether the story comes to this way only after a defeat, with scenes and choices between them at most.
+    [[nodiscard]] bool after_defeat(const WayRef& way) const;
     void erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const;
     // The place of a new station inside the way; `cells` = the places of all others after that.
     [[nodiscard]] Cell room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const;

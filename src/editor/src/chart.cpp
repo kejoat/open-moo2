@@ -125,10 +125,13 @@ struct Reader {
     [[nodiscard]] std::string word(const std::string& name) const {
         return words != nullptr && !name.empty() ? text_in(*words, name) : std::string{};
     }
-    [[nodiscard]] ChartText text(const JsonValue& v, std::string_view name) const {
-        const std::string text = text_in(v, name);
-        return words == nullptr || text.empty() ? ChartText{}
-                                                : ChartText{.at = {words_file, text}, .words = word(text)};
+    // The text the member `name` of the part at `part` names.
+    [[nodiscard]] ChartText text(const Path& part, const std::string& name) const {
+        const JsonValue* v = document.find(part);
+        const std::string text = v != nullptr ? text_in(*v, name) : std::string{};
+        return words == nullptr || text.empty()
+                   ? ChartText{}
+                   : ChartText{.at = {words_file, text}, .named = longer(part, {name}), .words = word(text)};
     }
     [[nodiscard]] const JsonValue* node(const ChartStation& station) const {
         return document.find(station_path(station.node));
@@ -156,10 +159,16 @@ struct Reader {
             const auto there = std::ranges::find_if(s.ways, [&](const ChartWay& w) {
                 return w.kind == kind && (w.only_if.en.empty() || kind == WayKind::lost);
             });
-            if (there == s.ways.end()) {
-                s.ways.insert(s.ways.begin() + static_cast<std::ptrdiff_t>(std::min(place, s.ways.size())),
-                              {.kind = kind});
+            if (there != s.ways.end()) {
+                return;
             }
+            // Behind those with a condition, as the game looks at them.
+            for (std::size_t i = 0; i < s.ways.size(); ++i) {
+                place = s.ways[i].kind == kind ? i + 1 : place;
+            }
+            const bool spare = std::ranges::find(s.ways, kind, &ChartWay::kind) != s.ways.end();
+            s.ways.insert(s.ways.begin() + static_cast<std::ptrdiff_t>(std::min(place, s.ways.size())),
+                          {.kind = kind, .spare = spare});
         };
         if (map) {
             expect(WayKind::won, 0);
@@ -522,36 +531,30 @@ std::vector<Cell> arranged_cells(const Chart& chart) {
 }
 
 ChartText title_of(const Document& document, const ChartStation& station) {
-    const Reader read{document};
-    const JsonValue* node = read.node(station);
-    return node != nullptr ? read.text(*node, "title") : ChartText{};
+    return Reader{document}.text(station_path(station.node), "title");
 }
 
 ChartText page_of(const Document& document, const ChartStation& station, std::size_t number) {
     const Reader read{document};
-    const JsonValue* node = read.node(station);
-    if (node == nullptr) {
-        return {};
-    }
     if (station.kind == StationKind::choice) {
-        return read.text(*node, "text");
+        return read.text(station_path(station.node), "text");
     }
-    const std::vector<JsonValue>& pages = list_in(*node, station.kind == StationKind::scene ? "steps" : "epilogue");
-    if (number >= pages.size()) {
+    if (number >= station.pages) {
         return {};
     }
-    ChartText out = read.text(pages[number], "text");
-    out.only_if = condition_in(pages[number], "when");
+    const Path at = longer(station_path(station.node),
+                           {std::string{station.kind == StationKind::scene ? "steps" : "epilogue"}, number});
+    ChartText out = read.text(at, "text");
+    const JsonValue* page = document.find(at);
+    out.only_if = page != nullptr ? condition_in(*page, "when") : Words{};
     return out;
 }
 
 ChartText answer_of(const Document& document, const ChartStation& station, std::size_t number) {
-    const Reader read{document};
     if (number >= station.ways.size() || station.ways[number].kind != WayKind::answer) {
         return {};
     }
-    const JsonValue* option = document.find(station.ways[number].at);
-    return option != nullptr ? read.text(*option, "text") : ChartText{};
+    return Reader{document}.text(station.ways[number].at, "text");
 }
 
 Words kind_words(StationKind kind) {

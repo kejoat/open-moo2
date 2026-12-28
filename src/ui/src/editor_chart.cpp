@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <format>
 #include <limits>
+#include <ranges>
 #include <utility>
 
 #include "editor_chart_places.hpp"
@@ -52,6 +53,15 @@ TextWidth plate_width(const EditorArt* art) {
         return look_width(art->metal->fonts.get(), TextLook{.font = 1, .hspace = 1});
     }
     return [](std::string_view text) { return static_cast<std::int32_t>(text.size()) * 5; };
+}
+// The part of the chart that shows something: a list has whole lines only.
+render::Rect seen_part(const Places& at) {
+    render::Rect r = at.chart;
+    if (at.list) {
+        const std::int32_t pitch = at.font->pitch() + kListGap;
+        r.h = r.h / pitch * pitch;
+    }
+    return r;
 }
 render::Rect moved_by(render::Rect r, render::Point by) {
     return {r.x + by.x, r.y + by.y, r.w, r.h};
@@ -113,6 +123,9 @@ std::string ChartScreen::way_name(const ChartWay& way, bool brief) const {
     if (!way.only_if.en.empty()) {
         return std::format("{} {}", say({"if", "wenn"}), said(way.only_if));
     }
+    if (way.spare) {
+        return say({"else", "sonst"});
+    }
     switch (way.kind) {
         case WayKind::start:
             return brief ? say({"start", "Start"}) : say({"Begins with", "Beginnt mit"});
@@ -148,7 +161,9 @@ std::string ChartScreen::way_target(const ChartWay& way) const {
     if (!way.to.empty()) {
         return title_of(way.to);
     }
-    return way.kind == WayKind::lost ? say({"try again", "noch einmal"}) : say({"nowhere yet", "noch nirgends"});
+    return way.kind == WayKind::lost ? say({"try again", "noch einmal"})
+           : way.spare               ? say({"nothing", "nichts"})
+                                     : say({"nowhere yet", "noch nirgends"});
 }
 
 std::string ChartScreen::way_sentence(const WayRef& ref) const {
@@ -301,7 +316,7 @@ std::optional<ChartScreen::Typed> ChartScreen::typed() const {
         if (text.at.empty()) {
             return std::nullopt;
         }
-        return Typed{.at = std::move(text.at),
+        return Typed{.named = std::move(text.named),
                      .text = std::move(text.words),
                      .own = choice ? editor::own_question() : editor::own_page(s->kind, s->victory),
                      .most = choice ? kLongestQuestion : kLongestPage,
@@ -311,7 +326,7 @@ std::optional<ChartScreen::Typed> ChartScreen::typed() const {
         const auto number = static_cast<std::size_t>(f - kReply);
         editor::ChartText text = editor::answer_of(work().document(), *s, number);
         if (!text.at.empty()) {
-            return Typed{.at = std::move(text.at),
+            return Typed{.named = std::move(text.named),
                          .text = std::move(text.words),
                          .own = editor::own_answer(number),
                          .most = kLongestAnswer};
@@ -342,12 +357,13 @@ TypedField ChartScreen::field_of(int id, const Places& at) const {
 }
 
 void ChartScreen::store(const Typed& t) {
+    leave_anyway_ = play_anyway_ = false;  // new work: the warning that it is not saved counts anew
     tell({});
     std::string fault;
     if (t.title) {
         fault = desk_->work->type_title(say({"a name", "ein Name"}), t.station, t.text);
     } else {
-        fault = desk_->work->type_text(say({"the words", "der Text"}), t.at, t.text, t.own);
+        fault = desk_->work->type_text(say({"the words", "der Text"}), t.named, t.text, t.own);
     }
     if (!fault.empty()) {
         tell(std::move(fault));
@@ -392,6 +408,9 @@ void ChartScreen::put_focus(int id) {
 
 void ChartScreen::show_way(std::size_t number) {
     const std::size_t rows = places().ways.size();
+    if (rows == 0) {
+        return;  // the panel shows something else now
+    }
     std::size_t& first = place_->chart.first_way;
     first = std::min(first, number);
     if (number >= first + rows) {
@@ -595,6 +614,7 @@ void ChartScreen::next_tab(int by) {
 
 // After a step: the station it is about, or why nothing was done.
 void ChartScreen::after(const editor::Work::Did& did, bool look) {
+    leave_anyway_ = play_anyway_ = false;
     if (!did.fault.en.empty()) {
         tell(said(did.fault));
         return;
@@ -732,9 +752,20 @@ void ChartScreen::next_point() {
     }
     point_ = (point_ + 1) % all.size();
     tell({});
-    if (!all[point_].station.empty()) {
-        choose(std::string{all[point_].station});
+    place_->chart.pick.reset();
+    show_point_station(all[point_].station);
+}
+
+// The station of a point, on the page that shows it.
+void ChartScreen::show_point_station(std::string station) {
+    if (chart().find(station) != nullptr) {
+        choose(station);
+        if (places().chart.w == 0) {
+            show_tab(Tab::station);
+        }
     }
+    show_station();
+    keep_in_sight();
 }
 
 Transition ChartScreen::change_screen(EditorPage page) {
@@ -857,6 +888,7 @@ Transition ChartScreen::press(int id) {
             }
             return Transition::stay();
         case kRemoveTask: {
+            place_->chart.pick.reset();  // its station or its number may be gone
             const bool by_hand = s != nullptr && s->by_hand;
             const std::string title = title_of(station);
             const auto did = desk.change_chart(say({"a station removed", "eine Station entfernt"}),
@@ -891,6 +923,7 @@ Transition ChartScreen::press(int id) {
             }
             return Transition::stay();
         case kTakeIt:
+            place_->chart.pick.reset();
             if (std::string fault = desk.take_outside(); !fault.empty()) {
                 tell(std::move(fault));
             } else {
@@ -911,11 +944,10 @@ Transition ChartScreen::press(int id) {
                 end_pick();
             } else if (const Point* p = point()) {
                 const Point found = *p;
-                choose(found.station);
                 if (found.way && !found.way->station.empty()) {
                     begin_pick(*found.way);
                 } else {
-                    show_station();
+                    show_point_station(found.station);
                 }
             }
             return Transition::stay();
@@ -938,6 +970,8 @@ Transition ChartScreen::press(int id) {
             return change_screen(EditorPage::name);
         case kPageBefore:
         case kPageAfter:
+            desk.finish_typing();  // cursor and marking belong to the page before
+            place_->edit = TextEdit{};
             place_->chart.page += id == kPageAfter ? std::size_t{1} : static_cast<std::size_t>(-1);
             place_->chart.first_line = 0;
             return Transition::stay();
@@ -957,6 +991,7 @@ Transition ChartScreen::press(int id) {
                 false);
             if (const ChartStation* now = chosen(); now != nullptr && now->pages > 0) {
                 place_->chart.page = std::min(place_->chart.page, now->pages - 1);
+                place_->chart.first_line = 0;
             }
             return Transition::stay();
         case kAnswerMore:
@@ -968,6 +1003,7 @@ Transition ChartScreen::press(int id) {
             }
             return Transition::stay();
         case kAnswerLess:
+            place_->chart.pick.reset();
             after(desk.change_chart(
                       say({"an answer removed", "eine Antwort entfernt"}),
                       [&](const ChartEdit& edit) { return edit.remove_answer(station, place_->chart.answer); }),
@@ -994,6 +1030,7 @@ Transition ChartScreen::press(int id) {
     } else if (id >= kStart && id < kReadyStory) {
         begin_pick({{}, static_cast<std::size_t>(id - kStart)});
     } else if (id >= kReadyStory && id < kReadyStory + static_cast<int>(editor::kStories)) {
+        place_->chart.pick.reset();
         place_->chart.detail = -1;
         place_->chart.scroll = {};
         const auto did = desk.tell_story(say({"a ready-made story", "eine fertige Geschichte"}),
@@ -1023,8 +1060,8 @@ Transition ChartScreen::chart_key(const InputEvent& e) {
         }
         return open_station();
     }
-    if (e.key == Key::del) {
-        return press(kRemoveTask);
+    if (e.key == Key::del) {  // while a way asks for its target, another station is lit than the chosen one
+        return place_->chart.pick ? Transition::stay() : press(kRemoveTask);
     }
     if (e.key == Key::character && !e.ctrl && !e.alt) {
         constexpr std::string_view kLetters = "msce";
@@ -1038,6 +1075,12 @@ Transition ChartScreen::chart_key(const InputEvent& e) {
 }
 
 Transition ChartScreen::key(const InputEvent& e) {
+    if (drag_ != Drag::none || held_) {  // the mouse holds something: Escape lets go, everything else waits
+        if (e.key == Key::escape) {
+            other_opens();
+        }
+        return Transition::stay();
+    }
     keys_ = true;
     const bool letter = e.key == Key::character && e.ctrl && !e.alt;
     if (letter && (e.character == 'z' || e.character == 'y')) {
@@ -1129,8 +1172,9 @@ render::Rect ChartScreen::card_at(const Places& at, std::size_t station) const {
     if (at.list) {
         const std::int32_t pitch = at.font->pitch() + kListGap;
         const std::ptrdiff_t line = std::ranges::find(v.order, station) - v.order.begin();
-        return {at.chart.x, at.chart.y + static_cast<std::int32_t>(line) * pitch - place_->chart.scroll.y, at.chart.w,
-                pitch};
+        // The list is drawn by whole lines.
+        return {at.chart.x, at.chart.y + (static_cast<std::int32_t>(line) - place_->chart.scroll.y / pitch) * pitch,
+                at.chart.w, pitch};
     }
     return moved_by(v.drawing.cards[station], corner_of(at, place_->chart));
 }
@@ -1142,7 +1186,7 @@ std::optional<render::Rect> ChartScreen::card(std::string_view station) const {
         return std::nullopt;
     }
     const render::Rect r = card_at(at, static_cast<std::size_t>(s - chart().stations.begin()));
-    return at.chart.contains(middle(r)) ? std::optional{r} : std::nullopt;
+    return seen_part(at).contains(middle(r)) ? std::optional{r} : std::nullopt;
 }
 
 // On the first piece of the line, close to where it begins.
@@ -1191,12 +1235,26 @@ std::optional<render::Point> ChartScreen::socket(const WayRef& way) const {
 
 std::optional<std::string> ChartScreen::station_under(render::Point at) const {
     const Places now = places();
-    if (!now.chart.contains(at)) {
+    if (!seen_part(now).contains(at)) {
         return std::nullopt;
     }
     for (std::size_t i = 0; i < chart().stations.size(); ++i) {
         if (card_at(now, i).contains(at)) {
             return chart().stations[i].id;
+        }
+    }
+    return std::nullopt;
+}
+
+// The plate of a way at a point; the last one lies on top.
+std::optional<WayRef> ChartScreen::plate_under(render::Point at) const {
+    const Places now = places();
+    if (now.list || !now.chart.contains(at)) {
+        return std::nullopt;
+    }
+    for (const ChartLine& line : view(now).drawing.lines | std::views::reverse) {
+        if (plate_at(now, line).contains(at)) {
+            return line.way;
         }
     }
     return std::nullopt;
@@ -1210,10 +1268,8 @@ std::optional<WayRef> ChartScreen::way_under(render::Point at) const {
     }
     const View& v = view(now);
     const render::Point corner = corner_of(now, place_->chart);
-    for (const ChartLine& line : v.drawing.lines) {
-        if (plate_at(now, line).contains(at)) {
-            return line.way;
-        }
+    if (const auto word = plate_under(at)) {
+        return word;
     }
     for (const ChartLine& line : v.drawing.lines) {
         for (std::size_t i = 0; i + 1 < line.corners.size(); ++i) {
@@ -1240,19 +1296,29 @@ void ChartScreen::press_on_chart(render::Point at, int /*clicks*/) {
     }
     const Places now = places();
     const render::Point corner = corner_of(now, place_->chart);
+    // The word that lies there, else the nearest edge: with many answers they are close together.
+    std::optional<WayRef> way = plate_under(at);
+    const bool word = way.has_value();
+    std::int32_t least = std::numeric_limits<std::int32_t>::max();
     for (const ChartSocket& s : view(now).drawing.sockets) {
-        if (std::abs(corner.x + s.at.x - at.x) <= kReach && std::abs(corner.y + s.at.y - at.y) <= kReach) {
-            pulled_ = s.way;
-            drag_ = Drag::way;
-            choose(s.way.station);
-            return;
+        const std::int32_t x = std::abs(corner.x + s.at.x - at.x), y = std::abs(corner.y + s.at.y - at.y);
+        if (!word && x <= kReach && y <= kReach && x + y < least) {
+            least = x + y;
+            way = s.way;
         }
     }
-    if (const auto station = station_under(at)) {
+    // What is under the pointer stays there: the picture must not scroll while the button is held.
+    const render::Point scroll = place_->chart.scroll;
+    if (way) {
+        pulled_ = way;
+        drag_ = Drag::way;
+        choose(way->station);
+    } else if (const auto station = station_under(at)) {
         choose(*station);
         dragged_ = *station;
         drag_ = Drag::card;
     }
+    place_->chart.scroll = scroll;
 }
 
 void ChartScreen::drag_on_chart(render::Point at) {
@@ -1265,7 +1331,7 @@ void ChartScreen::drag_on_chart(render::Point at) {
             now.list ? static_cast<std::int32_t>(v.order.size()) * (now.font->pitch() + kListGap) : v.drawing.size.h;
         const std::int32_t columns = now.list ? 0 : v.drawing.size.w;
         place.scroll = {std::clamp(place.scroll.x + pointer_.x - at.x, 0, std::max(columns - now.chart.w, 0)),
-                        std::clamp(place.scroll.y + pointer_.y - at.y, 0, std::max(rows - now.chart.h, 0))};
+                        std::clamp(place.scroll.y + pointer_.y - at.y, 0, std::max(rows - seen_part(now).h, 0))};
     }
     pointer_ = at;
 }

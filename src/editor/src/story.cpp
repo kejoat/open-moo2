@@ -55,6 +55,12 @@ public:
         own.commands.push_back(set_value(own.at, text_value(say(words))));
         write(std::move(own.commands));
     }
+    // Only for a map that still has the campaign's title: a name its author has given stays.
+    void first_title(const std::string& station, Said words) {
+        if (fault_.en.empty() && !ChartEdit{document_, chart_}.own_title(station).commands.empty()) {
+            title(station, words);
+        }
+    }
     void page(const std::string& station, Said words) {
         const ChartStation* s = chart_.find(station);
         put(s != nullptr ? page_of(document_, *s).at : Path{}, words);
@@ -151,7 +157,7 @@ Expected<Document, Words> make_story(Document from, Story story, std::string_vie
         const std::string scene = b.add(StationKind::scene, {});
         b.title(scene, title);
         b.page(scene, words);
-        b.title(map, kFirstTitle);
+        b.first_title(map, kFirstTitle);
     };
     const auto next_map = [&](const std::string& after, WayKind way, Card card, Said title) {
         const std::string made = b.add(StationKind::map, b.way(after, way), card);
@@ -162,7 +168,7 @@ Expected<Document, Words> make_story(Document from, Story story, std::string_vie
         case Story::one_map:
             break;
         case Story::two_maps:
-            b.title(map, kFirstTitle);
+            b.first_title(map, kFirstTitle);
             (void)next_map(map, WayKind::won, Card::settle, {"Further out", "Weiter hinaus"});
             break;
         case Story::choice: {

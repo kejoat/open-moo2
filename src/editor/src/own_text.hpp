@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Texts that several parts of a campaign share: files written by hand do that, and a map takes the campaign's title
+// until it gets one of its own. Whoever changes or removes the text of one part must not touch that of another (#1948).
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/editor/document.hpp"
+#include "openmoo2/editor/ids.hpp"
+
+namespace openmoo2::editor {
+
+// "text/en.json" of the main language; "" = the file names none.
+[[nodiscard]] std::string words_file_of(const Document& document);
+// How often campaign.json names this text.
+[[nodiscard]] std::size_t uses_of_text(const Document& document, std::string_view name);
+// Takes a text away in every language. A script may name any text, so with one all of them stay.
+void erase_text(const Document& document, std::string_view name, std::vector<Command>& out);
+
+// The text of one part, for whoever writes it. Another part that shares it keeps the old one: `before` gives this part
+// a text of its own then, with what it says now in every language.
+struct OwnText {
+    std::vector<Command> before{};
+    Path at{};  // where the words stand
+};
+// `named` = the member of campaign.json with the name of the text; `wanted` = a new name, "" = made from the old one;
+// `taken` = new names that are not in the document yet, the one that is made here goes to them.
+[[nodiscard]] OwnText own_text(const Document& document, const Path& named, std::string wanted = {},
+                               Ids* taken = nullptr);
+
+}  // namespace openmoo2::editor
