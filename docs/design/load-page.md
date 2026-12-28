@@ -39,7 +39,7 @@ A place with the saves of two or more games begins with them, the one played las
 - **The small map** is drawn from the star table: places and colours of the stars, which everybody sees on the big map from the first turn, and a green frame round the stars with an own
   colony. No picture of the game is loaded for it.
 - **Other files** come last: damaged ones, those another program holds, those of another version. So no file is out of reach.
-- While the saves are still read the playthroughs come in their final order, for the newest file is read first; those that are there can be opened. **The page never changes by itself:**
+- While the saves are still read the playthroughs come in their final order, for the newest file is read first; those that are there can be opened. **The page never changes by itself** (one exception, a playthrough whose saves are gone, below):
   once the playthroughs were shown they stay, also when it turns out that there is only one, and CANCEL comes back to them. "Other files" appears at the end when all is read.
 
 ## The places
@@ -71,12 +71,17 @@ leaving it writes slot 10 there, and what stands there is kept as before every s
 
 - Every file of the player is opened, listed, written and copied through the standard library, so one place decides for all of them: the manifest of the programs
   (`packaging/windows/utf8.manifest`, `longPathAware`). With long paths switched on in Windows, saves, folders, settings, campaigns and mods work past 260 letters.
-- Windows has that switch **off** unless somebody sets it (registry `LongPathsEnabled`). Then a folder of about 248 letters or more cannot be used, and the page says that
-  the path is too long, not that the folder is not there (`openmoo2/core/long_path.hpp`). Linux takes 4,096 letters and 255 bytes for one name; past that the same is said.
+- Windows has that switch **off** unless somebody sets it (registry `LongPathsEnabled`). Then, on LOAD (`openmoo2/core/long_path.hpp`):
+  - a folder of about 248 letters or more: the page says that its path is too long (Current Saves, Backups, Choose Folder), not that it is empty or gone;
+  - a single save of 260 letters or more in a folder that opens has no line, and the line below says how many there are;
+  - an original save whose companion file has such a path is refused with that reason, as for a companion another program holds.
+- Not yet said elsewhere (saving, the original's slots, a mod folder, the data folder): an issue of its own.
+- Linux takes 4,096 letters and 255 bytes for one name; past that the same is said.
 
 ## When a save has gone since the list was opened (#2095)
 
 - The list of a playthrough that has no save left (deleted, damaged) gives way to the playthroughs; a damaged file stands there under "Other files".
+- This happens by itself when the folder has been read again, after the box of the failed load: on a slow drive the list stands empty for a moment first, and CANCEL in that moment closes the page.
 - A save another program holds keeps its line in its playthrough, so it can be tried again.
 
 ## Nothing waits for a drive

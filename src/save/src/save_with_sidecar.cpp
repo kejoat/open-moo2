@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
@@ -117,6 +118,20 @@ bool keep_sidecar_of(const std::filesystem::path& from, const std::filesystem::p
     }
     const auto save = bytes_in(from);
     return !held(save) && !replace_file(before, bytes_of(save ? no_sidecar_line(bytes_of(*save)) : std::string{}));
+}
+
+// Whether the folder of `file` lists it, though its own path may be too long to open (#2094).
+bool listed_but_too_long(const std::filesystem::path& file) {
+    if (!path_too_long(file, kShortFilePath)) {
+        return false;
+    }
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(file.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().filename() == file.filename()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace
@@ -311,6 +326,18 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     };
     if (!companion && companion.error().code == SidecarErrorCode::held) {
         return Unexpected{refuse_held(sc_path)};
+    }
+    // A companion that is there and whose path is too long would be taken for none (#2094).
+    for (const std::filesystem::path& beside : {sc_path, sidecar_of_before(path)}) {
+        if (listed_but_too_long(beside)) {
+            const std::string name = path_to_text(beside);
+            OPENMOO2_LOG_DEBUG("save", "'{}' has a path too long to open: the save is not loaded",
+                               log::path_str(beside));
+            return Unexpected{SaveError{.code = SaveErrorCode::path_too_long,
+                                        .file = name,
+                                        .offset = 0,
+                                        .message = std::format("{}: its path is too long to be opened", name)}};
+        }
     }
     auto parsed = parse_save(bytes, path_to_text(path));
     if (!parsed) {

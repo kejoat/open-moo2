@@ -215,6 +215,7 @@ Shelf::Trouble trouble_of(const fs::path& folder, const std::error_code& ec) {
 struct Listed {
     std::vector<std::pair<fs::file_time_type, fs::path>> files{};
     Shelf::Trouble trouble = Shelf::Trouble::none;
+    std::vector<fs::path> too_long{};  // saves of the folder whose own path is too long to open (#2094)
 };
 Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
     Listed out;
@@ -229,7 +230,8 @@ Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
         if (named_like_a_save(it->path()) && it->is_regular_file(one) && listed_name(it->path())) {
             // The folder can be short enough to be listed and a file in it too long to be opened.
             if (path_too_long(it->path(), kShortFilePath)) {
-                out.trouble = Shelf::Trouble::too_long;
+                out.too_long.push_back(it->path());
+                continue;
             }
             const auto time = it->last_write_time(one);
             out.files.emplace_back(one ? fs::file_time_type::min() : time, it->path());
@@ -244,9 +246,15 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     std::vector<Wanted> out;
     const auto trouble = [&room](Shelf::Trouble t) { room.change([t](Shelf& s) { s.trouble = t; }); };
     std::error_code ec;
+    const auto missing_saves = [&room](std::size_t n) {
+        if (n != 0) {
+            room.change([n](Shelf& s) { s.too_long += n; });
+        }
+    };
     if (place == SavePlace::folder) {
         Listed listed = saves_in(folders.chosen, room);
         trouble(listed.trouble);
+        missing_saves(listed.too_long.size());
         if (listed.files.size() > kMostShelfSaves) {
             const std::size_t more = listed.files.size() - kMostShelfSaves;
             listed.files.resize(kMostShelfSaves);
@@ -277,8 +285,17 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     std::erase(dirs, fs::path{});
     if (place == SavePlace::backups) {
         for (const fs::path& dir : dirs) {
+            const Listed listed = saves_in(dir, room);
+            if (dir == folders.own && listed.trouble != Shelf::Trouble::missing &&
+                listed.trouble != Shelf::Trouble::none) {
+                trouble(listed.trouble);
+            }
+            missing_saves(static_cast<std::size_t>(std::ranges::count_if(
+                listed.too_long, [](const fs::path& file) { return is_backup(file) || is_kept_game(file); })));
             for (fs::path& file : kept_files(dir)) {
-                out.push_back({std::move(file), SaveListKind::kept, 0, {}});
+                if (!path_too_long(file, kShortFilePath)) {
+                    out.push_back({std::move(file), SaveListKind::kept, 0, {}});
+                }
             }
         }
         return out;
@@ -308,6 +325,8 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             (listed.trouble == Shelf::Trouble::unreadable || listed.trouble == Shelf::Trouble::too_long)) {
             trouble(listed.trouble);  // a missing one waits for the first save
         }
+        missing_saves(static_cast<std::size_t>(std::ranges::count_if(
+            listed.too_long, [](const fs::path& file) { return !is_backup(file) && !is_kept_game(file); })));
         for (auto& [time, file] : listed.files) {
             if (!is_backup(file) && !is_kept_game(file) && (dir != folders.own || !is_slot_file(file))) {
                 rest.emplace_back(time, std::move(file));
@@ -318,6 +337,8 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     for (auto& [time, file] : rest) {
         out.push_back({std::move(file), SaveListKind::others, 0, {}});
     }
+    // A slot's file of that length is counted above and has no line.
+    std::erase_if(out, [](const Wanted& w) { return path_too_long(w.file, kShortFilePath); });
     return out;
 }
 

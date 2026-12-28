@@ -224,7 +224,8 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
         if (session.program_is_remake()) {
             const std::string why = render::utf8_to_font_text(unreadable_save_text(session, slot));
-            return notice(session, slot.trouble == SaveTrouble::held ? why : std::format("{} {}", text, why));
+            const bool whole = slot.trouble == SaveTrouble::held || slot.trouble == SaveTrouble::too_long;
+            return notice(session, whole ? why : std::format("{} {}", text, why));
         }
     }
     if (!art) {

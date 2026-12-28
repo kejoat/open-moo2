@@ -400,6 +400,13 @@ std::string unreadable_save_text(const Session& session, const SaveSlot& slot) {
         case SaveTrouble::other_version:
             return de ? "Eine andere Version des Spiels hat die Datei geschrieben. Nimm einen anderen Spielstand."
                       : "Another version of the game wrote the file. Use another save.";
+        case SaveTrouble::too_long:
+            return de ? "Der Pfad seiner Begleitdatei ist zu lang für dieses Windows. Verschiebe die Spielstände "
+                        "weiter "
+                        "nach oben."
+                      : "The path of its companion file is too long for this Windows. Move the saves to a folder "
+                        "higher "
+                        "up.";
         case SaveTrouble::damaged:
             break;
     }
@@ -427,6 +434,9 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<save::Lo
         slot.problem = short_message(loaded.error().message, file);
         if (loaded.error().code == save::SaveErrorCode::held) {
             slot.trouble = SaveTrouble::held;
+        }
+        if (loaded.error().code == save::SaveErrorCode::path_too_long) {
+            slot.trouble = SaveTrouble::too_long;
         }
         return slot;
     }

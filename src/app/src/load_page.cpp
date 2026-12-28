@@ -88,7 +88,7 @@ public:
                           codes(count_words(others_.size()))};
             rest.saves = others_.size();
         }
-        out.note = !done_ || trouble_ != Shelf::Trouble::none || out.games.empty()
+        out.note = !done_ || trouble_ != Shelf::Trouble::none || too_long_ != 0 || out.games.empty()
                        ? saves_note()
                        : std::format("{} {}", games_.size(), words("playthroughs found", "Partien gefunden"));
         return out;
@@ -328,6 +328,7 @@ private:
             }
             files_ = s.files;
             left_out_ = s.left_out;
+            too_long_ = s.too_long;
             trouble_ = s.trouble;
             done_ = done;
         });
@@ -520,12 +521,25 @@ private:
     }
 
     [[nodiscard]] std::string saves_note() const {
+        // Over lines only a short sentence has room: the folder of one of the two places is too long, not all of them.
+        if (trouble_ == Shelf::Trouble::too_long && !found_.empty()) {
+            return words("Not all saves are shown: a path is too long.",
+                         "Nicht alle Spielstände sind da: Ein Pfad ist zu lang.");
+        }
         if (trouble_ != Shelf::Trouble::none) {
             return trouble_note(trouble_);
         }
         if (!done_) {
             return std::format("{} {} / {}", words("Reading the saved games:", "Spielstände werden gelesen:"),
                                found_.size(), files_);
+        }
+        if (too_long_ == 1) {
+            return words("1 save is not shown: its path is too long.",
+                         "1 Spielstand fehlt hier: Sein Pfad ist zu lang.");
+        }
+        if (too_long_ > 1) {
+            return german() ? std::format("{} Spielstände fehlen hier: Ihr Pfad ist zu lang.", too_long_)
+                            : std::format("{} saves are not shown: their path is too long.", too_long_);
         }
         if (shown_.empty() && games_.empty()) {
             return words("There are no saved games here. FOLDER leads to other places.",
@@ -602,7 +616,7 @@ private:
     GameIdentity chosen_game_{};
     std::vector<std::size_t> shown_{};                // the lines of the list, places in found_
     std::map<fs::path, GameIdentity> known_games_{};  // of every file that was a game once while the page is open
-    std::size_t files_ = 0, left_out_ = 0;
+    std::size_t files_ = 0, left_out_ = 0, too_long_ = 0;
     Shelf::Trouble trouble_ = Shelf::Trouble::none;
     bool done_ = false;
     fs::path browsed_{};  // the folder that is looked at; empty = the computer

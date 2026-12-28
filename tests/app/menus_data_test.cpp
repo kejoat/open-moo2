@@ -1603,6 +1603,35 @@ TEST_CASE("menus: LOAD says the whole sentence of a folder that cannot be used (
             picture(p, "load-too-long");
         }
         if (long_paths_usable()) {
+            INFO(tongue << ": one save of the folder has too long a path");
+            const fs::path picked = dir / "picked";
+            fs::create_directories(picked);
+            REQUIRE(save::write_original_save_file(picked / "SAVE1.GAM", test::saves::synthetic_game(7, 35001)));
+            const fs::path remote = picked / (std::string(270 - picked.native().size(), 'x') + ".GAM");
+            fs::copy_file(picked / "SAVE1.GAM", remote);
+            {
+                const LongPathsAssumedOff off;
+                Program p(data, false);
+                const auto* page = open(p, picked);
+                go_to(p, page, last);
+                REQUIRE(page->saves().lines.size() == 1);
+                // Over a list with lines there is no other room: the two lines below hold every word.
+                const auto art = ui::load_load_art(*p.session.assets);
+                REQUIRE(art.has_value());
+                ui::Surface surface;
+                const ui::NativePainter painter(surface, (*art)->metal->palette, (*art)->metal->fonts.get());
+                const std::string note = page->saves().note;
+                CHECK(note.find(german ? "zu lang" : "too long") != std::string::npos);
+                std::string drawn;
+                for (const std::string& line : ui::load_note(painter, false, false, note).lines) {
+                    drawn += (drawn.empty() ? "" : " ") + line;
+                }
+                CHECK(drawn == render::utf8_to_font_text(note));
+                picture(p, "load-one-too-long");
+            }
+            fs::remove_all(picked);
+        }
+        if (long_paths_usable()) {
             INFO(tongue << ": a folder far down is shown with the end of its path");
             const fs::path deep = test::long_folder(dir / "far");
             fs::create_directories(deep / "inner");
