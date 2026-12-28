@@ -1184,3 +1184,53 @@ TEST_CASE("one door: looking through many build screens gives one order (#2137)"
     CHECK(largest_design(*t.host->save) == shown);
     plays_again(*t.host);
 }
+
+TEST_CASE("one door: a note of a new colony is used once, and a lost plan is forgotten there (#2083, #2085)",
+          "[app][one-door][hotseat][build-lists]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-new-colony");
+    TwoTables t(data, 2, {1});
+    t.sit(0);
+    t.end_seat(0);
+    t.sit(1);
+    t.end_seat(1);
+    t.end_turn();
+    app::Session& guest = t.player(1);
+    guest.comforts.build_lists = true;
+    guest.build_lists = {{.name = "all", .start = BuildListStart::every, .items = {kListHousing}}};
+    const auto own = [](const app::Session& s) {
+        return static_cast<std::uint16_t>(std::ranges::find(s.save->colonies, std::uint8_t{1}, &save::Colony::owner) -
+                                          s.save->colonies.begin());
+    };
+    const std::uint16_t of_game = own(*t.host);
+    REQUIRE(of_game < t.host->save->colonies.size());
+    const BuildWait note{.empire = 1, .colony = of_game, .items = {}, .new_colony = true};
+    const auto notes = [](const app::Session& s) {
+        return std::ranges::count_if(s.build_waits, [](const BuildWait& w) { return w.new_colony; });
+    };
+    t.host->build_waits = {note};
+    t.sit(0);
+    t.end_seat(0);
+    t.sit(1);
+    CHECK(notes(guest) == 0);
+    const auto& queue = guest.save->colonies[own(guest)].queue;
+    CHECK(std::ranges::find(queue, kListHousing) != queue.end());
+
+    // An order taken back brings the note back to the computer that decides; he sits down again in the same turn.
+    guest.undo.observe(guest);
+    REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = 30}}).ok());
+    guest.undo.observe(guest);
+    REQUIRE(guest.undo.take_back(guest).has_value());
+    // A plan of a colony that is not his is forgotten when he sits down, too.
+    guest.build_waits.push_back({.empire = 1, .colony = 249, .items = {kListHousing}});
+    REQUIRE(app::sit_down_far(guest).empty());
+    CHECK(notes(guest) == 0);
+    CHECK(std::ranges::none_of(guest.build_waits, [](const BuildWait& w) { return w.colony == 249; }));
+
+    // At one computer a second sitting of the same turn drops it, too.
+    t.end_seat(1);
+    t.end_turn();
+    t.sit(0);
+    t.host->build_waits = {{.empire = 0, .colony = own(*t.host), .items = {}, .new_colony = true}};
+    REQUIRE(app::take_seat(*t.host, 0, "one door").has_value());
+    CHECK(notes(*t.host) == 0);
+}

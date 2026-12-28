@@ -185,7 +185,11 @@ ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vect
 
 // At the start of a turn: orders the waiting items that are possible now.
 void bring_in_waiting(Session& session) {
-    if (!session.comforts.build_lists || !session.save) {
+    if (!session.save) {
+        return;
+    }
+    if (!session.comforts.build_lists) {
+        drop_new_colony_notes(session);  // switched on later it must not come over his own orders
         return;
     }
     std::erase_if(session.build_waits,
@@ -201,6 +205,10 @@ void bring_in_waiting(Session& session) {
                                r.waiting);
         }
     }
+}
+
+void drop_new_colony_notes(Session& session) {
+    std::erase_if(session.build_waits, [&](const BuildWait& w) { return w.empire == session.viewer && w.new_colony; });
 }
 
 // A new colony gets the build list meant for its planet.

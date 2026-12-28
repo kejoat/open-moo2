@@ -344,6 +344,9 @@ std::string sit_down_far(Session& session) {
         tell_scouts(session, run_scouts(session));
         record_seat_events(session);
         session.door->keep(session);  // the log has lines now that nobody can write again
+    } else {
+        // The turn has begun for him already: a note the other computer still has (after an undo) is used up (#2085).
+        drop_new_colony_notes(session);
     }
     session.undo.end_chain(UndoEnd::turn);
     OPENMOO2_LOG_INFO("app", "empire {} sits down at another computer: {} news, {} reports", person,
