@@ -101,7 +101,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 55 | teleporting ship | *verified* ([tactical-animations](tactical-animations.md)) |
 | 67 | the box after a raid and after a boarding, fades when it closes | *verified* ([tactical-boarding](tactical-boarding.md)) |
 | 52 | retreating ship, once for each | *verified* 2026-12-24 (#291) |
-| 58, 57 | colony landing screen: 58 the two landers' descent (frames 1 and 2), 57 each touchdown (frames 57, 62; the descent voice fades first) | *static* (#205); `audio::Effect::colony_landing` / `colony_touchdown` |
+| 58, 57 | colony landing screen: 58 the two landers' descent (frames 1 and 2), 57 each touchdown (frames 57, 62; the descent voice fades first) | 58 *verified* 2026-12-28 (two calls 6 ticks apart, #2102), 57 *static* (#205: the click ended the scene before); `audio::Effect::colony_landing` / `colony_touchdown` |
 | 10; 11 and 3; 27 and 68 | the holding field, the black hole and the cloak; the gyro; the web | *verified*, table "Weapon, pictures, sounds" in [tactical-animations](tactical-animations.md) |
 
 Entries in `audio::Effect` are the ones with a known role. A sound is **not** tied to a language: all five 1.31
