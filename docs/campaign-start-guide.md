@@ -140,7 +140,7 @@ Between two maps the story can go on without one. Two kinds of stations do that:
 | a way that hangs on it | `when` of a link, with `flag`, `counter` or `difficulty`, also `chosen` and `race_pick`. **The first link that fits is taken, and the last one has no `when`** |
 | a page that hangs on it | `when` of a page of the briefing or the epilogue, or of a step |
 | an option that is not always open | `needs`, and `needs_text` says why it is closed. It stays in sight, dim. One option at least has no `needs` |
-| a defeat that leads on | `{ "on": "lost", "to": "retreat" }`; without it the player tries the map again |
+| a defeat that leads on | `{ "on": "lost", "to": "retreat" }`; without it the player tries the map again, and the flags and counters that the lost map changed are as before |
 
 - **What happened on a map** (a war, a treasury, a goal) no way can ask for: let a goal or an event there set a flag.
 - **A choice has two to six options,** a sequence up to 100 steps. A long text turns its pages by itself; a line `---` begins a new one where you want it.
@@ -222,3 +222,56 @@ A goal, a failure or an event can ask for what has happened **since the start of
 A map on which nothing asks for these counts does not count.
 
 Several people at one computer: every empire has its own counts, `who` names it.
+
+## 10. Fields of the other conditions and effects
+
+`who` and `whom` are the ids of empires of the map, `place` one of its places. A number may be one for each level (`{"easy": 1, "normal": 2, "hard": 3}`). In brackets: may be left out.
+
+| Condition | Fields | True when |
+|---|---|---|
+| `turn_reached` | `turn` | it is this turn or later |
+| `owns_star` | `who`, `place` | the star is under its control |
+| `explored` | `who`, `place` | it has seen the star |
+| `owns_systems` | `who`, `count` | so many stars are under its control |
+| `colonies` | `who`, `count`, (`place`) | so many colonies |
+| `population` | `who`, `at_least`, (`place`) | so many people |
+| `building` | `who`, `number`, (`place`, `count`) | the building stands in so many colonies |
+| `treasury`, `income` | `who`, `at_least` | so many BC in store, BC per turn |
+| `technology`, `leader` | `who`, `number` | the technology is known, the leader serves it |
+| `ships_at` | `who`, `place`, (`count`, `hull`) | so many ships in orbit; `hull` is 0 to 5, this class or larger |
+| `contact`, `war` | `who`, `whom` | the two know each other, are at war |
+| `treaty` | `who`, `whom`, `treaty` | they have `non_aggression`, `alliance`, `trade` or `research` |
+| `eliminated`, `won_council`, `beat_guardian`, `beat_invaders` | `who` | what the name says |
+| `flag` | `variable` | the flag is set |
+| `counter` | `variable`, `at_least` | the counter has so much |
+| `goal` | `goal`, (`state`) | the goal is `open`, `reached` or `failed`; `reached` when left out |
+| `difficulty` | `level` | the level is `easy`, `normal` or `hard` |
+| `group_alive` | `group`, (`count`) | so many ships of the group are left |
+| `group_lost` | `group` | the group was there and no ship of it is left |
+| `group_at` | `group`, `place`, (`count`) | so many of them are in orbit there |
+
+The conditions of section 9 and `chosen`, `race_pick` (section 4) have their fields there. `all`, `any` and `not` hold conditions.
+
+| Effect (`"do"`) | Fields | What happens |
+|---|---|---|
+| `message` | `text`, (`from`) | the text is shown, from the author or an empire |
+| `show_goal` | `goal` | a hidden goal is shown |
+| `end_goal` | `goal`, `state` | the goal ends as `reached` or `failed` |
+| `set_flag` | `variable`, `value` | the flag is `true` or `false` |
+| `add` | `variable`, `value` | the counter grows by it, or shrinks |
+| `end_map` | `outcome` | the map ends: `won`, `lost` or a result that a link names with `"on"` |
+| `give_money` | `who`, `amount` | BC, or takes them |
+| `reveal_star` | `who`, `place` | it has seen the star |
+
+Ships, colonies, buildings, technologies and treaties: [`design/campaign.md`](design/campaign.md), section 19.
+
+## 11. Numbers that the file takes
+
+| Number | Values |
+|---|---|
+| `banner` | 0 red, 1 yellow, 2 green, 3 white, 4 blue, 5 brown, 6 purple, 7 orange |
+| `difficulty.game_levels` | 0 to 4, the five levels of the game from the easiest to the hardest |
+| `personality` of a computer player | 0 and 1, 2, 3, 4, 5: from hostile to friendly. 0 takes offence quickly, 4 does not forgive a broken treaty |
+| `race_pick`, `closed` | the table of section 3 |
+
+Races, technologies, buildings, leaders and parts of ships: `openmoo2-tool campaign numbers`.

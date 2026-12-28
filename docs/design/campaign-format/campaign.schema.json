@@ -714,6 +714,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "kind", "title", "goals", "links"],
+      "anyOf": [{ "required": ["others"] }, { "properties": { "empires": { "minItems": 2 } } }],
       "oneOf": [
         { "required": ["galaxy", "empires"], "not": { "required": ["map_of"] } },
         { "required": ["map_of"], "not": { "anyOf": [{ "required": ["galaxy"] }, { "required": ["empires"] }, { "required": ["places"] }] } }
