@@ -205,6 +205,11 @@ void EditorScreen::draw_name(NativePainter& painter) {
                "Alles speichert sich selbst, und jeder Schritt lässt sich zurücknehmen. Ein Rechtsklick erklärt die "
                "Dinge."}),
           kRight - kLeft, 3);
+    const std::int32_t beside = kStoryOfName.x + kStoryOfName.w + 16;
+    lines(painter, kDim, {beside, kStoryOfName.y - 1},
+          say({"Several maps, choices and more than one ending: the whole campaign as a picture.",
+               "Mehrere Karten, Entscheidungen und mehr als ein Ende: die ganze Kampagne als Bild."}),
+          kRight - beside, 2);
 }
 
 void EditorScreen::draw_who(NativePainter& painter) {

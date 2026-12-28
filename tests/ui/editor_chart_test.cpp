@@ -9,6 +9,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <set>
@@ -19,6 +20,7 @@
 #include "../editor/made_up_galaxy.hpp"
 #include "../test_tmp.hpp"
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/ui/access.hpp"
 
@@ -589,6 +591,48 @@ TEST_CASE("editor, chart: a text that is left empty gets words again, whatever i
               editor::own_page(StationKind::scene, true).en);
         t.whole();
     }
+}
+
+TEST_CASE("editor, chart: whatever is held when the window loses the focus is forgotten (#1507)",
+          "[ui][editor][chart][lost-press]") {
+    Table t({1280, 720});
+    REQUIRE(t.work().tell_story("s", editor::Story::choice).fault.en.empty());
+    lost_press::More more;
+    more.canvas = {1280, 720};
+    more.grid = false;
+    int acts = 0;
+    more.acts = [&] { return acts + static_cast<int>(t.work().document().steps()); };
+    more.shows = [](const Screen& screen) {
+        const auto& chart = dynamic_cast<const ChartScreen&>(screen);
+        const auto card = chart.card("map");
+        return std::format("{} {} {} {}", chart.station(), chart.focus(), chart.picking().has_value(),
+                           card ? card->x * 10000 + card->y : -1);
+    };
+    for (const EditorScreen::Spot& s : t.spots()) {
+        if (s.id != kChart) {
+            more.points.push_back({s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2});
+        }
+    }
+    // A card, the edge a line is pulled from, a word on a line, and the empty sky.
+    const std::string choice = t.of_kind(StationKind::choice);
+    more.points.push_back(t.middle_of("map"));
+    more.points.push_back(*t.chart().socket({choice, 1}));
+    const render::Rect plate = *t.chart().plate({"map", 0});
+    more.points.push_back({plate.x + 5, plate.y + 5});
+    const render::Rect area = t.spot(kChart).rect;
+    more.points.push_back({area.x + 60, area.y + area.h - 40});
+    lost_press::check<ChartScreen>(
+        [&] {
+            t.desk->place = {.page = EditorPage::chart};
+            t.desk->place.chart.station = choice;
+            EditorHost host;
+            host.play = host.leave = [&acts] {
+                ++acts;
+                return Transition::stay();
+            };
+            return std::make_unique<ChartScreen>(nullptr, nullptr, t.desk, Language::english, std::move(host));
+        },
+        more);
 }
 
 TEST_CASE("editor, chart: files changed outside are taken or kept, and nothing is lost",

@@ -198,7 +198,7 @@ const GalaxyFacts* Work::galaxy_of_map(std::string_view station) const {
 }
 
 bool Work::guide_shows_all() const noexcept {
-    return guide_fits() && chart_.stations.size() <= 2 && !chart_.by_hand;
+    return guide_fits() && chart_.stations.size() <= 2;
 }
 
 bool Work::look_at_next_map() {

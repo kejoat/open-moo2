@@ -34,17 +34,22 @@ ui::ChartScreen& chart_of(Program& p) {
     return *screen;
 }
 
-// Tab to a spot of the chart and Enter.
-void press(Program& p, int spot) {
+void tab_to(Program& p, int spot) {
     for (int n = 0; n < 120 && chart_of(p).focus() != spot; ++n) {
         p.press(ui::Key::tab);
     }
+    INFO("spot " << spot);
     REQUIRE(chart_of(p).focus() == spot);
+}
+// Tab to a spot of the chart and Enter.
+void press(Program& p, int spot) {
+    tab_to(p, spot);
     p.press(ui::Key::enter);
 }
 
 // From MAKE YOUR OWN to the chart.
 void open_chart(Program& p) {
+    p.stack.set_canvas({1280, 720}, {.now = true});  // the picture with the panel beside it
     p.open_list();
     p.press(ui::Key::tab);
     p.press(ui::Key::enter);
@@ -70,6 +75,9 @@ std::vector<std::string> play_to_the_end(Program& p, char answer) {
             p.press(ui::Key::enter);
         } else if (dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top()) != nullptr) {
             titles.emplace_back("?");
+            for (int n = 0; n <= ui::kMarkRestTicks; ++n) {  // somebody has seen the box
+                p.stack.tick();
+            }
             p.press(ui::Key::character, answer);
         } else if (name != "galaxy-map") {
             p.press(ui::Key::enter);  // the name of the home star
@@ -115,15 +123,11 @@ TEST_CASE("campaign chart: a choice is built with the keys and played to both en
                 p.press(n % 2 == 0 ? ui::Key::up : ui::Key::right);
             }
             REQUIRE(chart_of(p).station() == station);
-            while (chart_of(p).focus() != kStationTitle) {
-                p.press(ui::Key::tab);
-            }
+            tab_to(p, kStationTitle);
             for (const char c : words) {
                 p.press(ui::Key::character, c);
             }
-            while (chart_of(p).focus() != kChart) {
-                p.press(ui::Key::tab);
-            }
+            tab_to(p, kChart);
         };
         name_it("ending", "aaa");
         name_it("end", "bbb");
@@ -168,10 +172,7 @@ TEST_CASE("campaign chart: every ready-made story can be played to its end (need
     open_chart(p);
     for (int n = 0; n < static_cast<int>(editor::kStories); ++n) {
         INFO("story " << n);
-        while (chart_of(p).focus() != kPart + 2) {
-            p.press(ui::Key::tab);
-        }
-        p.press(ui::Key::enter);
+        press(p, kPart + 2);
         press(p, kReadyStory + n);
         const editor::Chart chart = chart_of(p).work().chart();
         const std::vector<std::string> titles = play_to_the_end(p, '1');
