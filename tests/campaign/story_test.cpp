@@ -564,8 +564,8 @@ void warns(const PackageFiles& files, std::string_view en, std::string_view de) 
     const auto opened = open_package(files);
     INFO((opened ? sentences_of((*opened)->warnings) : sentences_of(opened.error())));
     REQUIRE(opened);
-    const auto found = std::ranges::find_if((*opened)->warnings,
-                                            [&](const Problem& p) { return contains(p.sentence(false), en); });
+    const auto found =
+        std::ranges::find_if((*opened)->warnings, [&](const Problem& p) { return contains(p.sentence(false), en); });
     REQUIRE(found != (*opened)->warnings.end());
     CHECK(found->warning);
     CHECK(contains(found->sentence(true), de));
@@ -585,8 +585,7 @@ TEST_CASE("campaign story: a goal that can never be reached is told (#1959)", "[
           "cannot be reached before", "nicht zu erreichen");
     const std::string when = "\"when\": { \"is\": \"treasury\", \"who\": \"player\", \"at_least\": 500 }";
     const auto rich = [&](const char* to) { return with(small_campaign(), when, to); };
-    warns(openmoo2::test::small_files(
-              rich("\"until_turn\": 30, \"when\": { \"is\": \"turn_reached\", \"turn\": 31 }")),
+    warns(openmoo2::test::small_files(rich("\"until_turn\": 30, \"when\": { \"is\": \"turn_reached\", \"turn\": 31 }")),
           "cannot be reached before", "nicht zu erreichen");
     const std::string counter = "\"text\": \"title\", \"when\": { \"is\": \"counter\", \"variable\": \"trust\", ";
     silent(rich((counter + "\"at_least\": 10 }").c_str()), "of its counter");

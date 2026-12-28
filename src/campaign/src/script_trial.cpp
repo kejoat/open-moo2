@@ -207,8 +207,7 @@ private:
     std::string once(const scripting::EventInfo& moment, const Station& station, bool large) {
         const Trial trial(package_, station, moment.turn, large);
         scripting::ApiSession session(trial);
-        const scripting::EngineResult result =
-            engine_->run(text_, moment, session, scripting::Limits{});
+        const scripting::EngineResult result = engine_->run(text_, moment, session, scripting::Limits{});
         ++out_.trials;
         // The engine counts a large piece of work whole; the game counts the limit of a call, and so does this.
         const std::uint64_t used = std::min(result.instructions, scripting::Limits{}.instructions);
