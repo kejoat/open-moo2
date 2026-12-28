@@ -211,14 +211,18 @@ TEST_CASE("tactical screen: a click sounds as the original's field under it, on 
     REQUIRE(screen.waiting());
     using ui::ClickSound;
     const std::vector<std::pair<render::Point, ClickSound>> places{
-        {{300, 374}, ClickSound::button},                                   // AUTO
-        {{330, 456}, ClickSound::button},                                   // OPTIONS
-        {{150, 368}, ClickSound::field},                                    // the tabs
-        {{225, 368}, ClickSound::field},  {{200, 385}, ClickSound::field},  // the lines of the weapons, also without
-                                                                            // one
-        {{200, 460}, ClickSound::field},  {{56, 420}, ClickSound::field},   // the portrait
-        {{560, 420}, ClickSound::none},                                     // the radar
-        {{60, 60}, ClickSound::none},     {{330, 200}, ClickSound::none},  {{470, 400}, ClickSound::none}};
+        {{300, 374}, ClickSound::button},  // AUTO
+        {{330, 456}, ClickSound::button},  // OPTIONS
+        {{150, 368}, ClickSound::field},   // the tabs
+        {{225, 368}, ClickSound::field},
+        {{200, 385}, ClickSound::field},  // the lines of the weapons, also without
+                                          // one
+        {{200, 460}, ClickSound::field},
+        {{56, 420}, ClickSound::field},  // the portrait
+        {{560, 420}, ClickSound::none},  // the radar
+        {{60, 60}, ClickSound::none},
+        {{330, 200}, ClickSound::none},
+        {{470, 400}, ClickSound::none}};
     for (const auto& [at, sound] : places) {
         INFO("at " << at.x << "," << at.y);
         CHECK(screen.click_sound(at) == sound);
