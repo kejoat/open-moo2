@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <iterator>
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
@@ -237,4 +238,73 @@ TEST_CASE("invaders: losses and returns change the counters, never below 0", "[s
     s.deployed[1] = 3;
     invader_ship_home(s, 1);
     CHECK(s.deployed[1] == 2);
+}
+
+// The turns in which a wave leaves. `lost`: every wave is destroyed, else all its ships come home 15 turns later.
+namespace {
+
+std::vector<int> waves(const InvaderRules& r, int civilization, int difficulty, bool lost, int turns) {
+    InvaderState s;
+    Rng rng;
+    rng.set_seed(0x1357U);
+    std::vector<int> out;
+    std::array<std::int16_t, kInvaderSizes> away{};
+    int back = -1;
+    for (int turn = 1; turn <= turns; ++turn) {
+        invader_economy(s, r, turn, civilization, difficulty);
+        if (turn == back) {
+            for (int size = 0; size < kInvaderSizes; ++size) {
+                for (int n = away.at(static_cast<std::size_t>(size)); n > 0; --n) {
+                    if (lost) {
+                        invader_ship_lost(s, size, false);
+                    } else {
+                        invader_ship_home(s, size);
+                    }
+                }
+            }
+            away = {};
+        }
+        if (!invader_attack_due(s, r, rng)) {
+            continue;
+        }
+        out.push_back(turn);
+        s.pressure = 0;
+        int places = r.wave_ships;
+        for (std::size_t k = kInvaderSizes; k-- > 0;) {
+            for (; places > 0 && s.built.at(k) > s.deployed.at(k); --places) {
+                ++s.deployed.at(k);
+                ++away.at(k);
+            }
+        }
+        back = turn + 15;
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("invaders: with the repair their attacks never end, and nothing changes before (#2116)",
+          "[sim][invaders][fixes]") {
+    constexpr int kTurns = 2000, kSameUntil = 450, kLastEver = 1150;
+    InvaderRules repaired = ir();
+    repaired.fix_waves_go_on = true;
+    for (int civilization = 0; civilization < 3; ++civilization) {
+        for (int difficulty = 0; difficulty < 5; ++difficulty) {
+            for (const bool lost : {false, true}) {
+                CAPTURE(civilization, difficulty, lost);
+                const std::vector<int> original = waves(ir(), civilization, difficulty, lost, kTurns);
+                const std::vector<int> goes_on = waves(repaired, civilization, difficulty, lost, kTurns);
+                REQUIRE_FALSE(original.empty());
+                CHECK(original.back() > kSameUntil);
+                CHECK(original.back() < kLastEver);
+                CHECK(goes_on.back() > kTurns - 150);
+                const auto early = [](const std::vector<int>& all) {
+                    std::vector<int> v;
+                    std::ranges::copy_if(all, std::back_inserter(v), [](int turn) { return turn <= kSameUntil; });
+                    return v;
+                };
+                CHECK(early(goes_on) == early(original));
+            }
+        }
+    }
 }

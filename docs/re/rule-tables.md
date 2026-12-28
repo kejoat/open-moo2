@@ -352,6 +352,8 @@ resource points **2, 5, 12, 30, 75**; maximum offensive ships **4, 4, 3, 2, 2** 
   Otherwise the counter rises by 1 each turn while built offensive ships are undeployed, and the attack starts when
   `rnd(200) <= counter + 1` (counter > 0). Live: counter 1 after the first purchase; with the counter poked to 199 and ships 2 small + 1 medium the
   next turn deployed them, the counter returned to 0, the deployed counts equalled the built counts and 0x1911b1 held the stardate.
+  Because unspent points count, the waves end for good once the attack fleet has its largest size: at about turn 510 to 1,050 by level and
+  start (*hypothesis*, model of the rules, 2026-12-28; [`original-bugs.md`](original-bugs.md) R211).
 - **Target:** the victim is a weighted pick over the living players: weight = the player value at +0xa6, divided by 10 / 5 for a human at
   Tutor / Easy, x 1.5 / x 3 at Hard / Impossible, divided by 3 for a Event-luck race (byte +0x8b9); the weakest candidate is removed and the
   rest weigh (value - weakest)^2. The target star is a uniformly picked star where the victim has a colony.

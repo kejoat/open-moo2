@@ -2652,6 +2652,7 @@ void battle_step(Ctx& c) {
         bs.current_player = &ts.current_player;
         bs.attacker_in_front = ts.people_equal;
         bs.fix_lost_colony_retreat = c.r.combat.fix_lost_colony_retreat;
+        bs.fix_guardian_must_fall = c.r.combat.fix_guardian_must_fall;
         bs.run();
         // The star discoveries read the presence marks as the battles left them.
         const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));

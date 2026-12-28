@@ -458,3 +458,46 @@ TEST_CASE("battles: a computer empire that attacks as planned says why, before t
     CHECK(other.calls == std::vector<std::string>{"popup", "battle"});
     CHECK(other.seed == silent.seed);
 }
+
+// 1.31 gives the prize for every battle the guardian did not win, also when the rounds ran out and it still stands
+// (#2111). Whoever attacks: the search lets the guardian do it, a test does it the other way round as well.
+TEST_CASE("battles: the guardian's prize needs a beaten guardian with the repair", "[sim][battles][fixes]") {
+    constexpr int kOrionMark = 0x1EF;
+    for (const bool wide : {false, true}) {
+        const int guardian = (wide ? kLayout13 : kLayout8).code(SpecialOwner::guardian);
+        for (const bool fix : {false, true}) {
+            for (const bool guardian_attacks : {true, false}) {
+                for (const int result : {-1, 0, 1}) {
+                    for (const bool falls : {false, true}) {
+                        CAPTURE(wide, fix, guardian_attacks, result, falls);
+                        EconomyState s = two_empires(true);
+                        if (wide) {
+                            s.players = RecordTable(wide::kPlayer, wide::kSlots);
+                            s.num_players = 13;
+                            s.players.w8(0, 0x28, 100);
+                        }
+                        warship(s, 0, 0, 0);
+                        warship(s, 1, guardian, 0);
+                        std::vector<int> prizes;
+                        BattleEnv env;
+                        env.strategic = [&](const BattleFight&) {
+                            if (falls) {
+                                s.ships.w8(1, 0x64, 5);
+                            }
+                            return result;
+                        };
+                        env.orion_leader = [&prizes](int empire) { prizes.push_back(empire); };
+                        BattleSearch bs(s, 8, 1, 0, env);
+                        bs.fix_guardian_must_fall = fix;
+                        bs.build_presence();
+                        bs.one_battle(0, guardian_attacks ? guardian : 0, guardian_attacks ? 0 : guardian, -1, 0);
+                        const bool lost = guardian_attacks ? result <= 0 : result > 0;
+                        const bool prize = lost && (falls || !fix);
+                        CHECK(prizes == (prize ? std::vector<int>{0} : std::vector<int>{}));
+                        CHECK(s.players.u8(0, kOrionMark) == (prize ? 1 : 0));
+                    }
+                }
+            }
+        }
+    }
+}

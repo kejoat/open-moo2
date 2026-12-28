@@ -544,6 +544,68 @@ TEST_CASE("turn: the battle step leaves an asteroid field with the rule, and tel
     }
 }
 
+// The guardian and a fleet of a person that cannot destroy each other: the battle ends by its 50 rounds (#2111).
+TEST_CASE("turn: the switch reaches the battles at the guardian's star", "[sim][turn][fixes]") {
+    constexpr int kOrionMark = 0x1EF, kGuardian = 9;
+    for (const bool rule : {false, true}) {
+        for (const bool at_once : {false, true}) {
+            CAPTURE(rule, at_once);
+            TurnRules rules = classic_rules();
+            apply_rule_fixes(
+                rules, rule ? std::vector<std::string>{"fix.combat.guardian_must_fall"} : std::vector<std::string>{});
+            TurnState t = empty_state();
+            t.num_players = 2;
+            t.num_stars = 2;
+            t.options.tactical_combat_off = at_once ? 1 : 0;
+            for (int p = 0; p < 2; ++p) {
+                t.players.w8(p, 0x28, p == 0 ? 100 : 3);
+                t.players.w16(p, 0x7C7, 0xFFFF);
+            }
+            for (int c = 0; c < kColonySlotCount; ++c) {
+                t.colonies.w8(c, 0, 0xFF);
+                t.colonies.w16(c, 2, 0xFFFF);
+            }
+            for (int s = 0; s < 2; ++s) {
+                for (int k = 0; k < 5; ++k) {
+                    t.stars.w16(s, 0x4A + 2 * k, 0xFFFF);
+                }
+            }
+            for (int i = 0; i < kShipSlotCount; ++i) {
+                t.ships.w8(i, 0x64, 5);
+                t.ships.w16(i, 0x65, 0xFFFF);
+                t.ships.w16(i, 0x74, 0xFFFF);
+            }
+            t.num_ships = 2;
+            for (int i = 0; i < 2; ++i) {
+                t.ships.w8(i, 0x10, 4);
+                t.ships.w8(i, 0x13, 1);
+                t.ships.w8(i, 0x63, i == 0 ? 0 : kGuardian);
+                t.ships.w8(i, 0x64, 0);
+                t.ships.w16(i, 0x65, 0);
+                t.ships.w16(i, 0x7D, -20000);  // more than 50 rounds can do
+            }
+            TurnHooks hooks;
+            for (int step = 1; step <= kTurnStepCount; ++step) {
+                if (step != kStepTurnBattleSearch) {
+                    hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
+                }
+            }
+            int by_hand = 0;
+            hooks.tactical_battle = [&by_hand](TurnState&, EconomyState&, const BattleFight&) {
+                ++by_hand;
+                return -1;  // the rounds ran out
+            };
+            int films = 0;
+            hooks.battle_film = [&films](TurnState&, EconomyState&, const BattleFilm&) { ++films; };
+            REQUIRE(run_turn(t, rules, hooks).ok);
+            CHECK(by_hand == (at_once ? 0 : 1));
+            CHECK(t.players.u8(0, kOrionMark) == (rule ? 0 : 1));
+            CHECK(t.ships.u8(1, 0x63) == (rule ? kGuardian : 0));  // it becomes the prize
+            CHECK(films == (rule ? 0 : 1));
+        }
+    }
+}
+
 // Step 14 with a secret plan of empire 1 against a planet of empire 0, where warships stand. Empires 1 and 7 are
 // allies.
 TEST_CASE("turn: a secret plan against nobody breaks no alliance with the repair (#1256, #985)", "[sim][turn]") {

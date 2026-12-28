@@ -10794,6 +10794,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.guardian_must_fall",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "The guardian must really fall",
+				"de": "Der Wächter muss wirklich fallen"
+			},
+			"sees": {
+				"en": "You get the prize for the guardian of the special star, and its ship, although it was never destroyed.",
+				"de": "Du bekommst den Preis für den Wächter des besonderen Sterns und sein Schiff, obwohl er nie zerstört wurde."
+			},
+			"when": {
+				"en": "When the battle ends by its limit of 50 rounds and one of your ships still lives, for example because a weapon holds the guardian still.",
+				"de": "Wenn der Kampf nach seinen 50 Runden endet und eines deiner Schiffe noch lebt, etwa weil eine Waffe den Wächter festhält."
+			},
+			"right": {
+				"en": "The prize belongs to whoever destroys or captures the guardian.",
+				"de": "Der Preis gehört dem, der den Wächter zerstört oder kapert."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Looks whether the guardian is gone before the prize is given, for computer empires as well.",
+				"de": "Sieht vor dem Preis nach, ob der Wächter weg ist, auch bei Computergegnern."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-28",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R210"
+			},
+			"issue": 2111,
+			"commit": null,
+			"built": "2026-12-28",
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2111
+				},
+				{
+					"date": "2026-12-28",
+					"event": "built",
+					"issue": 2111,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.combat.modes_hold_fire",
 			"state": "switch",
 			"group": "combat",
@@ -11415,6 +11471,62 @@
 					"date": "2026-12-27",
 					"event": "built",
 					"issue": 1797,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.invaders.waves_go_on",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Invaders never stop attacking",
+				"de": "Invasoren hören nie auf anzugreifen"
+			},
+			"sees": {
+				"en": "In a very long game the invaders stop coming, although they get richer and richer.",
+				"de": "In einem sehr langen Spiel kommen die Invasoren nicht mehr, obwohl sie immer reicher werden."
+			},
+			"when": {
+				"en": "From about turn 500 to 1,050 on, earlier on the harder levels.",
+				"de": "Etwa ab Spielzug 500 bis 1.050, auf schwereren Stufen früher."
+			},
+			"right": {
+				"en": "Probably they should go on: the rule compares their fleet with all they own, and counts points they cannot spend any more.",
+				"de": "Vermutlich sollten sie weitermachen: Die Regel vergleicht ihre Flotte mit allem Besitz und zählt Punkte mit, die sie nicht mehr ausgeben können."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Points for which nothing is left to buy do not count. Before that turn nothing changes.",
+				"de": "Punkte, für die es nichts mehr zu kaufen gibt, zählen nicht. Vor diesem Spielzug ändert sich nichts."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-28",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R211"
+			},
+			"issue": 2116,
+			"commit": null,
+			"built": "2026-12-28",
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2116
+				},
+				{
+					"date": "2026-12-28",
+					"event": "built",
+					"issue": 2116,
 					"commit": null
 				}
 			]
@@ -13536,6 +13648,24 @@
 					"note": {
 						"en": "The empire a monster bombed no longer counts as having a bad event of its own, so it can draw others again.",
 						"de": "Das von einem Monster bombardierte Reich gilt nicht mehr als von einem schlechten Ereignis betroffen und kann wieder andere bekommen."
+					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2113,
+					"note": {
+						"en": "A monster that is still there when a battle ends by its 50 rounds is no longer told as beaten.",
+						"de": "Ein Monster, das nach den 50 Runden eines Kampfes noch da ist, gilt in den Nachrichten nicht mehr als besiegt."
+					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2115,
+					"note": {
+						"en": "A monster that the guardian, the invaders or another monster destroys is told as gone.",
+						"de": "Ein Monster, das der Wächter, die Invasoren oder ein anderes Monster zerstören, wird als verschwunden gemeldet."
 					}
 				}
 			]

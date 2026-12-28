@@ -143,6 +143,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.combat.fighters_reload",
                                                      "fix.combat.fled_ship_saved",
                                                      "fix.combat.frozen_ship_out",
+                                                     "fix.combat.guardian_must_fall",
                                                      "fix.combat.hidden_ship_untouchable",
                                                      "fix.combat.immobile_ship_end",
                                                      "fix.combat.initiative_fraction",
@@ -210,6 +211,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.invaders.counts_less",
                                                      "fix.invaders.home_fighters",
                                                      "fix.invaders.tables_in_save",
+                                                     "fix.invaders.waves_go_on",
                                                      "fix.leaders.captured_on_the_way",
                                                      "fix.leaders.discovery_first",
                                                      "fix.leaders.gone_stays_gone",
@@ -300,6 +302,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.invaders.home_fighters"));
     CHECK_FALSE(find_rule_option(reg, "fix.invaders.home_fighters")->recommended);
     CHECK(validate_rule_options(reg, RuleMode::classic, {"fix.invaders.home_fighters"}));
+    std::erase(remake_recommended, "fix.invaders.waves_go_on");  // very long games get harder (#2116)
+    CHECK(held_back("fix.invaders.waves_go_on"));
+    CHECK_FALSE(find_rule_option(reg, "fix.invaders.waves_go_on")->recommended);
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));
     // A repair of what only Classic does (#1233): the Remake neither offers nor takes it.
     constexpr const char* kZoom = "fix.events.arrival_without_zoom";

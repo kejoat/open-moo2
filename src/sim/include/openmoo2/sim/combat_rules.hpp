@@ -70,10 +70,11 @@ struct CombatRules {
     bool fix_bombing_loads = false;        // fix.combat.bombing_loads (#835)
     bool fix_minefield_winner = false;     // fix.combat.minefield_winner (#833)
     bool fix_lost_colony_retreat = false;  // fix.combat.lost_colony_retreat (#1629)
+    bool fix_guardian_must_fall = false;   // fix.combat.guardian_must_fall (#2111)
     bool fix_captured_on_the_way = false;  // fix.leaders.captured_on_the_way (#816)
-    bool fix_monster_news = false;         // fix.events.monster_news: also when nobody is left (#825)
-    bool fix_waste_for_all = false;        // fix.events.waste_for_all (#826)
-    bool whole_numbers = false;            // use_whole_numbers: the biological hits stop at 32,767
+    bool fix_monster_news = false;   // fix.events.monster_news: every end, and only a real one (#825, #2113, #2115)
+    bool fix_waste_for_all = false;  // fix.events.waste_for_all (#826)
+    bool whole_numbers = false;      // use_whole_numbers: the biological hits stop at 32,767
     DistanceWeight distance = DistanceWeight::as_original;  // opt.combat.distance_counts_* (#731, #1699)
     BlackHoleTie black_hole_tie{};                          // opt.combat.black_holes_* (#756)
     bool computer_destroys_planets = false;                 // opt.combat.computer_destroys_planets (#1499)

@@ -213,3 +213,100 @@ TEST_CASE("13 empires: a monster beaten in a battle worked out at once is told w
         }
     }
 }
+
+// Two fleets in a battle worked out at once; tells what the news hear of monsters (side, empire that beat it).
+namespace {
+
+struct Side {
+    int owner = 0, ships = 1, hull = 0;
+    bool tough = false;   // never destroyed: the battle ends by its 50 rounds
+    bool wanders = true;  // a guard of a planet has no drive
+};
+
+struct Heard {
+    std::vector<std::array<int, 2>> told{};
+    int result = 0;
+};
+
+Heard battle_of(const Side& attacker, const Side& defender, bool repaired) {
+    EconomyState s = world(false);
+    for (int tech = 0; tech < 0xD4; ++tech) {
+        s.players.w8(1, 0x117 + tech, 3);
+    }
+    BattleFight f;
+    f.star = 2;
+    f.attacker = attacker.owner;
+    f.defender = defender.owner;
+    int slot = 0;
+    for (const Side* side : {&attacker, &defender}) {
+        for (int n = 0; n < side->ships; ++n, ++slot) {
+            for (int k = 0; slot > 0 && k < s.ships.record_size(); ++k) {
+                s.ships.w8(slot, k, s.ships.u8(0, k));
+            }
+            s.ships.w8(slot, 0x10, side->hull);
+            s.ships.w8(slot, 0x13, side->wanders ? 1 : 0);
+            s.ships.w8(slot, 0x63, side->owner);
+            s.ships.w16(slot, 0x65, 2);
+            s.ships.w16(slot, 0x7D, side->tough ? -20000 : 0);
+            (side == &attacker ? f.fa : f.fd).push_back(slot);
+        }
+    }
+    s.num_ships = slot;
+    CombatRules combat = rules().combat;
+    combat.fix_monster_news = repaired;
+    Heard heard;
+    CampaignCombatEnv hooks;
+    hooks.monster = [&heard](int side, int planet, int winner) {
+        CHECK(planet == -1);
+        heard.told.push_back({side, winner});
+    };
+    heard.result = campaign_strategic_combat(s, f, kStars, 1, combat, rules().design, hooks);
+    return heard;
+}
+
+}  // namespace
+
+TEST_CASE("event fixes: a monster that is still there was not beaten (#2113)", "[sim][battles][fixes]") {
+    using Told = std::vector<std::array<int, 2>>;
+    for (int monster = 10; monster <= 14; ++monster) {
+        CAPTURE(monster);
+        const Side beast{.owner = monster, .tough = true};
+        const Side fleet{.owner = 0, .tough = true};  // an empire that knows nothing yet
+        const Heard before = battle_of(beast, fleet, false);
+        CHECK(before.result == -1);  // the rounds ran out: the attacker counts as beaten
+        CHECK(before.told == Told{{monster, 0}});
+        const Heard after = battle_of(beast, fleet, true);
+        CHECK(after.result == -1);
+        CHECK(after.told.empty());
+        // One that really falls is told, with and without the switch.
+        const Side weak{.owner = monster};
+        const Side strong{.owner = 1, .ships = 40, .hull = 5};
+        for (const bool repaired : {false, true}) {
+            CHECK(battle_of(weak, strong, repaired).told == Told{{monster, 1}});
+            CHECK(battle_of(strong, weak, repaired).told == Told{{monster, 1}});
+        }
+    }
+}
+
+TEST_CASE("event fixes: a monster that no empire destroys is told as gone (#2115)", "[sim][battles][fixes]") {
+    using Told = std::vector<std::array<int, 2>>;
+    const Told gone{{10, -1}};
+    const int guardian = kLayout8.code(SpecialOwner::guardian);
+    const int raiders = kLayout8.code(SpecialOwner::invaders);
+    const Side beast{.owner = 10};
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const Told told = repaired ? gone : Told{};
+        CHECK(battle_of({.owner = guardian}, beast, repaired).told == told);
+        CHECK(battle_of(beast, {.owner = guardian}, repaired).told == told);
+        const Side wave{.owner = raiders, .ships = 40, .hull = 5};
+        CHECK(battle_of(wave, beast, repaired).told == told);
+        CHECK(battle_of(beast, wave, repaired).told == told);
+        const Side others{.owner = 13, .ships = 40, .hull = 5, .wanders = false};
+        CHECK(battle_of(others, beast, repaired).told == told);
+        CHECK(battle_of(beast, others, repaired).told == told);
+        // The guard of a planet was never in the news, and nobody is gone while both stand.
+        CHECK(battle_of({.owner = guardian}, {.owner = 10, .wanders = false}, repaired).told.empty());
+        CHECK(battle_of({.owner = raiders, .tough = true}, {.owner = 10, .tough = true}, repaired).told.empty());
+    }
+}

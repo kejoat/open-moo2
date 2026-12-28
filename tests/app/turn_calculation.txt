@@ -40,6 +40,7 @@ recommended fix.combat.fighters_own_target
 recommended fix.combat.fighters_reload
 recommended fix.combat.fled_ship_saved
 recommended fix.combat.frozen_ship_out
+recommended fix.combat.guardian_must_fall
 recommended fix.combat.hidden_ship_untouchable
 recommended fix.combat.immobile_ship_end
 recommended fix.combat.initiative_fraction
@@ -216,6 +217,7 @@ none -fix.combat.fighters_own_target
 none -fix.combat.fighters_reload
 none -fix.combat.fled_ship_saved
 none -fix.combat.frozen_ship_out
+none -fix.combat.guardian_must_fall
 none -fix.combat.hidden_ship_untouchable
 none -fix.combat.immobile_ship_end
 none -fix.combat.initiative_fraction

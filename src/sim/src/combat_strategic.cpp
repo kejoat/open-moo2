@@ -43,17 +43,28 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     } else {
         s_.defender_player = SB.i8(fd.at(0), 0x63);
     }
+    // fix.events.monster_news: a wandering monster beaten by a side that is no empire is told as gone (#2115).
+    const auto roams = [&SB, &lay](int side, const std::vector<int>& fleet) {
+        return lay.from_monsters(side) && !fleet.empty() && SB.u8(fleet.at(0), 0x13) != 0;
+    };
+    const auto tell_gone = [this, &roams, &lay](int side, const std::vector<int>& fleet, int by) {
+        if (r_.fix_monster_news && lay.special(by) && roams(side, fleet)) {
+            strategic.monster(side, -1, -1);
+        }
+    };
     // Owner 9 against another computer-only side: the other side's ships just go.
     if (lay.is(SpecialOwner::guardian, s_.attacker_player) && lay.special(s_.defender_player)) {
         for (int k = 0; k < nd; ++k) {
             strategic.kill_ship(fd.at(static_cast<std::size_t>(k)));
         }
+        tell_gone(s_.defender_player, fd, s_.attacker_player);
         return 1;
     }
     if (lay.is(SpecialOwner::guardian, s_.defender_player) && lay.special(s_.attacker_player)) {
         for (int k = 0; k < na; ++k) {
             strategic.kill_ship(fa.at(static_cast<std::size_t>(k)));
         }
+        tell_gone(s_.attacker_player, fa, s_.defender_player);
         return -1;
     }
     OPENMOO2_LOG_TRACE("sim",
@@ -190,6 +201,14 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         }
     }
     // A lost side of owner 10 or higher (a monster) is told to the game.
+    const auto lives = [this, &Q](int side) {
+        for (int i = 0; i < s16(s_.count); ++i) {
+            if (Q.u8(i, qf::owner) == side && Q.u8(i, qf::state) == 0 && Q.i16(i, qf::ship) != -1) {
+                return true;
+            }
+        }
+        return false;
+    };
     if (result >= 1 && !lay.special(s_.attacker_player) && lay.from_monsters(s_.defender_player) &&
         SB.u8(fd.at(0), 0x13) != 0) {
         result = 1;
@@ -198,20 +217,27 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     if (result <= -1 && !lay.special(s_.defender_player) && lay.from_monsters(s_.attacker_player) &&
         SB.u8(fa.at(0), 0x13) != 0) {
         result = -1;
-        strategic.monster(s_.attacker_player, -1, s_.defender_player);
-    }
-    // fix.events.monster_news: a monster that falls together with the last defender is told as beaten, too.
-    if (result == 0 && r_.fix_monster_news && !fa.empty() && !fd.empty() &&
-        lay.from_monsters(s_.attacker_player) != lay.from_monsters(s_.defender_player)) {
-        const bool attacks = lay.from_monsters(s_.attacker_player);
-        const int beast = attacks ? s_.attacker_player : s_.defender_player;
-        const int other = attacks ? s_.defender_player : s_.attacker_player;
-        bool lives = false;
-        for (int i = 0; i < s16(s_.count); ++i) {
-            lives = lives || (Q.u8(i, qf::owner) == beast && Q.u8(i, qf::state) == 0 && Q.i16(i, qf::ship) != -1);
+        // The original tells it as beaten also when the rounds ran out and it is still there (#2113).
+        if (!r_.fix_monster_news || !lives(s_.attacker_player)) {
+            strategic.monster(s_.attacker_player, -1, s_.defender_player);
         }
-        if (!lives && !lay.special(other) && SB.u8(attacks ? fa.at(0) : fd.at(0), 0x13) != 0) {
-            strategic.monster(beast, -1, other);
+    }
+    if (r_.fix_monster_news) {
+        // A monster that falls together with the last defender is told as beaten, too (#825).
+        if (result == 0 && !lay.special(s_.defender_player) && roams(s_.attacker_player, fa) &&
+            !lives(s_.attacker_player)) {
+            strategic.monster(s_.attacker_player, -1, s_.defender_player);
+        }
+        if (result == 0 && !lay.special(s_.attacker_player) && roams(s_.defender_player, fd) &&
+            !lives(s_.defender_player)) {
+            strategic.monster(s_.defender_player, -1, s_.attacker_player);
+        }
+        // Destroyed by the invaders or by another monster (#2115).
+        if (!lives(s_.attacker_player)) {
+            tell_gone(s_.attacker_player, fa, s_.defender_player);
+        }
+        if (!lives(s_.defender_player)) {
+            tell_gone(s_.defender_player, fd, s_.attacker_player);
         }
     }
     // The summary of the battle.

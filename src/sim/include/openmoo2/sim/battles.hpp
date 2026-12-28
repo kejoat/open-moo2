@@ -143,6 +143,8 @@ public:
     bool attacker_in_front = false;
     // fix.combat.lost_colony_retreat: a colony that a battle destroyed counts no more for its side's retreat.
     bool fix_lost_colony_retreat = false;
+    // fix.combat.guardian_must_fall: no prize while the guardian is still at its star (the limit of 50 rounds, #2111).
+    bool fix_guardian_must_fall = false;
 
     // ---- the parts, public for tests ----
     void build_presence();
@@ -178,6 +180,8 @@ private:
     void kill_noncombat(const std::vector<int>& fleet);
     void speech(int attacker, int defender);
     void reset_presence(int star, int side);
+    // The empire has beaten the guardian: its mark and the prize.
+    void guardian_beaten(int star, int guardian, int empire);
     void pay_monster(int player, int from, int to);
     void update_needs(int star, int a, int b);
     [[nodiscard]] bool human(int p) const;

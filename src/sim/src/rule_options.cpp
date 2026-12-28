@@ -337,6 +337,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Ein eingefrorenes Schiff kann geentert werden, und sein Störsender und seine Rückzugssperre arbeiten "
      "weiter. Der Verlust einer von zwei Einfrierwaffen befreit beide Opfer. Behoben: Kein Entern, diese Geräte ruhen, "
      "und eine verlorene Waffe befreit ein Schiff. Ändert Kämpfe."},
+    {"fix.combat.guardian_must_fall", F, false, true, "The guardian must really fall",
+     "Der Wächter muss wirklich fallen",
+     "1.31: a battle ends after 50 rounds. If your fleet, or a part of it, still lives then, you get the prize for the "
+     "guardian of the special star although it stands there unharmed, for example because a weapon held it still. "
+     "Fix: only who destroys or captures it gets the prize, computer players too.",
+     "1.31: Ein Kampf endet nach 50 Runden. Lebt deine Flotte dann noch, auch nur ein Teil, bekommst du den Preis für "
+     "den Wächter des besonderen Sterns, obwohl er unversehrt dasteht, etwa weil eine Waffe ihn festhielt. Behoben: "
+     "Nur wer ihn zerstört oder kapert, bekommt den Preis, auch bei Computergegnern."},
     {"fix.combat.hidden_ship_untouchable", F, false, true, "Fully hidden ships are out of reach",
      "Ganz verborgene Schiffe sind unerreichbar",
      "1.31: a fully hidden ship cannot be shot at, but a player can board it, and area weapons and explosions "
@@ -833,6 +841,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Nach dem Laden zahlen die Invasoren wieder volle Preise und bauen kleine Schiffe nach, die sie schon "
      "aufgegeben hatten. Ein neues Spiel ohne Neustart des Programms beginnt mit ihren gesenkten Preisen. Behoben: "
      "Ihre Preise und Grenzen werden mit dem Spiel gespeichert, und ein neues Spiel beginnt von vorn."},
+    {"fix.invaders.waves_go_on", F, false, true, "Invaders never stop attacking", "Invasoren hören nie auf anzugreifen",
+     "1.31: the invaders attack only while their fleet is worth a quarter of all they own, points not spent included. "
+     "In very long games the fleet has its largest size, the points pile up, and no attack comes any more: from about "
+     "turn 500 to 1,050 on, earlier on the harder levels. Fix: points for which nothing is left to buy do not count. "
+     "Games beyond that turn get harder. Not recommended for now in either mode.",
+     "1.31: Die Invasoren greifen nur an, solange ihre Flotte ein Viertel ihres ganzen Besitzes wert ist, nicht "
+     "ausgegebene Punkte mitgezählt. In sehr langen Spielen hat die Flotte ihre volle Größe, die Punkte häufen sich, "
+     "und es kommt kein Angriff mehr: etwa ab Spielzug 500 bis 1.050, auf schwereren Stufen früher. Behoben: Punkte, "
+     "für die es nichts mehr zu kaufen gibt, zählen nicht. Spiele über diesen Spielzug hinaus werden schwerer. Vorerst "
+     "in keinem Modus empfohlen."},
     {"fix.leaders.captured_on_the_way", F, true, true, "No leader for a captured ship",
      "Kein Anführer für ein gekapertes Schiff",
      "1.31: a leader still on the way to a ship that the enemy captures travels on, arrives there and serves the "
@@ -1773,13 +1791,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 6> kHeldBack{
+constexpr std::array<std::string_view, 7> kHeldBack{
     "fix.ai.ships_on_order",            // the computer players end with a third fewer warships (#1737)
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
     "fix.combat.bombing_loads",         // bombing gets twice as strong for everybody (#835)
     "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
     "fix.invaders.home_fighters",       // the last battle gets harder: the owner's decision (#739)
+    "fix.invaders.waves_go_on",         // very long games get harder: the owner has to decide (#2116)
 };
 
 // Repairs of what only Classic does; the Remake has nothing to repair there. The register's check reads this list too.

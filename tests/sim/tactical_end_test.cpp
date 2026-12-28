@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The end of a tactical battle with a ship that has no combat speed whatever its drive (docs/re/original-bugs.md L10):
 // the original adds drive points for ever there; the port must come back with the ship's drive as it was.
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <string>
@@ -224,5 +226,35 @@ TEST_CASE("tactical: an anti-missile weapon at a missile of its own side does no
         TacticalTestAccess::fire_at_stack(b, 2, 0);
         CHECK(S.u8(2, sf::weapon(0, sf::w_shots)) == 0);
         CHECK((K.i16(0, mf::count) == 200) == (stack_owner_is_firer != 0));
+    }
+}
+
+TEST_CASE("tactical end: a monster that is still there was not beaten (#2113)", "[sim][tactical][fixes]") {
+    constexpr int kCampaignDrive = 0x13, kMonster = 10, kEmpire = 0;
+    for (const bool repaired : {false, true}) {
+        for (const bool falls : {false, true}) {
+            CAPTURE(repaired, falls);
+            Ended e;
+            CombatState& c = e.setup.state.combat;
+            c.attacker_player = kMonster;
+            c.defender_player = kEmpire;
+            e.fight.attacker = kMonster;
+            e.fight.defender = kEmpire;
+            for (const int part : {sf::owner, sf::original_owner}) {
+                c.ships.w8(1, part, kMonster);
+                c.ships.w8(2, part, kEmpire);
+            }
+            c.ships.w8(1, sf::removed, falls ? 5 : 0);
+            c.ship_tab.w8(1, kCampaignDrive, 1);  // it wanders
+            CombatRules combat = classic().combat;
+            combat.fix_monster_news = repaired;
+            e.campaign.combat = &combat;
+            std::vector<std::array<int, 3>> told;
+            TacticalCampaignEnv env;
+            env.monster = [&told](int side, int planet, int winner) { told.push_back({side, planet, winner}); };
+            CHECK(tactical_end_of_combat(e.tables, e.setup, e.fight, -1, e.campaign, env) == -1);
+            CHECK(told.size() == (falls || !repaired ? 1U : 0U));
+            CHECK(std::ranges::all_of(told, [](const auto& t) { return t == std::array{kMonster, -1, kEmpire}; }));
+        }
     }
 }
