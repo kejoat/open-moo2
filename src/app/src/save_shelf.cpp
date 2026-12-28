@@ -15,6 +15,7 @@
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
@@ -201,6 +202,15 @@ struct Wanted {
     fs::file_time_type written{};
 };
 
+// Why a folder could not be listed. Too long comes first: Windows then says that there is no such folder (#2094).
+Shelf::Trouble trouble_of(const fs::path& folder, const std::error_code& ec) {
+    if (path_too_long(folder, kShortFolderPath, ec)) {
+        return Shelf::Trouble::too_long;
+    }
+    return ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory ? Shelf::Trouble::missing
+                                                                                          : Shelf::Trouble::unreadable;
+}
+
 // The saves of a folder, the newest first, and whether it could be read.
 struct Listed {
     std::vector<std::pair<fs::file_time_type, fs::path>> files{};
@@ -211,14 +221,16 @@ Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
     std::error_code ec;
     fs::directory_iterator it(dir, ec);
     if (ec) {
-        out.trouble = ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory
-                          ? Shelf::Trouble::missing
-                          : Shelf::Trouble::unreadable;
+        out.trouble = trouble_of(dir, ec);
         return out;
     }
     for (const fs::directory_iterator end; !ec && it != end && !room.dropped(); it.increment(ec)) {
         std::error_code one;
         if (named_like_a_save(it->path()) && it->is_regular_file(one) && listed_name(it->path())) {
+            // The folder can be short enough to be listed and a file in it too long to be opened.
+            if (path_too_long(it->path(), kShortFilePath)) {
+                out.trouble = Shelf::Trouble::too_long;
+            }
             const auto time = it->last_write_time(one);
             out.files.emplace_back(one ? fs::file_time_type::min() : time, it->path());
         }
@@ -292,7 +304,8 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     std::vector<std::pair<fs::file_time_type, fs::path>> rest;
     for (const fs::path& dir : dirs) {
         Listed listed = saves_in(dir, room);
-        if (dir == folders.own && listed.trouble == Shelf::Trouble::unreadable) {
+        if (dir == folders.own &&
+            (listed.trouble == Shelf::Trouble::unreadable || listed.trouble == Shelf::Trouble::too_long)) {
             trouble(listed.trouble);  // a missing one waits for the first save
         }
         for (auto& [time, file] : listed.files) {
@@ -386,9 +399,7 @@ Errand<FolderContent> read_folder(fs::path folder, bool nearest) {
         }
         fs::directory_iterator it(found.path, ec);
         if (ec) {
-            found.trouble = ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory
-                                ? Shelf::Trouble::missing
-                                : Shelf::Trouble::unreadable;
+            found.trouble = trouble_of(found.path, ec);
         }
         for (const fs::directory_iterator end; !ec && it != end; it.increment(ec)) {
             constexpr std::size_t kTold = 500;  // entries between two signs of life

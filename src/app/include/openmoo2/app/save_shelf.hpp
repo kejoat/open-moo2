@@ -87,7 +87,7 @@ private:
 
 // The saves of a place as they are read: the one written last first, always, so a list only grows at its end.
 struct Shelf {
-    enum class Trouble : std::uint8_t { none, unreadable, missing };
+    enum class Trouble : std::uint8_t { none, unreadable, missing, too_long };
     std::vector<ReadSave> saves{};
     std::size_t files = 0;     // so many there are to read
     std::size_t left_out = 0;  // of a folder with very many saves: older ones that are not shown

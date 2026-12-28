@@ -22,6 +22,7 @@
 
 #include "../campaign/campaign_support.hpp"
 #include "../held_file.hpp"
+#include "../long_folder.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/errand.hpp"
@@ -29,11 +30,15 @@
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/ui/load_screen.hpp"
 #include "running_game.hpp"
 
 using namespace openmoo2;
@@ -95,6 +100,19 @@ Game quiet_game(const std::string& name) {
     g.options.headless = true;
     fs::create_directories(g.root);
     return g;
+}
+
+// A click in the middle of a field of the page.
+ui::Transition click_on(ui::LoadScreen& screen, render::Rect at) {
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.clicks = 1;
+    e.pos = {at.x + at.w / 2, at.y + at.h / 2};
+    e.type = ui::InputEvent::Type::mouse_down;
+    ui::Transition down = screen.handle(e);
+    e.type = ui::InputEvent::Type::mouse_up;
+    ui::Transition up = screen.handle(e);
+    return down.kind != ui::Transition::Kind::stay ? std::move(down) : std::move(up);
 }
 
 // The place with this title on the page of the places.
@@ -205,7 +223,7 @@ TEST_CASE("load page: a folder is chosen, read, remembered and not changed", "[a
     const ui::LoadLines lines = host->saves();
     CHECK(tags_of(lines) == std::vector<std::string>{"SAVE1.GAM", "SAVE1.GAM.backup", "KEPT4.GAM"});
     CHECK(lines.lines[0].row.name == "far away");
-    CHECK(lines.note == content::to_utf8(stick / "games"));
+    CHECK(lines.path == content::to_utf8(stick / "games"));
     CHECK(state_of_folder(stick) == before);
 
     // Another one is remembered, and the page of the places offers it.
@@ -622,4 +640,86 @@ TEST_CASE("load page: no line names one of several people", "[app][load-page][ho
             CHECK((line.tag.find('3') == std::string::npos || line.row.name == "our evening"));  // his own words stay
         }
     }
+}
+
+TEST_CASE("load page: a folder past 300 letters is read, its saves load, and saving goes there (#2094)",
+          "[app][load-page][long-path]") {
+    if (!long_paths_usable()) {
+        SKIP("long paths are switched off in this Windows");
+    }
+    Game g = quiet_game("openmoo2-shelf-long");
+    const fs::path deep = test::long_folder(g.root.parent_path() / "far");
+    put(deep / u8"Жук.GAM", 9, 35007, 1);
+    g.session.options.load_folder = content::to_utf8(deep.parent_path());
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->take_place(host->places().size() - 1);
+    host->enter_folder(line_named(host->folder(), content::to_utf8(deep.filename())));
+    const ui::FolderLines folder = host->folder();
+    CHECK(folder.can_take);
+    CHECK(folder.lines.size() == 1);
+    host->take_folder();
+    REQUIRE(host->saves().lines.size() == 1);
+    CHECK(host->load(0).kind == ui::Transition::Kind::restart);
+    // The player's own folder that deep: a slot, the settings and a campaign.
+    g.session.save_dir = deep;
+    CHECK(app::save_to_slot(g.session, 3, "far away").empty());
+    CHECK(app::read_save_slot(deep / "SAVE3.omsave", 3).state == app::SlotState::ready);
+    app::SettingsFile settings{deep / "openmoo2.ini"};
+    CHECK(settings.save(ComfortSettings{}).empty());
+    CHECK(fs::exists(deep / "openmoo2.ini"));
+    fs::copy(fs::path(OPENMOO2_SOURCE_DIR) / "docs" / "design" / "campaign-format" / "one-map", deep / "campaign",
+             fs::copy_options::recursive);
+    CHECK(campaign::read_folder(deep / "campaign").has_value());
+}
+
+TEST_CASE("load page: where Windows refuses long paths the folder says so, not that it is gone (#2094)",
+          "[app][load-page][long-path]") {
+    Game g = quiet_game("openmoo2-shelf-too-long");
+    const fs::path deep = test::long_folder(g.root.parent_path() / "far");  // never made: the system cannot open it
+    g.session.options.load_folder = content::to_utf8(deep);
+    const LongPathsAssumedOff off;
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->take_place(place_named(*host, "Last Folder"));
+    CHECK(host->saves().note.find("too long") != std::string::npos);
+}
+
+TEST_CASE("load page: the only save of a playthrough goes while the list is open: back to the playthroughs (#2095)",
+          "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-gone");
+    put(g.root / "SAVE1.GAM", 7, 35001, 1);
+    put(g.root / "SAVE2.GAM", 8, 35002, 2);
+    ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
+    REQUIRE(screen.page() == ui::LoadPage::games);
+    click_on(screen, ui::load_button_rect(0));
+    REQUIRE(screen.page() == ui::LoadPage::saves);
+    REQUIRE(screen.saves().lines.size() == 1);
+    SECTION("the file is gone") {
+        fs::remove(g.root / "SAVE1.GAM");
+    }
+    SECTION("the file is damaged") {
+        std::ofstream(g.root / "SAVE1.GAM", std::ios::binary | std::ios::trunc) << "cut";
+    }
+    CHECK(click_on(screen, ui::load_row_rect(ui::LoadPage::saves, 0)).kind == ui::Transition::Kind::push);
+    CHECK(screen.page() == ui::LoadPage::games);
+    CHECK_FALSE(screen.games().games.empty());
+}
+
+TEST_CASE("load page: a save that another program holds keeps its line in its playthrough (#2095)",
+          "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-held-line");
+    put(g.root / "SAVE1.GAM", 7, 35001, 1);
+    put(g.root / "SAVE2.GAM", 8, 35002, 2);
+    ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
+    click_on(screen, ui::load_button_rect(0));
+    REQUIRE(screen.saves().lines.size() == 1);
+    {
+        const test::HeldFile held(g.root / "SAVE1.GAM");
+        if (!held.holds()) {
+            SKIP("this system cannot hold a file");
+        }
+        CHECK(click_on(screen, ui::load_row_rect(ui::LoadPage::saves, 0)).kind == ui::Transition::Kind::push);
+        CHECK(screen.page() == ui::LoadPage::saves);
+        CHECK(screen.saves().lines.size() == 1);
+    }
+    CHECK(click_on(screen, ui::load_row_rect(ui::LoadPage::saves, 0)).kind == ui::Transition::Kind::restart);
 }
