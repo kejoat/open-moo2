@@ -18,7 +18,7 @@ py -3 -I local/tmp/heavy.py --light -- py -3 -I original/tools/balance.py batch 
 
 The program is the ordinary test program of the joined batch (`windows-checked`). The command
 
-1. plays 1200 games under the original's rules and under the recommended ones (27 minutes with 8 programs at a time on 2026-12-28; called again it goes on where it stopped),
+1. plays 1200 games under the original's rules and under the recommended ones (24 and 34 minutes with 8 programs at a time on 2026-12-28; called again it goes on where it stopped),
 2. prints the sum: original against recommended,
 3. with `--before`, prints the recommended rules of the batch before against those of now. The games are the same, so where nothing changed they are
    equal to the last number, and a change of half a percent shows. This is the table to look at for a single change,
@@ -82,21 +82,28 @@ An early difference in a single game can come from that; over many maps it evens
 
 ## What was found on 2026-12-28 (batch 154)
 
-Differences per computer empire against the original's rules in percent, ± the range of 19 of 20 cases; 1104 games under each set of rules, 553 of them with a person.
+Differences per computer empire against the original's rules in percent, ± the range of 19 of 20 cases, 300 turns.
 
 | Recommended rules | people T200 | T250 | T300 | production T250 | T300 | research T300 | the person's people T300 |
 |---|---|---|---|---|---|---|---|
-| as they were in 154 | -1.6 ±1.2 | -5.6 ±1.7 | -11.1 ±2.3 | -10 ±4 | -18 ±4 | -23 ±4 | +10 ±9 |
-| without `fix.research.ai_quirks` | 0.0 ±1.3 | -2.0 ±1.9 | -4.9 ±2.5 | -5 ±3 | -9 ±4 | -7 ±5 | +23 ±11 |
-| and without `fix.turn.economy_step_first` | +0.8 ±1.2 | +0.1 ±1.7 | -1.3 ±2.4 | 0 ±4 | +3 ±6 | -2 ±5 | +15 ±10 |
-| and without `fix.invaders.counts_less` | +1.1 ±1.2 | +1.1 ±1.7 | +0.3 ±2.4 | +1 ±4 | +4 ±6 | -2 ±5 | +5 ±9 |
+| as they were in 154 | -1.9 ±1.1 | -5.6 ±1.6 | -11.1 ±2.1 | -9 ±3 | -18 ±4 | -20 ±4 | +9 ±10 |
+| without `fix.research.ai_quirks` | -1.4 ±1.2 | -3.3 ±1.7 | -5.8 ±2.2 | -8 ±3 | -9 ±4 | -12 ±4 | +10 ±9 |
+| and without `fix.turn.economy_step_first` | +0.7 ±1.1 | 0.0 ±1.6 | -1.2 ±2.3 | 0 ±4 | +3 ±6 | -1 ±5 | +14 ±9 |
+| and without `fix.invaders.counts_less` | +1.1 ±1.1 | +1.1 ±1.6 | +0.4 ±2.3 | +1 ±4 | +3 ±6 | -1 ±5 | +4 ±9 |
 
-- **`fix.research.ai_quirks`** repairs two things. The comparison of levels costs nothing measurable; that each empire estimates the time with its own research costs
-  7 ±3 percent of the people and 17 ±6 of the production at turn 300 (a trial program, #2092). Why the right numbers make a slower game is not known.
-- **`fix.turn.economy_step_first`**: in 1.31 a colony whose list ran empty in this turn is on trade goods when the money is booked. For the computer empires such
+Every line is the same 1200 games (0 to 1199 of the list, 600 with a person), all whole. The first line was played by the program of 154, the other three by that of 155.
+
+- **`fix.research.ai_quirks`** alone on the original's rules (919 games): people -9.4 ±2.4, production -16 ±4, research -20 ±5 at turn 300. It repairs two things: the
+  comparison of levels costs nothing measurable, the estimate of time with each empire's own research does (a trial program, #2092). Why the right numbers make a slower game is not known.
+- **`fix.turn.economy_step_first`** (1158 games of 154, with and without it, both without the research switch): people -4.8 ±1.9, production -11 ±4, money in the treasury -13 ±3 at turn 250.
+  In 1.31 a colony whose list ran empty in this turn is on trade goods when the money is booked. For the computer empires such
   colonies hold industry worth 7 percent of all booked money at turn 50 and 62 percent at turn 300; with the switch 0.3 percent.
-- **`fix.invaders.counts_less`** acts on the two easiest levels only: alone it gives the person 27 ±12 percent more people at turn 300 and the computer empires 11 ±5 percent fewer.
-- 155 against 154 with the recommended rules: people +0.1 ±0.3, production -0.1 ±0.5, research +0.3 ±0.6 at turn 300 (1104 games).
+- **`fix.invaders.counts_less`** acts mostly on the two easiest levels, where a person's people count little: alone it gives him 31 ±8 percent more people at turn 300 and the computer
+  empires 14 ±4 percent fewer (240 games). On the others it acts only through an empire with the pick for luck, whose weight is divided by three: +2 ±3 for the person (360 games).
+- **Still open:** on the two easiest levels the person's people are +13 ±10 at turn 300 also without all three; the cause is not known.
+- **155 against 154** with the recommended rules: 1030 of 1200 games the same to the last number; people 0.0 ±0.3, production +0.3 ±0.5, research 0.0 ±0.7 at turn 300.
+  With the original's rules all 1200 are the same.
+@@156@@
 - A game of the Remake without any switch went exactly like one of Classic without fixes in all 24 games compared (2 to 8 empires, 300 turns).
 
 **Not measured:** loading a game in the middle (so what `fix.invaders.tables_in_save` changes after a load), battles played by hand, a good player, talks a
