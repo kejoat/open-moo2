@@ -287,9 +287,12 @@ private:
     [[nodiscard]] bool turn_ends_at(render::Point at) const;  // Screen::ends_turn_at, also beside a live box
     // The left button went down beside every button and is still held: it clicks the button it is let go on.
     std::optional<render::Point> slide_{};
-    bool message_at_press_ = false;  // a field over the whole screen lay there when the button went down
+    std::vector<render::Rect> fields_at_press_{};  // the buttons that were there when the left button went down
+    // The fields of every button that a click can reach now.
+    [[nodiscard]] std::vector<render::Rect> button_fields() const;
     const Screen* slide_screen_ = nullptr;
-    bool swallow_release_ = false;  // the release of a press that was not passed on
+    bool swallow_release_ = false;   // the release of a press that was not passed on
+    std::array<bool, 3> dropped_{};  // per button: its press was dropped, so is its release
     // What the top screen asked at the first click of the last series: window, page, question (binding_question).
     struct Asked {
         std::uint64_t window = 0;

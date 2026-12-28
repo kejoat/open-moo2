@@ -16,6 +16,7 @@
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/one_button.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/importer.hpp"
@@ -284,6 +285,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     std::size_t next_event = 0;
     std::int64_t frame = 0;
     bool running = true;
+    OneButton one_button;
     const auto deliver = [&](const ui::InputEvent& e) {
         if (e.type == ui::InputEvent::Type::key_down || e.type == ui::InputEvent::Type::mouse_down) {
             OPENMOO2_LOG_DEBUG("app", "import screen: input type {} key {} at {},{}", static_cast<int>(e.type),
@@ -311,7 +313,12 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                     const bool wheel = e.type == platform::EventType::mouse_wheel;
                     const bool click =
                         e.type == platform::EventType::mouse_down || e.type == platform::EventType::mouse_up;
-                    if ((wheel && e.wheel == 0) || (click && e.button > 3)) {
+                    const auto used =
+                        click ? program_button(one_button, e.button, e.type == platform::EventType::mouse_down,
+                                               (e.modifiers & platform::kModCtrl) != 0,
+                                               options.presentation == Presentation::classic)
+                              : std::nullopt;
+                    if ((wheel && e.wheel == 0) || (click && !used)) {
                         break;  // no whole row yet; a button at the side of the mouse
                     }
                     ui::InputEvent m;
@@ -321,10 +328,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                                                                          : ui::InputEvent::Type::mouse_wheel;
                     m.pos = render::window_to_logical(p, e.pos);
                     m.wheel = e.wheel;
-                    m.button = e.type == platform::EventType::mouse_wheel ? ui::MouseButton::middle
-                               : e.button == 3                            ? ui::MouseButton::right
-                               : e.button == 2                            ? ui::MouseButton::middle
-                                                                          : ui::MouseButton::left;
+                    m.button = used.value_or(wheel ? ui::MouseButton::middle : ui::MouseButton::left);
                     deliver(m);
                     break;
                 }

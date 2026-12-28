@@ -275,6 +275,9 @@ void ShipDesignScreen::close_box() {
     weapon_.reset();
     OPENMOO2_LOG_DEBUG("ui", "ship design: box closed");
     box_pressed_ = {};
+    if (remake_input()) {
+        holding_ = false;  // closed by a key while a line is held: the release is no click in the editor
+    }
     if (darkened_.width() > 0) {
         under_ = std::move(darkened_);
         darkened_ = {};
