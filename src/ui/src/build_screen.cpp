@@ -1593,6 +1593,16 @@ bool BuildScreen::refit_item(std::int16_t code) const noexcept {
     return std::ranges::any_of(view_.queue_ships, [&](const sim::QueueShip& q) { return q.code == code && q.refit; });
 }
 
+// The click itself. DESIGN ends with it and no line stays picked (#2042); the notice of a bought item ends nothing.
+BuildNotice BuildScreen::slot_clicked(int slot) {
+    const BuildNotice answer = editor_.click_slot(slot);
+    if (state_.design_mode && answer == BuildNotice::none) {
+        state_.design_mode = false;
+        editor_.drop_pick();
+    }
+    return answer;
+}
+
 // A click on a queue slot; taking a refit out asks first.
 Transition BuildScreen::click_queue(int slot) {
     // Taking a ship that is being refitted out of the queue deletes it: the original asks first.
@@ -1605,13 +1615,13 @@ Transition BuildScreen::click_queue(int slot) {
                            view_.colony, slot);
         return ask(kRefitDeleteQuestion, [this, slot](bool yes) {
             if (yes) {
-                static_cast<void>(editor_.click_slot(slot));
+                static_cast<void>(slot_clicked(slot));
             } else {
                 editor_.drop_pick();
             }
         });
     }
-    const BuildNotice answer = editor_.click_slot(slot);
+    const BuildNotice answer = slot_clicked(slot);
     give_back_refits();
     return notice(answer);
 }
