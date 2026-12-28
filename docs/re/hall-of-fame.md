@@ -31,7 +31,8 @@ back (#1146). What the original does without the file was not tried.
 
 The menu of the game has no way to give up. **Keys** (*live* 2026-12-23): a clip ends with any key and either mouse button; the page with
 Escape, Enter or the left button; the box with Enter, F1 to F10 (F2 and F3 pressed 2026-12-27) or either button (not Escape); the table with Escape, Enter or the left
-button. Everything else does nothing. Classic does the same, the Remake takes any key (`ui::EndPageKeys`).
+button. Everything else does nothing; a right click on the table, opened from the main menu, was tried again on 2026-12-28 (twice, nothing). Classic does the same, the
+Remake takes any key, and on the table a right click, too (`ui::EndPageKeys`, #1849).
 
 The end check comes before the news of the turn: the news' random draws are not made when the game is over, so the icon rows start from the
 state the turn itself left (*live*: the generator read at the page). Without a `HOF.M2` the original first fills the table with its

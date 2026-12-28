@@ -104,7 +104,7 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
 
 // Which input goes on from the score screen and the table (docs/re/hall-of-fame.md, section 1). `original` = as the
 // original does (Classic): Escape, Enter or a left click; its message box takes Enter and either mouse button but not
-// Escape. `any_key` = every key and a left click (Remake), the box also a right click.
+// Escape. `any_key` = every key and a left click (Remake), the box and the table also a right click.
 enum class EndPageKeys : std::uint8_t { any_key, original };
 
 // The score screen. With a `message` (the hall of fame's text with the leader's name) the first input opens it in the
