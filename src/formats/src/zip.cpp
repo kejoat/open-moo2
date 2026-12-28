@@ -274,6 +274,7 @@ EntrySource::State EntrySource::reach(std::uint64_t bytes) const {
     }
     if (!inflater_->reach(std::min(bytes, entry_.size + 1))) {  // one more: then the end of the stream is seen, too
         OPENMOO2_LOG_DEBUG("formats", "entry '{}': {}", log::untrusted(entry_.name), inflater_->error());
+        archive_.reset();
         return state_ = State::damaged;
     }
     const std::span<const std::uint8_t> out{inflater_->output()};
@@ -296,7 +297,9 @@ DiscStatus EntrySource::read(std::uint64_t offset, std::span<std::uint8_t> out) 
                                                              entry_.name, out.size(), offset, entry_.size))
             .error;
     }
-    if (reach(offset + out.size()) == State::damaged || inflater_->output().size() < offset + out.size()) {
+    while (reach(offset + out.size()) == State::more && inflater_->output().size() < offset + out.size()) {
+    }
+    if (state_ == State::damaged || inflater_->output().size() < offset + out.size()) {
         return fail(DiscErrorCode::bad_filesystem, std::format("entry '{}' is damaged", entry_.name)).error;
     }
     std::ranges::copy(std::span{inflater_->output()}.subspan(static_cast<std::size_t>(offset), out.size()),

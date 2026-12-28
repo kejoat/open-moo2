@@ -22,15 +22,18 @@ The names are a promise to authors: a name never changes its meaning, new ones m
 - **Music from the disk, piece by piece:** two seconds at each pass until a minute lies in the queue, as for the game's own music. That needs samples that lie in the file as they are:
   a file in a folder, or an entry of a zip archive that is only stored, as `mod pack` writes it.
 - **An entry that another program has packed** is unpacked when the piece begins, for 6 ms at each pass (`formats::EntrySource`, `GameSound::prepare_own`). Until it is there and its check sum is
-  right, the piece is silent and its way up waits. Unpacked pieces stay in memory, 64 MB in all, so it is done once.
+  right, the piece is silent and its way up waits. Unpacked pieces stay in memory, 64 MB in all, so it is done once. One that is left before it is ready is let go, for its file is open that long.
 - **Sounds** are read whole when they are first needed (at most 15 seconds) and kept, 32 MB for all of them together. Packed ones are made ready beforehand, at the same 6 ms; one that is played earlier
   sounds as the game's own that time.
-- **The look at the mods** reads no more of a sound than its head, and nothing of a mod that is switched off but its `mod.json`. What was read of an archive is kept while its size and time stay
+- **The look at the mods** reads no more of a sound than its head, and nothing of a mod that is switched off but its `mod.json`. The window Mods looks at the heads of those that are off
+  (`ModLook::heads`) and works out their check numbers while it is open; a mod is read to its end before it is switched on. What was read of an archive is kept while its size and time stay
   (`read_file` in `app/src/mod_choice.cpp`), so the window Mods and a new game do not read all of them again. `mod check` looks at every byte.
 - **Speed:** the stream is opened with the rate of the file. An effect that the game plays lower or higher is so by the same share of its rate.
 - **Place:** in a battle an effect of a file comes from where it happens, by the same rule as the game's own (#1979): two channels become one there. Music and clicks have no place.
-- **Loudness:** up to 300 windows of 50 ms: a sound is looked at whole, a longer piece once in each 300th part, at a place left to chance, so nobody can put silence just there; those below a tenth of the strongest one's power do not count, and the mean of the rest is the loudness. The factor makes it
-  that of the sound it replaces, at most 2. What gets louder than full scale is held by the limiter of the mix.
+- **Loudness:** every file is heard once from its beginning to its end before it is played, in parts of 50 ms, for 6 ms at each pass (`OwnSound::prepare`), while the piece before it goes down. Parts below
+  a tenth of the strongest one's power do not count, and the mean of the rest is the loudness. The factor makes it that of the sound it replaces, at most 2. So a piece is as loud at one start as at
+  the next, and a short loud place cannot hide. What was measured is kept for the run. A CD piece of ten minutes takes about a second, once. What gets louder than full scale is held by the
+  limiter of the mix.
 - **Fades, loops, steps back, silence in the background, change of the device** are the same code as for the game's own tracks: a track is counted in bytes, whoever holds them.
 - "Less hiss" is only for the game's own 8 bit sounds.
 - The list is made at the start, when the window Mods closes, and when the switch `own_sounds` changes. A piece that plays and now has another file changes to it with the usual fade.
@@ -49,7 +52,8 @@ The names are a promise to authors: a name never changes its meaning, new ones m
 
 What fails leaves the game's own sound: with a line in the small log, and for the first one of a run a box with the reason and what helps. If a file vanishes while it plays (a drive
 that is pulled out), the game's own piece begins. A file that another
-program holds is waited for, one second for all of them together, then looked for again every ten seconds without waiting ([`held-files.md`](held-files.md)).
+program holds is waited for, one second for all of them together, then looked for again every ten seconds without waiting ([`held-files.md`](held-files.md)). So is a file
+of the player that was written less than ten seconds ago and is not whole. A file or mod that was replaced since the look is never called damaged.
 
 Tests: `tests/formats/own_sound_test.cpp`, `tests/audio/own_sound_test.cpp`, `tests/app/own_sounds_test.cpp`; fuzz target `fuzz_sound` with seeds of our own making
 (`tests/fuzz/make_sound_seeds.py`). All tones are made by the tests.
@@ -63,7 +67,7 @@ The libraries belong into `formats`, privately, as Wuffs does. These places know
 | `mods::mod_format()` in `mods/src/mod.cpp` | the places `sounds/` and `music/` allow `.wav` alone; each further ending is one more line |
 | `sound_file()` in the same file | cuts the four letters of the ending off, asks `sound_place` for the name and `read_wav_shape` for the content. It has to choose by the content, and say which file counts when two have one name |
 | `formats::read_wav_shape` | a reader for each format that gives rate, channels and frames from the head, with the same limits and `SoundFault` |
-| `audio::OwnSound` (`open`, `read`) | the only one that opens and reads samples: `read(first, count)` gives any piece as floating point. Loudness jumps to 300 places and a loop back to the beginning, so a decoder has to jump, or the piece is decoded once |
+| `audio::OwnSound` (`open`, `read`) | the only one that opens and reads samples: `read(first, count)` gives any piece as floating point. It is read twice from its beginning to its end: once to measure it, in `prepare`, and once to play it, two seconds at each pass. Only a loop and a change of the device jump |
 | `sounds_of_folder()` and `kOtherKinds` in `app/src/own_sounds.cpp` | the endings of the player's folders, and those that are told as "only WAV" |
 | `sound_fault_text` in `app/src/file_notices.cpp`, the pages for authors | say WAV only |
 | `track_size`, `track_frame` in `app/src/game_sound.hpp` | count a track in bytes of its WAV samples; a packed file has to give the number they would have |

@@ -114,7 +114,10 @@ Unexpected<SoundProblem> refuse(const ByteSource& file, SoundFault fault, std::s
     OPENMOO2_LOG_DEBUG("formats", "{}: sound refused: {}", log::untrusted(file.name()), en);
     return Unexpected<SoundProblem>{{.fault = fault, .en = std::move(en), .de = std::move(de)}};
 }
-Unexpected<SoundProblem> unread(const ByteSource& file) {
+Unexpected<SoundProblem> unread(const ByteSource& file, const DiscError& why) {
+    if (why.code != DiscErrorCode::io) {  // an entry of an archive that cannot be unpacked
+        return refuse(file, SoundFault::cut_off, "the file is damaged", "die Datei ist beschädigt");
+    }
     return refuse(file, SoundFault::unreadable, "the file cannot be read now",
                   "die Datei lässt sich gerade nicht lesen");
 }
@@ -168,8 +171,10 @@ Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool mus
     constexpr std::size_t kMostChunks = 1000;  // each costs a look into the file
     constexpr std::uint32_t kPlainFormat = 16, kExtendedFormat = 40;
     std::array<std::uint8_t, 12> head{};
-    if (file.size() >= head.size() && file.read(0, head)) {
-        return unread(file);
+    if (file.size() >= head.size()) {
+        if (const auto error = file.read(0, head)) {
+            return unread(file, *error);
+        }
     }
     if (!begins(head, "RIFF") || !begins(std::span{head}.subspan(8), "WAVE")) {
         return refuse(file, SoundFault::not_a_wav, "the content is no WAV file", "der Inhalt ist keine WAV-Datei");
@@ -180,8 +185,8 @@ Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool mus
     std::uint64_t at = head.size();
     for (std::size_t n = 0; n < kMostChunks && !data && at <= file.size() && file.size() - at >= 8; ++n) {
         std::array<std::uint8_t, 8> chunk{};
-        if (file.read(at, chunk)) {
-            return unread(file);
+        if (const auto error = file.read(at, chunk)) {
+            return unread(file, *error);
         }
         const std::uint32_t size = u32_at(chunk, 4);
         const std::uint64_t rest = file.size() - at - chunk.size();
@@ -191,8 +196,8 @@ Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool mus
             if (size < kPlainFormat || rest < look) {
                 break;  // told below: there is no whole form
             }
-            if (file.read(at + chunk.size(), std::span{form}.first(look))) {
-                return unread(file);
+            if (const auto error = file.read(at + chunk.size(), std::span{form}.first(look))) {
+                return unread(file, *error);
             }
             std::uint16_t kind = u16_at(form, 0);
             if (kind == kExtended && look == kExtendedFormat) {  // the kind stands at the beginning of a longer mark

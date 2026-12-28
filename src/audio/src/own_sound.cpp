@@ -4,25 +4,22 @@
 #include "openmoo2/audio/own_sound.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <random>
+#include <exception>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::audio {
 namespace {
 
 constexpr float kSilenceU8 = 128.0F, kFullU8 = 128.0F, kFullS16 = 32768.0F;
-constexpr std::size_t kMostWindows = 300;         // of a sound that are looked at; more than the longest effect has
 constexpr std::uint64_t kUnpackStep = 64 * 1024;  // bytes, between two looks at the clock
-constexpr std::uint32_t kWindowsInSecond = 20;    // so 50 ms each
-constexpr double kQuieter = 0.1;                  // of the strongest window's power: what is below does not count
+constexpr std::uint32_t kPartsInSecond = 20;      // so 50 ms each
+constexpr std::uint64_t kMeasureStep = 8192;      // frames, the same
+constexpr double kQuieter = 0.1;                  // of the strongest part's power: what is below does not count
 constexpr double kUsual = 0.12, kLoudest = 2.0;   // about as loud as the game's music; the most that is added
 constexpr double kNothing = 1.0 / 4096.0;         // silence
-
-// By chance one of the first `count` numbers.
-std::uint64_t any_of_first(std::uint64_t count) {
-    static std::mt19937_64 numbers{std::random_device{}()};
-    return count <= 1 ? 0 : std::uniform_int_distribution<std::uint64_t>{0, count - 1}(numbers);
-}
 
 float sample_u8(std::uint8_t byte) noexcept {
     return (static_cast<float>(byte) - kSilenceU8) / kFullU8;
@@ -40,25 +37,57 @@ Expected<std::shared_ptr<const OwnSound>, formats::SoundProblem> OwnSound::open(
 }
 
 OwnSound::OwnSound(std::shared_ptr<const formats::ByteSource> file, const formats::WavShape& shape)
-    : file_(std::move(file)), packed_(std::dynamic_pointer_cast<const formats::EntrySource>(file_)), shape_(shape) {}
+    : file_(std::move(file)),
+      packed_(std::dynamic_pointer_cast<const formats::EntrySource>(file_)),
+      shape_(shape),
+      meter_(shape.rate, shape.channels) {}
 
 OwnSound::State OwnSound::state() const noexcept {
     using Packed = formats::EntrySource::State;
-    if (!packed_ || packed_->state() == Packed::whole) {
-        return State::ready;
+    if (broken_ || (packed_ && packed_->state() == Packed::damaged)) {
+        return State::damaged;
     }
-    return packed_->state() == Packed::damaged ? State::damaged : State::more;
+    return loudness_ && (!packed_ || packed_->state() == Packed::whole) ? State::ready : State::more;
+}
+
+void OwnSound::work() const {
+    if (packed_ && packed_->state() == formats::EntrySource::State::more) {
+        packed_->unpack(kUnpackStep);
+        return;
+    }
+    const std::uint64_t count = std::min(kMeasureStep, shape_.frames() - measured_);
+    piece_.clear();
+    if (!read(measured_, static_cast<std::size_t>(count), 1.0F, piece_)) {
+        broken_ = true;
+        return;
+    }
+    meter_.add(piece_);
+    measured_ += count;
+    if (measured_ == shape_.frames()) {
+        loudness_ = meter_.value();
+    }
 }
 
 OwnSound::State OwnSound::prepare(std::chrono::microseconds time) const {
     const auto until = std::chrono::steady_clock::now() + time;
-    while (state() == State::more) {
-        packed_->unpack(kUnpackStep);
-        if (std::chrono::steady_clock::now() >= until) {
-            break;
+    try {
+        while (state() == State::more) {
+            work();
+            if (std::chrono::steady_clock::now() >= until) {
+                break;
+            }
         }
+    } catch (const std::exception& e) {  // no memory for it
+        OPENMOO2_LOG_WARN("audio", "an own sound cannot be made ready: {}", e.what());
+        broken_ = true;
     }
     return state();
+}
+
+double OwnSound::loudness() const {
+    while (prepare(std::chrono::seconds{1}) == State::more) {
+    }
+    return loudness_.value_or(0.0);
 }
 
 bool OwnSound::read(std::uint64_t first, std::size_t count, float gain, std::vector<float>& out) const {
@@ -83,63 +112,53 @@ bool OwnSound::read(std::uint64_t first, std::size_t count, float gain, std::vec
     return true;
 }
 
-double OwnSound::loudness() const {
-    return audio::loudness(shape_.frames(), shape_.rate, [this](std::uint64_t first, std::size_t count) {
-        std::vector<float> out;
-        static_cast<void>(read(first, count, 1.0F, out));
-        return out;
-    });
+LoudnessMeter::LoudnessMeter(std::uint32_t rate, std::uint32_t channels)
+    : length_(std::max<std::size_t>(rate / kPartsInSecond, 1) * std::max(channels, 1U)) {}
+
+void LoudnessMeter::add(std::span<const float> samples) {
+    for (const float sample : samples) {
+        sum_ += static_cast<double>(sample) * static_cast<double>(sample);
+        if (++count_ == length_) {
+            end_part();
+        }
+    }
 }
 
-double loudness(std::uint64_t frames, std::uint32_t rate,
-                const std::function<std::vector<float>(std::uint64_t, std::size_t)>& read) {
-    const std::uint64_t length = std::max<std::uint64_t>(rate / kWindowsInSecond, 1);
-    const std::uint64_t all = (frames + length - 1) / length;
-    const std::uint64_t looked_at = std::min<std::uint64_t>(all, kMostWindows);
-    struct Window {
-        double power = 0.0;
-        std::size_t samples = 0;
-    };
-    std::vector<Window> windows;
-    for (std::uint64_t n = 0; n < looked_at; ++n) {
-        const std::uint64_t from = n * all / looked_at;
-        const std::uint64_t first = (from + any_of_first((n + 1) * all / looked_at - from)) * length;
-        const std::vector<float> window = read(first, static_cast<std::size_t>(std::min(length, frames - first)));
-        double sum = 0.0;
-        for (const float sample : window) {
-            sum += static_cast<double>(sample) * static_cast<double>(sample);
-        }
-        if (!window.empty()) {
-            windows.push_back({.power = sum / static_cast<double>(window.size()), .samples = window.size()});
-        }
+void LoudnessMeter::end_part() {
+    parts_.push_back({.power = sum_ / static_cast<double>(count_), .samples = count_});
+    sum_ = 0.0;
+    count_ = 0;
+}
+
+double LoudnessMeter::value() const {
+    std::vector<Part> parts = parts_;
+    if (count_ > 0) {  // the last one may be shorter
+        parts.push_back({.power = sum_ / static_cast<double>(count_), .samples = count_});
     }
-    if (windows.empty()) {
+    if (parts.empty()) {
         return 0.0;
     }
-    const double least = std::ranges::max(windows, {}, &Window::power).power * kQuieter;
+    const double least = std::ranges::max(parts, {}, &Part::power).power * kQuieter;
     double sum = 0.0;
     std::size_t count = 0;
-    for (const Window& w : windows) {
-        if (w.power >= least) {
-            sum += w.power * static_cast<double>(w.samples);  // the last one may be shorter
-            count += w.samples;
+    for (const Part& p : parts) {
+        if (p.power >= least) {
+            sum += p.power * static_cast<double>(p.samples);
+            count += p.samples;
         }
     }
     return std::sqrt(sum / static_cast<double>(count));
 }
 
 double loudness_u8(std::span<const std::uint8_t> samples, std::uint32_t channels, std::uint32_t rate) {
-    if (channels == 0) {
-        return 0.0;
+    LoudnessMeter meter(rate, channels);
+    std::array<float, 1024> piece{};
+    for (std::size_t at = 0; at < samples.size(); at += piece.size()) {
+        const std::size_t n = std::min(piece.size(), samples.size() - at);
+        std::ranges::transform(samples.subspan(at, n), piece.begin(), sample_u8);
+        meter.add(std::span{piece}.first(n));
     }
-    return loudness(samples.size() / channels, rate, [&](std::uint64_t first, std::size_t count) {
-        std::vector<float> out;
-        out.reserve(count * channels);
-        for (const std::uint8_t b : samples.subspan(static_cast<std::size_t>(first) * channels, count * channels)) {
-            out.push_back(sample_u8(b));
-        }
-        return out;
-    });
+    return meter.value();
 }
 
 float gain_for(double own, double wanted) noexcept {

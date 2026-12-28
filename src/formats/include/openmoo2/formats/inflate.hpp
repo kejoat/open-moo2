@@ -36,8 +36,8 @@ public:
     StepInflater(const StepInflater&) = delete;
     StepInflater& operator=(const StepInflater&) = delete;
 
-    // Works until there are `bytes` of output (at most 64 KiB more), the stream has ended or it is damaged. False =
-    // damaged, see error().
+    // Works until there are `bytes` of output (at most 64 KiB more), the stream has ended or it is damaged; or until so
+    // many blocks are done that it is time to look at the clock: ask again. False = damaged, see error().
     [[nodiscard]] bool reach(std::uint64_t bytes);
     [[nodiscard]] bool ended() const noexcept;
     [[nodiscard]] const std::vector<std::uint8_t>& output() const noexcept;

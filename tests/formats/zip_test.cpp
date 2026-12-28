@@ -336,3 +336,32 @@ TEST_CASE("zip: an entry that is unpacked bit by bit is the same as at once (#18
     CHECK(damaged->state() == EntrySource::State::damaged);
     CHECK(damaged->read(0, head));
 }
+
+TEST_CASE("zip: a step ends also when an entry holds a great many empty blocks (#1883)", "[formats][zip]") {
+    // 60,000 bytes that are stored, then empty blocks as many as are allowed, then the last one.
+    std::vector<std::uint8_t> data(60'000, 5), packed;
+    const auto block = [&packed](bool last, std::span<const std::uint8_t> bytes) {
+        const auto n = static_cast<std::uint32_t>(bytes.size());
+        packed.push_back(last ? 1 : 0);
+        put16(packed, n);
+        put16(packed, ~n & 0xFFFFU);
+        packed.insert(packed.end(), bytes.begin(), bytes.end());
+    };
+    block(false, data);
+    for (int n = 0; n < 1500; ++n) {
+        block(false, {});
+    }
+    block(true, {});
+    const auto bytes = build_zip({{.name = "a.wav", .data = data, .deflated = packed}});
+    const auto zip = ZipArchive::open(std::make_shared<MemorySource>("test", bytes));
+    REQUIRE(zip);
+    const auto entry = zip->look_into(zip->entries()[0]);
+    REQUIRE(entry);
+    const auto file = std::dynamic_pointer_cast<const EntrySource>(*entry);
+    int steps = 0;
+    while (file->unpack(1'000'000) == EntrySource::State::more) {
+        ++steps;
+    }
+    CHECK(steps >= 5);
+    CHECK(file->state() == EntrySource::State::whole);
+}

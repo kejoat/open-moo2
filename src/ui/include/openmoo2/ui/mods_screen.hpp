@@ -54,6 +54,8 @@ public:
     struct Actions {
         std::function<std::vector<ModRow>(std::size_t row)> toggle{};
         std::function<std::vector<ModRow>(std::size_t row, bool down)> move{};
+        // Asked at every tick: the same rows when more is known about one of them, a check number.
+        std::function<std::optional<std::vector<ModRow>>()> later{};
     };
     // `nothing` is shown instead of the list when it is empty: where the folder is and what to do.
     ModsScreen(std::shared_ptr<const MetalArt> art, std::vector<ModRow> rows, std::string nothing, Language language,
@@ -67,6 +69,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "mods"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void press_lost() override {
         scroller_.let_go();
         buttons_.let_go();
