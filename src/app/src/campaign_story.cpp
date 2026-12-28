@@ -164,6 +164,10 @@ private:
         return out;
     }
     ui::Transition box(std::size_t index, std::vector<std::string> pages, std::size_t page) {
+        if (!art_) {
+            OPENMOO2_LOG_WARN("app", "campaign: {} pages are not told, there is no box for them", pages.size());
+            return at(index + 1);
+        }
         auto shown = std::make_unique<ui::TitledBoxScreen>(art_, fonts_, render::utf8_to_font_text(items_[index].title),
                                                            pages[page], ui::kNoticeTextBaseMap, place_);
         ui::TalkHooks go = hooks(index);
@@ -225,14 +229,16 @@ ui::Transition show_story(Session& session, std::vector<StoryItem> items, std::f
     auto art = session.assets ? ui::load_notice_box_art(*session.assets)
                               : Unexpected<std::string>{std::string{"no data folder is open"}};
     auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
-    if (!art || !fonts) {
-        OPENMOO2_LOG_WARN("app", "campaign: {} things are not told: {}", items.size(),
-                          !art ? art.error() : fonts.error());
+    if (!fonts) {
+        OPENMOO2_LOG_WARN("app", "campaign: {} things are not told: {}", items.size(), fonts.error());
         return then ? then() : ui::Transition::stay();
     }
+    if (!art) {  // the rooms and the clips do without it
+        OPENMOO2_LOG_WARN("app", "campaign: only rooms and clips are told: {}", art.error());
+    }
     OPENMOO2_LOG_DEBUG("app", "campaign: {} things are told", items.size());
-    return std::make_shared<Story>(session, std::move(items), std::move(then), place, std::move(*art),
-                                   std::move(*fonts))
+    return std::make_shared<Story>(session, std::move(items), std::move(then), place,
+                                   art ? std::move(*art) : std::shared_ptr<const ui::NoticeBoxArt>{}, std::move(*fonts))
         ->at(0);
 }
 

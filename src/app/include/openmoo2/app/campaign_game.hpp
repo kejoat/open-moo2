@@ -109,6 +109,9 @@ void store_campaign_turn(Session& session, CampaignTurn turn);
 
 // Whether somebody waits to speak to the player at the screen: an event of the map has shown a scene (#1937).
 [[nodiscard]] bool scene_waits(const Session& session) noexcept;
+// Whether one of those who wait has a line to say now: a scene whose lines all wait for something else goes by
+// silently.
+[[nodiscard]] bool somebody_speaks(const Session& session);
 // Lets all who wait speak, one after the other, then does what `then` says. A scene is taken away when it is over or
 // left, not when it begins: a save made in it brings it again.
 [[nodiscard]] ui::Transition show_waiting_scenes(Session& session, std::function<ui::Transition()> then = {});

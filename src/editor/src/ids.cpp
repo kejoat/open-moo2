@@ -115,6 +115,48 @@ std::string swapped(std::string text, const std::optional<Swap>& swap) {
     return text;
 }
 
+// The scenes that these stations show.
+std::set<std::string_view> scenes_shown_by(const Document& d, const std::set<std::string_view>& stations) {
+    std::set<std::string_view> out;
+    for (const JsonValue& s : stations_of(d)) {
+        if (stations.contains(string_in(s, "id"))) {
+            Path at;
+            each_string(s, at, [&](const JsonMember& m, const Path&) {
+                if (m.key == "scene") {
+                    out.insert(m.value.string);
+                }
+            });
+        }
+    }
+    return out;
+}
+
+// Why an empire of a map cannot get another name: it speaks in a scene that another map shows, too, with its own empire
+// of this name, and the scene names both of them with one word. Empty = it can.
+std::string shared_speaker(const Document& d, std::string_view station, std::string_view empire) {
+    const std::set<std::string_view> here = scenes_shown_by(d, {station});
+    for (const JsonValue& scene : scenes_of(d)) {
+        const std::string_view id = string_in(scene, "id");
+        bool speaks = false;
+        Path at;
+        each_string(scene, at, [&](const JsonMember& m, const Path&) {
+            speaks = speaks || (m.key == "by" && m.value.string == empire);
+        });
+        if (!speaks || !here.contains(id)) {
+            continue;
+        }
+        for (const JsonValue& other : stations_of(d)) {
+            const std::string_view map = string_in(other, "id");
+            if (map != station && scenes_shown_by(d, {map}).contains(id)) {
+                return std::format(
+                    "{} speaks in the scene {}, which {} shows, too: make a scene of its own for one of them first",
+                    empire, id, map);
+            }
+        }
+    }
+    return {};
+}
+
 // The commands that rename an id, collected from the whole document.
 class Renaming {
 public:
@@ -179,7 +221,7 @@ private:
             });
         }
         // The talks: a condition of a line, and an empire that speaks on this map.
-        const std::set<std::string_view> shown = scenes_shown_by({station_});
+        const std::set<std::string_view> shown = scenes_shown_by(d_, {station_});
         const auto scenes = scenes_of(d_);
         for (std::size_t i = 0; i < scenes.size(); ++i) {
             const bool here = shown.contains(string_in(scenes[i], "id"));
@@ -191,21 +233,6 @@ private:
                 }
             });
         }
-    }
-    // The scenes that these stations show.
-    std::set<std::string_view> scenes_shown_by(const std::set<std::string_view>& stations) const {
-        std::set<std::string_view> out;
-        for (const JsonValue& s : stations_of(d_)) {
-            if (stations.contains(string_in(s, "id"))) {
-                Path at;
-                each_string(s, at, [&](const JsonMember& m, const Path&) {
-                    if (m.key == "scene") {
-                        out.insert(m.value.string);
-                    }
-                });
-            }
-        }
-        return out;
     }
     void the_start() {
         Path at{std::string{kMain}, std::string{"start"}};
@@ -269,7 +296,7 @@ private:
                 each_string(s, at, [&](const JsonMember& m, const Path&) { shown.insert(m.value.string); });
             }
         }
-        const std::set<std::string_view> talks = scenes_shown_by(speaking);
+        const std::set<std::string_view> talks = scenes_shown_by(d_, speaking);
         for (const JsonValue& s : scenes_of(d_)) {
             if (talks.contains(string_in(s, "id"))) {
                 Path at;
@@ -388,6 +415,11 @@ ChangeResult rename_id(Document& document, IdKind kind, std::string_view station
     }
     if (!campaign::is_id(to) || ids.contains(to)) {
         return Unexpected{std::format("{} {}", to, ids.contains(to) ? "is taken" : "is no id")};
+    }
+    if (kind == IdKind::empire) {
+        if (std::string shared = shared_speaker(document, station, from); !shared.empty()) {
+            return Unexpected{std::move(shared)};
+        }
     }
     // Tried on a copy: nothing is left of a renaming that the game does not like.
     Document trial = document;

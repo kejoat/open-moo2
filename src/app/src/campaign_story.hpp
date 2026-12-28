@@ -27,7 +27,7 @@ struct StoryItem {
 };
 
 // Shows them, then does what `then` says; Escape leaves all that is left of them and does the same. Without the
-// pictures of the boxes `then` comes at once.
+// fonts `then` comes at once, without the pictures of the boxes only what needs one is left out.
 [[nodiscard]] ui::Transition show_story(Session& session, std::vector<StoryItem> items,
                                         std::function<ui::Transition()> then, ui::BoxPlace place = ui::BoxPlace::map);
 

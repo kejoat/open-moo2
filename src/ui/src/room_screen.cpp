@@ -103,9 +103,13 @@ std::vector<SpokenPage> pages_of(const render::FontSet& fonts, std::size_t font,
     std::vector<SpokenPage> out;
     for (const SpokenLine& line : lines) {
         SpokenPage page;
+        std::string said = line.text;
         if (!line.who.empty()) {
-            const std::vector<std::string> name = rows_of(fonts, font, line.who + ":", width);
-            page.who = name.empty() ? std::string{} : name.front();
+            if (const std::vector<std::string> name = rows_of(fonts, font, line.who + ":", width); name.size() == 1) {
+                page.who = name.front();
+            } else {  // too wide for a row of its own: it stands before the words, once
+                said = line.who + ": " + line.text;
+            }
         }
         const std::size_t room = std::max<std::size_t>(most, 2) - (page.who.empty() ? std::size_t{0} : std::size_t{1});
         const std::size_t before = out.size();
@@ -115,7 +119,7 @@ std::vector<SpokenPage> pages_of(const render::FontSet& fonts, std::size_t font,
                 page.lines.clear();
             }
         };
-        for (std::string& row : rows_of(fonts, font, line.text, width)) {
+        for (std::string& row : rows_of(fonts, font, said, width)) {
             if (row == kNewPage) {
                 turn();
                 continue;
@@ -229,9 +233,19 @@ void draw_words(Surface& surface, const RoomArt& art, const SpokenPage& page, bo
 
 }  // namespace
 
+namespace {
+constexpr std::int32_t kLargerWidth = kScreenSize.w / 2 - 20;  // of a row in letters of double size
+// The words beside a portrait.
+constexpr std::int32_t kWordsWidth = 252;
+}  // namespace
+
+bool speaker_fits(const render::FontSet& fonts, bool portrait, std::string_view who) {
+    return rows_of(fonts, portrait ? kNoticeFont : kFont, std::string{who} + ":", portrait ? kWordsWidth : kLargerWidth)
+               .size() <= 1;
+}
+
 std::vector<SpokenPage> spoken_pages(const render::FontSet& fonts, RoomPlace place,
                                      const std::vector<SpokenLine>& lines, bool larger) {
-    constexpr std::int32_t kLargerWidth = kScreenSize.w / 2 - 20;
     return pages_of(fonts, kFont, lines, larger ? kLargerWidth : words_at(place).width, kRoomLines);
 }
 
@@ -387,7 +401,6 @@ namespace {
 constexpr std::string_view kOfficers = "OFFICER.LBX";
 constexpr std::size_t kFirstPortrait = 21;                         // + the leader's record
 constexpr render::Point kPortraitAt{20, 44}, kWordsFrom{106, 42};  // from the corner of the box
-constexpr std::int32_t kWordsWidth = 252;
 constexpr std::size_t kBoxLines = 18;
 
 }  // namespace
