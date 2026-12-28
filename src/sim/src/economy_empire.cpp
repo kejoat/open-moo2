@@ -61,7 +61,7 @@ int Economy::famous_bonus(int player) const {
     return best;
 }
 
-// Hire cost of a leader for a player: stored hire value x (level + 1) x 10 (leaders.cost_scale) (level from experience,
+// Hire cost of a leader for a player: stored hire value x (level + 1) x leaders.cost_scale (10) (level from experience,
 // at most 5, famous option off), doubled with the cost-double or no-upkeep skill, minus the famous-hero bonus, at least
 // 0.
 int Economy::officer_cost(int player, int leader) const {
