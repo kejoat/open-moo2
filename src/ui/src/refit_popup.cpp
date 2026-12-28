@@ -13,6 +13,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -667,7 +668,31 @@ MarkFields RefitDesignScreen::mark_fields() const {
     return out;
 }
 
-// Hover, Escape or right click, cancel, the design screen line, or a design of the ship's hull size.
+// The help of this window (0xC1E74): not a list of areas but a title and a text of the program for CANCEL, a design,
+// the line below them and everything else, the build screen beside the window too.
+Transition RefitDesignScreen::explain(render::Point at) const {
+    constexpr std::size_t kLine = 0x326, kWindow = 0x328, kCancel = 0x32A;  // a title, its text is the next one
+    constexpr std::size_t kDesignText = 0x324, kDesignTitle = 0x325;
+    const BuildScreenTexts& t = art_->texts;
+    const std::size_t number = held_button(art_->cancel[1], kRefitCancelAt).field.contains(at) ? kCancel
+                               : refit_design_row_rect(kRefitDesignLineField).contains(at)     ? kLine
+                                                                                               : kWindow;
+    std::string title = t.e_string(number);
+    std::string text = t.e_string(number + 1);
+    for (int row = 0; row < 5; ++row) {
+        const sim::RefitDesign& d = view_->refit_designs[static_cast<std::size_t>(row)];
+        if (d.named && refit_design_row_rect(row).contains(at)) {
+            const std::string_view ship{view_->refit_ships[state_.ship].name};
+            title = t.e_string(kDesignTitle);
+            text = format_game_text(t.e_string(kDesignText), std::array<FormatArg, 2>{ship, std::string_view{d.name}});
+        }
+    }
+    OPENMOO2_LOG_DEBUG("ui", "refit: help of the design choice at {},{}", at.x, at.y);
+    return push_over(*this,
+                     std::make_unique<TitledBoxScreen>(art_->notice, art_->fonts, std::move(title), std::move(text)));
+}
+
+// Hover, Escape, the help, cancel, the design screen line, or a design of the ship's hull size.
 Transition RefitDesignScreen::handle(const InputEvent& event) {
     const auto cancel_rect = [&] {
         return art_->cancel[0]
@@ -695,8 +720,7 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.button == MouseButton::right) {
-        OPENMOO2_LOG_DEBUG("ui", "refit: design choice closed by right click");
-        return Transition::pop();
+        return explain(event.pos);
     }
     if (event.button != MouseButton::left) {
         return Transition::stay();
