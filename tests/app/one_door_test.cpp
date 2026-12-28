@@ -46,6 +46,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/order_numbers.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -889,6 +890,12 @@ TEST_CASE("one door: his seat is one of the game, and the game keeps its tables 
     const auto cuts = std::vector<std::function<void(save::SaveFile&)>>{
         [](save::SaveFile& g) { g.star_count = static_cast<std::uint16_t>(g.star_count - 1); },
         [](save::SaveFile& g) { g.player_count = static_cast<std::uint16_t>(g.player_count - 1); },
+        [](save::SaveFile& g) {  // a sound game, but another one: with room for 13 empires
+            auto wide = save::widen_save(g);
+            REQUIRE(wide.has_value());
+            REQUIRE(app::copy_from_bytes(app::copy_to_bytes(*wide).value()).has_value());
+            g = std::move(*wide);
+        },
     };
     for (const auto& cut : cuts) {
         change = [&cut](app::Answer& a) {
