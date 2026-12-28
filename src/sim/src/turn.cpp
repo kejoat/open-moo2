@@ -3339,6 +3339,17 @@ std::string run_technology_gain(TurnState& ts, const TurnRules& rules, int empir
     return run_quietly(ts, rules, [=](Ctx& c) { gain_technology(c, empire, technology); });
 }
 
+std::string run_design_prices(TurnState& ts, const TurnRules& rules) {
+    return run_quietly(ts, rules, [](Ctx& c) {
+        constexpr int kControl = 0x28, kHuman = 100;
+        for (int p = 0; p < c.ts.num_players; ++p) {
+            if (!eliminated(c.ts, p) && c.ts.players.u8(p, kControl) == kHuman) {
+                with_ship_design(c, p, [p](ShipDesign& sd) { sd.reprice_designs(p); });
+            }
+        }
+    });
+}
+
 void apply_council_bodies(TurnState& ts, const TurnRules& rules, const std::vector<CouncilEffect>& effects) {
     sync_shells(ts);
     TurnReport report;

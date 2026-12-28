@@ -420,3 +420,34 @@ TEST_CASE("remembered rules: an own choice of mid-December is not taken for one 
     CHECK(holds(read.enabled, "fix.combat.screen_independent_rules"));
     CHECK(holds(read.newer, "fix.combat.sphere_reach"));  // what came after is told as new, as before
 }
+
+// A Classic sidecar holds fix.* lines only and never says what is off: nothing is guessed from it (#1982).
+TEST_CASE("remembered rules: a Classic game taken into the Remake has its ticks and what the Remake always did (#1982)",
+          "[sim][rules]") {
+    const auto registry = rule_option_registry();
+    Ids always;
+    for (const RuleOptionDef& d : registry) {
+        if (d.remake_always) {
+            always.emplace_back(d.id);
+        }
+    }
+    std::ranges::sort(always);
+    REQUIRE_FALSE(always.empty());
+    CHECK(imported_options(registry, {}) == always);
+    // Every single tick, so no switch brings another one along and none takes one away.
+    for (const RuleOptionDef& d : registry) {
+        if (!d.id.starts_with("fix.")) {
+            continue;
+        }
+        CAPTURE(d.id);
+        Ids want = always;
+        if (!classic_only(d.id) && !std::ranges::binary_search(want, d.id)) {
+            want.emplace_back(d.id);
+            std::ranges::sort(want);
+        }
+        const Ids taken = imported_options(registry, {std::string{d.id}});
+        CHECK(taken == want);
+        // Saved as a game of the Remake and loaded again it is the same.
+        CHECK(read_saved_options(registry, saved_options(registry, taken)) == taken);
+    }
+}

@@ -449,6 +449,30 @@ TEST_CASE("app: Remake mode keeps the sidecar of an original save and does not a
     CHECK(app::rule_option_on(session, "fix.ui.fleet_scroll_bar"));
 }
 
+TEST_CASE("app: a Classic game goes on in the Remake with exactly its ticks and what the Remake always did (#1982)",
+          "[app][sidecar][import]") {
+    const Fixture f = make_fixture("openmoo2-app-import-classic-ticks");
+    // Two lists of which a list of the Remake would say more: a part that was split off, and repairs "left out".
+    for (const char* tick : {"fix.colony.base_needs_place", "fix.ui.repeat_cost_shown"}) {
+        CAPTURE(tick);
+        app::Session writer = session_with_rules(save::SidecarMode::classic);
+        save::Sidecar options;
+        options.mode = save::SidecarMode::classic;
+        options.options = {tick};
+        writer.sidecar = options;
+        REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+
+        app::Session session;  // Remake run
+        REQUIRE(app::open_galaxy_map(f.options, session));
+        CHECK(app::rule_option_on(session, tick));
+        CHECK_FALSE(app::rule_option_on(session, "fix.colony.foreign_outpost_safe"));
+        for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
+            CAPTURE(d.id);
+            CHECK(app::rule_option_on(session, d.id) == (d.remake_always || d.id == tick));
+        }
+    }
+}
+
 TEST_CASE("app: the recording of an imported game has the rules chosen for it (#1030)",
           "[app][sidecar][import][replay]") {
     Fixture f = make_fixture("openmoo2-app-import-replay");
