@@ -322,7 +322,7 @@ TEST_CASE("hotseat: who answers in a talk sits at the computer until the talk go
     }
 }
 
-// A demand between two people: the Remake offers to accept or to reject, Classic keeps its third line (#2040).
+// A demand between two people offers to accept or to reject, in both modes as in the original (#2040, #2061).
 TEST_CASE("hotseat: who answers in a talk gets two answers to a demand (#2040, needs MOO2_LBX_DIR)",
           "[app][hotseat][data]") {
     const Given given;
@@ -370,7 +370,7 @@ TEST_CASE("hotseat: who answers in a talk gets two answers to a demand (#2040, n
         REQUIRE(t->shown() == "human-answer");
         const auto* answer = dynamic_cast<const ui::HumanAnswerScreen*>(t->stack.top());
         REQUIRE(answer != nullptr);
-        CHECK(answer->mark_fields().places.size() == (c.mode == save::SidecarMode::classic ? 3U : 2U));
+        CHECK(answer->mark_fields().places.size() == 2U);
         if (c.accept) {
             t->click({70, 146});
         } else {

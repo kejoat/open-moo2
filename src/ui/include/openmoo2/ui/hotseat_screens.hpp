@@ -62,6 +62,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-setup"; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { pressed_.reset(); }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // The kinds of game and the buttons that can be pressed for the chosen one.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
@@ -115,6 +116,7 @@ public:
     MultiplayerLoadScreen(std::shared_ptr<const MultiplayerLoadArt> art, Rows rows, Choose choose, Cancel cancel);
     [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-load"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;  // a row loads when the button is let go on it
     void press_lost() override { pressed_ = false; }
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -160,6 +162,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "hotseat-setup"; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { pressed_.reset(); }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // Its three buttons.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
@@ -252,6 +255,7 @@ public:
     NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose);
     [[nodiscard]] std::string_view name() const noexcept override { return "next-player"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;  // the open lines and their banners
     void press_lost() override { pressed_.reset(); }
     Transition tick() override;
     void draw(Surface& surface) override;

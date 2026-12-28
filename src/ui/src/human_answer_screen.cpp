@@ -11,10 +11,11 @@
 namespace openmoo2::ui {
 namespace {
 
-// The menu of the audience (audience_screen.cpp): entries every 21 pixels.
-constexpr std::int32_t kEntryTop = 137, kEntryPitch = 21;
-constexpr render::Rect kEntry{10, 0, 180, 19};
-constexpr std::size_t kPickPage = 11;  // as in the audience's lists
+// The menu of the audience (AudienceScreen::entry_field): entries every 21 pixels, 22 rows high, x 10 .. 255.
+constexpr std::int32_t kEntryTop = 138, kEntryPitch = 21;
+constexpr render::Rect kEntry{10, 0, 246, 22};
+constexpr std::int32_t kMarkTop = 137, kMarkHeight = 19, kMarkWidth = 180;  // the light round an entry
+constexpr std::size_t kPickPage = 11;                                       // as in the audience's lists
 
 }  // namespace
 
@@ -60,6 +61,7 @@ void HumanAnswerScreen::fill_page() {
     menu.entries.push_back(all.empty() ? art_->cancel : all.back());
     page_values_.push_back(-1);
     state_.selected = 0;
+    select(pointer_);
 }
 
 // Entries of the menu shown.
@@ -76,14 +78,20 @@ Transition HumanAnswerScreen::close(int entry) {
     return Transition::pop().fading(true, false);  // as in the original: the first scene stands there at once
 }
 
-// The entry under a point is marked.
-void HumanAnswerScreen::select(render::Point at) {
+// The entry under a point; of the row two of them share the upper one has it, as the first field of the original's
+// table.
+std::optional<std::int32_t> HumanAnswerScreen::entry_at(render::Point at) const {
     for (std::int32_t i = 0; i < entries(); ++i) {
-        const std::int32_t top = kEntryTop + kEntryPitch * i;
-        if (render::Rect{kEntry.x, top, kEntry.w, kEntry.h}.contains(at)) {
-            state_.selected = i;
+        if (render::Rect{kEntry.x, kEntryTop + kEntryPitch * i, kEntry.w, kEntry.h}.contains(at)) {
+            return i;
         }
     }
+    return std::nullopt;
+}
+
+// The entry under a point is marked.
+void HumanAnswerScreen::select(render::Point at) {
+    state_.selected = entry_at(at).value_or(state_.selected);
 }
 
 MarkFields HumanAnswerScreen::mark_fields() const {
@@ -91,9 +99,9 @@ MarkFields HumanAnswerScreen::mark_fields() const {
     out.light = MarkLight::green;
     constexpr std::int64_t kFirstName = 10;  // the page lines and the cancel have the numbers below it
     const std::int32_t width =
-        audience_mark_width(*art_, picker_ ? state_.pick.entries : art_->counter_menu.entries, kEntry.w);
+        audience_mark_width(*art_, picker_ ? state_.pick.entries : art_->counter_menu.entries, kMarkWidth);
     for (std::int32_t i = 0; i < entries(); ++i) {
-        const render::Rect line{kEntry.x, kEntryTop + kEntryPitch * i, width, kEntry.h};
+        const render::Rect line{kEntry.x, kMarkTop + kEntryPitch * i, width, kMarkHeight};
         const std::int64_t value = picker_ ? page_values_[static_cast<std::size_t>(i)] : i;
         out.add(line, value + kFirstName);
         out.lit_rows.push_back(line);
@@ -135,10 +143,8 @@ Transition HumanAnswerScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_move) {
         select(e.pos);
     } else if (click) {
-        for (std::int32_t i = 0; i < count; ++i) {
-            if (render::Rect{kEntry.x, kEntryTop + kEntryPitch * i, kEntry.w, kEntry.h}.contains(e.pos)) {
-                return chosen(i);
-            }
+        if (const auto entry = entry_at(e.pos)) {
+            return chosen(*entry);
         }
     } else if (key && (e.key == Key::up || e.key == Key::down)) {
         state_.selected = (state_.selected + (e.key == Key::down ? 1 : count - 1)) % count;

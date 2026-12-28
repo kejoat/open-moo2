@@ -185,6 +185,20 @@ std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) co
     return std::nullopt;
 }
 
+// The kinds of game are fields without a held picture (seen in the original), the others buttons with one.
+std::vector<HeldButton> MultiplayerSetupScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
+        out.push_back({.field = held_button(art_->modes[m][0], kModeAt[m]).field});
+    }
+    for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
+        if (multiplayer_button_enabled(mode_, static_cast<MultiplayerButton>(b))) {
+            out.push_back(held_button(art_->buttons[b][1], kSetupButtonAt[b]));
+        }
+    }
+    return out;
+}
+
 MarkFields MultiplayerSetupScreen::mark_fields() const {
     MarkFields out;
     const auto add = [&out](const render::Sprite& picture, render::Point at) {
@@ -324,7 +338,17 @@ bool MultiplayerLoadScreen::on_cancel(render::Point p) const {
     return hit(art_->cancel, {corner().x + kListCancelAt.x, corner().y + kListCancelAt.y}, p);
 }
 
-// A click on a row acts at once, the button when it is let go; Escape is the button.
+std::vector<HeldButton> MultiplayerLoadScreen::held_buttons() const {
+    const render::Point at = corner();
+    std::vector<HeldButton> out{held_button(art_->cancel_held, {at.x + kListCancelAt.x, at.y + kListCancelAt.y})};
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        const std::int32_t down = kListPitch * static_cast<std::int32_t>(r);
+        out.push_back({.field = {at.x + kListRow.x, at.y + kListRow.y + down, kListRow.w, kListRow.h}});
+    }
+    return out;
+}
+
+// Rows and CANCEL count where the button is let go (held_buttons); Escape is CANCEL.
 Transition MultiplayerLoadScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return e.key == Key::escape ? cancel_() : Transition::stay();
@@ -432,6 +456,14 @@ std::optional<std::size_t> HotseatSetupScreen::button_at(render::Point p) const 
         }
     }
     return std::nullopt;
+}
+
+std::vector<HeldButton> HotseatSetupScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
+        out.push_back(held_button(art_->buttons[b][1], kHotseatButtonAt[b]));
+    }
+    return out;
 }
 
 MarkFields HotseatSetupScreen::mark_fields() const {
@@ -614,6 +646,19 @@ MarkFields NextPlayerScreen::mark_fields() const {
             out.add(line_of(r), static_cast<std::int64_t>(r));
             constexpr std::int32_t kFieldLeft = 184, kFieldWidth = 337;  // of the dark field between the rails
             out.lit_rows.push_back({kFieldLeft, out.places.back().y, kFieldWidth, out.places.back().h});
+        }
+    }
+    return out;
+}
+
+// The same fields as row_at.
+std::vector<HeldButton> NextPlayerScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        if (!rows_[r].done) {
+            const std::int32_t down = top() + pitch() * static_cast<std::int32_t>(r);
+            out.push_back({.field = line_of(r)});
+            out.push_back({.field = held_button(art_->banners[r], {kSeatBannerX, kSeatBannerDown + down}).field});
         }
     }
     return out;

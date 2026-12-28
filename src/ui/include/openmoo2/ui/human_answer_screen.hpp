@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,12 +53,15 @@ public:
     }
     void set_scene_hole(std::uint8_t colour) override { own_.set_hole(colour); }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::int32_t lit_line() const noexcept { return state_.selected; }
+    [[nodiscard]] const AudienceMenuText& answers() const noexcept { return art_->counter_menu; }
     [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
 
 private:
     Transition close(int entry);
     void select(render::Point at);
+    [[nodiscard]] std::optional<std::int32_t> entry_at(render::Point at) const;
     void fill_page();
     [[nodiscard]] std::int32_t entries() const;
     sim::AudienceView view_;
