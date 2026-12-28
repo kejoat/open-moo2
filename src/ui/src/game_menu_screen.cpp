@@ -627,7 +627,19 @@ void GameMenuScreen::end_drag() {
     if (slider_) {
         drag({game_menu_panel(*art_, state_.page).x + kSliderX + (*slider_ == 0 ? state_.music : state_.effects), 0},
              true);
-        slider_.reset();
+    } else {
+        keep_volumes();
+    }
+    if (volume_moved_) {  // the button that moved it does nothing more
+        holding_ = volume_moved_ = false;
+    }
+    slider_.reset();
+}
+
+// A bar was moved and the pointer has left it since: its value is written down without the sample.
+void GameMenuScreen::keep_volumes() {
+    if (volume_moved_ && actions_.keep_volumes) {
+        actions_.keep_volumes();
     }
 }
 
@@ -682,16 +694,22 @@ void GameMenuScreen::hold(render::Point at) {
     held_row_ = state_.pressed ? std::nullopt : row_at(at);
     held_pager_ = on_pager(at);
     held_outside_ = !art_->main_menu && !o.contains(at);
+    slider_ = slider_at(at);
 }
 
-// Mouse down: hold, or start to drag a slider.
-void GameMenuScreen::press(render::Point at) {
+// While the button is held a volume bar under the pointer follows it; off the bar it keeps its value.
+void GameMenuScreen::hold_or_drag(render::Point at) {
     hold(at);
-    slider_ = slider_at(at);
-    holding_ = !slider_;
     if (slider_) {
+        volume_moved_ = true;
         drag(at, false);
     }
+}
+
+// Mouse down.
+void GameMenuScreen::press(render::Point at) {
+    holding_ = true;
+    hold_or_drag(at);
 }
 
 // Mouse up: the field under the pointer counts.
@@ -711,6 +729,10 @@ Transition GameMenuScreen::release(render::Point at) {
         slider_.reset();
         return act(GameMenuButton::save);
     }
+    if (!slider_) {
+        keep_volumes();
+    }
+    volume_moved_ = false;
     if (slider_) {
         OPENMOO2_LOG_DEBUG("ui", "game menu: slider {} released", *slider_);
         drag(at, true);
@@ -779,10 +801,8 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
         case InputEvent::Type::mouse_up:
             return event.button == MouseButton::left ? release(event.pos) : Transition::stay();
         case InputEvent::Type::mouse_move:
-            if (slider_) {
-                drag(event.pos, false);
-            } else if (holding_) {
-                hold(event.pos);
+            if (holding_) {
+                hold_or_drag(event.pos);
             } else {
                 state_.active.reset();  // the pointer takes over from the arrow keys
             }

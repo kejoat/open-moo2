@@ -1148,6 +1148,9 @@ TEST_CASE("audience scene: Classic knows no key but Enter", "[ui][audience][clas
         if (classic) {
             walk.press_quickly(Key::space);
             walk.press_quickly(Key::escape);
+            for (const int number : {1, 3, 10}) {
+                walk.function(static_cast<std::uint8_t>(number));  // the entrance goes on as well (#2063)
+            }
             CHECK_FALSE(state.cut);
             walk.press_quickly(Key::enter);
             CHECK(state.cut);
