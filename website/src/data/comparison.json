@@ -1978,7 +1978,7 @@
 					"when": "Troop maximum reached",
 					"want": "They stay",
 					"de": {
-						"see": "Bei einem Volk, das unter der Erde lebt, sterben am Zugende die letzten Infanteristen und Panzer einer vollen Kolonie",
+						"see": "Bei einem Volk, das unter der Erde lebt, sterben am Spielzugende die letzten Infanteristen und Panzer einer vollen Kolonie",
 						"when": "Die Höchstzahl der Truppen ist erreicht",
 						"want": "Sie bleiben",
 						"note": "Alle fünf Spielzüge wird eine Einheit ausgebildet und im Spielzug darauf wieder aufgelöst"
