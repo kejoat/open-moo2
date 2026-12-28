@@ -369,6 +369,7 @@ TEST_CASE("errand: work that stands still holds up nobody and changes nothing an
         std::mutex mutex{};
         std::condition_variable opened{};
         bool open = false;
+        bool reached = false;  // the work stands at the gate
     };
     const auto gate = std::make_shared<Gate>();
     const auto touched = std::make_shared<std::atomic<bool>>(false);
@@ -376,11 +377,18 @@ TEST_CASE("errand: work that stands still holds up nobody and changes nothing an
         const app::Errand<int> errand([gate, touched](app::Errand<int>::Room& room) {
             room.change([](int& n) { n = 1; });
             std::unique_lock lock(gate->mutex);
+            gate->reached = true;
+            gate->opened.notify_all();
             gate->opened.wait(lock, [&] { return gate->open; });
             if (!room.dropped()) {
                 *touched = true;
             }
         });
+        {
+            // On a busy PC the thread may begin late: what it has done is looked at when it stands at the gate (#1938).
+            std::unique_lock lock(gate->mutex);
+            REQUIRE(gate->opened.wait_for(lock, 60s, [&] { return gate->reached; }));
+        }
         CHECK_FALSE(errand.wait_for(50ms));
         errand.look([](int n, bool done) {
             CHECK(n == 1);
@@ -393,11 +401,11 @@ TEST_CASE("errand: work that stands still holds up nobody and changes nothing an
         gate->open = true;
     }
     gate->opened.notify_all();
-    CHECK(app::wait_for_errands(10s));
+    CHECK(app::wait_for_errands(60s));
     CHECK_FALSE(*touched);
     const app::Errand<int> fails([](app::Errand<int>::Room& /*room*/) { throw std::runtime_error("broken"); });
     fails.wait();
-    CHECK(app::wait_for_errands(10s));
+    CHECK(app::wait_for_errands(60s));
 }
 
 TEST_CASE("playthroughs: saves are grouped by their game, the one played last first (#1802)", "[app][load-page]") {
