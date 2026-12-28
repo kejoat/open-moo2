@@ -8,6 +8,7 @@
 #include <array>
 #include <chrono>
 #include <format>
+#include <map>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "shown_names.hpp"
 
@@ -120,6 +122,11 @@ public:
             out.lines[*bright].bright = true;
         }
         out.note = saves_note();
+        if (out.note.empty() && place_ == SavePlace::folder && filter_ != Filter::game) {
+            out.path = content::to_utf8(chosen_);
+        }
+        // The chosen playthrough has no save left: gone or damaged since the list was opened (#2095).
+        out.gone = done_ && trouble_ == Shelf::Trouble::none && filter_ != Filter::none && shown_.empty();
         return out;
     }
 
@@ -328,6 +335,9 @@ private:
             const std::size_t i = lines_.size();
             lines_.push_back(line_of(found_[i]));
             const GameIdentity& game = found_[i].head.game;
+            if (game != GameIdentity{}) {
+                known_games_[found_[i].slot.file] = game;
+            }
             if (game == GameIdentity{}) {
                 others_.push_back(i);
                 continue;
@@ -345,11 +355,22 @@ private:
         shown_.clear();
         for (std::size_t i = 0; i < found_.size(); ++i) {
             const GameIdentity& game = found_[i].head.game;
-            if (filter_ == Filter::none || (filter_ == Filter::game && game == chosen_game_) ||
+            if (filter_ == Filter::none || (filter_ == Filter::game && (game == chosen_game_ || held_of_chosen(i))) ||
                 (filter_ == Filter::others && game == GameIdentity{})) {
                 shown_.push_back(i);
             }
         }
+    }
+
+    // A save of the chosen playthrough that another program holds now keeps its line there: it is tried again with a
+    // click (#2095). Its game is known from before it was held.
+    [[nodiscard]] bool held_of_chosen(std::size_t i) const {
+        const SaveSlot& slot = found_[i].slot;
+        if (slot.state != SlotState::damaged || slot.trouble != SaveTrouble::held) {
+            return false;
+        }
+        const auto known = known_games_.find(slot.file);
+        return known != known_games_.end() && known->second == chosen_game_;
     }
 
     [[nodiscard]] static std::string codes(const std::string& utf8) { return render::utf8_to_font_text(utf8); }
@@ -520,7 +541,7 @@ private:
             const auto game = std::ranges::find(games_, chosen_game_, &Playthrough::game);
             return game == games_.end() ? std::string{} : data_name(session_, game_entry(*game).title);
         }
-        return place_ == SavePlace::folder ? content::to_utf8(chosen_) : std::string{};
+        return {};
     }
 
     // ---- folders ----
@@ -533,6 +554,15 @@ private:
     }
 
     [[nodiscard]] std::string trouble_note(Shelf::Trouble trouble) const {
+        if (trouble == Shelf::Trouble::too_long) {
+            return kNamesAreText ? words(
+                                       "This folder's path is too long for this Windows. Move the folder higher up, "
+                                       "or switch on long paths in Windows.",
+                                       "Der Pfad dieses Ordners ist zu lang für dieses Windows. Verschiebe den "
+                                       "Ordner weiter nach oben oder schalte in Windows lange Pfade ein.")
+                                 : words("The path of this folder is too long for this system.",
+                                         "Der Pfad dieses Ordners ist für dieses System zu lang.");
+        }
         return trouble == Shelf::Trouble::missing
                    ? words("This folder is not there. If it is on a stick or a network drive, connect it.",
                            "Diesen Ordner gibt es nicht. Liegt er auf einem Stick oder Netzlaufwerk, verbinde es.")
@@ -570,7 +600,8 @@ private:
     std::vector<std::size_t> others_{};  // no game: damaged, held, of another version
     Filter filter_ = Filter::none;       // which of them the list shows
     GameIdentity chosen_game_{};
-    std::vector<std::size_t> shown_{};  // the lines of the list, places in found_
+    std::vector<std::size_t> shown_{};                // the lines of the list, places in found_
+    std::map<fs::path, GameIdentity> known_games_{};  // of every file that was a game once while the page is open
     std::size_t files_ = 0, left_out_ = 0;
     Shelf::Trouble trouble_ = Shelf::Trouble::none;
     bool done_ = false;
