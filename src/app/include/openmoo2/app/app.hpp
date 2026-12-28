@@ -236,7 +236,8 @@ struct Session {
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
-    ui::MapZoomView map_zoom{};  // the same of Classic
+    std::optional<std::size_t> map_light{};  // the star the keyboard's light was on last; kept and reset as the camera
+    ui::MapZoomView map_zoom{};              // the same of Classic
     // Classic: the corner of the star box drawn last, as long as the program runs
     // (StarSystemPopup::open_like_original).
     std::shared_ptr<render::Point> star_box_corner = std::make_shared<render::Point>();
@@ -416,6 +417,7 @@ struct Session {
         rules_choice_pending = false;
         rules_window.reset();
         map_camera = {};
+        map_light.reset();
         map_zoom = {};
         log = MessageLog{};
         notes = {};

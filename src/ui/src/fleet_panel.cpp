@@ -557,6 +557,9 @@ std::vector<std::uint16_t> FleetPanel::marked_slots() const {
 
 // The scanned star changed: plan the trip of the marked ships and tell the map its line.
 void FleetPanel::hover(std::optional<std::size_t> star) {
+    if (!star && hooks_.light_star) {
+        hooks_.light_star(std::nullopt);
+    }
     if (star == hover_star_) {
         return;
     }
@@ -763,6 +766,90 @@ std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer_for(std::
     return std::pair{std::move(*strip), rect};
 }
 
+bool FleetPanel::covers(render::Point at) const {
+    const auto strip = footer_for(std::nullopt);
+    return layout_.box.contains(at) || (strip && strip->second.contains(at));
+}
+
+namespace {
+constexpr std::int64_t kGoalName = 1'000'000;  // MarkFields::names: a ship has its slot, a star this and its number
+}
+
+MarkFields FleetPanel::mark_fields() const {
+    MarkFields out;
+    out.begin_area();
+    for (std::int32_t i = 0; i < kPanelColumns * kPanelRows; ++i) {
+        const auto index = static_cast<std::size_t>(state_.first_row * kPanelColumns + i);
+        if (index < view_.ships.size()) {
+            const render::Point c = layout_.cell(i);
+            out.add({c.x, c.y, 54, 53}, view_.ships[index].slot);
+        }
+    }
+    if (layout_.large) {
+        const render::Point top = layout_.cell(0);
+        out.list = render::Rect{top.x, top.y, kPanelColumns * kPanelCellPitchX, kPanelRows * kPanelCellPitchY};
+        out.lines = kPanelRows;
+    }
+    if (takes_orders()) {
+        out.add_button(layout_.all_button());
+    }
+    for (std::size_t k = 0; k < layout_.buttons.size(); ++k) {
+        out.add_button(layout_.button(k));
+    }
+    if (const auto strip = footer_for(std::nullopt); strip && strip->first.open) {
+        out.add_button(strip->second);
+    }
+    if (!hooks_.stars_in_sight) {
+        return out;
+    }
+    const std::size_t begin = out.places.size();
+    std::size_t first = begin;
+    for (const auto& [star, at] : hooks_.stars_in_sight()) {
+        const render::Point own = in_frame(at);
+        if (covers(own) || star_under(own) != star) {  // under the box, or lost between larger dots
+            continue;
+        }
+        if (star == view_.star) {
+            first = out.places.size();
+        }
+        out.parts.push_back({.place = out.places.size()});  // the map lights it
+        out.add({own.x, own.y, 1, 1}, kGoalName + static_cast<std::int64_t>(star));
+    }
+    if (out.places.size() > begin) {
+        out.areas.push_back({.begin = begin, .first = first});
+    }
+    return out;
+}
+
+// From star to star; the map moves along when the next one lies near its edge.
+bool FleetPanel::walk_mark(MarkStep step) {
+    if (!marked_name() || *marked_name() < kGoalName || !hooks_.next_star) {
+        return false;
+    }
+    const auto from = static_cast<std::size_t>(*marked_name() - kGoalName);
+    if (const auto to = hooks_.next_star(from, step, [this](render::Point at) { return !covers(in_frame(at)); })) {
+        const std::int64_t name = kGoalName + static_cast<std::int64_t>(*to);
+        // The map has moved: the star can lie under the box now, then the map goes on that way until it looks out.
+        InputEvent on;
+        on.key = step == MarkStep::left    ? Key::left
+                 : step == MarkStep::right ? Key::right
+                 : step == MarkStep::up    ? Key::up
+                                           : Key::down;
+        for (int n = 0; n < 20 && !mark_fields().named(name) && move_map(on); ++n) {
+        }
+        set_marked(0, name);
+    }
+    return true;
+}
+
+std::int32_t FleetPanel::scroll_list(std::int32_t lines) {
+    const std::int32_t before = state_.first_row;
+    if (layout_.large) {
+        scroll(lines);
+    }
+    return state_.first_row - before;
+}
+
 // The buttons react on release.
 std::vector<HeldButton> FleetPanel::held_buttons() const {
     std::vector<HeldButton> out;
@@ -805,6 +892,11 @@ Transition FleetPanel::handle(const InputEvent& event) {
         hover(std::nullopt);
         return close();
     }
+    if (event.type == InputEvent::Type::mouse_up && event.by_mark && hooks_.light_star && marked_name() &&
+        *marked_name() >= kGoalName) {
+        // The order took the light away, but the keyboard is still at this star.
+        hooks_.light_star(static_cast<std::size_t>(*marked_name() - kGoalName));
+    }
     if (pull_aside(event)) {
         return Transition::stay();
     }
@@ -820,6 +912,12 @@ Transition FleetPanel::handle(const InputEvent& event) {
             OPENMOO2_LOG_DEBUG("ui", "fleet box: strip below the box clicked");
             return strip->first.open(*this);
         }
+        return Transition::stay();
+    }
+    const bool arrow =
+        event.key == Key::left || event.key == Key::right || event.key == Key::up || event.key == Key::down;
+    if (event.type == InputEvent::Type::key_down && event.shift && arrow) {
+        move_map(event);  // the map alone
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
@@ -868,6 +966,9 @@ Transition FleetPanel::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(!in_box(event.pos) ? star_under(event.pos) : std::nullopt);
+        if (hooks_.light_star) {
+            hooks_.light_star(event.by_mark ? hover_star_ : std::nullopt);
+        }
         hover_ship_ = cell_at(event.pos);
         return Transition::stay();
     }

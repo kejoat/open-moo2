@@ -514,7 +514,7 @@ TEST_CASE("app: the tip of a battle comes once and is not closed by the key that
     }
 }
 
-TEST_CASE("app: Shift + Tab begins with the first fleet again after another game is loaded (#1452)",
+TEST_CASE("app: Shift + N begins with the first fleet again after another game is loaded (#1452)",
           "[app][comforts][saves]") {
     Game g;
     setup(g, "openmoo2-jump-other-game");
@@ -547,10 +547,11 @@ TEST_CASE("app: Shift + Tab begins with the first fleet again after another game
         stack.reset(std::move(screen));
         comforts.tick();
     };
-    const auto shift_tab = [&comforts] {
+    const auto shift_n = [&comforts] {
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::key_down;
-        e.key = ui::Key::tab;
+        e.key = ui::Key::character;
+        e.character = 'n';
         e.shift = true;
         CHECK(comforts.key(e));
     };
@@ -561,17 +562,17 @@ TEST_CASE("app: Shift + Tab begins with the first fleet again after another game
         return std::move(*map);
     };
     show(load());
-    shift_tab();
-    shift_tab();
+    shift_n();
+    shift_n();
     CHECK(opened == std::vector<std::uint16_t>{1, 3});
     // An order is no other game: the key goes on.
     g.session.save = std::make_shared<const save::SaveFile>(*g.session.save);
     comforts.tick();
-    shift_tab();
+    shift_n();
     CHECK(opened == std::vector<std::uint16_t>{1, 3, 5});
-    shift_tab();
+    shift_n();
     show(load());
-    shift_tab();
+    shift_n();
     CHECK(opened == std::vector<std::uint16_t>{1, 3, 5, 1, 1});
 }
 

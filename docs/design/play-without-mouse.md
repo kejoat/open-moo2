@@ -11,13 +11,14 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 | Wanted | Keyboard | Controller, later |
 |---|---|---|
 | to the next place in a direction | arrows | cross, left stick |
-| to the next and the previous place, in order | Tab, Shift + Tab | - |
+| to the next and the previous place, in order; in a window with areas (the map, the fleet panel) to the next and the previous area | Tab, Shift + Tab | shoulder buttons |
 | press the marked place | Enter, Space | A |
 | go back | Escape (not where an answer is needed) | B |
-| turn a page, the next part of a long list | Page Up, Page Down | shoulder buttons |
+| turn a page, the next part of a long list | Page Up, Page Down | triggers |
 | the first and the last line of a long list | Home, End | - |
 | the menu of the game | Escape on the map, F10 | Menu |
 | explain the marked place (a right click today) | Shift + Enter | Y |
+| move the enlarged map alone | Shift + arrows | right stick |
 
 - **Nothing looks different until the first of these keys.** In a window with places that key only shows the mark (not at the choice of the race,
   where it is seen already), so nobody presses
@@ -49,6 +50,39 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   the first four lines; its letters stay its own.
 - **A press is a click.** The program sends the window a movement, a press and a release at the middle of the place, with the
   click's sound. So there is no second way for any rule: what the mouse may not do, a key cannot do.
+
+## The galaxy map (#1801, S168)
+
+Five **areas**, in this order; Tab goes to the next one, Shift + Tab back, the arrows stay inside, Enter presses:
+
+| Area | Arrows |
+|---|---|
+| GAME | nothing |
+| the map | to the nearest star or fleet that way |
+| the numbers at the right: tax, command points, food, freighters, research | up and down |
+| the bar: COLONIES, PLANETS, FLEETS, LEADERS, RACES, INFO | left and right; up and down are ZOOM + and ZOOM -, the light stays |
+| TURN | nothing; Enter ends the turn only here (T does it everywhere) |
+
+- **It begins on the map,** at the star it was on last, else at the home star; is neither in sight, at the place nearest to the middle. A star opened with
+  the mouse counts as the last one. After a turn it begins there again and never on TURN: whoever closes the windows of a turn with Enter ends no
+  second one. Every person at one computer has a last star of his own; a loaded or new game begins at home.
+- **Each area keeps its place:** Tab comes back to the star or the button where the light stood.
+- **Ships are places of their own:** every fleet's icon, beside its star or under way. From a star the arrow towards the icon goes to it, from there on to the next
+  star. Enter on the star opens its box, on the icon the fleet panel, as a click does. Of icons that lie wholly under others only the top one is a
+  place; the mouse cannot choose the others either.
+- **The way:** the nearest place in the quarter straight ahead, and only when there is none the nearest in the half ahead (`way_to`). So every star and
+  every fleet can be reached; with other measures some maps had stars without a way. At the edge of the galaxy the arrow does nothing.
+- **The map moves along** when the next place lies within 48 dots of the edge of its window or outside. Shift + arrow moves an enlarged map
+  alone, as the plain arrows did before; the light stays with its star, and when that leaves the window it goes to the place where it would begin.
+- **Tab was "next colony without work"** and Shift + Tab "next fleet without orders". They are N and Shift + N now. Who has chosen own keys keeps them,
+  also Tab for something else; then the areas have no key.
+
+**The fleet panel** has two areas: the ships with ALL, the orders and CLOSE, and the stars. All ships that can leave are marked when it opens, so
+Tab, the arrows to a star and Enter send them; Enter on a ship marks it or takes the mark away. The line to the star and the turns are shown as under the pointer. The map draws the light of the
+star, for it can lie beside the panel's own picture. Stars under the panel are no places; when the map moves along and the star comes to lie there, it moves on until the star looks out.
+
+**In the code:** `MarkFields::areas` (`MarkArea`: where it begins, where the mark appears, what up and down press), `Screen::walk_mark` (a window without rows and columns
+moves the mark itself), `Screen::note_area`, `GalaxyMapScreen::spots` (where a click meets each star and fleet; worked out again only when the picture of the map has changed).
 
 ## The mark
 
@@ -83,9 +117,6 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 - **Shift + Enter** is a right click at the marked place: the help text, the window of a ship, where a leader is. It does nothing where a
   right click would leave the window (`left_by_right_click`: build screen, message log), Escape does that.
   While a note is typed it begins a new line instead, as fast as any letter (`Screen::takes_lines`, [`text-fields.md`](text-fields.md)).
-- **The galaxy map:** stars and fleets in sight are the places. The way to the nearest one in a direction is tested with scattered points:
-  every star can be reached. The map moves along when the mark comes near the edge. The arrows move the map today
-  ([`widescreen.md`](widescreen.md)); which of the two they do is a question for the owner, with pictures, at step 11.
 - **The box of a star,** also as the choice of a planet or of a battle's target: its planets by orbit, then fleets, gates, CLOSE. Every
   planet is a place, also one a click does nothing with, because the mark names it as the pointer does. A place is only where the mouse finds
   exactly that thing (`popup_mark_fields`): for a belt some of its rocks, for a covered planet what is still free of it. It begins on an own
@@ -117,9 +148,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   the stack that takes an Enter calls `rest_keys()`; a guide that presses itself calls `next_key_counts()` first.
 - A chain of screens (`ScreenChain`) and a screen that shows another one inside do not pass places on; none of the windows below is in one.
 
-What step 10 leaves to later steps: the ways to the boxes of the map. The search (J) opens the box of a star; the boxes of tax, freighters and
-command points are opened with the mouse until the numbers of the map are places (step 11), and the fleet panel behind a fleet's
-icon is step 11, too. In the freighter box Page Up and Page Down click the bar ten further up or down.
+The boxes of the map are opened from its areas (step 11) or, for a star, with the search (J). In the freighter box Page Up and Page Down click the bar ten further up or down.
 
 What the windows of step 9 leave to later steps: the small maps are chosen from only
 where a click does something (fleets: stars once ships are marked; leaders: own colonies where no list of them stands beside). On the
@@ -140,7 +169,7 @@ go on beside the light. A new window with a list gets its line there.
 | 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | built (#1420) |
 | 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | built (#1441) |
 | 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command); with them the beaten colony and the offer of a leader | built (#1786, #1783) |
-| 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows (#1801, Q124) |
+| 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | built (#1801, S168) |
 | 12 | a colony and what is built: colonists, the build screen, the box to send colonists (the build lists had their keys) | built (#1788) |
 | 13 | ship design, refit; information, encyclopedia and technology tree; then the battle map | the battle needs a design of its own |
 | 14 | from the main menu to the end of a game without a mouse: a test, and the page for players | |
@@ -159,7 +188,12 @@ are places; Escape puts them back first there, too.
 **The build screen:** the lines of both lists, the queue (its empty places only while an item is picked up) and the buttons. The build lists keep
 the arrow keys they had.
 
-## What a controller needs on top (#308), nothing of it is built
+## How a controller goes the same way (#308), nothing of it is built
+
+It sends the keys above and nothing else, so no window needs to know of it: the shoulder buttons are Tab and Shift + Tab, the cross and the left stick the arrows, one
+button is Enter, one is Escape. On the map that means: a shoulder button to the numbers or the bar, the stick from star to star, A opens, B goes
+back; to end the turn, one shoulder button goes back from the map to GAME and once more to TURN, then A. In the fleet panel the right shoulder button goes from the ships to the stars, the stick chooses the
+goal, A sends. What it needs on top:
 
 - **The translation** of its buttons into the keys above, in `platform`; SDL3, which the program uses already, reads controllers. No new library.
 - **Repeat:** a direction that is held goes on, slowly at first. The keyboard has that in text fields only today.

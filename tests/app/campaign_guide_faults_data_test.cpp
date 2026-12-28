@@ -538,6 +538,13 @@ TEST_CASE(
         play.stack.handle(key(ui::Key::enter));
         wait(play, 20);
     }
+    // Who closes the goals with keys has the keyboard's light at the home star (#1801): the pointer takes it away, and
+    // what the guide marked would still be there.
+    ui::InputEvent moved;
+    moved.type = ui::InputEvent::Type::mouse_move;
+    moved.pos = {30, 30};
+    play.stack.handle(moved);
+    wait(play, 20);
     CHECK_FALSE(marked().has_value());
 }
 

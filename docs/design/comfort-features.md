@@ -30,7 +30,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | # | Comfort | Benefit | Effort | Default | Status |
 |---|---|---|---|---|---|
 | K1 | **Keys for every main screen** and a list of them (F1) | high: the original needs the mouse for nearly every step | S | on | **built** (`keys_screens`) |
-| K2 | **Next idle colony** (Tab), **next idle fleet** (Shift + Tab) | high: the most asked for | S | on | **built** (`keys_idle`) |
+| K2 | **Next idle colony** (N), **next idle fleet** (Shift + N; until #1801 Tab and Shift + Tab) | high: the most asked for | S | on | **built** (`keys_idle`) |
 | K3 | **Quick save** (F5) and **quick load** (F9) | high | S | on | **built** (`quick_save`) |
 | K4 | **Several auto-save files** | high: one bad turn no longer overwrites the last good one | S | 1 file | **built** (`autosave_slots`, 1 to 10; used by `auto_save_every_turn`) |
 | K5 | **Question before a turn ends** while a colony builds nothing or no research is chosen | high | S | on | **built** (`turn_warning`, on since #433) |
@@ -92,7 +92,7 @@ The list is in `ui/comfort_keys.cpp`; the F1 page is built from it. A key that h
 original is never taken there: the letters work on the galaxy map and on the screens named below, the function keys on all main screens (the
 map, the lists, the colony screen, the fleet box, the research box, the star box).
 Over the box of a star and the fleet panel a letter they do not use themselves is the map's, also as an own key: the box closes and T, C, P ... do what
-they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box of a star.
+they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box of a star, on the map it goes through its areas.
 
 | Key | Effect |
 |---|---|
@@ -108,8 +108,8 @@ they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box 
 | Shift + T | run turns until something wants the player (#294) |
 | U | map, fleet panel, colony, colonies list, planets list, leaders, races: take back the last order of the turn (#302, [`undo.md`](undo.md)) |
 | V | map: watch the game again (#300, [`replay.md`](replay.md)) |
-| Tab | the build screen of the next colony that builds nothing; every game and every human begins with the first one (#1452) |
-| Shift + Tab | the next own fleet that stands at a star without an order; the same |
+| N | the build screen of the next colony that builds nothing; every game and every human begins with the first one (#1452) |
+| Shift + N | the next own fleet that stands at a star without an order; the same |
 | F5 | quick save, wherever closing the window would save: also in the windows of a turn, at the council, between two people (#1133). Where it cannot, a short sentence says why: the campaign forbids it, there is no folder, saving inside a turn is switched off (`save_in_battle`), the game is over, the rules of an imported save are being chosen (#1216), or the player is choosing what to load (the question of F9, the load list): the file he has read about stays. In a film and while turns run by themselves it does what every key does. A letter chosen for it works on the main screens only |
 | F9 | quick load, on the main screens, in the main menu and in a battle, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
@@ -301,7 +301,7 @@ empty, and change nothing else. Off = the original's picture, pixel for pixel.
 ## Details
 
 - **Idle colony**: the first slot of the build list is empty and the automatic build is off. Outposts never count.
-  Trade goods and housing are orders, so such a colony is not idle. Tab opens the build screen itself; leaving it
+  Trade goods and housing are orders, so such a colony is not idle. N opens the build screen itself; leaving it
   without a choice gives no hidden order.
 - **Idle fleet**: ships of the player at a star without a move order, in the order of the stars. A garrison is listed
   too; the key is a jump, not a judgement.
@@ -312,7 +312,7 @@ empty, and change nothing else. Off = the original's picture, pixel for pixel.
 - **Auto-save files**: the new game is written first (`AUTOSAVE0`), then the older ones move on to `AUTOSAVE2`, `AUTOSAVE3`, ... up
   to the chosen number, then it becomes `AUTOSAVE`. So a disk without room costs none of them (#1110). With 1 the file is simply replaced, as before. The original's own slot 10 stays as it is.
 - **Question before the turn**: it uses the original's question box and names what was forgotten. YES ends the turn, NO
-  stays on the map. For research it names the microscope to click (#1525). Colonies that were reported can be reached with Tab.
+  stays on the map. For research it names the microscope to click (#1525). Colonies that were reported can be reached with N.
 - **Mouse wheel**: one notch moves one row (planets, colonies: the selection as the arrow keys do). In the fleets
   screen the wheel scrolls the ships of a fleet with more than 20 ships; the original's arrows there are not made yet.
   In the ship design screen it scrolls the weapon and the special systems box, in the race report the list of allies and
