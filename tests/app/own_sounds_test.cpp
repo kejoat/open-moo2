@@ -489,7 +489,7 @@ TEST_CASE("own sounds: what cannot be used is told once, and the game's own is h
     const auto good = test::wav({});
     write(p.root / "own-sounds" / "sounds" / "click.wav", {good.begin(), good.begin() + 500});
     write(p.root / "own-sounds" / "sounds" / "clik.wav", good);
-    write(p.root / "own-sounds" / "sounds" / "button.ogg", good);
+    write(p.root / "own-sounds" / "sounds" / "button.mp3", good);
     write(p.root / "own-sounds" / "sounds" / "notes.txt", good);
     write(p.root / "own-sounds" / "music" / "map-1.wav", test::wav({.bits = 24, .seconds = 2.0}));
     CHECK_FALSE(app::find_own_sounds(p.options, p.session).sounds);
@@ -1159,4 +1159,44 @@ TEST_CASE("own sounds: FLAC goes before WAV, whatever the letters of the names",
         REQUIRE(sound);
         CHECK(sound->shape().kind == formats::SoundKind::flac);
     }
+}
+
+TEST_CASE("own sounds: an OGG file is played, loops and begins at once the second time", "[app][audio][own][ogg]") {
+    const auto seed = [](const std::string& name) {
+        std::ifstream in(fs::path(OPENMOO2_SOURCE_DIR) / "tests" / "fuzz" / "sound-seeds" / name, std::ios::binary);
+        return Bytes{std::istreambuf_iterator<char>(in), {}};
+    };
+    Player p;
+    write(p.root / "own-sounds" / "sounds" / "click.ogg", seed("ogg-tone-mono.seed"));
+    write(p.root / "own-sounds" / "music" / "map-1.ogg", seed("ogg-tone.seed"));  // 1.5 seconds
+    p.look();
+    for (int n = 0; n < 500; ++n) {
+        p.out->pass(16ms);
+    }
+    const Sink& click = p.effect(kClick);
+    CHECK(click.format == audio::PcmFormat{8000, 1, kOwn});
+    CHECK(click.floats().size() == 4000);
+    CHECK(loud(click.floats(), 1, 8000) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
+    p.start_own(1, true);
+    for (int n = 0; n < 200; ++n) {
+        p.out->pass(16ms);
+    }
+    CHECK(p.music().format == audio::PcmFormat{44100, 2, kOwn});
+    const std::vector<float> music = p.music().floats();
+    const std::size_t round = std::size_t{66150} * 2;
+    REQUIRE(music.size() >= std::size_t{60} * 44100 * 2);
+    std::size_t wrong = 0;
+    for (std::size_t i = round; i < music.size(); ++i) {
+        wrong += music[i] == music[i - round] ? std::size_t{0} : std::size_t{1};
+    }
+    CHECK(wrong == 0);
+    CHECK(loud(music, 2, 44100) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
+    // Only its end tells how long it is; that is known now.
+    p.out->stop_music();
+    for (int n = 0; n < 40; ++n) {
+        p.out->pass(55ms);
+    }
+    REQUIRE(p.out->start_music(1, true));
+    CHECK_FALSE(p.music().samples.empty());
+    CHECK_FALSE(app::take_refused_sound());
 }

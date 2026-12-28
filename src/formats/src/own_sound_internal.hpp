@@ -33,4 +33,9 @@ namespace openmoo2::formats::detail {
 [[nodiscard]] std::unique_ptr<SoundDecoder> flac_decoder(std::shared_ptr<const ByteSource> file,
                                                          const SoundShape& shape, bool music);
 
+// ogg_sound.cpp; how long it is, only its end tells
+[[nodiscard]] Expected<SoundShape, SoundProblem> read_ogg_shape(const ByteSource& file);
+[[nodiscard]] std::unique_ptr<SoundDecoder> ogg_decoder(std::shared_ptr<const ByteSource> file, const SoundShape& shape,
+                                                        bool music);
+
 }  // namespace openmoo2::formats::detail

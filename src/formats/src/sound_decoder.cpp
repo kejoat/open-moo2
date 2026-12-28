@@ -49,7 +49,15 @@ Expected<std::size_t, SoundProblem> SoundDecoder::next(std::vector<float>& out) 
 
 std::unique_ptr<SoundDecoder> open_sound_decoder(std::shared_ptr<const ByteSource> file, const SoundShape& shape,
                                                  bool music) {
-    return shape.kind == SoundKind::flac ? detail::flac_decoder(std::move(file), shape, music) : nullptr;
+    switch (shape.kind) {
+        case SoundKind::flac:
+            return detail::flac_decoder(std::move(file), shape, music);
+        case SoundKind::ogg:
+            return detail::ogg_decoder(std::move(file), shape, music);
+        case SoundKind::wav:
+            break;
+    }
+    return nullptr;
 }
 
 Expected<SoundShape, SoundProblem> check_whole_sound(const std::shared_ptr<const ByteSource>& file,

@@ -40,6 +40,7 @@ PAGES = {
     f"{cl.GITHUB}/some/action/releases/latest": "https://github.com/some/action/releases/tag/v2.0.0",
     f"{cl.GITHUB}/some/tool/releases/latest": "https://github.com/some/tool/releases/tag/tool%2B2",
     f"{cl.GITHUB}/some/loader/commits.atom": f"<id>tag:github.com,2008:Grit::Commit/{'c' * 40}</id>",
+    f"{cl.GITHUB}/xiph/vorbis/commits.atom": f"<id>tag:github.com,2008:Grit::Commit/{'d' * 40}</id>",
     "https://registry.npmjs.org/astro/latest": {"version": "7.0.0"},
     f"{cl.GITLAB}/api/v4/projects/libdecor%2Flibdecor/repository/tags": [
         {"name": "0.2.5"}, {"name": "0.3.0-rc1"}, {"name": "0.2.10"}],
@@ -107,6 +108,14 @@ class ProjectTest(unittest.TestCase):
                    json.dumps({"name": "openmoo2-wuffs", "version-semver": "0.4.0-alpha.13"}))
         row = self.rows()[0]["openmoo2-wuffs"]
         self.assertEqual((row.newest, row.state), ("v0.4.0-alpha.14", "newer"))
+
+    def test_an_own_port_can_be_one_state_of_a_repository(self):
+        """Its commit is compared, not the day in its version: that lies behind every release."""
+        self.write("cmake/vcpkg-ports/openmoo2-vorbis/vcpkg.json",
+                   json.dumps({"name": "openmoo2-vorbis", "version-date": "2026-08-04"}))
+        self.write("cmake/vcpkg-ports/openmoo2-vorbis/portfile.cmake", f"vcpkg_from_github(\n    REF {PIN}\n)\n")
+        row = self.rows()[0]["openmoo2-vorbis"]
+        self.assertEqual((row.used, row.newest, row.state), (PIN, "d" * 40, "look"))
 
     def test_an_own_port_can_come_from_gitlab(self):
         self.write("cmake/vcpkg-ports/wayland/vcpkg.json", json.dumps({"name": "wayland", "version": "0.2.5"}))
