@@ -78,6 +78,9 @@ class HumanCmpTest(unittest.TestCase):
         named = {(t, kind) for t in range(5) for kind in ('orders', 'turn')}
         self.assertEqual(C.unexplained(results, named), [(1, 'orders'), (3, 'turn')])
         self.assertEqual(C.unexplained(results, set()), [(0, 'orders'), (1, 'orders'), (2, 'turn'), (3, 'turn')])
+        ended = [{'t': 1, 'orders': lost, 'turn': equal, 'turned': True}]     # a click had ended the turn: nothing to compare
+        self.assertEqual(C.unexplained(ended, named), [])
+        self.assertEqual(C.unexplained(ended, set()), [(1, 'orders')])
 
     def test_a_crash_is_told_also_when_the_save_was_written(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -117,6 +120,10 @@ class HumanCmpTest(unittest.TestCase):
         self.assertEqual(C.one_auto([b, c]), [b, c])
         self.assertEqual(C.one_auto([['battle', 1, [300, 373]], ['battle', 1, [300, 373]], ['map', 0, 'ESC']]),
                          [['battle', 1, [300, 373]], ['map', 0, 'ESC']])
+
+    def test_of_clicks_beside_the_button_the_last_auto_counts(self):
+        clicks = [['tact', 12, p, 5.5 + 2.5 * k] for k, p in enumerate(([300, 373], [300, 300], [320, 440], [300, 373], [300, 300]))]
+        self.assertEqual(C.one_auto(clicks), [clicks[3]])
 
     def test_declared_wars_are_found(self):
         d = a_save()
