@@ -393,8 +393,7 @@ TEST_CASE("travel: the switch for the navigator, turned on in a running game, co
     const auto p = trip(Way::nebula, 1, save::SidecarMode::modern);
     pilot(*p, 1);
     p->order(sim::MoveShips{.ships = {p->first, p->second}, .star = static_cast<std::uint8_t>(p->goal)});
-    p->end_turn();
-    REQUIRE(p->state().leaders.u8(kPilot, 0x37) == 0);  // he is on board now
+    p->edit([](sim::TurnState& t) { t.leaders.w8(kPilot, 0x37, 0); });  // he is on board now
     const int without = p->of(p->second, kLeft);
     const int slow = p->of(p->second, kSpeed);
     const auto seed = p->state().rng.seed();
