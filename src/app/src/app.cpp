@@ -1171,6 +1171,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         return Unexpected<std::string>{saved_rules.text};
     }
     std::array<std::string, 2> rules_notice{};
+    bool switches_added = false;  // a Classic game taken over got switches it did not have (#1819)
     if (saved_rules.answer == RulesAnswer::tell) {
         rules_notice = {rules_of_save(Language::english).text, rules_of_save(Language::german).text};
     }
@@ -1274,6 +1275,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
             });
             if (!offer_rules && added) {
                 offer_rules = true;
+                switches_added = true;
                 if (rules_notice[0].empty()) {
                     rules_notice = {
                         "This game comes from Classic, and the repairs the Remake always had are now on in it: here "
@@ -1355,7 +1357,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         }
     }
     session.forget_game();
-    if (save_read->settings_lost ||
+    if (save_read->settings_lost || switches_added ||
         (saved_rules.answer == RulesAnswer::tell && session.rules_told.insert(saved_rules.once).second)) {
         session.rules_notice = std::move(rules_notice);
     }

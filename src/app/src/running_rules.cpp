@@ -140,7 +140,10 @@ std::string change_running_rules(Session& session, const std::vector<std::string
                       : std::format("The rules stay as they are. Technical reason: {}", reason);
     };
     const auto registry = sim::rule_option_registry();
-    auto valid = sim::validate_rule_options(registry, sim::RuleMode::remake, wanted);
+    // The game's lines with a minus are no switches of the window: they stay as they are (below).
+    std::vector<std::string> asked;
+    std::ranges::copy_if(wanted, std::back_inserter(asked), [](const std::string& id) { return !id.starts_with('-'); });
+    auto valid = sim::validate_rule_options(registry, sim::RuleMode::remake, asked);
     if (!valid) {
         OPENMOO2_LOG_WARN("app", "rules of the running game: {}", valid.error());
         return not_changed(valid.error());
