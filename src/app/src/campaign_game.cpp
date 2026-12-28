@@ -56,6 +56,38 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
+ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Package>& package,
+                     const campaign::Run& run);
+
+// The player says no to the script of the next map: the finished one is saved, then the main menu comes. When it cannot
+// be saved the player is asked, as on every other way out of a game; a no there comes back to the script.
+ui::Transition leave_before_map(Session& session, const std::shared_ptr<const campaign::Package>& package,
+                                const campaign::Run& run) {
+    if (campaign_forbids_saving(session)) {
+        return leave_campaign(session);
+    }
+    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
+    const std::string error = write_auto_save(session);
+    if (error.empty()) {
+        return leave_campaign(session);
+    }
+    OPENMOO2_LOG_WARN("app", "campaign: the finished map is not saved: {}", error);
+    auto art = session.assets ? ui::load_confirm_box_art(*session.assets)
+                              : Unexpected<std::string>{std::string{"no data is open"}};
+    auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no data is open"}};
+    if (!art || !fonts) {
+        return leave_campaign(session);
+    }
+    const std::string text = std::format("{} {}", auto_not_saved_text(session),
+                                         campaign_words(session, "Leave anyway?", "Trotzdem beenden?"));
+    auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, render::utf8_to_font_text(text), nullptr,
+                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
+    question->set_beside_game();
+    question->set_follow_up(
+        [&session, package, run](bool yes) { return yes ? leave_campaign(session) : enter(session, package, run); });
+    return ui::Transition::push(std::move(question));
+}
+
 // The next station of a run: a map begins, an ending is told. For the callbacks after a map. Its script may be one the
 // player has not said yes to: it did not run on this map any more, so nobody has asked. A no keeps the finished map in
 // the slot of the automatic save, where CONTINUE finds it.
@@ -67,15 +99,7 @@ ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Pac
     const campaign::Station* const station = package->campaign.station(run.station);
     if (station != nullptr && station->kind == campaign::StationKind::map && !script_allowed(session, *package)) {
         auto question = ask_for_script(session, *package, [&session, package, run](bool yes) {
-            if (yes) {
-                return enter(session, package, run);
-            }
-            if (!campaign_forbids_saving(session)) {
-                if (const std::string error = write_auto_save(session); !error.empty()) {
-                    OPENMOO2_LOG_WARN("app", "campaign: the finished map is not saved: {}", error);
-                }
-            }
-            return leave_campaign(session);
+            return yes ? enter(session, package, run) : leave_before_map(session, package, run);
         });
         return question ? std::move(*question) : stop_campaign_with(session, question.error());
     }
@@ -1074,6 +1098,12 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
     after->mission.usual_victory_too = after->script.gone();
     out.step = script != nullptr ? script->end(state, usual, rules)
                                  : sim::evaluate_mission(state, after->mission, after->state, usual, &rules);
+    // A script that has stopped at the end of this very turn: the victory of the turn counts already, or the council
+    // would have to elect the player once more.
+    if (after->script.gone() && usual == sim::UsualEnd::human_won && after->state.result.empty()) {
+        after->state.result = sim::kMissionWon;
+        OPENMOO2_LOG_INFO("app", "campaign: the script has ended in this turn, so the game's own victory wins the map");
+    }
     out.step.game_changed = out.step.game_changed || found.over;
     out.after = std::move(after);
     return out;

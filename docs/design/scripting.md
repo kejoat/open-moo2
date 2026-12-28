@@ -330,7 +330,7 @@ with the other files of the campaign. A program that does not know these lines r
 - `Fault::machine` holds a turn back once, not for ever.
 - **When the script has ended, the map can also be won by the game's own victories** (`Mission::usual_victory_too`), for its goals may hang on what only the script did. Nobody loses it by
   them. The goals window says so.
-- The next map begins with the script again. If the player has not said yes to it, the question comes there; a no writes the finished map into the slot of the automatic save.
+- The next map begins with the script again. If the player has not said yes to it, the question comes there; a no writes the finished map into the slot of the automatic save. When that cannot be written, the player is asked whether to leave anyway; a no there comes back to the script.
 
 **The player's yes.** Nothing of a script runs before the player has said yes to it, not even its text: the list and the reader only look at its characters. The question comes when a
 campaign is started, when a save is loaded whose script is not known here, and before a next map with such a script (a save whose script has ended does not ask before that). At a desk of
