@@ -185,12 +185,16 @@ TEST_CASE("own sounds: a file of the player is played with its own speed, as lou
           "[app][audio][own]") {
     Player p;
     CHECK(p.effect(kClick).format == audio::PcmFormat{22050, 1});  // nothing there: the game's own
+    // Some of these files have the same size: each gets a time of its own, or it counts as the one before.
+    const fs::path file = p.root / "own-sounds" / "sounds" / "Click.WAV";
+    fs::file_time_type written = fs::file_time_type::clock::now() - std::chrono::hours{1};
     for (const std::uint32_t rate : {22050U, 44100U, 48000U}) {
         for (const std::uint16_t channels : {std::uint16_t{1}, std::uint16_t{2}}) {
             for (const std::uint16_t bits : {std::uint16_t{8}, std::uint16_t{16}}) {
                 CAPTURE(rate, channels, bits);
-                write(p.root / "own-sounds" / "sounds" / "Click.WAV",
-                      test::wav({.rate = rate, .channels = channels, .bits = bits, .strength = 0.9}));
+                write(file, test::wav({.rate = rate, .channels = channels, .bits = bits, .strength = 0.9}));
+                written += std::chrono::seconds{1};
+                fs::last_write_time(file, written);
                 p.look();
                 const Sink& sink = p.effect(kClick);
                 CHECK(sink.format == audio::PcmFormat{rate, channels, kOwn});
