@@ -184,8 +184,8 @@ back and the same line stays). Then the first human is asked "is it a trade" (ag
 made (JIMTEXT2 49); forget it: JIMTEXT2 50 and nothing changes. **It costs no patience** (the counters stay, unlike an exchange with a computer
 player) and draws nothing (*verified* by the saves).
 
-**Better offer** (*verified*, captures `bo1` .. `bo15`, 0x1BD5B): the second human's question has three entries (accept, reject, ask for a better
-offer). The third changes the scene back with a line (JIMTEXT2 51, code 0x80 = the answering human), which stays until the offer is made, and a menu of
+**Better offer** (*verified*, captures `bo1` .. `bo15`, 0x1BD5B): the second human's question about a proposal has a third entry (ask for a better
+offer) when the proposer has something to add (above). The third changes the scene back with a line (JIMTEXT2 51, code 0x80 = the answering human), which stays until the offer is made, and a menu of
 what the proposer adds (heading JIMTEXT2 54): a system (52), a technology (53), money (64), cancel. Only what he can give has a line: a system that may
 be handed over, a technology of use to the other (at most eight are listed), money with more than 100 BC. *Cancel*, here or in a list, is a
 refusal of the proposal. *Verified (oracle)* 2026-12-25 (#1105), 252 talks on changed states of recorded games: 41 offers of money, 38 of a technology and 10 of a system accepted, 35 refused, 128 cancelled at every place: a treaty and the goods only with a yes,

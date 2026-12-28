@@ -241,11 +241,18 @@ Expected<SpokenTo, std::string> scene_of(Session& session, std::size_t other, st
 // Whether the one who proposes has anything a better offer could add (0x1B35A): a system, a technology of use to the
 // other or money. Without it the other human can only accept or reject.
 bool can_offer_more(Session& session, std::size_t speaker, std::size_t other) {
-    const auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(speaker), other,
-                                             *play_rules(session), session.save_name, session_view_options(session));
+    const auto rules = play_rules(session);
+    auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(speaker), other, *rules,
+                                       session.save_name, session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "talk of two humans: what empire {} can add is not known: {}", speaker,
                           view.error().message);
+        return true;
+    }
+    if (const auto error =
+            save::add_system_offers(*view, *session.save, *rules, session.save_name, session_view_options(session))) {
+        OPENMOO2_LOG_WARN("app", "talk of two humans: the systems of empire {} are not known: {}", speaker,
+                          error->message);
         return true;
     }
     OPENMOO2_LOG_DEBUG("app", "talk of two humans: empire {} could add {} systems, {} technologies, money {}", speaker,

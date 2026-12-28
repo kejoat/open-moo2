@@ -1088,8 +1088,15 @@ void ScreenStack::click_at_pointer(InputEvent event) {
 void ScreenStack::tell_boxes() {
     for (std::size_t i = 0; i < screens_.size(); ++i) {
         screens_[i]->set_fading_out(phase_ == Phase::out);
-        screens_[i]->set_box_above(i + 1 < screens_.size() ? screens_[i + 1].get() : nullptr);
+        const std::size_t above = i + 1 == left_out() ? i + 2 : i + 1;
+        screens_[i]->set_box_above(above < screens_.size() ? screens_[above].get() : nullptr);
     }
+}
+
+// The number of a hidden box between the map and a live window over it (F9 of Classic's map with a star box open): the
+// map lies right below that window then. 0 = none, for the lowest screen is no box.
+std::size_t ScreenStack::left_out() const {
+    return hidden_ > 1 && hidden_ + 1 == screens_.size() && screens_.back()->live_box() ? hidden_ - 1 : 0;
 }
 
 // The screen below a live box goes on animating.
@@ -1101,7 +1108,9 @@ void ScreenStack::tick_under_box() {
     if (const auto live = top.live_box()) {
         tell_boxes();
         const bool on_box = live->box.contains(top.in_frame(pointer_));
-        screens_[screens_.size() - 2]->tick_below(on_box ? std::nullopt : std::optional{pointer_});
+        const std::size_t box = left_out();
+        screens_[(box != 0 ? box : screens_.size() - 1) - 1]->tick_below(on_box ? std::nullopt
+                                                                                : std::optional{pointer_});
     }
 }
 

@@ -148,7 +148,8 @@ nothing is seen.
 - a press on the map (also on a ship) that slides onto DONE lights DONE and clicks it (*verified*; the Remake does neither), as the slider of the boarding window let go on RAID starts the raid (*verified*; the Remake does not);
 - while **the options panel** is open only its five switches (264,383 144x14, 16 apart), SELF DESTRUCT 283,348 100x20, its close button
   298,301 68x19 (Escape; O does not close it), the radar, the weapon rows and the portrait work, also by key;
-- while **the computer plays** (AUTO or the other side) one field without a key lies over the whole screen: any click stops the player's AUTO;
+- while **the computer plays** (AUTO or the other side) one field without a key lies over the whole screen: any click stops the player's AUTO. Clicks during a flight of an own ship are lost as well ([`tactical-animations.md`](tactical-animations.md),
+  *verified*); that this holds for every other animation of an own ship is *assumed* (Classic does it so, #2059);
 - **a tab (WEAPONS / SPECIALS) let go beside it** (*verified* 2026-12-23, #347): the tab lights and counts at once (a weapon row
   clicked then follows the new tab), but the list is the old one until the panel is made again: an order (also a weapon's
   switch, WAIT, DONE, a click on the radar) or a whole click on a tab; not SCAN or BOARD. While the pointer is over the map a
@@ -227,7 +228,7 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | the invaders' room | goes on | nothing | nothing | nothing |
 | landing scene | **ends it** | nothing | nothing | **ends it** |
 | help box | closes | closes | nothing | **closes** |
-| warning box (race sheet, planets list) | closes | closes, with the sound of a click | nothing | **closes**, silent |
+| warning box (race sheet, planets list, ship design; the choice of race picks again opens it by the same routine 0x77433, *read*) | closes | closes, with the sound of a click | nothing | **closes**, silent |
 | new technology (scene) | - | - | nothing | **goes on** |
 | box of a find over an arrival | - | - | - | **closes** |
 | audience, menu of the player | - | - | - | **ends the audience** |
@@ -244,7 +245,7 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | entrance of an audience | - | - | - | nothing, it goes on running |
 
 So F1 to F10 have no single rule. *Hypothesis* that fits all of them: the key gives the screen a value that is no field; a loop that waits for anything goes on, one that waits for a field does nothing, a
-menu takes it as its way out. The result of a boarding runs through 0xA644D (*read*, not pressed): Enter, Escape, F1 to F10 and a click close it, letters do not.
+menu takes it as its way out. The result of a boarding runs through 0xA644D (*read*, not pressed): Enter, Escape, F1 to F10 and a click close it, letters do not; that the click presses nothing below it (#2053) follows from the field over the whole screen (*assumed* for this box).
 
 **Letters in other languages** (field tables of the running German, French, Spanish and Italian 1.31 against the English one, 2026-12-27): map, colonies, planets, fleets, leaders, races, information, GAME menu, save
 page, load page, colony, build screen, ship design with its weapon box, offer of a leader. All letters are the same but one: AUTO BUILD on the colony screen is A in English, German and French, **U in Spanish and

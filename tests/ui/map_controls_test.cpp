@@ -1579,3 +1579,42 @@ TEST_CASE("map with keys: many fleets on top of each other are looked for near t
         CHECK(map.spot_compares() < 700'000);
     }
 }
+
+// Seen in the original (2026-12-28): the box is gone while distances are measured and back afterwards. The map is then
+// drawn and moves as if there were none (docs/re/galaxy-map.md "F9, distances").
+TEST_CASE("galaxy map: F9 with a star box open measures on a map that goes on (#2065)", "[ui][galaxy][keys][classic]") {
+    for (const bool with_box : {false, true}) {
+        CAPTURE(with_box);
+        auto map = screen();
+        ui::GalaxyMapScreen& m = *map;
+        m.set_original_keys({.distance = [](std::size_t, std::size_t) { return ui::StarDistance{}; }});
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        stack.push(std::move(map));
+        if (with_box) {
+            auto box = std::make_unique<ui::StarSystemPopup>(std::make_shared<ui::StarSystemPopupArt>(),
+                                                             render::Point{180, 150}, nullptr);
+            box->set_map_hooks({.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); }, .star = 1});
+            stack.push(std::move(box));
+        }
+        ui::Surface surface;
+        stack.draw(surface);
+        CHECK_FALSE(m.viewport().measuring);
+        stack.handle(function_key(9));
+        REQUIRE(stack.top()->name() == "map-distance");
+        click(stack, press({321, 121}));  // from the third star
+        stack.draw(surface);
+        CHECK(m.viewport().measuring);
+        CHECK_FALSE(m.viewport().turn_button);
+        CHECK(m.viewport().marks.box_star == std::size_t{2});
+        const auto before = m.viewport().animation;
+        for (int k = 0; k < 60; ++k) {
+            stack.tick();
+        }
+        CHECK(m.viewport().animation != before);
+        stack.handle(function_key(9));
+        CHECK(stack.top()->name() == (with_box ? "star-system-popup" : "galaxy-map"));
+        stack.draw(surface);
+        CHECK_FALSE(m.viewport().measuring);
+    }
+}
