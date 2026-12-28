@@ -99,12 +99,14 @@ struct Heard {
         std::vector<std::uint8_t> samples{};
     };
     std::vector<Sink*> sinks{};  // in the order they were asked for: the music first
-    [[nodiscard]] app::SoundSystem system() {
-        return {.stream = [this] {
-            auto sink = std::make_unique<Sink>();
-            sinks.push_back(sink.get());
-            return sink;
-        }};
+    [[nodiscard]] app::SoundSystem system(std::size_t voices = app::kClassicVoices) {
+        return {.stream =
+                    [this] {
+                        auto sink = std::make_unique<Sink>();
+                        sinks.push_back(sink.get());
+                        return sink;
+                    },
+                .voices = voices};
     }
     // Sinks that sound now, but the music.
     [[nodiscard]] std::vector<const Sink*> effects() const {
@@ -286,7 +288,7 @@ TEST_CASE("game sound: an effect takes a channel that is free, not one that stil
     app::GameSound out(&files, false, 100, 100);
     REQUIRE(out.play_effect(1, 0));
     // As many short ones as there are channels, each after the one before.
-    for (std::uint8_t k = 0; k < app::GameSound::kEffectChannels; ++k) {
+    for (std::uint8_t k = 0; k < app::kClassicVoices; ++k) {
         const auto entry = static_cast<std::uint8_t>(10 + k);
         REQUIRE(out.play_effect(entry, 0));
         CHECK(out.effect_playing(entry));
@@ -377,4 +379,41 @@ TEST_CASE("game sound: Classic never falls silent in the background (#1874)", "[
     CHECK(effective_comfort_settings(stored, false).background_mute);
     CHECK_FALSE(effective_comfort_settings(stored, true).background_mute);
     CHECK_FALSE(default_comfort_settings().background_mute);
+}
+
+TEST_CASE("game sound: the Remake lets 32 effects sound at once, Classic four (#1876)", "[app][audio][classic]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    CHECK(app::sound_of_player(true, true).voices == 4);
+    CHECK(app::sound_of_player(true, false).voices == 32);
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        const std::size_t voices = app::sound_of_player(true, classic).voices;
+        Heard heard;
+        app::GameSound out(&files, heard.system(voices), 100, 100);
+        CHECK(heard.sinks.size() == 1 + voices);
+        for (std::size_t n = 1; n <= voices; ++n) {
+            REQUIRE(out.play_effect(static_cast<std::uint8_t>(n), 0));
+            CHECK(heard.effects().size() == n);  // none is cut
+        }
+        // One more takes the place of the one that has sounded longest.
+        CHECK(out.effect_playing(1));
+        REQUIRE(out.play_effect(41, 0));
+        CHECK(heard.effects().size() == voices);
+        CHECK(out.effect_playing(41));
+        CHECK_FALSE(out.effect_playing(1));
+        CHECK(out.effect_playing(2));
+        // The third ends by itself: its voice is taken, all others go on.
+        heard.sinks[3]->samples.clear();
+        REQUIRE(out.play_effect(40, 0));
+        CHECK(out.effect_playing(2));
+        CHECK(out.effect_playing(41));
+        CHECK(out.effect_playing(4));
+        out.stop_effects();
+        CHECK_FALSE(out.effect_playing(2));
+        for (const Heard::Sink* const rest : heard.effects()) {  // the Remake lets them fall within 10 ms
+            CHECK_FALSE(classic);
+            CHECK(rest->samples.size() <= kRate / 100);
+        }
+    }
 }

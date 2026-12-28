@@ -20,6 +20,7 @@ namespace {
 // or a change of the volume would come late.
 constexpr std::size_t kLeadSeconds = 60;
 constexpr std::size_t kShortLeadSeconds = 1;
+constexpr std::uint64_t kCutsPerSecond = 100;
 constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
 // The steps of the original's music at each pass of its sound routine, a tick of the 18.2 Hz timer (measured, #1674).
 // Down they count on the sound card's scale of 0 to 127, up in percent (docs/re/game-audio.md "How the music fades").
@@ -44,13 +45,20 @@ constexpr int percent_read(int level) {
 constexpr int percent_for(int level) {
     return (level * 100 + kFullLevel - 1) / kFullLevel;
 }
+}  // namespace
 
-// The devices of the player's computer. Only the servers of Linux come and go under a running program.
-SoundSystem system_of_player(bool silent) {
+// Only the servers of Linux come and go under a running program.
+SoundSystem sound_of_player(bool silent, bool classic) {
+    const std::size_t voices = classic ? kClassicVoices : kRemakeVoices;
     if (silent) {
-        return {.stream = [] { return std::make_unique<audio::NullSink>(); }};
+        return {.stream = [] { return std::make_unique<audio::NullSink>(); }, .voices = voices};
     }
-    SoundSystem system{.stream = [] { return std::make_unique<platform::AudioStream>(); }};
+    SoundSystem system{.voices = voices};
+    if (classic) {
+        system.stream = [] { return std::make_unique<platform::AudioStream>(); };
+    } else {
+        system.stream = [output = platform::SoundOutput{}] { return output.stream(); };
+    }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
     system.ask = [trial = std::make_shared<platform::SoundTrial>()] { return trial->look(); };
@@ -58,16 +66,15 @@ SoundSystem system_of_player(bool silent) {
 #endif
     return system;
 }
-}  // namespace
 
 audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept {
     const audio::Volumes each{in_use.music_volume, in_use.effects_volume, in_use.clicks_volume, in_use.films_volume};
     return each.within(in_use.master_volume);
 }
 
-// Music and effects of the player's data: one channel of music and a few of effects.
+// Music and effects of the player's data: one channel of music and the voices of the effects.
 GameSound::GameSound(content::DataFiles* files, bool silent, const audio::Volumes& volumes)
-    : GameSound(files, system_of_player(silent), volumes) {}
+    : GameSound(files, sound_of_player(silent, true), volumes) {}
 
 GameSound::GameSound(content::DataFiles* files, SoundSystem system, const audio::Volumes& volumes)
     : files_(files),
@@ -75,9 +82,13 @@ GameSound::GameSound(content::DataFiles* files, SoundSystem system, const audio:
       music_sink_(make_sink(volumes.music)),
       volumes_(volumes),
       front_(kFrontWay) {
-    for (auto& sink : effect_sinks_) {
-        sink = make_sink(volumes.effects);
+    const std::size_t voices = std::max<std::size_t>(system_.voices, 1);
+    effect_sinks_.reserve(voices);
+    while (effect_sinks_.size() < voices) {
+        effect_sinks_.push_back(make_sink(volumes.effects));
     }
+    playing_.resize(voices);
+    left_.resize(voices + 1);
 }
 
 void GameSound::watch_film(audio::AudioSink* film) {
@@ -107,7 +118,7 @@ void GameSound::set_volumes(const audio::Volumes& volumes) {
 
 void GameSound::apply_volumes() {
     music_sink_->set_volume(heard(percent_for(level_)));
-    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+    for (std::size_t c = 0; c < effect_sinks_.size(); ++c) {
         effect_sinks_[c]->set_volume(heard(volumes_.of(audio::group_of_entry(playing_[c].entry))));
     }
     if (film_ != nullptr) {
@@ -282,7 +293,7 @@ void GameSound::look_after_connection() {
         moves = moves || now < left;
         left = now;
     };
-    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+    for (std::size_t c = 0; c < effect_sinks_.size(); ++c) {
         look(*effect_sinks_[c], left_[c]);
     }
     if (active_) {
@@ -330,8 +341,8 @@ void GameSound::reconnect() {
     const std::size_t place = active_ ? heard_until() : 0;
     OPENMOO2_LOG_INFO("audio", "the sound server answers: a new connection");
     system_.drop();
-    playing_ = {};
-    left_ = {};
+    std::ranges::fill(playing_, Playing{});
+    std::ranges::fill(left_, std::size_t{0});
     const bool opened = music_sink_->open(active_ ? format_ : kTrial);
     if (active_) {
         go_on_from(place);
@@ -401,7 +412,23 @@ void GameSound::feed() {
     }
 }
 
-// Plays one effect on a free channel, else on the next in turn.
+// A voice that has finished its last effect. Without one the original takes the next in turn; with many voices it is
+// the one that has sounded longest. Its sound is cut.
+std::size_t GameSound::voice_for_next() const {
+    for (std::size_t i = 0; i < effect_sinks_.size(); ++i) {
+        const std::size_t c = (next_effect_ + i) % effect_sinks_.size();
+        if (effect_sinks_[c]->queued_bytes() == 0) {
+            return c;
+        }
+    }
+    if (effect_sinks_.size() <= kClassicVoices) {
+        return next_effect_;
+    }
+    const auto oldest = std::ranges::min_element(playing_, {}, &Playing::number);
+    return static_cast<std::size_t>(oldest - playing_.begin());
+}
+
+// Plays one effect.
 bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     if (files_ == nullptr || dead_) {
         return false;
@@ -416,16 +443,8 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
         OPENMOO2_LOG_WARN("audio", "effect {}: {}", entry, clip ? "not 8 bit samples" : clip.error());
         return false;
     }
-    // A channel that has finished its last effect, else the next one in turn (its sound is cut).
-    std::size_t pick = next_effect_;
-    for (std::size_t i = 0; i < kEffectChannels; ++i) {
-        const std::size_t c = (next_effect_ + i) % kEffectChannels;
-        if (effect_sinks_[c]->queued_bytes() == 0) {
-            pick = c;
-            break;
-        }
-    }
-    next_effect_ = (pick + 1) % kEffectChannels;
+    const std::size_t pick = voice_for_next();
+    next_effect_ = (pick + 1) % effect_sinks_.size();
     audio::VolumeSink& sink = *effect_sinks_[pick];
     sink.set_volume(heard(volumes_.of(audio::group_of_entry(entry))));
     const auto rate = static_cast<std::uint32_t>(std::max(1, static_cast<int>(clip->rate) + pitch));
@@ -441,39 +460,45 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
 
 // The whole sound is queued when it starts, so fading replaces the part not played yet by a shorter, falling one.
 void GameSound::fade_effect(std::uint8_t entry) {
-    std::size_t pick = kEffectChannels;
-    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+    std::size_t pick = effect_sinks_.size();
+    for (std::size_t c = 0; c < effect_sinks_.size(); ++c) {
         if (playing_[c].entry == entry && effect_sinks_[c]->queued_bytes() != 0 &&
-            (pick == kEffectChannels || playing_[c].number > playing_[pick].number)) {
+            (pick == effect_sinks_.size() || playing_[c].number > playing_[pick].number)) {
             pick = c;
         }
     }
-    if (pick == kEffectChannels || dead_) {
+    if (pick == effect_sinks_.size() || dead_) {
         return;
     }
-    const Playing& p = playing_[pick];
+    let_fall(pick, kFadesPerSecond);
+}
+
+// The part of the sound that nobody has heard yet gives way to a shorter, falling one.
+void GameSound::let_fall(std::size_t voice, std::uint64_t a_second) {
+    const Playing& p = playing_[voice];
     const std::size_t frame = std::max<std::size_t>(p.format.channels, 1);
-    std::size_t left = std::min(effect_sinks_[pick]->queued_bytes(), p.samples.size());
+    std::size_t left = std::min(effect_sinks_[voice]->queued_bytes(), p.samples.size());
     left -= left % frame;
     const std::span<const std::uint8_t> rest = p.samples.last(left);
-    const auto fade = static_cast<std::size_t>(p.format.bytes_per_second() / kFadesPerSecond);
+    auto fade = static_cast<std::size_t>(p.format.bytes_per_second() / a_second);
+    fade -= fade % frame;
     std::vector<std::uint8_t> falling(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(std::min(left, fade)));
     for (std::size_t i = 0; i < falling.size(); ++i) {
         falling[i] = audio::scale_sample_u8(falling[i], static_cast<int>(100 - 100 * i / falling.size()));
     }
-    effect_sinks_[pick]->close();
-    if (effect_sinks_[pick]->open(p.format)) {
-        effect_sinks_[pick]->queue(falling);
+    effect_sinks_[voice]->close();
+    if (effect_sinks_[voice]->open(p.format)) {
+        effect_sinks_[voice]->queue(falling);
     }
-    playing_[pick] = {};
-    left_[pick] = effect_sinks_[pick]->queued_bytes();
+    playing_[voice] = {};
+    left_[voice] = effect_sinks_[voice]->queued_bytes();
 }
 
 bool GameSound::effect_playing(std::uint8_t entry) const {
     if (dead_) {
         return false;  // nobody hears it, and it would never end
     }
-    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+    for (std::size_t c = 0; c < effect_sinks_.size(); ++c) {
         if (playing_[c].entry == entry && effect_sinks_[c]->queued_bytes() != 0) {
             return true;
         }
@@ -481,10 +506,14 @@ bool GameSound::effect_playing(std::uint8_t entry) const {
     return false;
 }
 
-// Cuts all effects.
+// Cuts all effects; in the Remake within a hundredth of a second, which makes no crack.
 void GameSound::stop_effects() {
     OPENMOO2_LOG_TRACE("audio", "effects stop");
-    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+    for (std::size_t c = 0; c < effect_sinks_.size(); ++c) {
+        if (effect_sinks_.size() > kClassicVoices && !dead_ && effect_sinks_[c]->queued_bytes() != 0) {
+            let_fall(c, kCutsPerSecond);
+            continue;
+        }
         effect_sinks_[c]->close();
         playing_[c] = {};
         left_[c] = 0;

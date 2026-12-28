@@ -4,32 +4,119 @@
 
 #include <SDL3/SDL.h>
 
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "openmoo2/audio/limiter.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::platform {
 namespace {
 // SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK expands to a C-style cast (-Werror=old-style-cast): typed constant instead.
 constexpr SDL_AudioDeviceID kDefaultPlayback = 0xFFFFFFFFU;
+
+// SDL cuts the sum off at full scale after every single stream it adds, before anybody can look at it. So the streams
+// of a SoundOutput are this much quieter, and the limiter gets the sum back as it should be. A power of two: nothing is
+// rounded.
+constexpr float kHeadroom = 64.0F;
+
+// Starts SDL's sound; every caller that got true gives its share back.
+bool start_sound() {
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        return true;
+    }
+    OPENMOO2_LOG_WARN("platform", "SDL_InitSubSystem(audio) failed: {}; playing without sound", SDL_GetError());
+    return false;
+}
 }  // namespace
 
-// One SDL stream on the default device.
+// The one device of a SoundOutput. The limiter is the sound thread's alone while the device is open.
+struct SoundOutput::Device {
+    SDL_AudioDeviceID id = 0;
+    bool subsystem = false;
+    audio::Limiter limiter{};
+
+    Device() { all().push_back(this); }
+    ~Device() {
+        std::erase(all(), this);
+        leave();
+    }
+    Device(const Device&) = delete;
+    Device& operator=(const Device&) = delete;
+
+    static void SDLCALL limit(void* limiter, const SDL_AudioSpec* spec, float* samples, int bytes) {
+        const std::span<float> mix{samples, static_cast<std::size_t>(bytes) / sizeof(float)};
+        for (float& sample : mix) {
+            sample *= kHeadroom;
+        }
+        static_cast<audio::Limiter*>(limiter)->process(mix, static_cast<std::size_t>(spec->channels),
+                                                       static_cast<std::uint32_t>(spec->freq));
+    }
+    [[nodiscard]] bool open() {
+        if (id != 0) {
+            return true;
+        }
+        subsystem = subsystem || start_sound();
+        if (!subsystem) {
+            return false;
+        }
+        id = SDL_OpenAudioDevice(kDefaultPlayback, nullptr);
+        if (id == 0) {
+            OPENMOO2_LOG_WARN("platform", "SDL_OpenAudioDevice failed: {}; playing without sound", SDL_GetError());
+            return false;
+        }
+        limiter = {};
+        if (!SDL_SetAudioPostmixCallback(id, limit, &limiter)) {
+            // Without it the streams would be nearly silent.
+            OPENMOO2_LOG_WARN("platform", "SDL_SetAudioPostmixCallback failed: {}; playing without sound",
+                              SDL_GetError());
+            SDL_CloseAudioDevice(id);
+            id = 0;
+            return false;
+        }
+        OPENMOO2_LOG_DEBUG("platform", "sound output open, device {}", id);
+        return true;
+    }
+    void leave() {
+        if (id != 0) {
+            SDL_CloseAudioDevice(id);  // waits until the sound thread is out of limit()
+            id = 0;
+        }
+        if (std::exchange(subsystem, false)) {
+            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        }
+    }
+    static std::vector<Device*>& all() {
+        static std::vector<Device*> devices;
+        return devices;
+    }
+};
+
+SoundOutput::SoundOutput() : device_(std::make_shared<Device>()) {}
+
+std::unique_ptr<audio::AudioSink> SoundOutput::stream() const {
+    return std::make_unique<AudioStream>(device_);
+}
+
+// One SDL stream, on a device of its own or on that of a SoundOutput.
 struct AudioStream::Impl {
+    std::shared_ptr<SoundOutput::Device> shared{};
     SDL_AudioStream* stream = nullptr;
     bool subsystem = false;
     int gain = 100;  // percent
 
     void apply_gain() const {
-        if (stream != nullptr && !SDL_SetAudioStreamGain(stream, static_cast<float>(gain) / 100.0F)) {
+        const float whole = shared ? 1.0F / kHeadroom : 1.0F;
+        if (stream != nullptr && !SDL_SetAudioStreamGain(stream, whole * static_cast<float>(gain) / 100.0F)) {
             OPENMOO2_LOG_WARN("platform", "SDL_SetAudioStreamGain({} %) failed: {}", gain, SDL_GetError());
         }
     }
     void close_stream() {
         if (stream != nullptr) {
-            SDL_DestroyAudioStream(stream);  // also closes the device it opened
+            SDL_DestroyAudioStream(stream);  // also closes the device it opened, but not a shared one
             stream = nullptr;
         }
     }
@@ -42,6 +129,38 @@ struct AudioStream::Impl {
             subsystem = false;
         }
     }
+    [[nodiscard]] bool open_alone(const SDL_AudioSpec& spec) {
+        stream = SDL_OpenAudioDeviceStream(kDefaultPlayback, &spec, nullptr, nullptr);
+        if (stream == nullptr) {
+            OPENMOO2_LOG_WARN("platform",
+                              "SDL_OpenAudioDeviceStream failed ({} Hz, {} channels): {}; playing without sound",
+                              spec.freq, spec.channels, SDL_GetError());
+            return false;
+        }
+        apply_gain();
+        if (!SDL_ResumeAudioStreamDevice(stream)) {
+            OPENMOO2_LOG_WARN("platform", "SDL_ResumeAudioStreamDevice failed: {}", SDL_GetError());
+            close_stream();
+            return false;
+        }
+        return true;
+    }
+    [[nodiscard]] bool open_shared(const SDL_AudioSpec& spec) {
+        if (!shared->open()) {
+            return false;
+        }
+        stream = SDL_CreateAudioStream(&spec, &spec);
+        if (stream != nullptr) {
+            apply_gain();  // before the device hears it
+        }
+        if (stream == nullptr || !SDL_BindAudioStream(shared->id, stream)) {
+            OPENMOO2_LOG_WARN("platform", "no stream on the sound output ({} Hz, {} channels): {}", spec.freq,
+                              spec.channels, SDL_GetError());
+            close_stream();
+            return false;
+        }
+        return true;
+    }
     // All of the program; only the main thread has streams.
     static std::vector<Impl*>& all() {
         static std::vector<Impl*> streams;
@@ -53,6 +172,10 @@ AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {
     Impl::all().push_back(impl_.get());
 }
 
+AudioStream::AudioStream(std::shared_ptr<SoundOutput::Device> shared) : AudioStream() {
+    impl_->shared = std::move(shared);
+}
+
 AudioStream::~AudioStream() {
     std::erase(Impl::all(), impl_.get());
     impl_->leave();
@@ -60,25 +183,12 @@ AudioStream::~AudioStream() {
 
 bool AudioStream::open(const audio::PcmFormat& format) {
     close();
+    impl_->subsystem = impl_->subsystem || start_sound();
     if (!impl_->subsystem) {
-        if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-            OPENMOO2_LOG_WARN("platform", "SDL_InitSubSystem(audio) failed: {}; playing without sound", SDL_GetError());
-            return false;
-        }
-        impl_->subsystem = true;
-    }
-    const SDL_AudioSpec spec{SDL_AUDIO_U8, static_cast<int>(format.channels), static_cast<int>(format.rate)};
-    impl_->stream = SDL_OpenAudioDeviceStream(kDefaultPlayback, &spec, nullptr, nullptr);
-    if (impl_->stream == nullptr) {
-        OPENMOO2_LOG_WARN("platform",
-                          "SDL_OpenAudioDeviceStream failed ({} Hz, {} channels): {}; playing without sound",
-                          format.rate, format.channels, SDL_GetError());
         return false;
     }
-    impl_->apply_gain();
-    if (!SDL_ResumeAudioStreamDevice(impl_->stream)) {
-        OPENMOO2_LOG_WARN("platform", "SDL_ResumeAudioStreamDevice failed: {}", SDL_GetError());
-        impl_->close_stream();
+    const SDL_AudioSpec spec{SDL_AUDIO_U8, static_cast<int>(format.channels), static_cast<int>(format.rate)};
+    if (!(impl_->shared ? impl_->open_shared(spec) : impl_->open_alone(spec))) {
         return false;
     }
     OPENMOO2_LOG_TRACE("platform", "audio stream open: {} Hz, {} channels", format.rate, format.channels);
@@ -125,6 +235,9 @@ void AudioStream::close() {
 void AudioStream::drop_all() {
     for (Impl* const stream : Impl::all()) {
         stream->leave();
+    }
+    for (SoundOutput::Device* const device : SoundOutput::Device::all()) {
+        device->leave();
     }
 }
 

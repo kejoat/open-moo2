@@ -1,0 +1,36 @@
+# The sound of the Remake
+
+Status 2026-12-28 (#1873, #1874, #1876). What the original does: [`../re/game-audio.md`](../re/game-audio.md); the settings: [`settings.md`](settings.md);
+the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything below.
+
+## Who does what
+
+| Part | Task |
+|---|---|
+| `audio::GameAudio` | decides which track and which effect; knows no sound card |
+| `audio::AudioBackend`, in the program `app::GameSound` | loads the player's own data, voices, fades, volumes, silence in the background |
+| `app::SoundSystem` (`sound_of_player`) | what differs between the modes: where a stream comes from, how many voices |
+| `audio::AudioSink`: `platform::AudioStream`, `NullSink` | one stream of samples |
+| `platform::SoundOutput` | the one device of the Remake; `audio::Limiter` works on the finished mix |
+
+Another library for the sound is another `SoundSystem::stream` and a device of its own beside `SoundOutput`; the rest stays. A place in space for an effect is one more
+value of `EffectOrder`, which `GameSound` hands to the voice it has chosen (`voice_for_next`).
+
+## Volumes
+
+What is heard = the volume of the kind (music, effects, clicks, films) within the volume of everything (`Volumes::within`). Clicks are the entries 40 and 41
+(`group_of_entry`). Clicks and films stand on `auto` until the player sets them: as loud as the effects, which held all three before. So an old file sounds as it did.
+
+## The mix
+
+SDL adds the streams of the one device one after the other and cuts the sum off at full scale after each of them (read in SDL 3.4.22, and seen in the test). So every stream
+of `SoundOutput` is 64 times quieter there, and the finished sum is made 64 times louder before `audio::Limiter` looks at it: 33 loud sounds have room, and as 64 is a power of two nothing is rounded.
+
+## The sound thread
+
+Only that and `audio::Limiter::process` run there, called by SDL with the finished mix. It takes no lock, allocates nothing and writes no log. Its state belongs to that thread
+as long as the device is open; SDL waits for the end of the call before it closes the device.
+
+## Tests
+
+Nothing is heard: sinks that record, SDL's silent driver, and for the finished mix SDL's driver that writes into a file (`tests/platform/sound_output_test.cpp`).

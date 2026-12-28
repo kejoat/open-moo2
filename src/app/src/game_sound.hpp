@@ -4,7 +4,6 @@
 // The app's AudioBackend (#206): reads the music tracks and sound effects of the player's own STREAM / STREAMHD /
 // SOUND archives and feeds them to the platform sinks (or to silent sinks for --mute and headless runs). Never writes
 // or caches any audio; a missing archive or entry only makes that sound unavailable.
-#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +12,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
@@ -27,20 +27,28 @@ namespace openmoo2::app {
 // The volumes of the settings in use (effective_comfort_settings), as they are heard.
 [[nodiscard]] audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept;
 
-// Where the sound goes. Without `drop` nobody watches whether the connection lives.
+// So many effects sound at once: as in the original, and in the Remake (#1876).
+inline constexpr std::size_t kClassicVoices = 4;
+inline constexpr std::size_t kRemakeVoices = 32;
+
+// Where the sound goes, and what differs between the two modes. Without `drop` nobody watches whether the connection
+// lives. Another way to play sound is another one of these (docs/design/sound.md).
 struct SoundSystem {
     std::function<std::unique_ptr<audio::AudioSink>()> stream{};  // a device for one channel
     std::function<void()> drop{};                                 // ends the connection to the server
     std::function<platform::SoundAnswer()> ask{};                 // whether a server answers; never waits
     std::function<SoundWatch::Clock::time_point()> now{};
+    std::size_t voices = kClassicVoices;
 };
+// The devices of the player's computer, or silent ones for --mute and headless runs. Classic: every sound opens the
+// default device for itself, four effects at once. Remake: many on one device, whose limiter keeps their sum whole.
+[[nodiscard]] SoundSystem sound_of_player(bool silent, bool classic);
 
 class GameSound final : public audio::AudioBackend {
 public:
-    static constexpr std::size_t kEffectChannels = 4;
-
     // `files` may be null (no data folder: everything is unavailable) and must outlive this object. `silent` = --mute
-    // or headless: nothing reaches a sound card, the track clock is simulated from the screen ticks.
+    // or headless: nothing reaches a sound card, the track clock is simulated from the screen ticks; as Classic does
+    // it.
     GameSound(content::DataFiles* files, bool silent, const audio::Volumes& volumes);
     GameSound(content::DataFiles* files, SoundSystem system, const audio::Volumes& volumes);
     // One volume for the music and one for all the rest, as in the original.
@@ -68,8 +76,9 @@ public:
     // second, and comes back the same way. Nothing stops meanwhile.
     void set_away(bool away);
 
-    // audio::AudioBackend: one music track and four effect channels. As in the original a running track goes down first
-    // and only then the next one comes up (docs/re/game-audio.md "How the music fades", #1674); nothing waits for it.
+    // audio::AudioBackend: one music track and the voices of the effects. As in the original a running track goes down
+    // first and only then the next one comes up (docs/re/game-audio.md "How the music fades", #1674); nothing waits for
+    // it.
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
@@ -107,8 +116,10 @@ private:
     bool dead_ = false;    // from the first sign until there is a new connection: nothing is opened, that could hang
     bool asking_ = false;  // the server is being tried
     std::unique_ptr<audio::VolumeSink> music_sink_;
-    std::array<std::unique_ptr<audio::VolumeSink>, kEffectChannels> effect_sinks_{};
+    std::vector<std::unique_ptr<audio::VolumeSink>> effect_sinks_{};  // one for each voice
     std::size_t next_effect_ = 0;
+    [[nodiscard]] std::size_t voice_for_next() const;
+    void let_fall(std::size_t voice, std::uint64_t a_second);  // to silence within this part of a second
     // What each effect channel plays: a view into the archive kept by files_.
     struct Playing {
         std::uint8_t entry = 0;
@@ -116,9 +127,9 @@ private:
         audio::PcmFormat format{};
         std::uint64_t number = 0;  // counts the started effects
     };
-    std::array<Playing, kEffectChannels> playing_{};
+    std::vector<Playing> playing_{};
     // Bytes that lay in each queue after the last look or change: the effect channels, then the music.
-    std::array<std::size_t, kEffectChannels + 1> left_{};
+    std::vector<std::size_t> left_{};
     std::uint64_t effects_started_ = 0;
 
     // A track: a view into the archive kept by files_.
