@@ -312,7 +312,7 @@ Transition FreighterBoxScreen::handle(const InputEvent& event) {
     if (sliding_) {
         if (event.type == InputEvent::Type::mouse_move) {
             slide_to(event.pos.x);
-        } else if (event.type == InputEvent::Type::mouse_up && event.button == MouseButton::left) {
+        } else if (event.type == InputEvent::Type::mouse_up && (event.button == MouseButton::left || !remake_input())) {
             sliding_ = false;
         }
         return Transition::stay();

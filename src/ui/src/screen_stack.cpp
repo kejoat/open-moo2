@@ -231,7 +231,9 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
     OPENMOO2_LOG_INFO("ui", "screen '{}' opened ({} open)", screen->name(), screens_.size() + 1);
     for (const auto& below : screens_) {
         below->other_opens();
-        below->press_lost();  // a button held now is let go up there
+        if (!original()) {
+            below->press_lost();  // Remake: a button held now is let go up there
+        }
     }
     screens_.push_back(std::move(screen));
     fresh_ = screens_.back().get();
@@ -267,6 +269,10 @@ void ScreenStack::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down) {
         down_.at(static_cast<std::size_t>(event.button)) = true;
+        // What the first click of a series found, also when that click itself comes too soon (answers_unread).
+        if (event.button == MouseButton::left && event.clicks <= 1 && !screens_.empty()) {
+            asked_at_first_ = asked_now();
+        }
     } else if (event.type == InputEvent::Type::mouse_up &&
                !std::exchange(down_.at(static_cast<std::size_t>(event.button)), false)) {
         return;
@@ -415,6 +421,7 @@ void ScreenStack::pass_on(const InputEvent& event) {
     if (finished() || phase_ != Phase::none) {
         return;
     }
+    screens_.back()->set_remake_input(!original());
     screens_.back()->set_text_tools(text_tools_ && !original() ? text_tools_() : nullptr);
     InputEvent e = event;
     if (e.type != InputEvent::Type::key_down && !clicking_) {
@@ -469,6 +476,10 @@ void ScreenStack::pass_on(const InputEvent& event) {
         apply(screens_.back()->handle(e));
         return;
     }
+    // Remake: another button pressed while one is held does not take that click away.
+    if (e.type == InputEvent::Type::mouse_down && e.button != MouseButton::left && holding_ && !original()) {
+        return;
+    }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
     // Not during a drag: the box would get the release of the left button, and the screen would go on dragging.
     const bool dragging = slide_ && screens_.back()->drag_from(*slide_);
@@ -495,10 +506,6 @@ void ScreenStack::pass_on(const InputEvent& event) {
         }
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left &&
                std::exchange(swallow_release_, false)) {
-        return;
-    }
-    // Remake: another button pressed while one is held does not take that click away.
-    if (e.type == InputEvent::Type::mouse_down && e.button != MouseButton::left && holding_ && !original()) {
         return;
     }
     // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
@@ -557,20 +564,22 @@ void ScreenStack::pass_on(const InputEvent& event) {
     }
 }
 
-// The first click of a series says what the player meant; a double or triple click has no other target.
-bool ScreenStack::answers_unread(const InputEvent& press) {
-    if (original() || clicking_) {
-        return false;
-    }
+std::optional<ScreenStack::Asked> ScreenStack::asked_now() const {
     const Screen& top = *screens_.back();
     const auto question = top.binding_question();
-    const std::optional<Asked> now =
-        question ? std::optional{Asked{.window = window_, .page = top.shown_page(), .question = *question}}
-                 : std::nullopt;
-    if (press.clicks <= 1) {
-        asked_at_first_ = now;
+    if (!question) {
+        return std::nullopt;
     }
-    return press.clicks > 1 && now && now != asked_at_first_;
+    return Asked{.window = window_, .page = top.shown_page(), .question = *question};
+}
+
+// The first click of a series says what the player meant; a double or triple click has no other target.
+bool ScreenStack::answers_unread(const InputEvent& press) const {
+    if (original() || clicking_ || press.clicks <= 1) {
+        return false;
+    }
+    const std::optional<Asked> now = asked_now();
+    return now && now != asked_at_first_;
 }
 
 // Playing without a mouse: a key moves the mark or presses the marked place.

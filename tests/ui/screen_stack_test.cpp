@@ -549,7 +549,11 @@ public:
         return {{.field = {100, 50, 20, 10}, .picture = &picture_, .at = {100, 50}},
                 {.field = {120, 50, 20, 10}, .picture = &picture_, .at = {120, 50}, .stays = group}};
     }
-    bool group = false;  // the second button is one of a group
+    bool group = false;   // the second button is one of a group
+    bool helped = false;  // a right click explains
+    [[nodiscard]] ui::ScreenHelp help() const override {
+        return helped ? ui::help::whole_screen(1, ui::HelpLook::map) : ui::ScreenHelp{};
+    }
     std::vector<render::Point> clicks{};
 
 private:
@@ -1247,4 +1251,52 @@ TEST_CASE("screen stack: another button pressed while one is held takes no click
         CHECK(before == 0);
         CHECK(s.clicks.size() == 1);
     }
+}
+
+TEST_CASE("screen stack: a right click for help while a button is held keeps its click", "[ui][screens][help]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    int opened = 0;
+    stack.set_help_opener([&opened](std::size_t, ui::HelpLook) -> std::unique_ptr<ui::Screen> {
+        ++opened;
+        return std::make_unique<Buttoned>();
+    });
+    auto owned = std::make_unique<Buttoned>();
+    const Buttoned& screen = *owned;
+    owned->helped = true;
+    stack.push(std::move(owned));
+    using Type = ui::InputEvent::Type;
+    stack.handle(series(Type::mouse_down, {105, 55}, 1));
+    stack.handle(series(Type::mouse_down, {105, 55}, 1, ui::MouseButton::right));
+    stack.handle(series(Type::mouse_up, {105, 55}, 1, ui::MouseButton::right));
+    stack.handle(series(Type::mouse_up, {105, 55}, 1));
+    CHECK(opened == (original ? 1 : 0));
+    if (!original) {
+        CHECK(screen.clicks.size() == 1);
+        stack.handle(series(Type::mouse_down, {105, 55}, 1, ui::MouseButton::right));  // alone it explains
+        CHECK(opened == 1);
+    }
+}
+
+TEST_CASE("screen stack: quick clicks count on a question that was there at the first", "[ui][screens]") {
+    struct Below final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "below"; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& s) override { s.fill(0); }
+    };
+    int yes = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Below>());
+    stack.push(std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "?", [&yes](bool y) { yes += y ? 1 : 0; }));
+    stack.rest_window();
+    const render::Point on_yes{ui::kConfirmYesField.x + 4, ui::kConfirmYesField.y + 4};
+    click_as(stack, on_yes, 1);  // too soon: nobody can have read it
+    CHECK(yes == 0);
+    for (int i = 0; i < 2 * ui::ScreenStack::kTicksPerSecond; ++i) {
+        stack.tick();
+    }
+    click_as(stack, on_yes, 2);
+    CHECK(yes == 1);
 }

@@ -287,3 +287,31 @@ TEST_CASE("freighter box: letting the slider go over ACCEPT scraps nothing in th
     CHECK(accepted.size() == (original ? 1U : 0U));
     CHECK(shown.value() > 0);
 }
+
+// Classic keeps what it did before: any release ends the slide, and a window that opens tells nobody.
+TEST_CASE("freighter box: Classic's slider is as it was", "[ui][map-boxes]") {
+    const bool original = GENERATE(false, true);
+    const bool covered = GENERATE(false, true);
+    CAPTURE(original, covered);
+    ui::FreighterBoxScreen::Options options;
+    options.most = 40;
+    auto box = std::make_unique<ui::FreighterBoxScreen>(nullptr, options, [](int) { return ui::Transition::stay(); });
+    const ui::FreighterBoxScreen& shown = *box;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::move(box));
+    stack.handle(mouse(kDown, {300, 290}));
+    const int pressed = shown.value();
+    if (covered) {
+        stack.push(
+            std::make_unique<ui::FreighterBoxScreen>(nullptr, options, [](int) { return ui::Transition::stay(); }));
+        stack.handle(key(ui::Key::escape));
+        REQUIRE(stack.size() == 1);
+    } else {
+        stack.handle(mouse(kDown, {300, 290}, ui::MouseButton::right));
+        stack.handle(mouse(kUp, {300, 290}, ui::MouseButton::right));
+    }
+    stack.handle(mouse(kMove, {400, 290}));
+    const bool slides = covered ? original : !original;
+    CHECK((shown.value() != pressed) == slides);
+}
