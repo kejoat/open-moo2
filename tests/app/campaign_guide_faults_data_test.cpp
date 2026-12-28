@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -26,6 +27,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
@@ -826,4 +828,102 @@ TEST_CASE("guide faults: a long page is turned piece by piece (needs MOO2_LBX_DI
     wait(play, 8);
     CHECK(shown().text == "e7\ne8\ne9\ne10");
     CHECK(play.guide->step() == kLook);
+}
+
+namespace {
+
+// Presses the first button of the box, and closes what the game shows between two boxes, until the box of this step
+// stands over a battle that waits for an order.
+ui::TacticalScreen& battle_of(Play& play, std::size_t step) {
+    while (play.ticks < kMostTicks) {
+        play.step();
+        if (play.ticks % 40 != 0) {
+            continue;
+        }
+        auto* battle = dynamic_cast<ui::TacticalScreen*>(play.stack.top());
+        if (box_of(play, step, "tactical") && battle != nullptr && battle->run() != nullptr && battle->waiting()) {
+            return *battle;
+        }
+        if (play.guide->layer().shown()) {
+            click(play, box_button(play, 0));
+        } else if (play.stack.top()->name() != "galaxy-map") {
+            play.stack.handle(key(ui::Key::escape));
+        }
+    }
+    FAIL("the battle was not reached");
+    return *dynamic_cast<ui::TacticalScreen*>(play.stack.top());
+}
+
+}  // namespace
+
+TEST_CASE("guide faults: NEXT at a missile warning turns no page and reads no step (#2079, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    constexpr std::size_t kNear = 24;  // from 0: the first step with the mark on the radar
+    // The step gets a second page, as an author may write it.
+    const fs::path root = folder("guide-warning-pages");
+    const fs::path campaign = changed_copy(root, {{R"("pages": [{"text": "step.near.1"}])",
+                                                   R"("pages": [{"text": "step.near.1"}, {"text": "step.done.1"}])"}});
+    Play play(data_dir(), root, 0, 0, campaign);
+    ui::TacticalScreen& battle = battle_of(play, kNear);
+    const std::string first = play.guide->layer().shown()->text;
+    auto& s = const_cast<sim::TacticalState&>(battle.run()->state);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    // Every other ship is far from what is looked at, and a warning stands.
+    const int x = s.combat.ships.u8(s.current, sim::sf::grid_x), y = s.combat.ships.u8(s.current, sim::sf::grid_y);
+    for (int i = 1; i < s.combat.count; ++i) {
+        if (i != s.current) {
+            s.combat.ships.w8(i, sim::sf::grid_x, x < sim::kTacticalGridW / 2 ? sim::kTacticalGridW - 4 : 1);
+            s.combat.ships.w8(i, sim::sf::grid_y, y < sim::kTacticalGridH / 2 ? sim::kTacticalGridH - 4 : 1);
+        }
+    }
+    const auto warn = [&](bool on) {
+        s.step_word = on ? 1 : 0;
+        wait(play, 40);
+        REQUIRE(play.guide->layer().shown());
+        return play.guide->layer().shown()->text;
+    };
+    REQUIRE(warn(true).starts_with("Missiles"));
+    for (int n = 0; n < 3; ++n) {
+        click(play, box_button(play, 0));
+        wait(play, 40);
+    }
+    CHECK(play.guide->step() == kNear);
+    CHECK(warn(false) == first);  // the page stands there again
+    click(play, box_button(play, 0));
+    wait(play, 40);
+    const std::string second = play.guide->layer().shown()->text;
+    CHECK(second != first);  // and NEXT turns it
+    REQUIRE(warn(true).starts_with("Missiles"));
+    CHECK(warn(false) == second);
+}
+
+// What the guide costs in every picture, and what making its pages anew would. Hidden: run it by its tag.
+TEST_CASE("guide faults: time for a picture of the guide (needs MOO2_LBX_DIR)", "[.guide-speed][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Play play(data_dir(), folder("guide-speed"), 0, 40);
+    go_to(play, kBuild);
+    const auto metal = ui::load_metal_art(*play.session.assets);
+    REQUIRE(metal.has_value());
+    const auto time = [](auto&& what) {
+        constexpr int kTimes = 400;
+        const auto begin = std::chrono::steady_clock::now();
+        for (int n = 0; n < kTimes; ++n) {
+            what();
+        }
+        return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - begin).count() / kTimes;
+    };
+    const std::string text = play.guide->layer().shown()->text;
+    std::string longest;
+    for (int n = 0; n < 4; ++n) {
+        longest += text + " ";
+    }
+    const double picture = time([&] { play.guide->draw(play.surface); });
+    const double split = time([&] { (void)ui::tutorial_text_pages(**metal, text); });
+    const double split_long = time([&] { (void)ui::tutorial_text_pages(**metal, longest); });
+    WARN("a picture of the guide " << picture << " us; its text of " << text.size() << " letters into pages " << split
+                                   << " us, one of " << longest.size() << " letters " << split_long << " us");
 }

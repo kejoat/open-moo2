@@ -801,6 +801,13 @@ void CampaignGuide::press(std::size_t button) {
         leave();
         return;
     }
+    if (look().players_choice) {
+        // The box speaks of the missiles, so no page of the step was read: it stays, and the box lights up instead.
+        doing_ = false;
+        play_every_ = 0;  // a test run stops here
+        layer_.point_again();
+        return;
+    }
     shown_for_ = 0;
     if (part_ + 1 < parts_) {
         ++part_;
@@ -1001,17 +1008,19 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
         out.text = german ? "Raketen w\u00FCrden dieses Schiff treffen. Klicke auf die Warnung, um sie zu "
                             "ignorieren, oder weiche aus."
                           : "Missiles would hit this ship. Click the warning to ignore it, or move elsewhere.";
+    } else {
+        // Longer than the box with its names filled in: NEXT turns through the pieces. They are made once, not for
+        // every picture.
+        const bool other = out.text != split_of_;
+        if (other || split_by_ != metal_ || pieces_.empty()) {
+            pieces_ = metal_ ? ui::tutorial_text_pages(*metal_, out.text) : std::vector<std::string>{out.text};
+            split_of_ = out.text;
+            split_by_ = metal_;
+        }
+        part_ = other ? 0 : std::min(part_, pieces_.size() - 1);
+        parts_ = pieces_.size();
+        out.text = pieces_[part_];
     }
-    // Longer than the box with its names filled in: NEXT turns through the pieces.
-    std::vector<std::string> pieces =
-        metal_ ? ui::tutorial_text_pages(*metal_, out.text) : std::vector<std::string>{out.text};
-    if (out.text != split_of_) {
-        split_of_ = out.text;
-        part_ = 0;
-    }
-    parts_ = pieces.size();
-    part_ = std::min(part_, parts_ - 1);
-    out.text = std::move(pieces[part_]);
     const bool next = !last_page() || only_reads();
     const std::vector<std::string> labels = ui::tutorial_button_labels(german);
     out.buttons = {next ? (german ? "Weiter" : "Next") : labels[0], labels[1]};

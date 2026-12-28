@@ -132,6 +132,8 @@ private:
     std::size_t part_ = 0;
     std::size_t parts_ = 1;
     std::string split_of_{};
+    std::shared_ptr<const ui::MetalArt> split_by_{};  // measured with these letters
+    std::vector<std::string> pieces_{};
     bool read_ = false;                            // NEXT was pressed on the last page
     bool chosen_ = false;                          // a marked button was clicked (GuideEnd::chosen)
     bool seen_ = false;                            // the screen of GuideEnd::left was open during the step
