@@ -605,11 +605,14 @@ void ScreenStack::pass_on(const InputEvent& event) {
             const auto under = button_at(pointer_);
             // Nor one that the press itself has brought: a question under the finger, the window behind a warning. One
             // click is one step, as in the original.
-            // Classic only where the press met no field at all (a message, a greeting): what a press that lights a
-            // button does there was not measured.
-            const bool appeared = under && (original() ? fields_at_press_.empty()
-                                                       : std::ranges::find(fields_at_press_, under->button.field) ==
-                                                             fields_at_press_.end());
+            // Classic only where the press met no field at all (a message, a greeting) and for a message the press has
+            // opened (the red box of the planets list stays, #2054): the rest was not measured.
+            const auto everywhere = [](const render::Rect& field) { return field.contains(kFarOff); };
+            const bool appeared =
+                under &&
+                (original() ? fields_at_press_.empty() || (everywhere(under->button.field) &&
+                                                           std::ranges::none_of(fields_at_press_, everywhere))
+                            : std::ranges::find(fields_at_press_, under->button.field) == fields_at_press_.end());
             if (under && !appeared && !(under->button.own && under->button.field.contains(press))) {
                 click_at_pointer(e);
             }
