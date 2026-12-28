@@ -513,6 +513,9 @@ TEST_CASE("a look at a save: no key and no click counts as playing without an or
             const bool order =
                 std::any_of(s.journal.begin() + static_cast<std::ptrdiff_t>(std::min(journal, s.journal.size())),
                             s.journal.end(), [](const std::string& line) {
+                                if (line.find("build-screen ") != std::string::npos) {
+                                    return false;  // what the build screen makes by itself when it opens (#1031)
+                                }
                                 const auto at = line.find("leaders ");  // a visit without a step
                                 return at == std::string::npos || line.find(' ', at + 8) != std::string::npos;
                             });

@@ -729,7 +729,8 @@ TEST_CASE("new game: begun without rules it can get some at once, in the Remake 
             app::start_new_game(g->options, s, sim::NewGameSettings{}, app::NewGameChoices{0, "RULER", 0, {}});
         INFO((map ? std::string{} : map.error()));
         REQUIRE(map);
-        CHECK(app::active_rule_options(s).empty());
+        // No rule; the Remake's game only says that it was begun now (#1818).
+        CHECK(app::active_rule_options(s).size() == (remake ? 1U : 0U));
         CHECK(s.sidecar.has_value() == remake);
         const std::vector<std::string> wanted{"fix.ui.spy_points"};
         const std::string why = app::change_running_rules(s, wanted);

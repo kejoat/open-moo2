@@ -326,17 +326,19 @@ TEST_CASE("room for ships: a number for every map, to compare two programs", "[.
                             add(g->draws);
                             add(g->rng_after);
                             add(st->rng.seed());
-                            const auto records = [&](const sim::RecordTable& t, int n, int size_of) {
-                                for (int i = 0; i < n; ++i) {
-                                    for (int k = 0; k < size_of; ++k) {
-                                        add(static_cast<std::uint64_t>(t.u8(i, k)));
-                                    }
+                            // The records in use; the tables' own length is what differs between the two programs.
+                            const auto records = [&](const sim::RecordTable& t, int n) {
+                                const auto& all = t.bytes();
+                                const std::size_t used =
+                                    all.size() / static_cast<std::size_t>(t.count()) * static_cast<std::size_t>(n);
+                                for (std::size_t k = 0; k < used; ++k) {
+                                    add(static_cast<std::uint8_t>(all[k]));
                                 }
                             };
-                            records(st->stars, st->num_stars, 0x71);
-                            records(st->planets, st->num_planets, 0x11);
-                            records(st->colonies, st->num_colonies, 0x169);
-                            records(st->ships, st->num_ships, 0x81);
+                            records(st->stars, st->num_stars);
+                            records(st->planets, st->num_planets);
+                            records(st->colonies, st->num_colonies);
+                            records(st->ships, st->num_ships);
                         }
                         std::printf("PRINT %d %s %d %u %d %d %016llx\n", int{size}, step.c_str(), int{empires}, seed,
                                     int{tech}, g ? 1 : 0, static_cast<unsigned long long>(h));
