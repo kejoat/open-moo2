@@ -20,11 +20,13 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -482,6 +484,17 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
     CHECK(yes.session.campaign->run.station == "two");
     CHECK(yes.session.campaign->script.runs());
     CHECK(yes.session.campaign->state.variables[0] == 1);  // it heard of the first turn
+    // Nothing is closed and no turn ended: slot 10 holds the new map already (#2002), and the one before is kept.
+    const auto station_of = [&root](const std::string& name) {
+        const auto saved = save::load_save_with_sidecar(root / (name + ".omsave"));
+        REQUIRE(saved.has_value());
+        REQUIRE(saved->sidecar.has_value());
+        const auto run = campaign::parse_run(saved->sidecar->campaign_run);
+        REQUIRE(run.has_value());
+        return run->station;
+    };
+    CHECK(station_of("SAVE10") == "two");
+    CHECK(station_of("KEPT1") == "one");
 }
 
 TEST_CASE("campaign script: the question can be seen as the first screen of the program (needs MOO2_LBX_DIR)",
