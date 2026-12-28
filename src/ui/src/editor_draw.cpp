@@ -450,7 +450,8 @@ void EditorScreen::draw(Surface& surface) {
             draw_words(painter);
             break;
         case EditorPage::console:
-            break;
+        case EditorPage::chart:
+            break;  // screens of their own
     }
     draw_status(painter);
     for (const Spot& s : spots()) {
