@@ -114,10 +114,10 @@ std::string origin_of(const Session& session) {
 }
 
 // Whose game it is, for a question (UTF-8): the ruler of its person. Of several people only how many they are, for
-// whoever sits at this computer reads it (#572, #1951).
+// whoever sits at this computer reads it (#572, #1951). Classic keeps the name.
 std::string ruler_of(const Session& session, const save::SaveFile& save) {
     const auto seats = save::living_seats(save);
-    if (seats.size() > 1) {
+    if (seats.size() > 1 && !session.game_is_classic()) {
         return std::format("{} {}", seats.size(), session.language == Language::german ? "Personen" : "people");
     }
     const std::size_t empire = seats.empty() ? 0 : seats.front().empire;

@@ -1065,11 +1065,16 @@ TEST_CASE("kept games: before a named slot loses its game the Remake asks, Class
 
 TEST_CASE("kept games: a question about a game of several people names none of them (#572, #1951)",
           "[app][saves][kept]") {
-    for (const Language language : {Language::english, Language::german}) {
+    for (const auto& [mode, language] : {std::pair{kRemake, Language::english}, std::pair{kRemake, Language::german},
+                                         std::pair{kClassic, Language::english}}) {
         const bool de = language == Language::german;
+        const bool classic = mode == kClassic;
         const std::string people = de ? "3 Personen" : "3 people";
-        INFO(people);
-        Game g = running_game(de ? "openmoo2-kept-several-de" : "openmoo2-kept-several-en", kRemake);
+        INFO(people << (classic ? ", classic" : ", remake"));
+        Game g = running_game(classic ? "openmoo2-kept-several-c"
+                              : de    ? "openmoo2-kept-several-de"
+                                      : "openmoo2-kept-several-en",
+                              mode);
         g.session.language = language;
         auto theirs = std::make_shared<save::SaveFile>(*g.session.save);
         for (std::size_t i = 0; i < 3; ++i) {
@@ -1084,12 +1089,14 @@ TEST_CASE("kept games: a question about a game of several people names none of t
             CHECK(text.find("Somebody") == std::string::npos);
         };
 
-        // What CONTINUE asks.
-        fs::create_directories(g.root);
-        REQUIRE(app::write_game_save(g.session, *g.session.save, g.root / "AUTOSAVE.omsave").empty());
-        const app::NewerStates newer = app::newer_states(g.session, {});
-        REQUIRE(newer.newest.has_value());
-        names_none(app::newer_state_question(g.session, *newer.newest, {}));
+        // What CONTINUE asks. Classic asks nothing.
+        if (!classic) {
+            fs::create_directories(g.root);
+            REQUIRE(app::write_game_save(g.session, *g.session.save, g.root / "AUTOSAVE.omsave").empty());
+            const app::NewerStates newer = app::newer_states(g.session, {});
+            REQUIRE(newer.newest.has_value());
+            names_none(app::newer_state_question(g.session, *newer.newest, {}));
+        }
 
         // The box about a failed save and the question about a slot.
         other_game(g.session, 1001, 35170);
@@ -1101,8 +1108,16 @@ TEST_CASE("kept games: a question about a game of several people names none of t
             const DiskFullAfter disk(1000);
             CHECK_FALSE(app::save_to_slot(g.session, 3, "mine").empty());
         }
-        names_none(app::slot_not_saved_text(g.session, 3));
-        names_none(app::kept_question(g.session, 3));
+        if (classic) {  // as before: the name of the ruler, and no question
+            const std::string box = app::slot_not_saved_text(g.session, 3);
+            INFO(box);
+            CHECK(box.find("Somebody") != std::string::npos);
+            CHECK(box.find(people) == std::string::npos);
+            CHECK(app::kept_question(g.session, 3).empty());
+        } else {
+            names_none(app::slot_not_saved_text(g.session, 3));
+            names_none(app::kept_question(g.session, 3));
+        }
     }
 }
 
