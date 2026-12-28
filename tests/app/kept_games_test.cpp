@@ -1063,6 +1063,47 @@ TEST_CASE("kept games: before a named slot loses its game the Remake asks, Class
     }
 }
 
+TEST_CASE("kept games: a question about a game of several people names none of them (#572, #1951)",
+          "[app][saves][kept]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        const std::string people = de ? "3 Personen" : "3 people";
+        INFO(people);
+        Game g = running_game(de ? "openmoo2-kept-several-de" : "openmoo2-kept-several-en", kRemake);
+        g.session.language = language;
+        auto theirs = std::make_shared<save::SaveFile>(*g.session.save);
+        for (std::size_t i = 0; i < 3; ++i) {
+            theirs->players[i].raw[save::kSeatControlOffset] = save::kHumanControl;
+            theirs->players[i].leader = "Somebody";
+        }
+        g.session.save = theirs;
+        const auto names_none = [&people](const std::string& text) {
+            INFO(text);
+            CHECK(text.find(people) != std::string::npos);
+            CHECK(text.find("Somebody") == std::string::npos);
+        };
+
+        // What CONTINUE asks.
+        REQUIRE(app::write_error_save(g.session).empty());
+        const app::NewerStates newer = app::newer_states(g.session, {});
+        REQUIRE(newer.newest.has_value());
+        names_none(app::newer_state_question(g.session, *newer.newest, {}));
+
+        // The box about a failed save and the question about a slot.
+        other_game(g.session, 1001, 35170);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        load_state(g.session, 35140);
+        REQUIRE(app::save_to_slot(g.session, 3, "before the war").empty());
+        other_game(g.session, 1002, 35010);
+        {
+            const DiskFullAfter disk(1000);
+            CHECK_FALSE(app::save_to_slot(g.session, 3, "mine").empty());
+        }
+        names_none(app::slot_not_saved_text(g.session, 3));
+        names_none(app::kept_question(g.session, 3));
+    }
+}
+
 TEST_CASE("kept games: when no copy fits and the slot is written over all the same, the kept states stay (#1122)",
           "[app][saves][kept][classic]") {
     for (const auto mode : {kRemake, kClassic}) {
