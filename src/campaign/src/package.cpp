@@ -292,8 +292,18 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
     if (read.campaign) {
         out->campaign = std::move(*read.campaign);
         out->texts.set_default_language(out->campaign.default_language);
-        check_texts(out->campaign, out->texts, problems, from);
+        std::vector<TextUse> shown;  // the words of the script that are texts
+        if (const std::string* script = out->campaign.script.empty() ? nullptr : files.find(kScriptFile)) {
+            for (const std::string& word : script_strings(*script)) {
+                if (std::ranges::any_of(out->campaign.languages,
+                                        [&](const std::string& l) { return out->texts.has(word, l); })) {
+                    shown.push_back({word, 0, {}});
+                }
+            }
+        }
+        check_texts(out->campaign, out->texts, problems, from, shown);
         check_script(out->campaign, files, problems, from);
+        check_ends(out->campaign, out->campaign.script.empty() ? nullptr : files.find(kScriptFile), kMain, problems);
     }
     for (const std::string& name : files.passed_over) {
         if (room_for(problems, true)) {

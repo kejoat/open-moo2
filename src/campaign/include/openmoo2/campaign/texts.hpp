@@ -41,8 +41,10 @@ private:
 };
 
 // Every text the campaign uses must exist in its default language; one missing in another language is a warning.
+// `script` = the texts that only the script shows: they get the same checks, but never more than a warning, and they
+// stand on no map.
 void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems,
-                 FilesFrom from = FilesFrom::author);
+                 FilesFrom from = FilesFrom::author, const std::vector<TextUse>& script = {});
 
 // Why a text cannot be the name of a star; empty = it can. The name of a place is written into the star when the map
 // starts (#807), whose record holds 14 characters of the game's fonts: letters, digits and signs of ASCII without those
