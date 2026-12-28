@@ -386,6 +386,7 @@ TEST_CASE("new game screens: the note of a closed race follows the language of n
     ui::Assets assets(files);
     const auto art = ui::load_race_select_art(assets, game_rules->race);
     REQUIRE(art);
+    ui::set_access_look({});  // whatever a test before has left
     ui::RaceSelectScreen screen(*art, [](std::uint8_t) { return ui::Transition::stay(); });
     std::array<bool, ui::kRaceButtons> closed{};
     closed[0] = true;
