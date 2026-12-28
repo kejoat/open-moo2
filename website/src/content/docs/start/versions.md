@@ -52,8 +52,10 @@ anything, and your copy itself is never changed.
   German texts; the 1.30 box CD can take both. French, Italian and Spanish texts stay as they are on your copy, since
   the official patch does not have them.
 - **Versions 1.1 and 1.2 need the patch.** They lack files that came with later versions, so no game can be started or loaded from them. The import takes
-  them and tells you; the program says it again at every start until you add the patch.
-- **Without the patch** your copy imports as it is. You can add the patch later: open "Other copy of the game..." on the page
+  them and tells you; the program says it again at every start until you add the patch. Use the English patch: these versions
+  have English texts only. There is no main menu and no settings until then; start the program with `--import-screen`. If you
+  have named an installed game of 1.1 or 1.2 as the data folder, name an empty folder and import the game and the patch into it.
+- **Version 1.30 without the patch** imports as it is. You can add the patch later: open "Other copy of the game..." on the page
   "Interface" of the settings (F10). The CD is not needed again.
 - **Only the unchanged patch is used.** The import checks each of its files. If something is missing or different, or the
   patch does not fit your copy, it says so and leaves the patch out.

@@ -7,6 +7,7 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <memory>
 #include <optional>
@@ -20,6 +21,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -244,6 +246,32 @@ void look_for_missing_file(Session& session) {
     }
 }
 
+std::string repair_advice(const Session& session) {
+    const bool german = session.language == Language::german;
+    std::error_code ec;
+    const bool imported =
+        session.files && (std::filesystem::exists(session.files->dir() / content::kManifestName, ec) ||
+                          std::filesystem::exists(session.files->dir() / content::kUnfinishedName, ec));
+    if (!imported) {
+        return german ? "Lege die Datei in den Ordner mit den Spieldaten zurück"
+                      : "Put the file back into the data folder";
+    }
+    return german ? "Lege die Datei zurück oder importiere dein Spiel neu"
+                  : "Put the file back or import your game again";
+}
+
+std::string idle_colony_text(const Session& session, std::string_view colony, std::string_view file) {
+    const std::string advice = repair_advice(session);
+    return render::utf8_to_font_text(
+        session.language == Language::german
+            ? std::format("Die Kolonie {} baut nichts, und ihre Ansicht lässt sich nicht zeigen: Die Datei {} der "
+                          "Spieldaten ist nicht lesbar. {}, dann gib ihr einen Auftrag.",
+                          colony, file, advice)
+            : std::format("The colony {} builds nothing, and its screen cannot be shown: the file {} of the game data "
+                          "cannot be read. {}, then give it a project.",
+                          colony, file, advice));
+}
+
 bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
     if (!stops_the_game(session, error)) {
         return false;
@@ -251,41 +279,37 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
     const std::string file = data_file_of(error);
     session.data_missing = file;
     struct Words {
-        std::string_view english, english_end, german, german_end;
+        std::string_view english, german;
+        std::string english_end, german_end;
     };
-    const Words w = [what]() -> Words {
+    const std::string advice = repair_advice(session);  // in the player's language
+    const Words w = [what, &advice]() -> Words {
         switch (what) {
             case DataStop::turn:
-                return {"The turn did not run", "Put the file back or import your game again, then press TURN.",
-                        "Der Spielzug ist nicht gelaufen",
-                        "Lege die Datei zurück oder importiere dein Spiel neu und beende den Spielzug noch einmal."};
+                return {"The turn did not run", "Der Spielzug ist nicht gelaufen", advice + ", then press TURN.",
+                        advice + " und beende den Spielzug noch einmal."};
             case DataStop::order:
-                return {"The order was not carried out",
-                        "Put the file back or import your game again, then give it again.",
-                        "Der Befehl wurde nicht ausgeführt",
-                        "Lege die Datei zurück oder importiere dein Spiel neu und gib ihn dann noch einmal."};
+                return {"The order was not carried out", "Der Befehl wurde nicht ausgeführt",
+                        advice + ", then give it again.", advice + " und gib ihn dann noch einmal."};
             case DataStop::question:
-                return {"A question of the game cannot be shown",
-                        "Put the file back or import your game again, then press TURN.",
-                        "Eine Frage des Spiels lässt sich nicht zeigen",
-                        "Lege die Datei zurück oder importiere dein Spiel neu und beende dann den Spielzug."};
+                return {"A question of the game cannot be shown", "Eine Frage des Spiels lässt sich nicht zeigen",
+                        advice + ", then press TURN.", advice + " und beende dann den Spielzug."};
             case DataStop::research:
                 return {"The choice of a research field cannot be shown",
-                        "Put the file back or import your game again, then press TURN. The research box (key S) may "
-                        "still work.",
                         "Die Wahl eines Forschungsfelds lässt sich nicht zeigen",
-                        "Lege die Datei zurück oder importiere dein Spiel neu und beende dann den Spielzug. Die "
-                        "Forschungsauswahl (Taste S) geht vielleicht noch."};
+                        advice + ", then press TURN. Or click the research figures on the map and choose there.",
+                        advice +
+                            " und beende dann den Spielzug. Oder klicke auf die Forschungsanzeige der Karte und "
+                            "wähle dort."};
             case DataStop::end:
-                return {"The game is over, but its end cannot be shown", "Press TURN to see it.",
-                        "Das Spiel ist zu Ende, aber der Schluss lässt sich nicht zeigen",
+                return {"The game is over, but its end cannot be shown",
+                        "Das Spiel ist zu Ende, aber der Schluss lässt sich nicht zeigen", "Press TURN to see it.",
                         "Beende den Spielzug, um ihn zu sehen."};
             case DataStop::start:
                 break;
         }
-        return {"This does not work now", "Put the file back or import your game again, then try again.",
-                "Das geht gerade nicht",
-                "Lege die Datei zurück oder importiere dein Spiel neu und versuche es noch einmal."};
+        return {"This does not work now", "Das geht gerade nicht", advice + ", then try again.",
+                advice + " und versuche es noch einmal."};
     }();
     // The last turn of a game did run.
     const bool german = session.language == Language::german;
@@ -336,15 +360,16 @@ namespace {
 
 // The box about a window of the turn that needed the file.
 std::string lost_window_text(const Session& session, std::string_view file) {
+    const std::string advice = repair_advice(session);
     return render::utf8_to_font_text(
         session.language == Language::german
             ? std::format("Ein Fenster dieses Spielzugs lässt sich nicht zeigen: Die Datei {} der Spieldaten ist nicht "
-                          "lesbar. Das Spiel geht weiter. Lege die Datei zurück oder importiere dein Spiel neu.",
-                          file)
+                          "lesbar. Das Spiel geht weiter. {}.",
+                          file, advice)
             : std::format(
                   "A window of this turn cannot be shown: the file {} of the game data cannot be read. The game "
-                  "goes on. Put the file back or import your game again.",
-                  file));
+                  "goes on. {}.",
+                  file, advice));
 }
 
 }  // namespace
@@ -417,7 +442,12 @@ void tell_lost_window(Session& session, std::string_view what, std::string_view 
 }
 
 bool hold_question(Session& session, std::string_view error, bool research) {
-    if (!tell_data_stop(session, research ? DataStop::research : DataStop::question, error)) {
+    // The research figures of the map open a box of their own, which needs neither the scientist nor the room: they
+    // are named only when one of these is the file that cannot be read, and only in Classic (the Remake opens the
+    // choice without them).
+    const std::string file = data_file_of(error);
+    const bool figures = research && !session.program_is_remake() && (file.starts_with("SR_") || file == "SCIENCE.LBX");
+    if (!tell_data_stop(session, figures ? DataStop::research : DataStop::question, error)) {
         return false;
     }
     session.windows_held = true;

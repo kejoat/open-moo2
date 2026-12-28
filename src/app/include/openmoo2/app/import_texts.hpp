@@ -47,6 +47,7 @@ struct ImportLabels {
     std::string_view hint_keys;        // one line of keys at the bottom
     std::string_view importing_title;
     std::string_view done_title;
+    std::string_view unplayable_title;  // imported, but of version 1.1 or 1.2 (#1799)
     std::string_view failed_title;
     std::string_view dialog_folder_title;
     std::string_view dialog_image_filter;
@@ -81,9 +82,16 @@ enum class Tone : unsigned char { good, caution, bad };
                                           DataLanguage texts = DataLanguage::automatic, bool untouched = true);
 // The failure page: the importer's message names the file and the reason.
 [[nodiscard]] std::string describe_failure(const FlowSnapshot& snapshot, Language language);
+// Whose data folder holds version 1.1 or 1.2: what helps differs.
+enum class OldData : std::uint8_t {
+    imported,         // an import made it: the patch can be imported over it
+    settings_folder,  // no import made it; the configuration file names it
+    named_folder      // no import made it; --data or the environment names it
+};
 // Instead of the main menu for data of version 1.1 or 1.2 without the official patch (#1799): on the import screen, or
-// (`here` false) on a screen of its own.
-[[nodiscard]] std::string outdated_data_text(Language language, bool here);
+// (`here` false) on a screen of its own. `folder`: the data folder, for a folder that no import made.
+[[nodiscard]] std::string outdated_data_text(Language language, bool here, OldData whose = OldData::imported,
+                                             std::string_view folder = {});
 // Instead of the main menu, when files of the imported game are not there that nobody can play without (#1442): on the
 // import screen, or (`here` false) on a screen of its own.
 [[nodiscard]] std::string needed_files_text(const std::vector<std::string>& missing, Language language, bool here);

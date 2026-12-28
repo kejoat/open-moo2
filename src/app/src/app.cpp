@@ -238,6 +238,17 @@ bool outdated_data(const Options& options) {
     }
 }
 
+// What the start says about such data: the way out depends on whether an import made the folder and on who names it.
+std::string old_data_text(const Options& options, Language language) {
+    const std::filesystem::path dir = data_folder(options);
+    std::error_code ec;
+    const bool imported = std::filesystem::exists(dir / content::kManifestName, ec);
+    const OldData whose = imported                       ? OldData::imported
+                          : options.data_dir_from_config ? OldData::settings_folder
+                                                         : OldData::named_folder;
+    return outdated_data_text(language, false, whose, content::to_utf8(dir));
+}
+
 // Instead of the main menu when the data cannot give one, or no game behind it (#1442, #1685): why, in the program's
 // own letters, because the letters of the game may be what is missing. Any click, Enter and Escape end the program.
 class NoMenuScreen final : public ui::Screen {
@@ -3406,6 +3417,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     session.open_window.reset();
     session.loaded_windows.clear();
     session.lost_told.clear();
+    session.idle_left_out.clear();
     session.settlers_wait.clear();
     session.new_ships_unread = {};
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
@@ -5321,7 +5333,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         base = std::move(*tactical);
     } else if (outdated_data(options)) {
         // Version 1.1 or 1.2: said at once, whatever the start asked for; a run that was to play ends with the error.
-        const std::string text = outdated_data_text(session.language, false);
+        const std::string text = old_data_text(options, session.language);
         if (options.turns > 0 || !options.orders.empty()) {
             report_option_error(text);
             return 1;
@@ -5359,15 +5371,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (session.files) {  // there are game data, but they have no menu
                 const std::vector<std::string> missing = content::needed_files_missing(*session.files);
                 const bool german = session.language == Language::german;
+                // What helps: an import can go over an earlier import; any other folder needs an empty one.
+                std::error_code ec;
+                const bool imported = std::filesystem::exists(session.files->dir() / content::kManifestName, ec);
+                const std::string_view advice =
+                    imported
+                        ? (german ? "Importiere dein Spiel noch einmal aus einer vollständigen Kopie: Starte das "
+                                    "Programm zusätzlich mit --import-screen."
+                                  : "Import your game once more from a complete copy: start the program with "
+                                    "--import-screen added.")
+                        : (german ? "Importiere dein Spiel aus einer vollständigen Kopie in einen leeren Ordner: "
+                                    "Starte das Programm mit --import-screen und --data mit diesem Ordner."
+                                  : "Import your game from a complete copy into an empty folder: start the program "
+                                    "with --import-screen and --data with that folder.");
                 std::string text =
-                    german ? std::format(
-                                 "Das Hauptmenü lässt sich nicht zeigen.\n\n{}\n\nImportiere dein Spiel noch einmal "
-                                 "aus einer vollständigen Kopie: Starte das Programm mit --import-screen.",
-                                 menu.error())
-                           : std::format(
-                                 "The main menu cannot be shown.\n\n{}\n\nImport your game once more from a "
-                                 "complete copy: start the program with --import-screen.",
-                                 menu.error());
+                    german ? std::format("Das Hauptmenü lässt sich nicht zeigen.\n\n{}\n\n{}", menu.error(), advice)
+                           : std::format("The main menu cannot be shown.\n\n{}\n\n{}", menu.error(), advice);
                 if (!missing.empty()) {
                     text = needed_files_text(missing, session.language, false);
                 }

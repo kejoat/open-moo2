@@ -200,7 +200,13 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
                 const DataLanguageWord& word = data_language_word(texts_language());
                 add(ImportButton::texts, language_ == Language::german ? word.german : word.english);
             }
-            add(ImportButton::start, reopened() ? t.restart_game : t.start_game);
+            if (!unplayable()) {
+                add(ImportButton::start, reopened() ? t.restart_game : t.start_game);
+            } else if (reopened()) {  // the data have changed: only the restart leads on
+                add(ImportButton::start, t.restart_game);
+            } else {
+                add(ImportButton::back, t.back);
+            }
             break;
         case FlowPhase::failed:
             add(ImportButton::quit, reopened() ? t.cancel_screen : t.quit);
@@ -212,6 +218,25 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
 
 EntryUpgrade ImportScreen::upgrade_of(std::size_t index) const {
     return index < view_.upgrade.size() ? view_.upgrade[index] : EntryUpgrade{};
+}
+
+// The import that just ended brought a copy from which no game can be played (#1799).
+bool ImportScreen::unplayable() const {
+    return view_.phase == FlowPhase::done && view_.result && content::unplayable_version(view_.result->detection);
+}
+
+// Said below the result of such an import: how the patch is added.
+std::string ImportScreen::unplayable_text() const {
+    if (!unplayable()) {
+        return {};
+    }
+    const bool german = language_ == Language::german;
+    std::string out;
+    if (!reopened()) {
+        out = german ? "\nMit \"Zurück\" fügst du den Patch jetzt hinzu." : "\nWith \"Back\" you add the patch now.";
+    }
+    return out + (german ? "\nSpäter: das Programm mit --import-screen starten."
+                         : "\nLater: start the program with --import-screen.");
 }
 
 // The explanation of the current phase.
@@ -239,7 +264,7 @@ std::string ImportScreen::detail_text() const {
             return describe_result(view_, language_,
                                    host_.keep_data_language ? texts_language() : DataLanguage::automatic,
                                    host_.data_language == DataLanguage::automatic) +
-                   restart_text();
+                   unplayable_text() + restart_text();
         case FlowPhase::failed:
             return describe_failure(view_, language_);
     }
@@ -448,7 +473,7 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
                 flip_access(static_cast<std::size_t>(e.character - '0'));
             }
             if (e.key == ui::Key::enter || (e.key == ui::Key::escape && reopened())) {
-                return press(ImportButton::start);
+                return press(unplayable() && !reopened() ? ImportButton::back : ImportButton::start);
             }
             if (e.key == ui::Key::escape) {
                 return ui::Transition::quit();
@@ -483,7 +508,7 @@ void ImportScreen::draw(ui::Surface& surface) {
     if (view_.phase == FlowPhase::importing) {
         title = t.importing_title;
     } else if (view_.phase == FlowPhase::done) {
-        title = t.done_title;
+        title = unplayable() ? t.unplayable_title : t.done_title;
     } else if (view_.phase == FlowPhase::failed) {
         title = t.failed_title;
     }
