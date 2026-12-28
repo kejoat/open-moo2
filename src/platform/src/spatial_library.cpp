@@ -143,13 +143,20 @@ const char* take_functions(Module module, SpatialLibrary& to) {
 std::optional<SpatialLibrary> load(const std::filesystem::path& file) {
     const std::string name = file.filename().string();
     std::error_code ec;
+    if (!file.is_absolute()) {  // it would be looked for in the current folder
+        OPENMOO2_LOG_WARN("platform",
+                          "no folder of the program known for the sound library '{}': sounds have their "
+                          "place from left to right only",
+                          name);
+        return std::nullopt;
+    }
     if (!std::filesystem::is_regular_file(file, ec)) {
         OPENMOO2_LOG_WARN("platform", "no {} beside the program: sounds have their place from left to right only",
                           name);
         return std::nullopt;
     }
     std::string why;
-    const Module module = load_file(std::filesystem::absolute(file, ec), why);
+    const Module module = load_file(file, why);
     if (module == nullptr) {
         OPENMOO2_LOG_WARN("platform", "{} cannot be loaded ({}): sounds have their place from left to right only", name,
                           why);
@@ -188,6 +195,9 @@ int spatial_libraries_loaded() noexcept {
 }
 
 std::filesystem::path spatial_library_file(const std::filesystem::path& program_folder) {
+    if (program_folder.empty()) {
+        return {};  // a bare name would mean the current folder, which can be one with files of strangers
+    }
 #if defined(_WIN32)
     return program_folder / "OpenAL32.dll";
 #elif defined(__APPLE__)

@@ -44,7 +44,8 @@ full path when the settings of the Remake first ask for places, so never in the 
 - **Headphones** (`speakers = headphones`): `audio::head_place` gives the direction. The edge of the picture is 50 degrees to the side; far beyond it a sound goes on to at
   most 110, a little to the back. What is only above or below the picture stays in front. As loud as with two speakers within 1.5 dB.
 - **A change** of the setting counts at once, also for what plays: the stream leaves the device for that moment, the music goes on.
-- **No file, a broken or a wrong one:** one line in the log, `open_at` says no, and `audio::placed_sound` makes the two sides as in step 1. It is not tried again until the next start.
+- **No file, a broken or a wrong one:** one line in the log, `open_at` says no, and `audio::placed_sound` makes the two sides as in step 1. It is not tried again until the next start. The same when
+  the loaded library refuses a sound or a change of the setting: what it plays ends, and the next sound gets our own two sides. It never comes from the current folder.
 - **Nothing from outside** reaches it: our patch takes out its setting files, the environment and head data from folders. Files of strangers (mods, campaigns) get to it only as samples
   that our reader has checked, always as one channel of floating point; no script and no mod has a word for its settings.
 

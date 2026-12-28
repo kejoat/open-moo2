@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <numbers>
 #include <string>
@@ -59,6 +60,18 @@ constexpr int percent_read(int level) {
 // The percent that gives this level: what a sink is told.
 constexpr int percent_for(int level) {
     return (level * 100 + kFullLevel - 1) / kFullLevel;
+}
+
+// The library lets a voice that is stopped fade over 64 of its 48,000 samples a second. What takes its place comes up
+// in the same time: at full strength at once, both together would tick. One channel of floating point.
+void come_up(std::span<std::uint8_t> sound, const audio::PcmFormat& format) {
+    const std::size_t count = std::min<std::size_t>(format.rate / 750, sound.size() / sizeof(float));
+    for (std::size_t n = 0; n < count; ++n) {
+        float sample = 0.0F;
+        std::memcpy(&sample, &sound[n * sizeof(float)], sizeof(float));
+        sample *= static_cast<float>(n) / static_cast<float>(count);
+        std::memcpy(&sound[n * sizeof(float)], &sample, sizeof(float));
+    }
 }
 
 // Samples as the bytes a sink takes.
@@ -812,6 +825,9 @@ void GameSound::let_fall(std::size_t voice, std::uint64_t a_second) {
     fade -= fade % frame;
     std::vector<std::uint8_t> falling(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(std::min(left, fade)));
     audio::fall_to_silence(falling, p.format);
+    if (p.place) {
+        come_up(falling, p.format);
+    }
     Playing end_of{};
     end_of.format = p.format;
     end_of.place = p.place;

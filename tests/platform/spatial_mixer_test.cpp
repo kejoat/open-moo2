@@ -131,6 +131,12 @@ TEST_CASE("spatial library: the build puts it beside the tests", "[.spatial-libr
     REQUIRE(std::filesystem::exists(library()));
     REQUIRE(SpatialMixer::open(library(), Listening::headphones));
     CHECK(platform::spatial_libraries_loaded() >= 1);
+    // A bare name is one of the current folder, even when the right file lies there.
+    const std::filesystem::path before = std::filesystem::current_path();
+    std::filesystem::current_path(library().parent_path());
+    CHECK_FALSE(SpatialMixer::open(library().filename(), Listening::headphones));
+    std::filesystem::current_path(before);
+    CHECK(std::filesystem::exists(library().parent_path() / OPENMOO2_REFUSING_LIBRARY));  // else its test is skipped
 }
 
 TEST_CASE("spatial mixer: with two speakers both sides are as loud as without the library", "[platform][audio]") {
@@ -254,11 +260,11 @@ TEST_CASE("spatial mixer: nothing cracks when the way to listen changes, a sound
     voice->set_volume(100);
     more();
     const std::size_t left = voice->left();
-    mixer->listen(Listening::headphones);
+    CHECK(mixer->listen(Listening::headphones));
     CHECK(mixer->listening() == Listening::headphones);
     CHECK(voice->left() == left);  // it goes on
     more();
-    mixer->listen(Listening::speakers);
+    CHECK(mixer->listen(Listening::speakers));
     more();
     voice->stop();
     more();
@@ -315,7 +321,7 @@ TEST_CASE("spatial library: settings, names of the environment and head data of 
     const Sides left = strength(heard_from(*mixer, sound, {.across = -100}));
     CHECK(left.left > 0.05);
     CHECK(decibels(left.left / left.right) > 4.0);
-    mixer->listen(Listening::speakers);
+    REQUIRE(mixer->listen(Listening::speakers));
     const Sides beside = strength(heard_from(*mixer, sound, {.across = -100}));
     CHECK(std::abs(beside.left / strength_of(sound) - audio::gains_at({.across = -100}).left) < 0.03);
     CHECK_FALSE(std::filesystem::exists(dir / "log.txt"));
@@ -326,6 +332,8 @@ TEST_CASE("spatial library: a missing, a broken and a wrong file leave our own p
     std::filesystem::create_directories(dir);
     write(dir / "text.dll", "this is no library");
     write(dir / "empty.dll", "");
+    // Never out of the current folder, not even when the folder of the program is not known.
+    CHECK(platform::spatial_library_file({}).empty());
     std::vector<std::filesystem::path> files{{}, dir / "missing.dll", dir / "text.dll", dir / "empty.dll", dir};
     std::error_code ec;
     if (std::filesystem::exists(library())) {  // the right one, cut off at different places
@@ -489,7 +497,7 @@ TEST_CASE("spatial mixer: the time of one call with 32 sounds", "[.measure-spati
     const std::vector<float> sound = noise(std::size_t{22050} * 60);
     for (const Listening how : {Listening::speakers, Listening::headphones}) {
         const auto change = Clock::now();
-        mixer->listen(how);
+        REQUIRE(mixer->listen(how));
         said += std::format("\n{}, change {:.1f} ms", how == Listening::headphones ? "headphones" : "two speakers",
                             micros(change) / 1000.0);
         for (const int count : {0, 1, 32}) {
