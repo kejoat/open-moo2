@@ -109,7 +109,7 @@ nothing is seen.
 |---|---|
 | Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **each looks pressed while it is held** (*verified* 2026-12-23 with the questions before ships are scrapped, before a war and before a ship destroys itself). Escape does nothing, Enter only with the pointer on an answer |
 | Demand of a monster | CANCEL 186,313 70x22 (Escape) and ACCEPT 381,313 70x22 (key Y), **both look pressed while held**; the stars of its map 6x6; a star counts where the button is let go (*verified* 2026-12-24) |
-| Report of an arrival | the planets like the star box, the box 147,104 348x274 and the whole screen, **no field for CLOSE** (it never looks pressed) and no key: every left click closes it, on a planet and beside the box too, when the button is let go. Escape and a right click anywhere open the facts of the planet that is drawn last (the first field; nothing for a gas giant). Enter clicks at the pointer (*verified* 2026-12-24 at two stars; a click on an own colony or a fleet: *hypothesis*, the same way) |
+| Report of an arrival | the planets like the star box, the box 147,104 348x274 and the whole screen, **no field for CLOSE** (it never looks pressed) and no key: every left click closes it, on a planet and beside the box too, when the button is let go. A right click anywhere opens the facts of the planet that is drawn last, Escape does nothing (*verified* 2026-12-28, "Escape without a field") (the first field; nothing for a gas giant). Enter clicks at the pointer (*verified* 2026-12-24 at two stars; a click on an own colony or a fleet: *hypothesis*, the same way) |
 | Box of a find over it | one field over the whole screen without a key. The leader's box closes with Escape, the picture box ignores it; both at the release (*verified* 2026-12-24) |
 | Help box, command summary, research help, a leader's new level | one field over the whole screen with the key Escape: any left click at the release (*verified* 2026-12-24, research help 2026-12-26) and Escape close it, **a letter does nothing** (*verified* 2026-12-26 for the first three); Enter clicks at the pointer (tried with the research help) |
 | Garrison box of the colony screen | one field over the whole screen **without a key**: a left click closes it at the release; a letter and Escape do nothing. A right click opens the help of a cancel button over it; the first click then shows nothing, the second takes both boxes away (*verified* 2026-12-26, seen twice) |
@@ -192,6 +192,13 @@ The cursor keys of their own do nothing on the map and in these lists either. Th
 block (0x4BE0, 0x4DE0, 0x53E0; *static*, 0x1162CC), never for those of the pad, but **in the ship window's name they do nothing** (*verified* 2026-12-27, 1.31 English, headless: "abc", twice Left,
 Delete, x gives "abcx"); ruler's name and name of a save: not tried.
 
+## Escape without a field
+
+*Verified* 2026-12-28 (#2008: ten presses at an offer, two at an arrival, the word read each time; code 0x11CEF5): when no field has the key, Escape is taken for the first field of the
+screen as if it were clicked with the right button, but only while the word 0x17C4B0 is 0. It is 0 from the start of the program until the galaxy map (0x8625C), the choice of a race, the research or the hall of
+fame opens for the first time; nothing sets it back. So in a game Escape does nothing at the offer of a leader and at the report of an arrival. Two older entries here said that it opens the help of REJECT and the
+facts of a planet: that is what happens with the word at 0; how they came to see it is not known.
+
 ## Keys pressed one by one
 
 *Verified* 2026-12-27 (1.31 English, headless DOSBox, throw-away copies): each key alone, picture and field table before and after, the pointer beside the fields. F = F1 to F10: each of
@@ -213,7 +220,7 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | new technology (scene) | - | - | nothing | **goes on** |
 | box of a find over an arrival | - | - | - | **closes** |
 | audience, menu of the player | - | - | - | **ends the audience** |
-| offer of a leader, question | - | opens the help of REJECT | nothing | nothing |
+| offer of a leader, question | - | nothing (corrected 2026-12-28, see above) | nothing | nothing |
 | offer of a leader, answered | - | - | nothing; N closes it | nothing |
 | race picks again (no field has a key) | - | nothing | nothing | nothing |
 | ship window | - | nothing | nothing | nothing |

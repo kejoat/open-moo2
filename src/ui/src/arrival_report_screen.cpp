@@ -109,7 +109,10 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
     const bool escape = event.type == InputEvent::Type::key_down && event.key == Key::escape;
     const bool press = event.type == InputEvent::Type::mouse_down;
     if (!find_) {
-        if (original_ && (escape || (press && event.button == MouseButton::right))) {
+        if (original_ && escape) {
+            return Transition::stay();
+        }
+        if (original_ && press && event.button == MouseButton::right) {
             return facts_of_last_planet();
         }
         if (original_ && press && event.button == MouseButton::left) {
