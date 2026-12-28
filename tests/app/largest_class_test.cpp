@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/build_screen_parts.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/undo.hpp"
@@ -155,6 +156,25 @@ TEST_CASE("largest class: a running game of the Remake without the switch keeps 
     CHECK(after.ship == behind_name(before.slot));
 }
 
+TEST_CASE("largest class: an order may bring the slot's own bytes along, whatever they are (#2071)",
+          "[app][commands]") {
+    for (const bool colony_ship : {false, true}) {  // a running game may hold a colony ship there
+        INFO("colony ship " << colony_ship);
+        app::Session s = game(save::SidecarMode::modern, {}, colony_ship);
+        const Made before = slot_of(s);
+        sim::SetBuildQueue behind{
+            .colony = 0, .items = {sim::kQueueColonyShip, kLargestItem, -1, -1, -1, -1, -1}, .kept = {}};
+        sim::DesignRecordBytes own{};
+        for (std::size_t k = 0; k < own.size(); ++k) {
+            own[k] = static_cast<std::uint8_t>(before.slot[k]);
+        }
+        behind.kept = {{.item = 1, .design = own}};
+        const auto r = app::issue_command(s, {.player = 0, .order = behind});
+        INFO(r.message);
+        CHECK(r.ok());
+    }
+}
+
 TEST_CASE("largest class: a support ship in the slot of a running game gives way to the simple design (#1818)",
           "[app][commands]") {
     app::Session fixed = game(save::SidecarMode::modern, {kSwitch}, true);
@@ -218,12 +238,18 @@ TEST_CASE("largest class: in the Remake a support ship never stays under its nam
     for (const std::vector<std::string>& options :
          {std::vector<std::string>{}, std::vector<std::string>{kNew}, std::vector<std::string>{kSwitch}}) {
         app::Session s = game(save::SidecarMode::modern, options, false);
+        const auto view = app::read_build_view(s, 0);
+        REQUIRE(view.has_value());
+        CHECK_FALSE(view->largest_from_slot);  // nor does a click on the warship take a colony ship (#2071)
         const auto ships = both_in_one_visit(s);
         REQUIRE(ships.size() == 2);
         CHECK(ships[1].first == 5);
         CHECK(ships[1].second == 0);
     }
     app::Session classic = game(save::SidecarMode::classic, {}, false);
+    const auto view = app::read_build_view(classic, 0);
+    REQUIRE(view.has_value());
+    CHECK(view->largest_from_slot);
     const auto ships = both_in_one_visit(classic);
     REQUIRE(ships.size() == 2);
     CHECK(ships[1].second != 0);  // the original builds the colony ship twice

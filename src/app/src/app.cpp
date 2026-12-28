@@ -4874,6 +4874,8 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
         return Unexpected<std::string>{view.error().message};
     }
     view->whole_moves = rule_option_on(session, "fix.ui.queue_moves");
+    // In the Remake a support ship never stays in the slot of the largest class (#1813), so no click finds it there.
+    view->largest_from_slot = view->largest_from_slot && largest_design_of(session) == sim::LargestDesign::original;
     view->real_build_time = rule_option_on(session, "fix.ui.build_time");
     if (rule_option_on(session, "opt.ui.refit_price_shown")) {
         view->refit_price_words = {render::utf8_to_font_text("The refit costs {} production"),
