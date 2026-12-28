@@ -50,6 +50,26 @@ Times of the CI runs of 2026-12-27 and 28, rounded; other builds ran beside them
 `linux-gcc-release` 45. Before, one run took 63 to 83 minutes with all four jobs on the VMs. Look at the times again when a job grows:
 the longest one decides.
 
+## Long tests first
+
+ctest starts tests in the order of their numbers unless it knows their cost, and a fresh checkout knows none: the long ones then
+start late, and at the end a few run while most cores wait (#2050). `tests/test_costs.cmake` lists the tests of 30 s and more with
+their seconds; `tests/CMakeLists.txt` gives them the ctest property `COST`, so they start first, on every machine. No test is left
+out or changed by it. A test without a line starts after the listed ones; a line of a test that is gone or renamed does nothing.
+
+Renew the list when the times have changed (a few long tests are new, or a run ends with few tests at a time again):
+
+```
+py -3 -I scripts/ci/test_costs.py --run NUMBER     # a CI run; times of the two jobs on the owner's machines, three questions to GitHub
+```
+
+It takes the longer of the two times for each name. In a calculation with the times of the runs 52221489381 and 52255270431 (tests
+side by side: 18 on Windows, 16 on Linux, no slowing down of each other counted) the tests take 25 to 26 min instead of 31 to 32 on
+Windows and 31 to 33 min instead of 41 to 44 on Linux.
+
+The Windows job builds with 16 compilers (`CMAKE_BUILD_PARALLEL_LEVEL`, was 10): one job of ours runs there at a time, and one compiler
+takes 0.25 GB, the largest seen 0.53 GB, with 24 GB free during a run. The Linux machine has its own setting.
+
 ## Switch on / off
 
 - **On:** `open-moo2` → Settings → Secrets and variables → Actions → Variables: `USE_SELF_HOSTED` = `true` (set
