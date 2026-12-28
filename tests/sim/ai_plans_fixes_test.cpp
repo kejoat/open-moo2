@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -463,7 +464,39 @@ void arm(RecordTable& t, int record, int at) {
     t.w8(record, at + 0x20, 1);
 }
 
+// Eight full weapon slots on the largest hull, of the first weapon that makes a ship stronger than 32,767.
+void arm_to_the_teeth(World& w, RecordTable& t, int record, int at) {
+    const int probe = w.ship(1, 6);
+    int weapon = 0;
+    for (int id = 1; id < 40 && weapon == 0; ++id) {
+        for (const auto& [table, row, base] : {std::tuple{&w.s.ships, probe, 0}, std::tuple{&t, record, at}}) {
+            table->w8(row, base + 0x10, 5);
+            table->w8(row, base + 0x13, 1);
+            for (int slot = 0; slot < 8; ++slot) {
+                table->w16(row, base + 0x1C + 8 * slot, id);
+                table->w8(row, base + 0x1E + 8 * slot, 99);
+                table->w8(row, base + 0x1F + 8 * slot, 99);
+                table->w8(row, base + 0x20 + 8 * slot, 1);
+            }
+        }
+        weapon = w.ai.ordered_ship_strength(probe) > 32767 ? id : 0;
+    }
+    REQUIRE(weapon != 0);
+    w.s.ships.w8(probe, 0x64, 5);  // the probe is gone again
+    w.s.num_ships = probe;
+}
+
 }  // namespace
+
+TEST_CASE("computer plans: ordered ships above 32,767 count without the other switch, too (#1737)", "[ai][fixes]") {
+    World w(true, "fix.ai.ships_on_order", 2);
+    w.s.players.w32(1, 0x32, 5000);
+    w.s.players.w16(1, 0xB2, 2000);
+    const int i = w.ship(1, 6);
+    arm_to_the_teeth(w, w.s.ships, i, 0);
+    const AiNeeds n = w.ai.compute_empire_needs(w.ai.strengths());
+    CHECK(n.i32(AiNeeds::strength(1)) > 32767);
+}
 
 TEST_CASE("computer plans: a ship on order counts, but for its owner only (#1737)", "[ai][fixes]") {
     for (const bool fix : {false, true}) {
@@ -492,7 +525,10 @@ TEST_CASE("computer plans: a ship on order counts, but for its owner only (#1737
     }
 }
 
-TEST_CASE("computer plans: several yards do not fill one need again and again (#1737)", "[ai][fixes]") {
+namespace {
+
+// Orders of warships at six free yards in 40 games, without and with the switch; `strong` = ships above 32,767.
+std::array<int, 2> yard_orders(bool strong) {
     constexpr int kYards = 6;
     std::array<int, 2> orders{};
     for (const bool fix : {false, true}) {
@@ -516,7 +552,11 @@ TEST_CASE("computer plans: several yards do not fill one need again and again (#
             s.players.w16(1, 0x324, 5);
             s.players.w8(1, 0x5A0, 3);
             for (int k = 0; k < 5; ++k) {  // its designs: all the same ship
-                arm(s.players, 1, 0x326 + 99 * k);
+                if (strong) {
+                    arm_to_the_teeth(w, s.players, 1, 0x326 + 99 * k);
+                } else {
+                    arm(s.players, 1, 0x326 + 99 * k);
+                }
                 s.players.w16(1, 0x326 + 99 * k + 0x5E, 50);
             }
             AiNeeds& n = w.ai.needs();
@@ -528,9 +568,19 @@ TEST_CASE("computer plans: several yards do not fill one need again and again (#
             }
         }
     }
-    CHECK(orders[1] <= 40);  // at most one in each game
-    CHECK(orders[1] > 20);
-    CHECK(orders[0] > 3 * orders[1]);
+    return orders;
+}
+
+}  // namespace
+
+TEST_CASE("computer plans: several yards do not fill one need again and again (#1737)", "[ai][fixes]") {
+    for (const bool strong : {false, true}) {
+        INFO("ships above 32,767: " << strong);
+        const std::array<int, 2> orders = yard_orders(strong);
+        CHECK(orders[1] <= 40);  // at most one in each game
+        CHECK(orders[1] > 20);
+        CHECK(orders[0] > 3 * orders[1]);
+    }
 }
 
 // ---- #1738 ---------------------------------------------------------------------------------------------------------
@@ -586,6 +636,42 @@ TEST_CASE("computer plans: the number of spies does not begin again at 0 (#1738)
         }
         const AiNeeds n = w.ai.compute_empire_needs(w.ai.strengths());
         CHECK(n.u8(AiNeeds::spies(0)) == (fix ? 255 : 300 - 256));
+    }
+}
+
+TEST_CASE("computer plans: the wish for spies does not begin again at 0 either (#1738)", "[ai][fixes]") {
+    for (const bool fix : {false, true}) {
+        for (const int mine : {0, 1}) {
+            for (const int fifth : {3, 63}) {  // with the four groups of 63: 255, and 315
+                int least = 255, most = 0;
+                for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+                    World w(fix, "fix.ai.spy_groups", 6);
+                    w.s.rng.set_seed(seed * 7919);
+                    for (int k = 0; k < 5; ++k) {
+                        w.s.players.w8_of(1, kSpies, k == 1 ? 5 : k, k == 4 ? fifth : 63);
+                    }
+                    w.s.players.w8_of(2, kSpies, 2, mine);
+                    arm(w.s.ships, w.ship(2, 0), 0);  // only an empire with a fleet trains spies
+                    w.ai.strengths() = w.ai.strength_pass();
+                    const AiNeeds n = w.ai.compute_empire_needs(w.ai.strengths());
+                    const int wish = n.u8(AiNeeds::spies(2) + 1);
+                    least = std::min(least, wish);
+                    most = std::max(most, wish);
+                }
+                INFO("repaired " << fix << ", own " << mine << ", fifth group " << fifth);
+                const int room = 63 - mine;
+                if (fix) {
+                    CHECK(least == room);
+                    CHECK(most == room);
+                } else if (fifth == 3) {  // the original: 255 and up to two more, in a byte
+                    CHECK(most == room);
+                    CHECK(least < 2);
+                } else {  // the original: the sum itself has begun again, at 59
+                    CHECK(least >= 59 - mine);
+                    CHECK(most <= 61 - mine);
+                }
+            }
+        }
     }
 }
 

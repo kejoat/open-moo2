@@ -491,8 +491,11 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             col.w16(c, kQueue, -(s + 100));
             lst.erase(lst.begin() + idx);
             // The new ship has no strength in the table, so the original takes off 0 (#1737).
-            const int covered = r_.fix_ships_on_order ? ordered_ship_strength(s) : mean_ship_strength(strengths_, s);
-            nm.w32(wanted, static_cast<std::int64_t>(nm.i32(wanted)) - planned_strength(covered));
+            // Only the original's number is read as a signed word: a strength above 32,767 taken off as one below zero
+            // would raise the need with every order.
+            const int covered =
+                r_.fix_ships_on_order ? ordered_ship_strength(s) : planned_strength(mean_ship_strength(strengths_, s));
+            nm.w32(wanted, static_cast<std::int64_t>(nm.i32(wanted)) - covered);
             OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds warship {} from design {}", p, c, s, ch);
         }
     } else if (ch >= 6 && ch <= 8) {

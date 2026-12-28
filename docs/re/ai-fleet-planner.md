@@ -81,6 +81,8 @@ Order of the pass (each step reads only what the steps before wrote):
   colonised stars (info +6; 1 when q has exactly one);
 - value = (sum of `colony_worth[k][e]` over every other planet k within 2 turns of the star (0xD3576(e, star, star of k,
   in range))) / 16 + the best colony's worth;
+- the fleet step that guards the stars adds the threats of all stars with a staging mark, times the war level + 1, to
+  the main staging star, in 32 bits too (`fix.ai.strong_ships` stops both numbers at the top, #2031);
 - `star_value` = value, `star_threat` = ((threat + 7) / 8) x ((value + 7) / 8) (unsigned 32-bit).
 
 **Quirks** (kept in the model where they change a compared table, otherwise kept safe and noted): the info sums of

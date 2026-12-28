@@ -14900,6 +14900,16 @@
 						"en": "Off in the Remake for now: in 71 pairs of test games over 300 turns the computer players ended with 31 % fewer warships and 15 % more technologies.",
 						"de": "Im Remake vorerst aus: In 71 Paaren von Testpartien über 300 Spielzüge hatten die Computergegner am Ende 31 % weniger Kriegsschiffe und 15 % mehr Technologien."
 					}
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2033,
+					"commit": null,
+					"note": {
+						"en": "Ordered ships above 32767 lower the wish for warships without the switch for very strong ships, too. Before, each order raised it.",
+						"de": "Bestellte Schiffe über 32767 senken den Wunsch nach Kriegsschiffen auch ohne den Schalter für sehr starke Schiffe. Vorher hob jede Bestellung ihn an."
+					}
 				}
 			]
 		},
@@ -15012,6 +15022,16 @@
 					"event": "built",
 					"issue": 1738,
 					"commit": null
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2032,
+					"commit": null,
+					"note": {
+						"en": "Where the number of all spies stops at 255, the wish for new spies stops there too instead of turning into 0 or 1.",
+						"de": "Wo die Zahl aller Spione bei 255 stehen bleibt, bleibt jetzt auch der Wunsch nach neuen Spionen dort stehen, statt zu 0 oder 1 zu werden."
+					}
 				}
 			]
 		},
@@ -15068,6 +15088,16 @@
 					"event": "built",
 					"issue": 1735,
 					"commit": null
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2031,
+					"commit": null,
+					"note": {
+						"en": "The guard of the stars no longer serves the most threatened star last: its threat stops at the largest number that fits instead of beginning again at 0.",
+						"de": "Die Bewachung der Sterne bedient den am stärksten bedrohten Stern nicht mehr zuletzt: Seine Bedrohung bleibt bei der größten Zahl stehen, die passt, statt wieder bei 0 zu beginnen."
+					}
 				}
 			]
 		},

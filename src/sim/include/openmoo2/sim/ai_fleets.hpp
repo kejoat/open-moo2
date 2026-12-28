@@ -263,6 +263,12 @@ private:
     void ship_list_and_refits();
     void reach_table();
     void star_value_and_threat();
+    // A threat as its table holds it: the original keeps the low 32 bits, so the star in the greatest danger can look
+    // like a safe one; with fix.ai.strong_ships it stops at the top (#1735).
+    [[nodiscard]] std::uint32_t kept_threat(std::uint64_t threat) const {
+        return ai_.rules().fix_strong_ships ? static_cast<std::uint32_t>(std::min<std::uint64_t>(threat, 0xFFFFFFFFU))
+                                            : static_cast<std::uint32_t>(threat & 0xFFFFFFFFU);
+    }
 
     // ---- attack part (ai_fleet_attack.cpp) ----
     struct Score {
