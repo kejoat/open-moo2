@@ -271,6 +271,7 @@ KEPT_TOO = ("money", "strength", "largest", "person_colonies", "person_attacks",
 GUARDED = tuple(("all", k) for k in ("people", "colonies", "industry", "research", "techs", "hulls")) + (
     ("person", "person_people"), ("person", "person_lives"), ("person", "person_taken"))
 KEPT = ROOT / "docs/tools/balance.json"
+FEWEST = 100  # a thing that happened less often than this in all games together tells nothing
 
 
 def verdict(percent, spread, accepted=0.0, limit=LIMIT):
@@ -284,6 +285,8 @@ def numbers(folder, arm="R"):
     games = read(folder)
     out = defaultdict(dict)
     for (kind, k, t), d in sorted(compare(games, games, "O", arm).items()):
+        if d[2] * d[3] < FEWEST:
+            continue
         if (kind, k) in GUARDED or k in KEPT_TOO and (kind == "all" or k.startswith("person_")):
             out[f"{kind}.{k}"][str(t)] = [round(d[0], 1), round(d[1], 1), d[3]]
     return dict(out)

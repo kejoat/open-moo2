@@ -18,13 +18,13 @@ py -3 -I local/tmp/heavy.py --light -- py -3 -I original/tools/balance.py batch 
 
 The program is the ordinary test program of the joined batch (`windows-checked`). The command
 
-1. plays 1200 games under the original's rules and under the recommended ones (about half an hour with 8 programs at a time; called again it goes on where it stopped),
+1. plays 1200 games under the original's rules and under the recommended ones (27 minutes with 8 programs at a time on 2026-12-28; called again it goes on where it stopped),
 2. prints the sum: original against recommended,
 3. with `--before`, prints the recommended rules of the batch before against those of now. The games are the same, so where nothing changed they are
    equal to the last number, and a change of half a percent shows. This is the table to look at for a single change,
 4. runs the guard and ends with code 1 when a number of the sum is surely more than 2 percent away from the original.
 
-The guard names what is **outside** (the whole range beyond the limit) and what **cannot be told** with so few games; the rest is inside. It also names the
+The guard leaves out what happened less than 100 times in all games together. It names what is **outside** (the whole range beyond the limit) and what **cannot be told** with so few games; the rest is inside. It also names the
 switches nobody has measured since the last batch that was kept. `balance.py guard` alone looks at the kept numbers.
 
 After the batch has landed, `balance.py keep local/balance/156 --batch 156` adds its numbers to `balance.json`; commit that file. Keep the folder: the next batch
@@ -64,7 +64,7 @@ not like a good player: the measure tells whether things get harder or easier, n
 
 ## What was found on 2026-12-28 (batch 154)
 
-Differences per computer empire against the original's rules in percent, ± the range of 19 of 20 cases; 1104 games under each set of rules, 554 of them with a person.
+Differences per computer empire against the original's rules in percent, ± the range of 19 of 20 cases; 1104 games under each set of rules, 553 of them with a person.
 
 | Recommended rules | people T200 | T250 | T300 | production T250 | T300 | research T300 | the person's people T300 |
 |---|---|---|---|---|---|---|---|
@@ -78,8 +78,8 @@ Differences per computer empire against the original's rules in percent, ± the 
 - **`fix.turn.economy_step_first`**: in 1.31 a colony whose list ran empty in this turn is on trade goods when the money is booked. For the computer empires such
   colonies hold industry worth 7 percent of all booked money at turn 50 and 62 percent at turn 300; with the switch 0.3 percent.
 - **`fix.invaders.counts_less`** acts on the two easiest levels only: alone it gives the person 27 ±12 percent more people at turn 300 and the computer empires 11 ±5 percent fewer.
-- 155 against 154 with the recommended rules: people -0.2 ±0.3, production -0.3 ±0.6, research +0.5 ±1.1 at turn 300 (622 games).
-- A game of the Remake without any switch went exactly like one of Classic without fixes in every game compared (see the comment on #2069 for their number).
+- 155 against 154 with the recommended rules: people +0.1 ±0.3, production -0.1 ±0.5, research +0.3 ±0.6 at turn 300 (1104 games).
+- A game of the Remake without any switch went exactly like one of Classic without fixes in all 24 games compared (2 to 8 empires, 300 turns).
 
 **Not measured:** loading a game in the middle (so what `fix.invaders.tables_in_save` changes after a load), battles played by hand, a good player, talks a
 person begins himself, 1 to 2 percent for fleet strength, wars, attacks and lost colonies: these swing so much from game to game that thousands of games would not be enough.

@@ -4,6 +4,7 @@
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -63,6 +64,18 @@ class Balance(unittest.TestCase):
             self.assertEqual(balance.measures(arms["O"][50], False)["people"], 20)
             fallen = balance.measures(arms["R"][50], False)  # a beaten empire counts as nothing
             self.assertEqual((fallen["people"], fallen["living"]), (10, 0.5))
+
+    def test_rare_things_are_not_guarded(self):
+        def look(people, taken):
+            empire = dict.fromkeys(balance.FIELDS, 1) | {"people": people}
+            return [{0: empire, 1: empire}, dict.fromkeys(balance.SO_FAR, 1) | {"taken": taken}]
+        games = {f"g{n}": (["g", "2", "0", "0", "1", "300", "person"],
+                           {"O": {t: look(20, n % 9 == 0) for t in balance.TURNS}, "R": {t: look(21, 0) for t in balance.TURNS}})
+                 for n in range(60)}
+        with unittest.mock.patch.object(balance, "read", return_value=games):
+            found = balance.numbers("-")
+        self.assertEqual(found["all.people"]["50"], [5.0, 0.0, 60])
+        self.assertNotIn("person.person_taken", found)  # 7 colonies in 60 games
 
     def test_verdict(self):
         self.assertEqual(balance.verdict(1.0, 0.5), "inside")
