@@ -807,3 +807,50 @@ TEST_CASE("one door: no other place changes the game (#1722)", "[app][one-door]"
     }
     CHECK(found.size() == known.size());
 }
+
+// ---- a host that was changed ----
+
+// The screens use the numbers of a copy as places in tables, and the turn's rules those of the mods.
+TEST_CASE("one door: a copy with numbers that lead nowhere is not taken (#1971)", "[app][one-door][net]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-bad-copy"), 2, {1});
+    first_is_done(*t.host);
+    app::Session& guest = t.player(1);
+    const app::Answer sat = t.table.answer(1, {.number = 1});
+    REQUIRE(sat.code == app::Answer::Code::ok);
+    const auto good = app::copy_from_bytes(sat.copy);
+    REQUIRE(good.has_value());
+    // The answer of a host that has changed something in it.
+    const auto sits_with = [&](const save::SaveFile& game, const save::Sidecar& beside) {
+        app::Answer answer = sat;
+        const auto bytes = app::copy_to_bytes(game, beside);
+        INFO((bytes ? std::string{} : bytes.error()));
+        REQUIRE(bytes.has_value());
+        answer.copy = *bytes;
+        guest.door = std::make_shared<app::Door>(
+            [answer](const app::Request& r) {
+                app::Answer out = answer;
+                out.number = r.number;
+                return std::optional{out};
+            },
+            sim::PlayerId{1});
+        return app::sit_down_far(guest);
+    };
+    CHECK(sits_with(good->game, good->beside).empty());
+    const auto held = guest.save;
+    save::SaveFile game = good->game;
+    const auto colony = std::ranges::find(game.colonies, std::uint8_t{1}, &save::Colony::owner);
+    REQUIRE(colony != game.colonies.end());
+    colony->planet = 359;
+    colony->raw[2] = 359 & 0xFF;
+    colony->raw[3] = 359 >> 8;
+    REQUIRE(game.planet_count < 359);
+    const std::string links = sits_with(game, good->beside);
+    INFO(links);
+    CHECK_FALSE(links.empty());
+    save::Sidecar beside = good->beside;
+    beside.rule_changes = RuleChangeLines{{"economy.building_cost 0 7 -2000000000"}};
+    const std::string rules = sits_with(good->game, beside);
+    INFO(rules);
+    CHECK_FALSE(rules.empty());
+    CHECK(guest.save == held);  // he keeps what he had
+}
