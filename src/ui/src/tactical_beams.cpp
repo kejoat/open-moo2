@@ -216,6 +216,15 @@ Point rotated(Point p, int degrees) {
     return {part(p.x * c - p.y * s), part(p.x * s + p.y * c)};
 }
 
+}  // namespace
+
+bool at_the_target(audio::Effect effect) noexcept {
+    return effect == audio::Effect::beam_hit_shield || effect == audio::Effect::beam_back_at_shield ||
+           effect == audio::Effect::beam_hit_hull || effect == audio::Effect::ground_hit;
+}
+
+namespace {
+
 // Plans the frames of one volley: two slots of beams side by side, with shield, field and numbers.
 class Plan {
 public:
@@ -272,7 +281,12 @@ private:
     [[nodiscard]] int way() const { return way_ ? *way_ : angle_of(from_, to_) / 22 % 16; }
 
     void play(audio::Effect effect, Order::Kind kind = Order::Kind::play, int pitch = 0) {
-        now_.effects.push_back({.effect = effect, .kind = kind, .pitch = pitch});
+        Order order{.effect = effect, .kind = kind, .pitch = pitch};
+        if (thrown_back_ && kind == Order::Kind::play) {  // here from_ and to_ are those of the way back
+            const Point at = at_the_target(effect) ? to_ : from_;
+            order.spot = audio::EffectSpot{at.x + v_.view_x, at.y + v_.view_y};
+        }
+        now_.effects.push_back(order);
     }
     void picture(Op::Kind kind, int entry, int frame, Point at) {
         Op op;

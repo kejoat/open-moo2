@@ -805,11 +805,12 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                          "is called.",
                          [](auto& c) -> auto& { return c.comfort.music_ducking; }));
     t.push_back(sound_device_key());
-    t.push_back(choice_key("speakers",
-                           "What you listen with, for sound that has a place in space. The game has none yet: today "
-                           "everything is played in stereo.",
-                           std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
-                           [](auto& c) -> auto& { return c.comfort.speakers; }));
+    t.push_back(
+        choice_key("speakers",
+                   "What you listen with. Nothing uses it yet: everything is played for two speakers, also the places "
+                   "of sound_places.",
+                   std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
+                   [](auto& c) -> auto& { return c.comfort.speakers; }));
     t.push_back(flag_key("sound_places",
                          "In battles by hand and on the ground a sound comes from where it happens: left, right, and "
                          "quieter outside the picture; false = from the middle, as in the original.",
