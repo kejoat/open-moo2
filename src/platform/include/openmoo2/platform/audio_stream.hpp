@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -28,7 +29,8 @@ class SoundOutput {
 public:
     // `spatial_library`: the file that works out sounds with a place (spatial_mixer.hpp); without one its streams say
     // no to open_at().
-    explicit SoundOutput(std::filesystem::path spatial_library = {});
+    // `default_name`: who says the name of the system's default device; unset = the system. For tests.
+    explicit SoundOutput(std::filesystem::path spatial_library = {}, std::function<std::string()> default_name = {});
     [[nodiscard]] std::unique_ptr<audio::AudioSink> stream() const;
     // The same for music, which can also come from behind (music_to_rear).
     [[nodiscard]] std::unique_ptr<audio::AudioSink> music_stream() const;
@@ -36,8 +38,9 @@ public:
     // The device by its name (sound_devices()), empty = the system's default. One that is not there counts as the
     // default until it comes. Takes effect with the next open, or at once by move().
     void choose(std::string name) const;
-    // To the device that counts now, after choose() or when one came or went: what is queued goes on there. Where no
-    // device can be opened every stream is closed (is_clock() is false then).
+    // To the device that counts now, after choose(), when one came or went, or when another one is the system's default
+    // (SDL goes there by itself, but on Linux it keeps the number of speakers of the one before): what is queued goes
+    // on there. Where no device can be opened every stream is closed (is_clock() is false then).
     void move() const;
     // Whether the sounds stand on a device of the player's choice that is gone: SDL moves only those on the default
     // device by itself. False when they are on the default because the chosen one was never there. Opens nothing.
@@ -54,6 +57,8 @@ public:
     void room(audio::Room room, float strength) const;
     // Whether the library is there and can do that; loads it.
     [[nodiscard]] bool has_rooms() const;
+    // How loud everything with a place and every echo is, from 0 to 1: what still rings has no other volume.
+    void front(float share) const;
     // The device may have another number of speakers now: another one is the system's default, or the player has set it
     // up anew.
     void look_at_speakers() const;

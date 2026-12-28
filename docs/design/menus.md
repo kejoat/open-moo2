@@ -226,9 +226,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 8 | next piece of music; also Shift + M | (acts at once) | new (#1882) |
 |  | 9 | tracks overlap when the music changes | `music_crossfade` | new (#1877) |
 |  | 10 | music steps back for blasts, boardings and the call of a new turn | `music_ducking` | new (#1877) |
-|  | 11 | music also from behind; only there when the device has 5.1 or 7.1 | `music_rear` | new (#1879) |
-| Output | 12 | sound device | `sound_device` | new (#1875) |
-|  | 13 | speakers: as the device, two, headphones, and 5.1 or 7.1 when the device has them | `speakers` | new (#1878, #1879) |
+| Output | 11 | sound device | `sound_device` | new (#1875) |
+|  | 12 | speakers: as the device, two, headphones, and 5.1 or 7.1 when the device has them | `speakers` | new (#1878, #1879) |
+|  | 13 | music also from behind; only there while the device has 5.1 or 7.1, also when it changes on the open page | `music_rear` | new (#1879) |
 |  | 14 | sounds of a battle from where they happen | `sound_places` | new (#1979) |
 |  | 15 | echo of rooms: off, subtle, full; only there when the library can do it | `room_sound` | new (#1880) |
 |  | 16 | less hiss | `clean_sound` | new (#1881) |

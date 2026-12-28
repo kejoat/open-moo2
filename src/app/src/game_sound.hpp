@@ -82,6 +82,8 @@ struct SoundSystem {
     // library can do it.
     std::function<void(audio::Room, float)> room{};
     std::function<bool()> has_rooms{};
+    // How loud what the library plays is, echoes that still ring too, from 0 = in the background to 1.
+    std::function<void(float)> front{};
 };
 // The devices of the player's computer, or silent ones for --mute and headless runs. Classic: every sound opens the
 // default device for itself, four effects at once. Remake: many on one device, whose limiter keeps their sum whole.
@@ -288,6 +290,7 @@ private:
     bool away_ = false;
     std::chrono::microseconds front_;  // the way back from silence, kFrontWay = as loud as set
     std::string device_{};
+    std::chrono::microseconds since_look_{0};  // for another default device (Linux)
     std::optional<audio::Listening> listening_{};
     audio::Room room_ = audio::Room::none;
     float rooms_ = 0.0F;

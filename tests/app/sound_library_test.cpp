@@ -4,6 +4,7 @@
 // that refuses leaves the places we work out ourselves. Samples in memory or the silent driver: nothing is heard.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -11,11 +12,13 @@
 #include <memory>
 #include <numbers>
 #include <span>
+#include <thread>
 #include <vector>
 
 #include "../../src/app/src/game_sound.hpp"
 #include "../formats/lbx_builder.hpp"
 #include "../formats/text_builder.hpp"
+#include "../platform/file_device.hpp"
 #include "../platform/silent_device.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -120,6 +123,55 @@ TEST_CASE("sound library: an effect that begins to fade or is stopped makes no t
                 static_cast<void>(next(4800));
             }
         }
+    }
+}
+
+TEST_CASE("sound library: silent in the background, the echo that still rings, too (#1880)", "[app][audio]") {
+    using namespace std::chrono_literals;
+    if (!std::filesystem::exists(platform::spatial_library_file(content::executable_dir()))) {
+        SKIP("the library is not beside this program");
+    }
+    const std::filesystem::path dir = test::unique_root("openmoo2-echo-away");
+    std::filesystem::create_directories(dir);
+    content::DataFiles files = tones();
+    REQUIRE(files.error().empty());
+    for (const bool away : {false, true}) {
+        CAPTURE(away);
+        const std::filesystem::path file = dir / (away ? "away" : "here");
+        SDL_AudioSpec spec{};
+        {
+            const test::FileDevice device(file);
+            REQUIRE(device.there());
+            app::GameSound out(&files, app::sound_of_player(false, false), 100, 100);
+            out.set_rooms(1.0F);
+            out.enter_room(audio::Room::hall);
+            auto before = std::chrono::steady_clock::now();
+            const auto run = [&](std::chrono::milliseconds time) {
+                const auto end = std::chrono::steady_clock::now() + time;
+                while (before < end) {
+                    std::this_thread::sleep_for(5ms);
+                    const auto now = std::chrono::steady_clock::now();
+                    out.pass(std::chrono::duration_cast<std::chrono::microseconds>(now - before));
+                    before = now;
+                }
+            };
+            REQUIRE(out.play_effect(2, 0));
+            run(300ms);
+            out.stop_effects();
+            out.set_away(away);
+            run(700ms);
+            REQUIRE(SDL_GetAudioDeviceFormat(0xFFFFFFFFU, &spec, nullptr));
+        }
+        const std::vector<float> mix = test::samples_of(file, spec.format);
+        const std::size_t second = static_cast<std::size_t>(spec.freq) * static_cast<std::size_t>(spec.channels);
+        REQUIRE(mix.size() > second * 3 / 5);
+        CHECK(std::ranges::max(mix) > 0.3F);
+        // The last tenth of a second, half a second after the sound has stopped.
+        const auto rest = std::span{mix}.last(second / 10);
+        const float rings = std::abs(*std::ranges::max_element(rest, {}, [](float s) { return std::abs(s); }));
+        INFO("still rings with " << rings);
+        CHECK((rings > 0.0005F) != away);
+        CHECK((!away || rings < 0.0001F));
     }
 }
 

@@ -406,6 +406,31 @@ TEST_CASE("surround: the speakers change while music and a blast sound (#1879)",
     CHECK(test::wait_until([&] { return music->queued_bytes() == 0; }));
 }
 
+TEST_CASE("surround: another default device is opened anew, for its own number of speakers (#1879)",
+          "[platform][audio]") {
+    const test::SilentDevice device;
+    const SDL_AudioSpec eight{SDL_AUDIO_F32, 8, 48000};
+    const SDL_AudioDeviceID held = SDL_OpenAudioDevice(0xFFFFFFFFU, &eight);
+    REQUIRE(held != 0);
+    std::string name = "receiver";  // who the default is; nobody can plug in a device here
+    const platform::SoundOutput output({}, [&name] { return name; });
+    output.music_to_rear(Listening::by_device);
+    const auto music = output.music_stream();
+    REQUIRE(music->open({22050, 2}));
+    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 20, 0x90));
+    SDL_CloseAudioDevice(held);
+    CHECK(platform::sound_channels({}) == 8);  // as long as it is open it says what it was asked for
+    output.move();
+    CHECK(platform::sound_channels({}) == 8);  // the same default: nothing is opened
+    name = "headset";
+    output.move();
+    CHECK(platform::sound_channels({}) == 2);
+    CHECK(music->is_clock());
+    const std::size_t before = music->queued_bytes();
+    CHECK(before > std::size_t{22050} * 2 * 10);
+    CHECK(test::wait_until([&] { return music->queued_bytes() < before; }));  // it goes on
+}
+
 TEST_CASE("surround: the time of one call with 32 blasts", "[.measure-spatial]") {
     using Clock = std::chrono::steady_clock;
     const std::vector<float> sound = noise(std::size_t{22050} * 60);

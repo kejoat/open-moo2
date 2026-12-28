@@ -24,6 +24,8 @@ namespace {
 class Tracks final : public audio::AudioBackend {
 public:
     std::vector<int> started;
+    audio::Room room = audio::Room::none;
+    void enter_room(audio::Room r) override { room = r; }
     bool start_music(audio::TrackId track, bool /*loop*/) override {
         started.push_back(track);
         playing_ = true;
@@ -139,6 +141,36 @@ TEST_CASE("music of screens: the windows after a battle have the map's music", "
     loop.pass(true);
     REQUIRE(loop.top() == "battle-target");
     CHECK(loop.tracks.started == std::vector<int>{4, 1, 10, 1});
+}
+
+TEST_CASE("music of screens: a box has the room of the screen behind it, also right after a talk or a film (#1880)",
+          "[app][audio]") {
+    using audio::Room;
+    for (const std::string first : {"audience", "video"}) {
+        CAPTURE(first);
+        Loop loop;
+        loop.music.set_rooms(true);
+        loop.stack.push(
+            std::make_unique<Named>("galaxy-map", std::vector<std::string>{first, "notice-box", "council"}));
+        loop.pass();
+        REQUIRE(loop.top() == first);
+        CHECK(loop.tracks.room == (first == "video" ? Room::none : Room::hall));
+        loop.pass(true);  // the map is in front for a moment only
+        REQUIRE(loop.top() == "notice-box");
+        CHECK(loop.tracks.room == Room::bridge);
+        loop.pass(true);
+        REQUIRE(loop.top() == "council");
+        CHECK(loop.tracks.room == Room::hall);
+    }
+    // A box over a talk stays in the hall.
+    Loop loop;
+    loop.music.set_rooms(true);
+    loop.stack.push(std::make_unique<Named>("audience", std::vector<std::string>{"confirm-box"}));
+    loop.pass();
+    REQUIRE(loop.top() == "confirm-box");
+    CHECK(loop.tracks.room == Room::hall);
+    loop.pass(false, 3);
+    CHECK(loop.tracks.room == Room::hall);
 }
 
 TEST_CASE("music of screens: over a page of the settings the music goes on", "[app][audio]") {

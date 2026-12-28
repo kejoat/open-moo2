@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -52,11 +53,16 @@ constexpr TextLook kDimLabel{.font = 2,
 
 std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows) {
     std::vector<SettingsLine> lines;
+    std::string_view last;
     for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (rows[i].there && !rows[i].there()) {
+            continue;
+        }
         const Bilingual& heading = rows[i].heading;
-        if (!heading.en.empty() && (i == 0 || heading.en != rows[i - 1].heading.en)) {
+        if (!heading.en.empty() && heading.en != last) {
             lines.push_back({heading, i});
         }
+        last = heading.en;
         lines.push_back({std::nullopt, i});
     }
     return lines;
@@ -118,6 +124,27 @@ SettingsScreen::SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSetti
     tell_defaults();
 }
 
+bool SettingsScreen::shown(std::size_t row) const noexcept {
+    return std::ranges::any_of(lines_, [row](const SettingsLine& line) { return !line.heading && line.row == row; });
+}
+
+// What the rows show may have changed outside, and with it which of them are there. The dialog keeps its height.
+void SettingsScreen::refresh_rows() {
+    if (refresh_) {
+        refresh_(values_, list_.rows);
+    }
+    std::vector<SettingsLine> now = settings_lines(list_.rows);
+    if (std::ranges::equal(now, lines_, {}, &SettingsLine::row, &SettingsLine::row)) {
+        return;
+    }
+    lines_ = std::move(now);
+    scroller_.set_total(lines_.size());
+    if (focus_ && !shown(*focus_)) {
+        focus_.reset();
+    }
+    tell_defaults();
+}
+
 void SettingsScreen::set_lock(Lock lock) {
     lock_ = std::move(lock);
     tell_defaults();
@@ -127,8 +154,9 @@ void SettingsScreen::set_lock(Lock lock) {
 ComfortSettings SettingsScreen::defaults() const {
     const ComfortSettings fresh = default_comfort_settings();
     ComfortSettings out = values_;
-    for (const SettingRow& row : list_.rows) {
-        if (row.standard || locked(row)) {
+    for (std::size_t i = 0; i < list_.rows.size(); ++i) {
+        const SettingRow& row = list_.rows[i];
+        if (row.standard || !shown(i) || locked(row)) {
             continue;
         }
         if (row.reset) {
@@ -150,8 +178,9 @@ bool SettingsScreen::at_defaults() const {
 
 std::vector<std::string> SettingsScreen::restored_rows() const {
     std::vector<std::string> keys;
-    for (const SettingRow& row : list_.rows) {
-        const bool stays = row.reset && !*row.reset;
+    for (std::size_t i = 0; i < list_.rows.size(); ++i) {
+        const SettingRow& row = list_.rows[i];
+        const bool stays = !shown(i) || (row.reset && !*row.reset);
         if (!stays && !locked(row)) {
             keys.emplace_back(row.key);
         }
@@ -304,9 +333,16 @@ void SettingsScreen::move_focus(int direction) {
         seen = line != nullptr && !line->heading ? static_cast<int>(line->row) : seen;
     }
     const auto last = static_cast<int>(list_.rows.size()) - 1;
-    const int next =
-        focus_ ? std::clamp(static_cast<int>(*focus_) + direction, 0, last) : (direction > 0 ? seen : last);
-    focus_ = static_cast<std::size_t>(next);
+    int next = focus_ ? static_cast<int>(*focus_) + direction : (direction > 0 ? seen : last);
+    while (next >= 0 && next <= last && !shown(static_cast<std::size_t>(next))) {
+        next += direction;
+    }
+    if (next >= 0 && next <= last) {  // else the mark is at an end already
+        focus_ = static_cast<std::size_t>(next);
+    }
+    if (!focus_) {
+        return;
+    }
     for (std::size_t i = 0; i < lines_.size(); ++i) {
         if (!lines_[i].heading && lines_[i].row == *focus_) {
             if (i > 0 && lines_[i - 1].heading) {
@@ -433,9 +469,7 @@ void SettingsScreen::resized(std::optional<render::Point> own, render::Point at)
 }
 
 Transition SettingsScreen::handle(const InputEvent& e) {
-    if (refresh_) {
-        refresh_(values_, list_.rows);
-    }
+    refresh_rows();
     if (resting_ && (e.type == InputEvent::Type::mouse_move || e.type == InputEvent::Type::mouse_down)) {
         if (e.pos == *resting_ && (e.type == InputEvent::Type::mouse_move || rests_elsewhere_)) {
             return Transition::stay();
@@ -580,9 +614,7 @@ void SettingsScreen::draw(Surface& surface) {
     if (!art_) {
         return;
     }
-    if (refresh_) {
-        refresh_(values_, list_.rows);
-    }
+    refresh_rows();
     surface.clear_clip();
     const MetalArt& art = *art_;
     const Language lang = values_.language;
