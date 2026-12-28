@@ -53,14 +53,16 @@ struct Rows {
     std::int32_t pitch, field;  // of a line, of a field with one line
 };
 
-// The rows of the ways: a word at the left, the target beside it. Many of them move closer together.
+// The rows of the ways: a word at the left, the target beside it. Many of them move closer together, and what has no
+// room comes into sight when the keys go on.
 void put_ways(Places& out, Stack& box, const Rows& rows, std::size_t count, std::int32_t kept) {
     const auto n = static_cast<std::int32_t>(count);
     if (n == 0) {
         return;
     }
     const std::int32_t pitch = std::max(std::min(rows.field + 4, (box.room() - kept) / n), rows.field + 1);
-    const std::int32_t fit = std::min(n, std::max(box.room() / pitch, 1));
+    const std::int32_t fit = std::min(n, std::max((box.room() - kept) / pitch, 1));
+    out.first_way = std::min(out.first_way, static_cast<std::size_t>(n - fit));
     const render::Rect all = box.up(fit * pitch, 4);
     const std::int32_t name = std::min(all.w * 36 / 100, 150);
     for (std::int32_t i = 0; i < fit; ++i) {
@@ -115,7 +117,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
                 }
                 box.bottom -= 2;
             }
-            put_ways(out, box, rows, s.ways.size(), 0);
+            put_ways(out, box, rows, s.ways.size(), rows.pitch);
             constexpr std::int32_t kFacts = 5;  // lines
             put_picture(out, box, kFacts * rows.pitch);
             out.facts = {box.x, box.top, box.w, std::max(box.room(), 0)};
@@ -128,7 +130,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
                 out.results = {{{both.x, both.y, both.w / 2 - 4, both.h},
                                 {both.x + both.w / 2, both.y, both.w - both.w / 2, both.h}}};
             }
-            put_ways(out, box, rows, s.ways.size(), 6 * rows.pitch);
+            put_ways(out, box, rows, s.ways.size(), 5 * rows.pitch + kButtonHeight + 2 * kSocket);
             constexpr std::int32_t kPageLines = 9;
             put_picture(out, box, kPageLines * rows.pitch + kButtonHeight + 2 * kSocket);
             put_pages(out, box);
@@ -136,7 +138,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
             break;
         }
         case StationKind::choice: {
-            const auto count = static_cast<std::int32_t>(s.ways.size());
+            const auto count = static_cast<std::int32_t>(std::min(s.ways.size(), editor::kMostAnswers));
             const render::Rect buttons = box.up(kButtonHeight, kSocket);
             constexpr std::int32_t kGap = 16;
             const std::int32_t half = (box.w - 2 * kSocket - kGap) / 2;
@@ -253,6 +255,7 @@ Places ChartScreen::places() const {
     if (station) {
         out.station = {side.x, side.y, wide ? (side.w - kColumnGap) / 2 : side.w, side.h};
         if (const ChartStation* s = chosen()) {
+            out.first_way = place_->chart.first_way;
             put_station(out, stack(out.station), rows, *s);
         }
     }
@@ -346,10 +349,11 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
     if (s == nullptr) {
         return;
     }
-    const auto way = [&](std::size_t i) {
+    const auto way = [&](std::size_t row) {
+        const std::size_t i = at.first_way + row;
         out.push_back({.id = kWay + static_cast<int>(i),
                        .kind = Spot::Kind::field,
-                       .rect = at.ways[i],
+                       .rect = at.ways[row],
                        .label = way_target(s->ways[i]),
                        .on = place_->chart.pick == editor::WayRef{s->id, i}});
     };
