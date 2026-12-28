@@ -56,10 +56,19 @@ std::string text_of(const Bytes& bytes) {
 // A device that writes down what comes to it; `play` takes some of it away.
 struct Sink final : audio::AudioSink {
     [[nodiscard]] bool open(const audio::PcmFormat& f) override {
+        place.reset();
         format = f;
         opened = true;
         samples.clear();
         played = 0;
+        return true;
+    }
+    // As with the library for sounds with a place (#1878), when the player has it.
+    [[nodiscard]] bool open_at(const audio::PcmFormat& f, const audio::EffectPlace& at) override {
+        if (library == nullptr || !*library || !open(f)) {
+            return false;
+        }
+        place = at;
         return true;
     }
     void queue(std::span<const std::uint8_t> s) override { samples.insert(samples.end(), s.begin(), s.end()); }
@@ -77,6 +86,8 @@ struct Sink final : audio::AudioSink {
         return out;
     }
     audio::PcmFormat format{};
+    std::optional<audio::EffectPlace> place{};
+    const bool* library = nullptr;
     bool opened = false;
     Bytes samples{};
     std::size_t played = 0;
@@ -89,6 +100,7 @@ struct Player {
     app::Session session{};
     std::optional<content::DataFiles> files{};
     std::vector<Sink*> sinks{};
+    bool library = false;  // the library for sounds with a place is there
     std::optional<app::GameSound> out{};
 
     Player() {
@@ -109,6 +121,7 @@ struct Player {
                     app::SoundSystem{.stream =
                                          [this] {
                                              auto sink = std::make_unique<Sink>();
+                                             sink->library = &library;
                                              sinks.push_back(sink.get());
                                              return sink;
                                          },
@@ -235,6 +248,41 @@ TEST_CASE("own sounds: in a battle a file comes from its place like the sound it
         CHECK(own[1] == Approx(game[1]).epsilon(0.05));
         // Without a place it is as its author made it.
         CHECK(p.effect(kBeam).format == audio::PcmFormat{44100, channels, kOwn});
+    }
+}
+
+TEST_CASE("own sounds: the library gets a file as one point and its place, also while it fades (#1878, #1883)",
+          "[app][audio][own]") {
+    Player p;
+    const audio::EffectPlace left = audio::place_in_picture(0, 240, 640, 480);
+    for (const std::uint16_t channels : {std::uint16_t{1}, std::uint16_t{2}}) {
+        write(p.root / "own-sounds" / "sounds" / "beam-1.wav",
+              test::wav({.rate = 44100, .channels = channels, .strength = 0.9}));
+        p.look();
+        for (const bool library : {true, false, true}) {
+            CAPTURE(channels, library);
+            p.library = library;
+            p.out->stop_effects();
+            for (std::size_t i = 1; i < p.sinks.size(); ++i) {
+                p.sinks[i]->close();
+            }
+            REQUIRE(p.out->play_effect_at(kBeam, 0, left));
+            const auto at =
+                std::ranges::find_if(p.sinks.begin() + 1, p.sinks.end(), [](const Sink* s) { return s->opened; });
+            REQUIRE(at != p.sinks.end());
+            const Sink& sink = **at;
+            CHECK(sink.place == (library ? std::optional{left} : std::nullopt));
+            CHECK(sink.format == audio::PcmFormat{44100, library ? 1U : 2U, kOwn});
+            const std::size_t whole = sink.floats().size();
+            CHECK(whole == std::size_t{44100} / 2 * (library ? 1 : 2));
+            if (library) {  // as loud as the game's own, the library makes the sides
+                CHECK(loud(sink.floats(), 1, 44100) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
+            }
+            p.out->fade_effect(kBeam);
+            CHECK(sink.place == (library ? std::optional{left} : std::nullopt));
+            CHECK(sink.floats().size() < whole);
+            CHECK_FALSE(sink.floats().empty());
+        }
     }
 }
 
