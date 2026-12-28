@@ -315,7 +315,8 @@ the table below). A ninth was ours: the colonies of an empire in reach of a star
 - **`ships_on_order` is held back:** the computer players order less and end with a third fewer warships, which makes them weaker in war. The other seven together change nothing that chance does not change as well.
 - `better_shield` alone (72 pairs, tactical battles): 5 % fewer people (chance 2), 4 % fewer colonies (2), 10 % fewer warships (6). That is at the edge of what chance gives, and it is gone with the others on.
 - `strong_ships`, `settlers_when_behind`, `spy_groups` and `heavy_mount` alone gave the same game to the last value in all 18 pairs, the first three also in three games with 213 stars: what they mend is rare. That they work is shown by the tests.
-- Not measured: a person against the computer, more than 8 empires, the two easiest levels.
+- Not measured there: a person against the computer, more than 8 empires, the two easiest levels. That, and the sum of all recommended switches against the
+  original's rules, is what [`../tools/balance.md`](../tools/balance.md) measures for every batch (#2069).
 
 **Person's side:** `better_shield` also decides which warship an empire without money scraps first, `shortage_as_wealth` what colonies build that build automatically and whom roaming monsters visit.
 
