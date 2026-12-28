@@ -595,3 +595,120 @@ TEST_CASE("lost press: star box, its CLOSE and its title (#1507)", "[ui][lost-pr
         },
         {.points = points});
 }
+
+namespace {
+// Two planets whose fields overlap, the second one in front.
+std::shared_ptr<ui::StarSystemPopupArt> two_planets(bool behind_own, bool front_own) {
+    auto art = std::make_shared<ui::StarSystemPopupArt>();
+    const auto add = [&art](std::uint8_t orbit, std::uint8_t kind, render::Point corner, bool own) {
+        ui::PopupPlanet p;
+        p.orbit = orbit;
+        p.kind = kind;
+        p.corner = corner;
+        p.dim = 24;
+        p.own = own;
+        p.colony = static_cast<std::uint16_t>(40 + orbit);
+        art->planets.push_back(std::move(p));
+    };
+    add(1, 3, {100, 100}, behind_own);
+    add(2, 3, {116, 110}, front_own);
+    return art;
+}
+
+void press_and_release(ui::ScreenStack& stack, render::Point down, render::Point up) {
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    for (const auto& [type, at] : {std::pair{ui::InputEvent::Type::mouse_move, down},
+                                   {ui::InputEvent::Type::mouse_down, down},
+                                   {ui::InputEvent::Type::mouse_move, up},
+                                   {ui::InputEvent::Type::mouse_up, up}}) {
+        e.type = type;
+        e.pos = at;
+        stack.handle(e);
+    }
+}
+}  // namespace
+
+// Looked up in the original (2026-12-28): the framed planet is the clicked one.
+TEST_CASE("star system popup: a click opens the colony of the framed planet or nothing (#2056)", "[ui][popup]") {
+    constexpr render::Point kBoth{kOrigin.x + 122, kOrigin.y + 116};
+    std::vector<int> opened;
+    const auto click = [&](const std::shared_ptr<const ui::StarSystemPopupArt>& art, render::Point at) {
+        ui::StarSystemPopup popup(art, kOrigin, [&](std::uint16_t colony) {
+            opened.push_back(colony);
+            return ui::Transition::stay();
+        });
+        ui::InputEvent e;
+        e.pos = at;
+        e.type = ui::InputEvent::Type::mouse_move;
+        popup.handle(e);
+        const auto framed = popup.hover().planet;
+        e.type = ui::InputEvent::Type::mouse_down;
+        popup.handle(e);
+        return framed;
+    };
+    CHECK(click(two_planets(true, true), kBoth) == std::size_t{1});
+    CHECK(opened == std::vector<int>{42});
+    CHECK(click(two_planets(true, false), kBoth) == std::size_t{1});
+    CHECK(opened.size() == 1);  // the planet in front is not the player's
+    CHECK(click(two_planets(true, false), {kOrigin.x + 106, kOrigin.y + 106}) == std::size_t{0});
+    CHECK(opened == std::vector<int>{42, 41});
+    // An outpost on an asteroid belt answers wherever the belt is named, not on a square of its own.
+    auto belt = std::make_shared<ui::StarSystemPopupArt>();
+    ui::PopupPlanet p;
+    p.orbit = 4;
+    p.kind = 1;
+    p.corner = {100, 100};
+    p.dim = 24;
+    p.own = true;
+    p.colony = 50;
+    belt->planets.push_back(std::move(p));
+    int along = 0;
+    for (std::int32_t x = 30; x < 330; x += 10) {
+        for (std::int32_t y = 50; y < 230; y += 10) {
+            const std::size_t before = opened.size();
+            const bool named = click(belt, {kOrigin.x + x, kOrigin.y + y}).has_value();
+            CHECK((opened.size() > before) == named);
+            along += named ? 1 : 0;
+        }
+    }
+    CHECK(along > 20);
+}
+
+TEST_CASE("planet choice: CLOSE and a planet count when the button is let go on them (#2057)", "[ui][popup]") {
+    constexpr render::Point kClose{kOrigin.x + 290, kOrigin.y + 245}, kEmpty{kOrigin.x + 300, kOrigin.y + 60},
+        kPlanet{kOrigin.x + 106, kOrigin.y + 106};
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<int> picked;
+        int closed = 0;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        auto owned = std::make_unique<ui::PlanetChoiceScreen>(
+            two_planets(false, false), kOrigin,
+            [&](ui::PlanetChoiceScreen&, std::uint8_t orbit) {
+                picked.push_back(orbit);
+                return ui::Transition::stay();
+            },
+            [&] {
+                ++closed;
+                return ui::Transition::stay();
+            });
+        ui::PlanetChoiceScreen& choice = *owned;
+        stack.push(std::move(owned));
+        press_and_release(stack, kClose, kEmpty);
+        press_and_release(stack, kPlanet, kEmpty);
+        CHECK(closed == 0);
+        CHECK(picked.empty());
+        press_and_release(stack, kEmpty, kPlanet);
+        CHECK(picked == std::vector<int>{1});
+        press_and_release(stack, kClose, kClose);
+        CHECK(closed == 1);
+        // The box of a find takes the whole click.
+        choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
+        press_and_release(stack, kPlanet, kPlanet);
+        CHECK(picked.size() == 1);
+        press_and_release(stack, kPlanet, kPlanet);
+        CHECK(picked.size() == 2);
+    }
+}
