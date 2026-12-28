@@ -39,7 +39,8 @@ inline constexpr std::uint32_t kRemakeMaxSlots = 1'000'000;
 inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
 // META key of a line that a newer sidecar had when its game was taken over: "<format version> <key> <value>" (#1220).
 inline constexpr std::string_view kSidecarLineKey = "sidecar-line";
-// The message log: 13 people at one computer with the most messages a log keeps, each of the longest kind.
+// The message log: 13 people at one computer with the most messages a log keeps, each of the longest kind. The notes
+// on the map, too: 13 people with the longest note at every star of the largest galaxy need 2.4 MB.
 inline constexpr std::uint32_t kRemakeMaxLogSection = 8U * 1024 * 1024;
 // The numbers of people at other computers: 13 of them who know every ship, colony and planet of the largest game need
 // 2 MB. A program that does not know the section keeps it, however long it is.

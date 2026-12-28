@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
 #include <utility>
 
@@ -29,6 +30,12 @@ static_assert(kSmallestPacket >= kPieceHead + Channel::kLeastPiece);
 constexpr std::size_t kBytesAtOnce = std::size_t{256} << 10U;
 std::size_t pieces_at_once(std::size_t piece) {
     return std::clamp<std::size_t>(kBytesAtOnce / piece, 1, Channel::kMostMissing);
+}
+
+// So many bytes are sent for one message. A line that loses nearly everything, or somebody who asks for the same pieces
+// for ever, comes to an end. The other side takes twice as many, because a line can double packets.
+constexpr std::size_t most_sent(std::size_t size) {
+    return 16 * size + (std::size_t{64} << 10U);
 }
 
 using Sum = std::array<std::uint8_t, 8>;
@@ -159,8 +166,7 @@ void Channel::start_next(Millis now) {
     o.sum = sum_of(o.bytes);
     o.piece = line_->largest_packet() - kPieceHead;
     o.count = pieces_of(o.bytes.size(), o.piece);
-    // A line that loses nearly everything, or somebody who asks for the same pieces for ever, comes to an end.
-    o.budget = 16 * o.bytes.size() + (std::size_t{64} << 10U);
+    o.budget = most_sent(o.bytes.size());
     out_ = std::move(o);
     std::vector<std::uint32_t> first;
     for (std::uint32_t n = 0; n < out_->count && n < pieces_at_once(out_->piece); ++n) {
@@ -201,16 +207,25 @@ void Channel::send_pieces(std::span<const std::uint32_t> pieces, Millis now) {
     }
 }
 
-// What of message `number` has arrived here.
-void Channel::answer(std::uint32_t number, std::uint32_t round, bool whole) {
-    std::vector<std::uint32_t> missing;
-    if (!whole && in_) {
-        for (std::uint32_t n = in_->whole_up_to; n < in_->count && missing.size() < kMostMissing; ++n) {
-            if (!in_->pieces.contains(n)) {
-                missing.push_back(n);
+// The first pieces that have not arrived yet, 64 places in one look.
+std::vector<std::uint32_t> Channel::missing_pieces() {
+    std::vector<std::uint32_t> out;
+    for (std::size_t w = in_->whole_up_to / 64; w < in_->there.size(); ++w) {
+        ++looks_;
+        for (std::uint64_t open = ~in_->there[w]; open != 0; open &= open - 1) {
+            const auto place = static_cast<std::uint32_t>(w * 64 + static_cast<std::size_t>(std::countr_zero(open)));
+            if (place >= in_->count || out.size() == kMostMissing) {
+                return out;
             }
+            out.push_back(place);
         }
     }
+    return out;
+}
+
+// What of message `number` has arrived here.
+void Channel::answer(std::uint32_t number, std::uint32_t round, bool whole) {
+    const std::vector<std::uint32_t> missing = !whole && in_ ? missing_pieces() : std::vector<std::uint32_t>{};
     WireWriter out;
     out.choice(Packet::word, Packet::goodbye, "packet");
     out.whole(number, "number");
@@ -356,6 +371,8 @@ void Channel::take_piece(WireReader& in) {
             return;
         }
         head.count = pieces_of(head.size, head.piece);
+        head.there.assign((head.count + 63) / 64, 0);
+        head.budget = 2 * most_sent(head.size);
         in_ = std::move(head);
     } else if (in_->kind != head.kind || in_->size != head.size || in_->piece != head.piece || in_->sum != head.sum) {
         end(Ended::broken_packet, std::format("a piece of another message with number {}", number));
@@ -365,8 +382,17 @@ void Channel::take_piece(WireReader& in) {
         end(Ended::broken_packet, std::format("piece {} of {} with {} bytes", place, in_->count, data.size()));
         return;
     }
-    in_->pieces.try_emplace(place, std::move(data));
-    while (in_->pieces.contains(in_->whole_up_to)) {
+    const std::size_t came = data.size() + kPieceHead;
+    if (came > in_->budget) {
+        end(Ended::too_much, std::format("message {} of {} bytes does not become whole", number, in_->size));
+        return;
+    }
+    in_->budget -= came;
+    if (!in_->has(place)) {
+        in_->there[place / 64] |= std::uint64_t{1} << (place % 64);
+        in_->pieces.emplace(place, std::move(data));
+    }
+    while (in_->whole_up_to < in_->count && in_->has(in_->whole_up_to)) {
         ++in_->whole_up_to;
     }
     if (in_->whole_up_to == in_->count) {

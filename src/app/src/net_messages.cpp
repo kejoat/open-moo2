@@ -89,13 +89,6 @@ void tech_pairs(Wire& w, Ref<Wire, TechPairs> list, std::string_view what) {
 
 // ---- hello, list, seat, reply, turn ----
 
-template <class Wire>
-void hello_fields(Wire& w, Ref<Wire, Hello> hello) {
-    w.whole(hello.form, "form");
-    w.exact(hello.version, kMostVersion, Signs::printed, "version");
-    w.exact(hello.build, kMostVersion, Signs::printed, "build");
-}
-
 // "" or 64 hexadecimal digits.
 bool is_number_of_file(std::string_view text) {
     return text.empty() || (text.size() == kHash && std::ranges::all_of(text, [](char c) {
@@ -116,6 +109,13 @@ void plain(Wire& w, Ref<Wire, std::string> text, std::size_t most, std::string_v
         w.fail(std::format("{} has a sign that no such name has", what));
     }
 }
+template <class Wire>
+void hello_fields(Wire& w, Ref<Wire, Hello> hello) {
+    w.whole(hello.form, "form");
+    plain(w, hello.version, kMostVersion, "version");
+    plain(w, hello.build, kMostVersion, "build");
+}
+
 template <class Wire>
 void file_number(Wire& w, Ref<Wire, std::string> text, std::string_view what) {
     w.exact(text, kHash, Signs::printed, what);
@@ -347,7 +347,7 @@ void told_fields(Wire& w, Ref<Wire, NewsTold> told) {
 
 template <class Wire>
 void news_fields(Wire& w, Ref<Wire, SeatNews> news) {
-    constexpr std::size_t kMostNews = 256, kMostReports = 256;
+    constexpr std::size_t kMostNews = 256, kMostReports = 256, kMostBox = 2 * kMostName + 8;
     w.flag(news.first_look, "first look");
     w.flag(news.reports_open, "reports");
     w.maybe(news.news.invaders, "invaders", [](Wire& in, Ref<Wire, sim::InvaderNotice> notice) {
@@ -355,8 +355,12 @@ void news_fields(Wire& w, Ref<Wire, SeatNews> news) {
         in.whole(notice.line, 0, kMostEntry, "line");
     });
     w.list(news.news.items, kMostNews, "news", [](Wire& in, Ref<Wire, NewsTold> told) { told_fields(in, told); });
-    w.list(news.reports, kMostReports, "boxes",
-           [](Wire& in, Ref<Wire, std::string> text) { in.words(text, kMostSentence, "box", '\x01'); });
+    w.list(news.reports, kMostReports, "boxes", [](Wire& in, Ref<Wire, std::string> text) {
+        in.words(text, kMostBox, "box", kLostPlanetMark);
+        if (in.ok() && !is_lost_planet_box(text)) {
+            in.fail("a box that is none");
+        }
+    });
     auto& ships = news.new_ships;
     w.whole(ships.command_points, "command points");
     w.whole(ships.command_used, "command points in use");

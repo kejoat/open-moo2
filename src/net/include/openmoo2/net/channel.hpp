@@ -90,6 +90,9 @@ public:
     [[nodiscard]] bool told() const noexcept { return told_; }
     // Values for the log, in our own words.
     [[nodiscard]] const std::string& detail() const noexcept { return detail_; }
+    // How many places of pieces it has looked at to say what is missing, 64 in one look: for the tests, which count
+    // work and no time.
+    [[nodiscard]] std::uint64_t looks() const noexcept { return looks_; }
     // Everything sent has arrived.
     [[nodiscard]] bool all_arrived() const noexcept { return !out_ && waiting_.empty(); }
 
@@ -113,13 +116,17 @@ private:
         std::uint32_t size = 0, piece = 0, count = 0;
         std::array<std::uint8_t, 8> sum{};
         std::map<std::uint32_t, Bytes> pieces{};
-        std::uint32_t whole_up_to = 0;  // the pieces before it are all there
+        std::vector<std::uint64_t> there{};  // a bit for each piece, at most 4 KiB
+        std::uint32_t whole_up_to = 0;       // the pieces before it are all there
+        std::size_t budget = 0;              // bytes that may still come for it
+        [[nodiscard]] bool has(std::uint32_t place) const { return ((there[place / 64] >> (place % 64)) & 1U) != 0; }
     };
 
     void packet(const Bytes& data);
     void take_piece(WireReader& in);
     void take_word(WireReader& in);
     void put_together();
+    [[nodiscard]] std::vector<std::uint32_t> missing_pieces();
     // The missing pieces of the message on its way in; none and `whole` = it has arrived.
     void answer(std::uint32_t number, std::uint32_t round, bool whole);
     void start_next(Millis now);
@@ -134,6 +141,7 @@ private:
     std::optional<Incoming> in_{};
     std::uint32_t in_number_ = 1;  // of the message on its way in
     std::optional<Message> arrived_{};
+    std::uint64_t looks_ = 0;
     Millis now_ = 0, heard_ = 0, said_ = 0;
     Ended ended_ = Ended::no, finishing_ = Ended::no;
     Millis finish_by_ = 0;

@@ -250,7 +250,7 @@ If his time was over, AUTO or "nothing" has answered, and his log says so. Nobod
 | sends the same order twice | carried out once |
 | **is the host** | sees everything and can change the game. That is the price of S46, said in one line on the page to join. An older save loaded by the host is told to all, with the number of the turn |
 
-**The stranger with broken packets.** Before the code word is right nothing larger than 1 KiB is read, no game is touched, five wrong tries from one address end it for ten minutes. Sizes are checked before memory is taken. After an unreadable message the connection ends, the game does not. At most
+**The stranger with broken packets.** Before the code word is right (steps 4 and 5) nothing larger than 1 KiB is read and no game is touched, and five wrong tries from one address end it for ten minutes. Until then nothing above 64 KiB is read before somebody has a seat ([`network-messages.md`](network-messages.md)). Sizes are checked before memory is taken. After an unreadable message the connection ends, the game does not. At most
 50 orders in a second, 2000 in a turn, for each player. Texts (names of stars, ships, rulers) go through the checks of the orders and are never used as a format or a file name. The reader of orders
 and recordings gets fixed limits before step 3 (#942). The program never opens a port by itself, only while somebody hosts. Before players get it: a security check by an agent that has not built it.
 

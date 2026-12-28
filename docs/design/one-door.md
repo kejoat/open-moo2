@@ -65,7 +65,7 @@ exploring ships then come from its save, because the game may be an older one, i
 | lines of each kind in `keep` and `done` | 8192 | nothing of it is taken |
 | what is kept of them | the last waiting list of each of his colonies, the last entry of each of his ships, notes at stars there are, 2000 messages | left out |
 
-**A box about a file of this computer's data** that cannot be read stays here (#1971): its name is no business of his, and neither is the sentence in another language.
+**A box of the turn** goes as numbers and names (`is_lost_planet_box`, #1971), and his program makes the sentence. A sentence of this computer's program stays here.
 
 ## Numbers of his own
 

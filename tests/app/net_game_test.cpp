@@ -32,6 +32,9 @@ namespace {
 // The computers of a network game with a clock of their own: time passes only when somebody waits.
 class Net {
 public:
+    // What the person says to a question; nothing = he is still thinking.
+    using Thinks = std::function<std::optional<std::pair<int, int>>(const app::TurnQuestion&)>;
+
     explicit Net(bad_line::Weather weather, std::uint32_t seed = 1) : connector(now, weather, seed) {
         place = connector.listen().value();
     }
@@ -77,8 +80,9 @@ public:
         REQUIRE(guests[e]->empire() == static_cast<sim::PlayerId>(e));
         session.door = std::make_shared<app::Door>(guests[e]->line(), static_cast<sim::PlayerId>(e));
     }
-    std::unique_ptr<app::NetGuest> make_guest(std::uint16_t e, app::GameList own, app::AskPerson ask = {},
+    std::unique_ptr<app::NetGuest> make_guest(std::uint16_t e, app::GameList own, Thinks ask = {},
                                               app::SeatSecret secret = {}) {
+        asks[e] = std::move(ask);
         return std::make_unique<app::NetGuest>(
             [this] {
                 ++connections;
@@ -93,7 +97,7 @@ public:
                 }
                 return now;
             },
-            std::move(ask), secret);
+            secret);
     }
     // Ten milliseconds in which everybody looks after his line, but who waits himself.
     void step() {
@@ -107,6 +111,13 @@ public:
                 continue;
             }
             guest->pump(now);
+            if (const app::NetQuestion* q = guest->question()) {
+                const auto& ask = asks[e];
+                const auto said = ask ? ask(q->asked) : std::optional{app::kNoBattleAnswer};
+                if (said) {
+                    REQUIRE(guest->reply(q->number, *said));
+                }
+            }
             if (comes_back && !guest->here() && !guest->final()) {
                 (void)guest->join();
             }
@@ -129,6 +140,7 @@ public:
     app::GameList list{};
     std::unique_ptr<app::NetHost> host{};
     std::map<std::uint16_t, std::unique_ptr<app::NetGuest>> guests{};
+    std::map<std::uint16_t, Thinks> asks{};
     std::set<std::uint16_t> busy{};
     bool comes_back = true;
     int connections = 0;
@@ -441,56 +453,232 @@ TEST_CASE("network game: whoever asks without end waits, and has the limits of a
 
 // ---- the questions of a turn ----
 
+namespace {
+
+// A question of the turn to empire 1 about a star where somebody else has a colony he knows.
+struct Asked {
+    explicit Asked(TwoTables& t) : turn(state_of(*t.host->save)), hooks(t.table.hooks({})) {
+        auto made = save::to_economy_state(*t.host->save, "net");
+        REQUIRE(made.has_value());
+        tables = std::make_unique<sim::EconomyState>(std::move(*made));
+        for (int c = 0; c < turn.num_colonies && star < 0; ++c) {
+            star = turn.colonies.i8(c, 0) > 1 ? int{turn.planets.u8(turn.colonies.i16(c, 2), 2)} : -1;
+        }
+        REQUIRE(star >= 0);
+    }
+    std::pair<int, int> operator()() { return hooks.battle_target(turn, *tables, star, 1); }
+    // He attacks that colony, by the number it has in his copy.
+    static std::pair<int, int> attack(const app::TurnQuestion& q) {
+        const auto copy = app::copy_from_bytes(q.copy);
+        REQUIRE(copy.has_value());
+        for (std::size_t c = 0; c < copy->game.colonies.size(); ++c) {
+            const save::Colony& colony = copy->game.colonies[c];
+            if (colony.used() && colony.owner != 1 && copy->game.planets[colony.planet].star == q.question->star) {
+                return {-1, static_cast<int>(c)};
+            }
+        }
+        FAIL("he does not know the colony");
+        return app::kNoBattleAnswer;
+    }
+    sim::TurnState turn;
+    sim::TurnHooks hooks;
+    std::unique_ptr<sim::EconomyState> tables{};
+    int star = -1;
+};
+
+}  // namespace
+
 TEST_CASE("network game: a question waits for him over a cut, and has an end (#1971)", "[app][net]") {
     Net net({.least = 1, .most = 10});
     TwoTables t(test::make_galaxy_data("openmoo2-net-question"), 2, {});
     net.open(t, {.question = 30'000});
     net.host->give_away(1);
     int asked = 0;
-    bool cut = true;
     const app::GameList own = app::make_game_list(*program(t.data, std::nullopt), {}, false);
     net.guests[1] = net.make_guest(1, own, [&](const app::TurnQuestion& q) {
         ++asked;
-        CHECK(q.question->human == 1);
-        if (std::exchange(cut, false)) {
-            net.connector.weather().cut = 10000;  // his answer never leaves
-        }
-        return std::pair{-1, 7};
+        net.connector.weather().cut = 10000;  // his answer never leaves
+        return Asked::attack(q);
     });
     REQUIRE(net.guests[1]->join());
     first_is_done_at(*t.host);
     REQUIRE(net.host->guests().at(1).here);
-
-    sim::TurnState turn = state_of(*t.host->save);
-    auto tables = save::to_economy_state(*t.host->save, "net");
-    REQUIRE(tables.has_value());
-    const sim::TurnHooks hooks = t.table.hooks({});
-    // He does not come back by himself.
-    net.comes_back = false;
+    Asked question(t);
+    // The first time he does not come back: the turn goes on with "nothing".
     net.comes_back = false;
     const Millis begin = net.now;
-    // The first time he does not come back: the turn goes on with "nothing".
-    CHECK(hooks.battle_target(turn, *tables, 0, 1) == app::kNoBattleAnswer);
+    CHECK(question() == app::kNoBattleAnswer);
     CHECK(asked == 1);
     CHECK(net.now - begin >= 30'000);
     CHECK(net.now - begin < 31'000);
-    // The second time his line breaks at the answer and he comes back at once: he is asked again and answers.
+    // The second time he comes back at once. The host asks again, and he does not have to: his answer goes once more.
     net.connector.weather().cut = 0;
     REQUIRE(net.guests[1]->join());
     net.comes_back = true;
-    cut = true;
-    const auto listener = [&](int, std::span<const std::uint8_t>) {
-        if (net.connector.counts().cut >= 2) {
+    const int cuts = net.connector.counts().cut;
+    net.connector.listener() = [&, cuts](int, std::span<const std::uint8_t>) {
+        if (net.connector.counts().cut > cuts) {
             net.connector.weather().cut = 0;
         }
     };
-    net.connector.listener() = listener;
     asked = 0;
     const Millis again = net.now;
-    (void)hooks.battle_target(turn, *tables, 0, 1);
-    CHECK(asked >= 2);
+    CHECK(question().second >= 0);
+    CHECK(asked == 1);
     CHECK(net.now - again < 20'000);
     CHECK(net.guests[1]->here());
+}
+
+TEST_CASE("network game: he may think as long as the turn waits for him (#1971)", "[app][net]") {
+    Net net({.least = 1, .most = 10});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-thinks"), 2, {});
+    net.open(t);
+    net.host->give_away(1);
+    Millis since = -1;
+    int cuts = 0;
+    const app::GameList own = app::make_game_list(*program(t.data, std::nullopt), {}, false);
+    net.guests[1] = net.make_guest(1, own, [&](const app::TurnQuestion& q) -> std::optional<std::pair<int, int>> {
+        since = since < 0 ? net.now : since;
+        return net.now - since < (cuts == 0 ? 40'000 : 60'000) ? std::nullopt : std::optional{Asked::attack(q)};
+    });
+    REQUIRE(net.guests[1]->join());
+    first_is_done_at(*t.host);
+    Asked question(t);
+    CHECK(question().second >= 0);
+    CHECK(net.connections == 1);  // the same line all the time
+    CHECK(net.now - since >= 40'000);
+    CHECK(net.now - since < 41'000);
+    // Also over a cut: the window that is open stays the same.
+    since = -1;
+    cuts = 1;
+    bool cut_once = false;
+    net.connector.listener() = [&](int, std::span<const std::uint8_t>) {
+        const bool late = since >= 0 && net.now - since > 20'000;
+        net.connector.weather().cut = late && !std::exchange(cut_once, cut_once || late) ? 10000 : 0;
+    };
+    CHECK(question().second >= 0);
+    CHECK(net.connections == 2);
+    CHECK(net.now - since >= 60'000);
+    CHECK(net.now - since < 61'000);
+    CHECK(net.guests[1]->question() == nullptr);
+}
+
+namespace {
+
+// A host that says what the test wants, after the usual beginning.
+struct OtherHost {
+    OtherHost(Net& n, app::GameList l) : net(n), list(std::move(l)) {}
+    Millis step() {
+        net.now += 10;
+        while (auto line = net.connector.accept()) {
+            channel = std::make_unique<net::Channel>(
+                std::move(line), [](std::uint8_t) { return std::optional{net::Channel::kMostBytes}; }, net.now);
+            say(app::NetKind::hello, app::write_hello(app::own_hello(list)).value());
+            say(app::NetKind::list, app::write_list(list).value());
+            say(app::NetKind::seat, app::write_seat({.empire = seat, .secret = app::SeatSecret{1}}).value());
+        }
+        while (channel) {
+            const auto m = channel->poll(net.now);
+            if (!m) {
+                break;
+            }
+            replies += m->kind == static_cast<std::uint8_t>(app::NetKind::reply) ? 1 : 0;
+        }
+        return net.now;
+    }
+    void say(app::NetKind kind, Bytes bytes) {
+        channel->send(static_cast<std::uint8_t>(kind), std::move(bytes), net.now);
+    }
+    void ask(std::uint32_t number, const std::vector<std::uint8_t>& copy, int star = 0) {
+        auto q = std::make_shared<app::BattleQuestion>();
+        q->kind = app::BattleQuestion::Kind::target;
+        q->star = star;
+        q->human = 1;
+        app::CopyMemory none;
+        say(app::NetKind::question,
+            app::write_question({.number = number, .asked = {.question = q, .copy = copy}}, none).value());
+    }
+    Net& net;
+    app::GameList list;
+    std::unique_ptr<net::Channel> channel{};
+    sim::PlayerId seat = 1;
+    int replies = 0;
+};
+
+}  // namespace
+
+TEST_CASE("network game: a guest takes only what he has asked for and what he can show (#1971)", "[app][net]") {
+    Net net({});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-other-host"), 2, {});
+    first_is_done_at(*t.host);
+    t.table.give_away(1);
+    const auto copy = t.table.answer(1, {.number = 1}).copy;
+    REQUIRE_FALSE(copy.empty());
+    OtherHost host(net, app::make_game_list(*t.host, {}, true));
+    const auto guest = std::make_unique<app::NetGuest>([&] { return net.connector.connect(net.place); },
+                                                       app::make_game_list(*program(t.data, std::nullopt), {}, false),
+                                                       [&] { return host.step(); });
+    const auto steps = [&] {
+        for (int n = 0; n < 20; ++n) {
+            guest->pump(host.step());
+        }
+    };
+    REQUIRE(guest->join());
+    SECTION("one question at a time, the newest") {
+        for (std::uint32_t n = 1; n <= 30; ++n) {
+            host.ask(n, copy);
+            steps();
+            REQUIRE(guest->question() != nullptr);
+            CHECK(guest->question()->number == n);
+        }
+        CHECK_FALSE(guest->reply(29, {-1, -1}));
+        CHECK(guest->reply(30, {-1, -1}));
+        CHECK_FALSE(guest->reply(30, {-1, -1}));
+        CHECK(guest->question() == nullptr);
+        steps();
+        CHECK(host.replies == 1);
+        // The same one again: he has answered it.
+        host.ask(30, copy);
+        steps();
+        CHECK(guest->question() == nullptr);
+        CHECK(host.replies == 2);
+        CHECK(guest->here());
+    }
+    SECTION("a question without a copy") {
+        host.ask(1, {});
+        steps();
+        CHECK(guest->question() == nullptr);
+        CHECK(guest->ended() == Ended::broken_message);
+    }
+    SECTION("a question with a copy that is none") {
+        host.ask(1, {1, 2, 3});
+        steps();
+        CHECK(guest->question() == nullptr);
+        CHECK(guest->ended() == Ended::broken_message);
+    }
+    SECTION("a question about a star that its copy does not have") {
+        host.ask(1, copy, 300);
+        steps();
+        CHECK(guest->question() == nullptr);
+        CHECK(guest->ended() == Ended::broken_message);
+    }
+    SECTION("an answer nobody has asked for") {
+        app::CopyMemory none;
+        host.say(app::NetKind::answer, app::write_answer({.number = 1, .copy = copy}, none).value());
+        steps();
+        CHECK(guest->ended() == Ended::unexpected);
+    }
+    SECTION("another seat than before") {
+        host.channel->end(Ended::left);
+        steps();
+        CHECK_FALSE(guest->here());
+        host.seat = 3;
+        CHECK_FALSE(guest->join());
+        CHECK(guest->ended() == Ended::broken_message);
+        CHECK(guest->empire() == sim::PlayerId{1});
+        host.seat = 1;
+        CHECK(guest->join());
+    }
 }
 
 // ---- nothing private ----
@@ -500,9 +688,12 @@ TEST_CASE("network game: nothing that is sent tells of the computer (#1971)", "[
     TwoTables t(data_with_stories("openmoo2-net-zqprivate"), 2, {1}, {}, net.wiring());
     t.host->save_name = "C:/Users/zqprivate/zqprivate.omsave";
     t.host->origin = "C:/Users/zqprivate/zqprivate.GAM";
-    // A box about a file of the host's data waits for him (tell_left_out), beside one that is his business.
+    // Sentences of the host's program wait for him beside a box that is his business.
     t.host->loaded_windows.push_back(
-        {.empire = 1, .reports = {"the file ZQPRIVATE.LBX of the game data cannot be read.", "a box for him"}});
+        {.empire = 1,
+         .reports = {"the file ZQPRIVATE.LBX of the game data cannot be read.", "a sentence of zqprivate",
+                     "\x01"
+                     "1|2|Home|Race"}});
     std::size_t bytes = 0;
     std::vector<std::string> found;
     const std::vector<std::string> secrets{"zqprivate", "ZQPRIVATE", "Users", ".LBX", ".omsave", ".GAM"};
@@ -524,7 +715,9 @@ TEST_CASE("network game: nothing that is sent tells of the computer (#1971)", "[
         REQUIRE(app::sit_down_far(t.player(1)).empty());
         REQUIRE(app::take_seat(*t.one, 1, "one door").has_value());
         if (turn == 0) {
-            CHECK(t.player(1).pending_reports == std::vector<std::string>{"a box for him"});
+            REQUIRE(t.player(1).pending_reports.size() == 1);
+            CHECK(t.player(1).pending_reports[0].find("Race") != std::string::npos);
+            CHECK(t.player(1).pending_reports[0].find('|') == std::string::npos);  // worded at his computer
         }
         t.play_seat(1, static_cast<std::uint32_t>(turn * 5 + 3));
         // What he holds at the end, put together from all the changes.

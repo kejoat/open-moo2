@@ -9,6 +9,7 @@
 
 #include "battle_questions.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/save.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -20,9 +21,40 @@ bool same_program(const Hello& a, const Hello& b) {
     return a.form == b.form && a.version == b.version && a.build == b.build;
 }
 
-ListDifference program_difference(const Hello& host, const Hello& guest) {
-    const auto text = [](const Hello& h) { return std::format("{} build {}", h.version, h.build); };
-    return {.what = ListDifference::What::program, .host = text(host), .guest = text(guest)};
+ListDifference other_program(const Hello& host, const Hello& guest) {
+    return program_difference(program_words(host.version, host.build), program_words(guest.version, guest.build));
+}
+
+// Why a question cannot be shown to the person here, "" = it can: its copy has to be readable, and what it names has to
+// be in the copy. The number behind the last star is the invaders' home.
+std::string unfit(const TurnQuestion& asked) {
+    const auto copy = copy_from_bytes(asked.copy);
+    if (!copy) {
+        return "a question without a copy that can be read: " + log::untrusted(copy.error());
+    }
+    const save::SaveFile& game = copy->game;
+    const BattleQuestion& q = *asked.question;
+    const auto within = [](int number, std::size_t count) {
+        return number < 0 || static_cast<std::size_t>(number) < count;
+    };
+    const bool good = within(q.star, std::size_t{game.star_count} + 1) &&
+                      within(q.summary.star, std::size_t{game.star_count} + 1) &&
+                      within(q.colony, game.colonies.size()) && within(q.summary.colony, game.colonies.size()) &&
+                      within(q.choice.colony, game.colonies.size()) && within(q.replay.planet, game.planets.size()) &&
+                      within(q.summary.planet, game.planets.size()) && within(q.human, game.player_count) &&
+                      within(q.film.empire, game.player_count);
+    return good ? std::string{} : "a question about something its copy does not have";
+}
+
+// The same question again has the same mark: number, fields and copy.
+Sha256Digest mark_of(const NetQuestion& question) {
+    CopyMemory none;
+    const auto bytes = write_question(question, none);
+    Sha256 sha;
+    if (bytes) {
+        sha.update(*bytes);
+    }
+    return sha.finish();
 }
 
 // Compares every byte, so that the time tells nothing about how many were right.
@@ -210,7 +242,7 @@ void NetHost::take(Line& line, const net::Message& message, Millis now) {
             }
             line.hello = std::move(*hello);
             if (!same_program(line.hello, own_hello(list_))) {
-                line.differences = {program_difference(own_hello(list_), line.hello)};
+                line.differences = {other_program(own_hello(list_), line.hello)};
                 line.channel->finish(Ended::other_version, now);
                 return;
             }
@@ -331,8 +363,8 @@ void NetHost::close() {
     forget_ended();
 }
 
-// The turn waits here until he has answered, his time is over or nobody sits there any more. Meanwhile his line may
-// break and come back.
+// The turn waits here until he has answered, his time is over or his seat is taken back. Meanwhile his line may break
+// and come back.
 std::pair<int, int> NetHost::ask(sim::PlayerId empire, const TurnQuestion& question) {
     if (open_ || !wait_ || !seats_.contains(empire)) {
         return kNoBattleAnswer;
@@ -355,11 +387,10 @@ std::pair<int, int> NetHost::ask(sim::PlayerId empire, const TurnQuestion& quest
 
 // ---- the program of a guest ----
 
-NetGuest::NetGuest(Connect connect, GameList list, NetWait wait, AskPerson ask, SeatSecret secret, NetPatience patience)
+NetGuest::NetGuest(Connect connect, GameList list, NetWait wait, SeatSecret secret, NetPatience patience)
     : connect_(std::move(connect)),
       list_(std::move(list)),
       wait_(std::move(wait)),
-      ask_(std::move(ask)),
       secret_(secret),
       patience_(patience) {}
 
@@ -405,6 +436,7 @@ bool NetGuest::join() {
     stage_ = Stage::hello;
     copies_ = {};
     answer_.reset();
+    open_requests_ = 0;
     differences_.clear();
     ended_ = Ended::no;
     channel_ = std::make_unique<net::Channel>(
@@ -420,7 +452,9 @@ bool NetGuest::join() {
                 case Stage::playing:
                     break;
             }
-            return room_for(kind, {NetKind::answer, NetKind::question, NetKind::turn});
+            // An answer only to somebody who has asked. A request can be sent twice, so they are counted.
+            return open_requests_ > 0 ? room_for(kind, {NetKind::answer, NetKind::question, NetKind::turn})
+                                      : room_for(kind, {NetKind::question, NetKind::turn});
         },
         now_);
     send(NetKind::hello, write_hello(own_hello(list_)), now_);
@@ -452,8 +486,8 @@ void NetGuest::pump(Millis now) {
             break;
         }
         take(*message, now_);
-        if (answer_) {
-            break;  // whoever asked for it looks at it before the next one comes
+        if (answer_ || message->kind == static_cast<std::uint8_t>(NetKind::question)) {
+            break;  // whoever asked for it, or is asked, looks at it before the next one comes
         }
     }
     if (channel_->ended() != Ended::no) {
@@ -473,7 +507,7 @@ void NetGuest::take(const net::Message& message, Millis now) {
             }
             host_ = std::move(*hello);
             if (!same_program(*host_, own_hello(list_))) {
-                differences_ = {program_difference(*host_, own_hello(list_))};
+                differences_ = {other_program(*host_, own_hello(list_))};
                 channel_->finish(Ended::other_version, now);
                 return;
             }
@@ -498,6 +532,9 @@ void NetGuest::take(const net::Message& message, Millis now) {
             if (!word || !word->empire) {
                 return broken(word ? "a seat without an empire" : word.error());
             }
+            if (empire_ && *empire_ != *word->empire) {
+                return broken(std::format("the seat of empire {} instead of {}", *word->empire, *empire_));
+            }
             empire_ = word->empire;
             secret_ = word->secret;
             stage_ = Stage::playing;
@@ -508,16 +545,33 @@ void NetGuest::take(const net::Message& message, Millis now) {
             if (!answer) {
                 return broken(answer.error());
             }
+            open_requests_ -= open_requests_ > 0 ? 1 : 0;
+            if (answer->code == Answer::Code::ok) {
+                question_.reset();  // the turn that asked is over
+            }
             answer_ = std::move(*answer);
             return;
         }
         case NetKind::question: {
-            const auto question = read_question(message.bytes, copies_);
+            auto question = read_question(message.bytes, copies_);
             if (!question) {
                 return broken(question.error());
             }
-            const auto reply = ask_ ? ask_(question->asked) : kNoBattleAnswer;
-            return send(NetKind::reply, write_reply({.number = question->number, .answer = reply}), now);
+            // The host asks again after a cut: the window stays open, or he hears once more what was answered.
+            const Sha256Digest mark = mark_of(*question);
+            if (mark == mark_ && question_) {
+                return;
+            }
+            if (mark == mark_ && replied_) {
+                return send(NetKind::reply, write_reply(*replied_), now);
+            }
+            if (const std::string why = unfit(question->asked); !why.empty()) {
+                return broken(why);
+            }
+            mark_ = mark;
+            replied_.reset();
+            question_ = std::move(*question);  // in the place of an older one, which nobody waits for any more
+            return;
         }
         case NetKind::turn: {
             auto turn = read_turn(message.bytes);
@@ -532,6 +586,18 @@ void NetGuest::take(const net::Message& message, Millis now) {
     }
 }
 
+bool NetGuest::reply(std::uint32_t number, std::pair<int, int> answer) {
+    if (!question_ || question_->number != number) {
+        return false;
+    }
+    question_.reset();
+    replied_ = {.number = number, .answer = answer};
+    if (here()) {
+        send(NetKind::reply, write_reply(*replied_), now_);
+    }
+    return true;
+}
+
 Line NetGuest::line() {
     return [this](const Request& request) { return ask_host(request); };
 }
@@ -541,6 +607,7 @@ std::optional<Answer> NetGuest::ask_host(const Request& request) {
         return std::nullopt;
     }
     answer_.reset();
+    ++open_requests_;
     send(kind_of(request), write_request(request), now_);
     const Millis until = now_ + patience_.answer;
     while (here() && now_ < until) {

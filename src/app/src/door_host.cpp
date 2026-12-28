@@ -365,8 +365,14 @@ Answer HostTable::sit(Chair& chair, sim::PlayerId empire) {
                 }
             }
         }
-        // A box about a file of this computer's data that cannot be read is no business of his.
-        std::erase_if(out.news->reports, [](const std::string& report) { return !data_file_of(report).empty(); });
+        // Only boxes of numbers and names. A sentence would be in the language of this computer, and it may be about
+        // it.
+        if (const auto stay =
+                std::erase_if(out.news->reports, [](const std::string& report) { return !is_lost_planet_box(report); });
+            stay != 0) {
+            OPENMOO2_LOG_INFO("app", "{} boxes for empire {} are sentences of this computer and stay here", stay,
+                              empire);
+        }
         std::erase_if(out.news->new_ships.leaving, [&](Session::NewShipsCount::Leaving& l) {
             const auto his = save::his_ship(numbers, l.ship);
             l.ship = his.value_or(l.ship);
@@ -727,7 +733,8 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
             break;
     }
     OPENMOO2_LOG_DEBUG("app", "question {} of the turn goes to empire {}", static_cast<int>(q.kind), empire);
-    BattleAnswer reply = chair->second.ask({.question = std::move(sent), .copy = std::move(*bytes)});
+    const AskPerson asks = chair->second.ask;  // his seat may be taken back while he thinks
+    BattleAnswer reply = asks({.question = std::move(sent), .copy = std::move(*bytes)});
     if (reply.second >= 0) {
         reply.second = reply.second <= save::kNoRecord
                            ? int{save::colony_of_game(numbers, **game, static_cast<std::uint16_t>(reply.second))

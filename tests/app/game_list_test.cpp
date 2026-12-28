@@ -62,6 +62,11 @@ TEST_CASE("game list: the same program, rules, mods and campaign play together (
     app::GameList host = list_of();
     host.build = "9999999999";
     CHECK(whats(host, guest) == Whats{What::program});
+    // Whatever the other program calls itself, the sentence stays short.
+    host.version = std::string(32, 'v');
+    host.build = std::string(32, 'b');
+    const std::string shown = app::difference_text(app::compare_lists(host, guest).at(0), Language::english);
+    CHECK(shown.find(std::string(16, 'v') + " build " + std::string(16, 'b') + ",") != std::string::npos);
     host = list_of();
     host.rules_hash = kOther;
     CHECK(whats(host, guest) == Whats{What::rules});

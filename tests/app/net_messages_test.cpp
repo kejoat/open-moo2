@@ -340,6 +340,14 @@ TEST_CASE("network messages: a program of another version is understood as far a
     Bytes same = made(app::write_hello({.version = "1.0.0"}));
     same.push_back(17);
     CHECK_FALSE(app::read_hello(same).has_value());
+    // No free text in it: it stands in a sentence for the player.
+    for (const std::string& words : {std::string{"9.9. Update: here"}, std::string{"1.0/x"}, std::string{"a b"}}) {
+        CHECK_FALSE(app::write_hello({.version = words}).has_value());
+        CHECK_FALSE(app::write_hello({.version = "1.0.0", .build = words}).has_value());
+        Bytes said = made(app::write_hello({.version = std::string(words.size(), 'x')}));
+        std::ranges::copy(words, said.begin() + 14);
+        CHECK_FALSE(app::read_hello(said).has_value());
+    }
     CHECK_FALSE(app::read_hello(Bytes{'H', 'T', 'T', 'P', '/', '1', '.', '1', 0, 0, 0, 0}).has_value());
 }
 
@@ -436,6 +444,28 @@ TEST_CASE("network messages: an answer comes back with every field (#1971)", "[a
     const auto before = here.last;
     CHECK_FALSE(app::write_answer({.copy = std::vector<std::uint8_t>(app::kMostCopy + 1, 1)}, here).has_value());
     CHECK(here.last == before);
+}
+
+TEST_CASE("network messages: a box of the turn is numbers and names, never a sentence (#1971)", "[app][net]") {
+    const auto writes = [](const std::string& box) {
+        app::CopyMemory memory;
+        app::Answer a{.number = 1};
+        a.news = app::SeatNews{.reports = {box}};
+        return app::write_answer(a, memory).has_value();
+    };
+    CHECK(
+        writes("\x01"
+               "1|2|Star|Race"));
+    for (const std::string& box : {std::string{"Read this."}, std::string{"\x01Read this."},
+                                   std::string{"\x01"
+                                               "1|2|Star"},
+                                   std::string{"\x01"
+                                               "3|2|Star|Race"},
+                                   std::string{}}) {
+        INFO(box);
+        CHECK_FALSE(app::is_lost_planet_box(box));
+        CHECK_FALSE(writes(box));
+    }
 }
 
 // A question is sent field by field: what its window does not show stays at home, whatever stands in it.

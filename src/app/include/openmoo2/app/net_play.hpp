@@ -22,6 +22,7 @@
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/game_list.hpp"
 #include "openmoo2/app/net_messages.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/net/channel.hpp"
 #include "openmoo2/net/connection.hpp"
 
@@ -118,10 +119,8 @@ class NetGuest {
 public:
     using Connect = std::function<std::unique_ptr<net::Connection>()>;
 
-    // `ask`: the questions of a turn for the person here. `secret`: that of an earlier run of the program, zeros = he
-    // is new.
-    NetGuest(Connect connect, GameList list, NetWait wait, AskPerson ask, SeatSecret secret = {},
-             NetPatience patience = {});
+    // `secret`: that of an earlier run of the program, zeros = he is new.
+    NetGuest(Connect connect, GameList list, NetWait wait, SeatSecret secret = {}, NetPatience patience = {});
     ~NetGuest();
     NetGuest(const NetGuest&) = delete;
     NetGuest& operator=(const NetGuest&) = delete;
@@ -130,8 +129,14 @@ public:
     [[nodiscard]] bool join();
     // For the Door: a request there, its answer back. A line that is cut is made anew.
     [[nodiscard]] Line line();
-    // Signs of life, questions of the turn, news of the others. To be called often while no request is open.
+    // Signs of life, questions of the turn, news of the others. To be called often while no request is open, also while
+    // a window with a question is.
     void pump(net::Millis now);
+    // The question of the turn that waits for the person here; null = none. It stays the same after a cut. A newer one
+    // takes its place, and it goes when the turn is over: whoever shows it looks again and again.
+    [[nodiscard]] const NetQuestion* question() const noexcept { return question_ ? &*question_ : nullptr; }
+    // His answer. False: that question is not open any more. Without a line it is said once he is back.
+    bool reply(std::uint32_t number, std::pair<int, int> answer);
     // He goes; he can come back with his secret.
     void leave();
 
@@ -154,13 +159,16 @@ private:
     Connect connect_;
     GameList list_;
     NetWait wait_;
-    AskPerson ask_;
     SeatSecret secret_;
     NetPatience patience_;
     std::unique_ptr<net::Channel> channel_{};
     Stage stage_ = Stage::hello;
     CopyMemory copies_{};
     std::optional<Answer> answer_{};
+    int open_requests_ = 0;  // sent over this line, and their answers not here yet
+    std::optional<NetQuestion> question_{};
+    std::optional<NetReply> replied_{};  // to the last question
+    Sha256Digest mark_{};                // of the last question
     std::optional<sim::PlayerId> empire_{};
     std::optional<Hello> host_{};
     std::optional<TurnWord> turn_{};
