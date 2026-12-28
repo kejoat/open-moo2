@@ -9,6 +9,11 @@ number only (no message texts). All routines are in `0x206A2 .. 0x24511` of the 
 Verified with the routine oracle on 2026-12-15 (1.31 EN): 1,500 random worlds per check on two seeds and two saves, 0
 mismatches; the control (two rule values changed) fails 387 of 1,500 cases.
 
+**The stories and what they do, seen** (*verified* 2026-12-28, English 1.31, #1934): 103 prepared saves, each with one event slot written: every kind but 13, new, running out and (kinds 2 and 24)
+failing, for the human and for another empire, kind 30 in three phases, kind 31 with its four tables. Each was loaded in the running original, one turn ended, its windows clicked through. Our program from
+the same save with the same clicks: all 103 saves after the turn equal; every page of the news, text and picture on the monitor, equal pixel by pixel wherever a story is told (the pages of the talks that followed in some runs were not compared). Kind 7 at a small colony of
+another empire and kind 2 running out there tell nothing, in both. The saves are the run `recorded-game-events-1934` of the suite.
+
 ## Order in a turn
 
 `turn_end_sequence` calls the creation routine `0x2230A` and right after it the per-turn routine `0x206A2`; the
