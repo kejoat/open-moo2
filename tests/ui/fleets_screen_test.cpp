@@ -5,6 +5,7 @@
 #include "openmoo2/ui/fleets_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
@@ -835,4 +836,32 @@ TEST_CASE("fleets screen: the question about the officer of a scrapped ship, rep
     for (const bool repaired : {false, true}) {
         CHECK(question("without %s, %s waits", repaired) == "without Ship, Rank Name waits");
     }
+}
+
+// Classic orders the end in any case, as the original does; the Remake only where there is one.
+TEST_CASE("fleets screen: a right click on a star without a relocation ends none in the Remake", "[ui][fleets]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    ui::FleetsHooks hooks;
+    std::vector<std::string> orders;
+    std::vector<std::string> told;
+    hooks.names_unknown_star = original;
+    hooks.order = [&](const sim::Command& c) {
+        orders.push_back(sim::to_text(c));
+        return sim::CommandResult{};
+    };
+    hooks.box = [&](ui::FleetsHooks::Box, const std::string& text) {
+        told.push_back(text);
+        return ui::Transition::stay();
+    };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    screen.handle(press_at(ui::kFleetsRelocateAt));
+    REQUIRE(screen.state().mode == ui::FleetsMode::relocate);
+    const render::Rect f = ui::fleets_star_field(screen.view(), 2);
+    ui::InputEvent right = press_at({f.x, f.y});
+    right.pos = {f.x + 2, f.y + 2};
+    right.button = ui::MouseButton::right;
+    screen.handle(right);
+    CHECK(orders.size() == (original ? 1U : 0U));
+    CHECK(told.size() == orders.size());
 }

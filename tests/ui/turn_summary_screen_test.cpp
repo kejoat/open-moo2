@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -141,4 +143,24 @@ TEST_CASE("turn summary: rows, pages and CLOSE with keys alone in the Remake (#1
         walk.choose(screen.mark_fields().places.size() - 1);
         CHECK(walk.stack.finished());
     }
+}
+
+TEST_CASE("turn summary: the row under a resting pointer is lit after the wheel", "[ui][messages]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    auto owned = std::make_unique<ui::TurnSummaryScreen>(std::make_shared<const ui::TurnSummaryArt>(),
+                                                         std::vector<std::string>(20, "row"),
+                                                         [](std::size_t) { return ui::Transition::stay(); });
+    const ui::TurnSummaryScreen& screen = *owned;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::move(owned));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_move, 200, 124));
+    REQUIRE(screen.chosen() == 1);
+    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, 200, 124);
+    wheel.button = ui::MouseButton::middle;
+    wheel.wheel = -1;
+    stack.handle(wheel);
+    REQUIRE(screen.page() == 1);
+    CHECK(screen.chosen() == (original ? 1U : 16U));
 }

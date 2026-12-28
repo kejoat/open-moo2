@@ -1302,3 +1302,44 @@ TEST_CASE("screen stack: quick clicks count on a question that was there at the 
     click_as(stack, on_yes, 2);
     CHECK(yes == 1);
 }
+
+namespace {
+// Follows its own drag from a press on its left half; counts what reaches it of the other button.
+class Dragging final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "dragging"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.button == ui::MouseButton::right && e.type != ui::InputEvent::Type::mouse_move) {
+            ++others;
+        }
+        if (e.button == ui::MouseButton::left && e.type != ui::InputEvent::Type::mouse_move) {
+            held = e.type == ui::InputEvent::Type::mouse_down;
+        }
+        return ui::Transition::stay();
+    }
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return held; }
+    void draw(ui::Surface& s) override { s.fill(0); }
+    bool held = false;
+    int others = 0;
+};
+}  // namespace
+
+TEST_CASE("screen stack: another button during a drag does not reach the screen", "[ui][screens]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    auto owned = std::make_unique<Dragging>();
+    const Dragging& screen = *owned;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::move(owned));
+    using Type = ui::InputEvent::Type;
+    stack.handle(series(Type::mouse_down, {50, 50}, 1));
+    stack.handle(series(Type::mouse_down, {60, 60}, 1, ui::MouseButton::right));
+    stack.handle(series(Type::mouse_up, {60, 60}, 1, ui::MouseButton::right));
+    CHECK(screen.others == (original ? 2 : 0));
+    stack.handle(series(Type::mouse_up, {60, 60}, 1));
+    // Without a drag it is the screen's again.
+    stack.handle(series(Type::mouse_down, {60, 60}, 1, ui::MouseButton::right));
+    stack.handle(series(Type::mouse_up, {60, 60}, 1, ui::MouseButton::right));
+    CHECK(screen.others == (original ? 4 : 2));
+}

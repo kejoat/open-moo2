@@ -33,3 +33,13 @@ TEST_CASE("one button: the other buttons and Classic stay as they are", "[app][a
         }
     }
 }
+
+TEST_CASE("one button: the program's button of a press, side buttons none", "[app][access]") {
+    app::OneButton one;
+    CHECK(app::program_button(one, 1, true, true, false) == ui::MouseButton::right);
+    CHECK(app::program_button(one, 1, false, false, false) == ui::MouseButton::right);  // Ctrl let go first
+    CHECK(app::program_button(one, 1, true, true, true) == ui::MouseButton::left);      // Classic
+    CHECK(app::program_button(one, 2, true, true, false) == ui::MouseButton::middle);
+    CHECK(app::program_button(one, 3, true, false, false) == ui::MouseButton::right);
+    CHECK_FALSE(app::program_button(one, 4, true, false, false));
+}
