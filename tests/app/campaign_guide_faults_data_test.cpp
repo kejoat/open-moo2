@@ -813,7 +813,7 @@ TEST_CASE("guide faults: a long page is turned piece by piece (needs MOO2_LBX_DI
     wait(play, 8);
     CHECK(shown().text == "d7\nd8\nd9\nd10");
     play.session.language = Language::english;
-    wait(play, 8);
+    wait(play, 40);  // new words are deaf to a press for a moment (#1406)
     CHECK(shown().text == "e1\ne2\ne3\ne4\ne5\ne6");
     CHECK_FALSE(shown().mark);
     click(play, box_button(play, 0));
