@@ -166,6 +166,7 @@ void LoadScreen::refresh() {
     switch (page_) {
         case LoadPage::games:
             games_ = host_->games();
+            light_taken();
             break;
         case LoadPage::saves:
             saves_ = host_->saves();
@@ -183,6 +184,19 @@ void LoadScreen::refresh() {
                        : page_ == LoadPage::games ? !games_.games.empty()
                                                   : page_ == LoadPage::saves && bright_line().has_value());
     buttons_.enable(1, folders ? folder_.has_parent : page_ != LoadPage::places);
+}
+
+// The playthrough he was in is bright again, as soon as the host knows where it stands now.
+void LoadScreen::light_taken() {
+    if (!owes_taken_) {
+        return;
+    }
+    if (const auto taken = host_->taken_game(); taken && *taken < games_.games.size()) {
+        owes_taken_ = false;
+        chosen_ = *taken;
+        scroller_.set_total(games_.games.size());
+        scroller_.show(chosen_);
+    }
 }
 
 std::size_t LoadScreen::line_count() const noexcept {
@@ -221,10 +235,8 @@ Transition LoadScreen::back() {
     }
     const bool from_saves = page_ == LoadPage::saves;
     open(from_saves ? LoadPage::games : page_ == LoadPage::folders ? LoadPage::places : before_places_);
-    if (const auto taken = from_saves ? host_->taken_game() : std::nullopt; taken && *taken < games_.games.size()) {
-        chosen_ = *taken;
-        scroller_.show(chosen_);
-    }
+    owes_taken_ = from_saves;
+    light_taken();
     return Transition::stay();
 }
 
@@ -299,6 +311,7 @@ Transition LoadScreen::click_row(std::size_t line) {
 Transition LoadScreen::click_game(std::size_t game, const InputEvent& event) {
     const bool again = event.clicks > 1 && clicked_ == game;
     chosen_ = game;
+    owes_taken_ = false;  // he has chosen
     clicked_ = game;
     if (again || event.by_mark) {
         open_game();
@@ -307,6 +320,7 @@ Transition LoadScreen::click_game(std::size_t game, const InputEvent& event) {
 }
 
 void LoadScreen::open_game() {
+    owes_taken_ = false;
     host_->take_game(chosen_);
     open(LoadPage::saves);
 }
