@@ -235,6 +235,7 @@ TEST_CASE("largest class: opening a build screen ends no undo, and an undo makes
     s.comforts.undo_orders = true;
     s.undo.observe(s);
     const auto before = s.save;
+    const Made start = slot_of(s);
     REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
     s.undo.observe(s);
     REQUIRE(s.undo.size() == 1);
@@ -242,6 +243,7 @@ TEST_CASE("largest class: opening a build screen ends no undo, and an undo makes
     s.undo.observe(s);
     CHECK(s.undo.size() == 1);
     const Made shown = slot_of(s);
+    CHECK(shown.seed != start.seed);  // the screen made the design
     REQUIRE(s.undo.take_back(s).has_value());
     const Made again = slot_of(s);
     CHECK(again.slot == shown.slot);  // the same draws from the same generator
