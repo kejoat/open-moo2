@@ -130,19 +130,21 @@ bool enemy_at(const Context& c, std::size_t s) {
     });
 }
 
-// The monster in orbit at the star that the viewer may be told of: the first of the ship table whose owner he sees in
-// orbit there. Monsters are seen only at visited stars or by scanners; `unseen`: whoever knows the planets of an
-// unvisited star is told of any monster there.
-const Ship* monster_at(const SaveFile& save, const sim::GalaxyView& view, bool all_seeing, std::size_t s, bool unseen) {
+// The monster in orbit at the star that the viewer may be told of, the first such one of the ship table. Monsters are
+// seen only at visited stars or by scanners; with fix.ui.unseen_guard whoever knows the planets of an unvisited star is
+// told of any monster there. Otherwise one has to be in sight: in the Remake the one that is named
+// (guard_in_sight_only), in Classic any of them.
+const Ship* monster_at(const SaveFile& save, const sim::GalaxyView& view, bool all_seeing, std::size_t s,
+                       const sim::ViewOptions& options) {
     const auto in_sight = [&](int owner) {
         return std::ranges::any_of(view.fleets, [&](const sim::FleetSight& f) {
             return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
-                   f.owner == owner;
+                   (options.guard_in_sight_only ? f.owner == owner : view.layout.special(f.owner));
         });
     };
     for (const Ship& ship : save.ships) {
         if (ship.used() && ship.mode == 0 && view.layout.special(ship.owner) && ship.star_or_trip == s &&
-            ((unseen && all_seeing) || in_sight(ship.owner))) {
+            ((options.name_unseen_guards && all_seeing) || in_sight(ship.owner))) {
             return &ship;
         }
     }
@@ -202,7 +204,7 @@ std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int s
     }
     const Ship* guard =
         monster_at(save, sim::galaxy_view(*game, viewer, options), sim::empire_sees_all(save.players[viewer].raw),
-                   static_cast<std::size_t>(star), options.name_unseen_guards);
+                   static_cast<std::size_t>(star), options);
     return guard != nullptr ? std::optional{int{guard->owner}} : std::nullopt;
 }
 
@@ -411,7 +413,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
                 row.colony_colour = save.players[colony->owner].raw[kPlayerColourOffset];
                 row.colony_label = save.players[colony->owner].race;
             }
-        } else if (const Ship* monster = monster_at(save, seen, all_seeing, planet.star, options.name_unseen_guards)) {
+        } else if (const Ship* monster = monster_at(save, seen, all_seeing, planet.star, options)) {
             row.guarded = true;
             row.guard_owner = monster->owner;
             row.colony_label = monster->name;
