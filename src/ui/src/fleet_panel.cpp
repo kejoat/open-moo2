@@ -768,11 +768,6 @@ std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer_for(std::
     return std::pair{std::move(*strip), rect};
 }
 
-bool FleetPanel::covers(render::Point at) const {
-    const auto strip = footer_for(std::nullopt);
-    return layout_.box.contains(at) || (strip && strip->second.contains(at));
-}
-
 namespace {
 constexpr std::int64_t kGoalName = 1'000'000;    // MarkFields::names: a ship has its slot, a star this and its number
 constexpr std::int64_t kNoGoal = kGoalName - 1;  // no star is in sight
@@ -799,7 +794,8 @@ MarkFields FleetPanel::mark_fields() const {
     for (std::size_t k = 0; k < layout_.buttons.size(); ++k) {
         out.add_button(layout_.button(k));
     }
-    if (const auto strip = footer_for(std::nullopt); strip && strip->first.open) {
+    const auto strip = footer_for(std::nullopt);  // once, not for every star: it goes through all ships of the box
+    if (strip && strip->first.open) {
         out.add_button(strip->second);
     }
     if (!hooks_.stars_in_sight) {
@@ -810,7 +806,8 @@ MarkFields FleetPanel::mark_fields() const {
     std::int64_t least = std::numeric_limits<std::int64_t>::max();  // how far the first one is from the ships
     for (const auto& [star, at] : hooks_.stars_in_sight()) {
         const render::Point own = in_frame(at);
-        if (covers(own) || star_under(own) != star) {  // under the box, or lost between larger dots
+        const bool covered = layout_.box.contains(own) || (strip && strip->second.contains(own));
+        if (covered || star_under(own) != star) {  // under the box, or lost between larger dots
             continue;
         }
         const std::int64_t dx = own.x - anchor_.x;
@@ -840,7 +837,12 @@ bool FleetPanel::walk_mark(MarkStep step) {
     }
     const auto from =
         *marked_name() == kNoGoal ? std::nullopt : std::optional{static_cast<std::size_t>(*marked_name() - kGoalName)};
-    if (const auto to = hooks_.next_star(from, step, [this](render::Point at) { return !covers(in_frame(at)); })) {
+    const auto strip = footer_for(std::nullopt);
+    const auto uncovered = [this, &strip](render::Point at) {
+        const render::Point own = in_frame(at);
+        return !layout_.box.contains(own) && !(strip && strip->second.contains(own));
+    };
+    if (const auto to = hooks_.next_star(from, step, uncovered)) {
         const std::int64_t name = kGoalName + static_cast<std::int64_t>(*to);
         // The map has moved: the star can lie under the box now, then the map goes on that way until it looks out.
         InputEvent on;
