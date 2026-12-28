@@ -78,7 +78,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 `openmoo2/<layer>/...`:
 
 `core` (0) < `formats` (1) < `sim`, `package` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `audio` (4) <
-`ui`, `platform` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
+`ui`, `platform`, `net` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
 `platform` (#61; the screen structure: [`design/ui-screens.md`](design/ui-screens.md)). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
 A layer may link and include only layers with a lower number, and only `platform` uses SDL3 and OpenAL Soft. Two checks enforce it:

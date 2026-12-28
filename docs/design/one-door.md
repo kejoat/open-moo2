@@ -20,7 +20,7 @@ In short:
 | numbers of his own | `save/person_numbers.hpp` |
 | orders with other numbers | `sim/order_numbers.hpp` |
 
-A `Line` is a function: one request there, its answer back, or nothing when the line broke. Step 3 puts the messages into bytes, step 5 a network behind the function.
+A `Line` is a function: one request there, its answer back, or nothing when the line broke. The messages as bytes, and a `Line` that sends them: [`network-messages.md`](network-messages.md) (#1971). Step 5 puts a network behind it.
 
 | Request | What it does | The answer has |
 |---|---|---|
@@ -65,6 +65,8 @@ exploring ships then come from its save, because the game may be an older one, i
 | lines of each kind in `keep` and `done` | 8192 | nothing of it is taken |
 | what is kept of them | the last waiting list of each of his colonies, the last entry of each of his ships, notes at stars there are, 2000 messages | left out |
 
+**A box about a file of this computer's data** that cannot be read stays here (#1971): its name is no business of his, and neither is the sentence in another language.
+
 ## Numbers of his own
 
 His numbers for planets, colonies and ships are the places in three lists (`PersonNumbers`).
@@ -99,7 +101,6 @@ story does not say (`only_what_is_told`): which values a story uses stands in it
 | the computer that decides crashes while he sits at his turn: after loading he has the game, but the news of that turn do not come again | step 5 |
 | the last person of a game sits elsewhere. TURN ends his seat, no turn runs on his copy, but the deciding computer does not yet collect the news for him | step 5 |
 | campaigns: their marks and boxes do not go through the door | step 13 |
-| the copy as a difference to the last one | step 3 |
 
 His program orders by itself what waits outside the build lists and sends out exploring ships. It does so by his numbers, so several exploring ships can choose their stars in another order than at one computer.
 

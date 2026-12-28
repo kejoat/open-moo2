@@ -48,6 +48,10 @@ std::vector<std::uint8_t> some_copy(std::uint8_t salt, std::size_t size = 40000)
     return out;
 }
 
+std::pair<std::uint16_t, std::uint16_t> techs(std::uint16_t gets, std::uint16_t gives) {
+    return {gets, gives};
+}
+
 // Every field has another value than a new one, so that one that is forgotten is seen.
 app::Answer full_answer() {
     app::Answer a;
@@ -71,7 +75,7 @@ app::Answer full_answer() {
     r.reply_wording = 0xDEADBEEF;
     r.offer_wording = 2;
     r.farewell_wording = 3;
-    r.exchange_lines = {{4, 5}, {6, 0}};
+    r.exchange_lines = std::vector{techs(4, 5), techs(6, 0)};
     r.exchange_lines_gone = {8};
     r.treaty_kept = true;
     a.drew = a.all_done = a.first_time = true;
@@ -120,7 +124,7 @@ app::Answer full_answer() {
     talk.offers.gift_money = {50, 100};
     talk.offers.demand_systems = {8};
     talk.offers.gift_systems = {9, 10};
-    talk.offers.exchange = {{11, 12}};
+    talk.offers.exchange = {techs(11, 12)};
     a.talk = talk;
     return a;
 }
@@ -269,7 +273,7 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     std::vector<std::pair<NetKind, Bytes>> out;
     out.emplace_back(NetKind::hello, made(app::write_hello({.version = "1.2.3", .build = "3f2a91c04d"})));
     out.emplace_back(NetKind::list, made(app::write_list(some_list())));
-    out.emplace_back(NetKind::seat, made(app::write_seat({.empire = 4, .secret = {1, 2, 3}})));
+    out.emplace_back(NetKind::seat, made(app::write_seat({.empire = sim::PlayerId{4}, .secret = {1, 2, 3}})));
     out.emplace_back(NetKind::reply, made(app::write_reply({.number = 3, .answer = {-1, 249}})));
     out.emplace_back(NetKind::turn,
                      made(app::write_turn({.stardate = 35010, .running = true, .missing = {1, 2}, .seconds = 90})));
@@ -312,7 +316,7 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
     REQUIRE(list.has_value());
     CHECK(*list == some_list());
     CHECK(app::read_list(made(app::write_list({}))).has_value());
-    const app::SeatWord seat{.empire = 4, .secret = {1, 2, 3}};
+    const app::SeatWord seat{.empire = sim::PlayerId{4}, .secret = {1, 2, 3}};
     const auto sat = app::read_seat(made(app::write_seat(seat)));
     REQUIRE(sat.has_value());
     CHECK(*sat == seat);

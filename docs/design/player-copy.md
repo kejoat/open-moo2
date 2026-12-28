@@ -79,7 +79,7 @@ his own.
 **The screens tell no more than the copy.** Three small signs of the whole game that told of empires he has not met are repaired (`ViewOptions::unmet_hidden`, #1614 #1615 #1616), and the tests compare them.
 Only one difference is left: when a hidden ship stands first in a fleet of which he sees another one, two icons at one place can lie on each other the other way round.
 
-**For the reader of step 3:** a copy holds one number that no save has, the goal 1500 of a ship whose order is hidden; `save::broken_link` names it.
+**Whoever receives a copy** checks it like a save (`app::copy_from_bytes`, #1971): a number that leads nowhere refuses it. A copy holds one odd number that no save has, the goal 1500 of a ship whose order is hidden; it is allowed there.
 
 ## Time and size
 

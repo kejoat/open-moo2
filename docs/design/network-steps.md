@@ -1,6 +1,6 @@
 # Network play: what our turn needs now, the steps, the first playable one (issue #23)
 
-Status 2026-12-27: **a plan; steps 0 (#1460), 1 (#1567, [`player-copy.md`](player-copy.md)) and 2 (#1722, [`one-door.md`](one-door.md)) are built, which need no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
+Status 2026-12-28: **a plan; steps 0 (#1460), 1 (#1567, [`player-copy.md`](player-copy.md)), 2 (#1722, [`one-door.md`](one-door.md)) and 3 (#1971, [`network-messages.md`](network-messages.md)) are built, which need no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
 repeated or changed here. This page fills the gap between those decisions and the first line of code. Everything not marked "decided" is a proposal until the owner has said yes.
 It was made on 2026-12-24 by reading the code (commit 70d4a337b); rows 1, 2, 3 and 9 of section 2 were checked again on 2026-12-27. Remake only: Classic keeps the notice it shows today.
 
@@ -22,8 +22,8 @@ In short:
 | **S47** turns at different times and live | hotseat: any order of the humans, a mark for who is done, a save at any moment, his windows wait for each | more than one human at work at once: the game has **one** current player, and the owner marks of the stars are those of whoever sits there (`sim/src/turn.cpp`, `take_seat`) |
 | **S48** short codes, the project's server passes data on | nothing | all of it (steps 4 and 10) |
 | **S50** battles live, with or without a time limit, or all calculated; save and leave | calculated: the rule "Tactical Combat off" exists and works with several humans. Saving: the turn is written down as answers and moves and played again (`app/turn_record.hpp`, section `TURN`, [`battle-save.md`](battle-save.md)). AUTO for each side, also switched off again | a limit of time; the battle screen steps the battle itself (`app/src/turn_run.cpp`), so a second computer cannot watch it yet |
-| **S51** same version, rules, mods | a number of the rule tables (`rules_hash`), the list of options, both in every save; a recording is refused when they differ (`app/src/replay_player.cpp`) | loading a save compares them and refuses or says it (#936, [`remake-save.md`](remake-save.md) "Other rules"). The build stands beside the version (#943, `core/version.hpp`) |
-| **S52** one interface each for finding and connecting | nothing | a module `net` between `ui` and `app` (`scripts/ci/check_layers.py`, table `LAYERS`) |
+| **S51** same version, rules, mods | the list both programs compare (#1971, `app/game_list.hpp`); loading a save compares its rules as well (#936, [`remake-save.md`](remake-save.md) "Other rules") | the campaign of a guest (step 13) |
+| **S52** one interface each for finding and connecting | both, in the module `net` (#1971, `net/connection.hpp`) | something behind them (steps 4 and 10) |
 | **S53** encrypted, hint about addresses | nothing | comes with the library (section 9), which leaves one gap: who is at the other end |
 | **S66** GameNetworkingSockets | our pinned package list offers 1.6.1 | trial with a security check and a report to the owner before it is added |
 | **S16** the project's server | the program runs without a window (`--headless`) | a server that **calculates** needs the player's data, see 2 (rows 5 and 6): a turn does not run without them |
@@ -46,7 +46,7 @@ What is left. "Now" = before the first public version, because recordings, hotse
 | 2 | `collect_turn_reports` | the personal setting "news of events" | nobody in the Remake | **done:** always drawn, only shown or not (#939) | done |
 | 3 | `app/moved_settings.hpp`, `sim/src/tactical_setup.cpp` | personal settings that count in battles: ship initiative, missile warning, fast animations | whoever leaves out the repairs of the last column | **done:** initiative is a rule of each game (`opt.combat.ship_initiative`, #940); missile warning and speed do not count with `fix.combat.screen_independent_rules` (#940, #744), which has to be on in every network game, as `fix.combat.explosion_draws` | done |
 | 4 | `app/src/turn_reports.cpp` | **the date of the computer**: on 1 April one message more, in the local time zone | a turn at midnight | the computer that decides asks once, the others get the message | with step 2 |
-| 5 | `app/src/game_inputs.cpp` (`fill_effect_pictures`, `fill_nebulae`) | sizes of the explosion pictures and the cells of the nebulae come from the player's **data files** and count in battles and travel | another edition or changed files | a number over exactly these values goes into the list that is compared (section 4); the host's count | step 3 |
+| 5 | `app/src/game_inputs.cpp` (`fill_effect_pictures`, `fill_nebulae`) | sizes of the explosion pictures and the cells of the nebulae come from the player's **data files** and count in battles and travel | another edition or changed files | **done:** a number over exactly these values is in the list that is compared (`counted_data_number`, #1971); the host's count | done |
 | 6 | `app/src/game_inputs.cpp` | **words of the data** are written into the game: names of ships, monsters, designs, titles of leaders. A check number over a whole game differs by language | recordings refuse data of another language (`app/src/replay_player.cpp`) | names are left out of every check number, as the battle's does (`app/src/turn_run.cpp`); a mixed game shows such names in the host's language | step 1 |
 | 7 | `sim/src/turn_windows.cpp`, `sim/commands.hpp` | **how many wordings** a message has in the player's data is part of the order "read", and that many are drawn from | another edition or language draws otherwise | allowed as it is while one computer decides; a guest's number is never used, the host takes its own | step 2 |
 | 8 | `app/src/app.cpp` (`invader_prices`, `council_winner`) | two values live only in the program's memory, unless `fix.invaders.tables_in_save` is on | a game that is loaded goes on differently from one that is not | that fix is on in every network game; the second value only occurs with one human | step 5 |
@@ -85,17 +85,7 @@ and later a turn can be played without a connection.
 
 **What stays with the guest:** his notes, his log, his view of the map, his settings, his language. What his program orders by itself at the start of a turn (ships that explore, waiting build items) are his orders like all others.
 
-**Messages** (a short list, each with a largest size; numbers and the text form of orders, never finished sentences, never names of files):
-
-| Message | Holds | Largest |
-|---|---|---|
-| hello, list | version and build, rules, options, mods, campaign, number of the data; the code word | 16 KiB |
-| seat | which empire, a secret of 16 bytes for coming back | 1 KiB |
-| copy | the whole copy as a difference to an empty one, or the difference to the last one; a check number without names | 4 MiB in pieces |
-| order, answer | running number, text of the order; code, numbers of the result, difference of the copy | 4 KiB; 1 MiB |
-| question, reply | kind and numbers; two numbers | 64 KiB |
-| turn, done, waiting | who is done, who is missing, how long it still waits | 1 KiB |
-| goodbye, alive | reason | 1 KiB |
+**Messages** (built, [`network-messages.md`](network-messages.md)): a short list, each with a largest size; numbers and the text form of orders, never names of files. The copy goes as what has changed since the last one.
 
 Measured before for recordings ([`replay.md`](replay.md)): a whole game of 143 stars has 222 KB, the difference of a turn 1.4 KB on average. So a slow line is enough.
 
@@ -103,7 +93,7 @@ Measured before for recordings ([`replay.md`](replay.md)): a whole game of 143 s
 
 ## 4. The list that is compared (S51)
 
-One list for each player, one function that compares two of them and says in words what differs. The same function for mods and campaigns ([campaign plan](campaign-next.md) 6.6, mods plan section 9, step 11).
+Built (#1971, [`network-messages.md`](network-messages.md) section 5): one list for each player, one function that compares two of them and says in words what differs. The same function for mods and campaigns ([campaign plan](campaign-next.md) 6.6, mods plan section 9, step 11).
 
 | Entry | Differs: |
 |---|---|
@@ -141,7 +131,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 0 | **The turn knows no chair:** rows 1, 2 and 3 of section 2; a build number beside the version. **Done** (#938, #939, #940, #943, #999, #1460) | hotseat is fair, recordings and saves are ready; useful without any network | M | nothing |
 | 1 | **The player's copy** with its list of fields and its tests | proof that nobody sees more than he may; hotseat and scripts can use it. **Done** (#1567) | M | 0 |
 | 2 | **One door**, two programs' worth of session inside one program, no network | a hotseat game played through copies and messages ends in the same bytes. **Done** (#1722) | M to L | 1 |
-| 3 | **Messages:** sizes, numbers, the compared list, reader tested with random data; module `net` with the two interfaces of S52 | everything that can be tested without a line is tested | M | 2 |
+| 3 | **Messages:** sizes, numbers, the compared list, reader tested with random data; module `net` with the two interfaces of S52. **Done** (#1971) | everything that can be tested without a line is tested | M | 2 |
 | 4 | **Trial of the library** (S66): fixed version, security check, report to the owner; two programs on one computer, with artificial loss and delay | the owner says yes or no; no line of the game depends on it yet | M | nothing, beside 0 to 3 |
 | 5 | **First playable:** host and join by address and code word, one after the other, battles calculated, coming back | two people play a whole game | M | 3, 4 |
 | 6 | **All at the same time**, up to 8 people; orders on the own copy; taking back; two want the same | the game does not feel slow any more; the group chooses this or one after the other (S98) | M to L | 5 |
@@ -153,10 +143,10 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
 | 13 | Mods and campaigns in the compared list | S51 is whole | S | 3, the common file of the sister plans |
 
-**Order:** 0 to 2 are done. 3 is next, 4 beside it. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
+**Order:** 0 to 3 are done. 4 is next. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
-**The next line of code** is the reader of the messages of step 3: `app/door.hpp` has them as values, they need bytes, largest sizes and a test with random data.
+**The next line of code** is a `net::Connector` of the library for the trial of step 4: `NetHost` and `NetGuest` (`app/net_play.hpp`) already play a whole game over any line that gives packets.
 
 ## 7. The first playable step (5)
 
@@ -196,6 +186,15 @@ row 9 names what still depends on who is first.
 - Not every order can be tried on the copy first. Demands, gifts, exchanges and the answer to a request depend on what the other side thinks; there he gets only the code of a refusal.
 - The free places for new ships that the turn keeps for him tell about how many ships there are in all. The copy has only as many as one order needs.
 - What step 5 has to do besides: the ground battle's film, the windows of a turn's questions at the guest, the numbers of the news in the save, `fix.economy.job_memory` on in every network game. Step 6 must raise the number of free places in the copy, because a guest then gives many orders before a new copy comes.
+
+**3. Messages.** Done: [`network-messages.md`](network-messages.md) has the form, the limits, the compared list, both ends and the tests. Corrected on the way:
+- The list may have 64 KiB, not 16: the names of all switches of a game alone need 8. An order may have 17 KiB, because a move of 2000 ships has up to 10,000 characters ([`commands.md`](commands.md)).
+- The copy needs no check number without names: it goes from one computer to one other, and both calculate the number over the bytes that were sent.
+- The hello cannot say yet how the code word is proved; that is the first question of step 4. The first message of both sides keeps its beginning for ever, so programs of all versions can name each other.
+- A lost packet is asked for again by our own code, because the interface promises nothing about its line. With a library that repeats by itself it costs one small packet for each message.
+
+*What step 4 has:* one class to write, a `net::Connector` whose connections give packets of 512 bytes to 512 KiB. The tests of `tests/app/net_game_test.cpp` run over it when it takes the place of the bad line. The library cuts its own packets, so `largest_packet()` may be its largest message.
+*What step 5 has to do:* section 7 of the page. The largest point: the host must look after the lines while a turn is calculated.
 
 **6. At the same time.** Decided (S98): before the game the group chooses between all at once, which is preset, and one after the other. The owner marks and the current player are no longer in the common game while people play, only in each copy. Two want the same (a leader, a free planet): who comes first at the host gets it, the other one is told in his next answer. Orders of one player change the others' copies only at the
 turn's end, except what they would see at once in hotseat today; so nobody gains by waiting. The host compares the guest's check number at every TURN: a difference is logged, the host's copy counts, and in tests it is a
