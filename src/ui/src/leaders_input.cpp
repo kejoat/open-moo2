@@ -63,9 +63,7 @@ std::int32_t fleet_icon_at(const sim::LeadersView& view, const LeadersArt& art, 
         return -1;
     }
     for (std::size_t i = 0; i < view.fleets.icons.size(); ++i) {
-        const auto& pictures =
-            art.fleets->small_icons[std::min<std::size_t>(view.fleets.icons[i].picture, kFleetsSmallPictures - 1)];
-        if (rect_of(pictures[0], fleets_icon_at(view.fleets, *art.fleets, i, map)).contains(at)) {
+        if (fleets_icon_field(view.fleets, *art.fleets, i, map).contains(at)) {
             return static_cast<std::int32_t>(i);
         }
     }
@@ -808,7 +806,9 @@ ClickSound LeadersScreen::click_sound(render::Point at) const {
             return b.picture != nullptr ? ClickSound::button : ClickSound::field;
         }
     }
-    bool field = star_at(at) >= 0 || (art_ && fleet_icon_at(view_, *art_, layout_.map(), at) >= 0);
+    // The tabs are fields in every mode, also where they do nothing.
+    bool field = star_at(at) >= 0 || (art_ && fleet_icon_at(view_, *art_, layout_.map(), at) >= 0) ||
+                 shifted(kLeaderShipTabField, layout_.rows_growth).contains(at) || kLeaderColonyTabField.contains(at);
     if (state_.page == 1) {
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {

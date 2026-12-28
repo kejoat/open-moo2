@@ -38,6 +38,12 @@ constexpr std::array kKeySounds{
     KeySounds{"leader-offer", "rhny", ""},
     KeySounds{"game-menu", "slnqo\x1b", ""},
     KeySounds{"game-menu-list", "slc", "\x1b"},
+    KeySounds{"game-menu-settings", "a", "\x1b"},
+    KeySounds{"ship-design", "lb\x1b", ""},
+    KeySounds{"ship-design-box", "\x1b", ""},
+    KeySounds{"ship-design-weapon", "a\x1b", "bmos"},
+    KeySounds{"tactical", "asbrwdotz", "c"},
+    KeySounds{"tactical-options", "o\x1b", "c"},
     KeySounds{"confirm-box", "", "yn"},
     // One field over the whole screen: its key has the sound of the click.
     KeySounds{"help-box", "", "\x1b"},

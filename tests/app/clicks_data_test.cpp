@@ -99,6 +99,9 @@ std::vector<Shown> recorded_fields() {
           {{441, 380, 90, 29}, kField},
           {{425, 435, 61, 19}, kField},
           {{487, 435, 60, 19}, kField},
+          {{549, 380, 73, 28}, kNone},  // SCRAP without a marked ship
+          {{606, 59, 13, 24}, kNone},   // the arrows of a grid that shows every ship
+          {{605, 325, 14, 25}, kNone},
           {{347, 53, 59, 58}, kField},
           {{214, 127, 12, 13}, kField},
           {{471, 230, 50, 50}, kNone},
@@ -267,6 +270,7 @@ TEST_CASE("clicks: in Classic a key sounds as the original's field it presses, i
                                     {{{420, 452}}, "ardi\x1b", "", "x", known},
                                     {{{580, 85}}, "\x1b", "012345", "x"},
                                     {{{46, 452}, {56, 50}, {549, 134}}, "red", "", "<>b\x1b"},
+                                    {{{46, 452}, {56, 50}, {549, 134}, {590, 388}, {529, 141}}, "lb\x1b", "", "axc"},
                                     {{{496, 452}}, "\x1b", "", "x"},
                                     {{{374, 38}}, "t\x1b", "g", "x"},
                                     {{{46, 452}, {56, 50}}, "lb<", "a\x1b", ">cx"}};
