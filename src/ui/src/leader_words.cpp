@@ -92,7 +92,7 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Jäger der Flotte erhalten +{} auf Angriff und Abwehr", value)
                       : std::format("Fighters of the fleet attack and defend with +{}", value);
         case finance:
-            return de ? std::format("Bringt {} % mehr Steuern", value) : std::format("Raises {}% more taxes", value);
+            return de ? std::format("Bringt {} % mehr Steuern", value) : std::format("Raises tax income by {}%", value);
         case lore:
             return de ? std::format("Zeigt die ganze Galaxie; Strahlen treffen Monster besser (+{})", value)
                       : std::format("Shows the whole galaxy; beams hit monsters better (+{})", value);
@@ -149,7 +149,8 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
                 // The colony where the leader serves is safe (#812); the defence against spies counts from the hire on.
                 if (!holder.at_post) {
                     if (defence == 0) {
-                        return de ? "Hält bei einer Kolonie Telepathen fern" : "Keeps telepaths off once at a colony";
+                        return de ? "Hält bei einer Kolonie Telepathen fern"
+                                  : "Keeps telepaths off when posted to a colony";
                     }
                     return de ? std::format("Wehrt Spione ab (+{}), bei einer Kolonie auch Telepathen", defence)
                               : std::format("Defends against spies (+{}), at a colony also against telepaths", defence);
@@ -214,7 +215,7 @@ std::string skill_words(const sim::LeaderRules& rules, std::uint8_t skill, const
     if (skill_needs_post(rules, skill)) {
         const bool de = language == Language::german;
         if (!holder.at_post) {
-            text += holder.kind == 0 ? (de ? " Wirkt erst an Bord." : " Works once aboard.")
+            text += holder.kind == 0 ? (de ? " Wirkt erst an Bord." : " Takes effect aboard a ship.")
                                      : (de ? " Wirkt erst bei einer Kolonie." : " Takes effect at a colony.");
         }
     }

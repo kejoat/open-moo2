@@ -246,7 +246,7 @@ TEST_CASE("rules screen: a setting of the galaxy is one row, a click takes the n
     CHECK(screen.state().enabled.empty());
     // The line at the bottom tells what the chosen step does.
     screen.handle(key(ui::Key::down));
-    CHECK(screen.bottom_line() == "How many planets the stars have. A click takes the next step.");
+    CHECK(screen.bottom_line() == "How many planets the stars have. Click for the next setting.");
     screen.handle(key(ui::Key::space));
     CHECK(screen.bottom_line() == "Stars have about a third more planets.");
     // No space monsters: the row below it stays as it is and says why (#1697).

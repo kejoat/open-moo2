@@ -80,7 +80,7 @@ TEST_CASE("leader words: the two skills against spies follow the bug fixes (#811
     // In the pool or on the way the guard does not work yet, the defence does; a ship officer has no colony to guard.
     CHECK(words({guard, full}, kPlainReader, 0, en, false) ==
           "Defends against spies (+2), at a colony also against telepaths.");
-    CHECK(words({guard}, kPlainReader, 0, en, false) == "Keeps telepaths off once at a colony.");
+    CHECK(words({guard}, kPlainReader, 0, en, false) == "Keeps telepaths off when posted to a colony.");
     CHECK(words({guard, full}, kPlainReader, 0, en, false, 0) == "Defends against foreign spies with +2.");
     CHECK(words({full}, kPlainReader, 0, en, false) == "Defends against foreign spies with +2.");
     for (const auto& fixes : {std::vector<std::string>{}, {hunter}, {guard}, {full}, {hunter, guard, full}}) {
@@ -138,7 +138,7 @@ TEST_CASE("leader words: what works at the post only says so", "[ui][leaders]") 
     CHECK(ui::skill_words(rules, 12, idle, Language::german) ==
           "Bringt 10 % mehr Nahrung. Wirkt erst bei einer Kolonie.");
     CHECK(ui::skill_words(rules, 52, officer, Language::english) ==
-          "The beam weapons of the fleet hit better (+5). Works once aboard.");
+          "The beam weapons of the fleet hit better (+5). Takes effect aboard a ship.");
     CHECK(ui::skill_words(rules, 52, {.kind = 0, .level = 0, .at_post = true}, Language::english) ==
           "The beam weapons of the fleet hit better (+5).");
     CHECK(ui::skill_words(rules, 36, idle, Language::english) ==

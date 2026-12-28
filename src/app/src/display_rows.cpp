@@ -37,7 +37,7 @@ std::optional<ui::Bilingual> DisplayRows::note(const ui::SettingRow& row) const 
     if (!start_is_set_ || row.topic != kShownAsTopic) {
         return std::nullopt;
     }
-    return ui::Bilingual{"Counts only until you quit: at the start the command line decides.",
+    return ui::Bilingual{"Applies only until you quit: at the next start the command line decides again.",
                          "Gilt nur, bis du das Spiel beendest: Beim Start entscheidet die Befehlszeile."};
 }
 

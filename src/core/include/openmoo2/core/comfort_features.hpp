@@ -201,7 +201,7 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Schätzt grob, wie ein Kampf ausgeht, nach dem, was du weißt: bei der Wahl des Angriffs und im Flottenfenster, "
      "wenn der Zeiger auf einem Stern mit Gegnern steht."},
     {"undo_orders", &ComfortFeatures::undo_orders, "Take back orders", "Befehle zurücknehmen",
-     "{undo} takes back the last order of the turn: map, fleet window, colony, lists of colonies and planets, leaders, "
+     "{undo} takes back the last order of the turn: map, fleet panel, colony, lists of colonies and planets, leaders, "
      "races.",
      "{undo} nimmt den letzten Befehl zurück: Karte, Flottenfenster, Kolonie, Kolonie- und Planetenliste, Anführer, "
      "Völker."},
@@ -290,28 +290,28 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "{run_turns} beendet einen Spielzug nach dem anderen, bis etwas deine Entscheidung braucht; jede Taste und jeder "
      "Klick hält an."},
     {"stop_arrivals", &ComfortFeatures::stop_arrivals, "Arrivals", "Ankünfte",
-     "Running turns stops when one of your ships has arrived at a star.",
+     "The run stops when one of your ships has arrived at a star.",
      "Der Durchlauf hält an, wenn eines deiner Schiffe an einem Stern angekommen ist."},
     {"stop_fleets", &ComfortFeatures::stop_fleets, "Fleets of others", "Fremde Flotten",
-     "Running turns stops when a fleet of another empire flies to a star with your colony, and when it is there.",
+     "The run stops when a fleet of another empire flies to a star with your colony, and when it is there.",
      "Der Durchlauf hält an, wenn eine fremde Flotte zu einem Stern mit deiner Kolonie fliegt und wenn sie dort ist."},
     {"stop_battles", &ComfortFeatures::stop_battles, "Battles", "Kämpfe",
-     "Running turns stops after a battle, a lost colony or lost ships.",
+     "The run stops after a battle, a lost colony or lost ships.",
      "Der Durchlauf hält nach einem Kampf, einer verlorenen Kolonie oder verlorenen Schiffen an."},
     {"stop_diplomacy", &ComfortFeatures::stop_diplomacy, "Diplomacy", "Diplomatie",
-     "Running turns stops when another empire speaks to you or a treaty changes.",
+     "The run stops when another empire speaks to you or a treaty changes.",
      "Der Durchlauf hält an, wenn ein anderes Reich zu dir spricht oder sich ein Vertrag ändert."},
     {"stop_leaders", &ComfortFeatures::stop_leaders, "Leaders", "Anführer",
-     "Running turns stops when a leader reaches a new level, is dismissed or joins you.",
+     "The run stops when a leader reaches a new level, is dismissed or joins you.",
      "Der Durchlauf hält an, wenn ein Anführer eine neue Stufe erreicht, entlassen wird oder zu dir stößt."},
     {"stop_spies", &ComfortFeatures::stop_spies, "Spies", "Spione",
-     "Running turns stops when your spies or those of others report something.",
+     "The run stops when your spies or those of others report something.",
      "Der Durchlauf hält an, wenn deine Spione oder die anderer etwas melden."},
     {"stop_events", &ComfortFeatures::stop_events, "Events", "Ereignisse",
-     "Running turns stops at a random event, a monster or a wave of invaders.",
+     "The run stops at a random event, a monster or a wave of invaders.",
      "Der Durchlauf hält bei einem Zufallsereignis, einem Monster oder einer Invasionswelle an."},
     {"stop_summary", &ComfortFeatures::stop_summary, "Turn summary", "Übersicht nach dem Spielzug",
-     "Running turns stops when the turn summary would open by itself.",
+     "The run stops when the turn summary would open by itself.",
      "Der Durchlauf hält an, wenn sich die Übersicht des Spielzugs von selbst öffnen würde."},
 });
 

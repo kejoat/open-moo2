@@ -72,7 +72,7 @@ inline constexpr std::array<ColourSightChoice, 5> kColourSights{{
     {ColourSight::red_green, "red_green", true, true, "Red-green", "Rot-Grün"},
     {ColourSight::blue_yellow, "blue_yellow", true, false, "Blue-yellow", "Blau-Gelb"},
     {ColourSight::none, "none", true, false, "No colours", "Keine Farben"},
-    {ColourSight::own, "own", false, false, "Own choice", "Eigene Wahl"},
+    {ColourSight::own, "own", false, false, "Custom", "Eigene Wahl"},
 }};
 inline constexpr std::string_view kColourSightEnglish = "Colour blindness";
 inline constexpr std::string_view kColourSightGerman = "Farbenblindheit";

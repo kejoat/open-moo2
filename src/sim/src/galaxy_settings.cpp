@@ -16,7 +16,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "Planeten",
      "How many planets, gas giants and asteroid belts the stars have.",
      "Wie viele Planeten, Gasriesen und Asteroidengürtel die Sterne haben.",
-     "How many planets the stars have. A click takes the next step.",
+     "How many planets the stars have. Click for the next setting.",
      "Wie viele Planeten die Sterne haben. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.very_rare_planets", "very rare", "sehr selten"},
        {"opt.galaxy.rare_planets", "rare", "selten"},
@@ -30,7 +30,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "Planetengröße",
      "How large the planets outside the home worlds tend to be.",
      "Wie groß die Planeten außerhalb der Heimatwelten meist sind.",
-     "How large planets are. A click takes the next step.",
+     "How large planets are. Click for the next setting.",
      "Wie groß Planeten sind. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.smaller_planets", "smaller", "kleiner"},
        {"", "original", "Original"},
@@ -40,7 +40,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "How rich in minerals the planets outside the home worlds tend to be. Gravity follows the minerals.",
      "Wie mineralreich die Planeten außerhalb der Heimatwelten meist sind. Die Schwerkraft folgt den "
      "Mineralien.",
-     "How rich in minerals planets are. A click takes the next step.",
+     "How rich in minerals planets are. Click for the next setting.",
      "Wie mineralreich Planeten sind. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.poorer_minerals", "poorer", "ärmer"},
        {"", "original", "Original"},
@@ -49,7 +49,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "Klimazonen",
      "\"Harsher\": climates without food are more common. \"Friendlier\": climates with food are more common.",
      "\"Rauer\": Klimazonen ohne Nahrung sind häufiger. \"Milder\": Klimazonen mit Nahrung sind häufiger.",
-     "How often planets give food. A click takes the next step.",
+     "How often planets give food. Click for the next setting.",
      "Wie oft Planeten Nahrung geben. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.harsher_climates", "harsher", "rauer"},
        {"", "original", "Original"},
@@ -59,7 +59,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "How many systems hold something special: wormholes, gold, gems, natives, artifacts and the like.",
      "Wie viele Systeme etwas Besonderes bergen: Wurmlöcher, Gold, Edelsteine, Eingeborene, Artefakte und "
      "Ähnliches.",
-     "How many systems hold something special. A click takes the next step.",
+     "How many systems hold something special. Click for the next setting.",
      "Wie viele Systeme etwas Besonderes bergen. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.very_rare_specials", "very rare", "sehr selten"},
        {"opt.galaxy.rare_specials", "rare", "selten"},
@@ -71,7 +71,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      7},
     {"No space monsters",
      "Keine Weltraummonster",
-     "No planet is guarded by a space monster. While this is on, the next row has no meaning. The guardian of "
+     "No planet is guarded by a space monster. While this is on, the next row has no effect. The guardian of "
      "Orion stays.",
      "Kein Weltraummonster bewacht einen Planeten. Solange das an ist, hat die nächste Zeile keine Bedeutung. "
      "Der Wächter von Orion bleibt.",
@@ -85,7 +85,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "and rich, so more monsters mean more good planets, too.",
      "Wie viele Monster Planeten bewachen. Ihre Zahl hängt auch von der Schwierigkeit ab. Ein bewachter "
      "Planet ist groß und reich: Mehr Monster heißt auch mehr gute Planeten.",
-     "How many space monsters guard planets. A click takes the next step.",
+     "How many space monsters guard planets. Click for the next setting.",
      "Wie viele Weltraummonster Planeten bewachen. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.very_rare_space_monsters", "very rare", "sehr selten"},
        {"opt.galaxy.rare_space_monsters", "rare", "selten"},
@@ -101,7 +101,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "\"Guaranteed planets in home systems\" there are at least two.",
      "Wie viele Planeten jedes Heimatsystem sicher hat. Im Original kann es nur einer sein. Mit der Korrektur "
      "\"Garantierte Planeten in Heimatsystemen\" sind es mindestens zwei.",
-     "How many planets a home system has. A click takes the next step.",
+     "How many planets a home system has. Click for the next setting.",
      "Wie viele Planeten ein Heimatsystem hat. Ein Klick nimmt die nächste Stufe.",
      {{{"", "original", "Original"},
        {"opt.galaxy.richer_home_systems", "4 planets", "4 Planeten"},
@@ -110,7 +110,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "Abstand der Heimatsysteme",
      "How far apart the empires start. \"Farther\" counts only as far as the map has room for it.",
      "Wie weit die Reiche voneinander beginnen. \"Weiter\" gilt nur, soweit die Karte Platz dafür hat.",
-     "How far apart the empires start. A click takes the next step.",
+     "How far apart the empires start. Click for the next setting.",
      "Wie weit auseinander die Reiche beginnen. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.closer_homes", "closer", "näher"},
        {"", "original", "Original"},
@@ -118,12 +118,13 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
     {"Stars (factor)",
      "Sterne (Faktor)",
      "How many times the stars of the original the galaxy has. With more stars the map grows, so they stand as "
-     "far apart as before. With fewer it stays as large: the ways are longer, fewer empires have room, and the council "
+     "far apart as before. With fewer it stays as large: distances are longer, fewer empires have room, and the "
+     "council "
      "meets earlier.",
      "Wie viel mal so viele Sterne wie im Original die Galaxie hat. Mit mehr Sternen wächst die Karte, die Abstände "
      "bleiben also gleich. Mit weniger bleibt sie so groß: Die Wege sind länger, weniger Reiche haben Platz, und der "
      "Rat tagt früher.",
-     "How many times the stars of the original there are. A click takes the next step.",
+     "How many times the stars of the original there are. Click for the next setting.",
      "Wie viel mal so viele Sterne wie im Original es gibt. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.half_stars", "0.5", "0,5"},
        {"opt.galaxy.three_quarter_stars", "0.75", "0,75"},
@@ -140,7 +141,7 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      "21:9, 3 times for 32:9. The stars stand as far apart as before.",
      "Eine breite Galaxie füllt ein breites Fenster. Sie ist größer und hat mehr Sterne: knapp 1,5-mal so viele bei "
      "16:9, doppelt so viele bei 21:9, dreimal so viele bei 32:9. Ihre Abstände bleiben gleich.",
-     "The window the galaxy is made for. A click takes the next step.",
+     "The window the galaxy is made for. Click for the next setting.",
      "Für welches Fenster die Galaxie gemacht ist. Ein Klick nimmt die nächste Stufe.",
      {{{"", "original", "Original"},
        {"opt.galaxy.shape_16_9", "16:9", "16:9", "opt.galaxy.wide"},

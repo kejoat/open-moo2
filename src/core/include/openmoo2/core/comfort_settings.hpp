@@ -90,7 +90,7 @@ inline constexpr std::array<OverlayFlag, 9> kMoreOverlayFlags{{
      "Colonies list: how much food, industry and research every colony has left after its own use.",
      "Kolonieliste: wie viel Nahrung, Industrie und Forschung jeder Kolonie nach Abzug ihres Verbrauchs bleibt."},
     {"overlay_distances", &OverlaySettings::distances, "Planets: distance", "Planeten: Entfernung",
-     "Planets list: how far the nearest own colony is, in parsecs.",
+     "Planets list: how far your nearest colony is, in parsecs.",
      "Planetenliste: Entfernung zur nächsten eigenen Kolonie in Parsec."},
 }};
 
