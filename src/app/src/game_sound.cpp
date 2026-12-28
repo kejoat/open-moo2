@@ -3,7 +3,9 @@
 #include "game_sound.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,6 +34,14 @@ constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
 constexpr std::chrono::microseconds kPass{54'925};
 constexpr int kFullLevel = 127;  // the loudest on the card's scale
 constexpr std::chrono::microseconds kFrontWay{250'000};  // to silence in the background, and back
+// The Remake's additions (#1877): both tracks of a crossfade together stay about as loud as one, by the quarters of a
+// circle; before a film the old ones are gone as fast as the original's music.
+constexpr std::chrono::microseconds kCrossfade{1'200'000};
+constexpr std::chrono::microseconds kHurry{220'000};
+constexpr double kDucked = 0.45;                         // the music's share while it stands back
+constexpr std::chrono::microseconds kDuckDown{120'000};  // from full to there
+constexpr std::chrono::microseconds kDuckUp{900'000};
+constexpr std::chrono::microseconds kDuckMost{1'200'000};  // for one sound, however long
 constexpr std::chrono::microseconds kScreenTick{1'000'000 / ui::ScreenStack::kTicksPerSecond};
 
 // A volume in percent on the card's scale, and back as the original reads it, rounded down both times.
@@ -72,6 +82,10 @@ audio::Volumes volumes_of(const ComfortSettings& in_use) noexcept {
     return each.within(in_use.master_volume);
 }
 
+SoundFeatures features_of(const ComfortSettings& in_use) noexcept {
+    return {.crossfade = in_use.music_crossfade, .ducking = in_use.music_ducking};
+}
+
 // Music and effects of the player's data: one channel of music and the voices of the effects.
 GameSound::GameSound(content::DataFiles* files, bool silent, const audio::Volumes& volumes)
     : GameSound(files, sound_of_player(silent, true), volumes) {}
@@ -109,7 +123,9 @@ std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
 
 void GameSound::set_volumes(const audio::Volumes& volumes) {
     volumes_ = volumes;
-    if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
+    if (rising_) {
+        pass_crossfade({});        // the same place on the way to another volume
+    } else if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
         const int wanted = level_of(volumes.music);
         level_ = fade_step_ > 0 ? std::min(level_, wanted) : wanted;
     }
@@ -117,13 +133,107 @@ void GameSound::set_volumes(const audio::Volumes& volumes) {
 }
 
 void GameSound::apply_volumes() {
-    music_sink_->set_volume(heard(percent_for(level_)));
+    music_sink_->set_volume(music_level());
+    for (const Leaving& track : leaving_) {
+        track.sink->set_volume(heard(static_cast<int>(std::lround(volumes_.music * track.level() * duck_))));
+    }
     for (std::size_t c = 0; c < effect_sinks_.size(); ++c) {
         effect_sinks_[c]->set_volume(heard(volumes_.of(audio::group_of_entry(playing_[c].entry))));
     }
     if (film_ != nullptr) {
         static_cast<void>(film_->set_gain(heard(volumes_.films)));
     }
+}
+
+void GameSound::set_features(const SoundFeatures& features) {
+    features_ = features;
+}
+
+double GameSound::Leaving::level() const noexcept {
+    const double way = std::clamp(static_cast<double>(passed.count()) / static_cast<double>(length.count()), 0.0, 1.0);
+    return way >= 1.0 ? 0.0 : share * std::cos(way * std::numbers::pi / 2.0);
+}
+
+// The running track goes on in a queue of its own; the next one gets another sink.
+void GameSound::let_leave() {
+    const int whole = level_of(volumes_.music);
+    const double share = whole > 0 ? static_cast<double>(level_) / whole : 0.0;
+    leaving_.push_back({.sink = std::move(music_sink_), .share = share, .passed = {}, .length = kCrossfade});
+    if (spare_.empty()) {
+        music_sink_ = make_sink(0);
+    } else {
+        music_sink_ = std::move(spare_.back());
+        spare_.pop_back();
+    }
+    active_ = false;
+    finished_ = false;
+    samples_ = {};
+    level_ = 0;
+    fade_step_ = 0;
+    rising_.reset();
+}
+
+void GameSound::hurry_leaving() {
+    for (Leaving& track : leaving_) {
+        if (track.length - track.passed > kHurry) {
+            track.share = track.level();
+            track.passed = {};
+            track.length = kHurry;
+        }
+    }
+}
+
+void GameSound::close_leaving() {
+    for (Leaving& track : leaving_) {
+        track.sink->close();
+        spare_.push_back(std::move(track.sink));
+    }
+    leaving_.clear();
+}
+
+// Both ways of a crossfade.
+void GameSound::pass_crossfade(std::chrono::microseconds time) {
+    if (rising_) {
+        *rising_ += time;
+        const double way = static_cast<double>(rising_->count()) / static_cast<double>(kCrossfade.count());
+        if (way >= 1.0) {
+            rising_.reset();
+            level_ = level_of(volumes_.music);
+        } else {
+            level_ = static_cast<int>(std::lround(level_of(volumes_.music) * std::sin(way * std::numbers::pi / 2.0)));
+        }
+    }
+    for (Leaving& track : leaving_) {
+        track.passed += time;
+    }
+    const auto gone = std::ranges::partition(leaving_, [](const Leaving& t) { return t.passed < t.length; });
+    for (Leaving& track : gone) {
+        track.sink->close();
+        spare_.push_back(std::move(track.sink));
+    }
+    leaving_.erase(gone.begin(), gone.end());
+}
+
+// The music goes back quickly and comes again slowly.
+void GameSound::pass_ducking(std::chrono::microseconds time) {
+    const auto part = [&](std::chrono::microseconds way) {
+        return (1.0 - kDucked) * static_cast<double>(time.count()) / static_cast<double>(way.count());
+    };
+    if (back_for_.count() > 0) {
+        back_for_ = std::max(back_for_ - time, std::chrono::microseconds{0});
+        duck_ = std::max(kDucked, duck_ - part(kDuckDown));
+    } else {
+        duck_ = std::min(1.0, duck_ + part(kDuckUp));
+    }
+}
+
+bool GameSound::nearly_over() const {
+    if (loop_ || !active_ || rising_) {
+        return false;
+    }
+    const std::size_t left = music_sink_->is_clock() ? samples_.size() - fed_ + music_sink_->queued_bytes()
+                                                     : samples_.size() - std::min(samples_.size(), heard_until());
+    return left < format_.bytes_per_second() * static_cast<std::uint64_t>(kCrossfade.count()) / 1'000'000;
 }
 
 void GameSound::set_away(bool away) {
@@ -161,6 +271,7 @@ bool GameSound::start_music(audio::TrackId track, bool loop) {
     if (dead_) {  // no fade: the new connection would play the old track on
         next_.reset();
         close_music();
+        close_leaving();
         return false;
     }
     const auto found = find_track(track, loop);
@@ -169,6 +280,16 @@ bool GameSound::start_music(audio::TrackId track, bool loop) {
         return false;
     }
     if (active_ && !(finished_ && !loop_) && level_ > 0) {
+        if (features_.crossfade) {
+            next_.reset();
+            let_leave();
+            if (!open_track(*found)) {
+                return false;
+            }
+            fade_step_ = 0;
+            rising_ = std::chrono::microseconds{0};
+            return true;
+        }
         OPENMOO2_LOG_DEBUG("audio", "music track {} waits until the one before has gone down", track);
         next_ = *found;
         fade_step_ = -kMusicStep;
@@ -183,7 +304,7 @@ bool GameSound::open_track(const Track& track) {
         return false;
     }
     level_ = 0;
-    music_sink_->set_volume(0);
+    music_sink_->set_volume(music_level());
     if (!music_sink_->open(track.format)) {
         return false;  // no sound device: the game goes on silently
     }
@@ -195,6 +316,7 @@ bool GameSound::open_track(const Track& track) {
     finished_ = false;
     active_ = true;
     fade_step_ = kMusicStep;
+    rising_.reset();
     fade_clock_ = {};
     OPENMOO2_LOG_DEBUG("audio", "music track {} starts, loop={}, {} Hz, {} channels", track.id, loop_, format_.rate,
                        format_.channels);
@@ -205,8 +327,10 @@ bool GameSound::open_track(const Track& track) {
 // The music goes down and ends; at once when nobody hears it.
 void GameSound::stop_music() {
     next_.reset();
+    hurry_leaving();
     if (active_ && level_ > 0 && volumes_.music > 0) {
         fade_step_ = -kStopStep;
+        rising_.reset();
         return;
     }
     close_music();
@@ -222,9 +346,13 @@ void GameSound::close_music() {
     samples_ = {};
     level_ = 0;
     fade_step_ = 0;
+    rising_.reset();
 }
 
 bool GameSound::music_playing() const {
+    if (features_.crossfade && nearly_over()) {
+        return false;  // the next one can begin, this one goes on below it
+    }
     return next_ || (active_ && fade_step_ >= 0 && (loop_ || !finished_));
 }
 
@@ -245,12 +373,12 @@ void GameSound::fade_music(std::chrono::microseconds passed) {
             }
             return;
         }
-        music_sink_->set_volume(heard(percent_for(level_)));
+        music_sink_->set_volume(music_level());
     }
 }
 
 int GameSound::music_level() const noexcept {
-    return active_ ? heard(percent_for(level_)) : 0;
+    return active_ ? heard(static_cast<int>(std::lround(percent_for(level_) * duck_))) : 0;
 }
 
 void GameSound::tick() {
@@ -272,6 +400,11 @@ void GameSound::pass(std::chrono::microseconds time) {
     }
     if (front_ != (away_ ? std::chrono::microseconds{0} : kFrontWay)) {
         front_ = std::clamp(front_ + (away_ ? -time : time), std::chrono::microseconds{0}, kFrontWay);
+        apply_volumes();
+    }
+    if (rising_ || !leaving_.empty() || back_for_.count() > 0 || duck_ < 1.0) {
+        pass_crossfade(time);
+        pass_ducking(time);
         apply_volumes();
     }
     if (active_ && fade_step_ != 0) {
@@ -341,6 +474,7 @@ void GameSound::reconnect() {
     const std::size_t place = active_ ? heard_until() : 0;
     OPENMOO2_LOG_INFO("audio", "the sound server answers: a new connection");
     system_.drop();
+    close_leaving();
     std::ranges::fill(playing_, Playing{});
     std::ranges::fill(left_, std::size_t{0});
     const bool opened = music_sink_->open(active_ ? format_ : kTrial);
@@ -454,6 +588,11 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     sink.queue(clip->data);
     playing_[pick] = {entry, clip->data, {rate, clip->channels}, ++effects_started_};
     left_[pick] = sink.queued_bytes();
+    if (features_.ducking && audio::music_steps_back_for(entry)) {
+        const std::uint64_t sounds =
+            1'000'000 * clip->data.size() / std::max<std::uint64_t>(1, playing_[pick].format.bytes_per_second());
+        back_for_ = std::max(back_for_, std::min(kDuckMost, std::chrono::microseconds{sounds}));
+    }
     OPENMOO2_LOG_TRACE("audio", "effect {} on channel {}, pitch {}", entry, pick, pitch);
     return true;
 }
