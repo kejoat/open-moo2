@@ -470,10 +470,16 @@ TEST_CASE(
     bool warned = false;
     for (int rest = 0; !warned && play.ticks < kMostTicks; ++rest) {
         play.step();
-        if (rest < 40 || play.ticks % 4 != 0 || !play.guide->layer().shown()) {
+        if (rest < 40 || play.ticks % 4 != 0) {
             continue;
         }
         rest = 0;
+        if (!play.guide->layer().shown()) {  // a window of the game between two boxes
+            if (play.stack.top()->name() != "galaxy-map") {
+                play.stack.handle(key(ui::Key::escape));
+            }
+            continue;
+        }
         auto* battle = dynamic_cast<ui::TacticalScreen*>(play.stack.top());
         if (battle == nullptr || battle->run() == nullptr || !battle->waiting()) {
             click(play, box_button(play, 0));
