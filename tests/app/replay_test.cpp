@@ -28,6 +28,10 @@
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/lettering.hpp"
+#include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/replay_bar.hpp"
+#include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -567,11 +571,46 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         auto screen = app::ReplayScreen::open(s);
         REQUIRE(screen.has_value());
         const render::Rect low = (*screen)->button(app::ReplayButton::forward);
-        CHECK((*screen)->button(app::ReplayButton::play).y == 454);
+        CHECK((*screen)->button(app::ReplayButton::play).y == 451);
         for (const render::Size canvas : {render::Size{640, 480}, {960, 540}, {840, 525}, {1280, 720}}) {
             (*screen)->set_canvas(canvas);
             const render::Rect now = (*screen)->button(app::ReplayButton::forward);
-            CHECK(now == render::Rect{low.x + (canvas.w - 640) / 2, low.y + canvas.h - 480, low.w, low.h});
+            CHECK(now.y == low.y + canvas.h - 480);
+            // The bar covers nothing of the map but its bar of buttons and the TURN button (#1894).
+            const auto places = ui::ReplayBarPlaces::for_map(ui::MapLayout::for_canvas(canvas));
+            const render::ClipRect window = ui::MapLayout::for_canvas(canvas).area();
+            ui::Surface alone;
+            ui::Surface with_bar;
+            alone.set_size(canvas);
+            with_bar.set_size(canvas);
+            REQUIRE((*screen)->map() != nullptr);
+            (*screen)->map()->draw(alone);
+            (*screen)->draw(with_bar);
+            int covered = 0;
+            int in_bar = 0;
+            for (std::int32_t y = 0; y < canvas.h; ++y) {
+                for (std::int32_t x = 0; x < canvas.w; ++x) {
+                    const render::Point at{x, y};
+                    const bool sky = x >= window.x1 && x <= window.x2 && y >= window.y1 && y <= window.y2;  // it moves
+                    if (!sky && alone.pixels().at(at) != with_bar.pixels().at(at)) {
+                        ++(places.bar.contains(at) || places.turn.contains(at) ? in_bar : covered);
+                    }
+                }
+            }
+            CHECK(covered == 0);
+            CHECK(in_bar > 1000);
+            // Every word fits its button, in both languages.
+            for (const Language language : {Language::english, Language::german}) {
+                (*screen)->player().session().language = language;
+                for (std::size_t i = 0; i < app::kReplayButtons; ++i) {
+                    const auto button = static_cast<app::ReplayButton>(i);
+                    const std::string word = ui::upper_utf8((*screen)->label(button));
+                    const std::int32_t room = (*screen)->button(button).w - 10;
+                    INFO(word << " in " << room);
+                    CHECK(ui::can_letter(word));
+                    CHECK(ui::fitted_word(word, ui::kMetalLetters, room).size.w <= room);
+                }
+            }
             (*screen)->player().go_to(0);
             for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
                 ui::InputEvent e;

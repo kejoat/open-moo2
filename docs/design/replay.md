@@ -10,6 +10,11 @@ The galaxy map plays the game from the first recorded turn, only to watch: nothi
 is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 turns, three speeds, the view and Leave
 (keys: Space, Left / Right, Page Up / Page Down, + or -, V, Escape).
 
+**The bar's look (#1894, `ui/replay_bar.hpp`):** it stands exactly in the place of the map's own bar of buttons, and its metal is that bar's: the ends and
+ribs of the player's frame picture, put together at run time as for a wide map. The status line has a recessed field, made from the one around the date at the top
+of the right panel; the buttons stand in sockets below it, in the middle where ZOOM is. Leave stands in the recess of TURN. So nothing else of the map is
+covered: the rails, the right panel and the border go on around the bar at every size. On a map less than 700 columns wide the buttons are a little narrower.
+
 While the game runs the map shows what the player who watches could see then. When the recording saw the end of the
 game, the view button goes through the empires and the whole map. No windows of a turn open here, so the panel counts new
 ships at once, while the game itself waits until the windows are read (#1450).
