@@ -3272,7 +3272,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
                                                           : std::move(next);
     }
     ui::LandingTexts texts = ui::landing_texts(**e, facts);
-    auto sound = [&session](audio::Effect effect) { session.pending_effects.push_back({.effect = effect}); };
+    auto sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
     OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
                       planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
     return ui::Transition::push(
