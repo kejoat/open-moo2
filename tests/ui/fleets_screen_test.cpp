@@ -946,9 +946,13 @@ TEST_CASE("fleets screen: in Classic a press that marks a ship still clicks SCRA
         ++questions;
         return ui::Transition::stay();
     };
+    auto art = std::make_shared<ui::FleetsArt>(*screen_art());
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {60, 24};
+    art->pressed.at(6) = picture;  // SCRAP: without its picture it is no button
     ui::ScreenStack stack;
     stack.set_original_keys([original] { return original; });
-    stack.push(std::make_unique<ui::FleetsScreen>(order_view(), screen_art(), hooks));
+    stack.push(std::make_unique<ui::FleetsScreen>(order_view(), art, hooks));
     send(stack, ui::InputEvent::Type::mouse_down, ui::fleets_cell_at(0));
     send(stack, ui::InputEvent::Type::mouse_move, ui::kFleetsScrapAt);
     send(stack, ui::InputEvent::Type::mouse_up, ui::kFleetsScrapAt);

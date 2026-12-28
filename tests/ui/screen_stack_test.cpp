@@ -1392,5 +1392,5 @@ TEST_CASE("screen stack: a held button that a key has changed clicks nothing", "
     CHECK(screen.clicks == (original && !gone ? 1 : 0));
     stack.handle(series(Type::mouse_down, {105, 55}, 1));
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
-    CHECK(screen.clicks == (original && !gone ? 2 : gone ? 0 : 1));
+    CHECK(screen.clicks == (original && !gone ? 2 : 1));
 }

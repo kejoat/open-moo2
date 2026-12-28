@@ -1164,6 +1164,9 @@ TEST_CASE("audience scene: Classic knows no key but Enter", "[ui][audience][clas
 TEST_CASE("audience scene: Escape with a line held chooses nothing in the menu that comes back", "[ui][audience]") {
     auto owned = std::make_unique<ui::AudienceScreen>(talking_view(), art_with_menus());
     ui::AudienceScreen& screen = *owned;
+    ui::AudienceHandlers h;
+    h.send = [](const sim::Command&, bool) { return sim::CommandResult{}; };
+    screen.set_handlers(h);
     skip_entrance(screen);
     ui::ScreenStack stack;
     stack.push(std::move(owned));
