@@ -17,7 +17,7 @@ three buttons.
 | folders | the folders and saves of a folder, nothing else | OPEN, UP, CANCEL |
 
 - A click on a save loads it, as in the original's list. LOAD takes the bright one: the slot used last, else the save written last.
-- **The save written last stands first,** in every place and at every opening; files of the same time keep the order of the slots. So a list that is still being read only grows at its end.
+- **The save written last stands first,** in every place and at every opening; files of the same time keep the order of the slots. The date is that of the file, also when it lies in the future (#1853). So a list that is still being read only grows at its end.
 - Empty slots have no line; the slot's number stands at the right.
 - CANCEL, Escape and the right button go one page back; from the first page, playthroughs or saves, back to the menu.
 - LOAD GAME of the main menu is never dark: the first game may lie on a stick.
@@ -46,7 +46,7 @@ A place with the saves of two or more games begins with them, the one played las
 
 | Place | Files |
 |---|---|
-| Current Saves | the slots 1 to 10 (of a slot with both formats the newer file), the older files of such slots, quick, automatic and all other saves |
+| Current Saves | the slots 1 to 10 (of a slot with both formats the newer file), the older files of such slots (under their file name when nobody knows which is newer), quick, automatic and all other saves |
 | Backups | the kept games and the `.backup` files that hold a game |
 | Original Game | the slots of the original's folder; only when there is one |
 | Last Folder | the folder chosen last (`game_load_folder` in `[remembered]`); only when there is one |

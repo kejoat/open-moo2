@@ -128,7 +128,7 @@ struct Player {
         entered = clock;
         g.session.own_files = std::make_shared<app::OwnFiles>();
         if (!file.empty()) {
-            g.session.own_files->loaded_at = fs::last_write_time(file);
+            g.session.own_files->loaded_at = app::written_at(file);
         }
         show();
     }
@@ -469,7 +469,7 @@ TEST_CASE("kept games: whatever a player does, no end of a way is lost beyond th
                     // the state it was loaded from.
                     const bool own = p.cut && file == target && state.moment.game == p.now.game &&
                                      state.moment.run == p.now.run && state.moment.date <= p.now.date &&
-                                     (!loaded_at || state.time < *loaded_at || state.time > p.entered);
+                                     (!loaded_at || state.time < loaded_at->time || state.time > p.entered);
                     if (!own && std::ranges::none_of(left, [&](const Written& l) { return covers(l, state, p.cut); })) {
                         lost.push_back(state);
                     }
