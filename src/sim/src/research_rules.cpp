@@ -112,8 +112,15 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
                                       ": a branch ends in a repeatable field (75..82), not with 0 after field " +
                                       std::to_string(field)};
                 }
-                OPENMOO2_LOG_WARN("sim", "{}: the branch ends at field {} without a repeatable field",
-                                  rule_at(f, "research.field", at, 1), field);
+                // Own tables of the player and a running game are named (#2078) and keep the 0.
+                if (tell_kept({.where = rule_at(f, "research.field", at, 1),
+                               .value = 0,
+                               .lowest = kFirstRepeatField,
+                               .highest = kResearchFields - 1,
+                               .used = 0})) {
+                    OPENMOO2_LOG_WARN("sim", "{}: the branch ends at field {} without a repeatable field",
+                                      rule_at(f, "research.field", at, 1), field);
+                }
             }
             field = next;
         }

@@ -193,10 +193,12 @@ message (exit code 1); the message of a missing folder lists every place that wa
 **Your own tables** (another folder, or changed files beside the program): the program sees that they are not those it was built with; line ends do not count, a
 changed comment does. A game saved with them carries a mark, and loading it with other tables tells you so ([`../design/remake-save.md`](../design/remake-save.md)
 "Other rules"). Numbers that never lead to a galaxy (stars out of each other's reach, no orbit for a body, no food anywhere) end the start of a game with a message; the log
-names the tables to look at ([`../re/galaxy-generator.md`](../re/galaxy-generator.md) "Loops and their limits"). The branches of `research.field` must come to an end.
+names the tables to look at ([`../re/galaxy-generator.md`](../re/galaxy-generator.md) "Loops and their limits"). The branches of `research.field` must come to an end, each in a repeatable field (75 to 82), and every
+field from 1 on needs a price of at least 1.
 
-Limits narrowed since #1983 (16-bit prices and sizes, numbers kept in a byte, at most so many leaders, technologies that exist, each research branch once) are
-limited: the program opens, the log and a box name file, line, value and what is allowed, and sums stop in 16 bits as with mods. A number outside a table's
+Limits narrowed since #1983 (16-bit prices and sizes, numbers kept in a byte, at most so many leaders, technologies that exist, each research branch once, a price for every
+research field) are
+limited: the program opens, the log and a box name file, line, value and what is allowed, and sums stop in 16 bits as with mods. A research branch that stops before a repeatable field is named the same way and ends there. A number outside a table's
 first range still stops the start with a message.
 
 ## For programmers
