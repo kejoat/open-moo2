@@ -1142,10 +1142,12 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
 
     MapMarks marks = viewport.marks;
-    const std::vector<StarSigns> signs = access_signs() && viewport.signs != nullptr ? *viewport.signs
-                                         : access_signs() ? layout_map_signs(surface.pixels().size(), art, view,
-                                                                             viewport, fleet_boxes(art, view, viewport))
-                                                          : std::vector<StarSigns>{};
+    const bool kept = access_signs() && viewport.signs != nullptr;
+    const std::vector<StarSigns> placed =
+        access_signs() && !kept
+            ? layout_map_signs(surface.pixels().size(), art, view, viewport, fleet_boxes(art, view, viewport))
+            : std::vector<StarSigns>{};
+    const std::vector<StarSigns>& signs = kept ? *viewport.signs : placed;
     const auto marked_name = [&](std::optional<std::size_t> star) {
         if (star && has_map_name(view, *star)) {
             draw_star_name(surface, art, view, viewport, *star, signs,
@@ -1737,6 +1739,17 @@ std::int64_t way_to(render::Point from, render::Point to, MarkStep step) noexcep
 
 }  // namespace
 
+// Which view the map shows, with which pictures, on which canvas, from where.
+GalaxyMapScreen::SpotsOf GalaxyMapScreen::picture_of_map() const noexcept {
+    const auto& fine = viewport_.fine;
+    return {.view = view_number_,
+            .art = art_.get(),
+            .canvas = {canvas_width(), canvas_height()},
+            .look = {fine ? fine->scale : static_cast<double>(viewport_.scale),
+                     fine ? fine->corner.x : static_cast<double>(viewport_.x),
+                     fine ? fine->corner.y : static_cast<double>(viewport_.y), fine ? 1.0 : 0.0}};
+}
+
 const std::vector<GalaxyMapScreen::Spot>& GalaxyMapScreen::spots() const {
     find_spots();
     return spots_;
@@ -1750,13 +1763,7 @@ const std::vector<GalaxyMapScreen::Spot>& GalaxyMapScreen::star_spots() const {
 // Where a click meets each star and each fleet: its middle, else the free point nearest to it. What is covered whole
 // the mouse cannot choose either.
 void GalaxyMapScreen::find_spots() const {
-    const auto& fine = viewport_.fine;
-    const SpotsOf now{.view = view_number_,
-                      .art = art_.get(),
-                      .canvas = {canvas_width(), canvas_height()},
-                      .look = {fine ? fine->scale : static_cast<double>(viewport_.scale),
-                               fine ? fine->corner.x : static_cast<double>(viewport_.x),
-                               fine ? fine->corner.y : static_cast<double>(viewport_.y), fine ? 1.0 : 0.0}};
+    const SpotsOf now = picture_of_map();
     if (spots_of_ == now) {
         return;
     }
@@ -2447,6 +2454,7 @@ void GalaxyMapScreen::rename_star(std::size_t star, const std::string& name) {
     if (star < view_.stars.size()) {
         view_.stars[star].name = name;
         star_most_old_ = true;
+        ++view_number_;  // what is placed by the names is placed anew
     }
 }
 
@@ -2554,10 +2562,31 @@ void GalaxyMapScreen::renew_overlays(sim::MapOverlayView data) {
 // While the map glides each keeps the place beside its star it had; only a new star gets its signs placed.
 void GalaxyMapScreen::hold_signs(render::Size canvas) {
     viewport_.signs = nullptr;
-    if (!access_signs() || !viewport_.fine || !(gliding() || visiting()) || !art_) {
+    if (!access_signs() || !art_) {
         held_signs_.reset();
+        signs_of_.reset();
         return;
     }
+    if (!viewport_.fine || !(gliding() || visiting())) {  // the map rests: placed once, kept until it changes
+        held_signs_.reset();
+        const std::optional<render::Point> whole = viewport_.fine ? viewport_.fine->whole_corner : std::nullopt;
+        SignsOf now{.map = picture_of_map(),
+                    .look = {static_cast<double>(viewport_.scale), static_cast<double>(viewport_.whole_scale),
+                             static_cast<double>(viewport_.zoom_cap), whole ? static_cast<double>(whole->x) : -1e9,
+                             whole ? static_cast<double>(whole->y) : -1e9},
+                    .language = access_language(),
+                    .limited = viewport_.star_most != nullptr};
+        now.map.canvas = canvas;
+        if (signs_of_ != now) {
+            signs_of_ = now;
+            ++sign_layouts_;
+            placed_signs_ = std::make_shared<std::vector<StarSigns>>(
+                layout_map_signs(canvas, *art_, view_, viewport_, fleet_boxes(*art_, view_, viewport_)));
+        }
+        viewport_.signs = placed_signs_.get();
+        return;
+    }
+    signs_of_.reset();  // the gliding map's list takes the place of the kept one
     const auto at_star = [this](std::size_t i) { return viewport_.to_screen(view_.stars[i].x, view_.stars[i].y); };
     const auto move = [](StarSigns& s, render::Point by) {
         if (s.letter) {
