@@ -15,6 +15,7 @@
 
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/tooltips.hpp"
 
 using namespace openmoo2;
@@ -204,7 +205,10 @@ TEST_CASE("long bar: not in Classic, not in a narrow window, not with the switch
     const auto six = [&](Map& m, render::Size canvas) {
         CHECK_FALSE(m.screen.long_bar());
         CHECK_FALSE(m.screen.bar_button_at(middle(design)));
-        CHECK(m.screen.mark_fields().places.size() < 1000);
+        // Nothing of them for the keyboard either, not even an empty place.
+        const ui::MarkFields marks = m.screen.mark_fields();
+        CHECK(std::ranges::find(marks.places, design) == marks.places.end());
+        CHECK(std::ranges::none_of(marks.places, [](const render::Rect& r) { return r.empty(); }));
         const MapLayout l = MapLayout::for_canvas(canvas);
         CHECK(m.click(middle(l.place(ui::kFleetsButton))) == "fleets ");
         CHECK(m.click(middle(l.place(ui::kInfoButton))) == "info ");
@@ -238,7 +242,10 @@ TEST_CASE("long bar: the help of the original's buttons follows them", "[ui][gal
     const ui::ScreenHelp help = ui::help::galaxy_map(canvas, true);
     constexpr std::array<std::size_t, ui::kPaintedBar> kRecords{293, 294, 295, 297, 298, 299};
     for (std::size_t k = 0; k < kOriginal.size(); ++k) {
-        CHECK(help.record_at(middle(l.place(kOriginal.at(k)))) == kRecords.at(k));
+        const render::Point at = middle(l.place(kOriginal.at(k)));
+        CHECK(help.record_at(at) == kRecords.at(k));
+        // The same for a box over the map, whose own frame starts elsewhere.
+        CHECK(ui::help::map_popup(canvas, {100, 0}, {}, true).record_at({at.x - 100, at.y}) == kRecords.at(k));
     }
     CHECK(help.record_at(middle(l.place(ui::kZoomInButton))) == 300U);
     CHECK(help.record_at(middle(l.place(ui::kTurnButton))) == 296U);
@@ -259,6 +266,9 @@ TEST_CASE("long bar: the words about the new buttons", "[ui][galaxy][map_bar]") 
             const ui::BarButtonHelp help = ui::bar_button_help(b, "Q", language);
             CHECK_FALSE(help.title.empty());
             CHECK(help.text.find("Q") != std::string::npos);
+            // The page of the settings by its name there.
+            const auto page = ui::settings_page_info(ui::SettingsPage::interface_page).title.in(language);
+            CHECK(help.text.find(page) != std::string::npos);
         }
     }
 }
