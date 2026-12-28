@@ -349,7 +349,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.ai.better_shield: An old shield counts less, not a better one
 ##    fix.ai.character_picks: Characters fit the race picks
 ##    fix.ai.colony_worth_flags: Computer players rate colonies by their own race
-##    fix.ai.design_rival: Computer players arm against whom they know
+##    fix.ai.design_rival: Computer players arm against empires they know
 ##    fix.ai.fighter_space: Fighters take the space they need
 ##    fix.ai.heavy_mount: Heavy mounts only where they are allowed
 ##    fix.ai.secret_attacks: Secret attacks also after the first
@@ -394,7 +394,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.combat.jump_reach: Jump reaches 20 squares
 ##    fix.combat.last_ship_ends_turn: T ends the last ship's turn, too
 ##    fix.combat.lost_colony_retreat: Ships leave a colony that is gone
-##    fix.combat.minefield_winner: Who is left after a minefield wins
+##    fix.combat.minefield_winner: Whoever survives a minefield can win
 ##    fix.combat.missile_field_share: The missile field stops half
 ##    fix.combat.modes_hold_fire: No shot with SCAN or BOARD
 ##  * fix.combat.out_of_range_reads: Ground battery shots are not lost
@@ -415,7 +415,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.design.refit_value: Value of a finished refit
 ##    fix.design.tech_of_player_zero: Computer players design with their own technologies
 ##    fix.diplomacy.counter_overflow: Trust and protection stop at their limits
-##    fix.diplomacy.demand_dear_tech: No dear technology for a mere demand
+##    fix.diplomacy.demand_dear_tech: No valuable technology just for the asking
 ##    fix.diplomacy.exchange_demanded_tech: No exchange for what you already got
 ##    fix.diplomacy.growth_after_350: Growth is still judged right after 350 turns
 ##    fix.diplomacy.human_exchange_list: Humans may trade every technology
@@ -423,7 +423,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.diplomacy.only_own_goods: Demands only for what you have
 ##    fix.diplomacy.outdated_requests: Requests that are out of date are dropped
 ##    fix.diplomacy.relation_overflow: Relations stop at their limits
-##  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
+##  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to the one who asked
 ##    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
 ##    fix.diplomacy.treaty_end_penalty: Breaking agreements costs reputation
 ##    fix.economy.food_from_production: No production below zero for food
@@ -451,7 +451,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.galaxy.nebula_mark: Nebulae where you see them
 ##    fix.galaxy.neighbour_promise: A planet to settle near every home
 ##    fix.invaders.bomb_arc: Bombs of the invaders in every direction
-##    fix.invaders.counts_less: Invaders choose who counts less more seldom
+##    fix.invaders.counts_less: Invaders spare those who count less
 ##  - fix.invaders.home_fighters: Fighters at the invaders' home
 ##    fix.invaders.tables_in_save: Invaders stay as strong after loading
 ##  * fix.leaders.captured_on_the_way: No leader for a captured ship
@@ -459,8 +459,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.leaders.gone_stays_gone: A leader who has left can be hired again
 ##    fix.leaders.mind_reader_guard: Mind readers protect a colony
 ##    fix.leaders.mind_reader_level: Mind readers give what the screen says
-##    fix.leaders.navigator_at_once: A fleet follows its pilot at once
-##  * fix.leaders.navigator_text: A pilot's real speed is shown
+##    fix.leaders.navigator_at_once: A fleet follows its navigator at once
+##  * fix.leaders.navigator_text: A navigator's real speed is shown
 ##    fix.leaders.no_offers_to_fallen: Beaten empires get no offers of leaders
 ##    fix.leaders.only_serving: A debt dismisses only leaders in service
 ##    fix.leaders.spy_hunter: Every spy hunter finds spies
@@ -506,7 +506,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.race_traits_all: All traits of a race in the statistics
 ##  * fix.ui.redraw_bounds_checks: No crashes while drawing
 ##  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
-##  * fix.ui.relocate_unexplored: No new ships to unexplored stars
+##  * fix.ui.relocate_unexplored: No relocation to an unexplored star
 ##  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 ##  * fix.ui.research_turns: Right number of turns until a breakthrough
 ##  * fix.ui.right_button_after_load: Right button after loading the automatic save
@@ -585,7 +585,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.very_rare_specials: Special finds very rare
 ##    opt.newgame.post_warp_start: Start with more technologies
 ##  * opt.newgame.room_for_ships: Room for more ships in large games
-##    opt.research.dearer_late_fields: Dearer late technologies
+##    opt.research.dearer_late_fields: Late technologies cost more
 ##    opt.research.keep_surplus: Surplus research is kept
 ##    opt.research.repeat_each_tech: Every technology of a field: full price
 ##    opt.research.repeat_each_tech_half: Every technology of a field: half price
