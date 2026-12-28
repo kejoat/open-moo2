@@ -74,11 +74,11 @@ public:
     }
 
     [[nodiscard]] ChartLine line(const ChartStation& from, std::size_t way, const ChartStation& to) {
-        ChartLine out{.way = {from.id, way}};
+        const bool lost = from.ways[way].kind == WayKind::lost;
+        ChartLine out{.way = {from.id, way}, .lost = lost};
         const Cell a = from.cell, b = to.cell;
         const render::Rect target = card(b);
         const render::Point begin = socket(from, way), end{target.x, target.y + target.h / 2};
-        const bool lost = from.ways[way].kind == WayKind::lost;
         out.corners.push_back(begin);
         const auto turn = [&](render::Point p) {
             if (out.corners.back() != p) {
@@ -208,7 +208,7 @@ ChartDrawing draw_chart(const Chart& chart, const ChartDetail& detail) {
     for (const ChartStation& s : chart.stations) {
         out.cards.push_back(router.card(s.cell));
         for (std::size_t w = 0; w < s.ways.size(); ++w) {
-            out.sockets.push_back({{s.id, w}, router.socket(s, w)});
+            out.sockets.push_back({{s.id, w}, router.socket(s, w), s.ways[w].kind == WayKind::lost, s.ways[w].open()});
             if (const ChartStation* to = station(s.ways[w].to)) {
                 out.lines.push_back(router.line(s, w, *to));
             }

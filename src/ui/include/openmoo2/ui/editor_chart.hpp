@@ -28,6 +28,7 @@
 
 namespace openmoo2::ui {
 
+struct ChartLine;
 namespace editor_chart {
 struct Places;
 struct View;
@@ -99,6 +100,9 @@ private:
     [[nodiscard]] const editor::ChartStation* chosen() const { return chart().find(place_->chart.station); }
     [[nodiscard]] std::string title_of(std::string_view station) const;
     [[nodiscard]] std::string race_name(int race) const;
+    // The same for whoever asks for many of them.
+    [[nodiscard]] render::Rect card_at(const editor_chart::Places& at, std::size_t station) const;
+    [[nodiscard]] render::Rect plate_at(const editor_chart::Places& at, const ChartLine& line) const;
     // ---- places (editor_chart_places.cpp) ----
     [[nodiscard]] editor_chart::Places places() const;
     [[nodiscard]] const editor_chart::View& view(const editor_chart::Places& at) const;
@@ -108,6 +112,8 @@ private:
     void key_spots(std::vector<Spot>& out, const editor_chart::Places& at) const;
     // ---- words ----
     [[nodiscard]] std::string way_name(const editor::ChartWay& way, bool brief) const;
+    // The word on its plate in the picture, as it fits into so many pixels; "" = no plate.
+    [[nodiscard]] std::string plate_word(const editor::WayRef& ref, std::int32_t room) const;
     [[nodiscard]] std::string way_target(const editor::ChartWay& way) const;
     [[nodiscard]] std::string way_sentence(const editor::WayRef& ref) const;
     [[nodiscard]] std::string line_of(const editor::ChartStation& station) const;  // the second one of a card

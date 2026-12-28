@@ -72,8 +72,10 @@ private:
     void put_cells(std::vector<Command>& out, const std::vector<Cell>& cells) const;
     void turn(std::vector<Command>& out, const WayRef& way, std::string_view to) const;
     void erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const;
-    // Makes room for a new station behind `from`; the places of all others after that.
+    // The place of a new station inside the way; `cells` = the places of all others after that.
     [[nodiscard]] Cell room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const;
+    // Moves a station one column on, with those behind it on its line and whatever stands in the way.
+    void push(std::string_view station, std::vector<Cell>& cells) const;
     [[nodiscard]] ChartResult add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target,
                                      Cell cell, std::vector<Cell> cells, const Document* map) const;
 

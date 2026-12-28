@@ -270,7 +270,7 @@ PixelImage station_picture(const ChartArt& art, const StarMapArt& stars, Station
             break;
         case StationKind::scene:
             if (number % 2 == 0) {
-                cover(out, art.rooms[size.h > 60 ? 1 : 0], {0, 0, size.w, size.h}, 42);
+                cover(out, art.rooms[size.h > 60 ? 1 : 0], {0, 0, size.w, size.h}, 16);
             } else {
                 lay_middle(out, planet(number / 2 + 3), 76, 14);
                 cover(out, art.grounds[number / 2 % art.grounds.size()], {0, size.h * 2 / 5, size.w, size.h * 3 / 5},
@@ -281,8 +281,10 @@ PixelImage station_picture(const ChartArt& art, const StarMapArt& stars, Station
             const std::size_t left = static_cast<std::size_t>(std::max(race, 0)) % art.faces.size();
             const std::size_t right = (left + 1 + number % (art.faces.size() - 1)) % art.faces.size();
             const std::int32_t middle = size.w / 2;
-            cover(out, art.faces[left], {0, 0, middle - 1, size.h}, 20);
-            cover(out, art.faces[right], {middle + 1, 0, size.w - middle - 1, size.h}, 20);
+            // Side by side in the middle; a small picture shows less of each.
+            const std::int32_t wide = std::min(art.faces[left].size.w, middle - 1);
+            cover(out, art.faces[left], {middle - 1 - wide, 0, wide, size.h}, 20);
+            cover(out, art.faces[right], {middle + 1, 0, wide, size.h}, 20);
             break;
         }
         case StationKind::ending:

@@ -46,6 +46,13 @@ render::Point middle(render::Rect r) {
 render::Point corner_of(const Places& at, const ChartPlace& place) {
     return {at.chart.x - place.scroll.x, at.chart.y - place.scroll.y};
 }
+// Pixels of a word on a plate; without the game's fonts (tests) five for each letter.
+TextWidth plate_width(const EditorArt* art) {
+    if (art != nullptr && art->metal && art->metal->fonts) {
+        return look_width(art->metal->fonts.get(), TextLook{.font = 1, .hspace = 1});
+    }
+    return [](std::string_view text) { return static_cast<std::int32_t>(text.size()) * 5; };
+}
 render::Rect moved_by(render::Rect r, render::Point by) {
     return {r.x + by.x, r.y + by.y, r.w, r.h};
 }
@@ -72,6 +79,7 @@ ChartScreen::ChartScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<c
     if (place_->focus == 0) {
         place_->focus = kChart;
     }
+    show_station();
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: the chart, {} stations", chart().stations.size());
 }
 
@@ -121,6 +129,21 @@ std::string ChartScreen::way_name(const ChartWay& way, bool brief) const {
     return way.name;
 }
 
+std::string ChartScreen::plate_word(const WayRef& ref, std::int32_t room) const {
+    const ChartWay* way = editor::find_way(chart(), ref);
+    if (way == nullptr) {
+        return {};
+    }
+    const TextWidth width = plate_width(art_.get());
+    std::string word = way_name(*way, true);
+    if (width(word) <= room) {
+        return word;
+    }
+    // Without room an answer has its number, a condition a question mark; the panel and the line below have the words.
+    word = !way->only_if.en.empty() ? "?" : way->kind == WayKind::answer ? std::to_string(ref.way + 1) : std::string{};
+    return width(word) <= room ? word : std::string{};
+}
+
 std::string ChartScreen::way_target(const ChartWay& way) const {
     if (!way.to.empty()) {
         return title_of(way.to);
@@ -157,8 +180,8 @@ std::string ChartScreen::line_of(const ChartStation& s) const {
             break;
         }
         case StationKind::scene:
-            out = std::format("{}, {} {}", say({"Scene", "Szene"}), s.pages,
-                              s.pages == 1 ? say({"page", "Seite"}) : say({"pages", "Seiten"}));
+            out = say({"Scene", "Szene"});
+            out += s.pages > 1 ? std::format(", {} {}", s.pages, say({"pages", "Seiten"})) : std::string{};
             break;
         case StationKind::choice:
             out = std::format("{} {}", s.ways.size(), say({"answers", "Antworten"}));
@@ -231,7 +254,12 @@ std::string ChartScreen::status() const {
     if (const auto& pick = place_->chart.pick) {
         const ChartWay* way = editor::find_way(chart(), *pick);
         const std::string from = pick->station.empty() ? say({"The story", "Die Geschichte"}) : title_of(pick->station);
-        return std::format("{}: {} ... {}", from, way != nullptr ? way_name(*way, false) : std::string{},
+        std::string name = way != nullptr ? way_name(*way, false) : std::string{};
+        constexpr std::size_t kMost = 24;  // bytes; the question is more important than the answer
+        for (bool cut = name.size() > kMost; cut && name.size() > kMost - 3;) {
+            drop_last_character(name);
+        }
+        return std::format("{}: {} ... {}", from, name,
                            say({"Choose a station, or add a new one.", "Wähle eine Station oder nimm eine neue."}));
     }
     // A way with a condition says all of it when the pointer or the keys are at it.
@@ -1074,25 +1102,45 @@ Transition ChartScreen::key(const InputEvent& e) {
 
 // ---- the mouse on the chart -----------------------------------------------------------------------------------------
 
+render::Rect ChartScreen::card_at(const Places& at, std::size_t station) const {
+    const View& v = view(at);
+    if (at.list) {
+        const std::int32_t pitch = at.font->pitch() + kListGap;
+        const std::ptrdiff_t line = std::ranges::find(v.order, station) - v.order.begin();
+        return {at.chart.x, at.chart.y + static_cast<std::int32_t>(line) * pitch - place_->chart.scroll.y, at.chart.w,
+                pitch};
+    }
+    return moved_by(v.drawing.cards[station], corner_of(at, place_->chart));
+}
+
 std::optional<render::Rect> ChartScreen::card(std::string_view station) const {
     const Places at = places();
     const auto s = std::ranges::find(chart().stations, station, &ChartStation::id);
     if (at.chart.w == 0 || s == chart().stations.end()) {
         return std::nullopt;
     }
-    const auto number = static_cast<std::size_t>(s - chart().stations.begin());
-    const View& v = view(at);
-    render::Rect r;
-    if (at.list) {
-        const std::int32_t pitch = at.font->pitch() + kListGap;
-        const std::ptrdiff_t line = std::ranges::find(v.order, number) - v.order.begin();
-        r = {at.chart.x, at.chart.y + static_cast<std::int32_t>(line) * pitch - place_->chart.scroll.y, at.chart.w,
-             pitch};
-    } else {
-        r = moved_by(v.drawing.cards[number], corner_of(at, place_->chart));
+    const render::Rect r = card_at(at, static_cast<std::size_t>(s - chart().stations.begin()));
+    return at.chart.contains(middle(r)) ? std::optional{r} : std::nullopt;
+}
+
+// On the first piece of the line, close to where it begins.
+render::Rect ChartScreen::plate_at(const Places& at, const ChartLine& line) const {
+    const render::Point corner = corner_of(at, place_->chart);
+    const render::Point a = line.corners[0], b = line.corners[1];
+    const ChartDetail& d = kChartDetails[view(at).shown];
+    if (d.words == 0) {
+        return {corner.x + (a.x + b.x) / 2 - 5, corner.y + (a.y + b.y) / 2 - 5, 10, 10};
     }
-    const render::Point p = middle(r);
-    return at.chart.contains(p) ? std::optional{r} : std::nullopt;
+    constexpr std::int32_t kHigh = 13, kEdges = 10, kArrow = 14;
+    const bool start = line.way.station.empty(), across = a.y == b.y;
+    const std::int32_t most = start ? kChartMargin.w - kArrow - 2 : across ? d.gap.w - kArrow : d.card.w;
+    const std::string word = plate_word(line.way, most - kEdges);
+    const std::int32_t w = word.empty() ? 12 : plate_width(art_.get())(word) + kEdges;
+    if (start) {
+        return {corner.x + std::max(b.x - kArrow - w, 2), corner.y + b.y - kHigh / 2 - 1, w, kHigh};
+    }
+    return across ? render::Rect{corner.x + a.x + 1, corner.y + a.y - kHigh / 2, w, kHigh}
+                  : render::Rect{corner.x + a.x - w / 2, corner.y + a.y + 2, w, kHigh};
 }
 
 std::optional<render::Rect> ChartScreen::plate(const WayRef& way) const {
@@ -1100,33 +1148,9 @@ std::optional<render::Rect> ChartScreen::plate(const WayRef& way) const {
     if (at.chart.w == 0 || at.list) {
         return std::nullopt;
     }
-    const View& v = view(at);
-    const auto line = std::ranges::find(v.drawing.lines, way, &ChartLine::way);
-    if (line == v.drawing.lines.end()) {
-        return std::nullopt;
-    }
-    // On the first piece of the line, close to where it begins.
-    const render::Point corner = corner_of(at, place_->chart);
-    const render::Point a = line->corners[0], b = line->corners[1];
-    const ChartDetail& d = kChartDetails[v.shown];
-    if (d.words == 0) {
-        return render::Rect{corner.x + (a.x + b.x) / 2 - 5, corner.y + (a.y + b.y) / 2 - 5, 10, 10};
-    }
-    constexpr std::int32_t kHigh = 13, kEdges = 10, kArrow = 14;
-    const std::string word = way_name(*editor::find_way(chart(), way), true);
-    const TextWidth width = art_ && art_->metal && art_->metal->fonts
-                                ? look_width(art_->metal->fonts.get(), TextLook{.font = 1, .hspace = 1})
-                                : TextWidth{[](std::string_view t) { return static_cast<std::int32_t>(t.size()) * 5; }};
-    const bool across = a.y == b.y;
-    const std::int32_t most = across ? std::max(d.gap.w - kArrow, 16) : d.card.w;
-    const std::int32_t w = word.empty() ? 12 : std::min(width(word) + kEdges, most);
-    if (way.station.empty()) {
-        return render::Rect{corner.x + std::max(b.x - kArrow - w, 2), corner.y + b.y - kHigh / 2 - 1, w, kHigh};
-    }
-    if (across) {
-        return render::Rect{corner.x + a.x + 1, corner.y + a.y - kHigh / 2, w, kHigh};
-    }
-    return render::Rect{corner.x + a.x - w / 2, corner.y + a.y + 2, w, kHigh};
+    const std::vector<ChartLine>& all = view(at).drawing.lines;
+    const auto line = std::ranges::find(all, way, &ChartLine::way);
+    return line != all.end() ? std::optional{plate_at(at, *line)} : std::nullopt;
 }
 
 std::optional<render::Point> ChartScreen::socket(const WayRef& way) const {
@@ -1144,12 +1168,13 @@ std::optional<render::Point> ChartScreen::socket(const WayRef& way) const {
 }
 
 std::optional<std::string> ChartScreen::station_under(render::Point at) const {
-    if (!places().chart.contains(at)) {
+    const Places now = places();
+    if (!now.chart.contains(at)) {
         return std::nullopt;
     }
-    for (const ChartStation& s : chart().stations) {
-        if (const auto r = card(s.id); r && r->contains(at)) {
-            return s.id;
+    for (std::size_t i = 0; i < chart().stations.size(); ++i) {
+        if (card_at(now, i).contains(at)) {
+            return chart().stations[i].id;
         }
     }
     return std::nullopt;
@@ -1164,7 +1189,7 @@ std::optional<WayRef> ChartScreen::way_under(render::Point at) const {
     const View& v = view(now);
     const render::Point corner = corner_of(now, place_->chart);
     for (const ChartLine& line : v.drawing.lines) {
-        if (const auto r = plate(line.way); r && r->contains(at)) {
+        if (plate_at(now, line).contains(at)) {
             return line.way;
         }
     }
@@ -1191,10 +1216,10 @@ void ChartScreen::press_on_chart(render::Point at, int /*clicks*/) {
     if (place_->chart.pick || places().list) {
         return;  // a click chooses, a drag moves the picture
     }
-    const std::vector<ChartSocket>& sockets = view(places()).drawing.sockets;
-    for (const ChartSocket& s : sockets) {
-        const auto p = socket(s.way);
-        if (p && std::abs(p->x - at.x) <= kReach && std::abs(p->y - at.y) <= kReach) {
+    const Places now = places();
+    const render::Point corner = corner_of(now, place_->chart);
+    for (const ChartSocket& s : view(now).drawing.sockets) {
+        if (std::abs(corner.x + s.at.x - at.x) <= kReach && std::abs(corner.y + s.at.y - at.y) <= kReach) {
             pulled_ = s.way;
             drag_ = Drag::way;
             choose(s.way.station);

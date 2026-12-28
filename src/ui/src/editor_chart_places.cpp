@@ -150,7 +150,8 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
             constexpr std::int32_t kBeside = 420;
             const std::int32_t lines = box.w < kBeside && needs(2, 2) <= box.room() ? 2 : 1;
             const std::int32_t question = std::clamp((box.room() - needs(lines, 0)) / rows.pitch, 1, 4);
-            put_picture(out, box, needs(lines, 4));
+            constexpr std::int32_t kFaces = 100;  // as high as the portraits of two peoples
+            put_picture(out, box, std::max(needs(lines, 4), box.room() - kFaces));
             box.top += kLabelRows;
             put_area(out, box.down(question * rows.pitch + 6, 6), rows);
             out.answers_top = box.top;
@@ -235,7 +236,8 @@ Places ChartScreen::places() const {
         out.chart = box;
         out.list = narrow;
         out.adds_row = {work.x + kEdge, box.y + box.h, work.w - 2 * kEdge, kRow};
-        const auto count = static_cast<std::int32_t>(kAdds);
+        // In the list every station has a line: there is nothing to zoom or to tidy up.
+        const std::int32_t count = narrow ? 4 : static_cast<std::int32_t>(kAdds);
         const std::int32_t width =
             std::min((out.adds_row.w - kLabel - kSocket - (count - 1) * (kGap + 6)) / count, 110);
         for (std::int32_t i = 0; i < count; ++i) {
@@ -277,7 +279,7 @@ const View& ChartScreen::view(const Places& at) const {
     v.detail = place_->chart.detail;
     if (at.list) {
         v.order = editor::in_order(chart());
-        const std::vector<editor::Cell> cells = editor::arranged_cells(chart());
+        const std::vector<editor::Cell> cells = editor::cells_in_one_line(chart());
         v.indent.clear();
         for (const std::size_t i : v.order) {
             constexpr int kDeepest = 6;
@@ -286,11 +288,11 @@ const View& ChartScreen::view(const Places& at) const {
         return v;
     }
     // The largest cards with which everything has room, else such whose names can be read.
-    constexpr std::size_t kReadable = 2;
     for (std::size_t d = v.detail >= 0 ? static_cast<std::size_t>(v.detail) : 0;; ++d) {
         v.shown = std::min(d, kChartDetails.size() - 1);
         v.drawing = draw_chart(chart(), kChartDetails[v.shown]);
-        if (v.detail >= 0 || d >= kReadable || (v.drawing.size.w <= at.chart.w && v.drawing.size.h <= at.chart.h)) {
+        if (v.detail >= 0 || d >= kReadableDetail ||
+            (v.drawing.size.w <= at.chart.w && v.drawing.size.h <= at.chart.h)) {
             break;
         }
     }
@@ -310,14 +312,11 @@ std::vector<ChartScreen::Spot> ChartScreen::spots() const {
                                                        {"Ending", "Ende"},
                                                        {"Overview", "Übersicht"},
                                                        {"Tidy up", "Ordnen"}}};
-        for (std::size_t i = 0; i < kAdds; ++i) {
-            // In the list every station has a line, so there is nothing to zoom or to tidy up.
-            const bool adds = i < 4;
+        for (std::size_t i = 0; i < kAdds && at.adds[i].w > 0; ++i) {
             out.push_back({.id = kAdd + static_cast<int>(i),
                            .rect = at.adds[i],
                            .label = say(kNames[i]),
-                           .on = i == 4 && !at.list && view(at).shown + 1 == kChartDetails.size(),
-                           .enabled = adds || !at.list});
+                           .on = i == 4 && view(at).shown + 1 == kChartDetails.size()});
         }
     }
     constexpr std::array<Bilingual, 3> kTabs{{{"Story", "Bild"}, {"Station", "Station"}, {"Campaign", "Kampagne"}}};
@@ -356,7 +355,7 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
     };
     out.push_back({.id = kStationTitle, .kind = Spot::Kind::text, .rect = at.title});
     if (s->kind == StationKind::ending) {
-        constexpr std::array<Bilingual, 2> kNames{{{"a good end", "ein gutes Ende"}, {"a defeat", "eine Niederlage"}}};
+        constexpr std::array<Bilingual, 2> kNames{{{"victory", "Sieg"}, {"defeat", "Niederlage"}}};
         for (std::size_t i = 0; i < kNames.size(); ++i) {
             out.push_back({.id = kResult + static_cast<int>(i),
                            .kind = Spot::Kind::lamp,
@@ -386,11 +385,11 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
     if (s->kind == StationKind::choice) {
         out.push_back({.id = kAnswerMore,
                        .rect = at.answer_more,
-                       .label = say({"Add answer", "Noch eine"}),
+                       .label = say({"Add answer", "Neue Antwort"}),
                        .enabled = s->ways.size() < editor::kMostAnswers});
         out.push_back({.id = kAnswerLess,
                        .rect = at.answer_less,
-                       .label = say({"Remove it", "Diese weg"}),
+                       .label = say({"Remove it", "Antwort weg"}),
                        .enabled = s->ways.size() > editor::kFewestAnswers});
         return;
     }
@@ -442,7 +441,7 @@ void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
     }
     if (const auto& pick = place_->chart.pick) {
         const editor::ChartWay* way = editor::find_way(chart(), *pick);
-        out.push_back({.id = kShowMe, .rect = at.show_me, .label = say({"Cancel", "Lassen"})});
+        out.push_back({.id = kShowMe, .rect = at.show_me, .label = say({"Cancel", "Abbrechen"})});
         if (way != nullptr && way->kind == WayKind::lost && !way->to.empty()) {
             out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Try again", "Noch einmal"})});
         }

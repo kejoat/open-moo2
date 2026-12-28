@@ -23,21 +23,26 @@ struct ChartDetail {
     std::int32_t lane = 0;   // between two lines side by side
     std::int32_t thick = 0;  // of a line
 };
-inline constexpr std::array<ChartDetail, 4> kChartDetails{{
+inline constexpr std::array<ChartDetail, 5> kChartDetails{{
+    {.card = {164, 112}, .picture = 68, .words = 36, .gap = {64, 34}, .lane = 10, .thick = 10},
     {.card = {124, 84}, .picture = 46, .words = 30, .gap = {52, 30}, .lane = 10, .thick = 10},
-    {.card = {94, 62}, .picture = 26, .words = 28, .gap = {34, 24}, .lane = 6, .thick = 6},
-    {.card = {84, 30}, .picture = 0, .words = 30, .gap = {32, 18}, .lane = 6, .thick = 4},
+    {.card = {88, 62}, .picture = 26, .words = 28, .gap = {42, 24}, .lane = 6, .thick = 6},
+    {.card = {92, 30}, .picture = 0, .words = 30, .gap = {32, 18}, .lane = 6, .thick = 4},
     {.card = {36, 16}, .picture = 0, .words = 0, .gap = {18, 10}, .lane = 2, .thick = 2},
 }};
+inline constexpr std::size_t kReadableDetail = 3;  // the smallest cards whose names can be read
 
 struct ChartLine {
     editor::WayRef way{};
     std::vector<render::Point> corners{};  // from the edge of a card to the edge of the next; at least two
     bool down = false;                     // it ends at the upper edge of the card, not at the left one
+    bool lost = false;                     // the way after a defeat
 };
 struct ChartSocket {  // where a way leaves its card
     editor::WayRef way{};
     render::Point at{};
+    bool lost = false;
+    bool open = false;  // the story stops there
 };
 struct ChartDrawing {
     std::vector<render::Rect> cards{};  // by station
@@ -51,6 +56,6 @@ struct ChartDrawing {
 // The drawing with its upper left corner at 0, 0.
 [[nodiscard]] ChartDrawing draw_chart(const editor::Chart& chart, const ChartDetail& detail);
 
-inline constexpr render::Size kChartMargin{40, 12};  // the start of the story has room at the left
+inline constexpr render::Size kChartMargin{38, 12};  // the start of the story has room at the left
 
 }  // namespace openmoo2::ui

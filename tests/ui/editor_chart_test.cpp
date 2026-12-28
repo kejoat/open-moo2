@@ -168,13 +168,14 @@ struct Table {
     }
     // ----
     [[nodiscard]] std::string of_kind(StationKind kind, std::size_t number = 0) {
+        std::vector<std::string> all;
         for (const editor::ChartStation& s : work().chart().stations) {
-            if (s.kind == kind && number-- == 0) {
-                return s.id;
+            if (s.kind == kind) {
+                all.push_back(s.id);
             }
         }
-        FAIL("there is no such station");
-        return {};
+        REQUIRE(number < all.size());
+        return all[number];
     }
     [[nodiscard]] std::string target(const std::string& station, std::size_t way) {
         const editor::ChartStation* s = work().chart().find(station);
@@ -479,7 +480,7 @@ TEST_CASE("editor, chart: the line at the bottom shows the place and repairs it"
         Table t({1280, 720});
         const auto press = [&](int id) { keys ? t.press(id) : t.click(id); };
         (void)t.work().change_chart("r", [](const editor::ChartEdit& e) { return e.remove("end"); });
-        CHECK(t.chart().status().find("needs a way or an ending") != std::string::npos);
+        CHECK(t.chart().status().find("a way or an ending is missing") != std::string::npos);
         CHECK_FALSE(t.spot(editor_spot::kPlay).enabled);
         press(kShowMe);  // the way asks for its target at once
         REQUIRE(t.chart().picking() == WayRef{"map", 0});
@@ -583,7 +584,7 @@ TEST_CASE("editor, chart: a story written by hand is shown, and its parts are no
     t.click(kArrange);
     t.click_card("storm");
     CHECK_FALSE(t.has(kMapPage));  // no page of the guide for it
-    CHECK(t.spot(kWay).label == "Dawn");
+    CHECK(t.spot(kWay).label == "After the storm");
     t.click(kPart + 2);
     CHECK_FALSE(t.spot(kReadyStory + 1).enabled);  // it would throw them away
     const std::string text = t.work().document().file_text("campaign.json");

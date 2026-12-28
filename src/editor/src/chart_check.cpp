@@ -26,7 +26,17 @@ bool names_stations(Fault fault) {
 
 std::string shown_title(const Chart& chart, const std::string& id) {
     const ChartStation* s = chart.find(id);
-    return s != nullptr && !s->title.empty() ? s->title : id;
+    std::string out = s != nullptr && !s->title.empty() ? s->title : id;
+    // A sentence has two lines: a long title is cut, between two letters.
+    constexpr std::size_t kMost = 30;
+    if (out.size() > kMost) {
+        std::size_t end = kMost - 3;
+        while (end > 0 && (static_cast<unsigned char>(out[end]) & 0xC0U) == 0x80U) {
+            --end;
+        }
+        out = out.substr(0, end) + "...";
+    }
+    return out;
 }
 
 Words words_of(const Chart& chart, const campaign::Problem& problem) {
@@ -87,18 +97,14 @@ void open_ways(const Chart& chart, std::vector<Point>& out) {
             }
             Words text;
             if (way.kind == WayKind::answer) {
-                text = {std::format("The answer \"{}\" leads nowhere: it needs a way or an ending.", way.name),
-                        std::format("Die Antwort \"{}\" führt nirgendwohin: Sie braucht einen Weg oder ein Ende.",
-                                    way.name)};
+                text = {std::format("The answer \"{}\" leads nowhere yet.", way.name),
+                        std::format("Die Antwort \"{}\" führt noch nirgendwohin.", way.name)};
             } else if (way.kind == WayKind::next) {
-                text = {
-                    std::format("After \"{}\" the story stops: it needs a way or an ending.", title),
-                    std::format("Nach \"{}\" hört die Geschichte auf: Sie braucht einen Weg oder ein Ende.", title)};
+                text = {std::format("After \"{}\" a way or an ending is missing.", title),
+                        std::format("Nach \"{}\" fehlt ein Weg oder ein Ende.", title)};
             } else {
-                text = {std::format("After a victory on \"{}\" the story stops: it needs a way or an ending.", title),
-                        std::format("Nach einem Sieg auf \"{}\" hört die Geschichte auf: Sie braucht einen Weg oder "
-                                    "ein Ende.",
-                                    title)};
+                text = {std::format("After a victory on \"{}\" a way or an ending is missing.", title),
+                        std::format("Nach einem Sieg auf \"{}\" fehlt ein Weg oder ein Ende.", title)};
             }
             out.push_back({.kind = Advice::Kind::stop,
                            .text = std::move(text),

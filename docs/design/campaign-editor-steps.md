@@ -247,7 +247,8 @@ to the page of the guide it was opened from as long as there is one map, else to
 - **A way gets its target** by pressing it (in the panel, or its word in the picture) and then a station; a new station can be added there, too. Or the line is pulled from the edge of the card. A circle is not possible: those stations are dim.
 - **Removing a station joins the ways** before and behind it and takes its texts along, in all languages, unless something else shows them or there is a script.
 - **Places** are the field `at`. A file without them, or with two stations at one place, is put in order by the way through the story; the first step that moves something writes them down.
-- **Four sizes of the cards**, chosen by the room there is, by the wheel, by + and -, or by OVERVIEW. Below 960 columns the chart is the list of section 4 with a page for the station and one for the campaign.
+- **Tidying up** puts five stations beside each other, in a story of more than 15 eight; then it goes on below at the left.
+- **Five sizes of the cards**, chosen by the room there is, by the wheel, by + and -, or by OVERVIEW. Below 960 columns the chart is the list of section 4 with a page for the station and one for the campaign.
 - **The line at the bottom** tells what stops the story first; SHOW ME (F8 for the next one) goes there, the button beside it repairs it. Each card has a lamp, and with yellow and red a sign, too. The galaxies of all maps are looked at one after
   the other while nobody does anything; only then the advice of the guide holds for them.
 - **Another people for the player** changes the galaxy of every map: all of them are made anew in the same step, and an opponent of that people gets the one the player had.
