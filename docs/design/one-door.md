@@ -50,6 +50,8 @@ exploring ships then come from its save, because the game may be an older one, i
 - **The agreement of another person** is never taken from an order. Until letters exist (step 8) such an order is refused.
 - **Beforehand** he only hears the counter-offer to a treaty he would propose. Whether a plain proposal would be accepted he hears when he makes it, and what any other order would bring tells the luck.
 - **What an empire offers in a talk** he hears only of one he has met.
+- **The terms of a waiting message** (a demand, a present) stand in his copy as they will be paid (#2135): settled anew for each copy, because his own orders change what is left. Only the copy is settled, so the game and its recording stay as they are. A message that nothing is left of
+  is read by the deciding computer, with the order that the window gives at one computer.
 - **The answers to questions of a turn:** only a target that is at that star, only a choice the window offers; anything else counts as "nothing".
 - **A question of a turn has only what its window shows.** It is put together field by field, so a new field stays at home until somebody adds it here. The defender does not hear which technologies the attacker has captured, and nobody how many hits a bombing fleet had.
 - **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.
@@ -59,9 +61,9 @@ exploring ships then come from its save, because the game may be an older one, i
 
 | What | At most | Beyond it |
 |---|---|---|
-| orders of one person in a turn | 2000 | refused |
+| orders of one person in a turn; what a build screen orders by itself counts as a request only | 2000 | refused |
 | requests of one person in a turn, orders included | 10,000 | refused; sitting down and the end of the turn always work |
-| states he can go back to | 200, twice as many as his own program keeps | the oldest goes. A mark of a screen makes no new state |
+| states he can go back to | 200, twice as many as his own program keeps | the oldest goes. A mark of a screen and what it orders by itself make no new state |
 | lines of each kind in `keep` and `done` | 8192 | nothing of it is taken |
 | what is kept of them | the last waiting list of each of his colonies, the last entry of each of his ships, notes at stars there are, 2000 messages | left out |
 
@@ -83,6 +85,8 @@ His numbers for planets, colonies and ships are the places in three lists (`Pers
 - **More than 256 planets:** a message, a colonist under way and the report of a sabotage have only a byte for the planet in the original's tables. Whoever knows more planets than that gets a copy with one star and five planet records more, where they have the whole number.
 
 The lists are saved with the game (section `nums`, [`remake-save.md`](remake-save.md)), so he finds the same numbers after loading. A game in which nobody sat elsewhere has no such section.
+
+- **The design a build screen makes** (simple battles) starts from the number of the colony shown before, which is his own number here. So it can be another one than at one computer; it is the same in his copy and in the game.
 
 What tells how many there are and stays: his numbers count what he has learned of so far, which he knows.
 

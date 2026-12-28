@@ -2037,10 +2037,21 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return failed(err->message);
     }
+    // Remake: a build screen that would make the very design the slot holds gives no order, and a new design takes the
+    // place of one that nothing has followed, in the journal and in the recording (#2137). The routine clears the whole
+    // slot first, so the one before leaves nothing behind.
+    const bool by_screen = given_by_screen(command) && session.game_is_remake();
+    if (by_screen && *next == *session.save) {
+        OPENMOO2_LOG_DEBUG("app", "command '{}' changes nothing: not given", logged);
+        return result;
+    }
     if (hotseat_game(session)) {
         save::note_before_orders(*next, *session.save, command);  // the others see nothing of it before the turn runs
     }
     session.replay.catch_up(session);
+    if (by_screen) {
+        session.replay.screen_order(command);
+    }
     const bool look = only_looked(session) && given_by_opening(command);
     session.save = std::move(next);
     remember_jobs(session, session.save, state->economy_shell.job_memory);
@@ -2049,12 +2060,20 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (new_ships && !has_new_ships(*state, session.viewer)) {
         hold_counted_ships(session, used_before, ships_before, *state);
     }
+    if (by_screen && !session.journal.empty()) {
+        std::string_view last = session.journal.back();
+        const std::string date = std::format("{} ", state->stardate);
+        const auto order = sim::parse_command(last.starts_with(date) ? last.substr(date.size()) : std::string_view{});
+        if (order && given_by_screen(*order) && order->player == command.player) {
+            session.journal.pop_back();
+        }
+    }
     std::ranges::move(save::journal_lines(state->stardate, text), std::back_inserter(session.journal));
     if (look) {
         note_look(session);
     }
     // The design a build screen makes by itself is no order to take back and ends no chain (make_largest_design).
-    if (!std::holds_alternative<sim::OpenBuildScreen>(command.order)) {
+    if (!given_by_screen(command)) {
         session.undo.ordered(command, state->rng.seed() != generator);
     }
     if (!rules->small.fix_job_memory) {
@@ -4990,11 +5009,15 @@ void make_largest_design(Session& session, std::uint16_t shown_before) {
     session.undo.observe(session);  // what stands since the last tick is a step of its own
     if (order_largest_design(session, shown_before)) {
         // The repeat after an undo only gives the order: looking for changes there would end the chain.
-        session.undo.absorb(session, [shown_before](Session& s) {
-            if (screen_makes_design(s)) {
-                (void)order_largest_design(s, shown_before);
-            }
-        });
+        // Of many screens opened one after the other only the last one counts (#2137).
+        session.undo.absorb(
+            session,
+            [shown_before](Session& s) {
+                if (screen_makes_design(s)) {
+                    (void)order_largest_design(s, shown_before);
+                }
+            },
+            UndoHistory::Own::largest_design);
     }
 }
 

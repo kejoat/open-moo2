@@ -41,6 +41,10 @@ struct ArrivalFind {
 [[nodiscard]] std::optional<ui::Transition> spy_window(Session& session);
 // Check 11: the ambassador of another empire says something.
 [[nodiscard]] std::optional<ui::Transition> message_window(Session& session);
+// For a person at another computer, whose window cannot do it: the game with the terms of the messages that wait for
+// the viewer as they will be paid (#2135). Only what he is shown: the game itself stays as it is, and so does its
+// recording. A message that nothing is left of is read, as the window at one computer does.
+[[nodiscard]] std::shared_ptr<const save::SaveFile> with_settled_terms(Session& session);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 

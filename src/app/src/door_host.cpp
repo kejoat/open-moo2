@@ -32,6 +32,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "settings_effects.hpp"
+#include "turn_windows.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -234,7 +235,10 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         return done(chair, empire, o->own);
     }
     // Every other request costs time and most cost memory, so a program that never ends its turn meets a limit.
-    const bool orders = std::holds_alternative<Request::Order>(request.what);
+    const auto* given = std::get_if<Request::Order>(&request.what);
+    const auto command = sim::parse_command(given != nullptr ? given->text : std::string{});
+    const bool by_screen = command && given_by_screen(*command);
+    const bool orders = given != nullptr && !by_screen;
     if (chair.requests >= kMostRequests || (orders && chair.orders >= kMostOrders)) {
         OPENMOO2_LOG_WARN("app", "empire {} has asked {} times in this turn, {} of them orders: no more", empire,
                           chair.requests, chair.orders);
@@ -261,10 +265,9 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
     // The others change the game.
     Answer out;
     const auto before = session_.save;
-    if (const auto* given = std::get_if<Request::Order>(&request.what)) {
+    if (given != nullptr) {
         out = order(chair, empire, given->text, false);
-        const auto command = sim::parse_command(given->text);
-        if (out.code == Code::ok && command && (out.drew || undo_end_of(*command) != UndoEnd::nothing)) {
+        if (out.code == Code::ok && command && !by_screen && (out.drew || undo_end_of(*command) != UndoEnd::nothing)) {
             chair.points.clear();  // what is told or drawn stays: he goes back to here at most
         }
     } else if (const auto* noted = std::get_if<Request::Mark>(&request.what)) {
@@ -282,9 +285,9 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         send_copy(chair, empire, out);
     }
     if (out.code == Code::ok) {
-        // A mark of a screen is nothing to take back: it joins the state before it. And as at one computer, only so
-        // many states are kept: each holds a whole game.
-        if (std::holds_alternative<Request::Mark>(request.what) && !chair.points.empty()) {
+        // A mark of a screen and its own order are nothing to take back: they join the state before them. And as at one
+        // computer, only so many states are kept: each holds a whole game.
+        if ((by_screen || std::holds_alternative<Request::Mark>(request.what)) && !chair.points.empty()) {
             std::prev(chair.points.end())->second = UndoHistory::point_of(session_);
         } else {
             chair.points[request.number] = UndoHistory::point_of(session_);
@@ -297,9 +300,9 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
 }
 
 void HostTable::send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside) {
+    const auto shown = with_settled_terms(session_);
     save::PersonNumbers& numbers = session_.person_numbers[empire];
-    auto copy =
-        save::numbered_copy_for(*session_.save, empire, session_view_options(session_), session_.journal, numbers);
+    auto copy = save::numbered_copy_for(*shown, empire, session_view_options(session_), session_.journal, numbers);
     std::string error;
     if (copy) {
         std::optional<save::Sidecar> sidecar;
@@ -416,14 +419,15 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
         }
         told = std::move(tried->message);
     }
-    // How many wordings a message has is drawn from: the number of this computer's data counts, never a guest's.
+    // How many wordings a message has is drawn from: the number of this computer's data counts, never a guest's. Which
+    // message it is by now stands in his copy, where its terms are settled.
     if (auto* read = std::get_if<sim::ReadReport>(&command->order);
         read != nullptr && read->kind == sim::ReadReport::Kind::message) {
         constexpr std::size_t kMessage = 0x657;
-        const bool there = session_.assets && read->number < session_.save->players.size();
+        const bool there = session_.assets && read->number < chair.copy.players.size();
         read->wordings =
             there ? ui::audience_wordings(*session_.assets,
-                                          sim::empire_u8(session_.save->players[read->number].raw, kMessage, empire))
+                                          sim::empire_u8(chair.copy.players[read->number].raw, kMessage, empire))
                   : std::uint8_t{0};
     }
     const save::PersonNumbers numbers = session_.person_numbers[empire];  // as they are before the order

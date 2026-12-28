@@ -164,7 +164,9 @@ sim::CommandResult Door::order(Session& session, const sim::Command& command) {
     if (session.save != before) {
         count_new_ships(session, *before, *session.save);
     }
-    session.undo.ordered(command, answer->drew);
+    if (!given_by_screen(command)) {
+        session.undo.ordered(command, answer->drew);
+    }
     if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
         session.last_destination = move->star;
     }
