@@ -74,6 +74,25 @@ bool in_game_fonts(std::string_view sign) noexcept {
     return font_sign(code_point(sign, sign.size())).has_value();
 }
 
+void add_unshown_signs(std::string_view text, std::string& missing, std::string& turned) {
+    constexpr std::size_t kMost = 40;
+    const auto add = [](std::string& list, std::string_view sign) {
+        if (list.find(sign) == std::string::npos && list.size() < kMost) {
+            list += (list.empty() ? "" : " ") + std::string{sign};
+        }
+    };
+    for (std::size_t i = 0; i < text.size();) {
+        const std::size_t length = utf8_sign(text.substr(i));
+        const std::string_view sign = text.substr(i, length);
+        if (sign != "\n" && !in_game_fonts(sign)) {
+            add(missing, sign);
+        } else if (umlaut_in_german_fonts(sign)) {
+            add(turned, sign);
+        }
+        i += length;
+    }
+}
+
 bool umlaut_in_german_fonts(std::string_view sign) noexcept {
     return sign.size() == 1 && std::string_view{"][{}$#|"}.find(sign.front()) != std::string_view::npos;
 }

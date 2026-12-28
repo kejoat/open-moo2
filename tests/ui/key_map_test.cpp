@@ -161,7 +161,7 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
     constexpr std::array<std::string_view, 26> kOfOneScreen{
         "Texts of the game (T)",  // on the button of the import page
         "Texte des Spiels (T)",
-        "Click here or press R to read all of it.",  // the list of campaigns' own key (#1866)
+        "Click here or press R to read all of it.",  // the own key of the lists of campaigns and mods (#1866, #2001)
         "Ein Klick hier oder die Taste R zeigt alles.",
         "With keys: Tab, arrows, Space.",
         "Mit Tasten: Tab, Pfeile, Leertaste.",

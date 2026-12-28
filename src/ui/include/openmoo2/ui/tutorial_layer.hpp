@@ -92,6 +92,10 @@ struct TutorialSize {
 
 // Whether a text (UTF-8) fits into the largest box a guide may have; a longer one would be cut.
 [[nodiscard]] bool tutorial_text_fits(const MetalArt& art, std::string_view text);
+// A guide's text in as many pieces as it needs for the box, each of at most kTutorialLines lines, broken at blanks and
+// line breaks; one piece for a text that fits (#2001). What is filled in for a name may be longer than the braces the
+// author was measured with.
+[[nodiscard]] std::vector<std::string> tutorial_text_pages(const MetalArt& art, std::string_view text);
 
 // The tutorial's box above all screens.
 class TutorialLayer {

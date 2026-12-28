@@ -465,3 +465,36 @@ TEST_CASE("tutorial box: a right press on it takes no release of the left button
     (void)layer.handle(with(mouse(Type::mouse_up, b), ui::MouseButton::right));
     CHECK(layer.handle(mouse(Type::mouse_up, b)).button == 1);
 }
+
+// A guide's page that is longer than its box once the names are in it goes on in the next one (#2001).
+TEST_CASE("tutorial box: a long text is told in pieces, each of which the box holds (needs MOO2_LBX_DIR)",
+          "[ui][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    CHECK(ui::tutorial_text_pages(**art, "Look at the star.") == std::vector<std::string>{"Look at the star."});
+    std::string text;
+    for (int k = 0; k < 120; ++k) {
+        text += "Wwwwwwwwwwwwww " + std::to_string(k) + (k % 7 == 6 ? "\n" : " ");
+    }
+    text.pop_back();
+    const auto pieces = ui::tutorial_text_pages(**art, text);
+    REQUIRE(pieces.size() > 1);
+    std::string joined;
+    for (const std::string& piece : pieces) {
+        std::string flat = piece;
+        std::ranges::replace(flat, '\n', ' ');
+        CHECK(ui::tutorial_text_pages(**art, piece).size() == 1);
+        joined += (joined.empty() ? "" : " ") + flat;
+    }
+    std::ranges::replace(text, '\n', ' ');
+    CHECK(joined == text);
+    // Line breaks count: seven short lines do not stand in one box.
+    CHECK(ui::tutorial_text_pages(**art, "a\nb\nc\nd\ne\nf").size() == 1);
+    CHECK(ui::tutorial_text_pages(**art, "a\nb\nc\nd\ne\nf\ng").size() == 2);
+}

@@ -957,3 +957,20 @@ TEST_CASE("campaign: a description the list cannot show at once is a warning (#1
     CHECK_FALSE(warned(kSummaryLetters));
     CHECK(warned(kSummaryLetters + 1));
 }
+
+TEST_CASE("campaign: a long title and an empty one are warnings, the campaign opens (#2001)", "[campaign]") {
+    const auto warned = [](const std::string& title, Fault fault) {
+        PackageFiles files = small_files();
+        files.files[1].second =
+            with(files.files[1].second, "\"first.title\": \"First\"", "\"first.title\": \"" + title + "\"");
+        const auto package = open_package(files);
+        REQUIRE(package);
+        return std::ranges::any_of((*package)->warnings, [&](const Problem& p) { return p.fault == fault; });
+    };
+    CHECK_FALSE(warned(std::string(kTitleSigns, 'x'), Fault::title_long));
+    CHECK(warned(std::string(kTitleSigns + 1, 'x'), Fault::title_long));
+    CHECK(warned("two\\nlines", Fault::title_long));
+    CHECK(warned("", Fault::text_empty));
+    CHECK(warned("   ", Fault::text_empty));
+    CHECK_FALSE(warned("First", Fault::text_empty));
+}

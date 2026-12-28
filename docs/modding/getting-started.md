@@ -109,3 +109,7 @@ time. You can put your folder `often-council` there, too, while you work on it.
 **A second mod:** copy the folder, and give the copy an `id` of its own.
 
 Next: [`package.md`](package.md), [`rules.md`](rules.md).
+
+## How long the words may be
+
+The title of a mod is one line of at most 60 characters and must not be empty, its summary has at most 1000 characters. Signs that the letters of the game do not have are a warning of `mod check`.

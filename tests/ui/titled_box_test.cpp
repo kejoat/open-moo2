@@ -88,3 +88,15 @@ TEST_CASE("titled box: in Classic no letter closes it (#1560)", "[ui][box][class
         CHECK(walk.stack.finished());
     }
 }
+
+TEST_CASE("titled box: an author's title that is too wide ends in dots (#2001)", "[ui][box]") {
+    render::FontSet fonts = test_fonts();
+    for (render::FontFace& face : fonts.faces) {
+        face.advance['.'] = 2;
+    }
+    CHECK(ui::fitting_box_title(fonts, "A SHORT TITLE") == "A SHORT TITLE");
+    const std::string cut = ui::fitting_box_title(fonts, std::string(200, 'A'));
+    CHECK(cut.ends_with("..."));
+    CHECK(cut.size() < 100);
+    CHECK(ui::fitting_box_title(fonts, cut) == cut);
+}
