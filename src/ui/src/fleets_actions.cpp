@@ -99,6 +99,7 @@ FleetsScreen::FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt
       hooks_(std::move(hooks)),
       state_(fleets_initial_state(view_)),
       revision_(hooks_.revision ? hooks_.revision() : 0) {
+    state_.original_words = hooks_.original_fields;
     OPENMOO2_LOG_DEBUG("ui", "fleets screen opens: viewer {}, {} icons, {} own ships, shown icon {}", view_.viewer,
                        view_.icons.size(), view_.own_ships, state_.icon);
 }
