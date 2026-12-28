@@ -307,7 +307,9 @@ void NetHost::answer_held(Line& line, Millis now) {
     if (line.in_second >= kMostRequestsPerSecond) {
         return;  // it waits for the next second
     }
-    ++line.in_second;
+    // The lines of his own are up to 2 MiB, and an honest program sends them twice in a turn.
+    constexpr int kCostOfLines = 10;
+    line.in_second += kind_of(*line.held) == NetKind::own_lines ? kCostOfLines : 1;
     const Request request = std::move(*line.held);
     line.held.reset();
     const Answer answer = table_.answer(*line.empire, request);
