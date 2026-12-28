@@ -73,6 +73,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"sound", "Output", "speakers"},
     {"sound", "Output", "sound_places"},
     {"sound", "Output", "clean_sound"},
+    {"sound", "Output", "own_sounds"},
 
     {"gameplay", "Rules", "last_rules_remake"},
     {"gameplay", "Rules", "last_rules_classic", "Classic only, which has no pages"},

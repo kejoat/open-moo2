@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "../formats/wav_builder.hpp"
 #include "../held_file.hpp"
 #include "../held_folder.hpp"
 #include "../mods/mod_support.hpp"
@@ -1012,4 +1013,35 @@ TEST_CASE("mod choice: DETAILS says our sentence about a pair of numbers whole (
             CHECK(rows[i].details.find(problems.front().sentence(language)) != std::string::npos);
         }
     }
+}
+
+TEST_CASE("mod choice: the window says what a mod replaces and which one wins (#1883)", "[app][mods][own]") {
+    Player p;
+    p.session.comforts = ComfortFeatures{};
+    const auto text = [](const std::vector<std::uint8_t>& bytes) { return std::string{bytes.begin(), bytes.end()}; };
+    auto one = mod_files("test.one", "");
+    one.emplace_back("sounds/click.wav", text(test::wav({})));
+    one.emplace_back("sounds/button.wav", text(test::wav({})));
+    one.emplace_back("music/map-1.wav", text(test::wav({.seconds = 1.0})));
+    auto two = mod_files("test.two", R"("council.interval": 20)");
+    two.emplace_back("sounds/click.wav", text(test::wav({.rate = 44100})));
+    p.add("one.ommod", one);
+    p.add("two.ommod", two);
+    p.session.mods = {p.entry("one.ommod"), p.entry("two.ommod")};
+    auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].signs == "Sounds");
+    CHECK(rows[0].text ==
+          "Replaces 1 piece of music and 2 sounds. Sounds count at once, as soon as this window is closed.\n"
+          "Title of test.two stands lower and decides 1 of them.");
+    CHECK(rows[1].signs == "Rules, Sounds");
+    CHECK(rows[1].text.find("Changes 1 number of the rules.") != std::string::npos);
+    CHECK(rows[1].text.find("\nReplaces 1 sound. ") != std::string::npos);
+    CHECK(rows[0].details.find("Replaces 1 piece of music and 2 sounds.") != std::string::npos);
+    p.session.language = Language::german;
+    p.session.comforts.own_sounds = false;
+    rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    CHECK(
+        rows[0].text.starts_with("Ersetzt 1 Musikstück und 2 Töne. Aber \"Eigene Töne\" ist in den Optionen auf der "
+                                 "Seite Audio aus."));
 }

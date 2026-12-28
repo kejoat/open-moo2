@@ -194,7 +194,7 @@ if(OPENMOO2_BUILD_FUZZERS)
                      APPEND PROPERTY COMPILE_OPTIONS -fsanitize=fuzzer-no-link)
         # Of the large modules only the readers (#1045): the rest would make every test of this build slower.
         foreach(reader IN ITEMS core/json core/json_write core/build_lists core/config_file core/config_lines core/config_write core/map_notes core/message_log core/rule_changes
-                                core/rule_file core/scouts core/utf8 sim/hall_of_fame sim/last_race sim/tactical_moves
+                                core/rule_file core/scouts core/utf8 audio/own_sound sim/hall_of_fame sim/last_race sim/tactical_moves
                                 app/build_lists app/display_store app/open_windows app/scouts app/turn_record)
             get_filename_component(module "${reader}" DIRECTORY)
             get_filename_component(file "${reader}" NAME)
@@ -248,6 +248,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_settings fuzz/settings_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/settings-seeds)
         openmoo2_add_fuzzer(fuzz_png fuzz/png_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/png-seeds)
         openmoo2_add_fuzzer(fuzz_picture fuzz/picture_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/picture-seeds)
+        openmoo2_add_fuzzer(fuzz_sound fuzz/sound_fuzz.cpp LIBS openmoo2::audio SEEDS tests/fuzz/sound-seeds)
     else()
         message(WARNING "OPENMOO2_BUILD_FUZZERS is ON but the compiler does not support -fsanitize=fuzzer; skipping")
     endif()

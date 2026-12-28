@@ -13,6 +13,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/formats/own_sound.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/package/names.hpp"
 
@@ -21,6 +22,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr std::size_t kLongestName = 100;
+constexpr formats::ZipLimits kZipLimits{.entries = 2 * kMostEntries, .directory_bytes = std::uint64_t{1} << 20};
 constexpr std::string_view kLink = " (link)";  // behind the name of a passed-over link
 
 // The bytes of the file, taken over and not copied: it may have 64 MiB.
@@ -220,6 +222,15 @@ bool Archive::has(std::string_view name) const noexcept {
 Expected<std::shared_ptr<const Archive>, Problem> Archive::read_bytes(const Format& format,
                                                                       std::vector<std::uint8_t> bytes,
                                                                       std::string_view name) {
+    auto read = read_zip(format, std::move(bytes), name);
+    if (!read) {
+        return Unexpected<Problem>{read.error()};
+    }
+    return std::shared_ptr<const Archive>{std::move(*read)};
+}
+
+Expected<std::shared_ptr<Archive>, Problem> Archive::read_zip(const Format& format, std::vector<std::uint8_t> bytes,
+                                                              std::string_view name) {
     if (bytes.size() > kMostPackageBytes) {
         return refuse(
             {}, std::format("the file has {} bytes, at most {} are allowed", bytes.size(), kMostPackageBytes),
@@ -227,8 +238,7 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::read_bytes(const Form
     }
     std::shared_ptr<Archive> out(new Archive());
     out->sha256_ = sha256_hex(std::span<const std::uint8_t>{bytes});
-    constexpr formats::ZipLimits kLimits{.entries = 2 * kMostEntries, .directory_bytes = std::uint64_t{1} << 20};
-    auto zip = formats::ZipArchive::open(std::make_shared<OwnedBytes>("archive", std::move(bytes)), kLimits);
+    auto zip = formats::ZipArchive::open(std::make_shared<OwnedBytes>("archive", std::move(bytes)), kZipLimits);
     if (!zip) {
         return unreadable(zip.error());
     }
@@ -273,7 +283,7 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::read_bytes(const Form
     OPENMOO2_LOG_DEBUG("package", "{}: {} files, {} bytes in them, SHA-256 {}", log::untrusted(name),
                        out->files_.size(), total, out->sha256_);
     out->zip_ = std::make_unique<const formats::ZipArchive>(std::move(*zip));
-    return std::shared_ptr<const Archive>{std::move(out)};
+    return out;
 }
 
 Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& format, const fs::path& path) {
@@ -283,7 +293,12 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& fo
         if (!bytes) {
             return not_read({}, bytes.error());
         }
-        return read_bytes(format, std::move(*bytes), path_to_text(path.filename()));
+        auto read = read_zip(format, std::move(*bytes), path_to_text(path.filename()));
+        if (!read) {
+            return Unexpected<Problem>{read.error()};
+        }
+        (*read)->file_ = path;
+        return std::shared_ptr<const Archive>{std::move(*read)};
     }
     std::shared_ptr<Archive> out(new Archive());
     out->folder_ = path;
@@ -331,6 +346,68 @@ Expected<std::string, Problem> Archive::read(std::string_view name) const {
         return not_read(known->name, text.error());
     }
     return std::move(*text);
+}
+
+Expected<std::shared_ptr<const formats::ByteSource>, Problem> Archive::look_into(std::string_view name) const {
+    if (!zip_ && has(name)) {
+        return open_packed(place(name));
+    }
+    const auto bytes = read(name);
+    if (!bytes) {
+        return Unexpected<Problem>{bytes.error()};
+    }
+    return std::shared_ptr<const formats::ByteSource>{
+        std::make_shared<OwnedBytes>(std::string{name}, std::vector<std::uint8_t>(bytes->begin(), bytes->end()))};
+}
+
+PackedPlace Archive::place(std::string_view name) const {
+    const auto known = std::ranges::find(files_, name, &PackedFile::name);
+    if (known == files_.end()) {
+        return {};
+    }
+    if (!zip_) {
+        return {.file = folder_ / path_from_text(known->name), .size = known->size};
+    }
+    const auto entry = std::ranges::find(zip_->entries(), name, &formats::ZipEntry::name);
+    if (entry->method == 0) {
+        if (const auto at = zip_->stored_at(*entry)) {
+            return {.file = file_, .at = *at, .size = known->size};
+        }
+    }
+    return {.file = file_, .packed = known->name, .size = known->size};
+}
+
+Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const PackedPlace& place) {
+    const std::string name = place.packed.empty() ? path_to_text(place.file.filename()) : place.packed;
+    const auto changed = [&name] {
+        return refuse(name, "the file has changed since it was looked at",
+                      "die Datei hat sich geändert, seit sie angesehen wurde");
+    };
+    formats::DiscStatus error;
+    std::shared_ptr<const formats::ByteSource> whole = std::make_shared<formats::FileSource>(place.file, &error);
+    if (error) {
+        return not_read(name, ReadError{});
+    }
+    if (place.packed.empty()) {
+        if (place.at > whole->size() || place.size > whole->size() - place.at) {
+            return changed();
+        }
+        return std::shared_ptr<const formats::ByteSource>{
+            std::make_shared<formats::PartSource>(std::move(whole), place.at, place.size)};
+    }
+    const auto zip = formats::ZipArchive::open(std::move(whole), kZipLimits);
+    if (!zip) {
+        return unreadable(zip.error());
+    }
+    const auto entry = std::ranges::find(zip->entries(), place.packed, &formats::ZipEntry::name);
+    if (entry == zip->entries().end() || entry->size != place.size || entry->size > kMostEntryBytes) {
+        return changed();
+    }
+    auto bytes = zip->read(*entry);
+    if (!bytes) {
+        return unreadable(bytes.error());
+    }
+    return std::shared_ptr<const formats::ByteSource>{std::make_shared<OwnedBytes>(name, std::move(*bytes))};
 }
 
 }  // namespace openmoo2::package

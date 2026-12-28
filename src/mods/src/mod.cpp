@@ -215,7 +215,6 @@ private:
         for (const package::PackedFile& f : archive_.files()) {
             const std::string_view name = f.name;
             mod_->names += name.starts_with("names/") ? std::size_t{1} : std::size_t{0};
-            mod_->sounds += name.starts_with("sounds/") || name.starts_with("music/") ? std::size_t{1} : std::size_t{0};
             mod_->pictures += name.starts_with("pictures/") ? std::size_t{1} : std::size_t{0};
             scripts = scripts || name.starts_with("scripts/");
         }
@@ -229,22 +228,58 @@ private:
                 words_file(f.name);
             } else if (f.name.starts_with("rules/")) {
                 rules_file(f.name);
+            } else if (f.name.starts_with("sounds/") || f.name.starts_with("music/")) {
+                sound_file(f.name);
             }
         }
         words_there();
         settle_numbers();
-        if (mod_->names + mod_->sounds + mod_->pictures > 0) {
-            const std::size_t files = mod_->names + mod_->sounds + mod_->pictures;
-            package::tell(
-                out_.problems,
-                {.warning = true,
-                 .text = {std::format("Files with names, sounds or pictures that are left out: {}. This version "
-                                      "of OpenMOO2 cannot use them yet.",
-                                      files),
-                          std::format("Dateien mit Namen, Tönen oder Bildern, die wegbleiben: {}. Diese Version "
-                                      "von OpenMOO2 kann sie noch nicht verwenden.",
-                                      files)}});
+        if (mod_->names + mod_->pictures > 0) {
+            const std::size_t files = mod_->names + mod_->pictures;
+            package::tell(out_.problems,
+                          {.warning = true,
+                           .text = {std::format("Files with names or pictures that are left out: {}. This version "
+                                                "of OpenMOO2 cannot use them yet.",
+                                                files),
+                                    std::format("Dateien mit Namen oder Bildern, die wegbleiben: {}. Diese Version "
+                                                "von OpenMOO2 kann sie noch nicht verwenden.",
+                                                files)}});
         }
+    }
+
+    // music/battle-1.wav, sounds/click.wav: its name must be one of ours, and the game must be able to play it.
+    void sound_file(const std::string& name) {
+        const bool music = name.starts_with("music/");
+        const std::size_t begin = name.find('/') + 1;
+        const std::string stem = name.substr(begin, name.size() - begin - 4);  // without ".wav"
+        const formats::SoundPlace* const place = formats::sound_place(music, stem);
+        if (place == nullptr) {
+            package::tell(out_.problems,
+                          {.warning = true,
+                           .file = name,
+                           .text = {std::format("the game has no {} of this name (openmoo2-tool mod sounds lists them "
+                                                "all): the file is left out",
+                                                music ? "music" : "sound"),
+                                    std::format("das Spiel hat {} mit diesem Namen (openmoo2-tool mod sounds zeigt "
+                                                "alle): Die Datei bleibt weg",
+                                                music ? "keine Musik" : "keinen Ton")}});
+            return;
+        }
+        const auto bytes = archive_.look_into(name);
+        if (!bytes) {
+            Problem problem = bytes.error();
+            problem.file = name;
+            package::tell(out_.problems, std::move(problem));
+            return;
+        }
+        const auto shape = formats::read_wav_shape(**bytes, music);
+        if (!shape) {
+            package::tell(out_.problems, {.file = name,
+                                          .text = {shape.error().en, shape.error().de},
+                                          .held = shape.error().fault == formats::SoundFault::unreadable});
+            return;
+        }
+        mod_->sounds.push_back({.place = place, .shape = *shape, .file = name, .where = archive_.place(name)});
     }
 
     void words_file(const std::string& name) {

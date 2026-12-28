@@ -18,8 +18,9 @@
 #include "openmoo2/package/problem.hpp"
 
 namespace openmoo2::formats {
+class ByteSource;
 class ZipArchive;
-}
+}  // namespace openmoo2::formats
 
 namespace openmoo2::package {
 
@@ -60,6 +61,16 @@ struct PackedFile {
     std::uint64_t size = 0;
 };
 
+// Where a file of a package lies on the disk, for one that is read later and piece by piece, while the package itself
+// is not kept in memory.
+struct PackedPlace {
+    std::filesystem::path file{};  // the archive, or the file itself in an author's folder
+    std::string packed{};          // its name in the archive when it has to be unpacked; empty = it lies there as it is
+    std::uint64_t at = 0, size = 0;
+};
+// Opens it again. The file may have changed meanwhile: what comes out of it must be checked like any stranger's.
+[[nodiscard]] Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const PackedPlace& place);
+
 class Archive {
 public:
     // A file or a folder of an author. The folder's other files are left alone, links in it are not followed.
@@ -79,6 +90,11 @@ public:
     // One file; its size is that of files() or it is an error.
     [[nodiscard]] Expected<std::string, Problem> read(std::string_view name) const;
 
+    // The same as something to look into: in an author's folder nothing is read before somebody asks for it.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::ByteSource>, Problem> look_into(std::string_view name) const;
+    // Of an archive that was read from memory the place names no file.
+    [[nodiscard]] PackedPlace place(std::string_view name) const;
+
     // What lies in an author's folder and has no place in the format, by name ("rules/council.json.txt", "Rules/"):
     // left alone, but he must hear of it. Empty for an archive, where such a file is a mistake.
     [[nodiscard]] const std::vector<std::string>& passed_over() const noexcept { return passed_over_; }
@@ -88,7 +104,11 @@ public:
 
 private:
     Archive();
+    [[nodiscard]] static Expected<std::shared_ptr<Archive>, Problem> read_zip(const Format& format,
+                                                                              std::vector<std::uint8_t> bytes,
+                                                                              std::string_view name);
     std::filesystem::path folder_{};
+    std::filesystem::path file_{};  // the archive on the disk
     std::unique_ptr<const formats::ZipArchive> zip_;
     std::vector<PackedFile> files_{};
     std::vector<std::string> passed_over_{};

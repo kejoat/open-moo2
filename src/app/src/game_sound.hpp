@@ -3,7 +3,10 @@
 #pragma once
 // The app's AudioBackend (#206): reads the music tracks and sound effects of the player's own STREAM / STREAMHD /
 // SOUND archives and feeds them to the platform sinks (or to silent sinks for --mute and headless runs). Never writes
-// or caches any audio; a missing archive or entry only makes that sound unavailable.
+// any audio; a missing archive or entry only makes that sound unavailable. In the Remake files of mods and of the
+// player can take the place of a sound (#1883): they are read here, in the program's own thread, never in that of the
+// sound.
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <utility>
@@ -18,6 +22,7 @@
 
 #include "openmoo2/audio/clean_sound.hpp"
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/audio/own_sound.hpp"
 #include "openmoo2/audio/placed_sound.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
@@ -103,6 +108,9 @@ public:
     void listen(std::optional<audio::Listening> how);
     // At once; a change of the music that runs goes on as it began.
     void set_features(const SoundFeatures& features);
+    // The files in place of the game's sounds; null = none (#1883). A piece that plays and now has another file begins
+    // again with it.
+    void set_own_sounds(std::shared_ptr<const audio::OwnSounds> sounds);
     // The player has gone to another window and wants silence there (#1874): everything goes down within a quarter of a
     // second, and comes back the same way. Nothing stops meanwhile.
     void set_away(bool away);
@@ -113,7 +121,9 @@ public:
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
-    [[nodiscard]] bool has_track(audio::TrackId track) const override { return find_track(track, false).has_value(); }
+    [[nodiscard]] bool has_track(audio::TrackId track) const override {
+        return own_entry(true, track) != nullptr || original_track(track, false).has_value();
+    }
     bool play_effect(std::uint8_t entry, int pitch) override { return play(entry, pitch, nullptr); }
     bool play_effect_at(std::uint8_t entry, int pitch, const audio::EffectPlace& place) override {
         return play(entry, pitch, &place);
@@ -153,9 +163,13 @@ private:
     // The music's stream anew, from this place of the track on; false: no device.
     bool reopen_music(std::size_t place);
     // What the sink of the music gets, and what lies there in bytes of the track.
-    [[nodiscard]] audio::PcmFormat sent_format() const noexcept { return cleaner_ ? cleaner_->format() : format_; }
+    [[nodiscard]] audio::PcmFormat sent_format() const noexcept {
+        if (own_) {
+            return {format_.rate, format_.channels, audio::SampleKind::f32};
+        }
+        return cleaner_ ? cleaner_->format() : format_;
+    }
     [[nodiscard]] std::size_t queued_of_track() const;
-    void queue_music(std::span<const std::uint8_t> piece);
     void revive_music();  // a track whose device had gone, when there is one again
 
     // A volume with the way to silence in the background, and the same for every sink.
@@ -189,6 +203,7 @@ private:
         std::optional<audio::EffectPlace> place{};  // it sounds from there, worked out by the library
         std::uint64_t number = 0;                   // counts the started effects
         std::vector<std::uint8_t> made{};  // samples that were made here for this voice alone; `samples` lies in it
+        std::shared_ptr<const std::vector<float>> own{};  // holds the samples of a file that took the place
     };
     std::vector<Playing> playing_{};
     [[nodiscard]] static bool open_voice(audio::AudioSink& sink, const Playing& sound);
@@ -196,14 +211,38 @@ private:
     std::vector<std::size_t> left_{};
     std::uint64_t effects_started_ = 0;
 
-    // A track: a view into the archive kept by files_.
+    // A track: a view into the archive kept by files_, or a file that takes its place.
     struct Track {
         audio::TrackId id = 0;
         std::span<const std::uint8_t> samples{};
         audio::PcmFormat format{};
         bool loop = false;
+        std::shared_ptr<const audio::OwnSound> own{};  // then there are no `samples`
+        std::string mark{};                            // of that file
+        float gain = 1.0F;                             // makes it as loud as the game's own
     };
     [[nodiscard]] std::optional<Track> find_track(audio::TrackId track, bool loop) const;
+    [[nodiscard]] std::optional<Track> original_track(audio::TrackId track, bool loop) const;
+    // The entry of the list, unless its file has failed; null = the game's own sound counts.
+    [[nodiscard]] const audio::OwnSounds::Entry* own_entry(bool music, std::uint16_t number) const;
+    // The running track in bytes: its length, one frame, one second.
+    [[nodiscard]] std::size_t track_size() const noexcept {
+        return own_ ? static_cast<std::size_t>(own_->shape().data_bytes) : samples_.size();
+    }
+    [[nodiscard]] std::size_t track_frame() const noexcept {
+        return own_ ? own_->shape().frame_bytes() : std::max<std::size_t>(format_.channels, 1);
+    }
+    [[nodiscard]] std::size_t track_second() const noexcept { return std::size_t{format_.rate} * track_frame(); }
+    [[nodiscard]] bool queue_track(std::size_t from, std::size_t count);  // false: its file cannot be read any more
+    void own_track_failed();                                              // the game's own takes over
+
+    // An effect ready to be played: of the player's data, or of a file.
+    struct OwnEffect {
+        std::shared_ptr<const std::vector<float>> samples{};
+        audio::PcmFormat format{};
+    };
+    [[nodiscard]] const OwnEffect* own_effect(std::uint8_t entry, std::span<const std::uint8_t> original,
+                                              const audio::PcmFormat& original_format);
     bool open_track(const Track& track);  // begins it in silence, it comes up from there
     void close_music();
     void feed();
@@ -232,7 +271,15 @@ private:
     bool cleaned_all_ = false;  // the end of a track without a loop has been worked out, too
     std::map<std::pair<std::uint8_t, std::uint32_t>, std::vector<float>> clean_effects_{};
 
+    std::shared_ptr<const audio::OwnSounds> own_sounds_{};
+    std::set<std::pair<bool, std::uint16_t>> failed_{};  // music or not, and its number: files that cannot be used
+    std::map<std::uint8_t, OwnEffect> own_effects_{};    // those played so far
+
     // The running track.
+    audio::TrackId track_id_ = 0;
+    std::shared_ptr<const audio::OwnSound> own_{};
+    std::string own_mark_{};
+    float own_gain_ = 1.0F;
     std::span<const std::uint8_t> samples_{};
     audio::PcmFormat format_{};
     bool active_ = false;

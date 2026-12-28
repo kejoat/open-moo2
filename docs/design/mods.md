@@ -1,6 +1,6 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
-Status 2026-12-26: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Names, sounds,
+Status 2026-12-26: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Music and sounds (#1883, [`own-sounds.md`](own-sounds.md)) are built, too. Names,
 pictures, races, scripts are a plan. The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page does not repeat those documents. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
 [`campaign-next.md`](campaign-next.md) section 6 (issues #287, #464, #465). For authors: [`../modding`](../modding/README.md).
@@ -127,7 +127,7 @@ busy-yards.ommod
 ├── text/en.json, text/de.json        words of the mod itself (title, description)
 ├── rules/yards.json                  numbers
 ├── names/en.json, names/de.json      names of things of the game
-├── sounds/33.wav, music/7.wav        by the number of the sound or track
+├── sounds/click.wav, music/map-1.wav by our own names, ../modding/sounds.md lists them
 └── pictures/buffer0/161.png          by archive and number, 161-2.png for the third picture of an animation
 ```
 
@@ -168,7 +168,7 @@ only the column, single values nothing):
 player's data. A name is at most as long as the longest of its table; letters the game's fonts do not have are a mistake that names the letter. **The program's own words cannot be
 changed**: questions about saving, deleting, loading and links always say the truth.
 
-**Sounds:** WAV, PCM, 8 or 16 bit, one or two channels, at most 48 kHz and 10 minutes, as for campaigns; no new library. They are played as loud as the sound they replace, so that
+**Sounds** (built, #1883): WAV, PCM, 8 or 16 bit, one or two channels, at most 48 kHz; music 10 minutes, sounds 15 seconds; no new library. They are played as loud as the sound they replace, so that
 nobody is startled. 64 MiB hold about 25 minutes of music in the quality of the original; more is a second mod.
 
 **Pictures:** PNG, exactly as large as the picture it replaces, only colours of the palette that picture is shown with. The size is known before anything is read, so a picture cannot ask

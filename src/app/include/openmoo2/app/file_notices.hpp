@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/formats/own_sound.hpp"
 #include "openmoo2/formats/picture_file.hpp"
 
 namespace openmoo2::ui {
@@ -29,6 +30,7 @@ struct FileNotice {
         hall_unread,         // the hall of fame is opened
         hall_not_saved,      // the score of a finished game
         picture_refused,     // an own picture whose content cannot be used (#1177)
+        sound_refused,       // an own sound whose file cannot be used (#1883)
         places_refused,      // an own picture of the council without its text file, or with a wrong one
         settings_refused,    // at the start: nothing in the file can be used, the defaults count
         hall_damaged,        // the hall of fame is opened or filled, and its file is no table
@@ -37,13 +39,15 @@ struct FileNotice {
     };
     Kind kind = Kind::settings_unread;
     std::filesystem::path file{};
-    formats::PictureFault fault{};  // only of picture_refused
+    formats::PictureFault fault{};      // only of picture_refused
+    formats::SoundFault sound_fault{};  // only of sound_refused
 };
 
 // The notices of a run that wait to be shown.
 class FileNotices {
 public:
     void add(FileNotice::Kind kind, const std::filesystem::path& file, formats::PictureFault fault = {});
+    void add_sound(const std::filesystem::path& file, formats::SoundFault fault);
     [[nodiscard]] bool empty() const noexcept { return waiting_.empty(); }
     [[nodiscard]] std::optional<FileNotice> take();
 

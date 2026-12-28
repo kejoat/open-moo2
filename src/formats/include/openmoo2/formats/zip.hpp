@@ -52,6 +52,9 @@ public:
     // The whole decompressed entry; checks size and CRC-32.
     [[nodiscard]] DiscResult<std::vector<std::uint8_t>> read(const ZipEntry& entry) const;
 
+    // Where the bytes of an entry that is only stored begin; the same as read() gives, but its sum is not looked at.
+    [[nodiscard]] DiscResult<std::uint64_t> stored_at(const ZipEntry& entry) const;
+
     // For archives of strangers, whose bytes may say two things: every local header must name the same entry as the
     // directory, no two entries may share a byte, and nothing may stand before the first or behind the end record.
     [[nodiscard]] DiscStatus check_layout() const;

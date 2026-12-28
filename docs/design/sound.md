@@ -59,6 +59,10 @@ order of the channels is the one SDL has. Rooms (#1880): one effect slot of the 
 SDL adds the streams of the one device one after the other and cuts the sum off at full scale after each of them (read in SDL 3.4.22, and seen in the test). So every stream
 of `SoundOutput` is 64 times quieter there, and the finished sum is made 64 times louder before `audio::Limiter` looks at it: 33 loud sounds have room, and as 64 is a power of two nothing is rounded.
 
+## Own music and sounds
+
+Files of mods and of the player can take the place of a piece or a sound: [`own-sounds.md`](own-sounds.md).
+
 ## The device
 
 The Remake plays on the device the player has chosen by its name (`sound_device`). SDL moves only what stands on the default device by itself, so `GameSound` asks

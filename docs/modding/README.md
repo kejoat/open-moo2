@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md)
 
-A mod changes the game without a program of its own: it is one file with **numbers** that take the place of the game's. Mods belong to the Remake; Classic
+A mod changes the game without a program of its own: it is one file with **numbers**, **music** and **sounds** that take the place of the game's. Mods belong to the Remake; Classic
 is the original game and never opens their folder.
 
 | You want to | Page |
@@ -10,7 +10,8 @@ is the original game and never opens their folder.
 | make your first mod in ten minutes | [`getting-started.md`](getting-started.md) |
 | look up `mod.json`, folders, limits, order and messages | [`package.md`](package.md) |
 | find the number you want to change | [`rules.md`](rules.md) |
-| see a finished one | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) |
+| replace music and sounds | [`sounds.md`](sounds.md) |
+| see a finished one | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) (numbers), [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md) (sounds) |
 | see other prices for the race picks | [`examples/mods/fair-picks`](../../examples/mods/fair-picks/README.md) |
 
 **A campaign with a script** is no mod but its own thing: [`scripts.md`](scripts.md).
@@ -19,12 +20,13 @@ is the original game and never opens their folder.
 
 - **Numbers of the rules:** 341 tables with nearly 10,000 numbers: cost and space of parts, damage, buildings, research, growth, chances of
   events, the galaxy, the council, the computer players.
-- Not yet: names, sounds, pictures (such files may be in a mod already; they are left out with a note) and scripts (such a mod is refused).
+- **Music and sounds:** WAV files in place of 28 pieces and 51 sounds.
+- Not yet: names, pictures (such files may be in a mod already; they are left out with a note) and scripts (such a mod is refused).
 - Not planned for 1.0: new races, technologies, buildings or ship sizes beside those of the original.
 
 ## What a player can count on
 
-- A mod counts **from the next new game on**. The game keeps the changed numbers in its save. It goes on when the mod is deleted, changed or
+- The numbers of a mod count **from the next new game on**, its sounds at once. The game keeps the changed numbers in its save. It goes on when the mod is deleted, changed or
   replaced by a newer version, also on another computer.
 - A file with a mistake changes nothing at all, and the window says what is wrong, with file and line.
 - A mod holds no program. The game reads it without unpacking it to the disk.

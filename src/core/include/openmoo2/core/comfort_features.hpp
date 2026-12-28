@@ -64,6 +64,7 @@ struct ComfortFeatures {
     bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
     bool research_chance = true;  // the research screen shows the chance of a breakthrough beside the points (#703)
     bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
+    bool own_sounds = true;       // music and sounds of mods and of the player's own, if there are any (#1883)
     bool natural_names = true;    // with German data three peoples have more natural German names (#1051)
     int autosave_slots = 1;       // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293), on by default, and "run turns" (#294), off at first (S132).
@@ -119,6 +120,7 @@ struct ComfortFeatures {
                 .settlers = false,
                 .research_chance = false,
                 .own_pictures = false,
+                .own_sounds = false,
                 .natural_names = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
@@ -285,6 +287,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "'pictures' beside the saves.",
      "Rat, Audienz, Nachrichten und Invasoren in eigenen Bildern (PNG, JPEG, WebP ...), falls im Ordner 'pictures' "
      "neben den Spielständen welche liegen."},
+    {"own_sounds", &ComfortFeatures::own_sounds, "Own sounds", "Eigene Töne",
+     "WAV files take the place of music and sounds: from mods, and from the folders 'music' and 'sounds' beside the "
+     "saves.",
+     "WAV-Dateien ersetzen Musik und Töne: aus Mods und aus den Ordnern 'music' und 'sounds' neben den Spielständen."},
     {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
      "With German game data: three races have more natural German names on every screen. Saved games do not change.",
      "Mit deutschen Spieldaten: Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände "

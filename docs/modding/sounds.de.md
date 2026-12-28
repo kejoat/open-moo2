@@ -1,0 +1,45 @@
+# Musik und Töne
+
+[English](sounds.md)
+
+Eine WAV-Datei mit dem richtigen Namen ersetzt ein Musikstück oder einen Ton des Spiels. Nur im Remake; Classic behält die des Originals.
+OGG, FLAC und MP3 gehen noch nicht: Speichere den Ton als WAV.
+
+| Wo die Dateien liegen | Wofür |
+|---|---|
+| in einem Mod: `music/battle-1.wav`, `sounds/click.wav` | zum Weitergeben. Alle Dateinamen stehen in den Listen auf der [englischen Seite](sounds.md#music), mit deutscher Erklärung |
+| in den Ordnern `music` und `sounds` neben dem Ordner deiner Spielstände (Windows `%APPDATA%\OpenMOO2`, Linux `~/.local/share/OpenMOO2`, portable Version `userdata`) | für dich selbst, ohne Mod. Lege die Ordner selbst an |
+
+- Deine eigene Datei gewinnt gegen jeden Mod; von zwei Mods gewinnt der untere im Fenster Mods.
+- Ein Ton, für den es keine Datei gibt, bleibt der des Spiels. Du musst nicht alle ersetzen.
+- **Ab wann es zählt:** sofort, wenn du das Fenster Mods schließt, auch im laufenden Spiel; Töne sind nie Teil eines Spielstands. Eine neue Datei in
+  deinen eigenen Ordnern zählt ab dem nächsten Start, oder wenn du "Eigene Töne" aus- und wieder einschaltest (Optionen, Seite Audio). Dieser
+  Schalter gilt auch für die Töne von Mods.
+
+## Wie eine Datei sein muss
+
+| | |
+|---|---|
+| Art | WAV, PCM, 8 oder 16 Bit, ein oder zwei Kanäle, 8.000 bis 48.000 Hz. 16 Bit mit 44.100 Hz ist eine gute Wahl |
+| Länge | Musik 1 Sekunde bis 10 Minuten, ein Ton höchstens 15 Sekunden |
+| Größe in einem Mod | 32 MiB für eine Datei, 64 MiB für den ganzen Mod. 32 MiB sind 3 Minuten Stereo mit 16 Bit und 44.100 Hz oder 6 Minuten mit 22.050 Hz. In deinen eigenen Ordnern zählt nur die Länge |
+
+- **Tempo:** das der Datei. Manche Töne spielt das Spiel etwas tiefer, etwa Treffer auf große Schiffe; deine auch.
+- **Ort:** In einer Schlacht kommt ein Ton von dort, wo er entsteht. Aus den beiden Kanälen einer Stereodatei wird dabei einer.
+- **Lautstärke:** Das Spiel macht deine Datei so laut wie den Ton, den sie ersetzt, damit niemand erschrickt; eine leise wird höchstens doppelt so laut.
+  Laute und leise Stellen in einer Datei bleiben, wie sie sind. Die Regler der Optionen gelten wie für die Töne des Spiels.
+- **Musik wiederholt sich** ohne Lücke vom Ende zum Anfang. Beides soll zusammenpassen; lass am Ende keine Stille. Nur `science` spielt einmal.
+  Ein- und Ausblenden macht das Spiel selbst.
+- **Gar kein Ton:** eine Datei mit einer Zehntelsekunde Stille.
+
+```
+openmoo2-tool mod sounds            alle Namen
+openmoo2-tool mod check my-mod      welche Dateien zählen, wie lang sie sind und was falsch ist
+```
+
+In einem Mod ist eine beschädigte Datei oder eine von anderer Art ein Fehler, und nichts an dem Mod zählt, bis er behoben ist. Eine Datei mit einem
+unbekannten Namen bleibt nur mit einem Hinweis weg. In deinen eigenen Ordnern steht jede Datei für sich: Eine, die sich nicht abspielen lässt, bleibt
+weg, das Spiel sagt es einmal, und du hörst den Ton des Spiels.
+
+Ein Beispiel mit einem Skript, das seine Klänge selbst macht: [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md). Nimm nur Töne in
+einen Mod, die du weitergeben darfst.

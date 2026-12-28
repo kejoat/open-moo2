@@ -73,6 +73,7 @@
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/one_button.hpp"
 #include "openmoo2/app/own_pictures.hpp"
+#include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -5975,7 +5976,21 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto set_sound = [&] { take_sound_settings(game_sound, game_audio, comfort); };
     set_sound();
     session.pending_effects.clear();
+    // The files in place of the game's sounds (#1883): looked for at the start, when the window Mods has closed and
+    // when their switch changes, never while a sound plays.
+    bool own_sounds_known = false, own_sounds_on = false, mods_were_open = false;
+    const auto look_for_own_sounds = [&] {
+        const bool open = stack.has("mods");
+        const bool closed = std::exchange(mods_were_open, open) && !open;
+        if (classic_mode || (own_sounds_known && !closed && own_sounds_on == comfort.comforts.own_sounds)) {
+            return;
+        }
+        own_sounds_known = true;
+        own_sounds_on = comfort.comforts.own_sounds;
+        game_sound.set_own_sounds(find_own_sounds(options, session));
+    };
     const auto sync_game_audio = [&]() {
+        look_for_own_sounds();
         game_sound.set_away(comfort.background_mute && !window.in_front());
         music_of_screens(stack, game_audio);
         for (const audio::EffectOrder& order : session.pending_effects) {
@@ -6777,6 +6792,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             session.file_notices.add(
                 refused->places ? FileNotice::Kind::places_refused : FileNotice::Kind::picture_refused, refused->file,
                 refused->fault);
+        }
+        if (const auto refused = take_refused_sound()) {
+            session.file_notices.add_sound(refused->file, refused->fault);
         }
         show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
         if (!texts_changed.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {

@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../formats/wav_builder.hpp"
 #include "mod_support.hpp"
 #include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/mods/order.hpp"
@@ -153,10 +154,27 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
         CHECK(read.mod);
         CHECK(read.problems.size() == 1);
     }
-    CHECK(changed("sounds/33.wav", "x").mod->sounds == 1);
     // One such file reads right, too: no "1 files" (#1936).
-    CHECK(says(changed("sounds/33.wav", "x").problems.front().text.en,
-               "Files with names, sounds or pictures that are left out: 1."));
+    CHECK(says(changed("pictures/buffer0/1.png", "{}").problems.front().text.en,
+               "Files with names or pictures that are left out: 1."));
+    CHECK(changed("sounds/33.wav", "x").mod->sounds.empty());
+    CHECK(says(changed("sounds/33.wav", "x").problems.front().sentence(Language::english),
+               "the game has no sound of this name"));
+    CHECK(says(changed("music/click.wav", "x").problems.front().sentence(Language::english),
+               "the game has no music of this name"));
+    // One of a known name must be playable, or nothing of the mod counts.
+    const auto text = [](const std::vector<std::uint8_t>& bytes) { return std::string{bytes.begin(), bytes.end()}; };
+    CHECK(says(mistake(changed("sounds/click.wav", "x")), "sounds/click.wav: the content is no WAV file"));
+    CHECK(says(mistake(changed("sounds/click.wav", text(test::wav({.bits = 24})))), "24 bit, 1 channels, 22050 Hz"));
+    CHECK(says(mistake(changed("music/map-1.wav", text(test::wav({})))), "at least one second"));
+    const auto with_sound = changed("sounds/click.wav", text(test::wav({.rate = 44100, .channels = 2})));
+    REQUIRE(with_sound.mod);
+    CHECK(with_sound.problems.empty());
+    REQUIRE(with_sound.mod->sounds.size() == 1);
+    CHECK(with_sound.mod->sounds[0].place->name == "click");
+    CHECK(with_sound.mod->sounds[0].shape.rate == 44100);
+    // It is no part of the rules, so the number that a save keeps stays the same.
+    CHECK(with_sound.mod->content == changed("readme.txt", "x").mod->content);
     CHECK(says(mistake(test::read_mod(mod_files("test.new", "", {}, "1.0.0", R"("needs_game": "99.0.0")"))),
                "this mod needs OpenMOO2 99.0.0"));
     CHECK(says(mistake(test::read_mod(mod_files("test.self", "", R"("after": ["test.self"])"))),

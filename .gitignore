@@ -109,3 +109,7 @@ website/.astro/
 
 # crash tests write their scratch folder into the working folder
 openmoo2-test-tmp-*/
+
+# the sounds that the script of this example makes (#1883): sound files never go into the repository
+/examples/mods/own-tones/sounds/
+/examples/mods/own-tones/music/

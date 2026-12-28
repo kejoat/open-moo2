@@ -15,6 +15,7 @@
 #include "openmoo2/content/rule_set.hpp"  // raw rules: the tool lists the tables themselves
 #include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/formats/own_sound.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/mods/mod.hpp"
 #include "openmoo2/mods/order.hpp"
@@ -154,6 +155,7 @@ CommandResult run_check(const CommandContext& ctx) {
               {"title", mod.title("en")},
               {"numbers", std::to_string(mod.numbers.size())},
               {"tables", std::to_string(mod.tables)},
+              {"sounds", std::to_string(mod.sounds.size())},
               {"sha256", mod.sha256.empty() ? "- (a folder has none)" : mod.sha256},
               {"content_sha256", mod.content}};
     std::string numbers;
@@ -164,11 +166,21 @@ CommandResult run_check(const CommandContext& ctx) {
         numbers += std::format("{}{{\"name\": {}, \"value\": {}, \"before\": {}}}", numbers.empty() ? "" : ", ",
                                json_quote(place), n.value, before);
     }
+    std::string sounds;
+    for (const mods::ModSound& s : mod.sounds) {
+        const formats::WavShape& w = s.shape;
+        r.text += std::format("  {}: {} ({:.2f} s, {} Hz, {}, {} bit)\n", s.file, s.place->en, w.seconds(), w.rate,
+                              w.channels == 1 ? "mono" : "stereo", w.bits);
+        sounds += std::format(
+            "{}{{\"file\": {}, \"what\": {}, \"seconds\": {:.2f}, \"rate\": {}, \"channels\": {}, \"bits\": {}}}",
+            sounds.empty() ? "" : ", ", json_quote(s.file), json_quote(s.place->en), w.seconds(), w.rate, w.channels,
+            w.bits);
+    }
     for (const package::Problem& p : checked->read.problems) {
         r.text += std::format("note: {}\n", p.sentence(Language::english));
     }
     r.text += left_out_text(*checked);
-    if (mod.numbers.empty()) {
+    if (mod.numbers.empty() && mod.sounds.empty()) {
         r.text += "note: this mod changes nothing\n";
     }
     std::string others;
@@ -177,9 +189,10 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"warnings\": {}, \"left_out\": [{}]}}",
+        "\"sounds\": [{}], \"warnings\": {}, \"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, problems_json(checked->read.problems), others);
+        json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, problems_json(checked->read.problems),
+        others);
     return r;
 }
 
@@ -235,7 +248,7 @@ CommandResult run_pack(const CommandContext& ctx) {
               {"bytes", std::to_string(bytes.size())},
               {"sha256", (*again)->sha256()}};
     r.text = left_out_text(*checked);
-    if (checked->read.mod->numbers.empty()) {
+    if (checked->read.mod->numbers.empty() && checked->read.mod->sounds.empty()) {
         r.text += "note: this mod changes nothing\n";
     }
     return r;
@@ -287,6 +300,28 @@ CommandResult run_rules(const CommandContext& ctx) {
     return r;
 }
 
+// The `mod sounds` command: every piece of music and every sound a file can take the place of.
+CommandResult run_sounds(const CommandContext& ctx) {
+    Args args;
+    if (std::string error = parse_args(ctx.args, {}, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    if (!args.positional.empty()) {
+        return usage_error("mod sounds takes no names: it lists them all");
+    }
+    CommandResult r;
+    std::string json;
+    for (const formats::SoundPlace& p : formats::sound_places()) {
+        const std::string file = formats::sound_file_name(p);
+        r.text += std::format("{:<30} {}\n", file, p.en);
+        json += std::format("{}{{\"file\": {}, \"music\": {}, \"what\": {}}}", json.empty() ? "" : ", ",
+                            json_quote(file), p.music ? "true" : "false", json_quote(p.en));
+    }
+    r.data = {{"sounds", std::to_string(formats::sound_places().size())}};
+    r.json_data = std::format("{{\"sounds\": [{}]}}", json);
+    return r;
+}
+
 }  // namespace
 
 // Adds the commands for mods.
@@ -313,6 +348,14 @@ void register_mod_commands(Tool& tool) {
                           "A line shows a row of the table, named by its first number; what rows and columns mean is\n"
                           "written above each table in data/rules/classic-1.31.\n",
               .run = run_rules});
+    tool.add(
+        {.area = "mod",
+         .action = "sounds",
+         .summary = "every piece of music and every sound a WAV file of a mod or of the player can take the place of",
+         .usage = "",
+         .examples = "  openmoo2-tool mod sounds\n"
+                     "The names are those of the files in a mod; docs/modding/sounds.md says what a file must be.\n",
+         .run = run_sounds});
 }
 
 }  // namespace openmoo2::cli
