@@ -146,7 +146,8 @@ fleet strip, CLOSE), but **centred on the screen** (box top-left (147, 104), not
 name line. Data-gated test: `star_system_popup_data_test` word `arrival` (save after the answer + capture; the NO case differs in one
 pixel under the animated planets, the outpost case in none; the pointer rectangle is ignored).
 
-**What was found there** (*verified* 2026-12-19 for one find, the others *static*; 0xFD95A, kind of the find 0xFD875): the star's special
+**What was found there** (*verified* 2026-12-28: a ship reaches an unknown star with every value from 0 to 12 and with what another or the own empire had taken there, 18 saves after the turn and all
+windows equal but for the turning planets, #1934; find 8 only without a leader who waits; 0xFD95A, kind of the find 0xFD875): the star's special
 byte (+0x28) decides. 4, 5, 6, 10 and 11 are specials that stay and are only shown. From 50 on it is `10 x find + empire`: the
 empire that came first took something; only this empire sees it, and reading the report clears the byte. A find opens a box over
 the popup first; a click closes the box, then the popup stays. Find 8 is a **leader** who waits at the star (leader status 5): with room among the

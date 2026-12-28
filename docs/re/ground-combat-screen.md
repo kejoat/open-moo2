@@ -204,7 +204,7 @@ The remake plays them through `audio::EffectOrder` (start, fade, stop all). Its 
 
 ## 8. Not examined in the running original
 
-Rebels, the line of byte +0x33, a colony leader as the officer, the horizon lines 0 to 2, the sounds of armour units and the fade as a picture sequence (both *static*),
+Rebels (an enemy landing on the player's own colony is: section 9), the line of byte +0x33, a colony leader as the officer, the horizon lines 0 to 2, the sounds of armour units and the fade as a picture sequence (both *static*),
 the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond its end in the original when the other armour pictures
 walk (12 frames); the remake uses 0, which equals the captures.
 
@@ -222,3 +222,7 @@ opening decide every later frame.
 | the same with the other armour pictures, attack won | their slower walk, rifle 0x80, an explosion (a unit falls without a shooter) | 24, passes 10 to 776 | 0 |
 | 12 infantry against 9 armour units, 3 infantry, 1 militia, attack lost | rifle 0x91, the other end title, buildings on the field | 24, passes 9 to 640 | 0 |
 | the second fight with the German program | the German texts | 10, passes 5 to 243 | 0 |
+
+**The enemy lands on the player's own colony** (*verified* 2026-12-28, English 1.31, #1934): four turns of recorded games, the running original from the save with the recorded clicks, 13 pictures each, ours
+from the same save. Three fights: 38 of 39 pictures equal, every pixel; the last one lies between two of our pictures. In the fourth the same but for 2,482 pixels of the two darkened boxes, which are
+(0, 0, 0) in the original and (0, 4, 4) in ours; nobody can see it, the cause is *open*.
