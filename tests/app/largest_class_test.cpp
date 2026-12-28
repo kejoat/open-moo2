@@ -251,3 +251,24 @@ TEST_CASE("largest class: opening a build screen ends no undo, and an undo makes
     CHECK(again.seed == shown.seed);
     CHECK(s.save != before);
 }
+
+TEST_CASE("largest class: the orders before an opened build screen are all taken back (#1818)",
+          "[app][commands][undo]") {
+    app::Session s = game(save::SidecarMode::modern, {kNew}, false);
+    s.comforts.undo_orders = true;
+    s.undo.observe(s);
+    for (const std::uint8_t percent : {std::uint8_t{20}, std::uint8_t{30}}) {
+        REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = percent}}).ok());
+        s.undo.observe(s);
+    }
+    REQUIRE(s.undo.size() == 2);
+    (void)app::open_build_screen(s, 0);
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 2);
+    REQUIRE(s.undo.take_back(s).has_value());
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 1);
+    REQUIRE(s.undo.take_back(s).has_value());
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 0);
+}

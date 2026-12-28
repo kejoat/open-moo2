@@ -12,7 +12,8 @@ this turn, one after the other. A message names what came back. When there is no
 
 An order that changes nothing is no step: the build screen left as it was (OK, **<**, **>**), the tax rate or the
 research target that is already set. It stays given and recorded; U goes straight to the last order that did something.
-The test is one for all screens: the new save holds the same as the one before it (#1919). The last 200 steps are kept;
+The test is one for all screens: the new save holds the same as the one before it (#1919). The design that the build screen makes by itself when it opens
+(#1818) is no step either and takes none away: taking back the order before it gives the screen's order once more. The last 200 steps are kept;
 beyond that the message says so. A step holds a whole save (about a quarter of a megabyte in the original's sizes, at
 most 1.3 MB in the largest Remake game).
 

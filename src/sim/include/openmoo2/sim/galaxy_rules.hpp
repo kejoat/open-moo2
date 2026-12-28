@@ -48,7 +48,8 @@ inline constexpr std::int32_t kEarlierWidth = 5400, kEarlierHeight = 2160, kEarl
 // by Classic (#1822).
 [[nodiscard]] constexpr bool is_original_map(int width, int height, int scale) noexcept {
     const bool size = (width == 506 && height == 400) || (width == 759 && height == 600) ||
-                      (width == 1012 && height == 800) || (width == kOriginalWidth && height == kOriginalHeight);
+                      ((width == 1012 || width == 1011) && height == 800) ||  // 1011: "Cluster" of 1.40b23
+                      (width == kOriginalWidth && height == kOriginalHeight);
     return size && (scale == 10 || scale == 15 || scale == 20 || scale == kOriginalMapScale);
 }
 // The same for a save with a larger star table.
