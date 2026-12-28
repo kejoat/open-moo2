@@ -13,7 +13,9 @@
 
 #include "editor_chart_places.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/units.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
@@ -78,7 +80,8 @@ ChartScreen::ChartScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<c
       language_(language),
       host_(std::move(host)),
       backdrop_(std::make_unique<Backdrop>()),
-      view_(std::make_unique<View>()) {
+      view_(std::make_unique<View>()),
+      large_letters_(access_look().large_boxes) {
     if (chosen() == nullptr) {
         const std::vector<ChartWay>& start = chart().start;
         place_->chart.station = !start.empty() && !start.back().to.empty() ? start.back().to
@@ -112,7 +115,7 @@ std::string ChartScreen::title_of(std::string_view station) const {
 
 std::string ChartScreen::race_name(int race) const {
     if (names_ == nullptr || race < 0 || static_cast<std::size_t>(race) >= kEditorRaces) {
-        return say({"by lot", "ausgelost"});
+        return say({"random", "zufällig"});
     }
     const std::string& name = names_->races[static_cast<std::size_t>(race)];
     return name.empty() ? std::format("{}", race) : name;
@@ -191,7 +194,9 @@ std::string ChartScreen::line_of(const ChartStation& s) const {
                     last = std::max(last, !t.must ? 0 : t.card == editor::Card::survive ? t.count : t.until);
                 }
             }
-            out += last > 0 ? std::format(", {} {}", last, say({"turns", "Züge"})) : std::string{};
+            out += last > 0 ? std::format(", {} {}", last,
+                                          last == 1 ? say({"turn", "Spielzug"}) : say({"turns", "Spielzüge"}))
+                            : std::string{};
             break;
         }
         case StationKind::scene:
@@ -199,7 +204,8 @@ std::string ChartScreen::line_of(const ChartStation& s) const {
             out += s.pages > 1 ? std::format(", {} {}", s.pages, say({"pages", "Seiten"})) : std::string{};
             break;
         case StationKind::choice:
-            out = std::format("{} {}", s.ways.size(), say({"answers", "Antworten"}));
+            out = std::format("{} {}", s.ways.size(),
+                              s.ways.size() == 1 ? say({"answer", "Antwort"}) : say({"answers", "Antworten"}));
             break;
         case StationKind::ending:
             out = s.victory ? say({"A good end", "Gutes Ende"}) : say({"A defeat", "Niederlage"});
@@ -226,7 +232,8 @@ std::string ChartScreen::facts_of(const ChartStation& s) const {
                                   say({"against", "gegen"}));
     std::vector<std::string> rivals;
     for (const editor::Rival& r : plan->rivals) {
-        out += (rivals.empty() ? " " : ", ") + race_name(r.race);
+        out += (rivals.empty() ? " " : ", ") +
+               (r.race < 0 ? say({"a random race", "ein zufälliges Volk"}) : race_name(r.race));
         rivals.push_back(race_name(r.race));
     }
     out += ".";
@@ -237,7 +244,7 @@ std::string ChartScreen::facts_of(const ChartStation& s) const {
             const bool close = piece.field == editor::FieldKind::none && piece.text.size() == 1;
             sentence += (sentence.empty() || close ? "" : " ") + piece.text;
         }
-        out += sentence;
+        out += names_ != nullptr ? in_money(std::move(sentence), names_->money) : sentence;
     }
     return out;
 }
@@ -1386,7 +1393,16 @@ Transition ChartScreen::drop_on_chart(render::Point at) {
 
 // ---- input ----------------------------------------------------------------------------------------------------------
 
+// The switch for larger boxes changes the letters and lines without another canvas.
+void ChartScreen::follow_look() {
+    const bool large = access_look().large_boxes;
+    if (std::exchange(large_letters_, large) != large) {
+        canvas_changed();
+    }
+}
+
 Transition ChartScreen::handle(const InputEvent& e) {
+    follow_look();
     using Type = InputEvent::Type;
     if (e.type == Type::key_down) {
         return key(e);
