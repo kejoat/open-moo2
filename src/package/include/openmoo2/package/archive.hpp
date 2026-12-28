@@ -68,6 +68,7 @@ struct PackedPlace {
     std::filesystem::path file{};  // the archive, or the file itself in an author's folder
     std::string packed{};          // its name in the archive when it has to be unpacked; empty = it lies there as it is
     std::uint64_t at = 0, size = 0;
+    bool alone = false;  // a file of its own: when it is opened, it has the size it has then
 };
 // Opens it again. The file may have changed meanwhile: what comes out of it must be checked like any stranger's. A
 // packed one (formats::EntrySource) is unpacked only as far as somebody reads. `patience` = to wait for a file that is
@@ -79,8 +80,11 @@ class Archive {
 public:
     // A file or a folder of an author. The folder's other files are left alone, links in it are not followed.
     // `patience` is shared by whoever looks at many of them; without it this one has its own.
+    // `whole`: the file is read to its end at once, has its check number, and stays what it was. Else it is open on the
+    // disk while this object lives, and only what somebody asks for is read: for a list of many files.
     [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> open(
-        const Format& format, const std::filesystem::path& path, std::shared_ptr<Patience> patience = nullptr);
+        const Format& format, const std::filesystem::path& path, std::shared_ptr<Patience> patience = nullptr,
+        bool whole = true);
     // An archive that is in memory; `name` for the log.
     [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> read_bytes(const Format& format,
                                                                                       std::vector<std::uint8_t> bytes,
@@ -104,14 +108,14 @@ public:
     // left alone, but he must hear of it. Empty for an archive, where such a file is a mistake.
     [[nodiscard]] const std::vector<std::string>& passed_over() const noexcept { return passed_over_; }
 
-    // SHA-256 of the file as it lies on the disk; empty = a folder, which may change at any time.
+    // SHA-256 of the file as it lies on the disk; empty = a folder, which may change at any time, or not read whole.
     [[nodiscard]] const std::string& sha256() const noexcept { return sha256_; }
 
 private:
     Archive();
-    [[nodiscard]] static Expected<std::shared_ptr<Archive>, Problem> read_zip(const Format& format,
-                                                                              std::vector<std::uint8_t> bytes,
-                                                                              std::string_view name);
+    [[nodiscard]] static Expected<std::shared_ptr<Archive>, Problem> read_zip(
+        const Format& format, std::shared_ptr<const formats::ByteSource> file, std::string sha256,
+        std::string_view name);
     std::filesystem::path folder_{};
     std::filesystem::path file_{};  // the archive on the disk
     std::shared_ptr<Patience> patience_ = std::make_shared<Patience>();

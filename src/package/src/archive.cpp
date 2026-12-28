@@ -83,8 +83,10 @@ Unexpected<Problem> folder_not_read(std::string folder) {
     return out;
 }
 Unexpected<Problem> unreadable(const formats::DiscError& error) {
-    return refuse({}, std::format("the archive cannot be read: {}", shown(error.message)),
-                  std::format("das Archiv ist nicht lesbar: {}", shown(error.message)));
+    auto out = refuse({}, std::format("the archive cannot be read: {}", shown(error.message)),
+                      std::format("das Archiv ist nicht lesbar: {}", shown(error.message)));
+    out.error.held = error.code == formats::DiscErrorCode::io;  // the disk, not what is in the file
+    return out;
 }
 Unexpected<Problem> too_many(std::size_t count) {
     return refuse({}, std::format("{} files in it, at most {} are allowed", count, kMostEntries),
@@ -222,23 +224,25 @@ bool Archive::has(std::string_view name) const noexcept {
 Expected<std::shared_ptr<const Archive>, Problem> Archive::read_bytes(const Format& format,
                                                                       std::vector<std::uint8_t> bytes,
                                                                       std::string_view name) {
-    auto read = read_zip(format, std::move(bytes), name);
+    std::string sha256 = sha256_hex(std::span<const std::uint8_t>{bytes});
+    auto read = read_zip(format, std::make_shared<OwnedBytes>("archive", std::move(bytes)), std::move(sha256), name);
     if (!read) {
         return Unexpected<Problem>{read.error()};
     }
     return std::shared_ptr<const Archive>{std::move(*read)};
 }
 
-Expected<std::shared_ptr<Archive>, Problem> Archive::read_zip(const Format& format, std::vector<std::uint8_t> bytes,
-                                                              std::string_view name) {
-    if (bytes.size() > kMostPackageBytes) {
+Expected<std::shared_ptr<Archive>, Problem> Archive::read_zip(const Format& format,
+                                                              std::shared_ptr<const formats::ByteSource> file,
+                                                              std::string sha256, std::string_view name) {
+    if (file->size() > kMostPackageBytes) {
         return refuse(
-            {}, std::format("the file has {} bytes, at most {} are allowed", bytes.size(), kMostPackageBytes),
-            std::format("die Datei hat {} Bytes, erlaubt sind höchstens {}", bytes.size(), kMostPackageBytes));
+            {}, std::format("the file has {} bytes, at most {} are allowed", file->size(), kMostPackageBytes),
+            std::format("die Datei hat {} Bytes, erlaubt sind höchstens {}", file->size(), kMostPackageBytes));
     }
     std::shared_ptr<Archive> out(new Archive());
-    out->sha256_ = sha256_hex(std::span<const std::uint8_t>{bytes});
-    auto zip = formats::ZipArchive::open(std::make_shared<OwnedBytes>("archive", std::move(bytes)), kZipLimits);
+    out->sha256_ = std::move(sha256);
+    auto zip = formats::ZipArchive::open(std::move(file), kZipLimits);
     if (!zip) {
         return unreadable(zip.error());
     }
@@ -287,17 +291,31 @@ Expected<std::shared_ptr<Archive>, Problem> Archive::read_zip(const Format& form
 }
 
 Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& format, const fs::path& path,
-                                                                std::shared_ptr<Patience> patience) {
+                                                                std::shared_ptr<Patience> patience, bool whole) {
     if (!patience) {
         patience = std::make_shared<Patience>();
     }
     std::error_code ec;
+    if (!whole && fs::is_regular_file(path, ec)) {
+        auto file = open_packed({.file = path, .alone = true}, patience.get());
+        if (!file) {
+            return Unexpected<Problem>{file.error()};
+        }
+        auto read = read_zip(format, std::move(*file), {}, path_to_text(path.filename()));
+        if (!read) {
+            return Unexpected<Problem>{read.error()};
+        }
+        (*read)->file_ = path;
+        return std::shared_ptr<const Archive>{std::move(*read)};
+    }
     if (!fs::is_directory(path, ec)) {
         auto bytes = openmoo2::read_file_bytes(path, kMostPackageBytes, *patience);
         if (!bytes) {
             return not_read({}, bytes.error());
         }
-        auto read = read_zip(format, std::move(*bytes), path_to_text(path.filename()));
+        std::string sha256 = sha256_hex(std::span<const std::uint8_t>{*bytes});
+        auto read = read_zip(format, std::make_shared<OwnedBytes>("archive", std::move(*bytes)), std::move(sha256),
+                             path_to_text(path.filename()));
         if (!read) {
             return Unexpected<Problem>{read.error()};
         }
@@ -373,7 +391,7 @@ PackedPlace Archive::place(std::string_view name) const {
         return {};
     }
     if (!zip_) {
-        return {.file = folder_ / path_from_text(known->name), .size = known->size};
+        return {.file = folder_ / path_from_text(known->name), .size = known->size, .alone = true};
     }
     const auto entry = std::ranges::find(zip_->entries(), name, &formats::ZipEntry::name);
     if (entry->method == 0) {
@@ -400,6 +418,9 @@ Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const 
     }
     if (error) {
         return not_read(name, ReadError{});
+    }
+    if (place.alone) {
+        return whole;
     }
     if (place.packed.empty()) {
         if (place.at > whole->size() || place.size > whole->size() - place.at) {

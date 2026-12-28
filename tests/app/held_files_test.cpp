@@ -364,6 +364,9 @@ void sounds_row(const fs::path& dir) {
     }
     CHECK(look().sounds);
     write(std::vector<std::uint8_t>(100, 0));
+    CHECK(look().held);  // written a moment ago: perhaps it is not finished
+    CHECK_FALSE(app::take_refused_sound());
+    fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours{1});
     CHECK_FALSE(look().sounds);  // damaged: the game's own, and it is not looked for again
     CHECK_FALSE(look().held);
 }

@@ -31,9 +31,12 @@ public:
     Inflater(StepInflater::More more, std::uint64_t limit) : more_(std::move(more)), limit_(limit) {}
 
     // To the end, or until there are so many bytes. False with error() when the data is damaged.
-    bool run(std::uint64_t enough = std::numeric_limits<std::uint64_t>::max()) {
+    // At most so many blocks: a stream can hold a great many that are empty.
+    bool run(std::uint64_t enough = std::numeric_limits<std::uint64_t>::max(),
+             std::size_t blocks = std::numeric_limits<std::size_t>::max()) {
         enough_ = enough;
-        while (!bad_ && !ended_ && (inside_ || out_.size() < enough_)) {
+        const std::size_t before = blocks_;
+        while (!bad_ && !ended_ && (inside_ || (out_.size() < enough_ && blocks_ - before < blocks))) {
             if (inside_) {
                 codes();
                 if (inside_) {
@@ -393,7 +396,8 @@ StepInflater::StepInflater(More more, std::uint64_t limit)
     : work_(std::make_unique<Inflater>(std::move(more), limit)) {}
 StepInflater::~StepInflater() = default;
 bool StepInflater::reach(std::uint64_t bytes) {
-    return work_->run(bytes);
+    constexpr std::size_t kBlocksInStep = 256;
+    return work_->run(bytes, kBlocksInStep);
 }
 bool StepInflater::ended() const noexcept {
     return work_->ended();

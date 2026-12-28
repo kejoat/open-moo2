@@ -13,6 +13,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -137,6 +138,14 @@ struct Player {
         return **at;
     }
     [[nodiscard]] Sink& music() { return *sinks[0]; }
+    // Starts a piece of a file and waits until it has been measured: no time passes for its way up.
+    void start_own(audio::TrackId track, bool loop) {
+        REQUIRE(out->start_music(track, loop));
+        for (int n = 0; n < 5000 && music().samples.empty(); ++n) {
+            out->pass(0us);
+        }
+        REQUIRE_FALSE(music().samples.empty());
+    }
     void add_mod(const std::string& id, const std::string& file, const Tone& tone) {
         auto content = test::mod_files(id, "");
         content.emplace_back(file, text_of(test::wav(tone)));
@@ -151,10 +160,9 @@ struct Player {
 constexpr auto kOwn = audio::SampleKind::f32;
 
 double loud(const std::vector<float>& samples, std::uint32_t channels, std::uint32_t rate) {
-    return audio::loudness(samples.size() / channels, rate, [&](std::uint64_t first, std::size_t count) {
-        const auto at = samples.begin() + static_cast<std::ptrdiff_t>(first * channels);
-        return std::vector<float>(at, at + static_cast<std::ptrdiff_t>(count * channels));
-    });
+    audio::LoudnessMeter meter(rate, channels);
+    meter.add(samples);
+    return meter.value();
 }
 
 }  // namespace
@@ -296,7 +304,7 @@ TEST_CASE("own sounds: a mod may be a folder, an archive that is packed, or one 
         }
         p.options.mods = {path.string()};
         p.look();
-        REQUIRE(p.out->start_music(1, true));
+        p.start_own(1, true);
         CHECK(p.music().format == audio::PcmFormat{44100, 2, kOwn});
         for (int n = 0; n < 500 && p.music().samples.empty(); ++n) {  // the packed one comes a moment later
             p.out->pass(16ms);
@@ -320,7 +328,7 @@ TEST_CASE("own sounds: a piece loops without a seam and is read bit by bit", "[a
     // 441 periods in every second, so the end goes over into the beginning.
     write(p.root / "own-sounds" / "music" / "map-1.wav", test::wav({.rate = 44100, .seconds = 3.0}));
     p.look();
-    REQUIRE(p.out->start_music(1, true));
+    p.start_own(1, true);
     const std::size_t second = std::size_t{44100} * sizeof(float);
     CHECK(p.music().samples.size() <= 3 * second);  // not the whole lead at once
     for (int n = 0; n < 100; ++n) {
@@ -408,7 +416,7 @@ TEST_CASE("own sounds: a file that cannot be read any more leaves the game's own
     list->music[1] = {.mark = "a", .open = [open] { return audio::OwnSounds::Opened{.sound = open(true)}; }};
     list->effects[kClick] = {.mark = "b", .open = [open] { return audio::OwnSounds::Opened{.sound = open(false)}; }};
     p.out->set_own_sounds(list);
-    REQUIRE(p.out->start_music(1, true));
+    p.start_own(1, true);
     p.out->pass(16ms);
     CHECK(p.music().format.kind == kOwn);
     *broken = true;
@@ -542,7 +550,9 @@ TEST_CASE("own sounds: a packed piece is unpacked bit by bit, once, and comes up
         ++steps;
     }
     CHECK(sound->state() == audio::OwnSound::State::ready);
-    CHECK(steps > 100);                   // 11 MB in pieces of 64 KB
+    CHECK(steps > 100);  // 11 MB in pieces of 64 KB
+    REQUIRE(entry->is_ready);
+    entry->is_ready(sound);
     CHECK(entry->open().sound == sound);  // not once more
     CHECK(app::find_own_sounds(p.options, p.session).sounds->find(true, 1)->open().sound == sound);
     // The click is made ready before anybody clicks.
@@ -612,30 +622,34 @@ TEST_CASE("own sounds: while a piece is unpacked nothing is heard of it, and it 
     }
 }
 
-TEST_CASE("own sounds: silence at the places that are looked at does not make the rest loud", "[audio][own]") {
-    // Ten minutes at full scale, silent for 50 ms wherever a look at fixed places would go.
-    for (const std::uint64_t windows : {100U, 300U}) {
-        CAPTURE(windows);
-        Tone t{.rate = 8000, .bits = 8, .seconds = 600.0, .strength = 1.0};
-        Bytes file = test::wav(t);
-        const std::uint64_t length = t.rate / 20, all = 600 * 20;
-        for (std::uint64_t n = 0; n < windows; ++n) {
-            const auto at = static_cast<std::ptrdiff_t>(44 + n * all / windows * length);
-            std::fill_n(file.begin() + at, length, std::uint8_t{128});
+TEST_CASE("own sounds: a piece with a short loud place is as loud at every start", "[app][audio][own]") {
+    // Three minutes of quiet, and somewhere half a second that is not.
+    const Tone quiet{.rate = 8000, .bits = 16, .seconds = 180.0, .strength = 0.03};
+    const Tone gong{.rate = 8000, .bits = 16, .seconds = 0.5, .strength = 0.5};
+    for (const double where : {0.0, 33.33, 95.1, 179.4}) {
+        CAPTURE(where);
+        Player p;
+        Bytes file = test::wav(quiet);
+        std::ranges::copy(test::tone_samples(gong),
+                          file.begin() + 44 + 2 * static_cast<std::ptrdiff_t>(where * 8000.0));
+        write(p.root / "own-sounds" / "music" / "map-1.wav", file);
+        std::vector<float> first;
+        for (int again = 0; again < 3; ++again) {
+            p.look();
+            p.start_own(1, true);
+            const std::vector<float> now = p.music().floats();
+            first = first.empty() ? now : first;
+            const std::size_t both = std::min(first.size(), now.size());
+            CHECK(std::equal(first.begin(), first.begin() + static_cast<std::ptrdiff_t>(both), now.begin()));
+            p.out->stop_music();
+            for (int n = 0; n < 60; ++n) {
+                p.out->pass(55ms);
+            }
         }
-        const auto sound = audio::OwnSound::open(std::make_shared<formats::MemorySource>("test", file), true);
-        REQUIRE(sound);
-        for (int again = 0; again < 5; ++again) {
-            CHECK(audio::gain_for((*sound)->loudness(), 0.1) == Approx(0.1 * std::sqrt(2.0)).epsilon(0.05));
-        }
+        // The loud place is as loud as the game's own music, not the quiet one.
+        const float most = std::ranges::max(first);
+        CHECK(most < (where == 0.0 ? 1.1F : 0.1F) * static_cast<float>(kGameLoud));
     }
-    // An effect is looked at whole: one loud moment in the middle counts.
-    Bytes effect = test::wav({.rate = 8000, .bits = 8, .seconds = 15.0, .strength = 0.0});
-    const Bytes loud_part = test::tone_samples({.rate = 8000, .bits = 8, .seconds = 0.05, .strength = 1.0});
-    std::ranges::copy(loud_part, effect.begin() + 44 + 400 * 157);
-    const auto sound = audio::OwnSound::open(std::make_shared<formats::MemorySource>("test", effect), false);
-    REQUIRE(sound);
-    CHECK((*sound)->loudness() > 0.6);
 }
 
 TEST_CASE("own sounds: a file that fails while its piece fades out does not bring it back", "[app][audio][own]") {
@@ -662,7 +676,7 @@ TEST_CASE("own sounds: a file that fails while its piece fades out does not brin
         auto list = std::make_shared<audio::OwnSounds>();
         list->music[1] = {.mark = "a", .open = [sound] { return audio::OwnSounds::Opened{.sound = *sound}; }};
         p.out->set_own_sounds(list);
-        REQUIRE(p.out->start_music(1, true));
+        p.start_own(1, true);
         for (int n = 0; n < 8; ++n) {  // it is loud, and there is still something to read
             p.out->pass(55ms);
         }
@@ -722,4 +736,190 @@ TEST_CASE("own sounds: a file that is held for a moment is waited for, all toget
     REQUIRE(found.sounds);
     CHECK(found.sounds->effects.size() == 6);
     CHECK_FALSE(found.held);
+}
+
+TEST_CASE("own sounds: a piece that was left before it was ready does not hold its file", "[app][audio][own][mods]") {
+    for (const bool damaged : {false, true}) {
+        CAPTURE(damaged);
+        Player p;
+        const fs::path file =
+            packed_mod(p, "test.left", {{"music/map-1.wav", {.rate = 48000, .channels = 2, .seconds = 60.0}}});
+        if (damaged) {  // in the middle of its data: seen while it is unpacked
+            std::fstream f(file, std::ios::binary | std::ios::in | std::ios::out);
+            f.seekp(6'000'000);
+            const std::string wrong(2000, '\xFF');
+            f << wrong;
+            f.close();
+            fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours{1});
+        }
+        p.session.mods = {"test.left:" + app::look_at_mods(p.options, p.session).files[0].digits()};
+        p.look();
+        REQUIRE(p.out->start_music(1, true));
+        for (int n = 0; n < (damaged ? 5000 : 1) && p.music().format.kind == kOwn; ++n) {
+            p.out->pass(0us);
+        }
+        if (!damaged) {
+            p.out->stop_music();
+            p.out->pass(55ms);
+        }
+        std::error_code ec;
+        CHECK(fs::remove(file, ec));
+        CHECK_FALSE(ec);
+        CHECK(app::take_refused_sound().has_value() == damaged);
+    }
+}
+
+TEST_CASE("own sounds: a file that was saved anew is played as it is, and nobody calls it damaged",
+          "[app][audio][own][files]") {
+    Player p;
+    const fs::path file = p.root / "own-sounds" / "music" / "map-1.wav";
+    const auto old = [](const fs::path& f) {
+        fs::last_write_time(f, fs::file_time_type::clock::now() - std::chrono::hours{1});
+    };
+    for (const double seconds : {1.5, 4.0}) {  // shorter and longer than at the look
+        CAPTURE(seconds);
+        write(file, test::wav({.seconds = 3.0}));
+        old(file);
+        p.look();
+        write(file, test::wav({.seconds = seconds}));
+        p.start_own(1, false);
+        for (int n = 0; n < 40; ++n) {
+            p.out->pass(55ms);
+        }
+        CHECK(p.music().format.kind == kOwn);
+        CHECK(p.music().samples.size() == static_cast<std::size_t>(seconds * 22050.0) * sizeof(float));
+        p.out->set_own_sounds(nullptr);
+        p.out->stop_music();
+        for (int n = 0; n < 40; ++n) {
+            p.out->pass(55ms);
+        }
+    }
+    // While an editor is still writing it is only half there. That is no fault, and it is looked for again.
+    const Bytes whole = test::wav({.seconds = 3.0});
+    write(file, {whole.begin(), whole.begin() + 5000});
+    CHECK(app::find_own_sounds(p.options, p.session, 0ms).held);
+    CHECK_FALSE(app::take_refused_sound());
+    old(file);
+    CHECK_FALSE(app::find_own_sounds(p.options, p.session, 0ms).held);
+    fs::remove(file);
+    // A mod that was replaced by another file while the game runs.
+    const fs::path mod = packed_mod(p, "test.new", {{"music/map-1.wav", {.seconds = 5.0}}});
+    p.session.mods = {"test.new:" + app::look_at_mods(p.options, p.session).files[0].digits()};
+    static_cast<void>(app::take_refused_sound());
+    p.look();
+    write(mod, Bytes(3000, 1));
+    REQUIRE(p.out->start_music(1, true));
+    CHECK(p.music().format.kind == audio::SampleKind::u8);
+    CHECK_FALSE(app::take_refused_sound());
+}
+
+TEST_CASE("own sounds: a mod whose packed sound is broken at its beginning is damaged, not held",
+          "[app][audio][own][mods]") {
+    Player p;
+    const fs::path file = packed_mod(p, "test.broken", {{"sounds/click.wav", {}}});
+    std::ifstream in(file, std::ios::binary);
+    Bytes bytes{std::istreambuf_iterator<char>(in), {}};
+    in.close();
+    const std::string name = "sounds/click.wav";
+    *std::ranges::search(bytes, name).end() = 0x07;  // a block of a kind that does not exist
+    write(file, bytes);
+    fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours{1});
+    const int before = app::mods_read();
+    for (int n = 0; n < 2; ++n) {
+        const app::ModShelf shelf = app::look_at_mods(p.options, p.session);
+        REQUIRE(shelf.files.size() == 1);
+        CHECK_FALSE(shelf.files[0].read.mod);
+        REQUIRE(shelf.files[0].read.problems.size() == 1);
+        CHECK_FALSE(shelf.files[0].read.problems[0].held);
+        CHECK(shelf.files[0].read.problems[0].sentence(Language::english).find("damaged") != std::string::npos);
+    }
+    CHECK(app::mods_read() == before + 1);
+}
+
+TEST_CASE("own sounds: the same list once more changes nothing that is ready or has failed", "[app][audio][own]") {
+    Player p;
+    int opened = 0;
+    const auto list = [&opened] {
+        auto out = std::make_shared<audio::OwnSounds>();
+        out->effects[kClick] = {.mark = "a", .open = [&opened] {
+                                    ++opened;
+                                    return audio::OwnSounds::Opened{
+                                        .sound = *audio::OwnSound::open(
+                                            std::make_shared<formats::MemorySource>("test", test::wav({})), false)};
+                                }};
+        out->music[1] = {.mark = "b", .open = [&opened] {
+                             ++opened;
+                             return audio::OwnSounds::Opened{};
+                         }};
+        return out;
+    };
+    p.out->set_own_sounds(list());
+    CHECK(p.effect(kClick).format.kind == kOwn);
+    REQUIRE(p.out->start_music(1, true));  // its file cannot be used: the game's own
+    for (int n = 0; n < 20; ++n) {
+        p.out->pass(55ms);
+    }
+    CHECK(opened == 2);
+    const std::size_t played = p.music().samples.size();
+    p.out->set_own_sounds(list());
+    p.out->pass(55ms);
+    CHECK(p.effect(kClick).format.kind == kOwn);
+    CHECK(opened == 2);
+    CHECK(p.out->music_level() == 100);
+    CHECK(p.music().samples.size() >= played);
+}
+
+TEST_CASE("mods: of those that are off the window and a new game read only the heads (#1883)", "[app][mods][own]") {
+    Player p;
+    std::vector<std::string> digits;
+    for (const char* id : {"test.a", "test.b", "test.c", "test.d"}) {
+        packed_mod(p, id, {{"music/map-1.wav", {.seconds = 2.0}}});
+    }
+    for (const app::ModFile& f : app::look_at_mods(p.options, p.session).files) {
+        digits.push_back(f.digits());
+    }
+    // As after a new start: nothing of this folder is known.
+    fs::rename(p.root / "mods", p.root / "again");
+    p.options.mods_dir = (p.root / "again").string();
+    p.session.mods = {"test.b:" + digits[1], "-test.c:" + digits[2], "-test.gone:12345678", "test.lost:12345678"};
+    int before = app::mods_read();
+    CHECK(app::take_mods(p.options, p.session).find("test.lost") != std::string::npos);
+    CHECK(app::mods_read() == before + 1);
+    // Told and forgotten; what else he chose stays as it was, also what was not looked at.
+    CHECK(p.session.mods ==
+          std::vector<std::string>{"test.b:" + digits[1], "-test.c:" + digits[2], "-test.gone:12345678"});
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session, app::ModLook::heads));
+    CHECK(app::mods_read() == before + 1);
+    REQUIRE(shelf->files.size() == 4);
+    CHECK(shelf->files[0].id() == "test.b");
+    CHECK(shelf->files[1].digits() == digits[2]);  // as he had it
+    auto rows = app::mod_rows(*shelf, p.session);
+    CHECK_FALSE(rows[0].check.empty());
+    CHECK(rows[1].check.empty());
+    CHECK(rows[1].usable);
+    CHECK(rows[1].text.find("Replaces 1 piece of music.") != std::string::npos);
+    CHECK(rows[1].details.find("is being worked out") != std::string::npos);
+    CHECK(rows[1].details.find("A folder") == std::string::npos);
+    // The numbers come one after the other, without reading for the choice.
+    const auto actions = app::mod_actions(p.session, shelf);
+    int more = 0;
+    for (int n = 0; n < 5000 && more < 3; ++n) {
+        if (const auto now = actions.later()) {
+            rows = *now;
+            ++more;
+        }
+    }
+    CHECK(more == 3);
+    CHECK_FALSE(actions.later());
+    CHECK_FALSE(rows[1].check.empty());
+    CHECK(shelf->files[2].digits() == digits[0]);
+    CHECK(shelf->files[3].digits() == digits[3]);
+    CHECK(app::mods_read() == before + 1);
+    // Whoever is switched on is read to its end first, and remembered with its own number.
+    before = app::mods_read();
+    rows = actions.toggle(3);
+    CHECK(app::mods_read() == before + 1);
+    CHECK(rows[3].on);
+    CHECK(std::ranges::count(p.session.mods, "test.d:" + digits[3]) == 1);
+    CHECK(std::ranges::count(p.session.mods, "-test.c:" + digits[2]) == 1);
 }

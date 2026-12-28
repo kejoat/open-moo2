@@ -218,7 +218,8 @@ private:
         audio::PcmFormat format{};
         bool loop = false;
         std::shared_ptr<const audio::OwnSound> own{};  // then there are no `samples`
-        std::string mark{};                            // of that file
+        std::string mark{};                            // of that file, as the list has it
+        std::string state{};                           // and as it was when it was opened
         double loudness = 0.0;                         // of the game's own, which it shall have; 0 = there is none
     };
     [[nodiscard]] std::optional<Track> find_track(audio::TrackId track, bool loop) const;
@@ -294,7 +295,11 @@ private:
     std::shared_ptr<const audio::OwnSound> own_{};
     std::string own_mark_{};
     double own_loudness_ = 0.0;  // it shall have
+    std::string own_state_{};
     bool own_measured_ = false;
+    // What is known by the state of a file, and by the track of the game: each is measured once.
+    std::map<std::string, double> file_loudness_{};
+    mutable std::map<audio::TrackId, double> track_loudness_{};
     float own_gain_ = 1.0F;
     std::span<const std::uint8_t> samples_{};
     audio::PcmFormat format_{};

@@ -104,6 +104,16 @@ void ModsScreen::take(std::vector<ModRow> rows) {
     choose(std::min(chosen_.value_or(0), rows_.size() - 1));
 }
 
+// What has become known; list, mark and scroll bar stay where they are.
+Transition ModsScreen::tick() {
+    if (actions_.later) {
+        if (auto rows = actions_.later(); rows && rows->size() == rows_.size()) {
+            rows_ = std::move(*rows);
+        }
+    }
+    return Transition::stay();
+}
+
 void ModsScreen::choose(std::size_t row) {
     chosen_ = row;
     scroller_.show(row);

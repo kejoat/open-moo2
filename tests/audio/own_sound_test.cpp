@@ -6,6 +6,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <set>
@@ -102,4 +103,20 @@ TEST_CASE("own sounds: as loud as the sound they replace, and no loud surprise",
     CHECK(audio::gain_for(0.01, 0.4) == Approx(2.0));  // its noise would grow, too
     CHECK(audio::gain_for(0.0, 0.4) == Approx(0.4));   // silence, and no surprise if there is more in it
     CHECK(audio::gain_for(0.7, 0.0) < 0.2F);           // nothing to compare with
+}
+
+TEST_CASE("own sounds: a sound is measured whole, in steps, and one that is known not again", "[audio][own]") {
+    const auto sound = own({.rate = 48000, .channels = 2, .seconds = 20.0}, true);
+    CHECK(sound->state() == audio::OwnSound::State::more);
+    int steps = 0;
+    while (sound->prepare(std::chrono::microseconds{0}) == audio::OwnSound::State::more) {
+        ++steps;
+    }
+    CHECK(steps > 100);
+    const double loud = sound->loudness();
+    CHECK(loud == own({.rate = 48000, .channels = 2, .seconds = 20.0}, true)->loudness());
+    const auto known = own({.rate = 48000, .channels = 2, .seconds = 20.0}, true);
+    known->take_loudness(0.25);
+    CHECK(known->state() == audio::OwnSound::State::ready);
+    CHECK(known->loudness() == 0.25);
 }

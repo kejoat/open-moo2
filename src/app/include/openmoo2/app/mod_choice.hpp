@@ -6,6 +6,7 @@
 // at when the window opens and when a game with a switched-on mod begins, never otherwise, and never in Classic. A
 // running game holds its numbers itself (save::Sidecar::rule_changes) and never comes here.
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -46,7 +47,11 @@ struct ModFile {
     std::filesystem::path path{};
     std::string name{};  // of the file, for a mod without a title
     mods::ReadMod read{};
-    std::string sha256{};                    // of the file, also of one with a mistake; empty = a folder
+    std::string sha256{};  // of the file, also of one with a mistake; empty = a folder, or see heads
+    // Only looked into and not read to its end (ModLook::heads): enough for a list. Before it is switched on it is
+    // read.
+    bool heads = false;
+    std::string remembered{};                // the digits of the choice, while its own number is not known
     std::vector<std::string> passed_over{};  // names in a folder that are no files of a mod
     bool folder = false;
     bool wanted = false;     // the player has switched it on, also when it cannot be read now
@@ -61,7 +66,8 @@ struct ModFile {
 // What is there, in the order of the list, and what of it counts.
 struct ModShelf {
     std::filesystem::path folder{};
-    package::Said not_all{};  // why not everything in it was seen; empty = it was
+    package::Said not_all{};   // why not everything in it was seen; empty = it was
+    bool folder_held = false;  // it could not be read, which may be otherwise in a moment
     std::vector<ModFile> files{};
     bool fixed = false;                     // chosen with --mod for this run
     std::vector<bool> on{};                 // by file: switched on, and it can be read
@@ -75,9 +81,13 @@ struct ModShelf {
     NewGameMods game{};                     // what a new game gets
 };
 // Looks into the folder; empty in Classic, which does not open it. Tests count the looks. What was read of a file is
-// kept as long as its size and time stay. `only_on` = files of mods that are not switched on are left out, for whoever
-// only wants what counts now. `patience` = the wait for held files, one for all of them.
-[[nodiscard]] ModShelf look_at_mods(const Options& options, const Session& session, bool only_on = false,
+// kept as long as its size and time stay. `patience` = the wait for held files, one for all of them.
+enum class ModLook : std::uint8_t {
+    whole,  // every file is read to its end
+    on,     // only mods that are switched on, the others are not in the shelf: for whoever wants what counts now
+    heads,  // of the others only the heads (ModFile::heads): 200 large mods would stop the program for seconds
+};
+[[nodiscard]] ModShelf look_at_mods(const Options& options, const Session& session, ModLook look = ModLook::whole,
                                     std::shared_ptr<Patience> patience = nullptr);
 // How many files of mods were read anew so far, for tests.
 [[nodiscard]] int mods_read() noexcept;

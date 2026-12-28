@@ -56,10 +56,9 @@ void tell(bool fault, const std::string& line) {
 
 // `file` for the player, `name` inside of it for the log. One that only cannot be read now is not told to him.
 void refuse(const fs::path& file, const std::string& name, SoundFault fault, const std::string& why) {
-    static bool told_player = false;
     tell(true, std::format("own sound not used: {}{}{}: {}", log::path_str(file), name.empty() ? "" : " ",
                            log::untrusted(name), log::untrusted(why, kLongestReason)));
-    if (fault != SoundFault::unreadable && !std::exchange(told_player, true)) {
+    if (fault != SoundFault::unreadable && !refused_sound()) {
         refused_sound() = RefusedSound{.file = file, .fault = fault};
     }
 }
@@ -80,22 +79,27 @@ std::string mark_of(const fs::path& file, const std::string& inside) {
 
 using Opened = audio::OwnSounds::Opened;
 
-// Opens a file of a mod or of the player; everything about it is checked again, for it may have changed.
-Opened open_sound(const package::PackedPlace& place, const std::string& name, bool music,
+// Opens a file of a mod or of the player; everything about it is checked again, for it may have changed. `settled`: it
+// is not being written just now, so what is wrong with it is wrong. Else the player is told nothing, and it is looked
+// at again later.
+Opened open_sound(const package::PackedPlace& place, const std::string& name, bool music, bool settled,
                   Patience* patience = nullptr) {
     try {
+        std::string state = mark_of(place.file, name);
         auto bytes = package::open_packed(place, patience);
         if (!bytes) {
-            refuse(place.file, name, bytes.error().held ? SoundFault::unreadable : SoundFault::cut_off,
-                   bytes.error().text.en);
-            return {.held = bytes.error().held};
+            const bool held = bytes.error().held || !settled;
+            const bool damaged = !held && !place.packed.empty();
+            refuse(place.file, name, damaged ? SoundFault::cut_off : SoundFault::unreadable, bytes.error().text.en);
+            return {.held = held};
         }
         auto sound = audio::OwnSound::open(std::move(*bytes), music);
         if (!sound) {
-            refuse(place.file, name, sound.error().fault, sound.error().en);
-            return {.held = sound.error().fault == SoundFault::unreadable};
+            const bool held = sound.error().fault == SoundFault::unreadable || !settled;
+            refuse(place.file, name, held ? SoundFault::unreadable : sound.error().fault, sound.error().en);
+            return {.held = held};
         }
-        return {.sound = std::move(*sound)};
+        return {.sound = std::move(*sound), .state = std::move(state)};
     } catch (const std::exception& e) {  // no memory for it
         refuse(place.file, name, SoundFault::unreadable, e.what());
         return {};
@@ -105,20 +109,18 @@ Opened open_sound(const package::PackedPlace& place, const std::string& name, bo
 // Pieces that had to be unpacked, so that it is done once and not each time they begin.
 class UnpackedMusic {
 public:
-    [[nodiscard]] std::shared_ptr<const audio::OwnSound> find(const std::string& mark) {
-        const auto at = std::ranges::find(all_, mark, &One::mark);
-        if (at == all_.end() || at->sound->state() == audio::OwnSound::State::damaged) {
-            return nullptr;
+    [[nodiscard]] std::shared_ptr<const audio::OwnSound> find(const std::string& state) {
+        if (const auto at = std::ranges::find(all_, state, &One::state); at != all_.end()) {
+            std::rotate(at, at + 1, all_.end());
+            return all_.back().sound;
         }
-        std::rotate(at, at + 1, all_.end());
-        return all_.back().sound;
+        return nullptr;
     }
-    void keep(const std::string& mark, std::shared_ptr<const audio::OwnSound> sound, std::uint64_t bytes) {
-        // One that was left before it was there holds its file open: nobody else could replace it.
-        std::erase_if(all_, [&mark](const One& o) {
-            return o.mark == mark || o.sound->state() != audio::OwnSound::State::ready;
-        });
-        all_.push_back({.mark = mark, .sound = std::move(sound), .bytes = bytes});
+    // Only one that is ready: before that it holds its file open, and Windows lets nobody replace or delete such a
+    // file.
+    void keep(const std::string& state, std::shared_ptr<const audio::OwnSound> sound, std::uint64_t bytes) {
+        std::erase_if(all_, [&state](const One& o) { return o.state == state; });
+        all_.push_back({.state = state, .sound = std::move(sound), .bytes = bytes});
         std::uint64_t sum = 0;
         for (const One& o : all_) {
             sum += o.bytes;
@@ -131,7 +133,7 @@ public:
 
 private:
     struct One {
-        std::string mark{};
+        std::string state{};
         std::shared_ptr<const audio::OwnSound> sound{};
         std::uint64_t bytes = 0;
     };
@@ -143,21 +145,25 @@ void add(audio::OwnSounds& out, const formats::SoundPlace& what, const package::
     auto& all = what.music ? out.music : out.effects;
     const std::string mark = mark_of(where.file, name);
     const bool packed = !where.packed.empty();
-    all[what.number] = {
-        .mark = mark,
-        .open = [where, name, mark, unpacked, keep = packed && what.music, music = what.music]() -> Opened {
-            if (auto known = keep ? unpacked->find(mark) : nullptr) {
-                return {.sound = std::move(known)};
-            }
-            Opened opened = open_sound(where, name, music);
-            if (keep && opened.sound) {
-                unpacked->keep(mark, opened.sound, where.size);
-            }
-            return opened;
-        },
-        .packed = packed,
-        .is_damaged = [where,
-                       name] { refuse(where.file, name, SoundFault::cut_off, "damaged: its check sum is wrong"); }};
+    audio::OwnSounds::Entry entry{.mark = mark, .packed = packed};
+    entry.open = [where, name, mark, unpacked, packed, music = what.music]() -> Opened {
+        // Another file than the one of the look, for a mod or a sound was replaced meanwhile: not a word about faults.
+        const bool same = mark_of(where.file, name) == mark;
+        if (auto known = packed && same ? unpacked->find(mark) : nullptr) {
+            return {.sound = std::move(known), .state = mark};
+        }
+        return open_sound(where, name, music, same);
+    };
+    entry.is_damaged = [where, name, mark] {
+        const bool same = mark_of(where.file, name) == mark;
+        refuse(where.file, name, same ? SoundFault::cut_off : SoundFault::unreadable, "damaged: it cannot be unpacked");
+    };
+    if (packed && what.music) {
+        entry.is_ready = [mark, unpacked, size = where.size](const std::shared_ptr<const audio::OwnSound>& sound) {
+            unpacked->keep(mark, sound, size);
+        };
+    }
+    all[what.number] = std::move(entry);
 }
 
 // One look: the list, the wait for held files, and whether there were some that did not come free.
@@ -176,8 +182,8 @@ void sounds_of_mods(const Options& options, const Session& session, Look& look) 
     if (options.no_mods || (options.mods.empty() && std::ranges::none_of(session.mods, on))) {
         return;
     }
-    const ModShelf shelf = look_at_mods(options, session, true, look.patience);
-    look.held = look.held || !shelf.not_all.en.empty() || std::ranges::any_of(shelf.files, [](const ModFile& f) {
+    const ModShelf shelf = look_at_mods(options, session, ModLook::on, look.patience);
+    look.held = look.held || shelf.folder_held || std::ranges::any_of(shelf.files, [](const ModFile& f) {
                     return f.wanted && std::ranges::any_of(f.read.problems, &package::Problem::held);
                 });
     for (const std::size_t i : shelf.order) {
@@ -221,9 +227,13 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
             refuse(file, {}, SoundFault::unknown_name, "the game has no sound of this name");
             continue;
         }
-        const std::uintmax_t size = fs::file_size(file, ec);
-        const package::PackedPlace where{.file = file, .size = ec ? 0 : std::uint64_t{size}};
-        const Opened opened = open_sound(where, {}, music, look.patience.get());
+        const package::PackedPlace where{.file = file, .alone = true};
+        // An editor may still be writing it.
+        constexpr std::chrono::seconds kStillWritten{10};
+        std::error_code no_time;
+        const auto age = fs::file_time_type::clock::now() - fs::last_write_time(file, no_time);
+        const Opened opened =
+            open_sound(where, {}, music, no_time || std::chrono::abs(age) > kStillWritten, look.patience.get());
         look.held = look.held || opened.held;
         if (opened.sound) {
             add(*look.out, *place, where, {}, look.unpacked);

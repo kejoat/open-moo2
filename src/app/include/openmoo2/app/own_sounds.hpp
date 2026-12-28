@@ -32,7 +32,7 @@ struct FoundSounds {
 [[nodiscard]] FoundSounds find_own_sounds(const Options& options, const Session& session,
                                           std::chrono::milliseconds patience = kPatience);
 
-// A file that cannot be used, for the player: the first one of a run, once.
+// The first file since the last call that cannot be used; the player hears of one in a run (FileNotices).
 struct RefusedSound {
     std::filesystem::path file{};
     formats::SoundFault fault = formats::SoundFault::not_a_wav;

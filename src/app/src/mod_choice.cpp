@@ -9,6 +9,8 @@
 #include <format>
 #include <map>
 #include <ranges>
+#include <set>
+#include <span>
 #include <system_error>
 #include <utility>
 
@@ -19,6 +21,7 @@
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/package/archive.hpp"
@@ -69,7 +72,8 @@ bool may_be_there(const std::filesystem::path& path) {
 // What is in the folder of the mods.
 struct InFolder {
     std::vector<std::filesystem::path> files{};
-    Said not_all{};  // why something may be missing here; empty = the folder was read to its end, or there is none
+    Said not_all{};     // why something may be missing here; empty = the folder was read to its end, or there is none
+    bool held = false;  // because it could not be read
 };
 // Files with the ending of a mod and folders with a mod.json, by name. Links are not followed. `named`: the player has
 // named the folder, so one that is not there is on a drive that is not connected.
@@ -104,6 +108,7 @@ InFolder files_in(const std::filesystem::path& folder, bool named) {
     }
     if (ec && (named || ec != std::errc::no_such_file_or_directory)) {
         OPENMOO2_LOG_WARN("app", "the folder of the mods cannot be read: {}: {}", log::path_str(folder), ec.message());
+        found.held = true;
         found.not_all = ec == std::errc::no_such_file_or_directory
                             ? Said{"the folder of the mods is not there", "der Ordner der Mods ist nicht da"}
                             : Said{"the folder of the mods cannot be read now",
@@ -119,19 +124,20 @@ bool held(const ModFile& file) {
 }
 
 // `named` = chosen with --mod: then its name does not matter.
-ModFile read_anew(const std::filesystem::path& path, const RulesOfGame& rules, bool named,
+ModFile read_anew(const std::filesystem::path& path, const RulesOfGame& rules, bool named, bool heads,
                   const std::shared_ptr<Patience>& patience) {
-    ++reads;
+    reads += heads ? 0 : 1;
     std::error_code ec;
     ModFile out{.path = path, .name = path_to_text(path.filename()), .folder = std::filesystem::is_directory(path, ec)};
     if (!named && !out.folder && has_ending(out.name, kZippedEnding)) {
         out.read.problems.push_back({.text = {"the name must end in .ommod, not in .ommod.zip",
                                               "der Name muss auf .ommod enden, nicht auf .ommod.zip"}});
-    } else if (auto archive = package::Archive::open(mods::mod_format(), path, patience); !archive) {
+    } else if (auto archive = package::Archive::open(mods::mod_format(), path, patience, !heads); !archive) {
         out.read.problems.push_back(archive.error());
     } else {
         out.read = mods::read_mod(**archive, rules.base(), rules.limits());
         out.sha256 = (*archive)->sha256();
+        out.heads = heads && !out.folder;
         out.passed_over = (*archive)->passed_over();
     }
     if (!out.read.mod) {
@@ -152,27 +158,34 @@ struct KeptMod {
     ModFile file{};
 };
 
-// The same from what was kept. A folder is always read anew, for nothing says that a file in it has changed.
+std::map<std::filesystem::path, KeptMod>& kept_mods() {
+    static std::map<std::filesystem::path, KeptMod> kept;
+    return kept;
+}
+
+// The same from what was kept. A folder is always read anew, for nothing says that a file in it has changed. `heads`:
+// it need not be read to its end.
 ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, const std::string& tables, bool named,
-                  const std::shared_ptr<Patience>& patience) {
+                  bool heads, const std::shared_ptr<Patience>& patience) {
     // A file that was written a moment ago could change once more within the same tick of the clock of the disk.
     constexpr std::chrono::seconds kFresh{2};
-    static std::map<std::filesystem::path, KeptMod> kept;
+    std::map<std::filesystem::path, KeptMod>& kept = kept_mods();
     std::error_code ec;
     const bool file = std::filesystem::is_regular_file(path, ec);
     const std::uintmax_t size = file ? std::filesystem::file_size(path, ec) : 0;
     const auto time = file && !ec ? std::filesystem::last_write_time(path, ec) : std::filesystem::file_time_type{};
     if (!file || ec || named) {
-        return read_anew(path, rules, named, patience);
+        return read_anew(path, rules, named, false, patience);
     }
     if (const auto at = kept.find(path); at != kept.end()) {
-        if (at->second.size == size && at->second.time == time && at->second.rules == tables) {
-            return at->second.file;
+        const KeptMod& k = at->second;
+        if (k.size == size && k.time == time && k.rules == tables && (heads || !k.file.heads)) {
+            return k.file;
         }
         kept.erase(at);
     }
-    ModFile out = read_anew(path, rules, named, patience);
-    if (!held(out) && std::filesystem::file_time_type::clock::now() - time > kFresh) {
+    ModFile out = read_anew(path, rules, named, heads, patience);
+    if (!held(out) && std::chrono::abs(std::filesystem::file_time_type::clock::now() - time) > kFresh) {
         if (kept.size() >= 2 * kMostMods) {
             kept.clear();
         }
@@ -180,6 +193,73 @@ ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, c
     }
     return out;
 }
+
+// Works out the check numbers of the files that were only looked into, a little at each call.
+class CheckNumbers {
+public:
+    // True when one more is known.
+    bool work(ModShelf& shelf) {
+        constexpr std::chrono::milliseconds kTime{6};
+        constexpr std::size_t kPiece = std::size_t{256} << 10;
+        const auto until = std::chrono::steady_clock::now() + kTime;
+        while (std::chrono::steady_clock::now() < until) {
+            if (!file_ && !begin(shelf)) {
+                return false;
+            }
+            piece_.resize(static_cast<std::size_t>(std::min<std::uint64_t>(kPiece, file_->size() - at_)));
+            if (!piece_.empty() && file_->read(at_, piece_)) {
+                given_up_.insert(path_);  // it is read when somebody switches it on, and that says what is wrong
+                file_.reset();
+                continue;
+            }
+            sum_.update(std::span<const std::uint8_t>{piece_});
+            at_ += piece_.size();
+            if (at_ == file_->size()) {
+                file_.reset();
+                return end(shelf, to_hex(sum_.finish()));
+            }
+        }
+        return false;
+    }
+
+private:
+    bool begin(const ModShelf& shelf) {
+        const auto next = std::ranges::find_if(shelf.files, [this](const ModFile& f) {
+            return f.heads && f.sha256.empty() && !given_up_.contains(f.path);
+        });
+        if (next == shelf.files.end()) {
+            return false;
+        }
+        path_ = next->path;
+        formats::DiscStatus error;
+        file_ = std::make_unique<formats::FileSource>(path_, &error);
+        at_ = 0;
+        sum_.reset();
+        return true;  // one that cannot be opened has no bytes: the next read says so
+    }
+    bool end(ModShelf& shelf, const std::string& sha256) {
+        if (at_ == 0) {
+            given_up_.insert(path_);
+            return false;
+        }
+        if (const auto kept = kept_mods().find(path_); kept != kept_mods().end() && kept->second.size == at_) {
+            kept->second.file.sha256 = sha256;
+        }
+        const auto file = std::ranges::find(shelf.files, path_, &ModFile::path);
+        if (file == shelf.files.end() || !file->heads) {
+            return false;
+        }
+        file->sha256 = sha256;
+        return true;
+    }
+
+    std::filesystem::path path_{};
+    std::unique_ptr<formats::FileSource> file_{};
+    std::uint64_t at_ = 0;
+    Sha256 sum_{};
+    std::vector<std::uint8_t> piece_{};
+    std::set<std::filesystem::path> given_up_{};
+};
 
 // The id of an archive without reading the rest of it; empty = it does not say so easily.
 std::string id_of(const std::filesystem::path& path) {
@@ -272,6 +352,9 @@ Matches matches_of(std::vector<ModFile>& all, const std::vector<ModWish>& wishes
     }
     for (std::size_t w = 0; w < wishes.size(); ++w) {
         find(w, [&](const ModFile& f) { return f.read.head.id == wishes[w].id; });
+        if (m.file_of[w] && !wishes[w].on && all[*m.file_of[w]].heads) {
+            all[*m.file_of[w]].remembered = wishes[w].digits;  // nobody has asked which version it is
+        }
     }
     return m;
 }
@@ -517,7 +600,13 @@ std::string ModWish::text() const {
 }
 
 std::string ModFile::digits() const {
-    return !missed.empty() ? missed : sha256.empty() ? std::string{kFolderDigits} : sha256.substr(0, kDigits);
+    if (!missed.empty()) {
+        return missed;
+    }
+    if (heads && sha256.empty()) {
+        return remembered.empty() ? std::string(kDigits, '0') : remembered;
+    }
+    return sha256.empty() ? std::string{kFolderDigits} : sha256.substr(0, kDigits);
 }
 
 int mod_folder_looks() noexcept {
@@ -528,7 +617,7 @@ int mods_read() noexcept {
     return reads;
 }
 
-ModShelf look_at_mods(const Options& options, const Session& session, bool only_on,
+ModShelf look_at_mods(const Options& options, const Session& session, ModLook look,
                       std::shared_ptr<Patience> patience) {
     ModShelf out;
     if (is_classic(session) || options.no_mods || !session.rules) {
@@ -541,7 +630,7 @@ ModShelf look_at_mods(const Options& options, const Session& session, bool only_
     if (!options.mods.empty()) {  // --mod: just these, all on, in this order
         out.fixed = true;
         for (const std::string& path : options.mods) {
-            out.files.push_back(read_file(content::from_utf8(path), session.rules, tables, true, patience));
+            out.files.push_back(read_file(content::from_utf8(path), session.rules, tables, true, false, patience));
             out.files.back().wanted = true;
             out.on.push_back(out.files.back().read.mod != nullptr);
         }
@@ -555,12 +644,15 @@ ModShelf look_at_mods(const Options& options, const Session& session, bool only_
         };
         for (const std::filesystem::path& path : found.files) {
             std::error_code ec;
-            if (only_on && std::filesystem::is_regular_file(path, ec) && !is_on(id_of(path))) {
+            const bool off =
+                look != ModLook::whole && std::filesystem::is_regular_file(path, ec) && !is_on(id_of(path));
+            if (off && look == ModLook::on) {
                 continue;
             }
-            out.files.push_back(read_file(path, session.rules, tables, false, patience));
+            out.files.push_back(read_file(path, session.rules, tables, false, off, patience));
         }
         out.not_all = std::move(found.not_all);
+        out.folder_held = found.held;
         put_in_order(out, wishes);
     }
     settle(out, session.rules);
@@ -578,7 +670,7 @@ std::string take_mods(const Options& options, Session& session) {
         (options.mods.empty() && std::ranges::none_of(wishes, &ModWish::on))) {
         return {};
     }
-    ModShelf shelf = look_at_mods(options, session);
+    const ModShelf shelf = look_at_mods(options, session, ModLook::on);
     const bool german = is_german(session);
     const std::string_view language = language_of(session);
     std::string out;
@@ -634,13 +726,13 @@ std::string take_mods(const Options& options, Session& session) {
         session.new_game_mod_names.push_back(
             std::format("{} {}", title_of(shelf.files[i], language), shelf.files[i].read.head.version.text()));
     }
-    session.new_game_mods = std::move(shelf.game);
+    session.new_game_mods = shelf.game;
     // Those that are gone are told once: the window cannot show them, so nobody could switch them off there. Those the
     // box had no room for wait for the next new game.
     if (!shelf.gone.empty()) {
-        shelf.gone.erase(shelf.gone.begin(),
-                         shelf.gone.begin() + static_cast<std::ptrdiff_t>(std::min(shelf.gone.size(), kMostTold)));
-        session.mods = wishes_of(shelf);
+        for (const ModWish& w : shelf.gone | std::views::take(kMostTold)) {
+            std::erase(session.mods, w.text());
+        }
         if (session.remember_mods) {
             session.remember_mods(session.mods);
         }
@@ -731,9 +823,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                 "Das ist nicht mehr die Datei, die du eingeschaltet hast. Schalte sie ein, damit sie zählt, und wieder "
                 "aus, wenn du sie nicht willst."));
         }
-        if (f.sha256.empty() && std::ranges::count_if(shelf.files, [&](const ModFile& other) {
-                                    return other.sha256.empty() && other.read.head.id == head.id;
-                                }) > 1) {
+        if (f.folder && std::ranges::count_if(shelf.files, [&](const ModFile& other) {
+                            return other.folder && other.read.head.id == head.id;
+                        }) > 1) {
             line(german ? std::format("Zwei Ordner haben die id {}: Gib jedem Mod eine eigene.", head.id)
                         : std::format("Two folders have the id {}: give each mod one of its own.", head.id));
         }
@@ -816,14 +908,17 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             detail(note);
         }
         and_more(notes.size());
-        if (mod.sha256.empty()) {
+        if (f.heads && f.sha256.empty()) {
+            detail(own("The check number of the file is being worked out: open this box again in a moment.",
+                       "Die Prüfzahl der Datei wird gerade berechnet: Öffne dieses Fenster gleich noch einmal."));
+        } else if (f.sha256.empty()) {
             detail(own("A folder, which may change at any time.", "Ein Ordner, der sich jederzeit ändern kann."));
         } else {
             // In groups of four, so that two people can compare it by reading it aloud.
             constexpr std::size_t kGroup = 4;
             std::string number;
-            for (std::size_t at = 0; at < mod.sha256.size(); at += kGroup) {
-                number += (at == 0 ? "" : " ") + mod.sha256.substr(at, kGroup);
+            for (std::size_t at = 0; at < f.sha256.size(); at += kGroup) {
+                number += (at == 0 ? "" : " ") + f.sha256.substr(at, kGroup);
             }
             detail(own("Check number of the file: ", "Prüfzahl der Datei: ") + number);
             row.check = number.substr(0, 3 * kGroup + 2);  // 12 signs and their two blanks (#1713)
@@ -852,6 +947,12 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
             return mod_rows(*shelf, session);
         }
         ModFile& file = shelf->files[row];
+        if (file.heads) {  // now it is read to its end, and what is read then is what counts
+            ModFile whole = read_file(file.path, session.rules, rule_set_hash(session.rules.base()), false, false,
+                                      std::make_shared<Patience>());
+            whole.known_as = file.id();
+            file = std::move(whole);
+        }
         shelf->on[row] = file.wanted = !file.wanted && file.read.mod != nullptr;
         // Whoever switches the new version has seen that the old one is gone.
         std::erase_if(shelf->changed, [&file](const ModWish& w) { return w.id == file.id(); });
@@ -869,6 +970,9 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         shelf->on[row] = shelf->on[to];
         shelf->on[to] = was;
         return changed();
+    };
+    actions.later = [&session, shelf, numbers = std::make_shared<CheckNumbers>()]() {
+        return numbers->work(*shelf) ? std::optional{mod_rows(*shelf, session)} : std::nullopt;
     };
     return actions;
 }
@@ -893,7 +997,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& opti
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    const auto shelf = std::make_shared<ModShelf>(look_at_mods(options, session));
+    const auto shelf = std::make_shared<ModShelf>(look_at_mods(options, session, ModLook::heads));
     make_mods_folder(*shelf, session);  // the player is sent there to put a file in
     std::string nothing =
         options.no_mods
