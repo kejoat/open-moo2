@@ -3,7 +3,7 @@
 [Deutsch](campaign-first.de.md)
 
 A story of two maps, by hand with a text editor: a goal, a neighbour who speaks, a road that parts, two endings. You need OpenMOO2, started once with your copy of the
-game, and no programming. (The game can also build a campaign of one map with you, in five pages: **Campaign**, **Make your own**.)
+game, and no programming. (The game can also build campaigns with you, with a guide and a picture of the story: **Campaign**, **Make your own**.)
 
 **On Windows, first let the endings of files be shown:** in the window of any folder "View", "Show", "File name extensions". Without that a file called `campaign.json`
 may really be `campaign.json.txt`. In Notepad choose "All files" as the type when you save, and "UTF-8" as the encoding.

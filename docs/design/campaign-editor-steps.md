@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, and step E4, the size (#1726), section 3.12.** What it is, looks like and offers is decided and written in
+Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, and step E5, the chart (#1948), section 3.13.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -75,7 +75,7 @@ stays where it was; the order of the author stays; nothing can be stored that th
   step with a name ("goal *Hold 3 systems* deleted"). Typing in one field is one step until the field is left. 1000 steps, all kept in memory; closing the editor ends them.
 - **Writer:** two spaces, short objects in one line, like the samples. **Opening and saving changes the layout once and never again**, and never a value (test: read, write, read
   gives the same tree; write, read, write the same bytes).
-- **Notes and places on the chart** are in the format (`at` of a station; `note` only of an event so far, the reader refuses it elsewhere; to be widened with step E5); free notes on the chart become a list `notes` at the top of the file. A `note` is allowed on everything, not only on events. Both can be
+- **Notes and places on the chart** are in the format (`at` of a station; `note` only of an event so far, the reader refuses it elsewhere; to be widened with the extended view of the chart); free notes on the chart become a list `notes` at the top of the file. A `note` is allowed on everything, not only on events. Both can be
   left out without harm, so they are fields and need no new version.
 - **Ids are made from what the author types** ("The envoy is safe" becomes `the_envoy_is_safe`) and are shown with spaces. They never change by themselves, so links and saved runs keep working.
 
@@ -198,7 +198,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
   systems in time in 66, saved 500 BC in 98 and was still there at turn 60 in all 100. The first proposal (up to 5 systems, 20 turns for each) was reached in 8 of 30, so it was made easier. Not measured: the other cards and larger galaxies.
 - **Keys:** Tab and Shift + Tab, arrows to the nearest spot, Enter; Page Up and Page Down turn the pages. In a goal Left and Right change a field, digits write it, Delete removes the goal; on the map the arrows walk from star to star.
   Ctrl + Z and Ctrl + Y everywhere. A right click explains.
-- **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. So is one with more than five goals on the map. Sequences, choices and more endings that somebody has written round the one map are no reason to refuse it (#1778): they stay word for word, and the guide changes the map and the first ending. A goal the cards do not know is shown and can be removed, but not changed.
+- **A campaign with more in it** opens on the chart (3.13); the guide shows its maps one at a time. A map with events, other effects or more than five goals is made by hand: no page of the guide opens for it. Sequences, choices and more endings that somebody has written round the one map stay word for word (#1778), and the guide changes the map and the first ending. A goal the cards do not know is shown and can be removed, but not changed.
 - **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
 ### 3.12 What step E4 has built (#1726)
@@ -223,7 +223,38 @@ changes the same work as the guide, so undo, saving and the test are the same.
 - **Keys:** as in the guide; Page Up and Page Down change between the parts. Light alone shows the place (S159): a field of a goal lights its ground, on the map the star.
 - **Another canvas** (ZOOM, another window) keeps the part the keys are at in sight, and in a text its cursor; the same after undo. REMOVE GOAL works only while the goals are in sight.
 - **Time for a picture** at 2560 x 720 with 254 stars, five goals and a long text: 4 to 8 ms (2026-12-28, hidden test `[.editor-speed]`), before that 20 ms: the star field is put together once.
-- **Not in it, because it belongs to later steps:** the chart and its stations (E5), goals drawn at their star and events (E6), a list of all mistakes (E7). The choice of ZOOM is not kept when the editor is closed.
+- **Not in it, because it belongs to later steps:** goals drawn at their star and events (E6), a list of all mistakes (E7). The choice of ZOOM is not kept when the editor is closed.
+
+### 3.13 What step E5 has built (#1948)
+
+**The chart in the simple view:** a campaign with several stations as a picture that can be changed. THE STORY on the first and the last page of the guide opens it; a campaign with more than one map and its ending opens there by itself. BACK leads
+to the page of the guide it was opened from as long as there is one map, else to the list.
+
+| Part | Where |
+|---|---|
+| Stations, ways, their conditions in plain words, places in the picture; read out of the document, never kept beside it | `editor/chart` |
+| Everything that can be done, each as one step to undo | `editor/chart_edit` |
+| Five ready-made stories: one map, two maps, a choice in the middle, three acts, last stand. The author's first map stays in each | `editor/story` |
+| What is missing, by station, with its repair | `editor/chart_check` |
+| Several maps in one work: the pages of the guide show the one that is chosen (`Work::show_map`) | `editor/plan`, `editor/work` |
+| Where the cards stand and how the lines run: right-angled, in the strips between the cards, never through one | `ui/chart_ways` |
+| The page: places, input, drawing | `ui/editor_chart_places`, `editor_chart`, `editor_chart_draw` |
+| Frames of the cards, pipes, plates, lamps and small scenes out of the player's data | `ui/chart_art` |
+| Typing in a field and the parts all large pages share | `ui/editor_parts` |
+
+- **A new station stands inside a way** and can be played at once: what stood behind the chosen station stands behind the new one. A new choice has two answers that lead to the same station; an ending goes to a way that leads nowhere, to an
+  answer that shares its target, or to the defeat of a map. When every way leads somewhere, one has to be chosen first.
+- **A way gets its target** by pressing it (in the panel, or its word in the picture) and then a station; a new station can be added there, too. Or the line is pulled from the edge of the card. A circle is not possible: those stations are dim.
+- **Removing a station joins the ways** before and behind it and takes its texts along, in all languages, unless something else shows them or there is a script.
+- **Places** are the field `at`. A file without them, or with two stations at one place, is put in order by the way through the story; the first step that moves something writes them down.
+- **Four sizes of the cards**, chosen by the room there is, by the wheel, by + and -, or by OVERVIEW. Below 960 columns the chart is the list of section 4 with a page for the station and one for the campaign.
+- **The line at the bottom** tells what stops the story first; SHOW ME (F8 for the next one) goes there, the button beside it repairs it. Each card has a lamp, and with yellow and red a sign, too. The galaxies of all maps are looked at one after
+  the other while nobody does anything; only then the advice of the guide holds for them.
+- **Another people for the player** changes the galaxy of every map: all of them are made anew in the same step, and an opponent of that people gets the one the player had.
+- **Made by hand** is what this page cannot show: conditions, flags, counts, scripts, events, a part of a newer version. It stays word for word, also when its station is moved or its way gets another target. Conditions are told in plain words where
+  that is possible. Ready-made stories are not offered then, because they would throw such parts away.
+- **Keys:** the arrows walk from card to card, Enter opens, M, S, C and E add, Delete removes, Page Up and Page Down change between picture, station and campaign, F5 plays, F1 explains.
+- **Not in it:** conditions on ways and flags of one's own, free notes and colours (extended view), copying stations between campaigns, finding a station by its name, playing from a station (E9). A test always begins at the beginning.
 
 ## 4. Windows that were not drawn yet
 
@@ -273,7 +304,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. In brackets: 
 | E2 | **The document**: tree, writer, commands, undo, copies, plain words for mistakes; `openmoo2-tool campaign format FILE` | authors who write by hand get a tidy file and undo nothing; the base is proved without a window | M | nothing |
 | E3 | **The guide**: five pages, numbers that fit, texts by themselves, PLAY IT, the way back, the bar (9) | **the ten minutes: one map, built and played** | M to L | nothing: what is built today is enough |
 | E4 | **The size** (built, #1726): a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
-| E5 | **The chart** in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
+| E5 | **The chart** (built, #1948) in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
 | E6 | **Goals and events on the star map**, extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
 | E7 | **Checks and texts**: the list with *show me*, the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
 | E8 | **Scenes and talks** with the real rooms as preview (11) | somebody speaks, the player answers | M | steps 3 and 4 |
