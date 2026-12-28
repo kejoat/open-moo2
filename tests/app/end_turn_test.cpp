@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Ending a turn in the program (issue #174): the TURN button runs the turn loop on the loaded save. Synthetic data.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +13,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -318,6 +320,37 @@ TEST_CASE("app: without the Orion system the final score has no points for it (#
     // Nothing else of the score depends on the option.
     CHECK(score(save::SidecarMode::modern, {}, true).total - score(save::SidecarMode::modern, without, true).total ==
           points);
+}
+
+TEST_CASE("app: the final score of a game of the Remake counts the prices the game is played with (#1886, #2019)",
+          "[app][turn][endgame]") {
+    // The empires of the synthetic game have no picks but the first government, which these lines make dear or cheap.
+    const auto percent = [](save::SidecarMode mode, const std::string& line) {
+        Game g;
+        setup(g, "openmoo2-end-turn-prices");
+        g.session.game_mode = mode;
+        REQUIRE(app::open_galaxy_map(g.options, g.session));
+        if (!g.session.sidecar) {
+            g.session.sidecar.emplace();
+        }
+        g.session.sidecar->mode = mode;
+        if (!line.empty()) {
+            g.session.sidecar->rule_changes = RuleChangeLines{{line}};
+        }
+        auto game = std::make_shared<save::SaveFile>(*g.session.save);
+        for (save::Player& p : game->players) {
+            std::fill_n(p.raw.begin() + 0x89F, 31, std::uint8_t{0});
+            p.raw[0x155] = 0;
+        }
+        g.session.save = game;
+        REQUIRE(app::end_turn(g.session).empty());
+        REQUIRE_FALSE(g.session.end_scores.empty());
+        return g.session.end_scores.front().parts.percent;
+    };
+    const std::string cheap = "race.government_cost 0 0 -10", dear = "race.government_cost 0 0 4";
+    CHECK(percent(save::SidecarMode::modern, cheap) == 300);
+    CHECK(percent(save::SidecarMode::modern, dear) == 160);
+    CHECK(percent(save::SidecarMode::classic, "") == percent(save::SidecarMode::classic, cheap));
 }
 
 TEST_CASE("app: the end screens refuse a game that is not over", "[app][turn][endgame]") {

@@ -25,6 +25,7 @@
 {"theme": "empires", "issues": [435], "en": "Larger galaxies in several sizes", "de": "Größere Galaxien in mehreren Stufen"},
 {"theme": "empires", "issues": [432], "en": "A wide galaxy for wide screens", "de": "Eine breite Galaxie für breite Bildschirme"},
 {"theme": "rules", "issues": [1887], "en": "Choose how many picks your own race gets", "de": "Wählen, wie viele Picks das eigene Volk bekommt"},
+{"theme": "mods", "issues": [1886], "en": "An example mod with other prices for the race picks", "de": "Ein Beispiel-Mod mit anderen Preisen für die Picks eines Volks"},
 {"theme": "empires", "issues": [169], "en": "More settings for a new galaxy", "de": "Mehr Einstellungen für eine neue Galaxie"},
 {"theme": "screen", "issues": [438, 502, 503, 504, 505, 506, 507, 544, 617, 627], "en": "The picture fills the whole height of the window", "de": "Das Bild füllt die ganze Höhe des Fensters"},
 {"theme": "screen", "issues": [164, 468, 469], "en": "Better use of the room on wide screens", "de": "Der Platz auf breiten Bildschirmen wird besser genutzt"},
