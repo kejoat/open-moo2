@@ -292,6 +292,9 @@ Transition EncyclopediaScreen::back() {
     const std::size_t page = history_.back();
     history_.pop_back();
     buttons_.enable(0, over_tree_ || !history_.empty());
+    if (part_ == BookPart::buttons && !buttons_.enabled(part_at_)) {
+        part_ = BookPart::list;  // the lit button is dead now
+    }
     if (query_.empty() && book_->pages[page].area != area_) {
         area_ = book_->pages[page].area;
         refilter();
@@ -374,11 +377,7 @@ Transition EncyclopediaScreen::press_part() {
 // Back, Tech tree, Close.
 Transition EncyclopediaScreen::press_button(std::size_t button) {
     if (button == 0) {
-        Transition out = back();
-        if (part_ == BookPart::buttons && !buttons_.enabled(0)) {
-            part_ = BookPart::list;  // nothing to go back to any more
-        }
-        return out;
+        return back();
     }
     if (button == 1) {
         OPENMOO2_LOG_DEBUG("ui", "encyclopedia: tech tree");

@@ -121,6 +121,8 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   take it to the last line. On a button they move the list and leave the mark.
 - **The mark belongs to the entry,** not to the line: after sorting or with another filter it is on the same colony, and the list scrolls
   to it. Is the entry gone, the mark stays at its line. After the wheel of the mouse it comes back at a line in sight.
+- **Shift + Enter never closes a window and never presses.** Where a right click only leaves (technology tree, the designs of a refit) `left_by_right_click`
+  says so, and in a window that takes the arrows itself the stack drops the key. A test goes through the windows (`press_twice_data_test.cpp`).
 - **Shift + Enter** is a right click at the marked place: the help text, the window of a ship, where a leader is. It does nothing where a
   right click would leave the window (`left_by_right_click`: build screen, message log), Escape does that.
   While a note is typed it begins a new line instead, as fast as any letter (`Screen::takes_lines`, [`text-fields.md`](text-fields.md)).
@@ -148,7 +150,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   the mark stays with the name. `MarkFields::list` and `lines` say where the lines are and how many are in sight, `Screen::scroll_list` moves
   them, `show_entry` scrolls to one, `list_sorted()` tells that the order is another one. `explained_at` moves the right click to where it
   explains (a leader's portrait).
-- `Screen::forget_mark()`: another page of the same window opens, the mark begins anew there.
+- `Screen::forget_mark()`: another page or a second menu of the same window opens, the mark begins anew there. Needed wherever the places have no names (council).
 - **The rest of the keys** is kept at one place, `ScreenStack::press`, with `PressRest` (`field_mark.hpp`; the guide's box uses the same). The stack
   compares what it can see: the window, its places, the mark, an open text field. A window helps where that is not enough: `Screen::shown_page()` when it
   goes on by itself (council, science, audience, import), `MarkFields::add_step` and `Screen::stepped_line()` for what may be pressed quickly. A layer above
