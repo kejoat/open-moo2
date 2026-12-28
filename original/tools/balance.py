@@ -10,8 +10,8 @@ only, through local/tmp/heavy.py.
   balance.py run DIR --program openmoo2_tests.exe --plan sum --games 1600      plays (a second call goes on)
   balance.py report DIR [--base O --arm R]                                     differences in percent with their 95 % range
   balance.py report DIR --other DIR2 --base R --arm R                          the same arm of two programs
-  balance.py keep DIR --batch 154 --file tests/data/balance.json               writes our own numbers for the repository
-  balance.py guard DIR --file tests/data/balance.json                          exit code 1 when the sum leaves the limit
+  balance.py keep DIR --batch 154                                              adds our own numbers to docs/tools/balance.json
+  balance.py guard [DIR]                                                       exit code 1 when the sum leaves the limit
 
 Plans: sum (O original, M original on the repaired maps, R recommended, D recommended with other luck), groups (O and
 one arm for each group of switches), switches GROUP (O and one arm for each switch of the group), without (R and one
@@ -259,6 +259,63 @@ def report(args):
     return 0
 
 
+# What the guard looks at: the size and the work of the computer empires, and what the person feels.
+GUARDED = tuple(("all", k) for k in ("people", "colonies", "industry", "research", "techs", "hulls")) + (
+    ("person", "person_people"), ("person", "person_lives"), ("person", "person_taken"))
+KEPT = ROOT / "docs/tools/balance.json"
+
+
+def verdict(percent, spread, accepted=0.0, limit=LIMIT):
+    """outside: surely beyond the limit; inside: surely within; open: too few games to tell."""
+    off = abs(percent - accepted)
+    return "outside" if off - spread > limit else "inside" if off + spread <= limit else "open"
+
+
+def numbers(folder, arm="R"):
+    """The differences of the sum of all switches as they are kept: measure -> turn -> [percent, range, games]."""
+    games = read(folder)
+    out = defaultdict(dict)
+    for (kind, k, t), d in sorted(compare(games, games, "O", arm).items()):
+        if kind == "all" or k.startswith("person_"):
+            out[f"{kind}.{k}"][str(t)] = [round(d[0], 1), round(d[1], 1), d[3]]
+    return dict(out)
+
+
+def keep(args):
+    """Adds the numbers of a batch to the file in the repository, with the switches they were measured with."""
+    file = Path(args.file)
+    kept = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {"accepted": {}, "batches": {}}
+    source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
+    kept["batches"][args.batch] = {"switches": recommended(source.read_text(encoding="utf-8")), "sum": numbers(args.dir)}
+    text = json.dumps(kept, indent=1, ensure_ascii=False)
+    text = re.sub(r"\[\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(\d+)\s*\]", r"[\1, \2, \3]", text)  # one number of the table a line
+    file.write_text(text + "\n", encoding="utf-8", newline="\n")
+    print(f"batch {args.batch} written to {file}")
+    return 0
+
+
+def guard(args):
+    """Says where the sum of all recommended switches leaves the limit, and which switches nobody has measured yet."""
+    kept = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    last = kept["batches"][max(kept["batches"], key=lambda b: [int(x) for x in re.findall(r"\d+", b)])]
+    found = numbers(args.dir) if args.dir else last["sum"]
+    bad = 0
+    for kind, k in GUARDED:
+        for turn, (percent, spread, games) in found.get(f"{kind}.{k}", {}).items():
+            accepted = kept["accepted"].get(k, {}).get(turn, 0.0)
+            what = verdict(percent, spread, accepted)
+            bad += what == "outside"
+            if what != "inside":
+                print(f"{what:<8} {k} turn {turn}: {percent:+.1f} +-{spread:.1f} percent, accepted {accepted:+.1f}, {games} games")
+    source = Path(args.source or ROOT) / "src/sim/src/rule_options.cpp"
+    now = set(recommended(source.read_text(encoding="utf-8")))
+    new, gone = sorted(now - set(last["switches"])), sorted(set(last["switches"]) - now)
+    if new or gone:
+        print(f"not measured yet: new {', '.join(new) or 'none'}; gone {', '.join(gone) or 'none'}")
+    print(f"{bad} number(s) outside the limit of {LIMIT} percent")
+    return 1 if bad else 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--verbose", action="store_true")
@@ -285,6 +342,14 @@ def main():
     s.add_argument("--short", action="store_true")
     s.add_argument("--only-games", nargs="+", help="empires=2,3 size=0 level=4")
     s.set_defaults(run=report)
+    for name, what in (("keep", keep), ("guard", guard)):
+        k = sub.add_parser(name)
+        k.add_argument("dir", nargs=None if name == "keep" else "?")
+        k.add_argument("--file", default=str(KEPT))
+        k.add_argument("--source", help="source folder the switches are read from")
+        if name == "keep":
+            k.add_argument("--batch", required=True)
+        k.set_defaults(run=what)
     args = p.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(message)s")
     return args.run(args)

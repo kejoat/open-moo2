@@ -2230,6 +2230,7 @@
   "OPENMOO2_FULL_TABLES": "the game of the hidden count of how full the tables of colonies and ships get in the largest galaxies (tests/app/full_tables_count_test.cpp)",
   "OPENMOO2_DISTANCE_BATTLES": "how many battles a row the hidden measurement of the steps of the distance rule plays (tests/sim/distance_battles_test.cpp)",
   "OPENMOO2_RULE_GAMES": "the game of the hidden count with and without one switch: council, destroyed planets, alliances (tests/app/rule_games_count_test.cpp)",
+  "OPENMOO2_BALANCE": "the games and the output of the hidden measurement of the difficulty, set by original/tools/balance.py (tests/app/balance_games_test.cpp, docs/tools/balance.md)",
   "OPENMOO2_RULE_GAMES_WEAPON": "the turn from which on every ship of that count has the weapon that destroys planets",
   "OPENMOO2_SECRET_ATTACKS": "the game of the hidden count of the computer players' secret attacks with and without the repair (tests/app/secret_attacks_count_test.cpp)",
   "OPENMOO2_WIDE_GAME_KEEP": "writes the games for 13 empires of the wide-game group into a folder, to play them in the program",
