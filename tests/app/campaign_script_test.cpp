@@ -21,6 +21,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -614,5 +615,36 @@ TEST_CASE("campaign script in the program: whatever a save says about its script
         s.save = alone;
         turn(s);
         CHECK(s.campaign->state.result == "won");
+    }
+}
+
+TEST_CASE("campaign script in the program: a victory in the very turn in which the script stops wins the map",
+          "[app][campaign][script]") {
+    Game g;
+    running_game(g, "script-last-turn");
+    app::Session& s = g.session;
+    const auto rules = app::play_rules(s);
+    for (const bool stops : {true, false}) {
+        for (const ui::EndingCase ending :
+             {ui::EndingCase::council_won_by_self, ui::EndingCase::council_won_by_other}) {
+            INFO("stops: " << stops << ", ending " << static_cast<int>(ending));
+            const auto package =
+                package_of(s, stops ? "on('turn_end', function() error('x') end)" : "on('turn_end', function() end)");
+            app::allow_script(s, *package, false);
+            (void)put(s, package);
+            const std::unique_ptr<app::ScriptedTurn> script = app::ScriptedTurn::of(s);
+            REQUIRE(script);
+            sim::TurnState state = state_of(s);
+            state.council.winner = ending == ui::EndingCase::council_won_by_self ? 0 : 1;
+            app::GameEnd end{.over = true, .reason = "the council", .ending = ending};
+            const auto done = app::campaign_turn(s, state, end, *rules, script.get());
+            REQUIRE(done);
+            CHECK_FALSE(end.over);
+            CHECK(state.council.winner == -1);
+            CHECK(done->after->script.gone() == stops);
+            // While the script runs only the goals of the map count, and nobody loses by the council.
+            const bool wins = stops && ending == ui::EndingCase::council_won_by_self;
+            CHECK(done->after->state.result == (wins ? "won" : ""));
+        }
     }
 }
