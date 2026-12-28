@@ -254,17 +254,18 @@ TEST_CASE("guide: what cannot come true is said, and the button repairs it", "[e
     REQUIRE(work->change("n", to).empty());
     CHECK_FALSE(campaign::open_package(work->document().files()).has_value());  // the game says so, too
     repaired(Advice::Kind::stop);
-    // A star without a name, one where somebody lives, one with nothing to settle, one that is far.
+    // A star without a name, one with nothing to settle, one that is far. The home of an opponent can be conquered.
     REQUIRE(work->change("n", with(*work, Card::settle)).empty());
     const Task settle = work->plan().tasks.back();
     REQUIRE(work->type(Work::Text::place, "n", "", settle.place).empty());
     repaired(Advice::Kind::stop);
-    for (const int star : {home_of(work->galaxy(), 1), 7}) {
-        Task moved = settle;
-        moved.star = star;
-        REQUIRE(work->set_field("n", moved, FieldKind::star).empty());
-        repaired(Advice::Kind::stop);
-    }
+    Task moved = settle;
+    moved.star = home_of(work->galaxy(), 1);
+    REQUIRE(work->set_field("n", moved, FieldKind::star).empty());
+    CHECK(work->advice().kind == Advice::Kind::fine);
+    moved.star = 7;
+    REQUIRE(work->set_field("n", moved, FieldKind::star).empty());
+    repaired(Advice::Kind::stop);
     t = work->plan().tasks.back();
     t.until = 1;
     REQUIRE(work->set_field("n", t, FieldKind::until).empty());

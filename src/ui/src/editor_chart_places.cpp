@@ -116,6 +116,10 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
                                                                   kButtonHeight};
                 }
                 box.bottom -= 2;
+            } else {  // its goals and events can be changed all the same
+                const render::Rect one = box.up(kButtonHeight, kSocket);
+                out.map_pages[kGoalsPage] = {one.x + kSocket, one.y, std::min(one.w - 2 * kSocket, 160), kButtonHeight};
+                box.bottom -= 2;
             }
             put_ways(out, box, rows, s.ways.size(), rows.pitch);
             constexpr std::int32_t kFacts = 5;  // lines
@@ -401,11 +405,13 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
     for (std::size_t i = 0; i < at.ways.size(); ++i) {
         way(i);
     }
-    if (at.map_pages[0].w > 0) {
+    if (at.map_pages[kGoalsPage].w > 0) {
         constexpr std::array<Bilingual, kMapPages> kNames{
             {{"Who plays", "Wer spielt"}, {"Galaxy", "Galaxie"}, {"Goals", "Ziele"}, {"Words", "Text"}}};
         for (std::size_t i = 0; i < kNames.size(); ++i) {
-            out.push_back({.id = kMapPage + static_cast<int>(i), .rect = at.map_pages[i], .label = say(kNames[i])});
+            if (at.map_pages[i].w > 0) {
+                out.push_back({.id = kMapPage + static_cast<int>(i), .rect = at.map_pages[i], .label = say(kNames[i])});
+            }
         }
     }
 }

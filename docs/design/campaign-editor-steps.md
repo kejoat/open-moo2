@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, and step E5, the chart (#1948), section 3.13.** What it is, looks like and offers is decided and written in
+Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, step E5, the chart (#1948), section 3.13, and step E6, goals and events (#2100), section 3.14.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -198,7 +198,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
   systems in time in 66, saved 500 BC in 98 and was still there at turn 60 in all 100. The first proposal (up to 5 systems, 20 turns for each) was reached in 8 of 30, so it was made easier. Not measured: the other cards and larger galaxies.
 - **Keys:** Tab and Shift + Tab, arrows to the nearest spot, Enter; Page Up and Page Down turn the pages. In a goal Left and Right change a field, digits write it, Delete removes the goal; on the map the arrows walk from star to star.
   Ctrl + Z and Ctrl + Y everywhere. A right click explains.
-- **A campaign with more in it** opens on the chart (3.13); the guide shows its maps one at a time. A map with events, other effects or more than five goals is made by hand: no page of the guide opens for it. Sequences, choices and more endings that somebody has written round the one map stay word for word (#1778), and the guide changes the map and the first ending. A goal the cards do not know is shown and can be removed, but not changed.
+- **A campaign with more in it** opens on the chart (3.13); the guide shows its maps one at a time. A map with more than three opponents, several pages in its box, a guide or switches of its own is made by hand: no page of the guide opens for it but goals and events (3.14). Of more than five goals the guide shows the first five. Sequences, choices and more endings that somebody has written round the one map stay word for word (#1778), and the guide changes the map and the first ending. A goal the cards do not know is shown and can be removed, but not changed.
 - **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
 ### 3.12 What step E4 has built (#1726)
@@ -223,7 +223,7 @@ changes the same work as the guide, so undo, saving and the test are the same.
 - **Keys:** as in the guide; Page Up and Page Down change between the parts. Light alone shows the place (S159): a field of a goal lights its ground, on the map the star.
 - **Another canvas** (ZOOM, another window) keeps the part the keys are at in sight, and in a text its cursor; the same after undo. REMOVE GOAL works only while the goals are in sight.
 - **Time for a picture** at 2560 x 720 with 254 stars, five goals and a long text: 4 to 8 ms (2026-12-28, hidden test `[.editor-speed]`), before that 20 ms: the star field is put together once.
-- **Not in it, because it belongs to later steps:** goals drawn at their star and events (E6), a list of all mistakes (E7). The choice of ZOOM is not kept when the editor is closed.
+- **Not in it, because it belongs to later steps:** a list of all mistakes (E7). Goals at their star and events have a page of their own (3.14); EVENTS beside the cards leads there. The choice of ZOOM is not kept when the editor is closed.
 
 ### 3.13 What step E5 has built (#1948)
 
@@ -259,6 +259,37 @@ to the page of the guide it was opened from as long as there is one map, else to
 - **Keys:** the arrows walk from card to card, Enter opens, M, S, C and E add, Delete removes, Page Up and Page Down change between picture, station and campaign, F5 plays, F1 explains. While the mouse holds something, Escape lets go of it and all other keys wait.
 - **Measured** (2026-12-28, hidden tests `[.editor-speed]`): with 60 stations a picture takes 7 ms at 960 x 540 and 15 ms at 2560 x 720, a typed letter 4 ms; with 200 stations 9, 17 and 19 ms. The galaxy of a map takes 3 ms.
 - **Not in it:** conditions on ways and flags of one's own, free notes and colours (extended view), copying stations between campaigns, finding a station by its name, playing from a station (E9). A test always begins at the beginning.
+
+### 3.14 What step E6 has built (#2100)
+
+**One page for everything that is to be done on a map and that happens there.** EVENTS, MORE on the fourth page of the guide, EVENTS on the large page and GOALS on a map of the chart open it; BACK leads where it was opened from. It works
+on every map, also on one made by hand.
+
+| Part | Where |
+|---|---|
+| Every condition and every effect of the format with its members, limits and words in both languages: **one table**. A new part of the format needs its line here, and a test finds one that is missing | `editor/rule_forms` |
+| Goals, defeats, events and what is there at the start as sentences with fields; read out of the document, never kept beside it | `editor/rules` |
+| Everything that can be done, each as one step to undo. A step works on a copy of the map and hands over only what differs | `editor/rule_edit` |
+| What the step belongs to: the words of the map that follow its goals, names that are typed, repairs | `editor/work` (`change_rules`, `type_id`, `type_place`) |
+| The page: places, input, drawing | `ui/editor_rules_places`, `editor_rules`, `editor_rules_draw` |
+
+- **The parts of the page:** the star map with a mark at each star something speaks of (round = goal, diamond = event, cross = defeat, square = the start); below it the **time line** with a mark for every event that waits for a turn and a flag
+  for the last turn of a goal; the **list** of all of them; and the chosen one in **sentences**, below them the open field and how it is answered. Below 960 columns three tabs show one thing at a time, from 1600 on list and sentences stand side by side.
+- **A field** is changed by a list (technologies, buildings, leaders, empires ... with the names of the player's data; letters that are typed look for a row), by a number, by typing, or by a click on a star. A star that is chosen
+  gets a place in the file; it keeps its own name until the author types one. A place with a name of the author's that nothing else speaks of moves with its name.
+- **Simple and extended** are the same data, and changing the view changes nothing. The simple view has eight ready-made goals, eight ready-made events, "and" and "or"; what it cannot change it shows in full and says so. The extended view has every
+  condition and effect, groups (*all*, *one*, *at least so many*), *not*, hidden goals, points, own words, numbers for each level, shares of what there was at the start, repeating, the order, defeats, and what is there at the start.
+- **What belongs together stays together.** Ships with a name, something to remember, another end of the map and ready-made kinds of ships are made where they are needed, and they go with the last one that names them, as long as no text, no script and no other
+  station speaks of them. Another end gets a way on the chart, which begins where a victory leads. Giving something another name renames it everywhere.
+- **Another galaxy** takes all places along: a home stays a home, any other place goes to the nearest star at the same place of the picture. An opponent of whom an event speaks cannot be taken away; a sentence says why.
+- **Made by hand** is what no form knows (`only_if`, answers of the start, one of several buildings, a part of a newer version): a line of its own in another colour, which stays word for word and can only be taken out or moved.
+- **One truth:** two tests change hundreds of maps in thousands of steps, also as a slip in a text program would, and hold each time that the editor and the game's reader agree whether the map can be played, that the document takes every step that is offered,
+  and that undoing it gives the same bytes. What speaks of something that is gone is told at its place, with TAKE IT OUT.
+- **Changed for it in the guide:** effects at the start that are no strength of an opponent, events, defeats and more goals than five no longer make a map one by hand; a victory by an event counts; the home of an opponent may be a goal.
+- **Keys:** the arrows walk through the list, Enter goes on to the sentences, Left and Right take the next value, digits write a number, Delete takes out; on the time line Left and Right go from mark to mark, with Shift they move the event. Page Up and
+  Page Down change the tabs, F1 explains, F5 plays, F8 goes to the next point.
+- **Not in it:** conditions on the ways between stations (they need the chart), the briefing with several pages, scenes (E8; one that is in the file can be shown by an event), designs of ships of one's own (nine ready-made kinds are offered), and a list of all
+  mistakes (E7).
 
 ## 4. Windows that were not drawn yet
 
@@ -309,7 +340,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. In brackets: 
 | E3 | **The guide**: five pages, numbers that fit, texts by themselves, PLAY IT, the way back, the bar (9) | **the ten minutes: one map, built and played** | M to L | nothing: what is built today is enough |
 | E4 | **The size** (built, #1726): a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
 | E5 | **The chart** (built, #1948) in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
-| E6 | **Goals and events on the star map**, extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
+| E6 | **Goals and events on the star map** (built, #2100), extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
 | E7 | **Checks and texts**: the list with *show me*, the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
 | E8 | **Scenes and talks** with the real rooms as preview (11) | somebody speaks, the player answers | M | steps 3 and 4 |
 | E9 | **Play from here** at every station: flags, what came along | test the end without playing the beginning | S to M | steps 2 and 5 |

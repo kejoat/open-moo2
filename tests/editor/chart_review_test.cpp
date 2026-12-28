@@ -134,8 +134,7 @@ TEST_CASE("chart review: another people is refused while a map by hand is made f
     const auto base = new_work();
     const std::string second = added(*base, StationKind::map, "map");
     const auto work = by_hand(
-        *base, {set_value(node_at(*base, second, {std::string{"triggers"}}),
-                          json(R"([{ "id": "hello", "when": { "is": "turn_reached", "turn": 3 }, "then": [] }])"))});
+        *base, {set_value(node_at(*base, second, {std::string{"game"}}), json(R"({ "random_events": false })"))});
     REQUIRE(work->chart().find(second)->by_hand);
     REQUIRE(good(work->points()));
     Plan plan = work->plan();
@@ -756,6 +755,11 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
                         case Point::Repair::plan:
                             REQUIRE(offer->plan.has_value());
                             taken(change_plan(document, "repair", *offer->plan));
+                            break;
+                        case Point::Repair::rule:
+                            if (const auto made = RuleEdit{document, offer->station, nullptr}.remove(offer->at)) {
+                                taken(document.change("repair", made->commands));
+                            }
                             break;
                         case Point::Repair::none:
                             break;

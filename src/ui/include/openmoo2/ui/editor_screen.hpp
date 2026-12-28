@@ -69,9 +69,11 @@ struct EditorNames {
     std::array<std::string, kEditorRaces> races{};
     std::array<std::string, kEditorRaces> about{};  // what the race can do, as the new game tells it
     std::string money = "BC";                       // the unit of the data's language
+    // By number, as the file has them; empty = the data have none.
+    std::vector<std::string> technologies{}, buildings{}, leaders{}, hulls{};
 };
 
-enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console, chart };
+enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console, chart, rules };
 inline constexpr std::size_t kEditorPages = 5;  // of the guide
 
 // Where the author is on the chart (editor_chart.hpp).
@@ -89,6 +91,31 @@ struct ChartPlace {
     std::size_t first_line = 0;            // of the text
 };
 
+// Where the author is on the page "goals and events" (editor_rules.hpp).
+struct RulesPlace {
+    enum class Tab : std::uint8_t { map, list, sentence };  // where the canvas shows one thing at a time
+    // What can be taken now, in the place of the list: a new goal, event ..., something for the chosen one, or what
+    // stands in the open field.
+    enum class Open : std::uint8_t { none, goal, event, defeat, start, condition, effect, more, value };
+    EditorPage from = EditorPage::console;  // the page it was opened from
+    std::string station{};                  // the map
+    Tab tab = Tab::list;
+    bool extended = false;  // everything a map can do, not only the ready-made ones
+    std::optional<editor::RuleRef> rule{};
+    editor::Path line{};         // of the chosen rule: the line that is taken out, moved ...; empty = the first one
+    editor::Path part{};         // where the open field stands ...
+    std::string member{};        // ... and its name, "" = none is open
+    std::size_t level = 1;       // of a number with one for each level: easy, normal, hard
+    std::size_t first_rule = 0;  // the first row of the list in sight
+    Open open = Open::none;
+    std::size_t row = 0, first_row = 0;  // of what can be taken
+    std::string find{};                  // only rows with these letters
+    std::int32_t scroll = 0;             // of the sentences, in pixels
+    std::size_t first_line = 0;          // of a text
+    std::string raw{};                   // a name as it is typed, before it becomes one of the file
+    bool typing = false;                 // `raw` counts
+};
+
 // Where the author is. It outlives the screen, so a test game comes back to the same page and the same letter.
 struct EditorPlace {
     EditorPage page = EditorPage::name;
@@ -103,6 +130,7 @@ struct EditorPlace {
     bool after_victory = false;                         // page "words": which of the two texts
     TextEdit edit{};
     ChartPlace chart{};
+    RulesPlace rules{};
 };
 // What the program does for the pages.
 struct EditorHost {
@@ -351,6 +379,7 @@ inline constexpr int kHandGoal = 160;     // + the goal's number: one written by
 inline constexpr int kFieldOfTask = 200;  // + 10 * the goal's number + the number of the field in its sentence
 inline constexpr int kWhich = 120, kArea = 122, kShow = 123;
 inline constexpr int kTab = 130, kZoom = 134, kRedo = 136, kHelp = 137;  // page "console"
+inline constexpr int kRulesPage = 138;                                   // the way to goals and events
 }  // namespace editor_spot
 
 // The place of the text on the page "words", and how many lines of it are seen at once.
