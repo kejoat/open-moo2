@@ -346,6 +346,7 @@ TEST_CASE("run turns: every window of a very large turn is read, however many th
     auto save = std::make_shared<save::SaveFile>(*g.session.save);
     save->stars.resize(kStars + 1, save->stars.front());
     save->star_count = static_cast<std::uint16_t>(kStars);
+    save->header.stardate_x10 = 35001;  // nothing is reported at the first stardate
     auto state = save::to_turn_state(*save, "x.gam");
     REQUIRE(state.has_value());
     for (std::size_t s = 0; s < kStars; ++s) {
@@ -353,6 +354,7 @@ TEST_CASE("run turns: every window of a very large turn is read, however many th
         state->stars.w8(static_cast<int>(s), kArrived, std::int64_t{1} << viewer);
     }
     state->players.w8(viewer, kSeesAll, 0);
+    state->reports_done = 0;  // the made-up save holds any bytes there
     for (std::size_t l = 0; l < kLeaders; ++l) {
         state->leaders.w8(static_cast<int>(l), kLeaderStatus, 0);
         state->leaders.w8(static_cast<int>(l), kLeaderEmployer, viewer);
@@ -364,6 +366,7 @@ TEST_CASE("run turns: every window of a very large turn is read, however many th
     g.session.run.limit = 10;
     g.session.run.done = 1;
     g.session.run.pending.clear();
+    REQUIRE(sim::next_leader_level(*state, viewer));
     CHECK(app::run_after_turn(g.session, true));
     const auto after = save::to_turn_state(*g.session.save, "x.gam");
     REQUIRE(after.has_value());
