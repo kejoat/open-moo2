@@ -25,7 +25,7 @@ constexpr std::array<WordRow, kMenuWords> kWords{{
      {"CAMPAIGN", "KAMPAGNE"},
      {"Maps with a story and goals of their own, one after the other.",
       "Karten mit eigener Geschichte und eigenen Zielen, eine nach der anderen."}},
-    {MenuWord::multi_player, {"MULTI PLAYER", "MEHRSPIELER"}, {}},
+    {MenuWord::multi_player, {"MULTIPLAYER", "MEHRSPIELER"}, {}},
     {MenuWord::options,
      {"OPTIONS", "OPTIONEN"},
      {"Graphics, sound, gameplay, controls, interface and accessibility.",
