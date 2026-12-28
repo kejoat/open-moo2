@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -1342,4 +1343,54 @@ TEST_CASE("screen stack: another button during a drag does not reach the screen"
     stack.handle(series(Type::mouse_down, {60, 60}, 1, ui::MouseButton::right));
     stack.handle(series(Type::mouse_up, {60, 60}, 1, ui::MouseButton::right));
     CHECK(screen.others == (original ? 4 : 2));
+}
+
+namespace {
+// One button at (100, 50); a key takes it away or lets the same place ask something else.
+class Changing final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "changing"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type == ui::InputEvent::Type::key_down) {
+            ++page;
+        } else if (e.type == ui::InputEvent::Type::mouse_down) {
+            ++clicks;
+        }
+        return ui::Transition::stay();
+    }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        if (page > 0 && gone) {
+            return {};
+        }
+        return {{.field = {100, 50, 20, 10}}};
+    }
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return page; }
+    void draw(ui::Surface& s) override { s.fill(0); }
+    bool gone = false;
+    int page = 0;
+    int clicks = 0;
+};
+}  // namespace
+
+TEST_CASE("screen stack: a held button that a key has changed clicks nothing", "[ui][screens]") {
+    const bool gone = GENERATE(false, true);
+    const bool original = GENERATE(false, true);
+    CAPTURE(gone, original);
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    auto owned = std::make_unique<Changing>();
+    Changing& screen = *owned;
+    screen.gone = gone;
+    stack.push(std::move(owned));
+    using Type = ui::InputEvent::Type;
+    stack.handle(series(Type::mouse_down, {105, 55}, 1));
+    ui::InputEvent key;
+    key.type = Type::key_down;
+    key.key = ui::Key::escape;
+    stack.handle(key);
+    stack.handle(series(Type::mouse_up, {105, 55}, 1));
+    CHECK(screen.clicks == (original && !gone ? 1 : 0));
+    stack.handle(series(Type::mouse_down, {105, 55}, 1));
+    stack.handle(series(Type::mouse_up, {105, 55}, 1));
+    CHECK(screen.clicks == (original && !gone ? 2 : gone ? 0 : 1));
 }

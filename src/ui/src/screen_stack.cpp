@@ -528,6 +528,8 @@ void ScreenStack::pass_on(const InputEvent& event) {
             slide_screen_ = screens_.back().get();
         }
         if (holding_) {
+            held_field_ = pressed->button.field;
+            held_asked_ = asked_now();
             note_kept();
             InputEvent moved = e;
             moved.type = InputEvent::Type::mouse_move;
@@ -550,8 +552,11 @@ void ScreenStack::pass_on(const InputEvent& event) {
             const auto under = button_at(pointer_);
             // Nor one that the press itself has brought: a question under the finger, the window behind a warning. One
             // click is one step, as in the original.
-            const bool appeared =
-                under && std::ranges::find(fields_at_press_, under->button.field) == fields_at_press_.end();
+            // Classic only where the press met no field at all (a message, a greeting): what a press that lights a
+            // button does there was not measured.
+            const bool appeared = under && (original() ? fields_at_press_.empty()
+                                                       : std::ranges::find(fields_at_press_, under->button.field) ==
+                                                             fields_at_press_.end());
             if (under && !appeared && !(under->button.own && under->button.field.contains(press))) {
                 click_at_pointer(e);
             }
@@ -1010,6 +1015,14 @@ void ScreenStack::release_held(InputEvent event) {
     const auto kept = std::exchange(kept_, std::nullopt);
     const auto on = button_at(pointer_);
     const Screen* const clicked = screens_.back().get();
+    // Remake: the button is gone, or asks something else (a key has closed a panel or a menu): the press is forgotten,
+    // as after another size of the picture.
+    const auto from = button_at(held_from_);
+    if (!original() && (!from || from->button.field != held_field_ || asked_now() != held_asked_)) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': changed under a held button, nothing clicked", screens_.back()->name());
+        forget_press();
+        return;
+    }
     // A drag that began on a field of the screen's own (the map of a battle) does not click another button at its end.
     if (on && ends_drag(*on)) {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': release ends a drag, no button clicked", screens_.back()->name());

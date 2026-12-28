@@ -427,6 +427,9 @@ Transition FleetsScreen::handle(const InputEvent& event) {
             scroll(-event.wheel);
             return Transition::stay();
         case InputEvent::Type::mouse_up:
+            if (event.button != MouseButton::left && remake_input()) {
+                return Transition::stay();  // the drag is the left button's
+            }
             drag_.reset();
             static_cast<void>(hold_bar(event));
             return Transition::stay();
@@ -872,6 +875,7 @@ Transition FleetsScreen::cancel_relocation(int star) {
     const auto index = static_cast<std::size_t>(star);
     // Classic orders it in any case, as the original does.
     if (!hooks_.names_unknown_star && (index >= view_.star_facts.size() || view_.star_facts[index].relocate_to < 0)) {
+        state_.relocate_from = -1;  // the first star is given back
         return Transition::stay();
     }
     if (!order_relocation(star, -1)) {

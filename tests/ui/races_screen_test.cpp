@@ -194,3 +194,51 @@ TEST_CASE("races screen: a held spy mode slid onto RETURN does not leave the scr
     stack.handle(mouse(ui::InputEvent::Type::mouse_up, 570, 442));
     CHECK(stack.size() == 2);
 }
+
+TEST_CASE("races screen: the wheel with a spy mode held orders nothing on the next page", "[ui][races]") {
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {40, 16};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(40 * 16, 33);
+    auto art = std::make_shared<ui::RacesArt>();
+    for (auto& panel : art->mode_buttons) {
+        for (auto& mode : panel) {
+            mode = {picture, picture};
+        }
+    }
+    sim::RacesView view;
+    for (std::uint8_t i = 0; i < 2 * sim::kRacePanels; ++i) {
+        sim::RaceRow row;
+        row.empire = static_cast<std::uint8_t>(i + 1);
+        row.contact = true;
+        view.rows.push_back(row);
+    }
+    std::vector<std::uint8_t> asked;
+    auto owned = std::make_unique<ui::RacesScreen>(view, art);
+    ui::RacesScreen& screen = *owned;
+    screen.set_spy_mode_handler([&asked](std::uint8_t empire, std::uint8_t) {
+        asked.push_back(empire);
+        return true;
+    });
+    std::optional<render::Point> on;
+    for (std::int32_t y = 0; y < 440 && !on; y += 4) {
+        for (std::int32_t x = 0; x < 640 && !on; x += 4) {
+            (void)screen.handle(mouse(ui::InputEvent::Type::mouse_down, x, y));
+            if (!asked.empty()) {
+                on = render::Point{x, y};
+            }
+            (void)screen.handle(mouse(ui::InputEvent::Type::mouse_up, x, y));
+        }
+    }
+    REQUIRE(on);
+    ui::ScreenStack stack;
+    stack.push(std::move(owned));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_down, on->x, on->y));
+    asked.clear();
+    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, on->x, on->y);
+    wheel.button = ui::MouseButton::middle;
+    wheel.wheel = -1;
+    stack.handle(wheel);
+    REQUIRE(screen.state().page == 1);
+    CHECK(asked.empty());
+}

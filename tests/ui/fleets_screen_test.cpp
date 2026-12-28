@@ -11,6 +11,7 @@
 #include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -864,4 +865,92 @@ TEST_CASE("fleets screen: a right click on a star without a relocation ends none
     screen.handle(right);
     CHECK(orders.size() == (original ? 1U : 0U));
     CHECK(told.size() == orders.size());
+}
+
+namespace {
+struct Under final : ui::Screen {
+    [[nodiscard]] std::string_view name() const noexcept override { return "under"; }
+    ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& s) override { s.fill(0); }
+};
+
+void send(ui::ScreenStack& stack, ui::InputEvent::Type type, render::Point at,
+          ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = {at.x + 4, at.y + 4};
+    e.button = button;
+    stack.handle(e);
+}
+
+void click_on(ui::ScreenStack& stack, render::Point at) {
+    send(stack, ui::InputEvent::Type::mouse_down, at);
+    send(stack, ui::InputEvent::Type::mouse_up, at);
+}
+}  // namespace
+
+TEST_CASE("fleets screen: the first star of a relocation is given back by a second click", "[ui][fleets]") {
+    ui::FleetsHooks hooks;
+    std::vector<std::string> orders;
+    hooks.names_unknown_star = false;  // Remake
+    hooks.order = [&](const sim::Command& c) {
+        orders.push_back(sim::to_text(c));
+        return sim::CommandResult{};
+    };
+    hooks.relocation_start = [](int) { return sim::RelocationIssue::none; };
+    hooks.relocation_goal = [](int, int, std::string&) { return sim::RelocationIssue::none; };
+    auto owned = std::make_unique<ui::FleetsScreen>(order_view(), screen_art(), hooks);
+    const ui::FleetsScreen& screen = *owned;
+    const render::Rect a = ui::fleets_star_field(screen.view(), 1);
+    const render::Rect b = ui::fleets_star_field(screen.view(), 2);
+    ui::ScreenStack stack;
+    stack.push(std::move(owned));
+    click_on(stack, ui::kFleetsRelocateAt);
+    REQUIRE(screen.state().mode == ui::FleetsMode::relocate);
+    click_on(stack, {a.x - 2, a.y - 2});
+    REQUIRE(screen.state().relocate_from == 1);
+    click_on(stack, {a.x - 2, a.y - 2});
+    CHECK(screen.state().relocate_from == -1);
+    click_on(stack, {b.x - 2, b.y - 2});
+    CHECK(screen.state().relocate_from == 2);
+    CHECK(orders.empty());
+}
+
+TEST_CASE("fleets screen: a right button that went down first does not end the marking", "[ui][fleets]") {
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Under>());
+    stack.push(std::make_unique<ui::FleetsScreen>(order_view(), screen_art(), ui::FleetsHooks{}));
+    using Type = ui::InputEvent::Type;
+    const render::Point ground{ui::kFleetsMapBox.x + 1, ui::kFleetsMapBox.y + 160};
+    send(stack, Type::mouse_down, ground, ui::MouseButton::right);
+    send(stack, Type::mouse_down, ui::fleets_cell_at(0));
+    send(stack, Type::mouse_up, ground, ui::MouseButton::right);
+    send(stack, Type::mouse_move, ui::kFleetsReturnAt);
+    send(stack, Type::mouse_up, ui::kFleetsReturnAt);
+    CHECK(stack.size() == 2);
+}
+
+// docs/re/input-fields.md: the field under the pointer counts wherever the button went down, as far as measured.
+TEST_CASE("fleets screen: in Classic a press that marks a ship still clicks SCRAP on release", "[ui][fleets]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    ui::FleetsHooks hooks;
+    int questions = 0;
+    hooks.scrap_facts = [](const std::vector<std::uint16_t>&) {
+        sim::ScrapFacts f;
+        f.at_own_colony = true;
+        f.value = 10;
+        return f;
+    };
+    hooks.ask = [&](const std::string&, std::function<ui::Transition(bool)>) {
+        ++questions;
+        return ui::Transition::stay();
+    };
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::make_unique<ui::FleetsScreen>(order_view(), screen_art(), hooks));
+    send(stack, ui::InputEvent::Type::mouse_down, ui::fleets_cell_at(0));
+    send(stack, ui::InputEvent::Type::mouse_move, ui::kFleetsScrapAt);
+    send(stack, ui::InputEvent::Type::mouse_up, ui::kFleetsScrapAt);
+    CHECK(questions == (original ? 1 : 0));
 }

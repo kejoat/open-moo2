@@ -746,6 +746,7 @@ void RacesScreen::turn_page(bool on) {
     if (page != state_.page) {
         state_.page = page;
         state_.hover = -1;
+        mode_held_ = false;  // the held mode was one of the other page
         OPENMOO2_LOG_DEBUG("ui", "races screen: page {} of {}", page + 1, last + 1);
     }
 }

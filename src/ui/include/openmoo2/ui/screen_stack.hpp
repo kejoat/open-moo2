@@ -301,6 +301,8 @@ private:
         friend bool operator==(const Asked&, const Asked&) = default;
     };
     std::optional<Asked> asked_at_first_{};
+    render::Rect held_field_{};          // the button the left press went down on
+    std::optional<Asked> held_asked_{};  // and what was asked then
     // Whether the left press is a further click of a series that began before the question it would answer was there.
     [[nodiscard]] bool answers_unread(const InputEvent& press) const;
     [[nodiscard]] std::optional<Asked> asked_now() const;  // by the top screen
