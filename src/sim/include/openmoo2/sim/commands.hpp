@@ -541,6 +541,10 @@ struct MovePlan {
 // ships or the star do not exist or the planner does not end. The nebula pictures must be in `state.movement_shell`.
 [[nodiscard]] std::optional<MovePlan> plan_move(TurnState& state, const TurnRules& rules, PlayerId player,
                                                 const std::vector<std::uint16_t>& ships, std::uint8_t star);
+// The same for every star of the galaxy at once: the tables are made ready one time, not for each star (#1957). Empty
+// when the ships do not exist or take no orders.
+[[nodiscard]] std::vector<std::optional<MovePlan>> plan_moves(TurnState& state, const TurnRules& rules, PlayerId player,
+                                                              const std::vector<std::uint16_t>& ships);
 
 // The text form of a command, one line, for logs, the sidecar journal and --order:
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>

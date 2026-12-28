@@ -935,15 +935,18 @@ bool ship_takes_orders(const TurnState& ts, int ship) {
     return false;
 }
 
-std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerId player,
-                                  const std::vector<std::uint16_t>& slots, std::uint8_t star) {
-    if (static_cast<int>(player) >= ts.num_players || slots.empty() || star >= ts.num_stars) {
-        return std::nullopt;
+namespace {
+
+// The plans of a move to `count` stars from number `first` on; none when the ships do not exist or take no orders.
+std::vector<std::optional<MovePlan>> plans_to(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                              const std::vector<std::uint16_t>& slots, int first, int count) {
+    if (static_cast<int>(player) >= ts.num_players || slots.empty() || first + count > ts.num_stars) {
+        return {};
     }
     std::vector<int> ships;
     for (const std::uint16_t slot : slots) {
         if (slot >= ts.num_ships || ts.ships.u8(slot, mov::kShOwner) != player || !ship_takes_orders(ts, slot)) {
-            return std::nullopt;
+            return {};
         }
         ships.push_back(slot);
     }
@@ -962,18 +965,18 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
     std::swap(m.colonies, ts.colonies);
     std::swap(m.planets, ts.planets);
     m.take_stars(ts.stars);
-    std::optional<MovePlan> plan;
-    {
-        Movement mv(m, rules.movement, rules.leaders);
-        if (const auto trip = mv.plan_trip(ships, star)) {
+    std::vector<std::optional<MovePlan>> plans(static_cast<std::size_t>(count));
+    for (int k = 0; k < count; ++k) {
+        const Movement mv(m, rules.movement, rules.leaders);
+        if (const auto trip = mv.plan_trip(ships, first + k)) {
             const auto& t = *trip;
-            plan = MovePlan{.ok = t[mov::kTrOk] != 0,
-                            .eta = t[mov::kTrEta],
-                            .blocked = t[mov::kTrBlocked] != 0,
-                            .no_drive = t[mov::kTrNoDrive] != 0,
-                            .out_of_range = t[mov::kTrOutOfRange] != 0,
-                            .range_gap = t[mov::kTrRangeGap],
-                            .refused = t[mov::kTrRefused] != 0};
+            plans[static_cast<std::size_t>(k)] = MovePlan{.ok = t[mov::kTrOk] != 0,
+                                                          .eta = t[mov::kTrEta],
+                                                          .blocked = t[mov::kTrBlocked] != 0,
+                                                          .no_drive = t[mov::kTrNoDrive] != 0,
+                                                          .out_of_range = t[mov::kTrOutOfRange] != 0,
+                                                          .range_gap = t[mov::kTrRangeGap],
+                                                          .refused = t[mov::kTrRefused] != 0};
         }
     }
     std::swap(m.players, ts.players);
@@ -982,7 +985,20 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
     std::swap(m.colonies, ts.colonies);
     std::swap(m.planets, ts.planets);
     m.effects.clear();
-    return plan;
+    return plans;
+}
+
+}  // namespace
+
+std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                  const std::vector<std::uint16_t>& slots, std::uint8_t star) {
+    const auto plans = plans_to(ts, rules, player, slots, star, 1);
+    return plans.empty() ? std::nullopt : plans.front();
+}
+
+std::vector<std::optional<MovePlan>> plan_moves(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                const std::vector<std::uint16_t>& slots) {
+    return plans_to(ts, rules, player, slots, 0, ts.num_stars);
 }
 
 namespace {
