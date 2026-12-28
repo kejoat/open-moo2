@@ -1019,7 +1019,7 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
                 }
             },
             [this] { state_.box = ColoniesListState::Box::message; });
-        // No notice about a journey shows the colonists in hand, the one without a reason neither.
+        // No refusal of a journey shows the colonists in hand, the one without a reason neither.
         if (sent && next.kind == Transition::Kind::push && next.next && next.next->name() == "notice-box") {
             state_.box = ColoniesListState::Box::message;
         }

@@ -91,13 +91,13 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 62, 63, 64, 65, 66 | a monster of the sides 14, 10, 13, 12 and 11 breaks up | *verified* for 10, 12 and 14, the others *static* (#252) |
 | 38, 42 | beam or missile hits a shield, 2500 samples a second slower for each hull class; 38 also a hit on a reflecting defence. **42 instead of 38 while a beam is thrown back** (0x17A48B not 0: awaited or on its way), so at the shield of the ship that fired; neither when 38 of the same volley still sounds | *verified* (#252); 42 *verified* 2026-12-27 with the original's own code (4 volleys; Classic plays 38: #1678) |
 | 28, 29 | a beam hits a missile or fighter stack (28) or a ship behind its shield (29); 28 also a hit on the ground combat screen, 30 there a lost tank | *verified* for the ground combat's 28 (2026-12-24: 5 ticks after the shot) and the battle's two ([tactical-animations](tactical-animations.md)); 30 on the ground *static* |
-| 1, 9, 12, 13, 19 | ground combat screen: the rifles of the technologies 101, 73, 145, 138, 128; each fades ten passes after its shot began (0x112C96, 10 timer ticks) | *verified* 2026-12-24 for 1 (ten shots, the fade 10 ticks after each), the others *static* (#229); `audio::Effect::rifle_<entry>` |
+| 1, 9, 12, 13, 19 | ground combat screen: the rifles of the technologies 101, 73, 145, 138, 128; each fades ten passes after its shot began (0x112C96, 10 timer ticks) | *verified* 2026-12-24 for 1 (ten shots, the fade 10 ticks after each), 2026-12-28 for the others (four fights, every call recorded, #2102); `audio::Effect::rifle_<entry>` |
 | 12, 15, 1, 23, 9, 14, 11, 22, 19, 2, 21, 13 | beam weapons 1 to 12 in this order when they fire on the tactical screen; 5 the weapons 27, 40 and 43, 18 the stored energy (number 46); each fades at the end of its beam ([tactical-animations](tactical-animations.md)) | *verified* (the original's own code) |
 | 32 | missile launch, at four speeds by weapon (the hit of a bomb is 24, above) | *verified* (#252) |
 | 61, 60, 59 | launch of the weapons 18, 19 and 20 | *verified* (#252) |
 | 4 | the field of special 0x13 catches missiles | *verified* (#252) |
 | 47 + 8, 25 + 8, 20 | blasts: a destroyed drive, a ship that destroys itself, the weapons 13, 36 and 44 | *verified* (#252); self-destruction *static* |
-| 31 | ship engine start; on the ground combat screen the engine of a walking tank, fades when it stops | *verified* for ships ([tactical-animations](tactical-animations.md)); the tank *static* |
+| 31 | ship engine start; on the ground combat screen the engine of a walking tank, fades when it stops | *verified* for ships ([tactical-animations](tactical-animations.md)), 2026-12-28 for the tank (22 calls in one fight) |
 | 55 | teleporting ship | *verified* ([tactical-animations](tactical-animations.md)) |
 | 67 | the box after a raid and after a boarding, fades when it closes | *verified* ([tactical-boarding](tactical-boarding.md)) |
 | 52 | retreating ship, once for each | *verified* 2026-12-24 (#291) |

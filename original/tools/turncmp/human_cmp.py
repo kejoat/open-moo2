@@ -6,6 +6,7 @@
     human_cmp.py openmoo2.exe DATA SERIES OUT [--from T] [--to T] [--rules DIR] [--jobs N] [--known LIST] [--json]
 
   orders   the same clicks from tNNN.GAM: the save against oNNN.GAM
+           (a series without tNNN+1.GAM holds orders alone: then this is all)
   turn     one turn from oNNN.GAM without answers; if it differs, the turn on the screen with the recorded answers; if that
            differs too, orders and turn in one go. Against tNNN+1.GAM
 
@@ -49,7 +50,8 @@ NO_VOTE = 0xFF
 ADVANCE = ('c', 320, 300, 'l')                  # goes past a council message; on a menu it is in no row
 ROW_X, ROW_Y, ROW_PITCH, REFUSE = 253, 428, 21, 1
 OPENING = 10                                    # clicks up to the vote menu: opening, speech and up to seven other voters
-SAME = ('EQUAL', 'marks')
+NO_TURN = 'no turn recorded'
+SAME = ('EQUAL', 'marks', NO_TURN)
 BATTLE = ('battle', 'tact')       # what the recordings call the battle's screen
 AUTO = (300, 373)                 # its button
 
@@ -215,6 +217,9 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     if ours is None and len(a.crashes) == crashed:
         ours = play(a, before, orders + HOME, w / 'orders', [])
     out['orders'] = compare(ours, ordered)
+    if not after.exists():
+        out['turn'] = NO_TURN
+        return out
     error = S.one_turn(a.exe, a.data, a.rules, ordered, w / 'turn.GAM')
     if error:
         a.crashes.append((w.name, f'turn: {error[-200:]}'))

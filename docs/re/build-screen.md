@@ -42,7 +42,8 @@ the hot keys `<` and `>` (other colony, below), `B` (BUY), `E` (REPEAT BUILD, *v
    (the queue box).
 4. The frame picture `COLBLDG.LBX` 0 (640 x 480) at (0, 0): panels, bars, the grid box of the item preview and the dimmed
    buttons.
-5. The title (E string 0xD2, a format with the planet name): **font 3**, shadow style, centred at x 332 (box x 235, width 194),
+5. The title (E string 0xD2, a format with the planet name): **font 3**, shadow style, centred at x 332 (box x 235, width 194, y 309, height 17; a title that breaks is too high
+   for it and is squeezed as a paragraph: blanks, letter spacing down to 2, the next smaller font; *verified* 2026-12-28 with French, Italian and Spanish data, #1757),
    glyph top **y 311**. The planet name is the star name and the numeral of the planet's place among the star's planets;
    the numeral "I" is replaced by the word of H string 0xA0 (the colonies list shows the plain numeral; planet name
    routine with its flag set).
@@ -207,6 +208,9 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
 - **Picked slot:** an outline in colour 0x64 (100) over the name, the pointer stays the normal one. Pointing at the picked slot again
   shows what a click does now: the text E 0x101 and the outline in colour 0xEF.
 - **After a click in the queue** the panel tells about the item that stands under the pointer now, also when two items changed places (*verified* 2026-12-27, #1756).
+- **The panel shows what lies under the pointer in every pass**, moved or not (*verified* 2026-12-28, #2127): when the screen opens, after the design screen
+  (which opens this one anew and keeps only the list and the AUTO BUILD flag) and when an item is taken out under it. After the design screen, and when a ship leaves the
+  list, the landscape is drawn again with this screen's blend tables, as after a box.
 - **DESIGN mode:** the design under the pointer blinks, 30 ticks of the 18.2 Hz timer bright and 30 dim.
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
@@ -330,8 +334,9 @@ The remake (#198) counts the empire's free ship records when the screen opens (`
 the ones beyond the ship count; dropped ships of the colony's committed queue give theirs back) and shows E 0x21A at the click on a
 ship entry that needs one; a command refused at OK keeps the screen open (the edits stay) and shows a notice (0x21A or the general
 0x1B0).
-The record is taken **at the click**, so the slot numbers follow the click order; the remake takes them in queue order
-when OK sends the command (the slots may differ, never the contents).
+The record is taken **at the click**: the lowest free one of the empire. A ship chosen on the same visit gives it back when its item is taken out,
+a ship that stood in the list when the screen opened only at OK (*verified* 2026-12-28, English 1.31, #2102: eight orders of clicks, the saves compared). The remake takes the records in queue order
+when OK sends the command, so the numbers differ after an item was moved or taken out, never the contents: #2128.
 
 **Another design in the slot (*verified* 2026-12-26 in the running original, #1258):** the ship is made at the click, so what is done to the design slot
 afterwards (DESIGN, BUILD) does not reach it. A design queued, its slot given other weapons, and queued again: the panel shows the old
