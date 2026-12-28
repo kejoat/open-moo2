@@ -4,12 +4,14 @@
 // asks"), without game data: the steps of the scene and the order the answer sends. Pictures and saves of the original:
 // tests/app/audience_play_data_test.cpp.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -141,4 +143,30 @@ TEST_CASE("empire request: one message only waits for a click", "[ui][audience][
     CHECK(s.screen->closing());
     CHECK(s.screen->handle(click_at(400, 300)).kind == Kind::pop);
     CHECK(s.sent == std::vector<std::string>{"answer 0 2 0 0"});
+}
+
+// The click on the greeting opens the request and nothing else, in both modes: one click is one step.
+TEST_CASE("empire request: the click on the greeting answers nothing", "[ui][audience][diplomacy]") {
+    const bool original = GENERATE(false, true);
+    const int line = GENERATE(0, 1);
+    const bool from_elsewhere = GENERATE(false, true);
+    CAPTURE(original, line, from_elsewhere);
+    Scene s(0x61, 0);
+    ui::AudienceScreen& screen = *s.screen;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::move(s.screen));
+    const auto at = [](ui::InputEvent::Type type, std::int32_t y) {
+        ui::InputEvent e = click_at(60, y);
+        e.type = type;
+        return e;
+    };
+    stack.handle(at(ui::InputEvent::Type::mouse_down, from_elsewhere ? 20 : entry_y(line)));
+    stack.handle(at(ui::InputEvent::Type::mouse_up, entry_y(line)));
+    CHECK(s.sent.empty());
+    REQUIRE(stack.size() == 1);
+    CHECK(screen.state().message == "give me");
+    stack.handle(at(ui::InputEvent::Type::mouse_down, entry_y(line)));
+    stack.handle(at(ui::InputEvent::Type::mouse_up, entry_y(line)));
+    CHECK(s.sent.size() == 1);
 }

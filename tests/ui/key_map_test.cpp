@@ -754,3 +754,18 @@ TEST_CASE("keys: a key the player has chosen goes before the program's own on th
     REQUIRE(fleet.has_value());
     CHECK(ui::comfort_action("galaxy-map", *fleet, ComfortFeatures{}) == ui::ComfortAction::next_fleet);
 }
+
+TEST_CASE("keys: the cell that waits for its key stays in sight", "[ui][keys]") {
+    ui::KeyPageScreen page(nullptr, KeyBindings{}, Language::english, [](const KeyBindings&) {});
+    const render::Rect cell = ui::key_page_cell_rect(0, 0);
+    ui::InputEvent e = click({cell.x + 2, cell.y + 2}, ui::MouseButton::left);
+    (void)page.handle(e);
+    e.type = ui::InputEvent::Type::mouse_up;
+    (void)page.handle(e);
+    REQUIRE(page.waiting());
+    ui::InputEvent wheel = click({cell.x + 2, cell.y + 2}, ui::MouseButton::middle);
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = -30;
+    (void)page.handle(wheel);
+    CHECK(page.scroller().first() == 0);
+}
