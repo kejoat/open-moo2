@@ -211,9 +211,10 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
         tell(true, std::format("own sounds: {} cannot be read: {}", log::path_str(folder), ec.message()));
         look.held = true;
     }
-    std::ranges::sort(files);
+    // Of two files with one name the first one with a good head counts: FLAC before WAV, however they are written.
+    std::ranges::sort(files, {}, [](const fs::path& f) { return std::pair{small(path_to_text(f.filename())), f}; });
     std::size_t used = 0;
-    std::set<const formats::SoundPlace*> taken;  // of two files with one name the first one that can be played counts
+    std::set<const formats::SoundPlace*> taken;
     for (const fs::path& file : files) {
         const std::string ending = small(path_to_text(file.extension()));
         if (std::ranges::find(kOtherKinds, ending) != kOtherKinds.end()) {

@@ -46,6 +46,7 @@ Make the file of the mod with `mod pack`: it leaves the sounds as they are. Anot
 
 A piece of music that is FLAC is looked through once before it is first played: is it whole, how long, how loud. So it begins a moment later the first time (less than a second for three minutes);
 after that it comes at once until you leave the game.
+Save long sounds as WAV: a FLAC sound of more than about three seconds may be the game's own the first time.
 
 An example with a script that makes its tones: [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md). Put only sounds into a mod that you
 may pass on.
