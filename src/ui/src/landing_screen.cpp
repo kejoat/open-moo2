@@ -259,7 +259,7 @@ LandingScreen::LandingScreen(std::shared_ptr<const LandingArt> art, LandingTexts
       after_(std::move(after)),
       sound_(std::move(sound)) {
     if (sound_) {
-        sound_(audio::Effect::colony_landing);  // frame 0 is drawn first
+        sound_({.effect = audio::Effect::colony_landing});  // frame 0 is drawn first
     }
 }
 
@@ -310,6 +310,12 @@ Transition LandingScreen::handle(const InputEvent& event) {
     }
     OPENMOO2_LOG_DEBUG("ui", "landing scene closed by a click");
     finished_ = true;
+    if (sound_) {  // all four voices fade, those that have ended already as well (docs/re/colonise-question.md)
+        for (const audio::Effect e : {audio::Effect::colony_landing, audio::Effect::colony_landing,
+                                      audio::Effect::colony_touchdown, audio::Effect::colony_touchdown}) {
+            sound_({.effect = e, .kind = audio::EffectOrder::Kind::fade});
+        }
+    }
     Transition next = done_ ? done_() : Transition::pop();
     if (next.kind == Transition::Kind::push && next.next) {
         overlay_ = std::move(next.next);
@@ -329,9 +335,10 @@ Transition LandingScreen::tick() {
     const std::size_t next = landing_frame_at(*art_, ticks_);
     if (next != frame_ && sound_) {
         if (next == kDescentSecond) {
-            sound_(audio::Effect::colony_landing);
+            sound_({.effect = audio::Effect::colony_landing});
         } else if (next == kTouchdownFirst || next == kTouchdownSecond) {
-            sound_(audio::Effect::colony_touchdown);
+            sound_({.effect = audio::Effect::colony_landing, .kind = audio::EffectOrder::Kind::fade});
+            sound_({.effect = audio::Effect::colony_touchdown});
         }
     }
     frame_ = next;
