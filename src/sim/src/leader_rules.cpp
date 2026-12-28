@@ -25,6 +25,13 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "leaders.offer_lifetime", r.offer_lifetime, 0, 126));
     OPENMOO2_TRY(scalar(f, "leaders.max_per_kind", r.max_per_kind, 1, 67));
     OPENMOO2_TRY(scalar(f, "leaders.max_total", r.max_total, 1, 134));
+    // The screen of the leaders has four places for each kind; a fifth leader could not be reached (#1985).
+    constexpr std::int32_t kMostPerKind = 4, kMostLeaders = 2 * kMostPerKind;
+    note_limit("leaders.max_per_kind", 1, 1, 1, kMostPerKind);
+    note_limit("leaders.max_total", 1, 1, 1, kMostLeaders);
+    r.limited_per_kind = r.max_per_kind > kMostPerKind;
+    OPENMOO2_TRY(narrowed(f, "leaders.max_per_kind", 0, 0, r.max_per_kind, 1, kMostPerKind, kMostPerKind));
+    OPENMOO2_TRY(narrowed(f, "leaders.max_total", 0, 0, r.max_total, 1, kMostLeaders, kMostLeaders));
     OPENMOO2_TRY(scalar(f, "leaders.first_offer_turn", r.first_offer_turn, 0, 10000));
     OPENMOO2_TRY(scalar(f, "leaders.chance_pick_big", r.chance_pick_big, 0, 1000));
     OPENMOO2_TRY(scalar(f, "leaders.chance_pick_small", r.chance_pick_small, 0, 1000));
@@ -42,6 +49,7 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "leaders.hero_divisor", r.hero_divisor, 1, 1000));
     OPENMOO2_TRY(scalar(f, "leaders.gov_gift_leader", r.gov_gift_leader, 0, 66));
     OPENMOO2_TRY(row(f, "leaders.gov_gift_tech", r.gov_gift_tech, 0, 255));
+    OPENMOO2_TRY(technologies(f, "leaders.gov_gift_tech", r.gov_gift_tech));
     OPENMOO2_TRY(scalar(f, "leaders.no_famous_leader", r.no_famous_leader, 0, 66));
     OPENMOO2_TRY(scalar(f, "leaders.ai_hire_margin", r.ai_hire_margin, 0, 30000));
     OPENMOO2_TRY(scalar(f, "leaders.shuffle_a_swaps", r.shuffle_a_swaps, 0, 1000));

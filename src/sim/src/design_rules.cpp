@@ -34,6 +34,29 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
                             [&r](std::uint32_t row, std::uint32_t, std::int32_t v) { r.ai_refit_chance[row] = v; }));
     OPENMOO2_TRY(read_table(f, "design.unmapped_next", 1, 1, 0, hi,
                             [&r](std::uint32_t, std::uint32_t, std::int32_t v) { r.unmapped_next = v; }));
+    // The routines keep prices, sizes and hit points in 16 bits with a sign (#1984): a larger number turns negative.
+    constexpr std::int32_t kLeast16 = -32768, kMost16 = 32767;
+    OPENMOO2_TRY(narrowed_table(f, "design.hull", r.hull, 0, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.weapon", r.weapon, 0, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.special", r.special, kLeast16, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.shield", r.shield, 0, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.computer", r.computer, 0, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.drive", r.drive, 0, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.armour", r.armour, kLeast16, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.weapon_mod", r.weapon_mod, kLeast16, kMost16));
+    OPENMOO2_TRY(narrowed_table(f, "design.fuel", r.fuel, 0, kMost16));
+    // Without tactical combat a ship costs one and a half times its hull, and that has to fit as well.
+    constexpr std::int32_t kMostHullCost = 20000;
+    for (std::size_t i = 0; i < r.hull.size(); ++i) {
+        OPENMOO2_TRY(narrowed(f, "design.hull", i, 0, r.hull[i][0], 0, kMostHullCost, kMostHullCost));
+    }
+    OPENMOO2_TRY(technologies(f, "design.weapon", r.weapon));
+    OPENMOO2_TRY(technologies(f, "design.special", r.special));
+    OPENMOO2_TRY(technologies(f, "design.shield", r.shield));
+    OPENMOO2_TRY(technologies(f, "design.computer", r.computer));
+    OPENMOO2_TRY(technologies(f, "design.drive", r.drive));
+    OPENMOO2_TRY(technologies(f, "design.armour", r.armour));
+    OPENMOO2_TRY(technologies(f, "design.fuel", r.fuel));
     // Every id a table names must point into a table, or a lookup would leave it.
     for (int i = 0; i < kDesignAiWishes; ++i) {
         const auto& w = r.ai_wish[static_cast<std::size_t>(i)];

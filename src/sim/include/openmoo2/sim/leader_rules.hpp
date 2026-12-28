@@ -23,6 +23,8 @@ struct LeaderRules {
     std::int32_t offer_lifetime = 0;
     std::int32_t max_per_kind = 0;
     std::int32_t max_total = 0;
+    // A running game whose mod allowed more per kind than the screen shows (#1985): it may have more than the limit.
+    bool limited_per_kind = false;
     std::int32_t first_offer_turn = 0;
     std::int32_t chance_pick_big = 0;
     std::int32_t chance_pick_small = 0;

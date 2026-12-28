@@ -299,7 +299,7 @@ void settle(ModShelf& shelf, const RulesOfGame& rules) {
         shelf.contests.push_back(std::move(c));
     }
     RuleChangeLines lines{rule_change_lines(rules.base(), changed.numbers)};
-    if (const std::string fault = rules.fault(lines); !fault.empty()) {
+    if (const std::string fault = rules.new_game_fault(lines); !fault.empty()) {
         // Each number is allowed, but not all of them together (a sum of weights that is 0). The reader's words are
         // English.
         const mods::Clash clash = mods::clash_of(fault, wish, order.order, rules.limits());

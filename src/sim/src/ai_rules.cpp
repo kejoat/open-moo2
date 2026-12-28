@@ -13,6 +13,7 @@ using namespace rule_read;
 Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
     AiRules r;
     OPENMOO2_TRY(row(f, "ai.building_tech", r.building_tech, 0, 255));
+    OPENMOO2_TRY(technologies(f, "ai.building_tech", r.building_tech));
     OPENMOO2_TRY(row(f, "ai.hull_weight", r.hull_weight, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.strength_bias", r.strength_bias, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.drive_defence", r.drive_defence, 0, 100));
@@ -37,8 +38,8 @@ Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
             std::size_t col;
             std::int32_t value, lowest, highest;
         };
-        for (const Index& x : {Index{0, q.building, 1, 48}, Index{1, q.tech, 0, 255}, Index{4, q.pop_term, 0, 2},
-                               Index{5, q.group, 0, 4}}) {
+        OPENMOO2_TRY(technology(f, "ai.queue_tech", i, 1, r.queue_tech[i].tech));
+        for (const Index& x : {Index{0, q.building, 1, 48}, Index{4, q.pop_term, 0, 2}, Index{5, q.group, 0, 4}}) {
             if (x.value < x.lowest || x.value > x.highest) {
                 return rule_outside(f, "ai.queue_tech", i, x.col, x.value, x.lowest, x.highest);
             }

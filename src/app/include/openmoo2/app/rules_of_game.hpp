@@ -77,6 +77,8 @@ public:
     [[nodiscard]] const RulesIdentity& identity(const RuleChangeLines& changes) const;
     // Why no game can go by these numbers, "" = it can. Asked before a game takes them: afterwards they must fit.
     [[nodiscard]] std::string fault(const RuleChangeLines& changes) const;
+    // The same before a new game takes them: it also refuses numbers that only a game which has them may keep (#1983).
+    [[nodiscard]] std::string new_game_fault(const RuleChangeLines& changes) const;
     // The numbers of the program and what each table allows: for the reader of mods.
     [[nodiscard]] const RuleFile& base() const;
     [[nodiscard]] const sim::RuleLimits& limits() const;

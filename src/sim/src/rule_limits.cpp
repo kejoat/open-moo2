@@ -10,7 +10,18 @@
 namespace openmoo2::sim {
 namespace {
 thread_local RuleLimits* noted = nullptr;
+thread_local bool kept = false;
 }  // namespace
+
+KeptNumbers::KeptNumbers() noexcept : before_(kept) {
+    kept = true;
+}
+KeptNumbers::~KeptNumbers() {
+    kept = before_;
+}
+bool reading_kept_numbers() noexcept {
+    return kept;
+}
 
 RuleLimitsNote::RuleLimitsNote(RuleLimits& into) noexcept : before_(noted) {
     noted = &into;

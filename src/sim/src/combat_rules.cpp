@@ -52,6 +52,9 @@ Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(matrix(f, "ground.armour", r.ground_armour, -32768, 255));
     OPENMOO2_TRY(matrix(f, "ground.rifle", r.ground_rifle, -32768, 255));
     OPENMOO2_TRY(matrix(f, "ground.shield", r.ground_shield, -32768, 255));
+    OPENMOO2_TRY(technologies(f, "ground.armour", r.ground_armour));
+    OPENMOO2_TRY(technologies(f, "ground.rifle", r.ground_rifle));
+    OPENMOO2_TRY(technologies(f, "ground.shield", r.ground_shield));
     OPENMOO2_TRY(row(f, "ground.no_player", r.ground_no_player, 0, 255));
     return r;
 }
