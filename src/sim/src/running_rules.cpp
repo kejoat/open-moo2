@@ -272,6 +272,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"opt.research.repeat_each_tech", M::open},
     {"opt.research.repeat_each_tech_half", M::open},
     {"opt.tech.cloak_expires_for_all_players", M::open},
+    {"opt.turn.beaten_at_once", M::open},
     {"opt.ui.refit_price_shown", M::open},
     {"opt.view.cloaked_ships_stay_hidden", M::open},
 });

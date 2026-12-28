@@ -527,6 +527,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"opt.tech.cloak_expires_for_all_players",
      "With ship initiative a cloak wears off for every player, not only for one.",
      "Mit Schiffsinitiative lässt die Tarnung bei jedem Spieler nach, nicht nur bei einem."},
+    {"opt.turn.beaten_at_once", "Whoever loses the last colony is out of the game in the same turn.",
+     "Wer die letzte Kolonie verliert, scheidet noch im selben Spielzug aus."},
     {"opt.ui.refit_price_shown", "You see what a refit costs already when you choose the design.",
      "Du siehst schon bei der Wahl des Entwurfs, was das Umrüsten kostet."},
     {"opt.view.cloaked_ships_stay_hidden", "Cloaked ships of others do not show on the galaxy map.",

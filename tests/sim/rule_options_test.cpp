@@ -310,7 +310,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     remake_recommended.emplace_back("opt.newgame.room_for_ships");  // more ships in large games (S152)
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
     remake_recommended.emplace_back("opt.council.as_early_as_usual");  // more stars, no later council (#1430, S160)
-    remake_recommended.emplace_back("opt.events.come_again");  // random events more than once in a game (#1284, S151)
+    remake_recommended.emplace_back("opt.events.come_again");    // random events more than once in a game (#1284, S151)
+    remake_recommended.emplace_back("opt.turn.beaten_at_once");  // out in the turn the last colony is lost (#2004)
     std::sort(remake_recommended.begin(), remake_recommended.end());
     for (const auto& d : reg) {
         const bool listed =
@@ -349,6 +350,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(find_rule_option(reg, "opt.research.dearer_late_fields")->recommended == false);
     // Random events can come again (#1284): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.events.come_again"}));
+    // Out of the game in the turn the last colony is lost (#2004): Classic keeps the original's order in every case.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.turn.beaten_at_once"}));
+    CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.turn.beaten_at_once"}).empty());
     // The council in galaxies with more stars (S160): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.council.as_early_as_usual"}));
     // Planets that computer players destroy (S161): Remake only, off.

@@ -590,6 +590,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.research.repeat_each_tech: Every technology of a field: full price
 ##    opt.research.repeat_each_tech_half: Every technology of a field: half price
 ##    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
+##  * opt.turn.beaten_at_once: Beaten in the same turn
 ##  * opt.ui.refit_price_shown: Refit price in the choice
 ##    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map
 

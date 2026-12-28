@@ -35,11 +35,13 @@ struct WaitingWindows {
     std::vector<std::uint16_t> fallen{};
     // Several humans at one computer: the empires that left the game in the turn whose news he has not heard (#1437).
     std::vector<sim::EmpireEnd> ended{};
+    // The same for the colonies that went with their star in that turn: its news still name them (#2005).
+    std::vector<sim::GoneColony> gone{};
     // What the program has to say to whoever sits down next (SeatMemory::notices), of any empire.
     std::vector<std::string> notices{};
     [[nodiscard]] bool empty() const noexcept {
         return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty() &&
-               ended.empty() && notices.empty();
+               ended.empty() && gone.empty() && notices.empty();
     }
 };
 
