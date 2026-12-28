@@ -64,15 +64,32 @@ std::optional<StarSight> sight_of(const Session& session, const save::SaveFile& 
             slot_of.push_back(static_cast<int>(slot));
         }
     }
-    for (const sim::FleetSight& fleet : view.fleets) {
-        if (fleet.spot == sim::FleetSpot::in_transit || fleet.star != star) {
-            continue;
-        }
+    const auto add = [&](const sim::FleetSight& fleet) {
         const auto same = std::ranges::find(out.fleets, static_cast<int>(fleet.owner), &SeenFleet::owner);
         SeenFleet& side = same != out.fleets.end() ? *same : out.fleets.emplace_back(SeenFleet{.owner = fleet.owner});
         for (const std::uint16_t member : fleet.members) {
             if (member < slot_of.size()) {
                 side.ships.push_back(slot_of[member]);
+            }
+        }
+    };
+    const auto here = [star](const sim::FleetSight& fleet) {
+        return fleet.spot != sim::FleetSpot::in_transit && fleet.star == star;
+    };
+    for (const sim::FleetSight& fleet : view.fleets) {
+        if (here(fleet)) {
+            add(fleet);
+        }
+    }
+    // fix.ui.unseen_guard: the guards the box names count, too, where the viewer's own sight has none of that owner.
+    if (const auto all = save::known_guards_view(game, viewer, session.save_name, session_view_options(session))) {
+        std::set<int> seen;
+        for (const SeenFleet& fleet : out.fleets) {
+            seen.insert(fleet.owner);
+        }
+        for (const sim::FleetSight& fleet : all->fleets) {
+            if (here(fleet) && all->layout.special(fleet.owner) && !seen.contains(fleet.owner)) {
+                add(fleet);
             }
         }
     }

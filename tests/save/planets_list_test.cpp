@@ -452,3 +452,61 @@ TEST_CASE("the box of a star shows the guard the planets list names, only with t
     CHECK(guards({}) == 0);
     CHECK(guards({"fix.ui.unseen_guard"}) == 1);
 }
+
+TEST_CASE("the box of a star tells nobody of a monster he cannot know of, and the officer of all (#1834)",
+          "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    const auto monster = [&bytes](std::size_t slot, std::uint8_t owner, std::uint16_t x) {
+        const std::size_t ship = save::kShipOffset + slot * save::kShipSize;
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(ship), save::kShipSize, std::uint8_t{0});
+        bytes[ship] = 'M';
+        bytes[ship + 0x63] = owner;
+        put16(bytes, ship + 0x65, 2);
+        put16(bytes, ship + 0x67, x);
+    };
+    monster(0, 14, 0);
+    monster(1, 13, 0);
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto options = sim::view_options_from({"fix.ui.unseen_guard"});
+    const auto box_owners = [&](const save::SaveFile& game, std::vector<std::uint8_t> shown) {
+        sim::StarSystemView box;
+        box.star = 2;
+        box.viewer = 0;
+        for (const std::uint8_t owner : shown) {
+            box.fleets.push_back({.owner = owner});
+        }
+        save::add_known_guard(box, game, 0, "crafted", options);
+        std::vector<int> owners;
+        for (const sim::SystemFleet& f : box.fleets) {
+            owners.push_back(f.owner);
+        }
+        std::ranges::sort(owners);
+        return owners;
+    };
+    // Without the officer the box keeps what his own sight gave it.
+    CHECK(box_owners(*file, {13}) == std::vector<int>{13});
+    bytes[player_at(0) + 0xE75] = 1;
+    const auto knows = save::parse_save(bytes, "crafted");
+    REQUIRE(knows);
+    CHECK(box_owners(*knows, {14}) == std::vector<int>{13, 14});
+}
+
+TEST_CASE("the box of a guarded black hole shows its guard to who knows the galaxy (#1834)", "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[player_at(0) + 0xE75] = 1;
+    bytes[star_at(2) + 0x16] = 6;  // a black hole
+    bytes[star_at(2) + 0x28] = 9;  // with a guard
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    REQUIRE(file->stars[2].color == 6);
+    for (const bool repaired : {false, true}) {
+        sim::StarSystemView box;
+        box.star = 2;
+        box.viewer = 0;
+        save::add_known_guard(box, *file, 0, "crafted",
+                              sim::view_options_from(repaired ? std::vector<std::string>{"fix.ui.unseen_guard"}
+                                                              : std::vector<std::string>{}));
+        CHECK(box.monster_guard == repaired);
+    }
+}

@@ -228,8 +228,8 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
          counts_as_base(c, index) ? std::optional{std::max(base_row(c), kSmallestBase)} : std::nullopt);
     const int ship_owner = v.record.u8(0, sf::owner);
     // The same parsecs as on the map (#1081): the trait's are flown, too.
-    if (!v.planet && combat.fix_ship_numbers && !layout_of(c.players).special(ship_owner) &&
-        c.players.u8(ship_owner, kPlFast) != 0) {
+    if (!v.planet && !counts_as_base(c, index) && combat.fix_ship_numbers &&
+        !layout_of(c.players).special(ship_owner) && c.players.u8(ship_owner, kPlFast) != 0) {
         v.drive_parsecs += fast_ships_bonus;
     }
     if (v.planet) {

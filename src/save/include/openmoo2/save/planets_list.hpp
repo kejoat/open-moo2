@@ -43,8 +43,11 @@ struct PlanetFactsBox {
 // and fix.ui.unseen_guard is on. The list, its question and the relocations of the fleets screen say the same.
 [[nodiscard]] std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int star,
                                              std::string_view name, const sim::ViewOptions& options);
-// fix.ui.unseen_guard: adds the guard that known_guard() names to the fleets of the star's box, when the box does not
-// show it. Changes nothing without the switch (options.name_unseen_guards).
+// fix.ui.unseen_guard: the galaxy as who knows all of it sees it, to take the monsters and invaders at a star from;
+// nullopt without the switch (options.name_unseen_guards) or without that knowledge.
+[[nodiscard]] std::optional<sim::GalaxyView> known_guards_view(const SaveFile& save, sim::PlayerId viewer,
+                                                               std::string_view name, const sim::ViewOptions& options);
+// fix.ui.unseen_guard: adds those guards to the fleets of the star's box, and the guard of a black hole to its panel.
 void add_known_guard(sim::StarSystemView& view, const SaveFile& save, sim::PlayerId viewer, std::string_view name,
                      const sim::ViewOptions& options);
 

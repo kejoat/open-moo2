@@ -35,6 +35,7 @@ constexpr std::size_t kColonyOutpostByte = 6;
 constexpr std::size_t kShipOrderWordOffset = 0x1C;
 constexpr std::size_t kShipOrderFlagOffset = 0x24;
 constexpr std::uint8_t kBlackHole = 6;
+constexpr std::uint8_t kGuardSpecial = 9;  // star special: a monster guards the star
 constexpr std::uint8_t kBrownStar = 5;
 constexpr std::uint16_t kOrbitLimit = 500;
 constexpr std::uint16_t kOrderedBase = 1000;
@@ -203,30 +204,43 @@ std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int s
     return guard != nullptr ? std::optional{int{guard->owner}} : std::nullopt;
 }
 
-void add_known_guard(sim::StarSystemView& view, const SaveFile& save, sim::PlayerId viewer, std::string_view name,
-                     const sim::ViewOptions& options) {
-    if (!options.name_unseen_guards) {
-        return;
-    }
-    const auto owner = known_guard(save, viewer, view.star, name, options);
-    if (!owner || std::ranges::any_of(view.fleets, [&](const sim::SystemFleet& f) { return f.owner == *owner; })) {
-        return;
+std::optional<sim::GalaxyView> known_guards_view(const SaveFile& save, sim::PlayerId viewer, std::string_view name,
+                                                 const sim::ViewOptions& options) {
+    if (!options.name_unseen_guards || viewer >= save.players.size() ||
+        !sim::empire_sees_all(save.players[viewer].raw)) {
+        return std::nullopt;
     }
     auto game = to_game_state(save, name);
     if (!game || viewer >= game->empires.size()) {
+        return std::nullopt;
+    }
+    game->empires[viewer].all_seeing = true;
+    return sim::galaxy_view(*game, viewer, options);
+}
+
+void add_known_guard(sim::StarSystemView& view, const SaveFile& save, sim::PlayerId viewer, std::string_view name,
+                     const sim::ViewOptions& options) {
+    const auto all = known_guards_view(save, viewer, name, options);
+    if (!all || view.star >= save.stars.size()) {
         return;
     }
-    // The guard's fleet as an all-seeing viewer's box shows it.
-    game->empires[viewer].all_seeing = true;
-    sim::StarSystemView all;
-    all.star = view.star;
-    sim::fill_system_fleets(all, sim::galaxy_view(*game, viewer, options));
-    for (sim::SystemFleet& f : all.fleets) {
-        if (f.owner == *owner) {
+    sim::StarSystemView seen_by_all;
+    seen_by_all.star = view.star;
+    sim::fill_system_fleets(seen_by_all, *all);
+    // Every monster or invader fleet at the star that the box lacks, also beside one the viewer sees.
+    for (sim::SystemFleet& f : seen_by_all.fleets) {
+        if (all->layout.special(f.owner) &&
+            std::ranges::none_of(view.fleets, [&](const sim::SystemFleet& g) { return g.owner == f.owner; })) {
+            OPENMOO2_LOG_DEBUG("save", "star {}: the box of empire {} shows the guard of owner {}", view.star, viewer,
+                               f.owner);
             view.fleets.push_back(std::move(f));
         }
     }
-    OPENMOO2_LOG_DEBUG("save", "star {}: the box of empire {} shows the guard of owner {}", view.star, viewer, *owner);
+    // A black hole has no planets: its guard has a panel of its own.
+    const Star& star = save.stars[view.star];
+    if (star.color == kBlackHole && star.raw[kStarSpecialOffset] == kGuardSpecial) {
+        view.monster_guard = true;
+    }
 }
 
 int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept {
