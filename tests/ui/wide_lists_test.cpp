@@ -360,7 +360,7 @@ TEST_CASE("wide colonies list: a colonist is carried to every job column and to 
              },
              .drop =
                  [&](ui::CarriedColonists, std::uint16_t to, std::int8_t job,
-                     const ui::ColoniesListScreen::ColonistHandlers::Done& done) {
+                     const ui::ColoniesListScreen::ColonistHandlers::Done& done, const auto&) {
                      CHECK(to == 103);  // the second visible row: the list opens scrolled by two
                      jobs.push_back(job);
                      done(std::nullopt);
