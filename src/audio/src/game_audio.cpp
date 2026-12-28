@@ -449,11 +449,22 @@ void GameAudio::pass_screen(std::string_view screen_name, int theme) {
         passed_ = Wish{*cue, theme, own_music(screen_name)};
         left_ = left_ || *cue != requested_;
     }
+    if (const auto room = room_of_screen(screen_name)) {
+        passed_room_ = room;
+    }
 }
 
 // The screen's cue; a box right after a film gets the background music.
 void GameAudio::follow_screen(std::string_view screen_name, int theme) {
-    if (const auto room = room_of_screen(screen_name); room && *room != room_) {
+    const std::optional<Room> behind = std::exchange(passed_room_, std::nullopt);
+    std::optional<Room> room = room_of_screen(screen_name);
+    if (!room) {  // a box: the room of the screen behind it, which was in front for a moment only
+        room = behind.value_or(room_);
+        if (*room == Room::none) {
+            room = Room::bridge;  // after a film
+        }
+    }
+    if (*room != room_) {
         room_ = *room;
         if (rooms_) {
             backend_.enter_room(room_);

@@ -188,6 +188,7 @@ Proven for step 4 (2026-12-28; tests `surround*`, nothing was heard):
 |---|---|
 | Which speaker gets what | read from what a card with 6 and with 8 channels would get (SDL's driver that writes a file), and from the library alone |
 | Fewer speakers than wished | a card with two channels gets the same samples as without the wish |
+| Another default device on Linux | with a made-up name for the default: opened anew, with the number of speakers it has. Not tried with a real one |
 | The speakers change | 5.1, 7.1, headphones, two speakers, no places, another device, a new connection: music and a blast go on |
 | Nothing cracks | the same changes while two tones play |
 | The sound thread | the mix of 32 sounds, half of them blasts, and the music from behind ask for no memory |
@@ -210,7 +211,7 @@ Proven for step 5 (2026-12-28; tests `rooms*`, nothing was heard):
 - The patch has to be carried to every new version. It is small: one function that reads settings, one that reads the environment, one that looks for files. A second patch
   (two lines that new compilers refuse) goes when the project's next release has them.
 - For rooms with headphones 1.25.2 has a wrong filter (#1350), a wrong direction of head data (#1359) and keeps the loudness of the old echo while the room changes (#1349). The project repaired all three on 2026-12-26 and
-  -27. The first two are three changed lines and part of our build until its next version has them; the third we do not need, as every room has an echo of its own.
+  -27. The first two are three changed lines and part of our build until its next version has them; the third is left out: every room has an echo of its own, whose loudness only changes when the player changes the setting; the old echo may keep its loudness then.
 
 ## Not checked
 

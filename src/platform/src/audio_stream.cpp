@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -74,6 +75,11 @@ SDL_AudioDeviceID device_of(const std::string& name) {
     return at == all.end() ? kDefaultPlayback : at->id;
 }
 
+std::string name_of_default() {
+    const char* const name = SDL_GetAudioDeviceName(kDefaultPlayback);
+    return name != nullptr ? name : std::string{};
+}
+
 int channels_of_device(SDL_AudioDeviceID id) {
     SDL_AudioSpec spec{};
     return SDL_GetAudioDeviceFormat(id, &spec, nullptr) ? spec.channels : 2;
@@ -99,6 +105,9 @@ struct SoundOutput::Device {
     SDL_AudioDeviceID id = 0;
     std::string wanted{};                     // the name the player has chosen, empty = the default
     SDL_AudioDeviceID on = kDefaultPlayback;  // the device in the system that `id` was opened on
+    std::function<std::string()> default_name{};
+    std::string default_then{};  // the default's name when `id` was opened
+    float share = 1.0F;          // SoundOutput::front()
     bool subsystem = false;
     audio::Limiter limiter{};
     // The sounds with a place: all of them together are one more stream of this device, which asks for its samples.
@@ -156,7 +165,7 @@ struct SoundOutput::Device {
         }
         const SDL_AudioSpec spec = placed_format();
         placed = SDL_CreateAudioStream(&spec, &spec);
-        if (placed == nullptr || !SDL_SetAudioStreamGain(placed, 1.0F / kHeadroom) ||
+        if (placed == nullptr || !SDL_SetAudioStreamGain(placed, share / kHeadroom) ||
             !SDL_SetAudioStreamGetCallback(placed, give_placed, this) || !SDL_BindAudioStream(id, placed)) {
             OPENMOO2_LOG_WARN("platform", "no stream for the sounds with a place: {}", SDL_GetError());
             close_placed();
@@ -230,6 +239,7 @@ struct SoundOutput::Device {
             return false;
         }
         on = target();
+        default_then = default_name();
         id = SDL_OpenAudioDevice(on, nullptr);
         if (id == 0 && on != kDefaultPlayback) {
             OPENMOO2_LOG_WARN("platform", "sound device '{}' cannot be opened: {}; taking the default", wanted,
@@ -255,6 +265,9 @@ struct SoundOutput::Device {
         fit_places();
         return true;
     }
+    // Another device is the default now. SDL has gone there, but asked it for as many channels as our streams have, and
+    // the sound servers of Linux agree to everything: only a device that is opened anew says how many speakers it has.
+    [[nodiscard]] bool default_changed() const { return on == kDefaultPlayback && default_name() != default_then; }
     // The device that counts now.
     [[nodiscard]] SDL_AudioDeviceID target() const { return device_of(wanted); }
     void leave() {
@@ -273,8 +286,10 @@ struct SoundOutput::Device {
     }
 };
 
-SoundOutput::SoundOutput(std::filesystem::path spatial_library) : device_(std::make_shared<Device>()) {
+SoundOutput::SoundOutput(std::filesystem::path spatial_library, std::function<std::string()> default_name)
+    : device_(std::make_shared<Device>()) {
     device_->library = std::move(spatial_library);
+    device_->default_name = default_name ? std::move(default_name) : name_of_default;
 }
 
 std::unique_ptr<audio::AudioSink> SoundOutput::stream() const {
@@ -501,6 +516,13 @@ bool SoundOutput::has_rooms() const {
     return device_->mixer && !device_->broken && device_->mixer->has_rooms();
 }
 
+void SoundOutput::front(float share) const {
+    device_->share = share;
+    if (device_->placed != nullptr && !SDL_SetAudioStreamGain(device_->placed, share / kHeadroom)) {
+        OPENMOO2_LOG_WARN("platform", "SDL_SetAudioStreamGain({}) failed: {}", share, SDL_GetError());
+    }
+}
+
 void SoundOutput::look_at_speakers() const {
     device_->fit_places();
     for (AudioStream::Impl* const one : AudioStream::Impl::all()) {
@@ -523,7 +545,7 @@ bool SoundOutput::lost() const {
 }
 
 void SoundOutput::move() const {
-    if (device_->id == 0 || device_->target() == device_->on) {
+    if (device_->id == 0 || (device_->target() == device_->on && !device_->default_changed())) {
         return;
     }
     std::vector<AudioStream::Impl*> playing;

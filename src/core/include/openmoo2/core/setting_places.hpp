@@ -68,10 +68,10 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"sound", "Music", "open:next_track"},
     {"sound", "Music", "music_crossfade"},
     {"sound", "Music", "music_ducking"},
-    {"sound", "Music", "music_rear"},
 
     {"sound", "Output", "sound_device"},
     {"sound", "Output", "speakers"},
+    {"sound", "Output", "music_rear"},
     {"sound", "Output", "sound_places"},
     {"sound", "Output", "room_sound"},
     {"sound", "Output", "clean_sound"},

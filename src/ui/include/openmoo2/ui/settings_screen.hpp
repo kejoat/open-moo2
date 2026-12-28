@@ -120,7 +120,7 @@ public:
     using Lock = std::function<std::optional<Bilingual>(const SettingRow& row)>;
     void set_lock(Lock lock);
     // Called before every event and drawing: rows that show something outside the settings (the window, #536) bring
-    // their choices up to date. The number of rows and their order stay.
+    // their choices up to date. The number of rows and their order stay; a row can come and go by SettingRow::there.
     using Refresh = std::function<void(ComfortSettings& values, std::vector<SettingRow>& rows)>;
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
     // The explanation shown for `row`: the program's note, else the row's own.
@@ -168,6 +168,8 @@ private:
     void set_volume(std::size_t row, std::int32_t pointer_x);
     void move_focus(int direction);
     void focus_in_sight();
+    void refresh_rows();
+    [[nodiscard]] bool shown(std::size_t row) const noexcept;  // it has a line now
     Transition key(const InputEvent& event);
     Transition act(std::size_t row);
     [[nodiscard]] Transition key_help() const;

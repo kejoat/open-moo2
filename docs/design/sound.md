@@ -58,8 +58,9 @@ The recipe and its three patches: `cmake/vcpkg-ports/openmoo2-openal`. Exchangin
 
 - **How many there are, the system says.** `SDL_GetAudioDeviceFormat` gives the channels of the device: 8 and more = 7.1, 6 and 7 = 5.1, fewer = two speakers. `audio::listening_on` makes of the player's wish
   what is played: the choice goes before, but never more speakers than there are. So a PC with two speakers sounds as before, whatever the file says.
-- **They can change while the game runs:** another device is the default, the player chooses another one, or sets it up anew in the system. SDL says so (`EventType::sound_speakers`), and
-  `SoundOutput::look_at_speakers` fits the library and the music to it. What plays goes on.
+- **They can change while the game runs:** another device is the default, the player chooses another one, or sets it up anew in the system. On Windows SDL says so (`EventType::sound_speakers`), and
+  `SoundOutput::look_at_speakers` fits the library and the music to it. On Linux SDL goes to another default device by itself, but opens it with the channels our streams have, and the sound servers agree to that: neither the
+  number nor an event would tell (read in SDL 3.4.22). So `GameSound` looks once a second whether the default has another name, and `SoundOutput::move` opens it anew. Two devices with the same name are not told apart. What plays goes on.
 - **Places:** `audio::ring_place`. The edges of the picture are 40 degrees to each side, so a little beside the front speakers; what is beyond the edge goes on to the sides, at most 110 degrees. As loud together as
   with two speakers within 1.5 dB.
 - **The speaker for deep sounds** gets the part below 110 Hz of what blows up (`audio::is_blast`, `audio::deep_part`), through the library's effect for that speaker. The other speakers play the blast as
@@ -87,7 +88,10 @@ The echo of the room (#1880, `room_sound`), Remake only, off at first.
 - **From room to room:** every room has an echo of its own, made when it is first entered. A sound keeps the room in which it began, and its echo dies away while the next one begins. One echo for all rooms, changed each time, cracked when
   two changes came within a moment (measured). An echo serves all sounds in it, so 32 of them cost little more than one.
 - Two repairs that the project made after 1.25.2 are in our build (`rooms-with-headphones.patch`): a wrong filter (#1350) and a wrong direction of the head data (#1359), both with headphones. A third one (#1349, the loudness of an echo that is
-  changed while it rings) is not needed, as we never do that.
+  changed while it rings) is left out:
+  we do that only when the player changes the setting between Subtle and Full, and the echo that rings at that moment may keep its loudness.
+- **In the background** (`background_mute`) the whole stream of the library goes down with everything else, so what still rings is silent, too.
+- A box that opens over a screen after a talk or a film has the room of that screen, as with the music.
 - Without the library, or with an exchanged one that cannot do it, there is no echo; all sounds play as before.
 
 ## The mix

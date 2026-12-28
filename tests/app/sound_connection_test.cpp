@@ -308,6 +308,25 @@ TEST_CASE("game sound: a film whose chosen device was pulled out gets a new conn
     }
 }
 
+TEST_CASE("game sound: on Linux it looks once a second for another default device (#1879)", "[app][audio]") {
+    Play p;
+    app::SoundSystem system = p.system();
+    int looks = 0;
+    system.choose = [&looks](const std::string& name, bool at_once) { looks += name.empty() && at_once ? 1 : 0; };
+    for (const bool linux_server : {true, false}) {  // on Windows SDL says it
+        CAPTURE(linux_server);
+        if (!linux_server) {
+            system.drop = nullptr;
+        }
+        looks = 0;
+        app::GameSound sound{p.files.get(), system, 100, 100};
+        for (int i = 0; i < 100; ++i) {  // five and a half seconds
+            sound.pass(kTick);
+        }
+        CHECK(looks == (linux_server ? 5 : 0));
+    }
+}
+
 TEST_CASE("game sound: a server that hangs is never asked by the game itself, which stays silent (#1579)",
           "[app][audio]") {
     Play p;

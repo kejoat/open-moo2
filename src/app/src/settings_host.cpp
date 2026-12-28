@@ -283,8 +283,8 @@ std::span<const ui::SettingChoice> speakers_for(std::span<const ui::SettingChoic
 
 void fit_speaker_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& host) {
     const auto channels = [&host] { return host.sound_channels ? host.sound_channels() : 2; };
-    if (channels() < 6) {
-        std::erase_if(rows, [](const ui::SettingRow& row) { return row.key == kRearKey; });
+    if (const auto rear = std::ranges::find(rows, kRearKey, &ui::SettingRow::key); rear != rows.end()) {
+        rear->there = [channels] { return channels() >= 6; };  // also when the device changes on the open page
     }
     if (host.sound_rooms && !host.sound_rooms()) {
         std::erase_if(rows, [](const ui::SettingRow& row) { return row.key == "room_sound"; });

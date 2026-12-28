@@ -419,7 +419,7 @@ TEST_CASE("settings pages: only the speakers that the sound device has (#1879)",
         return std::ranges::find(rows, key, &ui::SettingRow::key);
     };
     auto rows = app::all_setting_rows(session, host, nullptr);
-    CHECK(find(rows, "music_rear") == rows.end());
+    CHECK_FALSE(find(rows, "music_rear")->there());
     const auto row = find(rows, "speakers");
     REQUIRE(row != rows.end());
     const auto labels = [&row] {
@@ -450,6 +450,7 @@ TEST_CASE("settings pages: only the speakers that the sound device has (#1879)",
     auto more = app::all_setting_rows(session, host, nullptr);
     const auto rear = find(more, "music_rear");
     REQUIRE(rear != more.end());
+    CHECK(rear->there());
     CHECK_FALSE(app::lock_by_setting(v, *rear));
     v.speakers = Speakers::headphones;
     CHECK(app::lock_by_setting(v, *rear));
@@ -458,6 +459,56 @@ TEST_CASE("settings pages: only the speakers that the sound device has (#1879)",
     CHECK_FALSE(v.music_rear);
     CHECK(ui::step_setting(v, *rear, 0));
     CHECK(v.music_rear);
+}
+
+TEST_CASE("settings pages: the line for music from behind comes and goes with the device on the open page (#1879)",
+          "[app][settings]") {
+    app::Session session;
+    int channels = 2;
+    app::SettingsHost host;
+    host.sound_channels = [&channels] { return channels; };
+    ComfortSettings chosen;
+    chosen.music_rear = true;
+    ui::SettingsScreen page(
+        nullptr, chosen, nullptr,
+        {.rows = ui::page_rows(ui::SettingsPage::sound, app::all_setting_rows(session, host, nullptr))});
+    const auto press = [&page](ui::Key which) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = which;
+        static_cast<void>(page.handle(e));
+        return page.focus() ? page.rows()[*page.focus()].key : std::string_view{};
+    };
+    for (int i = 0; i < 40; ++i) {
+        press(ui::Key::up);
+    }
+    REQUIRE(press(ui::Key::up) == "master_volume");
+    for (int i = 0; i < 40 && press(ui::Key::down) != "speakers"; ++i) {
+    }
+    CHECK(press(ui::Key::down) == "sound_places");  // two speakers: it is not there
+    CHECK(press(ui::Key::up) == "speakers");
+    channels = 6;
+    // Below the line of the device, so nothing moves under the pointer that has just changed it.
+    CHECK(press(ui::Key::down) == "music_rear");
+    press(ui::Key::space);
+    CHECK_FALSE(page.values().music_rear);
+    for (int i = 0; i < 40; ++i) {
+        press(ui::Key::down);
+    }
+    CHECK(press(ui::Key::down) == "clean_sound");  // the end stays the end
+    while (press(ui::Key::up) != "music_rear") {
+    }
+    channels = 2;
+    ui::InputEvent nothing;
+    nothing.type = ui::InputEvent::Type::mouse_move;
+    static_cast<void>(page.handle(nothing));
+    CHECK_FALSE(page.focus());  // its line is gone
+    std::size_t found = 0;
+    for (const ui::SettingsLine& line : ui::settings_lines(page.rows())) {
+        found += line.heading ? 1U : 0U;
+        CHECK((line.heading || page.rows()[line.row].key != "music_rear"));
+    }
+    CHECK(found == 3);
 }
 
 TEST_CASE("settings pages: the echo of rooms is only offered where it works (#1880)", "[app][settings]") {

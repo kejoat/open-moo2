@@ -278,9 +278,10 @@ private:
     bool places_ = false;
     bool rooms_ = false;
     Room room_ = Room::none;
-    std::vector<TrackId> to_come_{};  // the mixed order, the next one last
-    bool pending_follow_ = false;     // the current one-shot track is followed by background music
-    bool followed_ = false;           // and that has begun, while the same screen is still in front
+    std::optional<Room> passed_room_{};  // of the last screen passed since follow_screen
+    std::vector<TrackId> to_come_{};     // the mixed order, the next one last
+    bool pending_follow_ = false;        // the current one-shot track is followed by background music
+    bool followed_ = false;              // and that has begun, while the same screen is still in front
 };
 
 }  // namespace openmoo2::audio

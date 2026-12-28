@@ -39,6 +39,7 @@ constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
 constexpr std::chrono::microseconds kPass{54'925};
 constexpr int kFullLevel = 127;                          // the loudest on the card's scale
 constexpr std::chrono::microseconds kFrontWay{250'000};  // to silence in the background, and back
+constexpr std::chrono::microseconds kDefaultLook{1'000'000};
 // The Remake's additions (#1877): both tracks of a crossfade together stay about as loud as one, by the quarters of a
 // circle; before a film the old ones are gone as fast as the original's music.
 constexpr std::chrono::microseconds kCrossfade{1'200'000};
@@ -114,6 +115,7 @@ SoundSystem sound_of_player(bool silent, bool classic) {
         system.look_at_speakers = [output] { output.look_at_speakers(); };
         system.room = [output](audio::Room room, float strength) { output.room(room, strength); };
         system.has_rooms = [output] { return output.has_rooms(); };
+        system.front = [output](float share) { output.front(share); };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -709,10 +711,19 @@ void GameSound::tick() {
 void GameSound::pass(std::chrono::microseconds time) {
     if (system_.drop) {
         look_after_connection();
+        // SDL does not say reliably on Linux that another device is the default (SoundOutput::move).
+        since_look_ += time;
+        if (since_look_ >= kDefaultLook && !dead_) {
+            since_look_ = {};
+            go_to_device();
+        }
     }
     if (front_ != (away_ ? std::chrono::microseconds{0} : kFrontWay)) {
         front_ = std::clamp(front_ + (away_ ? -time : time), std::chrono::microseconds{0}, kFrontWay);
         apply_volumes();
+        if (system_.front) {
+            system_.front(static_cast<float>(front_.count()) / static_cast<float>(kFrontWay.count()));
+        }
     }
     if (rising_ || !leaving_.empty() || back_for_.count() > 0 || duck_ < 1.0) {
         pass_crossfade(time);
