@@ -8343,8 +8343,8 @@
 				"de": "Die Planetenliste und das Fenster eines Monsters, das Geld verlangt, verraten den Namen eines Sterns, den du nicht erforscht hast."
 			},
 			"when": {
-				"en": "When the list is longer than its window and you click on such a star of the small map, or when you point at one on the monster's map.",
-				"de": "Wenn die Liste länger ist als ihr Fenster und du auf der kleinen Karte einen solchen Stern anklickst, oder wenn du auf der Karte des Monsters auf einen zeigst."
+				"en": "When the list is longer than its window and you click on such a star of the small map, or when you point at one on the monster's map, or when you send a colony or outpost ship that flies to such a star somewhere else from the planets list.",
+				"de": "Wenn die Liste länger ist als ihr Fenster und du auf der kleinen Karte einen solchen Stern anklickst, oder wenn du auf der Karte des Monsters auf einen zeigst, oder wenn du in der Planetenliste ein Kolonie- oder Außenpostenschiff umlenkst, das zu einem solchen Stern fliegt."
 			},
 			"right": {
 				"en": "The name stays secret, as in the line under the same map.",
@@ -8352,8 +8352,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The message only says that the star is unexplored and that none of its planets are listed. The monster's map shows the word for an unexplored star; it can still be chosen.",
-				"de": "Die Meldung sagt nur, dass der Stern unerforscht ist und keiner seiner Planeten in der Liste steht. Die Karte des Monsters zeigt das Wort für einen unerforschten Stern; wählen lässt er sich weiter."
+				"en": "The message only says that the star is unexplored and that none of its planets are listed. The monster's map shows the word for an unexplored star; it can still be chosen. The question about re-routing a ship names no star for a goal you do not know.",
+				"de": "Die Meldung sagt nur, dass der Stern unerforscht ist und keiner seiner Planeten in der Liste steht. Die Karte des Monsters zeigt das Wort für einen unerforschten Stern; wählen lässt er sich weiter. Die Frage, ob ein Schiff umgeleitet werden soll, nennt ein unbekanntes Ziel nicht."
 			},
 			"play": "no",
 			"default": {
@@ -8367,7 +8367,7 @@
 				],
 				"date": "2026-12-27",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "R147, R149"
+				"ref": "R147, R149, R184"
 			},
 			"issue": 1483,
 			"commit": "b4051349b",
@@ -8383,6 +8383,15 @@
 					"event": "built",
 					"issue": 1483,
 					"commit": null
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2023,
+					"note": {
+						"en": "The question about re-routing a ship is covered too.",
+						"de": "Auch die Frage beim Umlenken eines Schiffs ist abgedeckt."
+					}
 				}
 			]
 		},
