@@ -135,11 +135,14 @@ planet, buildings and technologies, but no race; the Remake counts the viewer's 
 - **Line on the small map** while colonists are in hand and the pointer is over another star's colony: from star to star,
   the colours 0xE8 0xE9 0xEA 0xEB 0xEA 0xE9 run along it. The original's table has two more entries that it never sets
   (two bytes of the stack); the remake repeats the six.
-- **Under a box** the icons in hand stay drawn when the colonists were put on a job cell, not when they were put on a name.
+- **Under a box** the icons in hand stay drawn when it is a question and the colonists were put on a job cell; not when they were put on a name, and under no refusal, with or without a title,
+  also one that follows a question (*verified* 2026-12-28, prepared saves, #2126).
 - **Under the box about the departure** (*verified* 2026-12-27, four cases, #1755): the rows are new already, but the empire's six figures are the old ones until the box is
   closed (0xB9E94 adds the empire up only then), and colonists put on a job cell still hang where they were let go. On a job cell the original does not clear the screen: it draws the new lines over the
   old ones, so a line whose icons moved together shows both, and so do the production icons and the growth (*verified* in a recorded game; Classic does the same, the Remake draws the new ones alone). After a question (a journey, no room) the screen
   was drawn anew: new figures, no icons. The line on the small map stays in both cases. Classic does the same; in the Remake all is new at once.
+- **The refusals seen** (*verified* 2026-12-28, English 1.31, #2102, twelve prepared saves, window and saved game equal): the own star blockaded, closed by event 25 or the plague (both the notice without a
+  reason), 25 on their way, no freighters, freighters for one of two, the last colonist, conquered people. No refusal: the goal closed, with the plague, or blockaded (a line more in the report).
 - **Leaving with colonists in hand** (*verified* by saves, 2026-12-23, #235): RETURN, Escape and a click on a building
   entry put the colonists back to work, but **do not calculate the colony again** (0xB9A8C only sets the "employed" bits). The
   colony's stored sums and the empire's (food, research, income) stay without their work until the next calculation; a
@@ -245,9 +248,8 @@ it was the target of a refused transport, not by the remake.
 
 ## Open points
 
-- The windows with the refusals for a blockade, an event and 25 transports were not seen; which reason comes first is *verified (oracle)* 2026-12-24 (#920, 0xFEE4C): another
+- Which reason for a refusal comes first is *verified (oracle)* 2026-12-24 (#920, 0xFEE4C): another
   owner, the own star blockaded, blacked out, the plague, an outpost, the last colonist, conquered people, freighters, 25 transports.
-- After the report box the original once selected the colony whose row lies under the YES button (y 313), once not.
 - The space-width squeeze, the original's mouse field of the COLONIES button.
 
 ## Code labels (own names, `labels.csv`)
