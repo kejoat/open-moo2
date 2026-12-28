@@ -1374,8 +1374,11 @@ Transition PlanetsListScreen::handle_input(const InputEvent& event) {
 void PlanetsListScreen::toggle_filter(PlanetsFilter filter) {
     const std::int8_t chosen = state_.ship_button;
     const bool was_empty = state_.list.order.empty();
+    // A list that has never had a row holds no choice yet, not one that was taken back: its first rows choose.
+    const bool never_chosen = was_empty && !had_rows_ && chosen < 0;
     planets_list_toggle_filter(state_, view_, filter);
-    if (keep_send_choice_ && was_empty != state_.list.order.empty()) {
+    had_rows_ = had_rows_ || !was_empty || !state_.list.order.empty();
+    if (keep_send_choice_ && !never_chosen && was_empty != state_.list.order.empty()) {
         planets_list_keep_choice(state_, view_, chosen);
     }
 }

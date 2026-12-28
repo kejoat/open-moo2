@@ -1114,3 +1114,29 @@ TEST_CASE("turn: natives who would join wait while every colony slot is taken (#
         CHECK(t.colonies.u8(kFreed, 6) == 1);
     }
 }
+
+TEST_CASE("turn: the lucky research event leaves the surplus where the option says so (#1837)", "[sim][turn]") {
+    constexpr int kResearch = 18, kPoints = 0x1EB, kTarget = 0x321, kField = 7, kCollected = 100000;
+    for (const bool keep : {false, true}) {
+        CAPTURE(keep);
+        TurnRules rules = classic_rules();
+        rules.research.keep_surplus = keep;
+        TurnState t = empty_state();
+        std::uint32_t after = 0;
+        TurnHooks hooks;
+        hooks.before_step = [&after](TurnState& s, int step) {
+            if (step == kStepEventTurnEffects) {
+                s.num_players = 1;
+                s.players.w8(0, kTarget, kField);
+                s.players.w32(0, kPoints, kCollected);
+                s.events.w8(kResearch, 0, 0);
+                s.events.w8(kResearch, 1, ev_new);
+            } else if (step == kStepEventTurnEffects + 1) {
+                after = s.players.u32(0, kPoints);
+            }
+        };
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        const auto cost = static_cast<std::uint32_t>(rules.research.field_cost[kField]);
+        CHECK(after == (keep ? kCollected - cost : 0U));
+    }
+}

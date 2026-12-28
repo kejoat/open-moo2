@@ -376,11 +376,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Schiff wartet wieder auf Befehle. Behoben: Der Zug endet."},
     {"fix.combat.lost_colony_retreat", F, false, true, "Ships leave a colony that is gone",
      "Schiffe verlassen eine zerstörte Kolonie",
-     "1.31: when a battle destroys the last colony of a side at a star, its ships that got away stay there all the "
-     "same and may attack again in the same turn. Fix: they withdraw to another star. During a hyperspace flux they "
+     "1.31: when a battle, or the bombs after it, destroy the last colony of a side at a star, its ships that got "
+     "away stay there all the same and may attack again in the same turn. Fix: they withdraw to another star. During a "
+     "hyperspace flux they "
      "are lost, as after every lost battle.",
-     "1.31: Zerstört ein Kampf die letzte Kolonie einer Seite bei einem Stern, bleiben ihre entkommenen Schiffe "
-     "trotzdem dort und können im selben Spielzug noch einmal angreifen. Behoben: Sie ziehen sich zu einem anderen "
+     "1.31: Zerstört ein Kampf oder das Bombardement danach die letzte Kolonie einer Seite bei einem Stern, bleiben "
+     "ihre entkommenen Schiffe trotzdem dort und können im selben Spielzug noch einmal angreifen. Behoben: Sie ziehen "
+     "sich zu einem anderen "
      "Stern zurück. Während eines Hyperraumsturms gehen sie verloren, wie nach jeder verlorenen Schlacht."},
     {"fix.combat.minefield_winner", F, false, true, "Who is left after a minefield wins",
      "Wer nach dem Minenfeld übrig ist, siegt",
@@ -1277,10 +1279,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Anzeige."},
     {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
      "1.31: with a leader who knows the galaxy, the planets list shows worlds of unvisited stars without their guard. "
-     "Fix: the guard is named, also in the questions before a ship is sent and before new ships are relocated.",
+     "Fix: the guard is named, also in the box of the star, in the questions before a ship is sent and before new "
+     "ships are relocated.",
      "1.31: Mit einem Anführer, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne ihren "
-     "Wächter. Behoben: Der Wächter wird genannt, auch in den Fragen vor dem Losschicken eines Schiffs und beim "
-     "Umleiten neuer Schiffe."},
+     "Wächter. Behoben: Der Wächter wird genannt, auch im Fenster des Sterns, in den Fragen vor dem Losschicken "
+     "eines Schiffs und beim Umleiten neuer Schiffe."},
     {"fix.ui.values_in_sentences", F, true, true, "Values in translated sentences", "Werte in übersetzten Sätzen",
      "1.31, Spanish and Italian: some sentences name other things than the English ones but get the same values, so a "
      "ship stands where its officer belongs, turns where settlers belong, and the smallest galaxy is called medium. "

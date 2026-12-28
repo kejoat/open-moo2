@@ -340,6 +340,7 @@ private:
     std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
     bool keep_send_choice_ = false;
+    bool had_rows_ = false;  // the list has shown a row since it was opened
     std::string unexplored_text_{};
     bool check_buttons_ = false;     // a row was clicked: the SEND buttons are set again once the list is on top
     render::Point pointer_{-1, -1};  // where the last mouse event was
