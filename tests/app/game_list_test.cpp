@@ -114,9 +114,9 @@ TEST_CASE("game list: mods and campaigns are compared by their files (#1971)", "
 }
 
 TEST_CASE("game list: a program makes its own list, without anything of the computer (#1971)", "[app][net]") {
-    const fs::path data = test::make_galaxy_data("openmoo2-game-list-secret-folder");
+    const fs::path data = test::make_galaxy_data("openmoo2-game-list-zqprivate");
     const auto host = program(data, game_of(2));
-    host->save_name = "C:/Users/secret-name/save.omsave";
+    host->save_name = "C:/Users/zqprivate/save.omsave";
     const auto guest = program(data, std::nullopt);
     const app::GameList hosts = app::make_game_list(*host, {}, true), guests = app::make_game_list(*guest, {}, false);
     CHECK(hosts.build == build_number());
@@ -132,7 +132,7 @@ TEST_CASE("game list: a program makes its own list, without anything of the comp
     const auto bytes = app::write_list(hosts);
     INFO((bytes ? std::string{} : bytes.error()));
     REQUIRE(bytes.has_value());
-    for (const std::string& secret : {std::string{"secret"}, std::string{"LBX"}, std::string{"omsave"}}) {
+    for (const std::string& secret : {std::string{"zqprivate"}, std::string{"LBX"}, std::string{"omsave"}}) {
         CHECK(std::ranges::search(*bytes, secret).empty());
     }
     // A switched-on mod is named by what it calls itself; one that is off is not named.
@@ -140,8 +140,8 @@ TEST_CASE("game list: a program makes its own list, without anything of the comp
     shelf.files.resize(3);
     for (std::size_t n = 0; n < 3; ++n) {
         shelf.files[n].read.head.id = "example.mod-" + std::to_string(n);
-        shelf.files[n].path = "C:/Users/secret-name/mods/x.ommod";
-        shelf.files[n].name = "secret file";
+        shelf.files[n].path = "C:/Users/zqprivate/mods/x.ommod";
+        shelf.files[n].name = "zqprivate file";
         shelf.files[n].sha256 = kFile;
     }
     shelf.files[2].folder = true;

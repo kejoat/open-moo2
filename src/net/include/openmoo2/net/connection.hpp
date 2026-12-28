@@ -37,7 +37,8 @@ public:
     [[nodiscard]] virtual std::optional<std::vector<std::uint8_t>> receive() = 0;
     // The same as long as the connection lives, at least kSmallestPacket.
     [[nodiscard]] virtual std::size_t largest_packet() const noexcept = 0;
-    // False once either side has closed it or it broke. While it is still being made it counts as open.
+    // False once either side has closed it or it broke; what the other side sent before it closed can still be received
+    // then, or keeps the line open until it has arrived. While it is still being made it counts as open.
     [[nodiscard]] virtual bool open() const noexcept = 0;
     virtual void close() = 0;
 };

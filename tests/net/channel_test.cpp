@@ -162,6 +162,17 @@ TEST_CASE("channel: a cut, silence and a goodbye end it with their reason (#1971
         p.there->send(1, {1}, p.now);  // nothing happens any more
         CHECK_FALSE(p.there->poll(p.now));
     }
+    SECTION("a goodbye behind a message, with both under way when the line is closed") {
+        Pair p({.least = 40, .most = 40});
+        p.here->send(1, {5}, p.now);
+        p.here->end(Ended::full);
+        int got = 0;
+        for (; p.now < 200; p.now += 5) {
+            got += p.there->poll(p.now) ? 1 : 0;
+        }
+        CHECK(got == 1);
+        CHECK(p.there->ended() == Ended::full);
+    }
     SECTION("what was said before still arrives") {
         Pair p({.lost = 4000}, 11);
         p.here->send(3, text_of(1, 9000), p.now);

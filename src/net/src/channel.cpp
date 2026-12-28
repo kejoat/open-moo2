@@ -227,9 +227,11 @@ std::optional<Message> Channel::poll(Millis now) {
     if (ended_ != Ended::no) {
         return std::nullopt;
     }
+    bool read_all = false;
     for (int n = 0; n < kMostPackets && ended_ == Ended::no && !arrived_; ++n) {
         const auto data = line_->receive();
         if (!data) {
+            read_all = true;
             break;
         }
         packet(*data);
@@ -237,7 +239,8 @@ std::optional<Message> Channel::poll(Millis now) {
     if (ended_ != Ended::no) {
         return std::nullopt;
     }
-    if (!line_->open()) {
+    // Whoever closes a line says why just before: that still has to be read.
+    if (read_all && !line_->open()) {
         end(finishing_ != Ended::no ? finishing_ : Ended::cut, detail_);
         return std::nullopt;
     }

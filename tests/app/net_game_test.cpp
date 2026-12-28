@@ -36,6 +36,11 @@ public:
         place = connector.listen().value();
     }
 
+    // Nobody listens while the guests say goodbye: what a test watches is gone by then.
+    ~Net() { connector.listener() = {}; }
+    Net(const Net&) = delete;
+    Net& operator=(const Net&) = delete;
+
     // The host's end; `list` = nothing: that of his game.
     void open(TwoTables& t, app::NetPatience patience = {}) {
         list = app::make_game_list(*t.host, {}, true);
@@ -487,15 +492,15 @@ TEST_CASE("network game: a question waits for him over a cut, and has an end (#1
 
 TEST_CASE("network game: nothing that is sent tells of the computer (#1971)", "[app][net]") {
     Net net({.largest = 512 * 1024});  // each message in one piece
-    TwoTables t(data_with_stories("openmoo2-net-secretfolder"), 2, {1}, {}, net.wiring());
-    t.host->save_name = "C:/Users/secretuser/secretsave.omsave";
-    t.host->origin = "C:/Users/secretuser/secretorigin.GAM";
+    TwoTables t(data_with_stories("openmoo2-net-zqprivate"), 2, {1}, {}, net.wiring());
+    t.host->save_name = "C:/Users/zqprivate/zqprivate.omsave";
+    t.host->origin = "C:/Users/zqprivate/zqprivate.GAM";
     // A box about a file of the host's data waits for him (tell_left_out), beside one that is his business.
     t.host->loaded_windows.push_back(
-        {.empire = 1, .reports = {"the file SECRETTEXT.LBX of the game data cannot be read.", "a box for him"}});
+        {.empire = 1, .reports = {"the file ZQPRIVATE.LBX of the game data cannot be read.", "a box for him"}});
     std::size_t bytes = 0;
     std::vector<std::string> found;
-    const std::vector<std::string> secrets{"secret", "SECRET", "Users", ".LBX", ".omsave", ".GAM"};
+    const std::vector<std::string> secrets{"zqprivate", "ZQPRIVATE", "Users", ".LBX", ".omsave", ".GAM"};
     const auto look = [&](std::span<const std::uint8_t> data, const std::string& where) {
         for (const std::string& secret : secrets) {
             if (!std::ranges::search(data, secret).empty()) {

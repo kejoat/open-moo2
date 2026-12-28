@@ -66,7 +66,7 @@ public:
     static constexpr int kMostPackets = 256;         // that are read in one poll()
     static constexpr Millis kAgainAfter = 500;       // no word about the pieces: the last one goes again, then ...
     static constexpr Millis kAgainAtMost = 4000;     // ... after twice the time each time, up to this
-    static constexpr Millis kAliveEvery = 5000;      // a sign of life when there is nothing to say
+    static constexpr Millis kAliveEvery = 2000;      // a sign of life when there is nothing to say
     static constexpr Millis kSilentAfter = 15000;    // without any packet: ended
     static constexpr Millis kLastWords = 3000;       // finish() waits at most so long for what is under way
 

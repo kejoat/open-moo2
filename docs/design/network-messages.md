@@ -40,7 +40,7 @@ A line carries packets of at least 512 bytes. All numbers are little-endian.
 
 - One message is on its way in each direction, the next one goes out when the word "whole" has come. Its number is one higher.
 - Up to 64 pieces or 256 KiB go out at once; the last one asks for an answer, and the other side names what it misses. Without an answer the last piece goes again after 0.5 s, then after twice the time, up to 4 s. Each time is a new **round**, and a word about an older round starts nothing, so doubled packets do not grow into a flood.
-- A sign of life goes out after 5 s without anything to say. After 15 s without any packet the line has ended.
+- A sign of life goes out after 2 s without anything to say. After 15 s without any packet the line has ended.
 
 **Checked in this order, before any memory is taken:** the packet has its form; the number is the one that is due; this kind of message may come now; the message is not larger than its kind may be; a piece of a message in several pieces has at least 256 bytes; it has the length its place needs. Memory is taken for
 bytes that have arrived, never for a size that is announced. The sum is a check against damage; who is at the other end is for the library to prove (step 4).
@@ -56,7 +56,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 |---|---|---|---|
 | hello (1) | both | "OpenMOO2", form (2 bytes), version, build. This beginning never changes, so that any two versions can name each other | 1 KiB |
 | list (2) | both | section 5 | 64 KiB |
-| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire and the secret | 1 KiB |
+| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes) and the secret | 1 KiB |
 | request (4) | guest | number, which one, its fields; an order as text | 17 KiB |
 | lines of his own (5) | guest | the requests "keep" and "done" with his log, notes, waiting items and exploring ships | 2 MiB |
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
