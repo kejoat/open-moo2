@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q132",
+			"when": "now",
+			"issue": 2091,
+			"title": "OGG for mods: build it now with repairs of our own, or wait for the makers?",
+			"asked": "2026-12-28",
+			"about": "You chose FLAC and OGG for the music and sounds of mods (S171). When the work began, the libraries were looked at again (2026-12-28). FLAC is fine and is being built now. For OGG the makers' newest state still has open public reports that the first look did not name: a file made on purpose can crash the game, and a tiny file can make it ask for more than 500 MB of memory. No report says that such a file could take over the computer. The repairs are proposed there, but not taken in yet. Mods come from strangers, so this matters.",
+			"options": [
+				{ "key": "a", "name": "OGG now, with small repairs of our own", "means": "We take the makers' state, add the few proposed repairs ourselves and put a limit in front, so that such files are refused. Fuzz tests with damaged files run over it. OGG comes with batch 156 or 157. Lasting work: carry these repairs until the makers have them, and look at their list before every release." },
+				{ "key": "b", "name": "FLAC now, OGG when the makers have repaired it", "means": "Nothing of our own to carry. Authors of mods use WAV and FLAC until then; an hour of music is then about ten times as large as with OGG. When the makers act nobody knows: their last release is of 2020." }
+			],
+			"recommend": "a",
+			"why": "OGG is what most authors use, the repairs are small and known, and a limit of our own stops the rest. Waiting could take years."
+		},
+		{
 			"id": "Q131",
 			"when": "now",
 			"issue": 2069,
