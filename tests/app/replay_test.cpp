@@ -506,7 +506,9 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
                                                            "fix.research.ai_quirks", "fix.turn.economy_step_first"}
                                 : std::vector<std::string>{};
         REQUIRE(app::store_import_rules(s, chosen));
-        CHECK(recorded_rules(s) == chosen);
+        std::vector<std::string> recorded = chosen;
+        recorded.emplace_back(sim::kOriginalWays);  // a game taken over says which way it goes (#1818)
+        CHECK(recorded_rules(s) == recorded);
         std::vector<std::string> states;  // the game after every turn
         const auto state = [&] {
             const app::ReplayBytes image = app::replay_image(*s.save);
