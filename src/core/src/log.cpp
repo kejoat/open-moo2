@@ -583,15 +583,17 @@ bool init(const Config& config, std::string* error) {
     // Two programs cannot share a rotating file: Windows renames no file the other holds open, and the library then
     // empties it. So the one that comes second writes beside the first.
     st.folder.reset();
-    const std::filesystem::path& own = config.small_file.empty() ? config.file : config.small_file;
+    // Only the folder of the small log, which the program chooses itself: a file named by hand may lie beside the saves
+    // or the settings, whose folder is locked while they are written.
+    const std::filesystem::path& own = config.small_file;
     if (!own.empty() && own.has_parent_path()) {
         std::error_code ec;
         std::filesystem::create_directories(own.parent_path(), ec);
         st.folder = std::make_unique<FolderLock>(own.parent_path(), std::chrono::milliseconds{0});
     }
     const bool second = st.folder && !st.folder->held();
-    const auto mine = [second](const std::filesystem::path& file) {
-        if (file.empty() || !second) {
+    const auto mine = [second, &own](const std::filesystem::path& file) {
+        if (file.empty() || !second || file.parent_path() != own.parent_path()) {
             return file;
         }
         std::filesystem::path other = file.parent_path() / file.stem();

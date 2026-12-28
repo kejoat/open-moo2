@@ -261,3 +261,35 @@ TEST_CASE("display control: after full screen on a monitor that became smaller t
     CHECK(run.device.now.window.w <= 1280);
     CHECK(run.device.now.window.h <= 720 - monitors[0].title_bar);
 }
+
+TEST_CASE("display control: a maximized window gives back a size that fits the smaller monitor (#1851)",
+          "[platform][display]") {
+    auto monitors = test::two_monitors();
+    Run run;
+    run.drag({100, 100, 1600, 900});
+    run.device.now = {.window = {0, 32, 1920, 1008}, .maximized = true};
+    run.control->look(run.clock += 10000);
+    monitors[0] = test::made_up(1, "Left", {0, 0, 1280, 720});
+    run.device.all = monitors;
+    run.clock += 60000;
+    run.control->monitors_changed(run.clock);
+    CHECK(run.device.now.maximized);
+    CHECK(run.device.now.window.w <= 1280);
+    CHECK(run.device.now.window.h <= 720);
+}
+
+TEST_CASE("display control: a maximized window on the monitor that waits for a missing one fits it (#1851)",
+          "[platform][display]") {
+    auto monitors = test::two_monitors();
+    Run run;
+    run.drag({2000, 100, 2400, 1300});
+    run.device.now = {.window = {1920, 32, 2560, 1408}, .maximized = true};
+    run.control->look(run.clock += 10000);
+    monitors.pop_back();
+    run.device.all = monitors;
+    run.clock += 60000;
+    run.control->monitors_changed(run.clock);
+    CHECK(run.device.now.maximized);
+    CHECK(run.device.now.window.w <= 1920);
+    CHECK(run.device.now.window.h <= 1080);
+}

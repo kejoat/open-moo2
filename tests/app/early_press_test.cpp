@@ -107,3 +107,10 @@ TEST_CASE("Classic has no rest after a turn: every press on TURN ends one (#1504
     CHECK(turns_of("at 10 key t\nat 10 window_click 576 454\nat 10 window_click 576 454\nat 80 move 5 5\n", true) == 3);
     CHECK(turns_of("at 10 key t\nat 18 key t\nat 80 move 5 5\n", true) == 2);
 }
+
+TEST_CASE("the main loop works out no picture while nobody sees the window, and the turns go on (#1852)",
+          "[app][turn][input-script]") {
+    CHECK(turns_of("at 2 minimise on\nat 10 key t\nat 40 key t\nat 60 minimise off\nat 80 move 5 5\n", false) == 2);
+    // 81 rounds, those of the ticks 2 to 59 without a picture.
+    CHECK(app::pictures_worked_out() == 23);
+}
