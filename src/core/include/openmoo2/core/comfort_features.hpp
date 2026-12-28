@@ -60,6 +60,7 @@ struct ComfortFeatures {
     bool leader_gifts = true;  // the technologies a leader on offer brings along, on the leaders screen (#704, #1009)
     // Figures the original leaves out (S87); on by default.
     bool tax_rate = true;         // the galaxy map shows the tax rate beside the money (#701)
+    bool map_buttons = true;      // DESIGN and CODEX in the bar of the map, from 16:9 on (#1892)
     bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
     bool research_chance = true;  // the research screen shows the chance of a breakthrough beside the points (#703)
     bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
@@ -114,6 +115,7 @@ struct ComfortFeatures {
                 .leader_card = false,
                 .leader_gifts = false,
                 .tax_rate = false,
+                .map_buttons = false,
                 .settlers = false,
                 .research_chance = false,
                 .own_pictures = false,
@@ -267,6 +269,11 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
     {"map_tax_rate", &ComfortFeatures::tax_rate, "Tax rate", "Steuersatz",
      "Galaxy map: the tax rate stands beside the money of your empire.",
      "Sternenkarte: Der Steuersatz steht beim Geld deines Reichs."},
+    {"map_buttons", &ComfortFeatures::map_buttons, "More buttons below the map", "Mehr Knöpfe unter der Karte",
+     "Window of 16:9 or wider: DESIGN (ship design) and CODEX (encyclopedia) in the bar of the galaxy map. Needs the "
+     "encyclopedia.",
+     "Fenster ab 16:9: DESIGN (Schiffsentwurf) und CODEX (Enzyklopädie) in der Leiste der Sternenkarte. Nur mit "
+     "Enzyklopädie."},
     {"summary_settlers", &ComfortFeatures::settlers, "Settlers in the summary", "Siedler in der Übersicht",
      "The turn summary also lists your colonists on their way and the turn they arrive.",
      "Die Übersicht des Spielzugs nennt auch deine Kolonisten unterwegs und den Spielzug ihrer Ankunft."},

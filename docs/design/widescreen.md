@@ -83,10 +83,22 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 - The **frame** is continued with its own parts. A row band is cut at plain places and the gap is filled from columns next to
   the cut, so no ornament is stretched:
   - top rail: cut left and right of the centre ornament, which stays in the middle;
-  - button bar: each of the six buttons becomes wider by a sixth of `extra`. The plate grows equally on both sides of the
+  - button bar with the original's six buttons (the one with eight: "Two more buttons in the bar"): each becomes wider by a sixth of `extra`. The plate grows equally on both sides of the
     lettering, the ribbed lower part is tiled (a pressed button has sunk: only its own rows are cut lower, its lamps go on); ZOOM keeps its size;
   - the corners, the left border and the right panel are copied unchanged.
 - The **buttons'** mouse rectangles come from the same cuts.
+- **Two more buttons in the bar** (#1892, S170, `map_buttons`, on at first): from 16:9 on, on every wider window too, the bar has COLONIES, PLANETS, FLEETS, DESIGN,
+  ZOOM, LEADERS, RACES, INFO, CODEX. 4:3, 16:10 and Classic keep the original's six (`ui::long_bar_fits`: at least 840 columns and nearly 16:9).
+  - DESIGN does what D does, CODEX what H does; a right click explains them, the tooltip names the key. Both need the encyclopedia's switch, so that each side has as many.
+  - The picture (`ui::BarParts`, `ui/map_bar.*`) is put together at run time from the player's own bar: its painted joints, each with the metal beside it, stand at equal
+    distances; between them six ribs of the metal repeat. The third joint of a side is a painted one once more. A joint that moved leans a column more or less
+    over its height, so they still lean more the farther they are from ZOOM. No part is stretched.
+  - The words are lifted off the metal (how much darker than the wiped plate a pixel is) and stand in the middle of their new plates. On wide buttons the space between the letters
+    grows by up to three columns, as the painter spaced a short word on his plate; the letters stay as they are.
+  - The two new words are English in every language, like the painted ones. Their letters are those of the painted words, leaned as their neighbours are; G and X, which no painted
+    word has, are our own drawing.
+  - A button that is down takes its joints from the painted picture of a pressed button; its word stands seven rows lower.
+  - The help areas, the marks without a mouse, the tutorial, the campaign's guide and the boxes over the map ask `MapLayout`, which knows both bars. The replay's own bar covers either.
 - **Whole galaxy view**: at the whole-galaxy scale the galaxy fills the original's window, so a wider one shows it centred
   with more space around it. The extra width pays off when zoomed in. A **wide galaxy** (16:9, 21:9 or 32:9, #432, #1430) is shown as large as the
   window allows instead (`ui::whole_scale_for`): [`large-galaxies.md`](large-galaxies.md).

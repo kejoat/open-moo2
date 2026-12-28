@@ -56,6 +56,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K22 | **Technology a leader brings**, before the hire: a sign on the portrait, the names in the tooltip, in the hire box and on the card (#704, #1009, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
 | K22 | **Filling ship designs** (F and FILL for one ship; Shift + D on the build screen for all free ones, S142) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
 | K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
+| K22 | **DESIGN and CODEX in the bar of the map**, on windows from 16:9 on (#1892, S170, [`widescreen.md`](widescreen.md) "Two more buttons in the bar") | medium: two screens that had only a key | S | on | **built** (`map_buttons`) |
 | K23 | **Colonists under way in the turn summary**, with the turn they arrive (#702, below) | medium: the summary named them only on arrival | S | on | **built** (`summary_settlers`) |
 | K24 | **Chance of a breakthrough in the research box** (#703, below) | medium | S | on | **built** (`research_chance`) |
 | K25 | **A random number of empires** in the window of a new game, not told to the player (#705, [`more-empires.md`](more-empires.md) 4.7) | medium | S | not chosen | **built** (a choice of that window, no switch) |

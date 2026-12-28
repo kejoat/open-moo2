@@ -125,6 +125,7 @@ openmoo2_add_module(ui
         src/ground_screen.cpp
         src/garrison_box.cpp
         src/map_camera.cpp
+        src/map_bar.cpp
         src/map_layout.cpp
         src/map_zoom.cpp
         src/map_distance_screen.cpp

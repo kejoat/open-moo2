@@ -60,7 +60,7 @@ Five **areas**, in this order; Tab goes to the next one, Shift + Tab back, the a
 | GAME | nothing |
 | the map | to the nearest star or fleet that way |
 | the numbers at the right: tax, command points, food, freighters, research | up and down |
-| the bar: COLONIES, PLANETS, FLEETS, LEADERS, RACES, INFO | left and right; up and down are ZOOM + and ZOOM -, the light stays |
+| the bar: COLONIES, PLANETS, FLEETS, LEADERS, RACES, INFO; on wide windows DESIGN and CODEX in their places, too (#1892) | left and right; up and down are ZOOM + and ZOOM -, the light stays |
 | TURN | nothing; Enter ends the turn only here (T does it everywhere) |
 
 - **It begins on the map,** at the star it was on last, else at the home star; is neither in sight, at the place nearest to the middle. A star opened with

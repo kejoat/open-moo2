@@ -276,13 +276,14 @@ ScreenHelp game_menu(GameMenuPage page, bool over_main_menu) {
 }
 
 // The galaxy map; on a larger canvas the areas move with the parts.
-ScreenHelp galaxy_map(render::Size canvas) {
-    return map_popup(canvas, {0, 0});
+ScreenHelp galaxy_map(render::Size canvas, bool long_bar) {
+    return map_popup(canvas, {0, 0}, {}, long_bar);
 }
 
-ScreenHelp map_popup(render::Size canvas, render::Point frame, const BoxScale& boxes) {
+ScreenHelp map_popup(render::Size canvas, render::Point frame, const BoxScale& boxes, bool long_bar) {
     ScreenHelp help = table(kGalaxyMap, HelpLook::map);
-    const MapLayout layout = MapLayout::for_canvas(canvas);
+    MapLayout layout = MapLayout::for_canvas(canvas);
+    layout.long_bar = long_bar;
     for (HelpArea& a : help.areas) {
         const render::Rect r = boxes.to_box(layout.place({a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1}));
         a = area(a.record, r.x - frame.x, r.y - frame.y, r.x + r.w - 1 - frame.x, r.y + r.h - 1 - frame.y);
@@ -291,9 +292,10 @@ ScreenHelp map_popup(render::Size canvas, render::Point frame, const BoxScale& b
 }
 
 // A fleet box over the map adds its buttons.
-ScreenHelp fleet_panel(const FleetPanelLayout& box, render::Size canvas, render::Point frame, const BoxScale& boxes) {
+ScreenHelp fleet_panel(const FleetPanelLayout& box, render::Size canvas, render::Point frame, const BoxScale& boxes,
+                       bool long_bar) {
     constexpr std::array<std::int16_t, 6> kRecords{304, 309, 306, 307, 308, 305};  // by PanelButton
-    ScreenHelp help = map_popup(canvas, frame, boxes);
+    ScreenHelp help = map_popup(canvas, frame, boxes, long_bar);
     for (std::size_t k = 0; k < box.buttons.size(); ++k) {
         const render::Rect b = box.button(k);
         if (k == 0) {

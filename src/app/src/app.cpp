@@ -101,6 +101,7 @@
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/version.hpp"
@@ -182,6 +183,7 @@
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tick_pacer.hpp"
+#include "openmoo2/ui/tooltips.hpp"
 #include "openmoo2/ui/units.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 #include "original_map_keys.hpp"
@@ -1462,6 +1464,26 @@ static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Poi
     return {shift, {at.x - ui::frame_left(boxes.picture.w, shift.x), at.y - ui::frame_top(boxes.picture.h, shift.y)}};
 }
 
+// Remake (#1892): DESIGN and CODEX in the bar of the map, on windows from 16:9 on.
+static void install_bar_buttons(Session& session, ui::GalaxyMapScreen& map) {
+    map.set_bar_buttons({.shown = [&session] { return session.comforts.map_buttons && session.comforts.encyclopedia; },
+                         .codex = [&session]() -> ui::Transition {
+                             auto book = open_encyclopedia(session, 0);
+                             return book ? ui::Transition::push(std::move(*book)) : cannot_open(session, book.error());
+                         },
+                         .explain = [&session](ui::BarButton button) -> ui::Transition {
+                             auto metal = ui::load_metal_art(*session.assets);
+                             if (!metal) {
+                                 return cannot_open(session, metal.error());
+                             }
+                             ui::BarButtonHelp help = ui::bar_button_help(
+                                 button, key_of_action(ui::bar_button_action(button), session.keys, session.language),
+                                 session.language);
+                             return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
+                                 (*metal)->help, std::move(help.title), std::move(help.text)));
+                         }});
+}
+
 // The galaxy map of the loaded save with all its handlers: what each button of the map opens.
 Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session, const std::string& name) {
     if (!session.save || !session.assets) {
@@ -1536,6 +1558,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                          return again.next ? ui::Transition::replace(std::move(again.next)) : ui::Transition::pop();
                      },
                  .star = star,
+                 .long_bar = [galaxy] { return galaxy->long_bar(); },
                  .movable = session.program_is_classic()});
         }
         const render::Point box = ui::popup_origin(place.anchor);
@@ -1642,6 +1665,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             }
             return ui::Transition::push(std::move(*screen));
         });
+        install_bar_buttons(session, *map);
     }
     // The TURN button ends the turn and shows the map of the new state in place of this one. The turn pauses for the
     // human's battles (turn_run.hpp, #187) and for the galactic council (#481); a game end opens the end-of-game
@@ -2169,6 +2193,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         keep_turn_box(session, map, event, shown->over_turn());
         return map.pass_for(event);
     };
+    hooks.long_bar = [&map] { return map.long_bar(); };
     hooks.open_star = [&map](std::size_t star) { return map.open_star(star); };
     hooks.reopen = [&session, &map, shown] {
         refresh_map(session, map);

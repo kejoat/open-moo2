@@ -253,6 +253,11 @@ std::string Comforts::tooltip(render::Point at) {
         if (const auto icon = map->icon_at(at); icon && *icon < map->view().fleets.size()) {
             return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);
         }
+        if (const auto button = map->bar_button_at(at)) {
+            return ui::bar_button_tooltip(
+                *button, key_of_action(ui::bar_button_action(*button), session_.keys, session_.language),
+                session_.language);
+        }
         const auto& values = map->view().values;
         return values ? ui::map_panel_tooltip(at, picture_, *values, session_.language, unit_language(session_))
                       : std::string{};
