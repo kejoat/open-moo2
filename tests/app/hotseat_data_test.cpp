@@ -18,6 +18,7 @@
 // and of `free:0xFROM[-0xTO]`; the capture may then be `-` (no picture).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -461,6 +462,10 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
     REQUIRE(save::write_original_save_file(folder / "SAVE4.GAM", *game).has_value());
     save::set_game_mode(*game, save::GameMode::modem);
     REQUIRE(save::write_original_save_file(folder / "SAVE5.GAM", *game).has_value());
+    for (const int slot : {1, 2, 4, 5}) {  // the Remake's page has the save written last first
+        fs::last_write_time(folder / std::format("SAVE{}.GAM", slot),
+                            fs::file_time_type::clock::now() - std::chrono::hours(slot));
+    }
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
@@ -468,6 +473,7 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
         const bool classic = mode == save::SidecarMode::classic;
         INFO((classic ? "Classic" : "Remake"));
         app::Options options;
+        options.headless = true;  // the page LOAD waits until every save is read
         options.data_dir = dir;
         app::Session session;
         session.rules = shared_rules;

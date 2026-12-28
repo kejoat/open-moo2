@@ -16,6 +16,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -112,8 +113,7 @@ std::size_t line_named(const ui::FolderLines& folder, const std::string& name) {
 
 }  // namespace
 
-TEST_CASE("load page: the slots come first, then older formats, then everything else, the newest first",
-          "[app][load-page]") {
+TEST_CASE("load page: the save written last stands first, whatever kind of file it is", "[app][load-page]") {
     Game g = quiet_game("openmoo2-shelf-order");
     put(g.root / "SAVE3.GAM", 7, 35001, 5);
     put(g.root / "SAVE1.GAM", 7, 35002, 9);
@@ -130,10 +130,10 @@ TEST_CASE("load page: the slots come first, then older formats, then everything 
     const auto host = app::make_load_host(g.options, g.session, false, true);
     const ui::LoadLines lines = host->saves();
     CHECK(lines.title == "Current Saves");
-    CHECK(tags_of(lines) == std::vector<std::string>{"Slot 1", "Slot 3", "Slot 5", "Slot 3, older", "Automatic 2",
-                                                     "Quick", "my copy.gam"});
-    CHECK(lines.lines[1].row.name == "newer");
-    CHECK(lines.lines[2].row.state == ui::SaveRow::State::damaged);
+    CHECK(tags_of(lines) == std::vector<std::string>{"Slot 3", "Automatic 2", "Quick", "Slot 3, older", "my copy.gam",
+                                                     "Slot 1", "Slot 5"});
+    CHECK(lines.lines[0].row.name == "newer");
+    CHECK(lines.lines[6].row.state == ui::SaveRow::State::damaged);
     CHECK(bright_tag(lines) == "Slot 3");  // used last
     g.session.options.last_slot = 0;
     CHECK(bright_tag(host->saves()) == "Slot 3");  // and written last
@@ -150,7 +150,7 @@ TEST_CASE("load page: German words", "[app][load-page]") {
     put(g.root / "QUICKSAVE.GAM", 7, 35003, 3);
     const auto host = app::make_load_host(g.options, g.session, false, true);
     CHECK(host->saves().title == "Aktuelle Spielstände");
-    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Platz 1", "Schnell"});
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Schnell", "Platz 1"});
     CHECK(place_named(*host, "Sicherungen") == 1);
 }
 
@@ -165,7 +165,7 @@ TEST_CASE("load page: the original's saves stand on a page of their own, not whe
     put(g.root / "SAVE4.GAM", 7, 35002, 9);
     const auto host = app::make_load_host(g.options, g.session, false, true);
     CHECK(host->take_place(place_named(*host, "Original Game")) == ui::LoadPage::saves);
-    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 2", "Slot 10"});
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 10", "Slot 2"});
     CHECK(bright_tag(host->saves()) == "Slot 10");  // the slot used last is one of the own folder
 }
 
@@ -354,7 +354,7 @@ TEST_CASE("load page: from the set-up for several people a network game goes on,
     auto game = synthetic_game(7, 35002);
     save::set_game_mode(game, save::GameMode::network);
     REQUIRE(save::write_original_save_file(g.root / "SAVE1.GAM", game).has_value());
-    put(g.root / "SAVE2.GAM", 7, 35002, 0);
+    put(g.root / "SAVE2.GAM", 7, 35002, 1);
     const auto alone = app::make_load_host(g.options, g.session, false, true);
     CHECK(alone->saves().lines[0].row.state == ui::SaveRow::State::network);
     CHECK(bright_tag(alone->saves()) == "Slot 2");
@@ -419,9 +419,9 @@ TEST_CASE("playthroughs: saves are grouped by their game, the one played last fi
     CHECK(games.games[2].title == "Other files");
     CHECK(games.games[2].stars.empty());
     CHECK_FALSE(games.games[0].stars.empty());
-    // The list of a game has the slots in their order and with their numbers.
+    // The list of a game has its slots with their numbers.
     host->take_game(0);
-    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 1", "Slot 2", "Slot 7"});
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 7", "Slot 2", "Slot 1"});
     CHECK(bright_tag(host->saves()) == "Slot 7");
     g.session.options.last_slot = 3;  // of the other game
     CHECK(bright_tag(host->saves()) == "Slot 7");
@@ -443,7 +443,7 @@ TEST_CASE("playthroughs: only one, and the page is passed over; nothing stays ou
     std::ofstream(g.root / "SAVE5.GAM") << "damaged";
     const auto host = app::make_load_host(g.options, g.session, false, true);
     CHECK(host->first_page() == ui::LoadPage::saves);
-    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 1", "Slot 2", "Slot 5"});
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 5", "Slot 2", "Slot 1"});
     // Another place begins anew, with its own games.
     put(g.root / "KEPT1.GAM", 21, 35010, 3);
     put(g.root / "KEPT2.GAM", 22, 35010, 2);
@@ -483,7 +483,7 @@ TEST_CASE("playthroughs: a game of several people tells nothing about one of the
     Game g = quiet_game("openmoo2-games-several");
     const auto write = [&g](const char* name, std::uint32_t seed, bool several, bool colony) {
         auto game = synthetic_game(seed, 35002);
-        game.players[0].leader = "Secretname";
+        game.players[0].leader = "Rulername";
         save::set_game_mode(game, several ? save::GameMode::hotseat : save::GameMode::single);
         for (std::size_t i = 0; i < 2; ++i) {
             game.players[i].raw[save::kSeatEliminatedOffset] = 0;
@@ -514,12 +514,104 @@ TEST_CASE("playthroughs: a game of several people tells nothing about one of the
         CHECK(std::ranges::none_of(several->stars, &ui::LoadGame::Star::own));
         for (const std::string& line : several->lines) {
             INFO(line);
-            CHECK(line.find("Secretname") == std::string::npos);
+            CHECK(line.find("Rulername") == std::string::npos);
             CHECK(line.find("olon") == std::string::npos);  // colonies, Kolonien
             CHECK(line.find("ystem") == std::string::npos);
             CHECK(line.find("met") == std::string::npos);
         }
-        CHECK(alone->title.starts_with("Secretname"));
+        CHECK(alone->title.starts_with("Rulername"));
         CHECK(alone->lines.back().starts_with("1 "));
+    }
+}
+
+// The page opens while a slow drive is still read: what the list shows then stands at the same places later (review).
+TEST_CASE("load page: a list has the same order whether it was opened before or after all was read",
+          "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-slow");
+    g.options.headless = false;  // as in a window: nobody waits for the drive
+    put(g.root / "SAVE1.GAM", 7, 35001, 9);
+    put(g.root / "SAVE2.GAM", 7, 35002, 3);
+    put(g.root / "SAVE8.GAM", 7, 35003, 1);
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    fs::last_write_time(g.root / "SAVE5.GAM", fs::file_time_type::clock::now() - 20h);
+    struct Gate {
+        std::mutex mutex{};
+        std::condition_variable moved{};
+        int files = 2;  // so many may be read
+    };
+    const auto gate = std::make_shared<Gate>();
+    g.session.save_heads = std::make_shared<app::SaveHeads>();
+    g.session.save_heads->set_delay([gate] {
+        std::unique_lock lock(gate->mutex);
+        gate->moved.wait_for(lock, 60s, [&] { return gate->files > 0; });
+        --gate->files;
+    });
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    REQUIRE(host->first_page() == ui::LoadPage::games);  // it may have more than one
+    for (int n = 0; n < 3000 && (host->games().games.empty() || host->games().games[0].saves < 2); ++n) {
+        std::this_thread::sleep_for(10ms);  // the two files that may be read
+    }
+    REQUIRE(host->games().games.size() == 1);
+    host->take_game(0);
+    const auto early = tags_of(host->saves());
+    CHECK(early == std::vector<std::string>{"Slot 8", "Slot 2"});
+    {
+        const std::scoped_lock lock(gate->mutex);
+        gate->files = 1000;
+    }
+    gate->moved.notify_all();
+    REQUIRE(app::wait_for_errands(60s));
+    CHECK(host->changed());
+    const auto later = tags_of(host->saves());
+    CHECK(later == std::vector<std::string>{"Slot 8", "Slot 2", "Slot 1"});
+    // The damaged file is an entry of its own there, for the playthroughs were shown.
+    REQUIRE(host->games().games.size() == 2);
+    CHECK(host->games().games.back().title == "Other files");
+    // The next opening, with everything known.
+    g.options.headless = true;
+    const auto again = app::make_load_host(g.options, g.session, false, true);
+    again->take_game(0);
+    CHECK(tags_of(again->saves()) == later);
+}
+
+// #572: also the lines of the saves, wherever they come from.
+TEST_CASE("load page: no line names one of several people", "[app][load-page][hotseat]") {
+    Game g = quiet_game("openmoo2-shelf-nameless");
+    const fs::path elsewhere = g.root.parent_path() / "elsewhere";
+    fs::create_directories(elsewhere);
+    const auto write = [](const fs::path& file, const std::string& name) {
+        auto game = synthetic_game(7, 35002);
+        game.players[0].leader = "Rulername";
+        game.players[0].race = "Secretrace";
+        game.players[1].leader = "Othername";
+        game.players[1].race = "Otherrace";
+        game.header.description = name;
+        save::set_game_mode(game, save::GameMode::hotseat);
+        for (std::size_t i = 0; i < 2; ++i) {
+            game.players[i].raw[save::kSeatEliminatedOffset] = 0;
+            game.players[i].raw[save::kSeatControlOffset] = save::kHumanControl;
+        }
+        REQUIRE(save::write_original_save_file(file, game).has_value());
+    };
+    for (const fs::path& dir : {g.root, elsewhere}) {
+        write(dir / "KEPT1.GAM", "(Auto Save)");
+        write(dir / "SAVE2.GAM.backup", "Rulername, Secretrace, 3 colonies");
+        write(dir / "SAVE1.GAM", "Othername, Otherrace, 1 colony");  // the name the original gives
+        write(dir / "SAVE3.GAM", "our evening");
+    }
+    g.session.options.load_folder = content::to_utf8(elsewhere);
+    for (const char* place : {"Current Saves", "Backups", "Last Folder"}) {
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, place));
+        const ui::LoadLines lines = host->saves();
+        INFO(place);
+        CHECK(lines.lines.size() == (std::string{place} == "Last Folder" ? 4U : 2U));
+        CHECK(lines.note.find("ername") == std::string::npos);  // of a ruler
+        for (const ui::LoadLine& line : lines.lines) {
+            INFO(line.tag << ": " << line.row.name);
+            CHECK(line.row.name.find("Ruler") == std::string::npos);
+            CHECK(line.row.name.find("Other") == std::string::npos);
+            CHECK((line.tag.find('3') == std::string::npos || line.row.name == "our evening"));  // his own words stay
+        }
     }
 }

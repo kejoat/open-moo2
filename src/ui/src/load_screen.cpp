@@ -143,6 +143,7 @@ LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadH
 void LoadScreen::open(LoadPage page) {
     OPENMOO2_LOG_DEBUG("ui", "load page: page {}", static_cast<int>(page));
     page_ = page;
+    through_games_ = through_games_ || page == LoadPage::games;
     forget_mark();
     scroller_.let_go();
     buttons_.let_go();
@@ -206,11 +207,7 @@ std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
 
 Transition LoadScreen::tick() {
     if (host_->changed()) {
-        if (page_ == LoadPage::games && host_->first_page() == LoadPage::saves) {
-            open(LoadPage::saves);  // all is read and there is only one playthrough
-        } else {
-            refresh();
-        }
+        refresh();  // never another page: the player may be about to click
     }
     return Transition::stay();
 }
@@ -219,7 +216,7 @@ Transition LoadScreen::tick() {
 
 // CANCEL, Escape and the right button: one page back.
 Transition LoadScreen::back() {
-    if (page_ == LoadPage::games || (page_ == LoadPage::saves && host_->first_page() == LoadPage::saves)) {
+    if (page_ == LoadPage::games || (page_ == LoadPage::saves && !through_games_)) {
         return Transition::pop();
     }
     open(page_ == LoadPage::saves ? LoadPage::games : page_ == LoadPage::folders ? LoadPage::places : before_places_);
@@ -245,6 +242,7 @@ Transition LoadScreen::press(std::size_t button) {
         if (button == 0) {
             host_->take_folder();
             chosen_ = 0;
+            through_games_ = false;
             open(host_->first_page());
         } else {
             host_->leave_folder();
@@ -276,6 +274,7 @@ Transition LoadScreen::click_row(std::size_t line) {
                 open(next);
             } else {
                 chosen_ = 0;
+                through_games_ = false;
                 open(next);
             }
             break;
@@ -320,7 +319,7 @@ std::optional<std::size_t> LoadScreen::row_at(render::Point at) const noexcept {
 std::array<Bilingual, 3> LoadScreen::button_words() const noexcept {
     constexpr Bilingual kCancel{"Cancel", "Abbrechen"};
     if (page_ == LoadPage::folders) {
-        return {{{"Choose", "Wählen"}, {"Up", "Höher"}, kCancel}};
+        return {{{"Open", "Wählen"}, {"Up", "Höher"}, kCancel}};
     }
     return {{{"Load", "Laden"}, {"Folder", "Ordner"}, kCancel}};
 }
