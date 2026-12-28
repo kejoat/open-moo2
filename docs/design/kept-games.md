@@ -25,8 +25,9 @@ way through the chart), and the same attempt. Else **neither** lies on the way t
 - a map on another branch, also when both branches have the same number of maps behind them, and the same map reached with other points (#1575);
 - an older attempt at the map. That one may have been lost, but its number does not tell it: he can load a save of the first attempt after the second one has begun and play it on for 90 turns.
 
-A state from before a map was won is not on the way to the one in which it is won, either (#2002): whoever leaves at the result, or cannot enter the next map,
-keeps both.
+**An ended map and a running state of the same map are never on the way to each other** (#2002), whatever the result (won, lost or any other) and whichever is
+written: neither takes the other's place without a copy. So two states with different results are two ways. Beside an ended map a running state counts with all its turns,
+and the one written last stays also when those are few. Whoever leaves at the result, or cannot enter the next map, keeps the state from before.
 
 **2. The orders tell the rest, not the clock.** Every save of this program holds all orders of its game with their dates (the journal, [`commands.md`](commands.md)): in the
 `.omsave`, in the companion file of a `.GAM`, in both modes, and whether or not games are recorded. State X lies on the way to state Y when

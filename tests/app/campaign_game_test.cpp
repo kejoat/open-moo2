@@ -21,6 +21,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_player.hpp"
@@ -1091,4 +1092,30 @@ TEST_CASE("campaign game: a full disk at the end of a map takes no save that was
     REQUIRE(app::write_closing_save(g.session).empty());
     CHECK(date_in(g, "SAVE10") == 35002);
     CHECK(date_in(g, "KEPT1") == 35000);
+}
+
+TEST_CASE("campaign game: the start of a later map and the ended one are written by themselves (#2002)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-two-writes", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    app::save_start_of_map(g.session);  // the first try at the first map: slot 10 stays the game of before
+    CHECK(date_in(g, "SAVE10") == 0);
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    app::save_ended_map(g.session);  // the box that says why the next map cannot start stands now
+    CHECK(date_in(g, "SAVE10") == 35002);
+    CHECK(date_in(g, "KEPT1") == 35000);
+    auto next = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    next->run.results.push_back({.station = "first", .result = "won", .turns = 2});
+    next->run.station = "second";
+    next->state = {};
+    g.session.campaign = next;
+    auto start = std::make_shared<save::SaveFile>(*g.session.save);
+    start->header.stardate_x10 = 35000;
+    g.session.save = start;
+    app::save_start_of_map(g.session);
+    CHECK(date_in(g, "SAVE10") == 35000);
+    CHECK(app::kept_files(g.session.save_dir).size() == 2);  // the state before the victory, and the won map
 }

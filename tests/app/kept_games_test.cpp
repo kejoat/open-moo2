@@ -1521,3 +1521,83 @@ TEST_CASE("a look at a save: every order counts as playing but those a screen gi
     CHECK_FALSE(app::given_by_opening(
         {.player = 0, .order = sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::pool, .leader = 3}}}}));
 }
+
+TEST_CASE("kept games: an ended map and a running one never take each other's place (#2002)", "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-ended", kRemake);
+    const std::string kinds[]{"", "won", "lost", "fled"};
+    const auto run_of = [](int maps) {
+        campaign::Run run{
+            .campaign = "story", .version = "1", .sha256 = std::string(64, 'a'), .seed = 5, .station = "map"};
+        for (int k = 0; k < maps; ++k) {
+            run.results.push_back({.station = "before", .result = "won", .turns = 40});
+        }
+        return run;
+    };
+    // `none`: the journal has lost its oldest orders, so nobody can compare two of them.
+    const auto journal = [](const std::string& way, int date, bool none) {
+        std::vector<std::string> out = orders_of(way, date);
+        if (none) {
+            out.insert(out.begin(), 300, "35000 " + std::string(4000, 'x'));
+        }
+        return out;
+    };
+    const auto mission = [](const std::string& result) {
+        sim::MissionState state;
+        state.result = result;
+        return state;
+    };
+    int row = 0;
+    for (const std::string& there : kinds) {
+        for (const std::string& running : kinds) {
+            for (const int offset : {-2, 0, 2}) {
+                for (const bool none : {false, true}) {
+                    for (int kept = 0; kept <= 6; ++kept) {
+                        for (const int date : {35002, 35030}) {  // also a map of two turns
+                            if ((there.empty()) == (running.empty())) {
+                                continue;  // one of the two has ended its map, the other runs
+                            }
+                            INFO("there '" << there << "' running '" << running << "' offset " << offset << " none "
+                                           << none << " kept " << kept << " date " << date);
+                            const fs::path dir = g.root / std::to_string(++row);
+                            fs::create_directories(dir);
+                            const auto put = [&](const fs::path& file, int maps, const std::string& result, int at,
+                                                 const std::string& way, int hours_ago) {
+                                const save::SaveFile game = synthetic_game(70, static_cast<std::uint16_t>(at));
+                                save::Sidecar settings;
+                                settings.mode = kRemake;
+                                settings.journal = journal(way, at, none);
+                                settings.campaign_run = campaign::run_lines(run_of(maps));
+                                settings.campaign_map = campaign::mission_lines(mission(result));
+                                REQUIRE(
+                                    save::write_remake_game(file, game, settings, save::kOriginNewGame, {}).empty());
+                                played(file, hours_ago);
+                            };
+                            for (int n = 0; n < kept; ++n) {  // ends of earlier maps
+                                put(dir / ("KEPT" + std::to_string(n + 1) + ".omsave"), n, "won", 35040 + n, "a",
+                                    20 + n);
+                            }
+                            const fs::path ten = dir / "SAVE10.omsave";
+                            put(ten, 6, there, date, "a", 1);
+                            const std::string before = bytes_of(ten);
+                            load_state(g.session, date - offset);
+                            g.session.journal = journal("a", date - offset, none);
+                            auto campaign = std::make_shared<app::CampaignGame>();
+                            campaign->run = run_of(6);
+                            campaign->state = mission(running);
+                            g.session.campaign = campaign;
+                            g.session.origin = std::string{save::kOriginNewGame};
+                            g.session.origin_sha256.clear();
+                            app::Keeping keeping(g.session, app::SaveWriter::automatic, *g.session.save);
+                            REQUIRE(keeping.make_way(ten));
+                            keeping.written();
+                            g.session.campaign.reset();
+                            const bool found = std::ranges::any_of(
+                                app::kept_files(dir), [&](const fs::path& file) { return bytes_of(file) == before; });
+                            CHECK(found);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

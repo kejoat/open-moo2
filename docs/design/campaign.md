@@ -313,8 +313,9 @@ of the next one that map. A small file of its own for the run (same container, `
 with a snapshot per station, for "restart from a station") is **not built** (step 2 of
 [`campaign-next.md`](campaign-next.md)). Auto-saves and quick saves work as always.
 
-**A won map is not lost (#2002).** From the second map on the start of a map is written to the slot of the automatic save
-at once, with its briefing; before the first map that slot stays the game of before until the first turn. When the next
+**A won map is not lost (#2002).** From the second map on, and at every new try after a defeat (also on the first map),
+the start of a map is written to the slot of the automatic save at once, with its briefing; before the first try at the
+first map that slot stays the game of before until the first turn. When the next
 map cannot be entered, the finished one is written before the box that says why. The state from before the victory is
 kept in both cases ([`kept-games.md`](kept-games.md)), so the map can still be played better. A campaign that forbids
 saving writes nothing, and with the automatic save switched off the start of a map is not written. A crash or power cut
