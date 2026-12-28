@@ -48,7 +48,8 @@ Usable only when `diplomacy_can_change` (kind) allows it (the submenu shows the 
    (`+0x75F` treaty, `+0x767` technology, `+0x777` BC, `+0x7B7` system, each indexed by the other empire) whether or not
    the human agrees (*verified*, kind 1 BC).
 2. The human's view of the AI loses 10 on all four relation components, and 20 more on one component by the kind: trade and
-   research the second, peace the fourth, pact and alliance the first. (The AI's own view lost its share inside the answer.)
+   research the second, peace the fourth, pact and alliance the first. The peace treaty of the restricted menu (race pick +0x8B2 at either empire, 0x17485) costs only the
+   10 on all four (*verified* 2026-12-28, a recorded game, #1973). (The AI's own view lost its share inside the answer.)
 3. When the proposal was accepted (class 3, or a counter-offer the human agreed to): trade and research **sign a treaty**
    (below), peace calls the ported make-peace, pact and alliance the ported set-treaty.
 

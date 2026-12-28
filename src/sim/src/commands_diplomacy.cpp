@@ -50,6 +50,11 @@ CommandResult refuse(CommandRefusal why, std::string message) {
     return r;
 }
 
+// The audience has the small menu of four entries: one of the two empires has that race pick (0x16C4E).
+bool small_menu(const RecordTable& players, int a, int b) {
+    return players.u8(a, dip::kPickB2) == 1 || players.u8(b, dip::kPickB2) == 1;
+}
+
 // The diplomacy port borrows the turn state's player table and generator for one command (no copy of the table).
 class DiplomacyLoan {
 public:
@@ -394,9 +399,12 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         }
         out.reply = static_cast<std::int32_t>(message);
         dip.refusal_penalty(a, other);
-        const int comp = (o.kind == 7 || o.kind == 8) ? 1 : (o.kind == 3 ? 3 : 0);
-        const int off = dip::kRel0 + dip::kRelStep * comp;
-        ts.diplomacy.core.players.w16_of(a, off, other, ts.diplomacy.core.players.i16_of(a, off, other) - 20);
+        // The small menu's peace treaty stops here (0x17485); every proposal of the full menu costs one part more.
+        if (o.kind != 3 || !small_menu(ts.diplomacy.core.players, a, other)) {
+            const int comp = (o.kind == 7 || o.kind == 8) ? 1 : (o.kind == 3 ? 3 : 0);
+            const int off = dip::kRel0 + dip::kRelStep * comp;
+            ts.diplomacy.core.players.w16_of(a, off, other, ts.diplomacy.core.players.i16_of(a, off, other) - 20);
+        }
         out.answer = accepted ? 1 : 0;
         if (accepted) {
             if (o.kind == 7 || o.kind == 8) {
@@ -1591,9 +1599,8 @@ bool audience_builds_lists(const TurnState& ts, PlayerId player, int other) {
     if (static_cast<int>(player) >= ts.num_players || other < 0 || other >= ts.num_players) {
         return false;
     }
-    constexpr int kRestrictedPick = 0x8B2;
-    return !is_human(ts, other) && ts.players.u8(static_cast<int>(player), kRestrictedPick) != 1 &&
-           ts.players.u8(other, kRestrictedPick) != 1 && empire_talks(ts, player, other);
+    return !is_human(ts, other) && !small_menu(ts.players, static_cast<int>(player), other) &&
+           empire_talks(ts, player, other);
 }
 
 // The orders that apply_diplomacy_command handles.
