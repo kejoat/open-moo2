@@ -450,7 +450,7 @@ As it comes (H ship, A and W weapons with and without numbers, C crew, S special
 
 960 columns (a 1920x1080 screen) are used to the last one: a tile that needs one column more loses the numbers there.
 
-- **Tabs:** a click or a key (`key_battle_tab_own` Tab, `key_battle_tab_target` Shift + Tab: the next content of that side that is not seen) opens one. The tab opened last wins wherever
+- **Tabs:** a click or a key (`key_battle_tab_own` N, `key_battle_tab_target` Shift + N: the next content of that side that is not seen) opens one. The tab opened last wins wherever
   tiles join or part. The choice lasts for the battle. Where the strip is too short the closed tabs have short words. The letters are our own (`ui/battle_letters.hpp`), in
   both languages; the original has painted words for two tabs only.
 - **The target stays** while the pointer is on the panel, so that its tabs can be used: the ship the pointer was on last, as long as the same ship has its turn. The original shows none there.

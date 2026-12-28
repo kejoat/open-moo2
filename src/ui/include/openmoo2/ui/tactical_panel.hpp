@@ -272,6 +272,10 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point press) const override;
+    // Without a mouse: left and right are the number, as ever; down leads to RAID and CAPTURE. It begins beside the
+    // number, so Enter alone sends nobody.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    bool walk_mark(MarkStep step) override;
     void draw(Surface& surface) override;
     [[nodiscard]] int marines() const noexcept { return value_; }
 

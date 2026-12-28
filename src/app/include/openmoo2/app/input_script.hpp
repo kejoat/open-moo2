@@ -5,6 +5,7 @@
 // same InputEvent path the translated SDL events take. Format, one command per line ('#' starts a comment):
 //   at <tick> key <name>              <name>: escape enter backspace tab space left right up down page_up page_down
 //                                     home end f1..f12, a letter a-z or a digit 0-9; optional prefix shift+ ctrl+ alt+
+//   at <tick> hold <name> <ticks>     the same, held down for so long: an arrow walks on where the screen allows it
 //   at <tick> key <pad key>           a key of the number pad: pad_0 .. pad_9 pad_point pad_enter pad_plus pad_minus
 //                                     pad_divide pad_multiply, with the same prefixes. It goes in as an event of SDL
 //                                     and takes effect one tick later
@@ -52,6 +53,8 @@ struct ScriptedEvent {
     std::optional<bool> minimise{};            // the command 'minimise'; `event` is empty then
     std::uint32_t pad_key = 0;                 // a key of the number pad (platform::keys); `event` is empty then
     std::uint8_t pad_modifiers = 0;            // its platform::kMod* bits
+    bool held = false;                         // the command 'hold': its press ...
+    bool let_go = false;                       // ... and its end; `event` is empty then
     bool num_lock = true;                      // and Num Lock while it is pressed
     std::uint32_t character = 0;               // the command 'text': one character of it (a code point)
     std::optional<render::Point> in_window{};  // the command 'window_click'; `event` is empty then

@@ -34,10 +34,12 @@ constexpr std::array<OldDefault, 5> kSettingsIniDefaults{{{"turn_warning", "fals
                                                           {"run_turns", "true"},
                                                           {"widescreen", "crisp"}}};
 
-// Own keys whose default has changed (#1801). Before #1134 the words above them named no default, so such a line of the
-// program looks like one the player has switched off.
-constexpr std::array<OldDefault, 2> kFormerKeys{
-    {{"key_next_colony", "Tab, none"}, {"key_next_fleet", "Shift+Tab, none"}}};
+// Own keys whose default has changed (#1801, #2052). Before #1134 the words above them named no default, so such a line
+// of the program looks like one the player has switched off.
+constexpr std::array<OldDefault, 4> kFormerKeys{{{"key_next_colony", "Tab, none"},
+                                                 {"key_next_fleet", "Shift+Tab, none"},
+                                                 {"key_battle_tab_own", "Tab, none"},
+                                                 {"key_battle_tab_target", "Shift+Tab, none"}}};
 
 // The value of a key in a list of old defaults.
 std::optional<std::string_view> old_default(std::span<const OldDefault> list, std::string_view key) {

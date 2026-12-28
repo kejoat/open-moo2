@@ -181,7 +181,7 @@ go on beside the light. A new window with a list gets its line there.
 | 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | built (#1801, S168) |
 | 12 | a colony and what is built: colonists, the build screen, the box to send colonists (the build lists had their keys) | built (#1788) |
 | 13 | ship design, refit; information, race report, encyclopedia and technology tree; the name in the window of a ship | built (#1970) |
-| 13b | the battle by hand | proposed, see "The battle"; waits for the owner's choice |
+| 13b | the battle by hand | built (#2052) |
 | 14 | from the main menu to the end of a game without a mouse: a test, and the page for players | |
 | 15 | the controller (#308) | |
 
@@ -212,41 +212,48 @@ are places; Escape puts them back first there, too.
 **The build screen:** the lines of both lists, the queue (its empty places only while an item is picked up) and the buttons. The build lists keep
 the arrow keys they had.
 
-## The battle (a proposal, nothing of it is built)
+## The battle (#2052)
 
-What a player does there with the mouse: fly (click a free cell), turn (right click), fire (click an enemy), take another ship (click it), switch a weapon (click its
-line), SCAN and BOARD (button, then a ship), WAIT, DONE, RETREAT, AUTO, OPTIONS, move the map (its edge or the radar). The letters A, S, B, R, W, D, T, O, C, Z
-work today; cells, ships and weapons need the mouse.
+Way A of #1970, decided by the owner on 2026-12-28: a light on the field. Remake only; the mouse works as before.
 
-**The same in both ways**
+| Key | What it does |
+|---|---|
+| arrows | the light goes from cell to cell; a held arrow goes on, faster and faster |
+| Page Down, Page Up | to the next and the previous enemy, the nearest one first; behind the ships come missiles and fighters a weapon reaches |
+| Home | back to the ship that has its turn |
+| Enter, Space | a click at the lit place: fly there, fire, take another own ship, scan, board |
+| Shift + Enter | the ship turns towards the light, as with the right mouse button |
+| Tab, Shift + Tab | field, weapons (with the tabs of the panel), buttons |
+| Shift + arrows | the map alone; the light comes along at the edge of the view |
+| A, S, B, R, W, D, T, O, C, Z | the buttons, as before. R and RETREAT by Enter ask first, with the light on NO; the mouse is not asked |
+| Escape | ends SCAN and BOARD, then it is the menu of the game |
+| N, Shift + N | the next tab of the own ship's side and of the target's (they were Tab and Shift + Tab) |
 
-- Areas with Tab: the field, the weapons, the buttons. The field comes first whenever a ship has its turn. On the wide panel its tabs belong to the area of the weapons, so Tab
-  and Shift + Tab are free; a key of his own the player keeps.
-- Enter is a click at the lit place, with everything the rules say about it. What it would do stands beside the light in words: "fly here, 6 of 11", "fire: 3 weapons reach".
-- No light while something flies, turns or is hit; the keys rest a third of a second when it is the player's turn again, so an Enter too many fires nothing.
-- A target that is destroyed or out of sight hands the light to the ship whose turn it is, never to another enemy. Enter there does nothing.
-- The buttons begin on SCAN, which costs nothing. RETREAT asks as today, with the light on NO. After SCAN or BOARD the light goes to the ships; Escape ends both.
-- Weapons: up and down the list, Enter switches (held for one volley, off, on).
-- The map moves along with the light; Shift + arrows move it alone.
+- **It begins on the ship that has its turn,** and Enter does nothing there. So whoever presses once too often gives no order to the next ship.
+- **The words beside the light** say what Enter would do and are worked out from the same place: "fly here: 6 of 11", "fire: 3 weapons reach", "no weapon reaches", "no shot left",
+  "out of reach". A dotted line shows the way of a flight. A weapon counts when it is on, bears, reaches and still has a shot.
+- **What lights up** is what the press is for: the cells the ship would cover, the whole of another ship, the cell of a stack. Over a large ship or a planet an
+  arrow goes in one step, for the light looks the same on all its cells.
+- **Missiles and fighters** take their cell only while a weapon reaches them; else the light is on the cell and the ship can fly there. The player's own never do.
+- **Hidden ships** are left out of everything, as the pointer does it (`battle_hide_cloaked`).
+- **What costs something happens once.** No light while something flies or a box is open. Enter rests a third of a second as in every window. A, D, R, T, W and Z do nothing
+  for as long after another ship has got its turn, for they were meant for the one before (`TacticalScreen::pressed_too_soon`); so does every key but Escape when the
+  box of a boarding has just come up. Nothing but the light repeats while a key is held.
+- **What it stood on is gone** (destroyed, hidden, flown away): it goes back to the own ship, never on to another enemy.
+- **In sight:** the view moves along three cells before the edge. When the light goes farther by itself or with Page Down, the view goes there as with a click on the small map.
+  These are orders for the view, as those of the mouse at the edge; recordings and saves know them.
+- **The pointer rests:** while the keys play, a pointer left at the edge of the window does not scroll, and the box of the cell under it is not drawn.
+- **SCAN and BOARD** by a key take the light to the nearest enemy. The box of the marines begins beside the number: left and right are the number, as ever, down leads to
+  RAID and CAPTURE, so Enter alone sends nobody.
+- **The options panel** has its own places and begins on the button that closes it. SELF DESTRUCT has the light on NO.
+- **The warning of a missile** in place of the small map is a place among the buttons.
 
-**A: a light on the field.** It begins on the ship whose turn it is. The arrows take it from cell to cell, a held arrow goes on faster. Page Down and Page Up jump to the next and the
-previous enemy, the nearest one first, Home back to the ship. Enter does what a click does there: fly to a free cell, fire at an enemy, take an own ship.
-Shift + Enter is the right click: the ship turns towards the light.
+**In the code:** `battle_light.hpp` has the light as pure functions on the state, without keys (`battle_aim`, `battle_light_step`, `battle_light_enemies`, `battle_light_words`).
+`tactical_light.cpp` keeps it and names the places; `light_step`, `light_to_enemy` and `light_home` are its ways, for a controller too. A press goes through
+`TacticalScreen::handle` as a click, so no rule has a second way. A held arrow: the platform tells when it is let go (`EventType::arrow_up`), `ScreenStack::hold_key` walks on where
+`Screen::walks_on` allows it. `tests/ui/battle_light_test.cpp` plays the same battle by keys and by mouse and compares orders, ships and random numbers.
 
-**B: from ship to ship, flying is a step of its own.** The arrows go from ship to ship as on the galaxy map, beginning at the nearest enemy; Enter fires or takes an own ship. Enter on the
-ship whose turn it is begins to fly: now the arrows take a second light over the cells it can reach, Enter flies, Shift + Enter turns, Escape goes back.
-
-| | A | B |
-|---|---|---|
-| fire at the nearest enemy | Page Down, Enter | Enter |
-| fly 6 cells | 6 arrows, Enter | arrow to the own ship, Enter, 6 arrows, Enter |
-| turn without flying | arrows, Shift + Enter | arrow to the own ship, Enter, arrows, Shift + Enter |
-| wait, end, scan | W, D, S, or Tab and the button | the same |
-| what an arrow does | always one cell | depends on the step one is in |
-| controller | stick: the light; triggers: next enemy; A: click; Y: turn | stick: next ship; A on the own ship, then stick: cells |
-
-**Recommended: A.** One light and one meaning of every key, all of it a click or a right click, so no rule gets a second way. The triggers of a controller are Page Up and Page Down in the table above already.
-Its price: a far cell takes many presses, which the held arrow makes good. It needs a repeat for held arrows, which a controller needs as well.
+The other way that was looked at (from ship to ship, flying as a step of its own) took fewer presses to fire, but its arrows had two meanings.
 
 ## How a controller goes the same way (#308), nothing of it is built
 
@@ -256,7 +263,8 @@ back; to end the turn, one shoulder button goes back from the map to GAME and on
 goal, A sends. What it needs on top:
 
 - **The translation** of its buttons into the keys above, in `platform`; SDL3, which the program uses already, reads controllers. No new library.
-- **Repeat:** a direction that is held goes on, slowly at first. The keyboard has that in text fields only today.
+- **Repeat:** a direction that is held goes on, slowly at first: `ScreenStack::hold_key` and `let_go`. Today only the light of a battle uses it (`Screen::walks_on`).
+- **Triggers:** Page Up and Page Down, in a battle from enemy to enemy.
 - **Letters:** a keyboard on the screen for names (Steam's own on its devices). Everything else must never need a letter.
 - **A line of buttons** at the edge of the picture with what they do now, in the signs of that controller.
 - **A free pointer** on the right stick for what has no places yet.
@@ -293,19 +301,18 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | news, reports, landing, science, invaders, films, score, hall of fame | go on | Enter (most of them: any key) |
 | question, notice, warning | YES, NO, CLOSE | Enter, Escape, Y, N |
 | beaten colony, report of a battle or a bombing | orders, close | mark; Enter |
-| **battle by hand** | everything | letters of the buttons only: **gap 1** |
+| battle by hand with its options panel; the box of the marines | everything | light on the field, mark with areas, letters of the buttons, see "The battle" |
 | tiles of the battle panel (settings) | choose | its own arrows |
 | search, notes, one note, build lists, their editor, "Which colonies?" | choose, type, buttons | its own arrows, letters, Tab |
 | campaigns, mods | choose, buttons | its own arrows |
 | campaign editor | desk, map, fields | Tab, arrows, Enter |
-| guide of a campaign, tutorial box | NEXT, END GUIDE | mark while a step locks the rest; **else gap 2** |
+| guide of a campaign, tutorial box | NEXT, END GUIDE | mark while a step locks the rest; **else the gap below** |
 | replay | bar and buttons | Space, arrows, Page Up, Page Down, +, V, Escape |
 | import | choose, folder, image, start | arrows, Enter, letters, Escape |
 
-The gaps that are left:
+The gap that is left:
 
-1. **The battle by hand** (large): "The battle" above.
-2. **A guide that locks nothing** (small): its NEXT and END GUIDE need the mouse, because the keys belong to the window below.
+- **A guide that locks nothing** (small): its NEXT and END GUIDE need the mouse, because the keys belong to the window below.
 
 ## What stays out
 

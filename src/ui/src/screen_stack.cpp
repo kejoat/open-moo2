@@ -58,6 +58,15 @@ std::size_t place_of_mark(const Screen& s, const MarkFields& fields) {
 // Ticks between two questions for the places of a window while the player has no mark there.
 constexpr std::int64_t kLookTicks = 10;
 
+// A held arrow: ticks until its second step, and between the steps after that, the later ones closer together.
+constexpr std::int64_t kWalkFirst = 24;
+constexpr std::int64_t walk_pause(int steps) noexcept {
+    return steps < 5 ? 6 : steps < 13 ? 3 : 2;
+}
+constexpr bool is_arrow(Key k) noexcept {
+    return k == Key::left || k == Key::right || k == Key::up || k == Key::down;
+}
+
 // More lines than any list has.
 constexpr std::int32_t kWholeList = 10000;
 
@@ -184,6 +193,7 @@ void ScreenStack::pointer_left() {
 
 // No click comes of it, whatever the system tells later: a release without its press is dropped by handle().
 void ScreenStack::forget_press() {
+    let_go();
     down_ = {};
     holding_ = false;
     kept_.reset();
@@ -273,8 +283,39 @@ std::int32_t ScreenStack::fade_level() const noexcept {
     return kFadeSteps;
 }
 
+void ScreenStack::hold_key(const InputEvent& arrow) {
+    if (is_arrow(arrow.key) && last_down_ == arrow.key && last_down_at_ == ticks_ && !original() && !finished()) {
+        walk_ = Walk{.arrow = arrow, .window = window_, .next = ticks_ + kWalkFirst};
+    }
+}
+
+// The next step of an arrow that is held goes the way of a press, so it can do no more than one.
+void ScreenStack::walk_on() {
+    if (!walk_) {
+        return;
+    }
+    Walk walk = *walk_;
+    if (walk.window != window_ || original() || !mark_allowed_ || !screens_.back()->walks_on()) {
+        let_go();
+        return;
+    }
+    if (ticks_ < walk.next) {
+        return;
+    }
+    handle(walk.arrow);
+    walk.next = ticks_ + walk_pause(++walk.steps);
+    walk_ = walk;
+}
+
 // One input. In the Remake Enter and Space must be meant for what stands there now.
 void ScreenStack::handle(const InputEvent& event) {
+    if (event.type != InputEvent::Type::mouse_move) {
+        let_go();
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        last_down_ = event.key;
+        last_down_at_ = ticks_;
+    }
     if (event.type != InputEvent::Type::key_down) {
         mouse_at_ = event.pos;  // also during a fade, which passes nothing on
     }
@@ -323,7 +364,8 @@ void ScreenStack::handle(const InputEvent& event) {
     steps_.reset();
     const bool pages =
         event.key == Key::home || event.key == Key::end || event.key == Key::page_up || event.key == Key::page_down;
-    moving_ = mark_step(event).has_value() || (pages && fields_now().list);  // through a long list the mark goes along
+    const MarkFields now = pages ? fields_now() : MarkFields{};
+    moving_ = mark_step(event).has_value() || now.list || now.jumps;  // through a long list the mark goes along
     pass_on(event);
     moving_ = false;
     look_again();
@@ -649,6 +691,15 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     if (back) {
         return false;
     }
+    if (pages && fields.jumps && !fields.places.empty()) {
+        by_keys_ = true;
+        follow_mark();
+        if (!finished() && phase_ == Phase::none && screens_.back().get() == &top) {
+            screens_.back()->jump_mark(event.key);
+            follow_mark();
+        }
+        return true;
+    }
     if (pages && fields.list && !fields.places.empty()) {
         by_keys_ = true;
         follow_mark();
@@ -680,7 +731,8 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     }
     if (!by_keys_) {  // the first key only shows the mark
         by_keys_ = true;
-        if (fields.own_light && step) {  // the window has shown it from the start: from there the key moves at once
+        if ((fields.own_light || fields.at_once) &&
+            step) {  // the window has shown it from the start: from there the key moves at once
             mark_place(fields, fields.first);
             follow_mark();
             move_mark(*step);
@@ -877,6 +929,7 @@ void ScreenStack::point_at(render::Point at, bool by_mark) {
     moved.by_mark = by_mark;
     moved.type = InputEvent::Type::mouse_move;
     moved.pos = at;
+    moved.rests = !by_mark;  // no hand has moved
     const bool was = std::exchange(clicking_, true);
     pass_on(moved);
     clicking_ = was;
@@ -1186,6 +1239,10 @@ void ScreenStack::tick() {
         return;
     }
     if (finished()) {
+        return;
+    }
+    walk_on();
+    if (finished() || phase_ != Phase::none) {
         return;
     }
     tell_fresh();

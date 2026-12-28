@@ -344,6 +344,10 @@ public:
     // An arrow in a window whose places are no rows and columns (the stars of the map): the window moves the mark
     // itself with set_marked and says so.
     virtual bool walk_mark(MarkStep /*step*/) { return false; }
+    // Page Up, Page Down, Home and End in a window with MarkFields::jumps: it moves the mark itself, as in walk_mark().
+    virtual bool jump_mark(Key /*to*/) { return false; }
+    // An arrow that is held goes on now (ScreenStack::hold_key): only where that costs nothing.
+    [[nodiscard]] virtual bool walks_on() const { return false; }
     // A list longer than its window (MarkFields::list): moves it by `lines`, down when positive, and says by how many
     // it has moved; 0 at its end.
     virtual std::int32_t scroll_list(std::int32_t /*lines*/) { return 0; }

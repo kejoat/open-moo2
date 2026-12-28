@@ -1174,7 +1174,8 @@
    "why": "a second quick Enter does nothing new in any window a walk with keys reaches, and a marked line lights up whole (#1412, #1420, #1441)",
    "tests": [
     "press twice*",
-    "mark light*"
+    "mark light*",
+    "play by keys: a battle*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

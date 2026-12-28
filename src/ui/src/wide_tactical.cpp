@@ -140,25 +140,8 @@ void TacticalCamera::fit(TacticalSetup& setup, const sim::TacticalState& state, 
 
 // Cell and size of a ship; ship 0 is the planet.
 TacticalCamera::Span TacticalCamera::ship_at(const sim::TacticalState& state, int ship) {
-    const sim::CombatState& c = state.combat;
-    if (ship < 0 || ship >= c.ships.count()) {
-        return {.size = 0};
-    }
-    Span out{c.ships.u8(ship, sf::grid_x), c.ships.u8(ship, sf::grid_y), 1};
-    if (ship > 0) {
-        const int hull = c.ships.u8(ship, sf::hull_class);
-        out.size = hull == 0 ? 1 : hull < 3 ? 2 : 3;
-        return out;
-    }
-    constexpr std::array<int, 5> kPlanet{3, 4, 6, 7, 8};
-    constexpr int kOfColony = 2, kSize = 5;  // bytes of the two records
-    std::size_t size = 2;
-    if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count()) {
-        const int planet = c.colony_tab.u16(c.colony_slot, kOfColony);
-        size = planet < state.planets.count() ? static_cast<std::size_t>(state.planets.u8(planet, kSize)) : size;
-    }
-    out.size = kPlanet.at(std::min(size, kPlanet.size() - 1));
-    return out;
+    const render::Rect cells = battle_ship_cells(state, ship);
+    return {cells.x, cells.y, cells.w};
 }
 
 // What is shot at: a ship, or the cell of a stack.

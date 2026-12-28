@@ -259,6 +259,19 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             if (!parse_pad_key(w[3], se)) {
                 err = parse_key(w[3], se.event);
             }
+        } else if (cmd == "hold") {
+            std::int64_t ticks = 0;
+            if (w.size() != 5 || !parse_int(w[4], ticks) || ticks < 1) {
+                return fail("'hold' takes one key name and a number of ticks from 1 on");
+            }
+            err = parse_key(w[3], se.event);
+            se.held = true;
+            if (err.empty()) {
+                ScriptedEvent end;
+                end.tick = se.tick + ticks;
+                end.let_go = true;
+                script.events.push_back(end);
+            }
         } else if (cmd == "text") {
             const std::vector<std::uint32_t> typed =
                 w.size() == 4 ? typed_characters(w[3]) : std::vector<std::uint32_t>{};
@@ -351,7 +364,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             se.window = {static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)};
         } else {
             return fail(std::format(
-                "unknown command '{}' (key, text, numlock, shift, ctrl, click, press, release, move, wheel, "
+                "unknown command '{}' (key, hold, text, numlock, shift, ctrl, click, press, release, move, wheel, "
                 "window_click, close, window, minimise)",
                 cmd));
         }

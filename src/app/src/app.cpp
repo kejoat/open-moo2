@@ -6462,7 +6462,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         !(pressed.key == ui::Key::character && (pressed.ctrl || pressed.alt) && !stack.empty() &&
                           stack.top()->takes_text() && session.program_is_classic())) {
                         deliver_key(pressed);  // the original's fields take no letter pressed with Ctrl or Alt (#874)
+                        stack.hold_key(pressed);
                     }
+                    break;
+                case platform::EventType::arrow_up:
+                    stack.let_go();
                     break;
                 case platform::EventType::mouse_move:
                 case platform::EventType::mouse_down:
@@ -6558,6 +6562,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 script_ctrl = *next.ctrl;
                 continue;
             }
+            if (next.let_go) {
+                stack.let_go();
+                continue;
+            }
             if (next.window.w > 0) {
                 window.resize_unseen(next.window);
                 lay_out_again();  // the next places of the script are those of the new picture
@@ -6590,6 +6598,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             if (scripted.type == ui::InputEvent::Type::key_down) {
                 deliver_key(scripted);
+                if (next.held) {
+                    stack.hold_key(scripted);
+                }
             } else {
                 log_input(scripted, stack);
                 click_sound(scripted, guide.covers(scripted.pos) || test_bar.covers(scripted.pos));

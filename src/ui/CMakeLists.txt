@@ -95,7 +95,7 @@ openmoo2_add_module(ui
         src/tactical_formations.cpp
         src/tactical_hits.cpp
         src/tactical_boarding.cpp
-        src/tactical_screen.cpp
+        src/tactical_screen.cpp src/tactical_light.cpp src/battle_light.cpp
         src/colony_layout.cpp
         src/comfort_keys.cpp
         src/comfort_layer.cpp
