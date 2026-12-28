@@ -111,6 +111,8 @@ private:
             if (w.happens(w.weather.cut)) {
                 ++w.counts.cut;
                 wire_->open = false;
+                wire_->to[0].clear();
+                wire_->to[1].clear();
                 return;
             }
             const int copies = w.happens(w.weather.lost) ? 0 : w.happens(w.weather.twice) ? 2 : 1;
@@ -128,7 +130,6 @@ private:
                                                 .data = std::move(data)});
             }
         }
-        // What was under way when the line was closed still arrives; after a cut nothing is said about it.
         std::optional<Packet> receive() override {
             auto& row = wire_->to[side_];
             const auto next =
@@ -143,12 +144,18 @@ private:
             return out;
         }
         std::size_t largest_packet() const noexcept override { return wire_->world->weather.largest; }
-        bool open() const noexcept override { return wire_->open; }
-        void close() override { wire_->open = false; }
+        // Whoever closes it is through at once; the other side notices when everything sent before has arrived. Of a
+        // cut both hear at once.
+        bool open() const noexcept override { return wire_->open || (!closed_ && !wire_->to[side_].empty()); }
+        void close() override {
+            closed_ = true;
+            wire_->open = false;
+        }
 
     private:
         std::shared_ptr<Wire> wire_;
         int side_;
+        bool closed_ = false;
     };
 
     std::shared_ptr<World> world_;

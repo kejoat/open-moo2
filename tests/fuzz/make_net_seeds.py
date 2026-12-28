@@ -111,7 +111,7 @@ def messages():
         "hello-later": (HELLO, b"OpenMOO2" + u16(2) + text("2.0.0") + text("ffff") + b"more"),
         "list": (LIST, text("1.0.0") + text("3f2a91c04d") + text("classic-1.31") + text(HASH) + many([part, part])
                  + maybe(part) + text(HASH) + many([text("fix.turn.order_of_people")]) + text(HASH)),
-        "seat-new": (SEAT, u8(0) + bytes(16)), "seat": (SEAT, u8(1) + u8(3) + bytes(range(16))),
+        "seat-new": (SEAT, u8(0) + bytes(16)), "seat": (SEAT, u8(1) + u16(3) + bytes(range(16))),
         "sit": (REQUEST, u32(1) + u8(0)), "order": (REQUEST, u32(2) + u8(1) + text("tax 1 20")),
         "preview": (REQUEST, u32(3) + u8(2) + text("propose 1 2 7 0")), "talk": (REQUEST, u32(4) + u8(3) + u8(2)),
         "mark": (REQUEST, u32(5) + u8(4) + u8(8) + u16(6) + u8(7) + text("Home")),
