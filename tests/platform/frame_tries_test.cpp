@@ -125,7 +125,9 @@ TEST_CASE("a minimised window draws nothing, leaves the processor alone and come
     const render::Rgba32Image after = flat({64, 48}, 90);
     const render::Rect place{0, 0, 640, 480};
     REQUIRE(middle_red(window, [&] { window.present_film(&before, place, true); }) == 200);
+    CHECK(window.in_front());
     window.minimise_unseen(true);
+    CHECK_FALSE(window.in_front());
     bool drawn = false;
     window.grab_next_frame([&drawn](const render::Rgba32Image&) { drawn = true; });
     const auto from = std::chrono::steady_clock::now();
