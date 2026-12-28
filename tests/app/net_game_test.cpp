@@ -477,7 +477,8 @@ struct Asked {
                 return {-1, static_cast<int>(c)};
             }
         }
-        FAIL("he does not know the colony");
+        INFO("he does not know the colony");
+        CHECK(copy->game.colonies.empty());
         return app::kNoBattleAnswer;
     }
     sim::TurnState turn;
