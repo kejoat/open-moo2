@@ -491,7 +491,7 @@ void settle_shown_terms(Session& session, sim::TurnState& state) {
     sim::settle_requests(state, *play_rules(session));
     for (int e = 0; e < state.num_players; ++e) {
         if (before[static_cast<std::size_t>(e)] != 0 && waiting(e) == 0) {
-            (void)read(session, Read::message, static_cast<std::uint8_t>(e));
+            (void)mark_report_read(session, Read::message, static_cast<std::uint8_t>(e));
         }
     }
 }
