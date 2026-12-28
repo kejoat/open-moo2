@@ -277,9 +277,11 @@ private:
     bool anywhere_now_ = false;
     std::optional<Key> steps_{};  // the key that may be pressed again at once (Screen::stepped_line)
     std::function<void(render::Point)> mark_press_{};
-    void click_at_pointer(InputEvent event);                  // press and release for the screen on top
-    void note_closed();                                       // a screen went away: see Screen::ends_turn_at
-    [[nodiscard]] bool too_soon(const InputEvent& event);     // rest_window()
+    void click_at_pointer(InputEvent event);               // press and release for the screen on top
+    void note_closed();                                    // a screen went away: see Screen::ends_turn_at
+    [[nodiscard]] bool too_soon(const InputEvent& event);  // rest_window()
+    // A click there comes so soon after one that closed a screen that it is ignored: it would end the turn (Remake).
+    [[nodiscard]] bool ignores_click(render::Point at) const;
     [[nodiscard]] bool turn_ends_at(render::Point at) const;  // Screen::ends_turn_at, also beside a live box
     // The left button went down beside every button and is still held: it clicks the button it is let go on.
     std::optional<render::Point> slide_{};
