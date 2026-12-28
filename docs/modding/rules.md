@@ -31,6 +31,10 @@ of a hull (`design.hull.N.3` to `.7`) at 127, the speeds of a drive (`design.dri
 
 A game that was saved with a number that is no longer allowed still opens: the number is limited, and the log says so.
 
+With numbers of your own the leaders keep to the four places for each kind (#2117): a start offers no more than that, however high
+`leaders.offers_per_empire` is, and an older game with an offer that has no place opens without asking and takes no money. The price of a leader and a
+hero's discount end at 32767. The pay follows `leaders.cost_scale`, as the price does.
+
 Two things stand in tables but belong to the program: the date a game begins at (`*.start_stardate`) cannot be changed, and the value of a leader's skill
 (`leaders.skill.N.2` and `.3`) changes only what the window shows, but for the two skills that train crews. `mod check` says both.
 
