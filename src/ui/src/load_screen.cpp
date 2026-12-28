@@ -625,7 +625,11 @@ void LoadScreen::draw(Surface& surface) {
                      0);
     const LoadRows rows = load_rows(page_);
     const std::int32_t top = kLoadPanel.list().y;
-    if (page_ != LoadPage::folders) {
+    // A long note in an empty list has no bars through its lines.
+    const bool noted =
+        (page_ == LoadPage::saves && saves_.lines.empty() && load_note(painter, false, true, saves_.note).in_list) ||
+        (page_ == LoadPage::games && games_.games.empty() && load_note(painter, false, true, games_.note).in_list);
+    if (page_ != LoadPage::folders && !noted) {
         for (std::int32_t n = 1; n < static_cast<std::int32_t>(rows.visible); ++n) {
             draw_metal_rule(painter, art, kLoadPanel, top + n * rows.pitch - 2);
         }
