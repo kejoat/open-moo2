@@ -36,6 +36,8 @@ enum class Fault : std::uint8_t {
     ends_at_once,          // -
     hold_of_human,         // -
     true_at_once,          // goal or failure; "not" of something that is counted from the start of the map on
+    start_is_enough,       // goal or failure; it asks for no more than there was at the start
+    never_again,           // goal; required, and after the first loss nothing ends the map
     // words
     text_missing,             // key, language; in the default language
     text_misspelt,            // key, language, the name in the file that is nearly the same and that nothing uses

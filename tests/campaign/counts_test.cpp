@@ -207,6 +207,77 @@ TEST_CASE("campaign counts: what is true from the first turn on is told as a war
     CHECK(warned(asks(no_loss + ", \"hold_turns\": 40")).empty());
     CHECK(warned(asks(R"({ "all": [{ "is": "turn_reached", "turn": 9 }, )" + no_loss + "] }")).empty());
     CHECK(warned(asks(R"({ "not": { "is": "ships", "who": "player", "count": 9 } })")).empty());
+    // One level without a wait is enough.
+    CHECK(contains(warned(asks(no_loss + R"(, "hold_turns": { "easy": 1, "normal": 20, "hard": 40 })")),
+                   "\"rich\" comes true after the first turn already: nothing"));
+    // Per cent of the start: what is there already.
+    const auto share = [](std::string_view of_start) {
+        return asks(R"({ "is": "population", "who": "player", "of_start": )" + std::string{of_start} + " }");
+    };
+    CHECK(contains(warned(share("50")), "\"rich\" comes true after the first turn already: it asks for no more"));
+    CHECK(contains(warned(share(R"({ "easy": 100, "normal": 120, "hard": 150 })")), "it asks for no more"));
+    CHECK(warned(share("101")).empty());
+}
+
+TEST_CASE("campaign counts: a required goal that can never be reached any more needs an end of the map",
+          "[campaign][counts]") {
+    const std::string hold = R"("when": { "is": "owns_systems", "who": "player", "count": 3 }, "hold_turns": 2, )"
+                             R"("until_turn": { "easy": 30, "normal": 20, "hard": 10 })";
+    const std::string goal =
+        R"("when": { "not": { "is": "ships_lost", "who": "player", "count": 2 } }, "hold_turns": 40)";
+    const std::string gate = R"("when": { "is": "owns_star", "who": "rival", "place": "gate" }, "hold_turns": 2)";
+    const auto warned = [](const std::string& json) {
+        const ReadResult r = read_campaign(json);
+        INFO(sentences_of(r.problems));
+        CHECK(r.campaign.has_value());
+        return contains(sentences_of(r.problems), "\"hold\" can never be reached any more, but the map goes on");
+    };
+    const std::string alone = with(small_campaign(), hold, goal);
+    CHECK(warned(alone));
+    const auto fails = [&](std::string_view when) { return with(alone, gate, "\"when\": " + std::string{when}); };
+    CHECK_FALSE(warned(fails(R"({ "is": "ships_lost", "who": "player", "count": 2 })")));
+    CHECK_FALSE(
+        warned(fails(R"({ "any": [{ "is": "self_fed", "who": "rival" }, { "is": "ships_lost", "who": "player" }] })")));
+    CHECK(warned(fails(R"({ "is": "ships_lost", "who": "player", "count": 3 })")));             // too late
+    CHECK(warned(fails(R"({ "is": "ships_lost", "who": "rival", "count": 2 })")));              // another one's
+    CHECK(warned(fails(R"({ "is": "ships_lost", "who": "player", "hull": 3, "count": 2 })")));  // only large ones
+    CHECK_FALSE(warned(with(small_campaign(), hold, goal + ", \"until_turn\": 60")));           // it ends by itself
+    const std::string event = R"("when": { "is": "turn_reached", "turn": 3 }, "then": [)";
+    CHECK_FALSE(warned(with(alone, event,
+                            R"("when": { "is": "ships_lost", "who": "player" }, "then": [)"
+                            R"({ "do": "end_goal", "goal": "hold", "state": "failed" }, )")));
+}
+
+TEST_CASE("campaign counts: a map counts only when one of its conditions asks for it", "[campaign][counts]") {
+    const auto counts = [](const std::string& json) {
+        const Campaign c = read(json);
+        return make_mission(c, c.stations[0].map, Level::normal).counts;
+    };
+    CHECK_FALSE(counts(small_campaign()));
+    CHECK_FALSE(counts(asks(R"({ "is": "technologies", "who": "player", "count": 5, "since": "start" })")));
+    CHECK(counts(asks(R"({ "is": "thefts", "who": "player" })")));
+    CHECK(counts(asks(
+        R"({ "all": [{ "is": "self_fed", "who": "player" }, { "not": { "is": "battle_lost", "who": "player" } }] })")));
+    CHECK(counts(
+        with(small_campaign(), R"({ "is": "turn_reached", "turn": 3 })", R"({ "is": "battle_won", "who": "rival" })")));
+}
+
+TEST_CASE("campaign counts: what cannot come back is asked for in the first turns", "[campaign][counts]") {
+    const auto package = open_package(small_files());
+    REQUIRE(package);
+    const Campaign c = read(asks(R"({ "not": { "is": "ships_lost", "who": "player" } }, "hold_turns": 40)"));
+    const Map& map = c.stations[0].map;
+    for (const bool german : {false, true}) {
+        const TextContext context{.campaign = &c, .map = &map, .language = german ? "de" : "en"};
+        const Texts& texts = (*package)->texts;
+        CHECK(goal_sentence(texts, map.goals[1], context) ==
+              (german ? "Kein Schiff verlieren, in den ersten 40 Spielzügen" : "Lose no ship, in the first 40 turns"));
+        // Anything else can begin again.
+        Goal again = map.goals[1];
+        again.when = map.failures[0].when;
+        CHECK(contains(goal_sentence(texts, again, context),
+                       german ? "40 Spielzüge hintereinander" : "40 turns in a row"));
+    }
 }
 
 TEST_CASE("campaign counts: the sentences of goals and failures in both languages", "[campaign][counts]") {

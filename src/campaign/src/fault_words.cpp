@@ -87,6 +87,18 @@ constexpr std::array kWords{
           "\"%1\" ist schon nach dem ersten Spielzug erfüllt: Bis dahin ist noch nichts gezählt.",
           "with \"hold_turns\": 40 it must stay so for 40 turns",
           "mit \"hold_turns\": 40 muss es 40 Spielzüge lang so bleiben"},
+    Words{Fault::start_is_enough,
+          "\"%1\" comes true after the first turn already: it asks for no more than the start has.",
+          "\"%1\" ist schon nach dem ersten Spielzug erfüllt: Verlangt wird nicht mehr, als am Anfang da ist.",
+          "\"of_start\": 150 is half as much again; or a \"hold_turns\"",
+          "\"of_start\": 150 ist um die Hälfte mehr; oder ein \"hold_turns\""},
+    Words{
+        Fault::never_again,
+        "Once it has gone wrong, \"%1\" can never be reached any more, but the map goes on. Let the map be lost then.",
+        "Ist es einmal schiefgegangen, ist \"%1\" nie mehr zu erreichen, aber die Karte geht weiter. Lass sie dann "
+        "verloren sein.",
+        "in \"failures\" the same condition without \"not\", or an \"until_turn\"",
+        "in \"failures\" dieselbe Bedingung ohne \"not\", oder ein \"until_turn\""},
     Words{Fault::text_missing, "A text is missing: \"%k1\" (%2).", "Ein Text fehlt: \"%k1\" (%2)."},
     Words{Fault::text_misspelt,
           "A text is missing: \"%k1\" (%2). There is one with the name \"%k3\", which nothing uses.",

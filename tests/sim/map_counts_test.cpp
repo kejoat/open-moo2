@@ -345,6 +345,7 @@ TEST_CASE("map counts: per cent of the start, and what came since", "[sim][missi
 TEST_CASE("map counts: the evaluation counts the turn before it judges", "[sim][mission][counts]") {
     const auto s = small_game();
     Mission m;
+    m.counts = true;
     m.goals.push_back({.when = is(Kind::battle_won, 0, 2)});
     m.failures.push_back({.when = is(Kind::ships_lost, 0, 3)});
     MissionState state = start_mission(m, {});
@@ -363,4 +364,39 @@ TEST_CASE("map counts: the evaluation counts the turn before it judges", "[sim][
     const MapCounts end = state.counts;
     turn(Count::battle_won, 0, 1);  // after the end nothing is counted
     CHECK(state.counts == end);
+}
+
+TEST_CASE("map counts: a map that asks for no count counts nothing", "[sim][mission][counts]") {
+    const auto s = small_game();
+    for (const bool asks : {false, true}) {
+        Mission m;
+        m.counts = asks;
+        m.goals.push_back({.when = is(Kind::treasury, 0, 900)});
+        MissionState state = start_mission(m, {});
+        effect(*s, kMapCountEffect, {static_cast<std::int64_t>(Count::battle_won), 0, 1, 4});
+        push_message(*s, 0, colony_message(ColonyNote::starvation, 0).b(4, 2));
+        ++s->stardate;
+        (void)evaluate_mission(*s, m, state);
+        s->effects.clear();
+        CHECK(state.counts.rows().empty() == !asks);
+    }
+}
+
+TEST_CASE("map counts: twice as many as nothing is one", "[sim][mission][counts]") {
+    const auto s = small_game();
+    MissionCondition c = with(is(Kind::colonies, 0, 200), -1, 4);  // no colony at star 4
+    Mission m;
+    m.bases = {with(is(Kind::colonies, 0), -1, 4)};
+    c.of_start = true;
+    c.base = 0;
+    m.failures.push_back({.when = c});
+    MissionState state = start_mission(m, {});
+    (void)begin_mission(*s, m, state);
+    CHECK(state.bases == std::vector<std::int64_t>{0});
+    CHECK(condition_amount(state, c) == 1);
+    ++s->stardate;
+    (void)evaluate_mission(*s, m, state);
+    CHECK(state.result.empty());
+    s->planets.w8(1, 2, 4);  // now there is one
+    CHECK(holds(*s, m, state, c));
 }

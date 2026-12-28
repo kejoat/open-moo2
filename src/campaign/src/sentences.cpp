@@ -394,9 +394,13 @@ public:
         return story();
     }
 
-    // " , 5 turns in a row", or nothing.
-    std::string held(const Number& turns) const {
+    // ", 5 turns in a row", or nothing. What is counted never goes back, so "no ship lost" can hold only from the
+    // start.
+    std::string held(const Condition& when, const Number& turns) const {
         const std::int64_t n = turns.at(c_.level);
+        if (n > 1 && only_from_start(when)) {
+            return pick(std::format(", in the first {} turns", n), std::format(", in den ersten {} Spielzügen", n));
+        }
         return n > 1 ? pick(std::format(", {} turns in a row", n), std::format(", {} Spielzüge hintereinander", n))
                      : std::string{};
     }
@@ -689,13 +693,14 @@ std::string condition_sentence(const Texts& texts, const Condition& condition, c
 
 std::string goal_sentence(const Texts& texts, const Goal& goal, const TextContext& context) {
     const Sentences write{texts, context};
-    return goal.text.empty() ? write.condition(goal.when) + write.held(goal.hold_turns) + write.until(goal.until_turn)
-                             : say(texts, goal.text, context);
+    return goal.text.empty()
+               ? write.condition(goal.when) + write.held(goal.when, goal.hold_turns) + write.until(goal.until_turn)
+               : say(texts, goal.text, context);
 }
 
 std::string failure_sentence(const Texts& texts, const Failure& failure, const TextContext& context) {
     const Sentences write{texts, context};
-    return failure.text.empty() ? write.fact(failure.when) + write.held(failure.hold_turns)
+    return failure.text.empty() ? write.fact(failure.when) + write.held(failure.when, failure.hold_turns)
                                 : say(texts, failure.text, context);
 }
 

@@ -53,4 +53,11 @@ struct Condition {
     std::uint32_t line = 0;
 };
 
+// "Not" of something that is counted from the start of the map on: true from the first turn, and once it is not true
+// any more it never will be again.
+[[nodiscard]] inline bool only_from_start(const Condition& c) noexcept {
+    return c.asks == Asks::game && c.kind == sim::ConditionKind::negation && c.parts.size() == 1 &&
+           c.parts.front().asks == Asks::game && sim::counts_from_start(c.parts.front().kind);
+}
+
 }  // namespace openmoo2::campaign
