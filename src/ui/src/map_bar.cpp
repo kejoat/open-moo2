@@ -83,11 +83,11 @@ std::array<Joint, 9> joints(const LongBar& bar) {
 struct Seam {
     std::int32_t top, foot;
 };
-constexpr std::array<Seam, 7> kColonies{{{12, 10}, {21, 18}, {28, 25}, {36, 33}, {47, 43}, {50, 47}, {58, 55}}};
+constexpr std::array<Seam, 7> kColonies{{{11, 9}, {20, 18}, {26, 25}, {35, 33}, {44, 43}, {49, 47}, {56, 55}}};
 constexpr std::array<Seam, 6> kPlanets{{{11, 9}, {20, 18}, {29, 28}, {39, 38}, {48, 47}, {57, 55}}};
-constexpr std::array<Seam, 5> kFleets{{{11, 9}, {18, 18}, {27, 27}, {37, 36}, {45, 42}}};
+constexpr std::array<Seam, 5> kFleets{{{11, 9}, {18, 18}, {27, 27}, {36, 36}, {45, 42}}};
 constexpr std::array<Seam, 6> kLeaders{{{10, 11}, {20, 20}, {28, 29}, {38, 37}, {47, 47}, {56, 56}}};
-constexpr std::array<Seam, 4> kRaces{{{14, 14}, {25, 25}, {35, 36}, {46, 47}}};
+constexpr std::array<Seam, 4> kRaces{{{14, 14}, {25, 25}, {36, 36}, {46, 46}}};
 constexpr std::array<Seam, 3> kInfo{{{7, 8}, {18, 20}, {28, 29}}};
 constexpr std::array<std::span<const Seam>, kPaintedBar> kSeams{kColonies, kPlanets, kFleets, kLeaders, kRaces, kInfo};
 
