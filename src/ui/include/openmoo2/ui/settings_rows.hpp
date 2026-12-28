@@ -46,7 +46,8 @@ struct SettingRow {
     std::optional<std::function<void(ComfortSettings&)>> reset{};
     std::optional<int> standard{};                 // rows that are no ComfortSettings: the value "Defaults" gives them
     std::function<std::string(Language)> value{};  // action rows: what stands at the right
-    Bilingual heading{};                           // filled in by page_rows() (settings_pages.hpp)
+    std::function<std::span<const SettingChoice>()> refresh{};  // choices that change while the page is open
+    Bilingual heading{};                                        // filled in by page_rows() (settings_pages.hpp)
 };
 
 // What an action row asks for: its key without "open:".

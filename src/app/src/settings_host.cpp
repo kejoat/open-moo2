@@ -8,6 +8,7 @@
 #include <format>
 #include <iterator>
 #include <memory>
+#include <span>
 #include <utility>
 
 #include "game_inputs.hpp"
@@ -39,6 +40,33 @@ constexpr std::string_view kGalaxyKey = "open:galaxy";
 constexpr std::string_view kReplayKey = "open:replay";
 constexpr std::string_view kTipsKey = "open:tips";
 constexpr std::string_view kBattleTopic = "battle-switch";  // ui/settings_rows.cpp
+
+// The game's fonts have the signs of a typewriter and the umlauts; a long name is cut.
+constexpr std::size_t kDeviceLabelRoom = 26;
+
+std::string sound_device_label(std::string_view name) {
+    constexpr std::array<std::string_view, 7> kMore{"ä", "ö", "ü", "Ä", "Ö", "Ü", "ß"};
+    std::string out;
+    std::size_t signs = 0;
+    for (std::size_t i = 0; i < name.size() && signs < kDeviceLabelRoom;) {
+        if (name[i] >= ' ' && name[i] <= '~') {
+            out += name[i++];
+            ++signs;
+            continue;
+        }
+        const auto more =
+            std::ranges::find_if(kMore, [&](std::string_view m) { return name.substr(i).starts_with(m); });
+        if (more != kMore.end()) {
+            out += *more;
+            ++signs;
+            i += more->size();
+        } else {
+            ++i;
+        }
+    }
+    out.erase(out.find_last_not_of(' ') + 1);
+    return out.empty() ? std::string{"?"} : out;
+}
 
 // The rules the page shows: those of the running game, else what the next new game starts with.
 struct ShownRules {
@@ -182,6 +210,63 @@ ui::SettingRow data_language_row(const Session& session) {
         },
         *choices};
     row.reset = std::function<void(ComfortSettings&)>{};  // "Defaults" leaves it, as the language above it
+    return row;
+}
+
+// The sound devices of this computer (#1875). The numbers: 0 = the system's default, else 1 + the place in the list;
+// -1 = the chosen one is not there.
+constexpr std::string_view kSoundDeviceKey = "sound_device";
+
+struct SoundDevices {
+    std::vector<std::string> names{};
+    std::vector<std::string> labels{};
+    std::vector<ui::SettingChoice> choices{};
+
+    void take(std::vector<std::string> now) {
+        names = std::move(now);
+        labels.clear();
+        labels.reserve(names.size());  // the choices point into them
+        choices = {{0, {"System default", "Standard des Systems"}}};
+        for (const std::string& name : names) {
+            const std::string& label = labels.emplace_back(sound_device_label(name));
+            choices.push_back({static_cast<int>(choices.size()), {label, label}});
+        }
+    }
+};
+
+ui::SettingRow sound_device_row(const SettingsHost& host) {
+    const auto devices = std::make_shared<SoundDevices>();
+    devices->take(host.sound_devices ? host.sound_devices() : std::vector<std::string>{});
+    ui::SettingRow row{
+        kSoundDeviceKey,
+        ui::SettingKind::choice,
+        {"Device", "Gerät"},
+        {"Where the sound is played. What plays goes on there at once. A device that is not there counts as the "
+         "system's "
+         "default until it is back.",
+         "Wo der Ton zu hören ist. Was gerade spielt, läuft dort sofort weiter. Fehlt das Gerät, gilt der Standard des "
+         "Systems, bis es wieder da ist."},
+        [devices](const ComfortSettings& v) {
+            if (v.sound_device.empty()) {
+                return 0;
+            }
+            const auto at = std::ranges::find(devices->names, v.sound_device);
+            return at == devices->names.end() ? -1 : 1 + static_cast<int>(at - devices->names.begin());
+        },
+        [devices](ComfortSettings& v, int number) {
+            const auto at = static_cast<std::size_t>(std::max(number, 0));
+            v.sound_device = at == 0 || at > devices->names.size() ? std::string{} : devices->names[at - 1];
+        },
+        devices->choices};
+    row.other = ui::Bilingual{"Not connected", "Nicht angeschlossen"};
+    row.refresh = [devices, &host] {
+        if (host.sound_devices) {
+            if (auto now = host.sound_devices(); now != devices->names) {
+                devices->take(std::move(now));
+            }
+        }
+        return std::span<const ui::SettingChoice>{devices->choices};
+    };
     return row;
 }
 
@@ -397,6 +482,7 @@ std::vector<ui::SettingRow> all_setting_rows(const Session& session, const Setti
         rows.push_back(host.picture->row());
     }
     rows.push_back(data_language_row(session));
+    rows.push_back(sound_device_row(host));
     add_program_rows(rows, host);
     add_rules_rows(rows, session);
     return rows;
@@ -480,8 +566,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
     });
     screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });
     screen->set_remark([&host](const ui::SettingRow& row) { return remark_on(row, host); });
-    if (display || host.picture != nullptr) {
+    const bool changes = std::ranges::any_of(screen->rows(), [](const ui::SettingRow& r) { return bool{r.refresh}; });
+    if (display || host.picture != nullptr || changes) {
         screen->set_refresh([display, &host](ComfortSettings& values, std::vector<ui::SettingRow>& rows) {
+            for (ui::SettingRow& row : rows) {
+                if (row.refresh) {
+                    row.choices = row.refresh();
+                }
+            }
             if (display) {
                 display->refresh(rows);
             }

@@ -50,8 +50,9 @@ struct SettingsHost {
     };
     ProgramSwitch vsync{};
     ProgramSwitch original_pointer{};
-    ui::SettingsScreen::ActionHandler other{};  // "import", "replay"
-    std::function<render::Size()> canvas{};     // the canvas a battle gets now, for the tiles of its panel
+    std::function<std::vector<std::string>()> sound_devices{};  // their names, asked at every picture of a page
+    ui::SettingsScreen::ActionHandler other{};                  // "import", "replay"
+    std::function<render::Size()> canvas{};  // the canvas a battle gets now, for the tiles of its panel
     // Nothing but the galaxy map lies under the settings: only there the rules of a running game can be changed
     // (running_rules.hpp).
     std::function<bool()> over_map{};
