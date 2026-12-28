@@ -17,6 +17,7 @@
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
+#include "openmoo2/ui/units.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
@@ -118,13 +119,7 @@ std::string EditorScreen::say(Bilingual words) const {
 }
 
 std::string EditorScreen::in_money_of_data(std::string text) const {
-    constexpr std::string_view kUnit = " BC";
-    if (names_ != nullptr) {
-        for (std::size_t at = text.find(kUnit); at != std::string::npos; at = text.find(kUnit, at + 1)) {
-            text.replace(at + 1, kUnit.size() - 1, names_->money);
-        }
-    }
-    return text;
+    return names_ != nullptr ? in_money(std::move(text), names_->money) : text;
 }
 
 // ---- where everything is ----------------------------------------------------------------------------------------

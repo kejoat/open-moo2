@@ -273,6 +273,7 @@ struct ConsoleArt {
     ButtonArt button{};
     ScrollBarArt scroll{};
     std::shared_ptr<const HelpBoxArt> help{};
+    std::string_view money{"BC"};  // the unit of the player's data, for our texts
 };
 // Loads the parts of the console look (the custom race screen's).
 [[nodiscard]] Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets& assets);
