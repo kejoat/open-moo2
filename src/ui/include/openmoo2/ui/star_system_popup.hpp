@@ -375,6 +375,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlanetChoice, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void press_lost() override {
         if (first_) {
             first_->press_lost();

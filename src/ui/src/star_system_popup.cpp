@@ -1885,12 +1885,12 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
             }
         }
         // An own colony opens the colony screen; for an outpost the program has a notice (#1648).
-        for (const PopupPlanet& p : art_->planets) {
-            if (p.own && popup_planet_field(*art_, p).contains({event.pos.x - origin_.x, event.pos.y - origin_.y}) &&
-                open_colony_) {
-                OPENMOO2_LOG_DEBUG("ui", "star system box: own colony {} clicked", p.colony);
-                return open_colony_(p.colony);
-            }
+        // It is the planet the pointer names: of two that overlap the one in front, and a belt along its whole orbit.
+        const PopupHover on = popup_hover_at(*art_, origin_, event.pos, hover_);
+        if (on.planet && art_->planets[*on.planet].own && open_colony_) {
+            const std::uint16_t colony = art_->planets[*on.planet].colony;
+            OPENMOO2_LOG_DEBUG("ui", "star system box: own colony {} clicked", colony);
+            return open_colony_(colony);
         }
     }
     // Right click on a planet: its facts.
@@ -1936,6 +1936,25 @@ void StarSystemPopup::draw(Surface& surface) {
 PlanetChoiceScreen::PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick,
                                        Close close)
     : art_(std::move(art)), origin_(origin), pick_(std::move(pick)), close_(std::move(close)) {}
+
+// CLOSE looks pressed while it is held and everything counts when the button is let go, as in the star box.
+std::vector<HeldButton> PlanetChoiceScreen::held_buttons() const {
+    if (next_.kind != Transition::Kind::stay) {
+        return {};  // a planet is settled already
+    }
+    if (first_) {
+        return first_->held_buttons();
+    }
+    if (find_) {
+        return {held_everywhere()};
+    }
+    const render::Point close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y};
+    return {{.field = {close.x, close.y, kPopupCloseButton.w, kPopupCloseButton.h},
+             .picture = art_->close_pressed.get(),
+             .at = close,
+             .still = true},
+            {.field = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h}}};
+}
 
 MarkFields PlanetChoiceScreen::mark_fields() const {
     if (next_.kind != Transition::Kind::stay) {
