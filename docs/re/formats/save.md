@@ -418,7 +418,7 @@ in the order of the table at the top; the "unknown" region after the stars is re
 | 0x31B4C | 5 x 0x1C | states of the map's popup boxes (the system and fleet box places are read from them; slot 0 the star box, slot 2 the fleet panel; +8 and +10 their place) | verified 2026-12-24 (places read while eight star boxes and panels opened) |
 | 0x31BD8 | 5 x u16 | the order in which the boxes lie on each other | static |
 | 0x31BE2 | u16 | `current_player`: the human at the computer | verified 2026-12-20 ([`../hotseat.md`](../hotseat.md)) |
-| 0x31BE4 | u16 | `whole_galaxy_scale`: map scale that shows the whole galaxy (10, 15, 20, 30) | verified (15 for 36 stars) |
+| 0x31BE4 | u16 | `whole_galaxy_scale`: map scale that shows the whole galaxy (10, 15, 20, 30). A new game makes the one of its size, but saves of 1.31 also hold a map of 759 x 600 with 10, 20 or 30: each of the four sizes can come with each of the four scales | verified (15 for 36 stars; the others seen in saves, 2026-12-28) |
 | 0x31BE6 | s16 | `zoom_cap`: galaxy size step 0..3, upper limit of the sprite step | verified (1) |
 | 0x31BE8 | u8 | `map_background`: a picture number (`BUFFER0.LBX` entry value + 3) for a routine that nothing calls (0x81CB4): without effect. A load sets it to 2 whatever the file holds, a question about a star system in a talk to 0 ([`../hotseat.md`](../hotseat.md)) | verified 2026-12-28 (memory read after two loads and every click of two talks), the routine static |
 | 0x31BE9 / 0x31BEB | u16 | `galaxy_width` / `galaxy_height` in galaxy units (506/759/1012/1518 x 400/600/800/1200) | verified (759 x 600) |
