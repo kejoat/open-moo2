@@ -224,6 +224,7 @@ struct Window::Impl {
     bool pointer_visible = true;
     bool ctrl = false;              // Ctrl is down, as far as the events have been read
     bool minimised_unseen = false;  // a test run says that the window is minimised
+    bool never_seen = false;        // WindowOptions::unseen
     std::int32_t wheel_rest = 0;    // 120ths of a row that make no whole row yet
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
@@ -288,6 +289,7 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
                                                         .memory = options.memory,
                                                         .monitor = options.on_monitor,
                                                         .unseen = options.unseen});
+    impl_->never_seen = options.unseen;
     const render::Size size{plan.window.w, plan.window.h};
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
     // The system lets no window with an edge to drag be larger than its screens.
@@ -664,6 +666,14 @@ std::vector<Event> Window::poll_events() {
 
 bool Window::shift_held() const noexcept {
     return SDL_GetKeyboardFocus() == impl_->window.get() && (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+}
+
+bool Window::in_front() const noexcept {
+    if (impl_->never_seen) {
+        return !impl_->minimised_unseen;
+    }
+    const SDL_WindowFlags now = SDL_GetWindowFlags(impl_->window.get());
+    return (now & SDL_WINDOW_INPUT_FOCUS) != 0 && (now & SDL_WINDOW_MINIMIZED) == 0;
 }
 
 // The next poll_events() reports it, as after a drag.

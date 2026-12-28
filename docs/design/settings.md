@@ -36,6 +36,7 @@ a rule option.**
 | `effects_volume` | auto, 0..100 % | as for the music | sound effects (#206); in Classic also clicks and the sound of videos | `app::GameSound::set_volumes` (effect voices) |
 | `clicks_volume` | auto, 0..100 % | auto = as loud as `effects_volume` | Remake only (#1873): the two sounds of clicked fields (entries 40 and 41) | `audio::group_of_entry` |
 | `films_volume` | auto, 0..100 % | auto = as loud as `effects_volume` | Remake only (#1873): the sound of the videos | `app::GameSound::watch_film` |
+| `background_mute` | on, off | off | Remake only (#1874): silent while another window has the keys or the game is minimised; a quarter of a second down and up, music and effects go on unheard | `app::GameSound::set_away`, `platform::Window::in_front` |
 | `voice_volume` | 0..100 % | 100 | voices; stored now, no effect: the game has no spoken lines outside the videos (docs/re/game-audio.md) | `ComfortSettings` |
 | `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |
 | `animation_speed` | 25..400 % | 100 | the screen clock (blinking, animations): the top screen gets `speed/100` clock steps per tick; videos keep their own time (`Screen::scales_with_animation_speed`) | `ui::ScreenStack::set_animation_speed` |

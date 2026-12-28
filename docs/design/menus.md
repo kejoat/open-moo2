@@ -221,8 +221,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 3 | effects | `effects_volume` | F, game menu |
 |  | 4 | clicks; as the effects until set | `clicks_volume` | new (#1873) |
 |  | 5 | films; as the effects until set | `films_volume` | new (#1873) |
+|  | 6 | silent in the background | `background_mute` | new (#1874) |
 
-5 rows, 1 headings.
+6 rows, 1 headings.
 
 ### Gameplay
 
