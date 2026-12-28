@@ -77,7 +77,7 @@ Expected<Checked, CommandResult> check(const Args& args) {
         return out;
     }
     out.archive = std::move(*archive);
-    out.read = mods::read_mod(*out.archive, *out.rules.numbers, limits);
+    out.read = mods::read_mod(*out.archive, *out.rules.numbers, limits, true);
     std::string name = content::to_utf8(path.filename());
     std::ranges::transform(name, name.begin(),
                            [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });

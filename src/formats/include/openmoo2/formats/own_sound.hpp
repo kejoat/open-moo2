@@ -50,7 +50,8 @@ struct SoundProblem {
 // What the game takes.
 inline constexpr std::uint32_t kLowestSoundRate = 8000, kHighestSoundRate = 48000;
 inline constexpr std::uint32_t kLongestEffectSeconds = 15, kLongestMusicSeconds = 600;
-inline constexpr std::uint32_t kShortestMusicSeconds = 1;  // a loop of a few samples would only be work
+inline constexpr std::uint64_t kLatestSound = std::uint64_t{1} << 20;  // so many bytes may stand before it
+inline constexpr std::uint32_t kShortestMusicSeconds = 1;              // a loop of a few samples would only be work
 
 // The samples of a WAV file: PCM, 8 bit unsigned or 16 bit signed, one or two channels.
 struct WavShape {

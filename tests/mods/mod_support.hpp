@@ -44,10 +44,14 @@ inline ModFiles mod_files(const std::string& id, const std::string& set, const s
             {"rules/numbers.json", std::format(R"({{"set": {{{}}}}})", set)}};
 }
 
-inline std::vector<std::uint8_t> mod_bytes(const ModFiles& files) {
+// `packed`: the sounds as an ordinary zip program writes them, not as `mod pack` does.
+inline std::vector<std::uint8_t> mod_bytes(const ModFiles& files, bool packed = false) {
     std::vector<ZipItem> items;
     for (const auto& [name, text] : files) {
         items.push_back({.name = name, .data = {text.begin(), text.end()}});
+        if (packed && name.ends_with(".wav")) {
+            items.back().deflated = packed_plainly(items.back().data);
+        }
     }
     return build_zip(items);
 }
@@ -63,9 +67,9 @@ inline mods::ReadMod read_mod(const ModFiles& files) {
 }
 
 // Writes a mod as one file.
-inline void write_mod(const std::filesystem::path& path, const ModFiles& files) {
+inline void write_mod(const std::filesystem::path& path, const ModFiles& files, bool packed = false) {
     std::filesystem::create_directories(path.parent_path());
-    const auto bytes = mod_bytes(files);
+    const auto bytes = mod_bytes(files, packed);
     std::ofstream(path, std::ios::binary)
         .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }

@@ -6,15 +6,11 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <limits>
 #include <utility>
 
 namespace openmoo2::formats {
 namespace {
-
-// Little-endian read (the caller checks the size).
-std::uint32_t le16(std::span<const std::uint8_t> b, std::size_t at) {
-    return static_cast<std::uint32_t>(b[at]) | (static_cast<std::uint32_t>(b[at + 1]) << 8);
-}
 
 // Canonical Huffman decoding after the well-known "puff" scheme.
 constexpr int kMaxBits = 15;
@@ -26,40 +22,31 @@ struct Huffman {
     std::array<std::uint16_t, 288> symbol{};          // symbols ordered by code
 };
 
-// Inflates one deflate stream up to the declared size.
+}  // namespace
+
+// Inflates one deflate stream up to the declared size. It can stop between two symbols and go on later.
 class Inflater {
 public:
     Inflater(std::span<const std::uint8_t> in, std::uint64_t limit) : in_(in), limit_(limit) {}
+    Inflater(StepInflater::More more, std::uint64_t limit) : more_(std::move(more)), limit_(limit) {}
 
-    // False with error() when the data is damaged.
-    bool run() {
-        for (std::size_t blocks = 0;; ++blocks) {
-            if (blocks > kFreeInflateBlocks + (out_.size() / kLeastInflateBlockBytes)) {
-                fail_at(std::format("{} blocks, no packer makes so many", blocks));
-                return false;
-            }
-            const unsigned last = bits(1);
-            const unsigned type = bits(2);
-            if (bad_) {
-                return false;
-            }
-            if (type == 0) {
-                stored();
-            } else if (type == 1) {
-                fixed();
-            } else if (type == 2) {
-                dynamic();
+    // To the end, or until there are so many bytes. False with error() when the data is damaged.
+    bool run(std::uint64_t enough = std::numeric_limits<std::uint64_t>::max()) {
+        enough_ = enough;
+        while (!bad_ && !ended_ && (inside_ || out_.size() < enough_)) {
+            if (inside_) {
+                codes();
+                if (inside_) {
+                    break;  // enough for now, in the middle of a block
+                }
             } else {
-                fail_at("block type 3 is reserved");
+                block();
             }
-            if (bad_) {
-                return false;
-            }
-            if (last != 0) {
-                return true;
-            }
+            ended_ = !bad_ && !inside_ && last_;
         }
+        return !bad_;
     }
+    [[nodiscard]] bool ended() const noexcept { return ended_; }
     std::vector<std::uint8_t>& output() noexcept { return out_; }
     [[nodiscard]] const std::string& error() const noexcept { return err_; }
 
@@ -67,14 +54,51 @@ private:
     void fail_at(std::string what) {
         if (!bad_) {
             bad_ = true;
-            err_ = std::format("{} (input byte {}, {} bytes written)", what, pos_, out_.size());
+            err_ = std::format("{} (input byte {}, {} bytes written)", what, before_ + pos_, out_.size());
         }
+    }
+
+    // The next block: a stored one whole, of the others the codes.
+    void block() {
+        if (blocks_ > kFreeInflateBlocks + (out_.size() / kLeastInflateBlockBytes)) {
+            fail_at(std::format("{} blocks, no packer makes so many", blocks_));
+            return;
+        }
+        ++blocks_;
+        last_ = bits(1) != 0;
+        const unsigned type = bits(2);
+        if (bad_) {
+            return;
+        }
+        if (type == 0) {
+            stored();
+        } else if (type == 1) {
+            fixed();
+        } else if (type == 2) {
+            dynamic();
+        } else {
+            fail_at("block type 3 is reserved");
+        }
+    }
+
+    // Whether there is a further byte of input; gets the next piece of it.
+    bool has_byte() {
+        if (pos_ < in_.size()) {
+            return true;
+        }
+        if (!more_) {
+            return false;
+        }
+        before_ += in_.size();
+        in_ = more_();
+        pos_ = 0;
+        return !in_.empty();
     }
 
     unsigned bits(unsigned need) {
         std::uint32_t v = bitbuf_;
         while (bitcnt_ < need) {
-            if (pos_ >= in_.size()) {
+            if (!has_byte()) {
                 fail_at("the compressed data ends too early");
                 return 0;
             }
@@ -98,28 +122,35 @@ private:
     void stored() {
         bitbuf_ = 0;
         bitcnt_ = 0;
-        if (in_.size() - std::min(pos_, in_.size()) < 4) {
-            fail_at("stored block header is cut off");
-            return;
+        std::array<std::uint32_t, 4> head{};
+        for (std::uint32_t& byte : head) {
+            if (!has_byte()) {
+                fail_at("stored block header is cut off");
+                return;
+            }
+            byte = in_[pos_++];
         }
-        const std::uint32_t len = le16(in_, pos_);
-        const std::uint32_t nlen = le16(in_, pos_ + 2);
-        pos_ += 4;
+        const std::uint32_t len = head[0] | (head[1] << 8);
+        const std::uint32_t nlen = head[2] | (head[3] << 8);
         if (len != (~nlen & 0xFFFFU)) {
             fail_at(std::format("stored block length {} does not match its complement", len));
-            return;
-        }
-        if (in_.size() - pos_ < len) {
-            fail_at(std::format("stored block of {} bytes is cut off", len));
             return;
         }
         if (out_.size() + len > limit_) {
             fail_at(std::format("the data is longer than the declared {} bytes", limit_));
             return;
         }
-        out_.insert(out_.end(), in_.begin() + static_cast<std::ptrdiff_t>(pos_),
-                    in_.begin() + static_cast<std::ptrdiff_t>(pos_ + len));
-        pos_ += len;
+        for (std::size_t left = len; left > 0;) {
+            if (!has_byte()) {
+                fail_at(std::format("stored block of {} bytes is cut off", len));
+                return;
+            }
+            const std::size_t n = std::min(left, in_.size() - pos_);
+            out_.insert(out_.end(), in_.begin() + static_cast<std::ptrdiff_t>(pos_),
+                        in_.begin() + static_cast<std::ptrdiff_t>(pos_ + n));
+            pos_ += n;
+            left -= n;
+        }
     }
 
     // Returns 0 when complete, positive when incomplete (unused codes), negative when over-subscribed.
@@ -174,7 +205,9 @@ private:
         return -1;
     }
 
-    void codes(const Huffman& lit, const Huffman& dist) {
+    // The symbols of the block with the codes lit_ and dist_.
+    void codes() {
+        inside_ = true;
         static constexpr std::array<std::uint16_t, 29> kLenBase{3,  4,  5,  6,   7,   8,   9,   10,  11, 13,
                                                                 15, 17, 19, 23,  27,  31,  35,  43,  51, 59,
                                                                 67, 83, 99, 115, 131, 163, 195, 227, 258};
@@ -185,8 +218,8 @@ private:
             193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
         static constexpr std::array<std::uint16_t, 30> kDistExtra{0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
                                                                   6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
-        for (;;) {
-            int sym = decode(lit);
+        while (out_.size() < enough_) {
+            int sym = decode(lit_);
             if (bad_) {
                 return;
             }
@@ -196,6 +229,7 @@ private:
                     return;
                 }
             } else if (sym == 256) {
+                inside_ = false;
                 return;
             } else {
                 sym -= 257;
@@ -205,7 +239,7 @@ private:
                 }
                 const auto s = static_cast<std::size_t>(sym);
                 const unsigned len = kLenBase[s] + bits(kLenExtra[s]);
-                const int ds = decode(dist);
+                const int ds = decode(dist_);
                 if (bad_) {
                     return;
                 }
@@ -251,7 +285,9 @@ private:
             build(c.dist, dl);
             return c;
         }();
-        codes(both.lit, both.dist);
+        lit_ = both.lit;
+        dist_ = both.dist;
+        codes();
     }
 
     void dynamic() {
@@ -319,8 +355,8 @@ private:
             fail_at("the block has no end-of-block code");
             return;
         }
-        Huffman lit;
-        Huffman dist;
+        Huffman& lit = lit_;
+        Huffman& dist = dist_;
         const int lerr = build(lit, std::span<const std::uint16_t>(lengths.data(), nlen));
         if (lerr < 0 || (lerr > 0 && nlen - lit.count[0] != 1)) {
             fail_at("the literal/length code is over-subscribed or incomplete");
@@ -331,12 +367,21 @@ private:
             fail_at("the distance code is over-subscribed or incomplete");
             return;
         }
-        codes(lit, dist);
+        codes();
     }
 
-    std::span<const std::uint8_t> in_;
+    StepInflater::More more_{};
+    std::span<const std::uint8_t> in_{};  // the piece at hand
+    std::uint64_t before_ = 0;            // bytes of the pieces before it
     std::uint64_t limit_;
+    std::uint64_t enough_ = 0;
     std::size_t pos_ = 0;
+    std::size_t blocks_ = 0;
+    bool last_ = false;    // the block at hand is the last one
+    bool inside_ = false;  // between two symbols of a block
+    bool ended_ = false;
+    Huffman lit_{};
+    Huffman dist_{};
     std::uint32_t bitbuf_ = 0;
     unsigned bitcnt_ = 0;
     std::vector<std::uint8_t> out_{};
@@ -344,7 +389,21 @@ private:
     std::string err_{};
 };
 
-}  // namespace
+StepInflater::StepInflater(More more, std::uint64_t limit)
+    : work_(std::make_unique<Inflater>(std::move(more), limit)) {}
+StepInflater::~StepInflater() = default;
+bool StepInflater::reach(std::uint64_t bytes) {
+    return work_->run(bytes);
+}
+bool StepInflater::ended() const noexcept {
+    return work_->ended();
+}
+const std::vector<std::uint8_t>& StepInflater::output() const noexcept {
+    return work_->output();
+}
+const std::string& StepInflater::error() const noexcept {
+    return work_->error();
+}
 
 Expected<std::vector<std::uint8_t>, std::string> inflate(std::span<const std::uint8_t> data, std::uint64_t limit) {
     Inflater inflater(data, limit);

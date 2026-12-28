@@ -35,7 +35,7 @@ const package::Format& mod_format() noexcept {
         {.folder = "text/", .ending = ".json", .languages = true},
         {.folder = "rules/", .ending = ".json"},
         {.folder = "names/", .ending = ".json", .languages = true},
-        {.folder = "sounds/", .ending = ".wav", .most = package::kMostEntryBytes},
+        {.folder = "sounds/", .ending = ".wav", .most = kMostSoundBytes},
         {.folder = "music/", .ending = ".wav", .most = package::kMostEntryBytes},
         {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
         // Known only so that a mod with scripts gets a sentence of its own.
@@ -115,8 +115,8 @@ constexpr std::array kTwins{
 
 class Reader {
 public:
-    Reader(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits)
-        : archive_(archive), base_(base), limits_(limits) {}
+    Reader(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole)
+        : archive_(archive), base_(base), limits_(limits), whole_(whole) {}
 
     ReadMod read() {
         const std::string main{mod_format().main_file};
@@ -264,6 +264,12 @@ private:
                                                 "alle): Die Datei bleibt weg",
                                                 music ? "keine Musik" : "keinen Ton")}});
             return;
+        }
+        if (whole_) {
+            if (const auto all = archive_.read(name); !all) {
+                package::tell(out_.problems, all.error());
+                return;
+            }
         }
         const auto bytes = archive_.look_into(name);
         if (!bytes) {
@@ -635,6 +641,7 @@ private:
     const package::Archive& archive_;
     const RuleFile& base_;
     const sim::RuleLimits& limits_;
+    bool whole_;
     std::shared_ptr<Mod> mod_ = std::make_shared<Mod>();
     ReadMod out_{};
     Sha256 content_{};
@@ -642,8 +649,8 @@ private:
 
 }  // namespace
 
-ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits) {
-    return Reader{archive, base, limits}.read();
+ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole) {
+    return Reader{archive, base, limits, whole}.read();
 }
 
 }  // namespace openmoo2::mods

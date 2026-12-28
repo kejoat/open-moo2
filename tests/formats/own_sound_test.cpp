@@ -135,6 +135,13 @@ TEST_CASE("own sounds: what the game cannot play has its reason", "[formats][own
     test::put_chunk(other_order, "data", Bytes(100));
     test::put_chunk(other_order, "fmt ", test::wav_form({}));
     CHECK(fault_of(test::wav_of(other_order)) == SoundFault::cut_off);
+    for (const std::size_t before : {std::size_t{1} << 20, std::size_t{2} << 20}) {  // a picture before the sound
+        Bytes late;
+        test::put_chunk(late, "fmt ", test::wav_form({}));
+        test::put_chunk(late, "LIST", Bytes(before - 100, 1));
+        test::put_chunk(late, "data", test::tone_samples({}));
+        CHECK(fault_of(test::wav_of(late)).has_value() == (before > formats::kLatestSound));
+    }
 }
 
 TEST_CASE("own sounds: a file that is cut anywhere is refused, never played in part", "[formats][own]") {

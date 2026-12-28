@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/inflate.hpp"
+#include "openmoo2/formats/own_sound.hpp"
 
 namespace openmoo2::formats {
 namespace {
@@ -42,6 +43,8 @@ std::uint32_t le32(std::span<const std::uint8_t> b, std::size_t at) {
 
 // Packed data may have so many bytes more than twice the file's size.
 constexpr std::uint64_t kPackedMore = 64 * 1024;
+// Packed data are read from the disk in pieces of this size.
+constexpr std::uint64_t kPiece = 64 * 1024;
 // Stands for a size that did not fit into 32 bits (zip64); such an entry is refused when it is read.
 constexpr std::uint64_t kZip64Size = 0xFFFFFFFFU;
 
@@ -221,18 +224,84 @@ DiscResult<std::vector<std::uint8_t>> ZipArchive::read(const ZipEntry& entry) co
     return out;
 }
 
-DiscResult<std::uint64_t> ZipArchive::stored_at(const ZipEntry& entry) const {
+DiscResult<std::uint64_t> ZipArchive::data_at(const ZipEntry& entry) const {
     std::array<std::uint8_t, 30> head{};
     if (auto err = source_->read(entry.header_offset, head)) {
         return Unexpected<DiscError>{*err};
     }
     const std::uint64_t data_at = entry.header_offset + 30 + le16(head, 26) + le16(head, 28);
-    if (entry.method != 0 || entry.compressed_size != entry.size || le32(head, 0) != 0x04034B50U ||
-        data_at > source_->size() || entry.size > source_->size() - data_at) {
+    const bool fits = entry.method == 0   ? entry.compressed_size == entry.size
+                      : entry.method == 8 ? entry.compressed_size <= (2 * entry.size) + kPackedMore
+                                          : false;
+    if (!fits || entry.size > kMaxZipEntryBytes || le32(head, 0) != 0x04034B50U || data_at > source_->size() ||
+        entry.compressed_size > source_->size() - data_at) {
         return fail(DiscErrorCode::bad_filesystem,
-                    std::format("{}: entry '{}' does not lie there as it is", name(), entry.name));
+                    std::format("{}: the data of entry '{}' are not where they should be", name(), entry.name));
     }
     return data_at;
+}
+
+DiscResult<std::shared_ptr<const ByteSource>> ZipArchive::look_into(const ZipEntry& entry) const {
+    const auto at = data_at(entry);
+    if (!at) {
+        return Unexpected<DiscError>{at.error()};
+    }
+    if (entry.method == 0) {
+        return std::shared_ptr<const ByteSource>{std::make_shared<PartSource>(source_, *at, entry.size)};
+    }
+    return std::shared_ptr<const ByteSource>{std::make_shared<EntrySource>(source_, entry, *at)};
+}
+
+EntrySource::EntrySource(std::shared_ptr<const ByteSource> archive, ZipEntry entry, std::uint64_t data_at)
+    : archive_(std::move(archive)), entry_(std::move(entry)), next_(data_at), left_(entry_.compressed_size) {
+    inflater_ = std::make_unique<StepInflater>(
+        [this]() -> std::span<const std::uint8_t> {
+            piece_.resize(static_cast<std::size_t>(std::min(left_, kPiece)));
+            if (piece_.empty() || archive_->read(next_, piece_)) {
+                return {};
+            }
+            next_ += piece_.size();
+            left_ -= piece_.size();
+            return piece_;
+        },
+        entry_.size);
+}
+EntrySource::~EntrySource() = default;
+
+EntrySource::State EntrySource::reach(std::uint64_t bytes) const {
+    if (state_ != State::more) {
+        return state_;
+    }
+    if (!inflater_->reach(std::min(bytes, entry_.size + 1))) {  // one more: then the end of the stream is seen, too
+        OPENMOO2_LOG_DEBUG("formats", "entry '{}': {}", log::untrusted(entry_.name), inflater_->error());
+        return state_ = State::damaged;
+    }
+    const std::span<const std::uint8_t> out{inflater_->output()};
+    sum_ = crc32_of(out.subspan(summed_), sum_);
+    summed_ = out.size();
+    if (inflater_->ended()) {
+        state_ = out.size() == entry_.size && sum_ == entry_.crc32 ? State::whole : State::damaged;
+        archive_.reset();  // the player may delete or replace the file now
+    }
+    return state_;
+}
+
+EntrySource::State EntrySource::unpack(std::uint64_t bytes) const {
+    return reach(inflater_->output().size() + bytes);
+}
+
+DiscStatus EntrySource::read(std::uint64_t offset, std::span<std::uint8_t> out) const {
+    if (offset > entry_.size || out.size() > entry_.size - offset) {
+        return fail(DiscErrorCode::out_of_range, std::format("entry '{}': {} bytes at {} are outside of its {}",
+                                                             entry_.name, out.size(), offset, entry_.size))
+            .error;
+    }
+    if (reach(offset + out.size()) == State::damaged || inflater_->output().size() < offset + out.size()) {
+        return fail(DiscErrorCode::bad_filesystem, std::format("entry '{}' is damaged", entry_.name)).error;
+    }
+    std::ranges::copy(std::span{inflater_->output()}.subspan(static_cast<std::size_t>(offset), out.size()),
+                      out.begin());
+    return std::nullopt;
 }
 
 DiscStatus ZipArchive::check_layout() const {

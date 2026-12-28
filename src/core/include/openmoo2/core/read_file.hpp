@@ -35,12 +35,31 @@ struct ReadError {
 // within moments (#1113, docs/design/held-files.md). Nobody waits for a file that can be read or is missing.
 inline constexpr std::chrono::milliseconds kPatience{1000};
 
+// One wait for all files of one look: it begins with the first file that is held, and when it is over nobody waits any
+// more. After some seconds without a call the next look begins anew.
+class Patience {
+public:
+    explicit Patience(std::chrono::milliseconds all = kPatience) : all_(all) {}
+    // Waits a moment before a further try; false = it is over.
+    [[nodiscard]] bool wait();
+
+private:
+    std::chrono::milliseconds all_;
+    std::chrono::steady_clock::time_point until_{};
+    std::chrono::steady_clock::time_point last_{};
+};
+
 // The whole file, at most `most` bytes. One that is there and cannot be read is tried again until `patience` is over.
 [[nodiscard]] Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file,
                                                                              std::uint64_t most,
                                                                              std::chrono::milliseconds patience = {});
 [[nodiscard]] Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most,
                                                               std::chrono::milliseconds patience = {});
+
+[[nodiscard]] Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file,
+                                                                             std::uint64_t most, Patience& patience);
+[[nodiscard]] Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most,
+                                                              Patience& patience);
 
 // The first bytes of a file, at most `count`; fewer when it is shorter or cannot be read.
 [[nodiscard]] std::vector<std::uint8_t> first_file_bytes(const std::filesystem::path& file, std::size_t count);

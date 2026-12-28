@@ -29,6 +29,42 @@ inline void put32(std::vector<std::uint8_t>& v, std::uint32_t x) {
     put16(v, x >> 16);
 }
 
+// `data` as a raw deflate stream: one block with the fixed codes and every byte by itself. It gets no smaller, but it
+// has to be unpacked like any other.
+inline std::vector<std::uint8_t> packed_plainly(const std::vector<std::uint8_t>& data) {
+    std::vector<std::uint8_t> out;
+    out.reserve(data.size() + data.size() / 8 + 8);
+    std::uint32_t waiting = 0;
+    unsigned count = 0;
+    const auto bit = [&](std::uint32_t b) {
+        waiting |= b << count;
+        if (++count == 8) {
+            out.push_back(static_cast<std::uint8_t>(waiting));
+            waiting = count = 0;
+        }
+    };
+    const auto code = [&](std::uint32_t value, unsigned length) {  // the highest bit first
+        while (length-- > 0) {
+            bit((value >> length) & 1U);
+        }
+    };
+    bit(1);  // the last block
+    bit(1);  // fixed codes: 01, the lowest bit first
+    bit(0);
+    for (const std::uint8_t b : data) {
+        if (b < 144) {
+            code(0x30U + b, 8);
+        } else {
+            code(0x190U + b - 144U, 9);
+        }
+    }
+    code(0, 7);
+    while (count != 0) {
+        bit(0);
+    }
+    return out;
+}
+
 // The whole archive; `crc_xor` falsifies the stored checksum of every entry.
 inline std::vector<std::uint8_t> build_zip(const std::vector<ZipItem>& items, std::uint32_t crc_xor = 0) {
     std::vector<std::uint8_t> out;

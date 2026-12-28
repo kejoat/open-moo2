@@ -5978,16 +5978,29 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.pending_effects.clear();
     // The files in place of the game's sounds (#1883): looked for at the start, when the window Mods has closed and
     // when their switch changes, never while a sound plays.
+    // A file that another program holds is looked for again some times, without waiting: the game runs.
+    constexpr std::chrono::seconds kLookAgain{10};
+    constexpr int kMostLooks = 30;
+    int looks_left = kMostLooks;
+    std::optional<std::chrono::steady_clock::time_point> look_again{};
     bool own_sounds_known = false, own_sounds_on = false, mods_were_open = false;
     const auto look_for_own_sounds = [&] {
         const bool open = stack.has("mods");
         const bool closed = std::exchange(mods_were_open, open) && !open;
-        if (classic_mode || (own_sounds_known && !closed && own_sounds_on == comfort.comforts.own_sounds)) {
+        const bool same = own_sounds_known && !closed && own_sounds_on == comfort.comforts.own_sounds;
+        const bool again = look_again && looks_left > 0 && std::chrono::steady_clock::now() >= *look_again;
+        if (classic_mode || (same && !again)) {
             return;
         }
+        looks_left = same ? looks_left - 1 : kMostLooks;
         own_sounds_known = true;
         own_sounds_on = comfort.comforts.own_sounds;
-        game_sound.set_own_sounds(find_own_sounds(options, session));
+        const FoundSounds found = find_own_sounds(options, session, same ? std::chrono::milliseconds{0} : kPatience);
+        look_again.reset();
+        if (found.held) {
+            look_again = std::chrono::steady_clock::now() + kLookAgain;
+        }
+        game_sound.set_own_sounds(found.sounds);
     };
     const auto sync_game_audio = [&]() {
         look_for_own_sounds();

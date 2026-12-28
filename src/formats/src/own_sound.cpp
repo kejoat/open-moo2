@@ -215,6 +215,16 @@ Expected<WavShape, SoundProblem> read_wav_shape(const ByteSource& file, bool mus
                                           out.rate, kLowestSoundRate, kHighestSoundRate));
             }
         } else if (begins(chunk, "data")) {
+            if (at > kLatestSound) {
+                return refuse(
+                    file, SoundFault::unsupported,
+                    std::format("{} bytes of other things stand before the sound, at most {} are allowed; save "
+                                "it without a picture and notes",
+                                at, kLatestSound),
+                    std::format("vor dem Ton stehen {} Bytes mit anderem, erlaubt sind höchstens {}; "
+                                "speichere ihn ohne Bild und Notizen",
+                                at, kLatestSound));
+            }
             data = true;
             out.data_at = at + chunk.size();
             out.data_bytes = size;

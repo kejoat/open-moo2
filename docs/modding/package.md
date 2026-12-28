@@ -48,7 +48,7 @@ and DETAILS in the window name them.
 | | |
 |---|---|
 | the file; everything in it together | 64 MiB; 256 MiB |
-| files in it; a file of words or numbers; a sound or picture | 500; 1 MiB; 32 MiB |
+| files in it; a file of words or numbers; a sound; music or a picture | 500; 1 MiB; 4 MiB; 32 MiB |
 | mods in the folder `mods` | 200 |
 | growth when unpacked | at most 100 times (files above 64 KiB) |
 | names | small letters, digits, `_`, `-`, one ending; only the folders above |

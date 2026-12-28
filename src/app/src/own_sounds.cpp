@@ -31,8 +31,10 @@ constexpr std::size_t kMostEntries = 1000;  // of a folder that are looked at
 constexpr std::size_t kMostTold = 1000, kLongestReason = 300;
 // Kinds of sound that other programs know, so the player hears why nothing happens. Everything else in the folder, a
 // text or a picture, is his own business.
-constexpr std::array<std::string_view, 9> kOtherKinds{".ogg", ".oga", ".opus", ".flac", ".mp3",
-                                                      ".m4a", ".aac", ".wma",  ".aif"};
+constexpr std::array<std::string_view, 10> kOtherKinds{".ogg", ".oga", ".opus", ".flac", ".mp3",
+                                                       ".m4a", ".aac", ".wma",  ".aif",  ".aiff"};
+// Unpacked pieces stay in memory up to so many bytes of their files, the one played longest ago goes first.
+constexpr std::uint64_t kMostUnpacked = std::uint64_t{64} << 20;
 
 std::optional<RefusedSound>& refused_sound() {
     static std::optional<RefusedSound> first;
@@ -76,38 +78,97 @@ std::string mark_of(const fs::path& file, const std::string& inside) {
     return std::format("{}|{}|{}|{}", path_to_text(file), inside, size, time);
 }
 
-using Opened = std::shared_ptr<const audio::OwnSound>;
+using Opened = audio::OwnSounds::Opened;
 
 // Opens a file of a mod or of the player; everything about it is checked again, for it may have changed.
-Opened open_sound(const package::PackedPlace& place, const std::string& name, bool music) {
+Opened open_sound(const package::PackedPlace& place, const std::string& name, bool music,
+                  Patience* patience = nullptr) {
     try {
-        auto bytes = package::open_packed(place);
+        auto bytes = package::open_packed(place, patience);
         if (!bytes) {
-            refuse(place.file, name, SoundFault::unreadable, bytes.error().text.en);
-            return nullptr;
+            refuse(place.file, name, bytes.error().held ? SoundFault::unreadable : SoundFault::cut_off,
+                   bytes.error().text.en);
+            return {.held = bytes.error().held};
         }
         auto sound = audio::OwnSound::open(std::move(*bytes), music);
         if (!sound) {
             refuse(place.file, name, sound.error().fault, sound.error().en);
-            return nullptr;
+            return {.held = sound.error().fault == SoundFault::unreadable};
         }
-        return std::move(*sound);
+        return {.sound = std::move(*sound)};
     } catch (const std::exception& e) {  // no memory for it
         refuse(place.file, name, SoundFault::unreadable, e.what());
-        return nullptr;
+        return {};
     }
 }
 
-void add(audio::OwnSounds& out, const formats::SoundPlace& what, package::PackedPlace where, std::string name) {
+// Pieces that had to be unpacked, so that it is done once and not each time they begin.
+class UnpackedMusic {
+public:
+    [[nodiscard]] std::shared_ptr<const audio::OwnSound> find(const std::string& mark) {
+        const auto at = std::ranges::find(all_, mark, &One::mark);
+        if (at == all_.end() || at->sound->state() == audio::OwnSound::State::damaged) {
+            return nullptr;
+        }
+        std::rotate(at, at + 1, all_.end());
+        return all_.back().sound;
+    }
+    void keep(const std::string& mark, std::shared_ptr<const audio::OwnSound> sound, std::uint64_t bytes) {
+        // One that was left before it was there holds its file open: nobody else could replace it.
+        std::erase_if(all_, [&mark](const One& o) {
+            return o.mark == mark || o.sound->state() != audio::OwnSound::State::ready;
+        });
+        all_.push_back({.mark = mark, .sound = std::move(sound), .bytes = bytes});
+        std::uint64_t sum = 0;
+        for (const One& o : all_) {
+            sum += o.bytes;
+        }
+        while (sum > kMostUnpacked && all_.size() > 1) {
+            sum -= all_.front().bytes;
+            all_.erase(all_.begin());
+        }
+    }
+
+private:
+    struct One {
+        std::string mark{};
+        std::shared_ptr<const audio::OwnSound> sound{};
+        std::uint64_t bytes = 0;
+    };
+    std::vector<One> all_{};  // the one played last at the end
+};
+
+void add(audio::OwnSounds& out, const formats::SoundPlace& what, const package::PackedPlace& where,
+         const std::string& name, const std::shared_ptr<UnpackedMusic>& unpacked) {
     auto& all = what.music ? out.music : out.effects;
-    std::string mark = mark_of(where.file, name);
-    all[what.number] = {.mark = std::move(mark),
-                        .open = [where = std::move(where), name = std::move(name), music = what.music] {
-                            return open_sound(where, name, music);
-                        }};
+    const std::string mark = mark_of(where.file, name);
+    const bool packed = !where.packed.empty();
+    all[what.number] = {
+        .mark = mark,
+        .open = [where, name, mark, unpacked, keep = packed && what.music, music = what.music]() -> Opened {
+            if (auto known = keep ? unpacked->find(mark) : nullptr) {
+                return {.sound = std::move(known)};
+            }
+            Opened opened = open_sound(where, name, music);
+            if (keep && opened.sound) {
+                unpacked->keep(mark, opened.sound, where.size);
+            }
+            return opened;
+        },
+        .packed = packed,
+        .is_damaged = [where,
+                       name] { refuse(where.file, name, SoundFault::cut_off, "damaged: its check sum is wrong"); }};
 }
 
-void sounds_of_mods(const Options& options, const Session& session, audio::OwnSounds& out) {
+// One look: the list, the wait for held files, and whether there were some that did not come free.
+struct Look {
+    std::shared_ptr<audio::OwnSounds> out = std::make_shared<audio::OwnSounds>();
+    std::shared_ptr<Patience> patience{};
+    std::shared_ptr<UnpackedMusic> unpacked{};
+    bool held = false;
+};
+
+void sounds_of_mods(const Options& options, const Session& session, Look& look) {
     const auto on = [](const std::string& wish) {
         const auto read = ModWish::read(wish);
         return read && read->on;
@@ -115,16 +176,19 @@ void sounds_of_mods(const Options& options, const Session& session, audio::OwnSo
     if (options.no_mods || (options.mods.empty() && std::ranges::none_of(session.mods, on))) {
         return;
     }
-    const ModShelf shelf = look_at_mods(options, session);
+    const ModShelf shelf = look_at_mods(options, session, true, look.patience);
+    look.held = look.held || !shelf.not_all.en.empty() || std::ranges::any_of(shelf.files, [](const ModFile& f) {
+                    return f.wanted && std::ranges::any_of(f.read.problems, &package::Problem::held);
+                });
     for (const std::size_t i : shelf.order) {
         for (const mods::ModSound& s : shelf.files[i].read.mod->sounds) {
-            add(out, *s.place, s.where, s.file);
+            add(*look.out, *s.place, s.where, s.file, look.unpacked);
         }
     }
 }
 
 // The player's folder: names in small and large letters, for his system may not tell them apart.
-void sounds_of_folder(const fs::path& folder, bool music, audio::OwnSounds& out) {
+void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(folder, ec)) {
         return;
@@ -139,6 +203,7 @@ void sounds_of_folder(const fs::path& folder, bool music, audio::OwnSounds& out)
     }
     if (ec) {
         tell(true, std::format("own sounds: {} cannot be read: {}", log::path_str(folder), ec.message()));
+        look.held = true;
     }
     std::ranges::sort(files);
     std::size_t used = 0;
@@ -158,8 +223,10 @@ void sounds_of_folder(const fs::path& folder, bool music, audio::OwnSounds& out)
         }
         const std::uintmax_t size = fs::file_size(file, ec);
         const package::PackedPlace where{.file = file, .size = ec ? 0 : std::uint64_t{size}};
-        if (open_sound(where, {}, music)) {
-            add(out, *place, where, {});
+        const Opened opened = open_sound(where, {}, music, look.patience.get());
+        look.held = look.held || opened.held;
+        if (opened.sound) {
+            add(*look.out, *place, where, {}, look.unpacked);
             ++used;
         }
     }
@@ -180,25 +247,28 @@ fs::path own_sounds_folder(const fs::path& save_dir, bool music) {
     if (!saves.has_filename()) {  // written with a slash at its end
         saves = saves.parent_path();
     }
-    return saves.parent_path() / (music ? "music" : "sounds");
+    return saves.parent_path() / "own-sounds" / (music ? "music" : "sounds");
 }
 
-std::shared_ptr<const audio::OwnSounds> find_own_sounds(const Options& options, const Session& session) {
+FoundSounds find_own_sounds(const Options& options, const Session& session, std::chrono::milliseconds patience) {
     if (!session.program_is_remake() || !session.comforts.own_sounds) {
-        return nullptr;
+        return {};
     }
-    auto out = std::make_shared<audio::OwnSounds>();
+    static const auto unpacked = std::make_shared<UnpackedMusic>();
+    Look look{.patience = std::make_shared<Patience>(patience), .unpacked = unpacked};
     try {
-        sounds_of_mods(options, session, *out);
+        sounds_of_mods(options, session, look);
         for (const bool music : {true, false}) {
-            sounds_of_folder(own_sounds_folder(session.save_dir, music), music, *out);
+            sounds_of_folder(own_sounds_folder(session.save_dir, music), music, look);
         }
     } catch (const std::exception& e) {  // a name that cannot be written, or no memory
         tell(true, std::format("own sounds not used: {}", log::untrusted(e.what(), kLongestReason)));
-        return nullptr;
+        return {};
     }
-    OPENMOO2_LOG_DEBUG("app", "own sounds: {} pieces of music, {} effects", out->music.size(), out->effects.size());
-    return out->music.empty() && out->effects.empty() ? nullptr : out;
+    const audio::OwnSounds& all = *look.out;
+    OPENMOO2_LOG_DEBUG("app", "own sounds: {} pieces of music, {} effects, held={}", all.music.size(),
+                       all.effects.size(), look.held);
+    return {.sounds = all.music.empty() && all.effects.empty() ? nullptr : look.out, .held = look.held};
 }
 
 std::optional<RefusedSound> take_refused_sound() {

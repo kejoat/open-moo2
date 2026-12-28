@@ -5,16 +5,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 
 namespace openmoo2::audio {
 namespace {
 
 constexpr float kSilenceU8 = 128.0F, kFullU8 = 128.0F, kFullS16 = 32768.0F;
-constexpr std::size_t kMostWindows = 100;        // of a sound that are looked at
-constexpr std::uint32_t kWindowsInSecond = 20;   // so 50 ms each
-constexpr double kQuieter = 0.1;                 // of the strongest window's power: what is below does not count
-constexpr double kUsual = 0.12, kLoudest = 2.0;  // about as loud as the game's music; the most that is added
-constexpr double kNothing = 1.0 / 4096.0;        // silence
+constexpr std::size_t kMostWindows = 300;         // of a sound that are looked at; more than the longest effect has
+constexpr std::uint64_t kUnpackStep = 64 * 1024;  // bytes, between two looks at the clock
+constexpr std::uint32_t kWindowsInSecond = 20;    // so 50 ms each
+constexpr double kQuieter = 0.1;                  // of the strongest window's power: what is below does not count
+constexpr double kUsual = 0.12, kLoudest = 2.0;   // about as loud as the game's music; the most that is added
+constexpr double kNothing = 1.0 / 4096.0;         // silence
+
+// By chance one of the first `count` numbers.
+std::uint64_t any_of_first(std::uint64_t count) {
+    static std::mt19937_64 numbers{std::random_device{}()};
+    return count <= 1 ? 0 : std::uniform_int_distribution<std::uint64_t>{0, count - 1}(numbers);
+}
 
 float sample_u8(std::uint8_t byte) noexcept {
     return (static_cast<float>(byte) - kSilenceU8) / kFullU8;
@@ -29,6 +37,28 @@ Expected<std::shared_ptr<const OwnSound>, formats::SoundProblem> OwnSound::open(
         return Unexpected<formats::SoundProblem>{shape.error()};
     }
     return std::shared_ptr<const OwnSound>{new OwnSound(std::move(file), *shape)};
+}
+
+OwnSound::OwnSound(std::shared_ptr<const formats::ByteSource> file, const formats::WavShape& shape)
+    : file_(std::move(file)), packed_(std::dynamic_pointer_cast<const formats::EntrySource>(file_)), shape_(shape) {}
+
+OwnSound::State OwnSound::state() const noexcept {
+    using Packed = formats::EntrySource::State;
+    if (!packed_ || packed_->state() == Packed::whole) {
+        return State::ready;
+    }
+    return packed_->state() == Packed::damaged ? State::damaged : State::more;
+}
+
+OwnSound::State OwnSound::prepare(std::chrono::microseconds time) const {
+    const auto until = std::chrono::steady_clock::now() + time;
+    while (state() == State::more) {
+        packed_->unpack(kUnpackStep);
+        if (std::chrono::steady_clock::now() >= until) {
+            break;
+        }
+    }
+    return state();
 }
 
 bool OwnSound::read(std::uint64_t first, std::size_t count, float gain, std::vector<float>& out) const {
@@ -72,7 +102,8 @@ double loudness(std::uint64_t frames, std::uint32_t rate,
     };
     std::vector<Window> windows;
     for (std::uint64_t n = 0; n < looked_at; ++n) {
-        const std::uint64_t first = n * all / looked_at * length;
+        const std::uint64_t from = n * all / looked_at;
+        const std::uint64_t first = (from + any_of_first((n + 1) * all / looked_at - from)) * length;
         const std::vector<float> window = read(first, static_cast<std::size_t>(std::min(length, frames - first)));
         double sum = 0.0;
         for (const float sample : window) {
@@ -113,7 +144,7 @@ double loudness_u8(std::span<const std::uint8_t> samples, std::uint32_t channels
 
 float gain_for(double own, double wanted) noexcept {
     if (own < kNothing) {
-        return 1.0F;  // silence is what its author wants
+        own = 1.0;  // silence stays silence; and if there is something loud in it all the same, it does no harm
     }
     return static_cast<float>(std::min((wanted < kNothing ? kUsual : wanted) / own, kLoudest));
 }

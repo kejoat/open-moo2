@@ -55,15 +55,13 @@ Expected<Bytes, ReadError> read_whole(const std::filesystem::path& file, std::ui
 
 // The same with patience for a file another program holds.
 template <class Bytes>
-Expected<Bytes, ReadError> read_patiently(const std::filesystem::path& file, std::uint64_t most,
-                                          std::chrono::milliseconds patience) {
+Expected<Bytes, ReadError> read_patiently(const std::filesystem::path& file, std::uint64_t most, Patience& patience) {
     const auto start = std::chrono::steady_clock::now();
     const auto waited = [&start] {
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
     };
     auto read = read_whole<Bytes>(file, most);
-    while (!read && read.error().why == ReadError::Why::unreadable && patience > std::chrono::milliseconds::zero() &&
-           wait_for_next_try(start + patience)) {
+    while (!read && read.error().why == ReadError::Why::unreadable && patience.wait()) {
         read = read_whole<Bytes>(file, most);
         if (read) {
             OPENMOO2_LOG_INFO("core", "'{}' could be read after {} ms", log::path_str(file), waited().count());
@@ -73,6 +71,19 @@ Expected<Bytes, ReadError> read_patiently(const std::filesystem::path& file, std
 }
 
 }  // namespace
+
+bool Patience::wait() {
+    constexpr std::chrono::seconds kNextLook{5};
+    if (all_ <= std::chrono::milliseconds::zero()) {
+        return false;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last_ > kNextLook) {
+        until_ = now + all_;
+    }
+    last_ = now;
+    return wait_for_next_try(until_);
+}
 
 std::string ReadError::text() const {
     switch (why) {
@@ -104,11 +115,21 @@ std::string ReadError::text_de() const {
 
 Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file, std::uint64_t most,
                                                                std::chrono::milliseconds patience) {
+    Patience one{patience};
+    return read_patiently<std::vector<std::uint8_t>>(file, most, one);
+}
+Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file, std::uint64_t most,
+                                                               Patience& patience) {
     return read_patiently<std::vector<std::uint8_t>>(file, most, patience);
 }
 
 Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most,
                                                 std::chrono::milliseconds patience) {
+    Patience one{patience};
+    return read_patiently<std::string>(file, most, one);
+}
+Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most,
+                                                Patience& patience) {
     return read_patiently<std::string>(file, most, patience);
 }
 

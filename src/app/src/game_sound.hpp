@@ -219,7 +219,7 @@ private:
         bool loop = false;
         std::shared_ptr<const audio::OwnSound> own{};  // then there are no `samples`
         std::string mark{};                            // of that file
-        float gain = 1.0F;                             // makes it as loud as the game's own
+        double loudness = 0.0;                         // of the game's own, which it shall have; 0 = there is none
     };
     [[nodiscard]] std::optional<Track> find_track(audio::TrackId track, bool loop) const;
     [[nodiscard]] std::optional<Track> original_track(audio::TrackId track, bool loop) const;
@@ -235,14 +235,26 @@ private:
     [[nodiscard]] std::size_t track_second() const noexcept { return std::size_t{format_.rate} * track_frame(); }
     [[nodiscard]] bool queue_track(std::size_t from, std::size_t count);  // false: its file cannot be read any more
     void own_track_failed();                                              // the game's own takes over
+    // Whether the running piece has to be unpacked before it is heard; silence meanwhile, and its way up waits, too.
+    [[nodiscard]] bool track_waits() const {
+        return own_ && music_sink_->is_clock() && own_->state() == audio::OwnSound::State::more;
+    }
+    void measure_track();                         // once it is there: how loud it has to be
+    void prepare_own();                           // a little of what is packed, at each pass
+    void end_or_next(std::optional<Track> next);  // the running piece ends at once
 
     // An effect ready to be played: of the player's data, or of a file.
     struct OwnEffect {
         std::shared_ptr<const std::vector<float>> samples{};
         audio::PcmFormat format{};
     };
-    [[nodiscard]] const OwnEffect* own_effect(std::uint8_t entry, std::span<const std::uint8_t> original,
-                                              const audio::PcmFormat& original_format);
+    [[nodiscard]] const OwnEffect* own_effect(std::uint8_t entry);
+    // Null when it is packed and there is more to do than fits between two pictures; then it goes on at the next
+    // passes.
+    [[nodiscard]] const OwnEffect* make_own_effect(std::uint8_t entry, std::chrono::microseconds time);
+    // The samples of the player's data; a format without a rate = there are none, `fault` says why.
+    [[nodiscard]] std::pair<std::span<const std::uint8_t>, audio::PcmFormat> original_effect(std::uint8_t entry,
+                                                                                             std::string& fault) const;
     bool open_track(const Track& track);  // begins it in silence, it comes up from there
     void close_music();
     void feed();
@@ -273,12 +285,16 @@ private:
 
     std::shared_ptr<const audio::OwnSounds> own_sounds_{};
     std::set<std::pair<bool, std::uint16_t>> failed_{};  // music or not, and its number: files that cannot be used
-    std::map<std::uint8_t, OwnEffect> own_effects_{};    // those played so far
+    std::map<std::uint8_t, OwnEffect> own_effects_{};    // those that are ready
+    std::vector<std::uint8_t> to_prepare_{};             // packed effects, the next one last
+    std::map<std::uint8_t, std::shared_ptr<const audio::OwnSound>> preparing_{};  // those that have begun
 
     // The running track.
     audio::TrackId track_id_ = 0;
     std::shared_ptr<const audio::OwnSound> own_{};
     std::string own_mark_{};
+    double own_loudness_ = 0.0;  // it shall have
+    bool own_measured_ = false;
     float own_gain_ = 1.0F;
     std::span<const std::uint8_t> samples_{};
     audio::PcmFormat format_{};
