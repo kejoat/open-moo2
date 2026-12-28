@@ -1149,3 +1149,16 @@ TEST_CASE("running rules: own prices for the designs repair what was priced with
     REQUIRE(app::change_running_rules(s, turned(with, "fix.design.own_prices")).empty());
     CHECK(stored(s, 1).prices == first.prices);
 }
+
+TEST_CASE("running rules: new design prices at once repair what is stored old (#2089)", "[app][rules][running]") {
+    const auto tables = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(tables.has_value());
+    const Ids before{"opt.research.repeat_each_tech"};
+    Game g = armed_game("rules-research-prices", *tables, false, before);
+    app::Session& s = g.session;
+    const Ids with = turned(s.sidecar->options, "fix.design.research_prices");
+    // The stored price of the second human is not what the design costs now.
+    REQUIRE(stored(s, 1).prices != prices_due(s, with, 1));
+    REQUIRE(app::change_running_rules(s, with).empty());
+    CHECK(stored(s, 1).prices == prices_due(s, with, 1));
+}

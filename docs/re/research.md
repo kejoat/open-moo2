@@ -74,6 +74,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
 - `chance(acc', cost)` in percent: 0 when `acc' <= cost` (or cost <= 0), else `(acc' - cost) * 100 / cost` (32-bit multiply, C
   division truncating), **capped at 100, raised to at least 1**. A field is therefore **never completed in the turn the points
   merely reach the cost**; completion is random once the points exceed the cost, with the percent of excess as the chance.
+  The Remake keeps the whole product, so very many points do not turn the chance negative (original-bugs R197).
 - **Surplus is lost** (the Remake's rule option `opt.research.keep_surplus` keeps it): completion sets `acc` to 0 (verified (run): 1000 collected on a cost-80 field -> 0).
 - A new target **does not reset** `acc`: the code never writes +0x1EB when a target is chosen (all accesses scanned), so points
   already collected carry over to the next target (verified for the AI re-selection; the human dialog also only sets the two target bytes, section 4.1).
@@ -84,7 +85,8 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
 
 **3.2 Giving a field (`complete_field`, verified (oracle) and (run)).**
 - A **repeatable field** only raises its counter (+0x1D1 + f, u8). The target stays, so the player researches it again for 10000
-  RP more (verified (run): counter 2 -> 3, target unchanged).
+  RP more (verified (run): counter 2 -> 3, target unchanged). The stored designs keep their price, although the parts
+  a level shrinks are cheaper from now on (Remake: `fix.design.research_prices`, original-bugs R198).
 - Any other field: (1) its state becomes 3, the **next field becomes 2**, and the chain keeps advancing while the new current
   field has **no selectable app (state 1)** and is below 0x4B (such fields are completed and skipped at once). (2) Apps given:
   **Free-research players and the six special fields get every app of the field that is state 1** (fields 22, 55, 57 also run one extra

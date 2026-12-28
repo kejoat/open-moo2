@@ -153,6 +153,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Wer Kriegsschiffe bauen kann, kann sie auch umrüsten."},
     {"fix.design.refit_value", "The value of a refitted ship follows the technologies of its owner.",
      "Der Wert eines umgerüsteten Schiffs richtet sich nach der Technologie des Besitzers."},
+    {"fix.design.research_prices", "Your stored designs get the new price as soon as research makes ships cheaper.",
+     "Deine Entwürfe kosten sofort weniger, wenn die Forschung Schiffe billiger macht."},
     {"fix.design.tech_of_player_zero",
      "Computer players design ships by their own technologies, not by those of player 1.",
      "Computergegner entwerfen mit ihrer eigenen Technologie, nicht mit der von Spieler 1."},

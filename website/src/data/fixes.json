@@ -9572,8 +9572,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Shows the price of the refit above the design you point at. Remake only, because it adds a line to a window.",
-				"de": "Zeigt den Preis des Umrüstens über dem Entwurf, auf den du zeigst. Nur im Remake, weil eine Zeile in einem Fenster dazukommt."
+				"en": "Shows the price of the refit above the design you point at, and on the design screen of a refit. Remake only, because it changes what windows of the original show.",
+				"de": "Zeigt den Preis des Umrüstens über dem Entwurf, auf den du zeigst, und im Entwurfsbildschirm eines Umrüstens. Nur im Remake, weil sich ändert, was Fenster des Originals zeigen."
 			},
 			"play": "no",
 			"default": {
@@ -9604,6 +9604,15 @@
 					"event": "built",
 					"issue": 776,
 					"commit": null
+				},
+				{
+					"date": "2026-12-28",
+					"event": "changed",
+					"issue": 2090,
+					"note": {
+						"en": "The design screen of a refit shows the price of the refit, too.",
+						"de": "Auch der Entwurfsbildschirm eines Umrüstens zeigt den Preis des Umrüstens."
+					}
 				}
 			]
 		},
@@ -15780,6 +15789,106 @@
 					"date": "2026-12-28",
 					"event": "found",
 					"issue": 2067
+				}
+			]
+		},
+		{
+			"id": "fix.design.research_prices",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "New prices of your designs at once",
+				"de": "Neue Preise deiner Entwürfe sofort"
+			},
+			"sees": {
+				"en": "The design screen shows that a ship got cheaper, but the build list still asks the old price.",
+				"de": "Der Entwurfsbildschirm zeigt, dass ein Schiff billiger wurde, die Bauliste verlangt aber weiter den alten Preis."
+			},
+			"when": {
+				"en": "After a level of a repeatable field, the second feudal government, a few technologies or a field finished right after a gain, until a technology renews your designs.",
+				"de": "Nach einer Stufe eines wiederholbaren Gebiets, der zweiten Feudalregierung, einigen Technologien oder einem gleich nach einem Zugewinn fertigen Gebiet, bis eine Technologie deine Entwürfe erneuert."
+			},
+			"right": {
+				"en": "A design costs the same everywhere: in the design screen, the build list and the queue.",
+				"de": "Ein Entwurf kostet überall dasselbe: im Entwurfsbildschirm, in der Bauliste und in der Warteschlange."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Your stored designs get the new price at once. Ships already ordered keep theirs; computer players stay as they are.",
+				"de": "Deine gespeicherten Entwürfe bekommen den neuen Preis sofort. Schon bestellte Schiffe behalten ihren; Computergegner bleiben, wie sie sind."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-28",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R198"
+			},
+			"issue": 2089,
+			"commit": null,
+			"built": "2026-12-28",
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2082
+				},
+				{
+					"date": "2026-12-28",
+					"event": "built",
+					"issue": 2089,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "none.research.chance_wraps",
+			"state": "kept",
+			"group": "research",
+			"title": {
+				"en": "A research with enormously many points is not finished",
+				"de": "Eine Forschung mit ungeheuer vielen Punkten wird nicht fertig"
+			},
+			"sees": {
+				"en": "A project has far more points than it needs and still no chance to be finished.",
+				"de": "Ein Vorhaben hat weit mehr Punkte als nötig und trotzdem keine Chance, fertig zu werden."
+			},
+			"when": {
+				"en": "From about 21 million points beyond the cost, which only changed rules reach.",
+				"de": "Ab etwa 21 Millionen Punkten über den Kosten, die nur geänderte Regeln erreichen."
+			},
+			"right": {
+				"en": "Enough points finish the project.",
+				"de": "Genug Punkte beenden das Vorhaben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The Remake counts in full, without a switch. Classic keeps the original's arithmetic.",
+				"de": "Das Remake rechnet voll, ohne Schalter. Classic rechnet wie das Original."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-28",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R197"
+			},
+			"issue": 2088,
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2082
 				}
 			]
 		}

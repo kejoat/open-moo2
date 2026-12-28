@@ -153,6 +153,9 @@ ShipDesignView DesignEditor::view() const {
         const auto least = static_cast<int>(sd.govt_discount(player_, hull_cost / 2));
         const int old_cost = sd.slot_copy(player_, slot_).i16(0, kDCost);
         v.cost = std::max(least, static_cast<int>(within16(rules_->stop_sums, (s16(v.cost) - old_cost) * 2)));
+        if (rules_->refit_price_shown) {  // what the queue will charge, from the first look on
+            v.cost = refit_price();
+        }
         v.refit = true;
     }
     return v;

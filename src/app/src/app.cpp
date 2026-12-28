@@ -4765,8 +4765,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view, rules->research.fix_turns_shown);
-    const ui::ResearchChances chances = sim::research_chances(*state, session.viewer, *view);
+    const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view, rules->research.fix_turns_shown,
+                                                        rules->research.whole_numbers);
+    const ui::ResearchChances chances =
+        sim::research_chances(*state, session.viewer, *view, rules->research.whole_numbers);
     auto box = std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view));
     box->set_overlays(&session.overlays, turns, session.language);
     box->set_chances(&session.comforts.research_chance, chances);

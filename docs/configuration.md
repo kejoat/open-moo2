@@ -433,6 +433,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.design.own_prices: Computer players design ships at their own prices
 ##  * fix.design.refit_condition: Refit as soon as warships can be built
 ##    fix.design.refit_value: Value of a finished refit
+##    fix.design.research_prices: New prices of your designs at once
 ##    fix.design.tech_of_player_zero: Computer players design with their own technologies
 ##    fix.diplomacy.counter_overflow: Trust and protection stop at their limits
 ##    fix.diplomacy.demand_dear_tech: No valuable technology just for the asking

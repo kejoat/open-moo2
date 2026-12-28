@@ -46,6 +46,9 @@ struct ResearchRules {
     bool fix_repair_tech_offer = false;
     // fix.ui.repeat_cost_shown: a repeatable field shows the cost it really has (#779).
     bool fix_repeat_cost_shown = false;
+    // fix.design.research_prices: a repeat of a repeatable field and the government that research changes give the
+    // stored designs of a person their new price at once (#2082).
+    bool fix_research_prices = false;
     // fix.ui.research_turns: the estimate counts the turn that passes the cost once (#780).
     bool fix_turns_shown = false;
     // opt.research.keep_surplus: what lies beyond the cost waits for the next field (#706).
