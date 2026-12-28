@@ -48,9 +48,9 @@ not the numbers.
 The only place that says which of several states was written later (#1853; `written_at`, `written_order` in `kept_games.cpp`). *Continue*, the question "already further",
 the slots, the ways that stay and the page LOAD all ask it.
 
-**1. The time of the file says it, as long as both clocks were right.** A time that has not come yet (more than a minute ahead) comes from a clock that was ahead, a time before 2026
-of an `.omsave` from one that was far behind. Between a right time and a wrong one **nobody knows**. Two times that are both ahead come from one clock and are compared as usual. A clock that was wrong by less
-than that leaves no trace; its times count as right.
+**1. The time of the file says it, as long as both clocks were right.** A time that has not come yet (more than a minute ahead) comes from a clock that was ahead. A time before 2026 of a save this
+program has written (an `.omsave`, or a `.GAM` with its companion file) comes from one that was far behind; an original `.GAM` may simply be that old. Between a right time and a wrong one **nobody knows**. Two times
+that are both ahead are compared as usual. Two that are far behind are not: an empty battery begins at the same day every time. A clock that was wrong by less than that leaves no trace; its times count as right.
 
 **2. At equal times** (a folder that was copied) the further state of a game is the later one, else nobody knows. For an answer two states of one game with the same time and the same date are one.
 
@@ -59,12 +59,19 @@ than that leaves no trace; its times count as right.
 - a state counts as "written last" when no other one is surely later. After a wrong clock there can be two, and both are held among the five ways;
 - without orders a state goes only for one that is surely later.
 
-**4. An answer covers what lay there.** A NO covers the state it was said to and every state of that game in the folder that is surely older than it, each by its own time. So a state that is
-written, or put into the folder, afterwards is a new question, whatever the clock says then. A NO says nothing about a state of the other clock: that is the next question, at once. The same way counts that a
-damaged file was named. Whoever loads a save with a wrong time and plays on is later than it, and later than everything that is surely older than it: that is answered, too, but for a further state of the same game. All of it is remembered only when he has really played on.
+- where one of many has to make room (the eleventh game, the oldest backup) a time from far behind counts as just now. This is the only place that takes a side: what may be new does not go.
+
+**4. Every state that may be newer than the one opened is named, each at most once, whether he says YES or NO.** Named means the question is about it, or it is surely older than one that was named.
+- **NO** covers that state and every state of its game in the folder that is surely older, each by its own time. Then comes the next question, at once.
+- **YES** makes it the state the next question compares with. What he leaves for it was named in the question, and with it what is surely older than that or lies on the way to it. So a YES to a save of a wrong clock never hides the one played last.
+- A damaged save that may be newer is named, too. Without slot 10 and `CLOSED` a NO goes on to the next automatic save.
+- A further state that is surely older is no part of this: it stays a question of its own ("Continue asks"), after a YES at the next Continue.
+- A state that is written, or put into the folder, afterwards is a new question, whatever the clock says then. Whoever loads a save with a wrong time anywhere and plays on is later than it and than all it settles.
+
+All of it is remembered only when he has really played on. The questions say "may be newer" and "the other save" where nobody knows, and "saved while the clock was wrong" behind the state it is true of.
 
 **5. No time of a file is ever changed.** A kept copy has the time of its original, a wrong one too. The lists show and sort by the file's own date in both modes, as the original does
-([`../re/game-menu.md`](../re/game-menu.md)). A question about such a save says "saved while the clock was wrong" instead of a date.
+([`../re/game-menu.md`](../re/game-menu.md)).
 
 ## What is kept, and when
 
@@ -218,7 +225,7 @@ state of the same game** lies among the kept games, the saves of every turn, in 
 
 (In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again; and "on another way through the campaign" when the state stands on another branch, where the same number is another map, #1577; not for the same maps with other points.) YES loads the later one, NO or Escape the last save. What a NO covers: "Which one is newer", 4. It
 is remembered only **when he has really played on** (the next turn has ended). One entry for each game: the start of a hash of the game and the times of the files, not their names
-(`game_declined_states` in `[remembered]`, ten games with forty times each at most). Classic asks nothing, its log says it.
+(`game_declined_states` in `[remembered]`, ten games with a hundred times each at most). Classic asks nothing, its log says it.
 
 ## What lies in the folders today
 
@@ -254,7 +261,7 @@ Classic with and without kept games.
 | campaign | the last state of a map; an older attempt; the third map at turn 5 beside five tries on the first one; two branches with the same number of maps, reached with other points or variables; eight lost attempts beside the end of the first map; a branch with two maps beside five ways on another one; a map that was won and is tried again |
 | nothing beyond the limit | four players of a campaign with branches and two other games, 45 steps each, and one whose saves have lost their oldest orders: play, order, load any file, end a map, try again, change the game, write into two slots. After every writing each state that was in a file is still there or was passed on the way to one that is, found by going back turn by turn; else its game has all five places taken, and the state that went costs no more maps and turns than each that stays, worked out in the test itself (`tests/app/kept_ways_test.cpp`) |
 | without orders | a cut journal: older and newer than the state that was loaded |
-| which one is newer | slot 10 in both formats, `CLOSED`, `RESCUED`, a kept state and a numbered slot, each absent or with a right, an equal or a future time (every 41st of 4,095 rows; all of them with `openmoo2_tests "[wrong-clock-all]"`): everything that may be newer is named once, nothing is asked again after playing on, no state is lost, no time changed; the cases of #1853 by name (`tests/app/wrong_clock_test.cpp`) |
+| which one is newer | slot 10 in both formats, `CLOSED`, `RESCUED`, a kept state and a numbered slot, each absent or with a right, an equal, a future time or one of an empty battery, of one game or of two, with YES, NO and both in turn: whatever may be newer than the one opened was named, each at most once, nothing is dropped, no time changed (every 101st of 15,624 rows; all of them eight ways with `openmoo2_tests "[wrong-clock-all]"`); the cases of #1853 by name (`tests/app/wrong_clock_test.cpp`) |
 | a look writes nothing | load and leave by the menu and by the window, both modes; the file gone meanwhile; one order given |
 | two ways in turn | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file goes, whatever its time |
 | each game has its place | two games in turn; eleven games, the first one a backup that loads; a new game left after one turn, ten times; the running game among the oldest; equal times; a newer save in another slot; a kept file that is held; one that is damaged; a number used again by another program |

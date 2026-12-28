@@ -913,6 +913,7 @@ void Comforts::tick() {
     layer_.tick();
     if (!load_now_.empty()) {
         const std::filesystem::path path = std::exchange(load_now_, {});
+        const std::string answers = session_.own_files->declined;  // of a Continue just before; they still count
         auto map = load_into_session(options_, session_, path);
         if (!map) {
             OPENMOO2_LOG_WARN("app", "quick load: {}", map.error());
@@ -920,6 +921,9 @@ void Comforts::tick() {
             return;
         }
         OPENMOO2_LOG_INFO("app", "quick load of {} done", log::path_str(path));
+        if (session_.program_is_remake()) {
+            session_.own_files->declined = add_answers(answers, seen_by_loading(session_, path));
+        }
         stack_.reset(std::move(*map));
         message("game loaded", "Game loaded", "Spiel geladen");
     }
