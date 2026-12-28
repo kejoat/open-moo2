@@ -15076,8 +15076,8 @@
 				"de": "Je stärker deine größten Schiffe werden, desto weniger baut ein Computergegner mit schwachen Schilden dagegen, bis er aufhört. Siedler fliegen mit einem einzigen starken Schiff als Geleit in ein bewachtes System."
 			},
 			"when": {
-				"en": "Late in the game, when a single ship is stronger than 32767 against that empire.",
-				"de": "Spät in der Partie, wenn ein einzelnes Schiff gegen dieses Reich stärker ist als 32767."
+				"en": "Late in the game, when a single ship is stronger than 32767 against that empire, or very large fleets threaten its stars.",
+				"de": "Spät in der Partie, wenn ein einzelnes Schiff gegen dieses Reich stärker ist als 32767 oder sehr große Flotten seine Sterne bedrohen."
 			},
 			"right": {
 				"en": "The program itself lets a strength go up to 64000; other places read it in full.",

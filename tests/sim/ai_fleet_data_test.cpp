@@ -153,6 +153,53 @@ TEST_CASE("ai fleet data: warship list, fleet index, sighting and ship turns of 
     CHECK(at_star_2(9) == 7);
 }
 
+TEST_CASE("ai fleet data: a colony worth more than 32,767 is not below zero (#2031)", "[ai][fleets][fixes]") {
+    const Rules r = classic_rules();
+    const EconomyRules er = test::classic_economy_rules();
+    constexpr int kWorth = 0x9000;
+    for (const bool fix : {false, true}) {
+        INFO("repaired " << fix);
+        AiRules ar = test::classic_ai_rules();
+        ar.fix_strong_ships = fix;
+        EconomyState s;
+        test::init_base(s);
+        s.num_players = 2;
+        s.players.w8(1, 0x28, 3);
+        const int stars = 1;
+        s.stars.w16(0, 0xF, 100);
+        s.stars.w16(0, 0x11, 100);
+        s.stars.w8(0, 0x29, 0xFF);  // no wormhole
+        for (int j = 0; j < 5; ++j) {
+            s.stars.w16(0, 0x4A + 2 * j, 0xFFFF);
+        }
+        s.stars.w16(0, 0x4A, 0);
+        s.stars.w8(0, 0x38, 0x02);
+        s.planets.w16(0, 0, 0);
+        s.planets.w8(0, 2, 0);
+        s.planets.w8(0, 4, 3);
+        s.num_colonies = 1;
+        s.colonies.w8(0, 0, 1);
+        s.colonies.w16(0, 2, 0);
+        s.colonies.w8(0, 0x0A, 8);
+        Ai ai(s, er, ar);
+        ai.set_num_stars(stars);
+        ai.set_num_planets(1);
+        ai.data_pass(stars, r.movement.black_hole_radius);
+        ai.data().planet_base_worth[static_cast<std::size_t>(ai.data().planet_slots)] = kWorth;  // empire 1, planet 0
+        MovementState ms;
+        AiFleetData fd;
+        AiFleetEnv around;
+        around.num_stars = stars;
+        around.num_planets = 1;
+        AiFleets fleets(ai, ms, r.movement, r.leaders, fd, around);
+        fleets.data_tables();
+        const std::size_t at = 4 * fd.rows.at(0, 1);
+        const auto value = static_cast<std::uint32_t>(u16_at(fd.star_value, at)) |
+                           (static_cast<std::uint32_t>(u16_at(fd.star_value, at + 2)) << 16);
+        CHECK(value == (fix ? std::uint32_t{kWorth} : static_cast<std::uint32_t>(kWorth - 0x10000)));
+    }
+}
+
 TEST_CASE("ai fleet data: the threat of a star does not begin again at 0 (#1735)", "[ai][fleets][fixes]") {
     const Rules r = classic_rules();
     const EconomyRules er = test::classic_economy_rules();

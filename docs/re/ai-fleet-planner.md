@@ -81,9 +81,8 @@ Order of the pass (each step reads only what the steps before wrote):
   colonised stars (info +6; 1 when q has exactly one);
 - value = (sum of `colony_worth[k][e]` over every other planet k within 2 turns of the star (0xD3576(e, star, star of k,
   in range))) / 16 + the best colony's worth;
-- the fleet step that guards the stars adds the threats of all stars with a staging mark, times the war level + 1, to
-  the main staging star, in 32 bits too (`fix.ai.strong_ships` stops both numbers at the top, #2031);
 - `star_value` = value, `star_threat` = ((threat + 7) / 8) x ((value + 7) / 8) (unsigned 32-bit).
+  `fix.ai.strong_ships` stops it at the top, and takes the best colony's worth unsigned (#2031).
 
 **Quirks** (kept in the model where they change a compared table, otherwise kept safe and noted): the info sums of
 monster ships (owner 8 and above) are written behind the empire info table (into the star counters, which are cleared
@@ -366,7 +365,7 @@ the fleet is put there for a second trip plan and put back, the smallest sum of 
 **Idle fleets** (0xDA485):
 1. The stars that need ships: own stars with mask +0x41 (set by the staging weights, `ai-colonies.md` 6g) and no mark
    at turn 9. The sum of their threats (data table `star_threat`) times (war level + 1) is added to the staging star's
-   threat.
+   threat, in 32 bits; `fix.ai.strong_ships` stops the result at the top (#2031).
 2. Warships (kind 0, mode 0..2) without mission 1, 2, 4, 5, 6 or 7: those that may get orders (0xFF6BE: in orbit or
    ordered; on the way only with the lane technology or near a supply star) are free; the others add their strength
    (0xD7D53, below) to their destination when that is one of the stars.
