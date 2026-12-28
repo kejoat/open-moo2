@@ -496,6 +496,9 @@ struct ColoniseQuestion {
 // `settlers_together`: the game's fix.fleets.settlers_together (TurnSmallRules).
 [[nodiscard]] std::optional<ColoniseQuestion> next_colonise_question(const TurnState& state, PlayerId player,
                                                                      bool settlers_together = false);
+// Whether a colony ship of a person waits where it may really found a colony now: the empire holds the star, a planet
+// there takes a colony and a record is free. An earlier NO does not count: the fleet's button still settles (#2004).
+[[nodiscard]] bool colony_ship_has_place(const TurnState& state, const TurnRules& rules, PlayerId player);
 
 // The figures of the question that follows the choice of a planet for a colony (0xE5430): what a colonist of the empire
 // makes there without buildings, the penalties and the largest population.

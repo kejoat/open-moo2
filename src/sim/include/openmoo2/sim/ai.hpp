@@ -299,6 +299,8 @@ public:
     // The pass of every AI empire, highest first; returns the ships it took out of service (mode set to free,
     // slot 0xFFFF); the caller releases their officers.
     [[nodiscard]] std::vector<int> colonise_pass(int num_stars);
+    // Whether that step would found a colony with a ship of this computer empire as things stand (#2004).
+    [[nodiscard]] bool colony_ship_has_place(int empire, int num_stars) const;
 
     // ---- parts of the planner, public for tests
     // The library sort of the original's runtime (unstable: the order of equal items depends on the array's

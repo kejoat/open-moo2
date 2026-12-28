@@ -9881,8 +9881,8 @@
 				"de": "Sofort besiegt"
 			},
 			"sees": {
-				"en": "An empire has lost its last colony, but it is still in the game: you get the map back with nothing on it, and victory or defeat comes one turn late.",
-				"de": "Ein Reich hat seine letzte Kolonie verloren und ist trotzdem noch dabei: Du bekommst die Karte zurück und besitzt nichts mehr, und Sieg oder Niederlage kommen einen Spielzug zu spät."
+				"en": "An empire has lost its last colony, but it is still in the game: you get the map back without a colony, and victory or defeat comes one turn late.",
+				"de": "Ein Reich hat seine letzte Kolonie verloren und ist trotzdem noch dabei: Du bekommst die Karte ohne eine Kolonie zurück, und Sieg oder Niederlage kommen einen Spielzug zu spät."
 			},
 			"when": {
 				"en": "When the last colony goes with an exploding star or in a rising of conquered people. Both come after the battles, and only there does the game look for beaten empires.",
@@ -9894,8 +9894,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "The game looks for beaten empires a second time after the risings. Remake only: Classic keeps the order of the original.",
-				"de": "Das Spiel sucht nach den Aufständen ein zweites Mal nach besiegten Reichen. Nur im Remake: Classic behält die Reihenfolge des Originals."
+				"en": "The game looks for beaten empires a second time after the risings and spares whoever has a colony ship where it can settle. Remake only: Classic keeps the order of the original.",
+				"de": "Das Spiel sucht nach den Aufständen ein zweites Mal nach besiegten Reichen und verschont, wer ein Kolonieschiff dort hat, wo es siedeln kann. Nur im Remake: Classic behält die Reihenfolge des Originals."
 			},
 			"play": "only_then",
 			"default": {
