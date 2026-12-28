@@ -104,6 +104,9 @@ struct TacticalVolley {
     TacticalBeamShip from{};
     TacticalBeamShip to{};
 };
+// Whether a sound of a volley belongs to what the beam reaches (its shield or hull), not to the shot (#1979).
+[[nodiscard]] bool at_the_target(audio::Effect effect) noexcept;
+// A beam that goes back names the places of its sounds itself (EffectOrder::spot): the volley knows only its own way.
 // `art` may be null (tests without the player's data): the frames are counted as if it were there.
 [[nodiscard]] std::vector<TacticalBeamFrame> plan_beams(const TacticalVolley& volley, const TacticalBeamArt* art);
 // What a stack of missiles does to ship `volley.to` with its middle at (event.x, event.y): the shield lights up once
