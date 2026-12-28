@@ -411,6 +411,20 @@ TEST_CASE("wrong clock: beside a damaged save slot 10 is named, too (#2076)", "[
     }
 }
 
+TEST_CASE("wrong clock: a save he has said YES to is not named again after a damaged one (#2076)",
+          "[app][saves][wrong-clock]") {
+    Game g = running_game("openmoo2-clock-damaged-yes", kRemake);
+    put(g, "SAVE10.GAM", 35030, "a", -24h);
+    put(g, "SAVE10.omsave", 35060, "b", 24h * 7300);
+    put(g, "CLOSED.omsave", 35050, "c", 45min);
+    std::ofstream(g.root / "RESCUED.omsave", std::ios::binary) << "half a save";
+    fs::last_write_time(g.root / "RESCUED.omsave", fs::file_time_type::clock::now() - 20min);
+    const Walk walk = walk_through(g.session, "Y");
+    CHECK(walk.asked == Names{"SAVE10.GAM", "CLOSED.omsave"});
+    CHECK(walk.damaged == "RESCUED.omsave ");
+    CHECK(walk.opened.filename() == "CLOSED.omsave");
+}
+
 TEST_CASE("wrong clock: two evenings with an empty battery, and a game of Classic from such an evening",
           "[app][saves][kept][wrong-clock]") {
     constexpr std::chrono::minutes kYears = 24h * 2200;
