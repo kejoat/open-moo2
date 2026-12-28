@@ -50,11 +50,6 @@ Document sample(const char* name) {
     REQUIRE(document.has_value());
     return std::move(*document);
 }
-std::string only_map(const Work& work) {
-    const auto at = std::ranges::find(work.chart().stations, StationKind::map, &ChartStation::kind);
-    REQUIRE(at != work.chart().stations.end());
-    return at->id;
-}
 std::string added(Work& work, StationKind kind, const std::string& station) {
     const Work::Did did = work.add_station("add", kind, station);
     INFO(did.fault.en);
