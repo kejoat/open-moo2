@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -184,6 +186,47 @@ TEST_CASE("campaign chart: every ready-made story can be played to its end (need
             at = s->ways.empty() ? std::string{} : s->ways.front().to;
         }
     }
+}
+
+TEST_CASE("campaign chart: maps of a campaign with rules of its own are the ones the game makes (needs MOO2_LBX_DIR)",
+          "[app][editor][chart][review][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = unique_root("campaign-chart-rules");
+    fs::create_directories(root);
+    Program p(dir, root, save::SidecarMode::modern, Language::english);
+    open_chart(p);
+    p.press(ui::Key::character, 's');
+    for (int n = 0; n < 5 && p.stack.top()->name() == "campaign-editor"; ++n) {
+        p.press(ui::Key::escape);
+    }
+    REQUIRE(p.stack.top()->name() == "campaign-list");
+    // Written by hand: other rules, among them one that changes galaxies.
+    const std::vector<fs::path> made = app::campaigns_in(editor::work_folder(root));
+    REQUIRE(made.size() == 1);
+    std::string text;
+    {
+        std::ifstream in(made.front() / "campaign.json", std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    const std::string usual = "\"preset\": \"recommended\"";
+    REQUIRE(text.find(usual) != std::string::npos);
+    text.replace(text.find(usual), usual.size(), "\"preset\": \"none\", \"options\": [\"opt.galaxy.no_wormholes\"]");
+    std::ofstream(made.front() / "campaign.json", std::ios::binary | std::ios::trunc) << text;
+    p.press(ui::Key::tab);
+    p.press(ui::Key::tab);  // START, CHANGE
+    p.press(ui::Key::enter);
+    editor::Work& work = *p.session.editor_desk.lock()->work;
+    REQUIRE(work.another_galaxy("g", 4711).empty());  // the first map was made under the other rules
+    for (int n = 0; n < 2; ++n) {
+        REQUIRE(work.add_station("m", editor::StationKind::map, std::string_view{"map"}).fault.en.empty());
+    }
+    const std::vector<std::string> titles = play_to_the_end(p, '1');
+    CHECK(has(titles, "Map 2"));
+    CHECK(has(titles, "Map 3"));
+    CHECK(has(titles, "The end"));
 }
 
 // How long the galaxy of one map takes, which the chart looks at while nobody does anything. Hidden: run it by its tag.

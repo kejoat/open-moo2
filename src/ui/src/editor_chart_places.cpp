@@ -138,6 +138,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
             break;
         }
         case StationKind::choice: {
+            out.first_way = 0;  // all of them have room
             const auto count = static_cast<std::int32_t>(std::min(s.ways.size(), editor::kMostAnswers));
             const render::Rect buttons = box.up(kButtonHeight, kSocket);
             constexpr std::int32_t kGap = 16;
@@ -446,7 +447,7 @@ void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
     if (const auto& pick = place_->chart.pick) {
         const editor::ChartWay* way = editor::find_way(chart(), *pick);
         out.push_back({.id = kShowMe, .rect = at.show_me, .label = say({"Cancel", "Abbrechen"})});
-        if (way != nullptr && way->kind == WayKind::lost && !way->to.empty()) {
+        if (way != nullptr && way->kind == WayKind::lost && (!way->to.empty() || way->broken())) {
             out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Try again", "Noch einmal"})});
         }
         return;
@@ -473,7 +474,7 @@ void ChartScreen::key_spots(std::vector<Spot>& out, const Places& at) const {
         {{kBack, {"Back", "Zurück"}, true},
          {kUndo, {"Undo", "Rückgängig"}, !work().undo_name().empty()},
          {kRedo, {"Redo", "Erneut"}, !work().redo_name().empty()},
-         {kRemoveTask, {"Remove", "Entfernen"}, s != nullptr && chart().stations.size() > 1},
+         {kRemoveTask, {"Remove", "Entfernen"}, s != nullptr && !place_->chart.pick && chart().stations.size() > 1},
          {kShow, {"Show it", "Zeigen"}, words},
          {kHelp, {"Help", "Hilfe"}, true}}};
     for (std::size_t i = 0; i < keys.size(); ++i) {

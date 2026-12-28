@@ -40,6 +40,13 @@ std::size_t letters(std::string_view text) {
         std::ranges::count_if(text, [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
 }
 
+// Where a victory without a condition leads.
+std::string won_target(const editor::ChartStation& map) {
+    const auto way = std::ranges::find_if(
+        map.ways, [](const editor::ChartWay& w) { return w.kind == editor::WayKind::won && w.only_if.en.empty(); });
+    return way != map.ways.end() ? way->to : std::string{};
+}
+
 render::Point middle(render::Rect r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
@@ -134,8 +141,7 @@ bool EditorScreen::shows_end() const {
     }
     // On the chart every ending is a station of its own; here only one that belongs to this map alone.
     const editor::ChartStation* map = work().chart().find(plan().map);
-    const editor::ChartStation* end =
-        map != nullptr && !map->ways.empty() ? work().chart().find(map->ways.front().to) : nullptr;
+    const editor::ChartStation* end = map != nullptr ? work().chart().find(won_target(*map)) : nullptr;
     return plan().ends && end != nullptr && end->kind == editor::StationKind::ending;
 }
 
@@ -572,6 +578,7 @@ void EditorScreen::tell(std::string text) {
 }
 
 void EditorScreen::change(Bilingual step, editor::Plan to) {
+    leave_anyway_ = play_anyway_ = false;  // new work: the warning that it is not saved counts anew
     tell({});
     const std::vector<editor::Task> before = plan().tasks;
     if (std::string fault = desk_->work->change(say(step), std::move(to)); !fault.empty()) {
@@ -628,6 +635,7 @@ TextRule EditorScreen::rule(const Typed& typed) const {
 }
 
 void EditorScreen::store(const Typed& t) {
+    leave_anyway_ = play_anyway_ = false;
     tell({});  // what is wrong now is more important than what was said before
     using Text = editor::Work::Text;
     const Bilingual step = t.what == Text::title   ? Bilingual{"the name", "der Name"}
@@ -681,6 +689,7 @@ bool EditorScreen::text_key(const InputEvent& e) {
 // ---- goals --------------------------------------------------------------------------------------------------------
 
 void EditorScreen::set_field(const editor::Task& value, FieldKind field) {
+    leave_anyway_ = play_anyway_ = false;
     tell({});
     if (std::string fault = desk_->work->set_field(say({"a goal", "ein Ziel"}), value, field); !fault.empty()) {
         tell(std::move(fault));

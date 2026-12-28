@@ -22,6 +22,7 @@
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/editor/plain_words.hpp"
 #include "openmoo2/editor/work.hpp"
@@ -72,7 +73,8 @@ editor::GalaxyFacts facts_of(const save::SaveFile& game, const sim::GameState& s
 }
 
 // Makes the galaxy of a plan the way a campaign starts its map, so the author sees the very one the player will find.
-Expected<editor::GalaxyFacts, std::string> look_at_galaxy(const Options& options, Session& session, editor::Plan plan) {
+Expected<editor::GalaxyFacts, std::string> look_at_galaxy(const Options& options, Session& session, editor::Plan plan,
+                                                          const std::string& rules) {
     // Only what decides about the galaxy, with a goal that makes the campaign whole.
     plan.title = plan.begin = plan.end = "-";
     plan.fingerprint.clear();
@@ -80,9 +82,16 @@ Expected<editor::GalaxyFacts, std::string> look_at_galaxy(const Options& options
     for (editor::Rival& r : plan.rivals) {
         r.strength = editor::Strength::equal;
     }
-    const auto document = editor::new_document(plan);
+    auto document = editor::new_document(plan);
     if (!document) {
         return Unexpected<std::string>{document.error()};
+    }
+    if (auto said = parse_json(rules); !rules.empty() && said.value) {  // the campaign's own
+        if (const auto done = document->change(
+                "rules", {editor::set_value({std::string{"campaign.json"}, std::string{"rules"}}, *said.value)});
+            !done) {
+            return Unexpected<std::string>{done.error()};
+        }
     }
     auto package = campaign::open_package(document->files());
     if (!package) {
@@ -226,8 +235,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_editor(
         return say("There is no folder to keep campaigns in. Name one with --campaign-dir.",
                    "Es gibt keinen Ordner für Kampagnen. Nenne einen mit --campaign-dir.");
     }
-    const editor::Work::Look look = [&options, &session](const editor::Plan& plan) {
-        return look_at_galaxy(options, session, plan);
+    const editor::Work::Look look = [&options, &session](const editor::Plan& plan, const std::string& rules) {
+        return look_at_galaxy(options, session, plan, rules);
     };
     auto desk = std::make_shared<ui::EditorDesk>();
     if (folder) {
