@@ -599,9 +599,16 @@ CommandResult rename_ship(TurnState& ts, PlayerId player, const RenameShip& o) {
     const std::size_t first = o.name.find_first_not_of(' ');
     const std::size_t last = o.name.find_last_not_of(' ');
     const std::string name = first == std::string::npos ? std::string{} : o.name.substr(first, last - first + 1);
-    if (name.empty() || name.size() > kShipNameMax || name.find('\0') != std::string::npos) {
+    if (name.empty() || name.size() > kShipNameMax) {
         return refuse(CommandRefusal::not_allowed,
                       std::format("a ship name has 1 to {} characters, not {}", kShipNameMax, name.size()));
+    }
+    // Code 21 ends a text on the screen, the others are not drawn. No field takes one, but an order may name it.
+    const auto control = std::ranges::find_if(name, [](unsigned char c) { return c < 0x20 || c == 0x7F; });
+    if (control != name.end()) {
+        return refuse(CommandRefusal::bad_name,
+                      std::format("the ship name holds the control character {} at place {}",
+                                  static_cast<int>(static_cast<unsigned char>(*control)), control - name.begin() + 1));
     }
     OPENMOO2_LOG_DEBUG("sim", "empire {}: ship {} renamed ({} characters)", player, o.ship, name.size());
     for (std::size_t k = 0; k <= kShipNameMax; ++k) {
