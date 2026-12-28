@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/data_names.hpp"
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -28,9 +29,20 @@ unsigned unit_language(const Session& session) {
     return session.language == Language::german ? kGerman : 0U;
 }
 
-// A date for our own texts.
+int date_shift(const Session& session) noexcept {
+    if (!session.campaign || !session.campaign->package) {
+        return session.replay_date_shift;
+    }
+    const campaign::Station* const map = session.campaign->package->campaign.station(session.campaign->run.station);
+    return map != nullptr ? map->map.date - campaign::kUsualDate : 0;
+}
+
+// Dates for our own texts.
 std::string stardate_text(const Session& session, std::int64_t stardate_x10) {
-    return ui::stardate_words(stardate_x10, unit_language(session));
+    return stardate_text(session, stardate_x10, date_shift(session));
+}
+std::string stardate_text(const Session& session, std::int64_t stardate_x10, int shift) {
+    return ui::stardate_words(stardate_x10 + shift, unit_language(session));
 }
 
 }  // namespace openmoo2::app

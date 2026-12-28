@@ -124,11 +124,14 @@ public:
             case ConditionKind::self_fed:
                 return named(who, "Grow the food of every colony on its own ground",
                              "Jede Kolonie mit eigener Nahrung versorgen");
+            case ConditionKind::asked_for:
+                return pick(std::format("Talk to the empire {}", empire(c.whom)),
+                            std::format("Mit dem Reich {} sprechen", empire(c.whom)));
             case ConditionKind::guard_gone:
                 return pick(std::format("Free the system {} of its guard", place(c)),
                             std::format("Das System {} von seinem Wächter befreien", place(c)));
             case ConditionKind::turn_reached: {
-                const std::string date = stardate_text(n, c_.date_separator);
+                const std::string date = date_of(n);
                 return pick(std::format("Last until stardate {}", date),
                             std::format("Bis Sternzeit {} durchhalten", date));
             }
@@ -223,6 +226,9 @@ public:
             case ConditionKind::counter:
             case ConditionKind::goal:
             case ConditionKind::difficulty:
+            case ConditionKind::since_event:
+            case ConditionKind::since_goal:
+            case ConditionKind::since_scene:
                 break;
         }
         return story();
@@ -273,6 +279,10 @@ public:
                                         who.you ? "of yours" : std::format("of the empire {}", who.name)),
                             std::format("{} Kolonien {} versorgen sich selbst mit Nahrung", yes ? "Alle" : "Nicht alle",
                                         who.whose_de()));
+            case ConditionKind::asked_for:
+                return pick(
+                    std::format("You have {}talked to {} in this turn", yes ? "" : "not ", side(c.whom).whom_en()),
+                    std::format("Du hast in diesem Spielzug{} mit {} gesprochen", no, side(c.whom).whom_de()));
             case ConditionKind::guard_gone:
                 return pick(std::format("The guard of the system {} is {}", place(c), yes ? "gone" : "still there"),
                             std::format("Der Wächter des Systems {} ist {}", place(c), yes ? "fort" : "noch da"));
@@ -283,7 +293,7 @@ public:
             case ConditionKind::negation:
                 return c.parts.empty() ? std::string{} : fact(c.parts.front(), !yes);
             case ConditionKind::turn_reached: {
-                const std::string date = stardate_text(n, c_.date_separator);
+                const std::string date = date_of(n);
                 return pick(std::format("The stardate {} is {}reached", date, yes ? "" : "not "),
                             std::format("Die Sternzeit {} ist{} erreicht", date, no));
             }
@@ -389,6 +399,9 @@ public:
             case ConditionKind::counter:
             case ConditionKind::goal:
             case ConditionKind::difficulty:
+            case ConditionKind::since_event:
+            case ConditionKind::since_goal:
+            case ConditionKind::since_scene:
                 break;
         }
         return story();
@@ -406,12 +419,16 @@ public:
     }
     std::string until(const Number& turn) const {
         const std::int64_t n = turn.at(c_.level);
-        const std::string date = stardate_text(n, c_.date_separator);
+        const std::string date = date_of(n);
         return n > 0 ? pick(std::format(", by stardate {}", date), std::format(", bis Sternzeit {}", date))
                      : std::string{};
     }
 
 private:
+    // The end of a turn as the map shows it.
+    std::string date_of(std::int64_t turn) const {
+        return stardate_text(turn, c_.date_separator, c_.map != nullptr ? c_.map->date : kUsualDate);
+    }
     // ---- things that are counted ----
     static const Thing* thing(ConditionKind kind) {
         const auto found = std::ranges::find(kThings, kind, &Thing::kind);
@@ -681,9 +698,9 @@ private:
 
 }  // namespace
 
-std::string stardate_text(std::int64_t turn, char separator) {
-    constexpr std::int64_t kStart = 35000, kTenths = 10;
-    const std::int64_t date = kStart + turn;
+std::string stardate_text(std::int64_t turn, char separator, std::int64_t start) {
+    constexpr std::int64_t kTenths = 10;
+    const std::int64_t date = start + turn;
     return std::format("{}{}{}", date / kTenths, separator, date % kTenths);
 }
 

@@ -100,30 +100,25 @@ public:
                 missing(campaign::kClipNames.at(static_cast<std::size_t>(item.clip)), clip.error());
                 continue;
             }
-            if (item.lines.empty()) {
+            if (item.lines.empty() && !item.ask) {
                 continue;
             }
             if (item.room.kind == RoomKind::box) {
-                return box(index, boxes_of(item), 0);
+                return in_boxes(index, false);
+            }
+            if (item.lines.empty() && item.room.kind == RoomKind::leader) {
+                return question(index);
             }
             auto [screen, error] = item.room.kind == RoomKind::leader ? portrait(item, index) : room(item, index);
             if (screen) {
                 // A room fades in, as the screens of the game do; a portrait is only a box.
-                const bool fades = item.room.kind != RoomKind::leader;
+                const bool fades = item.room.kind != RoomKind::leader && !item.there;
                 return ui::Transition::push(std::move(screen)).fading(fades, fades);
             }
             missing(std::format("room {} {} {}", static_cast<int>(item.room.kind), item.room.race, item.room.leader),
                     error);
-            std::vector<std::string> pages = boxes_of(item);
-            if (session_.rooms_missed.insert("told").second) {  // the player reads it once, whatever is missing
-                pages.push_back(render::utf8_to_font_text(
-                    campaign_words(session_,
-                                   "Somebody spoke here in a room of the game. Its picture cannot be shown: a file of "
-                                   "the game data is missing or damaged.",
-                                   "Hier hat jemand in einem Raum des Spiels gesprochen. Das Bild davon lässt sich "
-                                   "nicht zeigen: Eine Datei der Spieldaten fehlt oder ist beschädigt.")));
-            }
-            return box(index, std::move(pages), 0);
+            // The player reads it once, whatever is missing.
+            return in_boxes(index, session_.rooms_missed.insert("told").second);
         }
         return end();
     }
@@ -136,13 +131,70 @@ private:
 
     ui::Transition end() const { return then_ ? then_() : ui::Transition::stay(); }
 
+    // Behind the words of a thing: its question, else the next one.
+    ui::Transition behind(std::size_t index) { return items_[index].ask ? question(index) : at(index + 1); }
+    // Escape: a question that still comes has to be answered.
+    ui::Transition leave(std::size_t index) {
+        OPENMOO2_LOG_DEBUG("app", "campaign: the player leaves what is told");
+        for (; index < items_.size(); ++index) {
+            if (items_[index].ask) {
+                return question(index);
+            }
+        }
+        return end();
+    }
+
     ui::TalkHooks hooks(std::size_t index) {
-        return {.then = [self = shared_from_this(), index] { return self->at(index + 1); },
-                .leave =
-                    [self = shared_from_this()] {
-                        OPENMOO2_LOG_DEBUG("app", "campaign: the player leaves what is told");
-                        return self->end();
-                    }};
+        return {.then = [self = shared_from_this(), index] { return self->behind(index); },
+                .leave = [self = shared_from_this(), index] { return self->leave(index); }};
+    }
+
+    // The box with the question of a thing.
+    std::unique_ptr<ui::Screen> question_box(std::size_t index, ui::ChoiceBoxScreen::Hooks go, ui::BoxPlace place) {
+        const StoryItem& item = items_[index];
+        const auto words = [](const std::string& text) { return render::utf8_to_font_text(text); };
+        std::vector<ui::ChoiceOption> options;
+        for (const ui::ChoiceOption& o : item.ask->options) {
+            options.push_back({.text = words(o.text), .reason = words(o.reason), .open = o.open});
+        }
+        return std::make_unique<ui::ChoiceBoxScreen>(
+            art_, fonts_,
+            ui::ChoiceBoxScreen::Words{.title = ui::fitting_box_title(*fonts_, words(item.title)),
+                                       .text = words(item.ask->text),
+                                       .back = words(campaign_words(session_, "Back", "Zurück")),
+                                       .next = words(campaign_words(session_, "Next", "Weiter"))},
+            std::move(options), std::move(go), place);
+    }
+    ui::Transition question(std::size_t index) {
+        const auto ask = items_[index].ask;
+        ui::ChoiceBoxScreen::Hooks go{.choose = ask->choose};
+        if (ask->leave) {
+            go.leave = [ask] {
+                ui::Transition next = ask->leave();
+                return next.kind == ui::Transition::Kind::stay ? ui::Transition::pop() : std::move(next);
+            };
+        }
+        return ui::Transition::push(question_box(index, std::move(go), place_));
+    }
+    // The same over a room, which stays below until the box is closed and then goes on.
+    std::unique_ptr<ui::Screen> question_in_room(std::size_t index, const ui::TalkHooks::GoOn& go_on) {
+        const auto ask = items_[index].ask;
+        ui::ChoiceBoxScreen::Hooks go{.choose = [ask, go_on](std::size_t option) {
+            go_on([ask, option] { return ask->choose(option); });
+            return ui::Transition::pop();
+        }};
+        if (ask->leave) {
+            // What leaving opens lies over the box: it may lead back to it. Else the box closes and the room goes on.
+            go.leave = [ask, go_on] {
+                ui::Transition next = ask->leave();
+                if (next.kind != ui::Transition::Kind::stay) {
+                    return next;
+                }
+                go_on([] { return ui::Transition::stay(); });
+                return ui::Transition::pop();
+            };
+        }
+        return question_box(index, std::move(go), ui::BoxPlace::screen);
     }
 
     // Notes that something of the player's data is not there, once for each.
@@ -163,11 +215,25 @@ private:
         }
         return out;
     }
-    ui::Transition box(std::size_t index, std::vector<std::string> pages, std::size_t page) {
-        if (!art_) {
-            OPENMOO2_LOG_WARN("app", "campaign: {} pages are not told, there is no box for them", pages.size());
-            return at(index + 1);
+    // A talk in the usual box. The last words stand with the question, so they are not told before it. `excuse`: why
+    // there is no room.
+    ui::Transition in_boxes(std::size_t index, bool excuse) {
+        StoryItem item = items_[index];
+        if (item.ask && !item.lines.empty()) {
+            item.lines.pop_back();
         }
+        std::vector<std::string> pages = boxes_of(item);
+        if (excuse) {
+            pages.push_back(render::utf8_to_font_text(
+                campaign_words(session_,
+                               "Somebody spoke here in a room of the game. Its picture cannot be shown: a file of "
+                               "the game data is missing or damaged.",
+                               "Hier hat jemand in einem Raum des Spiels gesprochen. Das Bild davon lässt sich "
+                               "nicht zeigen: Eine Datei der Spieldaten fehlt oder ist beschädigt.")));
+        }
+        return pages.empty() ? behind(index) : box(index, std::move(pages), 0);
+    }
+    ui::Transition box(std::size_t index, std::vector<std::string> pages, std::size_t page) {
         auto shown = std::make_unique<ui::TitledBoxScreen>(art_, fonts_, render::utf8_to_font_text(items_[index].title),
                                                            pages[page], ui::kNoticeTextBaseMap, place_);
         ui::TalkHooks go = hooks(index);
@@ -187,8 +253,15 @@ private:
         if (!art) {
             return {.error = art.error()};
         }
-        return {.screen = std::make_unique<ui::RoomScreen>(std::move(*art), in_codes(item.lines), hooks(index),
-                                                           session_.options.animations, ui::access_look().large_boxes)};
+        ui::TalkHooks go = hooks(index);
+        if (item.ask) {
+            go.ask = [self = shared_from_this(), index](const ui::TalkHooks::GoOn& go_on) {
+                return self->question_in_room(index, go_on);
+            };
+        }
+        return {.screen = std::make_unique<ui::RoomScreen>(std::move(*art), in_codes(item.lines), std::move(go),
+                                                           session_.options.animations, ui::access_look().large_boxes,
+                                                           item.there)};
     }
     Shown portrait(const StoryItem& item, std::size_t index) {
         auto art = ui::load_portrait_art(*session_.assets, item.room.leader);
@@ -231,14 +304,18 @@ ui::Transition show_story(Session& session, std::vector<StoryItem> items, std::f
     auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
     if (!fonts) {
         OPENMOO2_LOG_WARN("app", "campaign: {} things are not told: {}", items.size(), fonts.error());
+        const auto asks = std::ranges::find_if(items, [](const StoryItem& i) { return i.ask != nullptr; });
+        if (asks != items.end()) {
+            return asks->ask->choose(asks->ask->by_itself);
+        }
         return then ? then() : ui::Transition::stay();
     }
-    if (!art) {  // the rooms and the clips do without it
-        OPENMOO2_LOG_WARN("app", "campaign: only rooms and clips are told: {}", art.error());
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "campaign: the boxes of a story are plain ones: {}", art.error());
     }
     OPENMOO2_LOG_DEBUG("app", "campaign: {} things are told", items.size());
     return std::make_shared<Story>(session, std::move(items), std::move(then), place,
-                                   art ? std::move(*art) : std::shared_ptr<const ui::NoticeBoxArt>{}, std::move(*fonts))
+                                   art ? std::move(*art) : ui::plain_notice_box_art(), std::move(*fonts))
         ->at(0);
 }
 

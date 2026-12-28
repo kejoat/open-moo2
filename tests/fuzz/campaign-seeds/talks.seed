@@ -1,0 +1,11 @@
+goal reached 1 1
+variable 1
+scene 2 3
+talk 0 4 3 1 0
+talk 1 0 0 -1 1
+reached 0 4
+shown 1 0
+shown 5 3
+asked 6
+date 41200
+play_on chosen 4

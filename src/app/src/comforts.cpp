@@ -17,6 +17,7 @@
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/run_turns.hpp"
@@ -675,8 +676,8 @@ void Comforts::quick_save() {
 }
 
 // The question with the date as the map writes it (#873).
-std::string quick_load_question(const Session& session, std::int64_t stardate_x10, bool running) {
-    const std::string date = stardate_text(session, stardate_x10);
+std::string quick_load_question(const Session& session, std::int64_t stardate_x10, bool running, int shift) {
+    const std::string date = stardate_text(session, stardate_x10, shift);
     if (session.language == Language::german) {
         return std::format("Schnellspeicherstand von {} laden?{}", date,
                            running ? " Was seitdem geschah, geht verloren." : "");
@@ -710,7 +711,8 @@ void Comforts::ask_quick_load() {
         return;
     }
     const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";
-    const std::string text = quick_load_question(session_, state->stardate_x10, running);
+    const std::string text = quick_load_question(session_, state->stardate_x10, running,
+                                                 shift_of_save(loaded->sidecar ? &*loaded->sidecar : nullptr));
     const auto standing = std::make_shared<int>(0);  // lives as long as the question
     load_question_ = standing;
     auto question = std::make_unique<ui::ConfirmBoxScreen>(

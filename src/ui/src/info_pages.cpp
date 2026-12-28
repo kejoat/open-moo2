@@ -93,10 +93,11 @@ void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     const sim::HistoryAxis axis = sim::history_axis(view.stardate);
     const render::TextStyle small = style(1, kNormal);
     for (std::int32_t k = 0; k < 8; ++k) {
-        const std::int32_t date = axis.first + k * axis.label_step;
+        const std::int32_t date = axis.first + k * axis.label_step + view.date_shift;
         const std::int32_t tenth = date % 10;
-        const std::string text =
-            tenth == 5 ? std::format("{}{}{}", date / 10, art.date_separator, tenth) : std::format("{}", date / 10);
+        const std::string text = tenth == 5 || (view.date_shift != 0 && tenth != 0)
+                                     ? std::format("{}{}{}", date / 10, art.date_separator, tenth)
+                                     : std::format("{}", date / 10);
         print_centred(surface, *art.fonts, small, kAxisX + 1 + state.places.graph() * k / 7, axis_y + 10, text);
     }
 }

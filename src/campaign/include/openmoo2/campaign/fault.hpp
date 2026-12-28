@@ -44,6 +44,10 @@ enum class Fault : std::uint8_t {
     scene_never_shown,     // scene
     speaker_between_maps,  // empire, scene; a sequence shows the scene, and no map is there
     speaker_not_on_map,    // empire, scene
+    answer_goes_back,      // scene, scene it leads to; that one stands before it, or is the same
+    answer_between_maps,   // scene; a sequence shows it, and an answer does or asks for something of a map
+    no_last_answer,        // scene; every answer has "again" or "needs"
+    asked_for_alone,       // -; the condition stands without a turn that comes by itself
     // words
     text_missing,             // key, language; in the default language
     text_misspelt,            // key, language, the name in the file that is nearly the same and that nothing uses

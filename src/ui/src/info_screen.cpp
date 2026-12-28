@@ -397,7 +397,8 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     info::draw(surface, state.wide_background ? state.wide_background : art.background, {0, 0});
     const render::FontSet& fonts = *art.fonts;
     info::print_centred(surface, fonts, info::style(4, info::kNormal), 151, 27,
-                        std::format("{}{}{}", view.stardate / 10, art.date_separator, view.stardate % 10));
+                        std::format("{}{}{}", (view.stardate + view.date_shift) / 10, art.date_separator,
+                                    (view.stardate + view.date_shift) % 10));
     draw_chart(surface, art, view, places.down(), state.income_in_column);
     const auto page = static_cast<std::size_t>(state.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {

@@ -70,6 +70,8 @@ struct NoticeBoxArt {
 
 [[nodiscard]] Expected<std::shared_ptr<const ConfirmBoxArt>, std::string> load_confirm_box_art(Assets& assets);
 [[nodiscard]] Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(Assets& assets);
+// A plain dark box of our own without pictures, for words that must be read when the player's data have none (#2101).
+[[nodiscard]] std::shared_ptr<const NoticeBoxArt> plain_notice_box_art();
 
 // Geometry of the original's boxes (640 x 480), compared with captures (docs/re/build-screen.md "Boxes").
 inline constexpr render::Point kConfirmBoxAt{161, 117};

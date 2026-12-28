@@ -42,6 +42,9 @@ public:
         if (map.usual_victory_wins || ends_well(map.at_start)) {
             order = Truth::yes;
         }
+        if (ends_well(map.answer_effects)) {
+            or_else(Truth::unknown, Truth::yes);  // whether the player gives that answer nobody knows
+        }
         for (const Goal& g : map.goals) {
             const Truth is = there(g), t = reached(g);
             if (is == Truth::no) {
@@ -140,7 +143,7 @@ private:
             });
         };
         const auto then = [&](const auto& e) { return gives(e.then); };
-        return gives(map_.at_start) || std::ranges::any_of(map_.goals, then) ||
+        return gives(map_.at_start) || gives(map_.answer_effects) || std::ranges::any_of(map_.goals, then) ||
                std::ranges::any_of(map_.triggers, then);
     }
     static bool ends_well(const std::vector<Effect>& list) {
@@ -186,6 +189,12 @@ public:
         for (const Scene& s : c_.scenes) {
             for (const TalkLine& l : s.talk) {
                 asked(l.when);
+            }
+            for (const SceneAnswer& a : s.answers) {
+                asked(a.needs);
+                for (const TalkLine& l : a.reply) {
+                    asked(l.when);
+                }
             }
         }
         for (const Link& way : c_.start_ways) {
@@ -570,6 +579,7 @@ private:
             }
         };
         look(m.at_start);
+        look(m.answer_effects);
         for (const Goal& g : m.goals) {
             if (truth_of(c_, g.only_if, known) != Truth::no) {
                 look(g.then);

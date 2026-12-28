@@ -556,7 +556,8 @@ void draw_stardate(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
     style.outline_colour = kNameOutline;
     style.outline_slot0 = kNameOutlineSlot0;
     const std::string text =
-        std::format("{}{}{}", view.stardate_x10 / 10, art.stardate_separator, view.stardate_x10 % 10);
+        std::format("{}{}{}", (std::int64_t{view.stardate_x10} + view.date_shift) / 10, art.stardate_separator,
+                    (std::int64_t{view.stardate_x10} + view.date_shift) % 10);
     const std::int32_t width = render::text_width(*art.fonts, style, text);
     const render::Point centre = MapLayout::for_canvas(surface.pixels().size()).moved(kStardateCentre);
     render::draw_text(surface.pixels(), *art.fonts, style, {centre.x - width / 2, centre.y}, text, nullptr);

@@ -185,6 +185,7 @@ constexpr std::array kConditions{
                   .amount_optional = true},
     ConditionForm{.name = "self_fed", .kind = ConditionKind::self_fed, .who = true},
     ConditionForm{.name = "guard_gone", .kind = ConditionKind::guard_gone, .place = true},
+    ConditionForm{.name = "asked_for", .kind = ConditionKind::asked_for, .who = true, .whom = true},
 };
 // Known to the format, not to this version.
 constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
@@ -225,6 +226,8 @@ constexpr What kStep{"a step of a sequence", "ein Schritt einer Folge"};
 constexpr What kScene{"a scene", "eine Szene (\"scenes\")"};
 constexpr What kRoom{"a room", "ein Raum (\"room\")"};
 constexpr What kTalkLine{"a line of a talk", "eine Zeile eines Gesprächs"};
+constexpr What kAnswer{"an answer", "eine Antwort"};
+constexpr What kAfter{"the condition \"after\"", "die Bedingung \"after\""};
 constexpr What kSpeaker{"\"by\"", "\"by\""};
 constexpr What kFork{"a choice", "eine Entscheidung (\"choice\")"};
 constexpr What kForkOption{"an option of a choice", "eine Möglichkeit einer Entscheidung"};
@@ -589,6 +592,10 @@ private:
             is->string == "chosen" ? start_.chosen(v, out) : start_.race_pick(v, out);
             return;
         }
+        if (is->is_string() && is->string == "after") {
+            after_condition(v, out);
+            return;
+        }
         const auto form = std::ranges::find_if(
             kConditions, [&](const ConditionForm& f) { return is->is_string() && is->string == f.name; });
         if (form == kConditions.end()) {
@@ -599,7 +606,7 @@ private:
                 if (!room_for(problems_, false)) {
                     return;
                 }
-                std::vector<std::string_view> names{"chosen", "race_pick"};
+                std::vector<std::string_view> names{"chosen", "race_pick", "after"};
                 std::ranges::transform(kConditions, std::back_inserter(names), &ConditionForm::name);
                 const Said help = instead_of(is->string, names, false);
                 both(is->line, std::format("there is no condition {}{}", json_excerpt(*is), help.en),
@@ -703,6 +710,28 @@ private:
             if (const JsonValue* m = need(v, "level", what)) {
                 out.amount = same_number(static_cast<std::int64_t>(level(*m, "level")));
             }
+        }
+    }
+    // "after": an event, a goal or a scene, and how many turns ago at least.
+    void after_condition(const JsonValue& v, Condition& out) {
+        only(v, kAfter, {"is", "event", "goal", "scene", "turns"});
+        out.kind = ConditionKind::since_event;
+        std::size_t named = 0;
+        for (const auto& [key, kind] : Names<ConditionKind>{{"event", ConditionKind::since_event},
+                                                            {"goal", ConditionKind::since_goal},
+                                                            {"scene", ConditionKind::since_scene}}) {
+            if (const JsonValue* m = v.find(key)) {
+                out.kind = kind;
+                out.ref = id_of(*m, key);
+                ++named;
+            }
+        }
+        if (named != 1) {
+            both(v.line, "\"after\" needs an \"event\", a \"goal\" or a \"scene\", one of them",
+                 "\"after\" braucht \"event\", \"goal\" oder \"scene\", eines davon");
+        }
+        if (const JsonValue* m = need(v, "turns", kAfter)) {
+            out.amount = number(*m, "turns", 0, kMaxNumber);
         }
     }
     Level level(const JsonValue& v, std::string_view key) {
@@ -1547,27 +1576,75 @@ private:
             }
             conditions_ = 0;
             only(s, kScene, {"id", "room", "talk", "answers"});
-            if (const JsonValue* m = s.find("answers")) {
-                later(m->line, {"\"answers\" of a scene", "\"answers\" einer Szene"});
-            }
             Scene scene{.id = id_in(s, "id", kScene), .line = s.line};
             if (const JsonValue* m = s.find("room"); m != nullptr && object(*m, kRoom)) {
                 only(*m, kRoom, {"scene", "race", "leader"});
                 scene.room = room(*m, kRoom);
             }
-            for (const JsonValue& l : list(s, "talk", 1, kMaxTalk)) {
-                if (!object(l, kTalkLine)) {
-                    continue;
-                }
-                only(l, kTalkLine, {"by", "text", "when"});
-                TalkLine line{.by = speaker(l), .line = l.line};
-                if (const JsonValue* m = need(l, "text", kTalkLine)) {
-                    line.text = key_of(*m, "text");
-                }
-                line.when = known_condition(l, "when", Knows::story);
-                scene.talk.push_back(std::move(line));
-            }
+            scene.talk = talk(s, "talk", 1);
+            scene.answers = answers(s);
             out.scenes.push_back(std::move(scene));
+        }
+    }
+    // The lines of a talk or of a reply.
+    std::vector<TalkLine> talk(const JsonValue& v, std::string_view key, std::size_t least) {
+        std::vector<TalkLine> out;
+        for (const JsonValue& l : list(v, key, least, kMaxTalk)) {
+            if (!object(l, kTalkLine)) {
+                continue;
+            }
+            only(l, kTalkLine, {"by", "text", "when"});
+            TalkLine line{.by = speaker(l), .line = l.line};
+            if (const JsonValue* m = need(l, "text", kTalkLine)) {
+                line.text = key_of(*m, "text");
+            }
+            line.when = known_condition(l, "when", Knows::story);
+            out.push_back(std::move(line));
+        }
+        return out;
+    }
+    // What the player can say. Where the scene is shown decides what "needs" and "then" may be (checks.cpp).
+    std::vector<SceneAnswer> answers(const JsonValue& v) {
+        std::vector<SceneAnswer> out;
+        for (const JsonValue& a : list(v, "answers", 0, kMaxAnswers)) {
+            if (!object(a, kAnswer)) {
+                continue;
+            }
+            only(a, kAnswer, {"id", "text", "needs", "needs_text", "reply", "then", "again", "to"});
+            SceneAnswer answer{.id = id_in(a, "id", kAnswer), .line = a.line};
+            if (const JsonValue* m = need(a, "text", kAnswer)) {
+                answer.text = key_of(*m, "text");
+            }
+            if (const JsonValue* m = a.find("needs")) {
+                answer.needs.push_back(condition(*m, 1));
+            }
+            answer.needs_text = key_in(a, "needs_text");
+            closed_because(a, answer.needs.empty(), answer.needs_text.empty());
+            answer.reply = talk(a, "reply", 0);
+            answer.then = effects(a, "then");
+            answer.again = truth_in(a, "again", false);
+            if (const JsonValue* m = a.find("to")) {
+                answer.to = id_of(*m, "to");
+                if (answer.again) {
+                    both(m->line,
+                         "\"again\" and \"to\" exclude each other: the question comes back, or the talk goes on",
+                         "\"again\" und \"to\" schließen sich aus: Die Frage kommt zurück, oder das Gespräch geht "
+                         "weiter");
+                }
+            }
+            out.push_back(std::move(answer));
+        }
+        return out;
+    }
+    // Whether an answer that can be closed says why.
+    void closed_because(const JsonValue& v, bool always_open, bool no_text) {
+        if (always_open && !no_text) {
+            both(v.line, "\"needs_text\" says why an answer is closed, but this one has no \"needs\"",
+                 "\"needs_text\" sagt, warum eine Antwort verschlossen ist, aber diese hat kein \"needs\"");
+        } else if (!always_open && v.find("needs_text") == nullptr) {
+            both(v.line, "without \"needs_text\" the player does not read why this answer is closed when it is",
+                 "ohne \"needs_text\" liest der Spieler nicht, warum diese Antwort verschlossen ist, wenn sie es ist",
+                 true);
         }
     }
 
@@ -1714,9 +1791,9 @@ private:
                 later(m->line, Said{std::format("\"{}\" of a map", key), std::format("\"{}\" einer Karte", key)});
             }
         }
-        only(v, kMap, {"id",       "kind",   "map_of",        "title",  "at",       "galaxy",   "game",  "empires",
-                       "others",   "places", "designs",       "bring",  "at_start", "briefing", "goals", "failures",
-                       "triggers", "guide",  "usual_victory", "medals", "links"});
+        only(v, kMap, {"date",     "id",       "kind",   "map_of",        "title",  "at",       "galaxy",   "game",
+                       "empires",  "others",   "places", "designs",       "bring",  "at_start", "briefing", "goals",
+                       "failures", "triggers", "guide",  "usual_victory", "medals", "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);
@@ -1736,8 +1813,17 @@ private:
         designs(v, map);
         map.at_start = effects(v, "at_start");
         if (const JsonValue* b = v.find("briefing"); b != nullptr && object(*b, kBriefing)) {
-            only(*b, kBriefing, {"pages"});
-            map.briefing = pages(list(*b, "pages", 1, kMaxPages), kBriefingPage);
+            only(*b, kBriefing, {"scene", "pages"});
+            const JsonValue* const scene = b->find("scene");
+            if (scene != nullptr) {
+                map.first_scene = id_of(*scene, "scene");
+                map.first_scene_line = scene->line;
+            }
+            map.briefing =
+                pages(list(*b, "pages", scene != nullptr ? std::size_t{0} : std::size_t{1}, kMaxPages), kBriefingPage);
+        }
+        if (const JsonValue* d = v.find("date")) {
+            map.date = static_cast<int>(whole(*d, "date", kFirstDate, kLastDate));
         }
         goals(v, map);
         failures(v, map);
@@ -2165,6 +2251,7 @@ private:
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
         }
+        fill_answer_effects(out);
         out.unsettled = unsettled_;
     }
 

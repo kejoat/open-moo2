@@ -147,6 +147,18 @@ Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(A
     return std::shared_ptr<const NoticeBoxArt>{std::move(art)};
 }
 
+std::shared_ptr<const NoticeBoxArt> plain_notice_box_art() {
+    // Every colour is that of light letters but the three of the box's inside (draw_notice_frame_at).
+    constexpr std::size_t kColours = 256, kFirstInside = 2, kInside = 3;
+    constexpr formats::Vga6 kLetters{52, 54, 60}, kDark{5, 6, 9};
+    formats::PalettePart palette{.start = 0};
+    palette.colours.assign(kColours, kLetters);
+    std::fill_n(palette.colours.begin() + kFirstInside, kInside, kDark);
+    auto art = std::make_shared<NoticeBoxArt>();
+    art->palette = std::move(palette);
+    return art;
+}
+
 void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::uint8_t text_base) {
     surface.clear_clip();

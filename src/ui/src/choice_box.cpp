@@ -54,6 +54,18 @@ Ramp shaded(const Surface& surface, const Ramp& ramp, int percent) {
     return out;
 }
 
+// The button is painted into the lower edge of the box as well: the ornament at its left goes on over it.
+void cover_close(Surface& surface, const NoticeLayout& box, render::Size button) {
+    constexpr std::int32_t kRim = 4;            // the button's own frame
+    constexpr std::int32_t kOrnamentLeft = 34;  // from the corner of the box
+    const std::int32_t from = box.at.x + kOrnamentLeft, to = box.close_at.x - kRim;
+    for (std::int32_t y = box.close_at.y; y < box.close_at.y + button.h; ++y) {
+        for (std::int32_t x = 0; x < button.w + 2 * kRim; ++x) {
+            surface.pixels().put({to + x, y}, surface.pixels().at({from + x, y}));
+        }
+    }
+}
+
 // The pages with so many lines each.
 std::vector<ChoicePage> parted_pages(const render::FontSet& fonts, std::string_view text,
                                      const std::vector<ChoiceOption>& options, std::size_t lines) {
@@ -176,7 +188,7 @@ std::optional<render::Rect> ChoiceBoxScreen::next_rect() const {
 }
 
 std::optional<render::Rect> ChoiceBoxScreen::close_rect() const {
-    if (!art_ || !art_->close[0]) {
+    if (!art_ || !art_->close[0] || !hooks_.leave) {
         return std::nullopt;
     }
     const render::Point at = layout().close_at;
@@ -301,6 +313,9 @@ void ChoiceBoxScreen::draw(Surface& surface) {
     }
     const NoticeLayout box = layout();
     draw_notice_frame_at(surface, *art_, box);
+    if (!hooks_.leave && art_->close[0]) {
+        cover_close(surface, box, art_->close[0]->size);
+    }
     const Ramp plain = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
     draw_box_title(surface, *fonts_, plain, box.at, words_.title);
     constexpr int kBright = 150, kDim = 68, kReason = 84;

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/ui/box_zoom.hpp"
+#include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -326,4 +327,138 @@ TEST_CASE("titled box and chain: Escape leaves the story when there is one, else
     talk.press(ui::Key::escape);
     CHECK(talk.left == 1);
     CHECK(talk.stack.finished());
+}
+
+namespace {
+// A room with a question behind its words; `answers` = what was chosen, and then the talk goes on with `next`.
+std::unique_ptr<ui::RoomScreen> asking(std::vector<ui::SpokenLine> lines, std::vector<std::size_t>& answers,
+                                       std::function<ui::Transition()> next, bool there = false) {
+    ui::TalkHooks hooks;
+    hooks.ask = [&answers, next](const ui::TalkHooks::GoOn& go_on) {
+        auto choose = [&answers, next, go_on](std::size_t option) {
+            answers.push_back(option);
+            go_on(next);
+            return ui::Transition::pop();
+        };
+        return std::make_unique<ui::ChoiceBoxScreen>(
+            ui::plain_notice_box_art(), test_fonts(),
+            ui::ChoiceBoxScreen::Words{.title = "T", .text = "WELL", .back = "BACK", .next = "NEXT"},
+            std::vector<ui::ChoiceOption>{{.text = "YES"}, {.text = "NO"}},
+            ui::ChoiceBoxScreen::Hooks{.choose = choose}, ui::BoxPlace::screen);
+    };
+    return std::make_unique<ui::RoomScreen>(room(ui::RoomPlace::audience, 5, 2), lines, std::move(hooks), true, false,
+                                            there);
+}
+}  // namespace
+
+TEST_CASE("room: the question lies over the room, which goes on in place once it is answered", "[ui][campaign]") {
+    std::vector<std::size_t> answers;
+    const auto end = [] { return ui::Transition::stay(); };
+    // The reply comes in the same room: nobody comes in again, and nothing fades.
+    const auto reply = [&] {
+        return ui::Transition::push(std::make_unique<ui::RoomScreen>(
+            room(ui::RoomPlace::audience, 5, 2), std::vector<ui::SpokenLine>{{"", "GOOD"}},
+            ui::TalkHooks{.then = [&] { return ui::Transition::push(asking({}, answers, end, true)); }}, true, false,
+            true));
+    };
+    for (const bool mouse : {false, true}) {
+        INFO(mouse);
+        answers.clear();
+        Talk talk;
+        auto made = asking({{"A", "ONE"}, {"B", "TWO"}}, answers, reply);
+        const ui::RoomScreen* screen = made.get();
+        talk.open(std::move(made));
+        const auto on = [&] { mouse ? talk.click({5, 5}) : talk.press(ui::Key::enter); };
+        on();
+        CHECK(screen->page() == 1);
+        on();
+        REQUIRE(talk.stack.size() == 2);
+        CHECK(talk.stack.top()->name() == "choice-box");
+        // The words are in the box now, and not under it.
+        ui::Surface surface;
+        const_cast<ui::RoomScreen*>(screen)->draw(surface);
+        CHECK(std::ranges::all_of(surface.pixels().pixels(), [](std::uint8_t c) { return c >= 10; }));
+        // Escape finds no way out here, and the box shows no button for it.
+        const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(talk.stack.top());
+        REQUIRE(box != nullptr);
+        CHECK_FALSE(box->close_rect());
+        talk.press(ui::Key::escape);
+        CHECK(talk.stack.size() == 2);
+        if (mouse) {
+            for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+                talk.stack.tick();
+            }
+            const auto no = box->option_rect(1);
+            REQUIRE(no.has_value());
+            talk.click({no->x + 5, no->y + 5});
+        } else {
+            for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+                talk.stack.tick();
+            }
+            ui::InputEvent e;
+            e.key = ui::Key::character;
+            e.character = '2';
+            talk.stack.handle(e);
+        }
+        CHECK(answers == std::vector<std::size_t>{1});
+        CHECK(talk.stack.size() == 1);
+        talk.stack.tick();
+        const auto* there = dynamic_cast<const ui::RoomScreen*>(talk.stack.top());
+        REQUIRE(there != nullptr);
+        CHECK(there->there_already());
+        CHECK(there->frame() >= 2);  // behind the entrance
+        CHECK(there->pages().front().lines == std::vector<std::string>{"GOOD"});
+        // A room without words asks at once.
+        on();
+        for (int n = 0; n < 3; ++n) {
+            talk.stack.tick();
+        }
+        REQUIRE(talk.stack.size() == 2);
+        CHECK(talk.stack.top()->name() == "choice-box");
+    }
+}
+
+TEST_CASE("room: Escape leaves the words and stands before the question; quick clicks answer nothing",
+          "[ui][campaign]") {
+    std::vector<std::size_t> answers;
+    const auto end = [] { return ui::Transition::stay(); };
+    Talk talk;
+    talk.open(asking({{"A", "ONE"}, {"B", "TWO"}}, answers, end));
+    talk.press(ui::Key::escape);
+    REQUIRE(talk.stack.size() == 2);
+    CHECK(talk.stack.top()->name() == "choice-box");
+    // Somebody clicks through the talk without a pause, at the place where the box has its first answer.
+    Talk quick;
+    quick.open(asking({{"A", "ONE"}, {"B", "TWO"}}, answers, end));
+    for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+        quick.stack.tick();
+    }
+    const auto* over = dynamic_cast<const ui::ChoiceBoxScreen*>(talk.stack.top());
+    REQUIRE(over != nullptr);
+    const render::Rect yes = over->option_rect(0).value();
+    for (int clicks = 1; clicks <= 6; ++clicks) {
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = {yes.x + 5, yes.y + 5};
+            e.clicks = clicks;
+            quick.stack.handle(e);
+        }
+        for (int n = 0; n < 6; ++n) {
+            quick.stack.tick();
+        }
+    }
+    CHECK(answers.empty());
+    CHECK(quick.stack.size() == 2);
+}
+
+TEST_CASE("plain box: words can be read without a picture of the game", "[ui][campaign]") {
+    ui::Surface surface;
+    ui::draw_titled_box(surface, *ui::plain_notice_box_art(), *test_fonts(), "TITLE", "WORDS", ui::kNoticeTextBaseMap,
+                        ui::BoxPlace::screen);
+    std::size_t painted = 0;
+    for (const std::uint8_t c : surface.pixels().pixels()) {
+        painted += c != 0 ? 1U : 0U;
+    }
+    CHECK(painted > 0);
 }

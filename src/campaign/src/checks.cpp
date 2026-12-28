@@ -40,6 +40,7 @@ public:
             for (const TalkLine& l : s.talk) {
                 story(l.when);
             }
+            answers(s);
         }
         for (const Station& s : c_.stations) {
             station_ = s.id;
@@ -95,6 +96,35 @@ private:
                 both(e.line, std::format("there are two of the {} {}: every \"id\" stands only once", what.en, e.id),
                      std::format("{} {} gibt es zweimal: Jede \"id\" steht nur einmal da", what.de, e.id));
             }
+        }
+    }
+
+    // What holds for the answers of a scene wherever it is shown: the talk ends.
+    void answers(const Scene& s) {
+        once(s.answers, {"answer", "die Antwort"});
+        const auto later = [&](const std::string& id, std::uint32_t line) {
+            if (const Scene* const next = c_.scene(id); next == nullptr) {
+                problem(line, Fault::no_such_scene, {id});
+            } else if (next <= &s) {  // they stand in one list
+                problem(line, Fault::answer_goes_back, {s.id, id});
+            }
+        };
+        for (const SceneAnswer& a : s.answers) {
+            for (const TalkLine& l : a.reply) {
+                story(l.when);
+            }
+            if (!a.to.empty()) {
+                later(a.to, a.line);
+            }
+            for (const Effect& e : a.then) {
+                if (e.kind == CampaignOrderKind::show_scene) {
+                    later(e.ref, e.line);
+                }
+            }
+        }
+        if (!s.answers.empty() &&
+            std::ranges::none_of(s.answers, [](const SceneAnswer& a) { return a.needs.empty() && !a.again; })) {
+            problem(s.line, Fault::no_last_answer, {s.id});
         }
     }
 
@@ -197,8 +227,17 @@ private:
                            c.kind == ConditionKind::group_at;
         if (group) {
             ship_group(c.ref, c.line);
-        } else if (c.kind == ConditionKind::goal) {
+        } else if (c.kind == ConditionKind::goal || c.kind == ConditionKind::since_goal) {
             goal(m, c.ref, c.line);
+        } else if (c.kind == ConditionKind::since_event && index_of(m.triggers, c.ref) < 0) {
+            both(c.line, std::format("there is no event \"{}\" on this map (the ids in \"triggers\")", c.ref),
+                 std::format("auf dieser Karte gibt es kein Ereignis \"{}\" (die ids in \"triggers\")", c.ref));
+        } else if (c.kind == ConditionKind::since_scene && c_.scene(c.ref) == nullptr) {
+            problem(c.line, Fault::no_such_scene, {c.ref});
+        } else if (c.kind == ConditionKind::asked_for && index_of(m.empires, c.who) >= 0 &&
+                   empire_number(m, c.who) != 0) {
+            both(c.line, "\"asked_for\" is about whom the player talks to: \"who\" is the player's own empire",
+                 "\"asked_for\" fragt, mit wem der Spieler spricht: \"who\" ist das Reich des Spielers");
         } else if (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter) {
             variable(c.ref, c.kind == ConditionKind::counter, c.line);
         }
@@ -226,7 +265,9 @@ private:
                     ships(m, e);
                     break;
                 case CampaignOrderKind::show_scene:
-                    scene(&m, e.ref, e.line);
+                    if (c_.scene(e.ref) == nullptr) {
+                        problem(e.line, Fault::no_such_scene, {e.ref});
+                    }
                     break;
                 case CampaignOrderKind::remove_group:
                 case CampaignOrderKind::hold_group:
@@ -250,21 +291,57 @@ private:
         }
     }
 
-    // A scene that is shown on a map, or between two of them (null): it is there, and so is every empire that speaks.
-    void scene(const Map* m, const std::string& id, std::uint32_t line) {
-        const Scene* const found = c_.scene(id);
-        if (found == nullptr) {
-            problem(line, Fault::no_such_scene, {id});
-            return;
-        }
+    // A scene that is shown on a map, or between two of them (null): every empire that speaks is there, and an answer
+    // finds what it asks for and changes.
+    void scene(const Map* m, const Scene& s) {
         std::set<std::string_view> told;
-        for (const TalkLine& l : found->talk) {
-            if (!l.by.empire.empty() && (m == nullptr || index_of(m->empires, l.by.empire) < 0) &&
-                told.insert(l.by.empire).second) {
-                problem(l.line, m == nullptr ? Fault::speaker_between_maps : Fault::speaker_not_on_map,
-                        {l.by.empire, id});
+        const auto speak = [&](const std::vector<TalkLine>& lines) {
+            for (const TalkLine& l : lines) {
+                if (!l.by.empire.empty() && (m == nullptr || index_of(m->empires, l.by.empire) < 0) &&
+                    told.insert(l.by.empire).second) {
+                    problem(l.line, m == nullptr ? Fault::speaker_between_maps : Fault::speaker_not_on_map,
+                            {l.by.empire, s.id});
+                }
+            }
+        };
+        speak(s.talk);
+        for (const SceneAnswer& a : s.answers) {
+            speak(a.reply);
+            if (m != nullptr) {
+                for (const Condition& c : a.needs) {
+                    condition(*m, c);
+                }
+                effects(*m, a.then);
+                continue;
+            }
+            story(a.needs);
+            changes(a.then);
+            const bool map_only =
+                std::ranges::any_of(a.needs, asks_map) || std::ranges::any_of(a.then, [](const Effect& e) {
+                    return e.kind != CampaignOrderKind::set_flag && e.kind != CampaignOrderKind::add;
+                });
+            if (map_only) {
+                problem(a.line, Fault::answer_between_maps, {s.id});
             }
         }
+    }
+    // Whether the condition can be answered only while a map runs.
+    static bool asks_map(const Condition& c) {
+        using enum ConditionKind;
+        if (c.asks != Asks::game || c.kind == flag || c.kind == counter || c.kind == difficulty) {
+            return false;
+        }
+        const bool group = c.kind == all || c.kind == any || c.kind == negation || c.kind == some;
+        return !group || std::ranges::any_of(c.parts, asks_map);
+    }
+    // Whether it comes true only when the player talks to somebody.
+    static bool waits_for_talk(const Condition& c) {
+        using enum ConditionKind;
+        if (c.kind == all) {
+            return std::ranges::any_of(c.parts, waits_for_talk);
+        }
+        return c.kind == any || c.kind == some ? !c.parts.empty() && std::ranges::all_of(c.parts, waits_for_talk)
+                                               : c.asks == Asks::game && c.kind == asked_for;
     }
     // Only a warning: nothing is wrong with the game then.
     void never_shown() {
@@ -446,6 +523,15 @@ private:
         for (const Trigger& t : m.triggers) {
             condition(m, t.when);
             effects(m, t.then);
+            if (waits_for_talk(t.when)) {
+                problem(t.line, Fault::asked_for_alone, {}, true);
+            }
+        }
+        if (!m.first_scene.empty() && c_.scene(m.first_scene) == nullptr) {
+            problem(m.first_scene_line, Fault::no_such_scene, {m.first_scene});
+        }
+        for (const std::size_t shown : scenes_on(c_, m)) {
+            scene(&m, c_.scenes[shown]);
         }
         guide(m);
         const bool required = std::ranges::any_of(m.goals, &Goal::required);
@@ -483,8 +569,13 @@ private:
         pages(s.ending.epilogue);
         pages(s.sequence.steps);
         for (const Step& step : s.sequence.steps) {
-            if (step.kind == StepKind::scene) {
-                scene(nullptr, step.scene, step.line);
+            if (step.kind == StepKind::scene && c_.scene(step.scene) == nullptr) {
+                problem(step.line, Fault::no_such_scene, {step.scene});
+            }
+        }
+        if (s.kind == StationKind::sequence) {
+            for (const std::size_t shown : scenes_of(c_, s)) {
+                scene(nullptr, c_.scenes[shown]);
             }
         }
         changes(s.sequence.then);
@@ -613,6 +704,13 @@ public:
                 keep_base(when);
             }
         }
+        for (const std::size_t scene : scenes_on(c, m)) {
+            for (const SceneAnswer& a : c.scenes[scene].answers) {
+                for (const Condition& needed : a.needs) {
+                    keep_base(needed);
+                }
+            }
+        }
     }
 
     sim::Mission mission() const {
@@ -647,6 +745,15 @@ public:
         }
         out.bases = bases_;
         out.counts = counts_;
+        out.turns_kept = turns_kept_;
+        out.asks_kept = asks_kept_;
+        out.first_scene = m_.first_scene.empty() ? -1 : index_of(c_.scenes, m_.first_scene);
+        for (const std::size_t scene : scenes_on(c_, m_)) {
+            if (!c_.scenes[scene].answers.empty()) {
+                out.talks.resize(c_.scenes.size());
+                out.talks[scene] = talk(c_.scenes[scene]);
+            }
+        }
         return out;
     }
 
@@ -667,7 +774,9 @@ public:
         out.number = c.number;
         out.also = c.also;
         out.hull = c.hull;
-        out.index = c.kind == ConditionKind::goal ? index_of(m_.goals, c.ref)
+        out.index = c.kind == ConditionKind::goal || c.kind == ConditionKind::since_goal ? index_of(m_.goals, c.ref)
+                    : c.kind == ConditionKind::since_event                               ? index_of(m_.triggers, c.ref)
+                    : c.kind == ConditionKind::since_scene                               ? index_of(c_.scenes, c.ref)
                     : c.kind == ConditionKind::group_alive || c.kind == ConditionKind::group_lost ||
                             c.kind == ConditionKind::group_at
                         ? group(c.ref)
@@ -697,6 +806,9 @@ private:
             keep_base(part);
         }
         counts_ = counts_ || (c.asks == Asks::game && sim::counts_from_start(c.kind));
+        turns_kept_ = turns_kept_ || (c.asks == Asks::game &&
+                                      (c.kind == ConditionKind::since_goal || c.kind == ConditionKind::since_scene));
+        asks_kept_ = asks_kept_ || (c.asks == Asks::game && c.kind == ConditionKind::asked_for);
         if (c.of_start || c.since_start) {
             const sim::MissionCondition asked = condition(c);
             if (asked.base < 0) {
@@ -709,6 +821,9 @@ private:
         std::vector<sim::CampaignOrder> out;
         for (const Effect& e : list) {
             const bool of_goal = e.kind == CampaignOrderKind::show_goal || e.kind == CampaignOrderKind::end_goal;
+            if (of_goal && std::ranges::find(m_.left_out_goals, e.ref) != m_.left_out_goals.end()) {
+                continue;  // an answer of a scene names a goal that is not for this race
+            }
             const bool of_group = e.kind == CampaignOrderKind::create_ships ||
                                   e.kind == CampaignOrderKind::remove_group || e.kind == CampaignOrderKind::hold_group;
             out.push_back(
@@ -731,6 +846,26 @@ private:
         return out;
     }
 
+    // The answers of a scene, and the empires that speak in it.
+    sim::MissionTalk talk(const Scene& s) const {
+        sim::MissionTalk out;
+        for (const TalkLine& l : s.talk) {
+            const int empire = l.by.empire.empty() ? -1 : empire_number(m_, l.by.empire);
+            if (empire >= 0 && std::ranges::find(out.speakers, empire) == out.speakers.end()) {
+                out.speakers.push_back(empire);
+            }
+        }
+        for (const SceneAnswer& a : s.answers) {
+            sim::MissionAnswer answer{
+                .again = a.again, .to = a.to.empty() ? -1 : index_of(c_.scenes, a.to), .then = orders(a.then)};
+            for (const Condition& needed : a.needs) {
+                answer.needs.push_back(condition(needed));
+            }
+            out.answers.push_back(std::move(answer));
+        }
+        return out;
+    }
+
     int group(const std::string& id) const {
         const auto found = std::ranges::find(groups_, id);
         return found == groups_.end() ? -1 : static_cast<int>(found - groups_.begin());
@@ -741,7 +876,7 @@ private:
     Level level_;
     std::vector<std::string> groups_;
     std::vector<sim::MissionCondition> bases_{};
-    bool counts_ = false;
+    bool counts_ = false, turns_kept_ = false, asks_kept_ = false;
 };
 
 }  // namespace
@@ -925,6 +1060,7 @@ void each_effects(const Map& m, F&& use) {
     for (const Trigger& t : m.triggers) {
         use(t.then);
     }
+    use(m.answer_effects);
 }
 }  // namespace
 
@@ -1013,16 +1149,20 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
 }
 
 namespace {
+// Calls `use(key, line)` for the text of every message in the list.
+template <class F>
+void each_message(const std::vector<Effect>& list, F&& use) {
+    for (const Effect& e : list) {
+        if (e.kind == CampaignOrderKind::message) {
+            use(e.text, e.line);
+        }
+    }
+}
+
 // Calls `use(key, line)` for every text of the station, in the order of the file; a key may come more than once.
 template <class F>
 void each_text(const Station& s, F&& use) {
-    const auto of_effects = [&](const std::vector<Effect>& list) {
-        for (const Effect& e : list) {
-            if (e.kind == CampaignOrderKind::message) {
-                use(e.text, e.line);
-            }
-        }
-    };
+    const auto of_effects = [&](const std::vector<Effect>& list) { each_message(list, use); };
     use(s.title, s.line);
     const Map& m = s.map;
     for (const Page& page : m.briefing) {
@@ -1073,9 +1213,18 @@ void each_text(const Station& s, F&& use) {
 // The same for a scene.
 template <class F>
 void each_text(const Scene& s, F&& use) {
-    for (const TalkLine& l : s.talk) {
-        use(l.by.name, l.line);
-        use(l.text, l.line);
+    const auto lines = [&](const std::vector<TalkLine>& talk) {
+        for (const TalkLine& l : talk) {
+            use(l.by.name, l.line);
+            use(l.text, l.line);
+        }
+    };
+    lines(s.talk);
+    for (const SceneAnswer& a : s.answers) {
+        use(a.text, a.line);
+        use(a.needs_text, a.line);
+        lines(a.reply);
+        each_message(a.then, use);
     }
 }
 
@@ -1120,34 +1269,77 @@ std::vector<TextUse> station_texts(const Campaign& campaign, const Station& stat
     return std::move(uses.out);
 }
 
-std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station) {
-    std::vector<std::size_t> out;
-    const auto add = [&](const std::string& id) {
-        const int at = index_of(campaign.scenes, id);
-        if (at >= 0 && std::ranges::find(out, static_cast<std::size_t>(at)) == out.end()) {
-            out.push_back(static_cast<std::size_t>(at));
+namespace {
+// Scenes of a campaign, each once, and those a talk in them leads to.
+class SceneList {
+public:
+    explicit SceneList(const Campaign& campaign) : c_(campaign), seen_(campaign.scenes.size(), false) {}
+    void add(std::string_view id) {
+        const int at = index_of(c_.scenes, id);
+        if (at >= 0 && !seen_[static_cast<std::size_t>(at)]) {
+            seen_[static_cast<std::size_t>(at)] = true;
+            out_.push_back(static_cast<std::size_t>(at));
         }
-    };
-    const auto effects = [&](const std::vector<Effect>& list) {
+    }
+    void effects(const std::vector<Effect>& list) {
         for (const Effect& e : list) {
             if (e.kind == CampaignOrderKind::show_scene) {
                 add(e.ref);
             }
         }
-    };
-    effects(station.map.at_start);
-    for (const Goal& g : station.map.goals) {
-        effects(g.then);
     }
-    for (const Trigger& t : station.map.triggers) {
-        effects(t.then);
+    std::vector<std::size_t> all() && {
+        for (std::size_t i = 0; i < out_.size(); ++i) {  // it grows on the way
+            for (const SceneAnswer& a : c_.scenes[out_[i]].answers) {
+                add(a.to);
+                effects(a.then);
+            }
+        }
+        return std::move(out_);
     }
+
+private:
+    const Campaign& c_;
+    std::vector<bool> seen_;
+    std::vector<std::size_t> out_{};
+};
+}  // namespace
+
+std::vector<std::size_t> scenes_on(const Campaign& campaign, const Map& map) {
+    SceneList out{campaign};
+    out.add(map.first_scene);
+    out.effects(map.at_start);
+    for (const Goal& g : map.goals) {
+        out.effects(g.then);
+    }
+    for (const Trigger& t : map.triggers) {
+        out.effects(t.then);
+    }
+    return std::move(out).all();
+}
+
+std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station) {
+    if (station.kind == StationKind::map) {
+        return scenes_on(campaign, station.map);
+    }
+    SceneList out{campaign};
     for (const Step& step : station.sequence.steps) {
         if (step.kind == StepKind::scene) {
-            add(step.scene);
+            out.add(step.scene);
         }
     }
-    return out;
+    return std::move(out).all();
+}
+
+void fill_answer_effects(Campaign& campaign) {
+    for (Station& s : campaign.stations) {
+        s.map.answer_effects.clear();
+        for (const std::size_t scene : scenes_on(campaign, s.map)) {
+            for (const SceneAnswer& a : campaign.scenes[scene].answers) {
+                s.map.answer_effects.insert(s.map.answer_effects.end(), a.then.begin(), a.then.end());
+            }
+        }
+    }
 }
 
 std::vector<Way> ways_of(const Station& station) {
@@ -1219,6 +1411,7 @@ void each_group_maker(const Map& map, F&& f) {
     for (const Trigger& t : map.triggers) {
         look(t.then);
     }
+    look(map.answer_effects);
 }
 }  // namespace
 

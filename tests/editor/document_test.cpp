@@ -477,6 +477,24 @@ TEST_CASE("editor ids: an empire that speaks in a scene of two maps keeps its na
           "rival speaks in the scene offer, which second shows, too: make a scene of its own for one of them first");
     CHECK(two.steps() == steps);
     CHECK(rename_id(two, IdKind::empire, "first", "third", "fourth"));  // who says nothing there
+
+    // What an answer asks for and does belongs to the map that shows the talk, also when another answer leads there.
+    std::string main = test::with(test::small_campaign(), "\"nodes\": [", R"("scenes": [
+{ "id": "offer", "talk": [{ "by": "rival", "text": "hello" }], "answers": [{ "id": "on", "text": "hello", "to": "more" }] },
+{ "id": "more", "talk": [{ "text": "hello" }], "answers": [
+{ "id": "yes", "text": "hello", "needs": { "is": "after", "event": "hello", "turns": 1 }, "needs_text": "hello",
+"then": [{ "do": "reveal_star", "who": "third", "place": "gate" }, { "do": "end_goal", "goal": "rich", "state": "failed" }] },
+{ "id": "no", "text": "hello" }] }],
+"nodes": [)");
+    main = test::with(main, R"({ "do": "message", "from": "rival", "text": "hello" })",
+                      R"({ "do": "scene", "scene": "offer" })");
+    Document d = opened(test::small_files(main));
+    REQUIRE(rename_id(d, IdKind::trigger, "first", "hello", "greeting"));
+    REQUIRE(rename_id(d, IdKind::empire, "first", "third", "fourth"));
+    REQUIRE(rename_id(d, IdKind::place, "first", "gate", "door"));
+    REQUIRE(rename_id(d, IdKind::goal, "first", "rich", "wealth"));
+    REQUIRE(rename_id(d, IdKind::station, {}, "good", "fine"));
+    CHECK(campaign::open_package(d.files()));
 }
 
 TEST_CASE("editor ids: a renaming reaches the texts, and one that breaks something is refused", "[editor]") {

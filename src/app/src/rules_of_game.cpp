@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -278,6 +279,7 @@ sim::ViewOptions session_view_options(const Session& session) {
     out.orders_of_others_hidden = session.program_is_remake();
     out.unmet_hidden = out.orders_of_others_hidden;
     out.guard_in_sight_only = out.orders_of_others_hidden;
+    out.date_shift = date_shift(session);
     return out;
 }
 

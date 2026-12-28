@@ -55,7 +55,7 @@ struct Numbered {
 constexpr std::array<Numbered, 6> kNumbered{
     {{"race", 12}, {"race_dat", 12}, {"leader", 66}, {"technology", 211}, {"building", 48}, {"star", 828}}};
 constexpr std::array<std::string_view, 3> kWithId{"place", "empire", "counter"};
-constexpr std::array<std::string_view, 2> kAlone{"ruler", "player_race"};
+constexpr std::array<std::string_view, 3> kAlone{"ruler", "player_race", "date"};
 
 bool is_known(const Placeholder& p) {
     const auto in = [&](const auto& list) { return std::ranges::find(list, p.kind) != list.end(); };
@@ -86,16 +86,18 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
-// The places and empires a text can name at a station: a map knows its own, every other station those that all maps
-// right before it have, also with sequences and choices between them.
+// The places, the empires and the date a text can name at a station: a map knows its own, every other station those
+// that all maps right before it have, also with sequences and choices between them.
 struct Known {
     std::set<std::string_view> places{}, empires{};
+    bool date = false;
     [[nodiscard]] bool has(const Placeholder& p) const {
-        return (p.kind == "place" ? places : empires).contains(p.value);
+        return p.kind == "date" ? date : (p.kind == "place" ? places : empires).contains(p.value);
     }
 };
 Known known_on(const Map& map) {
     Known out;
+    out.date = true;
     for (const Place& p : map.places) {
         out.places.insert(p.id);
     }
@@ -144,6 +146,7 @@ private:
             names = at(*from->second.front());
             for (const Station* const other : from->second) {
                 const Known& there = at(*other);
+                names.date = names.date && there.date;
                 std::erase_if(names.places, [&](std::string_view id) { return !there.places.contains(id); });
                 std::erase_if(names.empires, [&](std::string_view id) { return !there.empires.contains(id); });
             }
@@ -156,7 +159,7 @@ private:
 };
 
 // The placeholders of one text key, each once with the languages that have it: those that are wrong everywhere, and
-// those that name a place or an empire, which depends on the station.
+// those that name a place, an empire or the date, which depends on the station.
 struct KeyNames {
     std::map<std::string, std::vector<std::string>, std::less<>> wrong{}, names{};
 };
@@ -170,7 +173,7 @@ KeyNames names_in(const Campaign& campaign, const Texts& texts, const std::strin
             texts.find(key, language), [](std::string_view) {},
             [&](std::string_view inside) {
                 const Placeholder p = split(inside);
-                const bool named = p.kind == "place" || p.kind == "empire";
+                const bool named = p.kind == "place" || p.kind == "empire" || p.kind == "date";
                 const bool right = is_known(p) && (p.kind != "counter" ||
                                                    std::ranges::find(campaign.variables, p.value, &Variable::id) !=
                                                        campaign.variables.end());
@@ -232,6 +235,9 @@ std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) 
     }
     if (p.kind == "player_race") {
         return names.player_race;
+    }
+    if (p.kind == "date") {
+        return c.now < 0 ? std::nullopt : std::optional{stardate_text(0, c.date_separator, c.now)};
     }
     if (p.kind == "counter" && c.campaign != nullptr && c.variables != nullptr) {
         const auto& all = c.campaign->variables;

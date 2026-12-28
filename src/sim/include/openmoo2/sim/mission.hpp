@@ -70,6 +70,11 @@ enum class ConditionKind : std::uint8_t {
     troops_at,     // units on the ground, `star` = -1 everywhere
     self_fed,      // every colony makes the food it eats
     guard_gone,    // no monster and no guardian is at `star`
+    // So many turns ago or more (#2101).
+    since_event,  // event `index` happened, for the last time when it repeats
+    since_goal,   // goal `index` was reached
+    since_scene,  // scene `index` was shown, for the last time
+    asked_for,    // the player has opened a talk with `whom` in the turn that ends
 };
 
 enum class GoalState : std::uint8_t { open, reached, failed };
@@ -162,6 +167,17 @@ struct MissionVariable {
     std::int64_t min = 0;
     std::int64_t max = 1;
 };
+// What the player can answer in a scene (#2101).
+struct MissionAnswer {
+    std::vector<MissionCondition> needs{};  // all must be true, or the answer is closed
+    bool again = false;                     // the question comes back without this answer
+    int to = -1;                            // the scene the talk goes on with, always a later one
+    std::vector<CampaignOrder> then{};
+};
+struct MissionTalk {
+    std::vector<int> speakers{};           // empires: with all of them gone nobody asks any more
+    std::vector<MissionAnswer> answers{};  // none = it is only listened to
+};
 struct Mission {
     int human = 0;
     int difficulty = 1;               // 0 easy, 1 normal, 2 hard
@@ -170,6 +186,9 @@ struct Mission {
     bool usual_victory_too = false;
     int groups = 0;  // ship groups the orders name
     int scenes = 0;  // scenes of the campaign, which show_scene names
+    // One per scene, or none at all when no scene of this map asks something.
+    std::vector<MissionTalk> talks{};
+    int first_scene = -1;  // waits from the start on, to be told before the briefing
     std::vector<CampaignDesign> designs{};
     std::vector<MissionVariable> variables{};
     std::vector<CampaignOrder> at_start{};
@@ -178,6 +197,8 @@ struct Mission {
     std::vector<MissionTrigger> triggers{};
     bool counts = false;  // a condition asks for MissionState::counts; else nothing is counted, and nothing saved
     std::vector<MissionCondition> bases{};  // whose values are kept at the start of the map, after `at_start`
+    bool turns_kept = false;                // a condition asks when a goal was reached or a scene shown
+    bool asks_kept = false;                 // a condition asks whom the player has talked to
 };
 
 // ---- the state of the map, saved with the game ----
@@ -196,9 +217,14 @@ struct TriggerProgress {
 // A scene that was asked for and that the player has not heard yet.
 struct WaitingScene {
     int scene = -1;
-    std::int64_t turn = 0;  // the turn end that asked for it, 0 = the start of the map
+    std::int64_t turn = 0;   // the turn end that asked for it, 0 = the start of the map
+    std::uint32_t used = 0;  // a bit for each answer that was given
+    int reply = -1;          // the answer whose reply is told now
+    bool before = false;     // told before the briefing
     friend bool operator==(const WaitingScene&, const WaitingScene&) = default;
 };
+// Whether the player goes on with a map he has won, because a goal he need not reach is still open (#2101).
+enum class PlayOn : std::uint8_t { none, offered, chosen };
 struct MissionState {
     std::vector<GoalProgress> goals{};
     std::vector<std::int64_t> failures_held{};
@@ -209,6 +235,12 @@ struct MissionState {
     MapCounts counts{};                  // what has happened since the start
     std::vector<WaitingScene> scenes{};  // in the order they were asked for, each once; read = taken away (heard)
     std::string result{};                // empty = the map goes on; "won", "lost" or a name of the author
+    // Only for the maps that ask for them (Mission::turns_kept, asks_kept); -1 or no entry = never.
+    std::vector<std::int64_t> goal_turns{};   // when each goal was reached
+    std::vector<std::int64_t> scene_turns{};  // when each scene was shown last
+    std::uint32_t asked = 0;                  // a bit for each empire the player has talked to in this turn
+    PlayOn play_on = PlayOn::none;
+    std::int64_t won_turn = 0;  // PlayOn::chosen: the turn of the victory
     friend bool operator==(const MissionState&, const MissionState&) = default;
 };
 
@@ -257,8 +289,39 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 // scenes the campaign has).
 [[nodiscard]] bool fits_mission(const Mission& mission, const MissionState& state) noexcept;
 
-// The player has heard the scene that waits first, or left it: it does not come again.
-void scene_heard(MissionState& state);
+// The player has heard the scene that waits first, or left it: it does not come again. One that asks something stays
+// until it is answered; behind the reply to an answer with `again` it asks once more.
+void scene_heard(const Mission& mission, MissionState& state);
+
+// ---- answers (#2101) ----
+
+// What the scene can be answered with; null = it only tells something.
+[[nodiscard]] const MissionTalk* question_of(const Mission& mission, int scene) noexcept;
+// Whether a scene waits for an answer: the turn does not end before it has one.
+[[nodiscard]] bool question_waits(const Mission& mission, const MissionState& state) noexcept;
+// Whether the answer can be given now, as far as its `needs` say.
+[[nodiscard]] bool answer_open(const TurnState& game, const Mission& mission, const MissionState& state,
+                               const MissionAnswer& answer);
+// Gives an answer to a scene that waits for one: its orders are carried out at once, the next scene of the talk waits
+// behind it, and it stays there itself until its reply is heard. The result is empty, or says why it was refused; then
+// nothing has changed.
+[[nodiscard]] std::string answer_scene(TurnState& game, const Mission& mission, MissionState& state, int scene,
+                                       int answer, MissionStep& step, const TurnRules* rules);
+// The first open answer that ends the talk, -1 = none: what counts when nobody is there to answer.
+[[nodiscard]] int answer_by_itself(const TurnState& game, const Mission& mission, const MissionState& state, int scene);
+// An answer as one line for the journal.
+[[nodiscard]] std::string answer_text(int empire, int scene, int answer);
+
+// ---- playing on after the victory (#2101) ----
+
+// Whether a goal that the player sees and need not reach is still open.
+[[nodiscard]] bool optional_goal_open(const Mission& mission, const MissionState& state) noexcept;
+// He plays on: the map has no result any more, but whatever ends it now, it is won. False = it was not offered.
+bool play_on(MissionState& state, std::int64_t turn);
+// He has played on and goes on with the story now. False = he did not play on.
+bool go_on(MissionState& state);
+// The player has opened a talk with the empire, for asked_for.
+void note_talk(const Mission& mission, MissionState& state, int empire) noexcept;
 
 // Ended turns since the start of the game: 0 before the first turn.
 [[nodiscard]] std::int64_t mission_turn(const TurnState& game) noexcept;
@@ -294,6 +357,9 @@ void scene_heard(MissionState& state);
                                                const CampaignOrder& order);
 // Whether the order ends the map, itself or through a goal it reaches.
 [[nodiscard]] bool ends_map(const Mission& mission, const CampaignOrder& order);
+// Whether such an order works on the records of the game and not only on the state of the map; reaching a goal does,
+// for the goal may have orders of its own.
+[[nodiscard]] bool touches_game(CampaignOrderKind kind) noexcept;
 // One order with everything that follows from a goal it reaches, as an event has it carried out. A refusal, or an
 // exception, leaves no trace of the order in the game: a script goes on or stops, but never with half of an order.
 [[nodiscard]] std::string carry_out_order(TurnState& game, const Mission& mission, MissionState& state,

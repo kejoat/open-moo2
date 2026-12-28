@@ -38,6 +38,7 @@ struct InfoEmpire {
 struct InfoView {
     std::uint8_t viewer = 0;
     std::int32_t stardate = 35000;  // x 10
+    std::int32_t date_shift = 0;    // what is added to every date that is shown (ViewOptions::date_shift)
     std::array<std::int32_t, kInfoChartValues> chart{};
     std::int32_t net_income = 0;
     std::size_t page = 4;                              // the page the screen opens on (kept in the save)

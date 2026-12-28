@@ -40,7 +40,7 @@ constexpr std::array<Use, 10> kUses{{
     {IdKind::design, "designs", {"design", "", ""}, ""},
     {IdKind::group, "", {"group", "", ""}, ""},
     {IdKind::failure, "failures", {"", "", ""}, ""},
-    {IdKind::trigger, "triggers", {"", "", ""}, ""},
+    {IdKind::trigger, "triggers", {"event", "", ""}, ""},
     {IdKind::guide_step, "steps", {"", "", ""}, ""},
 }};
 const Use& use_of(IdKind kind) noexcept {
@@ -115,7 +115,7 @@ std::string swapped(std::string text, const std::optional<Swap>& swap) {
     return text;
 }
 
-// The scenes that these stations show.
+// The scenes that these stations show, and those that an answer in them leads to.
 std::set<std::string_view> scenes_shown_by(const Document& d, const std::set<std::string_view>& stations) {
     std::set<std::string_view> out;
     for (const JsonValue& s : stations_of(d)) {
@@ -126,6 +126,20 @@ std::set<std::string_view> scenes_shown_by(const Document& d, const std::set<std
                     out.insert(m.value.string);
                 }
             });
+        }
+    }
+    for (std::size_t before = 0; before != out.size();) {
+        before = out.size();
+        for (const JsonValue& s : scenes_of(d)) {
+            const JsonValue* const answers = out.contains(string_in(s, "id")) ? s.find("answers") : nullptr;
+            Path at;
+            if (answers != nullptr) {
+                each_string(*answers, at, [&](const JsonMember& m, const Path&) {
+                    if (m.key == "to" || m.key == "scene") {
+                        out.insert(m.value.string);
+                    }
+                });
+            }
         }
     }
     return out;
@@ -140,7 +154,7 @@ std::string shared_speaker(const Document& d, std::string_view station, std::str
         bool speaks = false;
         Path at;
         each_string(scene, at, [&](const JsonMember& m, const Path&) {
-            speaks = speaks || (m.key == "by" && m.value.string == empire);
+            speaks = speaks || ((m.key == "by" || use_of(IdKind::empire).names(m.key)) && m.value.string == empire);
         });
         if (!speaks || !here.contains(id)) {
             continue;
@@ -220,15 +234,17 @@ private:
                 }
             });
         }
-        // The talks: a condition of a line, and an empire that speaks on this map.
+        // The talks: a condition of a line, an empire that speaks on this map, and what an answer asks for and does
+        // there.
         const std::set<std::string_view> shown = scenes_shown_by(d_, {station_});
         const auto scenes = scenes_of(d_);
         for (std::size_t i = 0; i < scenes.size(); ++i) {
             const bool here = shown.contains(string_in(scenes[i], "id"));
             Path at{std::string{kMain}, std::string{kScenes}, i};
             each_string(scenes[i], at, [&](const JsonMember& m, const Path& where) {
-                if ((kind_ == IdKind::variable && use_.names(m.key)) ||
-                    (kind_ == IdKind::empire && here && m.key == "by")) {
+                // "to" of an answer is a scene, not a station.
+                const bool named = kind_ != IdKind::station && use_.names(m.key) && (here || kind_ == IdKind::variable);
+                if (named || (kind_ == IdKind::empire && here && m.key == "by")) {
                     rename(m.value.string, where);
                 }
             });

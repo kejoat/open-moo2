@@ -105,6 +105,7 @@ struct GalaxyView {
     std::uint16_t width = 0;
     std::uint16_t height = 0;
     std::uint32_t stardate_x10 = 0;  // the stardate x 10 the right panel shows (35000 = 3500.0)
+    int date_shift = 0;              // what the panel adds to it (ViewOptions)
     bool hyperspace_flux = false;    // the map says so in its upper right corner
     std::vector<StarSight> stars{};  // in star-table order (the original draws them in this order)
     std::vector<Nebula> nebulae{};   // in table order
@@ -146,6 +147,7 @@ struct ViewOptions {
     // Classic keeps naming the first of the ship table as soon as any monster is seen at the star; which one the
     // original names has not been looked at.
     bool guard_in_sight_only = false;
+    int date_shift = 0;  // Remake: a map of a campaign shows another date than the rules count (#2101)
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 

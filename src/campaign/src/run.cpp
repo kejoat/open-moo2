@@ -20,6 +20,7 @@ namespace {
 
 constexpr std::array<std::string_view, 4> kMedals{"none", "bronze", "silver", "gold"};
 constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
+constexpr std::array<std::string_view, 3> kPlayOn{"none", "offered", "chosen"};
 constexpr std::int64_t kHighest = 1'000'000'000'000;
 constexpr std::size_t kMostLines = 2000;
 // A map also has a line for every ship of its groups (mark_lines) and for every row of its counts.
@@ -222,6 +223,15 @@ Run after_fork(const Campaign& campaign, const Run& run, std::size_t option) {
     return out;
 }
 
+Run after_answer(const Campaign& campaign, const Run& run, const SceneAnswer& answer) {
+    Run out = run;
+    if (holds(campaign, answer.needs, run.variables, run.level)) {
+        change_story(campaign, answer.then, run.level, out.variables);
+        OPENMOO2_LOG_INFO("campaign", "sequence {}: the answer {} is given", run.station, answer.id);
+    }
+    return out;
+}
+
 MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission, const sim::MissionState& state,
                     std::int64_t turns) {
     MapResult out{
@@ -236,12 +246,14 @@ MapResult judge_map(const Run& run, const Station& station, const sim::Mission& 
         return out;  // also an end of the author's own, as "fled" (#1576)
     }
     const std::int64_t silver = station.map.silver_turns.at(run.level), gold = station.map.gold_turns.at(run.level);
+    // The turns after the victory cost nothing; only gold asks for the other goals, too, in its time.
+    const std::int64_t won = state.play_on == sim::PlayOn::chosen ? std::min(state.won_turn, turns) : turns;
     out.medal = gold > 0 && turns <= gold && optional_done ? Medal::gold
-                : silver > 0 && turns <= silver            ? Medal::silver
+                : silver > 0 && won <= silver              ? Medal::silver
                                                            : Medal::bronze;
-    if (silver > turns) {
+    if (silver > won) {
         constexpr std::int64_t kPerTurn = 2, kMostTurns = 50;
-        out.points += kPerTurn * std::min(silver - turns, kMostTurns);
+        out.points += kPerTurn * std::min(silver - won, kMostTurns);
     }
     return out;
 }
@@ -411,7 +423,26 @@ std::vector<std::string> mission_lines(const sim::MissionState& state) {
                                   row.who, row.whom, row.detail, row.n));
     }
     for (const sim::WaitingScene& s : state.scenes) {
-        out.push_back(std::format("scene {} {}", s.scene, s.turn));
+        // One that only waits is written as before there were answers.
+        const bool plain = s.used == 0 && s.reply < 0 && !s.before;
+        out.push_back(plain ? std::format("scene {} {}", s.scene, s.turn)
+                            : std::format("talk {} {} {} {} {}", s.scene, s.turn, s.used, s.reply, s.before ? 1 : 0));
+    }
+    const auto turns = [&out](std::string_view key, const std::vector<std::int64_t>& list) {
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            if (list[i] >= 0) {
+                out.push_back(std::format("{} {} {}", key, i, list[i]));
+            }
+        }
+    };
+    turns("reached", state.goal_turns);
+    turns("shown", state.scene_turns);
+    if (state.asked != 0) {
+        out.push_back(std::format("asked {}", state.asked));
+    }
+    if (state.play_on != sim::PlayOn::none) {
+        out.push_back(std::format("play_on {} {}", kPlayOn[static_cast<std::size_t>(state.play_on) % kPlayOn.size()],
+                                  state.won_turn));
     }
     if (!state.result.empty()) {
         out.push_back(std::format("result {}", state.result));
@@ -482,6 +513,75 @@ Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, 
     return static_cast<int>(out.value_or(0));
 }
 
+std::string date_line(int date) {
+    return std::format("date {}", date);
+}
+
+int parse_date(std::span<const std::string> lines) {
+    for (const std::string& line : lines) {
+        const auto w = key_of(line) == "date" ? words_of(line, 2) : std::vector<std::string_view>{};
+        std::int64_t date = 0;
+        if (!w.empty() && to_number(w[1], date) && date >= kFirstDate && date <= kLastDate) {
+            return static_cast<int>(date);
+        }
+    }
+    return kUsualDate;
+}
+
+namespace {
+// The lines of a map that came with the answers (#2101): a talk on its way, when something happened, whom the player
+// has asked, whether he plays on.
+bool read_talk(std::string_view line, sim::MissionState& out) {
+    const auto w = words_of(line, 6);
+    std::int64_t scene = 0, turn = 0, used = 0, reply = 0;
+    if (w.empty() || !to_number(w[1], scene) || !to_number(w[2], turn) || !to_number(w[3], used) ||
+        !to_number(w[4], reply) || (w[5] != "0" && w[5] != "1")) {
+        return false;
+    }
+    const bool fits = scene >= 0 && scene < static_cast<std::int64_t>(kMaxScenes) && turn >= 0 && used >= 0 &&
+                      used < (std::int64_t{1} << kMaxAnswers) && reply >= -1 &&
+                      reply < static_cast<std::int64_t>(kMaxAnswers);
+    if (!fits ||
+        std::ranges::find(out.scenes, static_cast<int>(scene), &sim::WaitingScene::scene) != out.scenes.end()) {
+        return false;
+    }
+    out.scenes.push_back({.scene = static_cast<int>(scene),
+                          .turn = turn,
+                          .used = static_cast<std::uint32_t>(used),
+                          .reply = static_cast<int>(reply),
+                          .before = w[5] == "1"});
+    return true;
+}
+// "reached 2 14": in which turn number 2 happened; each once.
+bool read_turn(std::string_view line, std::size_t most, std::vector<std::int64_t>& out) {
+    const auto w = words_of(line, 3);
+    std::int64_t index = 0, turn = 0;
+    if (w.empty() || !to_number(w[1], index) || !to_number(w[2], turn) || index < 0 || turn < 0 ||
+        index >= static_cast<std::int64_t>(most)) {
+        return false;
+    }
+    const auto at = static_cast<std::size_t>(index);
+    out.resize(std::max(out.size(), at + 1), -1);
+    return std::exchange(out[at], turn) < 0;
+}
+bool read_asked(std::string_view line, std::uint32_t& out) {
+    const auto w = words_of(line, 2);
+    std::int64_t asked = 0;
+    const bool ok = out == 0 && !w.empty() && to_number(w[1], asked) && asked > 0 && asked <= 0xFFFFFFFFLL;
+    out = ok ? static_cast<std::uint32_t>(asked) : out;
+    return ok;
+}
+bool read_play_on(std::string_view line, sim::MissionState& out) {
+    const auto w = words_of(line, 3);
+    const auto kind = w.empty() ? std::nullopt : place_in(kPlayOn, w[1]);
+    if (!kind || *kind == 0 || out.play_on != sim::PlayOn::none || !to_number(w[2], out.won_turn) || out.won_turn < 0) {
+        return false;
+    }
+    out.play_on = static_cast<sim::PlayOn>(*kind);
+    return true;
+}
+}  // namespace
+
 Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines) {
     sim::MissionState out;
     if (lines.size() > kMostMapLines) {
@@ -524,8 +624,17 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
             if (ok) {
                 out.scenes.push_back({.scene = static_cast<int>(scene), .turn = turn});
             }
-        } else if (key == "ship" || key == "treaty" || key == "guide" || key.starts_with("script")) {
-            ok = true;  // parse_marks, parse_guide_step and parse_script read them
+        } else if (key == "talk") {
+            ok = read_talk(line, out);
+        } else if (key == "reached" || key == "shown") {
+            ok = key == "shown" ? read_turn(line, kMaxScenes, out.scene_turns)
+                                : read_turn(line, kMaxGoals, out.goal_turns);
+        } else if (key == "asked") {
+            ok = read_asked(line, out.asked);
+        } else if (key == "play_on") {
+            ok = read_play_on(line, out);
+        } else if (key == "ship" || key == "treaty" || key == "guide" || key == "date" || key.starts_with("script")) {
+            ok = true;  // parse_marks, parse_guide_step, parse_date and parse_script read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
             sim::TriggerProgress t;
