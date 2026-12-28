@@ -409,7 +409,8 @@ std::string Texts::find(std::string_view key, std::string_view language) const {
     return std::string{key};
 }
 
-void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems, FilesFrom from) {
+void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems, FilesFrom from,
+                 const std::vector<TextUse>& script) {
     const auto problem = [&](Problem p) {
         if (room_for(problems, p.warning)) {
             problems.push_back(std::move(p));
@@ -485,7 +486,14 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                              language != campaign.default_language));
         }
     }
-    const std::vector<TextUse> used = used_texts(campaign);
+    std::vector<TextUse> used = used_texts(campaign);
+    std::set<std::string, std::less<>> by_script;  // shown by the script alone
+    for (const TextUse& use : script) {
+        if (std::ranges::none_of(used, [&](const TextUse& u) { return u.key == use.key; })) {
+            used.push_back(use);
+            by_script.insert(use.key);
+        }
+    }
     // A text nothing uses whose name is nearly the one that is missing; looked for a few times only, each takes a
     // while.
     std::map<std::string_view, std::vector<std::string_view>> idle;
@@ -514,7 +522,8 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                     letters_of(texts, use, language, file, problem);
                 }
             } else if (!without_texts.contains(language)) {
-                const bool needed = language == campaign.default_language;
+                // A campaign that opened before this check still opens.
+                const bool needed = language == campaign.default_language && !by_script.contains(use.key);
                 if (const std::string_view near = misspelt(use.key, language); !near.empty()) {
                     problem(numbered(Fault::text_misspelt, {use.key, language, std::string{near}}, file,
                                      texts.line(near, language), use.station, !needed));
@@ -543,7 +552,7 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             tell(use.key, use.station, name, languages);
         }
         for (const auto& [name, languages] : found.names) {
-            if (use.station.empty()) {  // a text of the whole campaign stands on no map
+            if (use.station.empty() && !by_script.contains(use.key)) {  // a text of the whole campaign stands on no map
                 tell(use.key, use.station, name, languages);
             }
         }
@@ -551,6 +560,16 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
     const KnownNames names_at(campaign);
     const std::map<std::string_view, Known>& known = names_at.all();
     const Known nothing{};
+    // The script shows its texts on any map: what no map has is a slip.
+    for (const std::string& key : by_script) {
+        for (const auto& [name, languages] : read[key].names) {
+            const bool somewhere =
+                std::ranges::any_of(known, [&](const auto& k) { return k.second.has(split(name)); });
+            if (!somewhere && room_for(problems, true)) {
+                tell(key, {}, name, languages);
+            }
+        }
+    }
     for (const Station& s : campaign.stations) {
         const auto at = known.find(s.id);
         const Known& here = at == known.end() ? nothing : at->second;
