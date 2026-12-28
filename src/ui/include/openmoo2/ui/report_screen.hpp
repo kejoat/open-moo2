@@ -105,10 +105,11 @@ struct ReportState {
 // The entry under the pointer in the list (the original chooses on pointer movement), as a counted index, or -1.
 [[nodiscard]] int entry_at(const ReportArt& art, const ReportState& state, render::Point pos);
 
-// An entry of the chosen tab: the page of the screen it is on and where the pointer chooses it there.
+// An entry of the chosen tab: the page of the screen it is on and where its text stands there.
 struct ReportEntryPlace {
     int page = 1;
     render::Rect field{};
+    bool first = false;  // of its group: the heading above belongs to its click field
 };
 [[nodiscard]] std::vector<ReportEntryPlace> entry_places(const ReportArt& art, const ReportState& state);
 
