@@ -300,7 +300,8 @@ TEST_CASE("app: when the chosen rules of a game are missing the program says so,
             app::Session whole = session_with_rules(mode);
             load(whole);
             CHECK(app::rule_option_on(whole, "fix.popup.colony_ship_count"));
-            CHECK(whole.rules_notice[0].empty());
+            // Nothing is missing. The Remake says that switches were added to the Classic game (#1819).
+            CHECK(whole.rules_notice[0].empty() == (mode == save::SidecarMode::classic));
 
             if (damaged) {
                 std::ofstream(save::sidecar_path(f.save_path), std::ios::binary | std::ios::trunc) << "rubbish";
