@@ -718,6 +718,9 @@ void Comforts::ask_quick_load() {
         },
         ui::box_text_base(ui::kQuestionKindBase, 0));
     question->set_beside_game();
+    if (ui::is_battle_screen(stack_.top()->name())) {
+        question->set_weighs();  // Enter fires there, and the battle would be lost
+    }
     stack_.push(std::move(question));
 }
 

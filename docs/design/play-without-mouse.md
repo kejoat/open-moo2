@@ -237,11 +237,14 @@ Way A of #1970, decided by the owner on 2026-12-28: a light on the field. Remake
 - **Missiles and fighters** take their cell only while a weapon reaches them; else the light is on the cell and the ship can fly there. The player's own never do.
 - **Hidden ships** are left out of everything, as the pointer does it (`battle_hide_cloaked`).
 - **What costs something happens once.** No light while something flies or a box is open. Enter rests a third of a second as in every window. A, D, R, T, W and Z do nothing
-  for as long after another ship has got its turn, for they were meant for the one before (`TacticalScreen::pressed_too_soon`); so does every key but Escape when the
+  for as long after another ship has got its turn, for they were meant for the one before (`TacticalScreen::pressed_too_soon`; not after a ship the player has chosen himself); so does every key but Escape when the
   box of a boarding has just come up. Nothing but the light repeats while a key is held.
 - **What it stood on is gone** (destroyed, hidden, flown away): it goes back to the own ship, never on to another enemy.
 - **In sight:** the view moves along three cells before the edge. When the light goes farther by itself or with Page Down, the view goes there as with a click on the small map.
   These are orders for the view, as those of the mouse at the edge; recordings and saves know them.
+- **Never at a place out of the picture:** whatever has moved the view (the mouse at the edge, the small map, another size of the window, a flight or a shot that was
+  shown), the next key brings it back to the light. A press at a light out of sight only does that (`TacticalScreen::handle`).
+- **Questions that cost something begin on NO,** also after a click: RETREAT, SELF DESTRUCT, the release of a frozen ship, and the quick load over a battle.
 - **The pointer rests:** while the keys play, a pointer left at the edge of the window does not scroll, and the box of the cell under it is not drawn.
 - **SCAN and BOARD** by a key take the light to the nearest enemy. The box of the marines begins beside the number: left and right are the number, as ever, down leads to
   RAID and CAPTURE, so Enter alone sends nobody.
