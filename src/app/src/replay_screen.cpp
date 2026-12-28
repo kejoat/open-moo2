@@ -124,10 +124,20 @@ void ReplayScreen::refresh() {
         }
         auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map_.get());
         const std::uint16_t current = s.viewer;  // build_galaxy_map set the player whose turn it is
+        // build_galaxy_map loaded the pictures for the player whose turn it was. This view can hold fleets and gates
+        // that player does not know; without their pictures they would not be drawn (#1949).
+        const auto show = [&s, galaxy](sim::GalaxyView view) {
+            if (auto art = ui::load_galaxy_map_art(*s.assets, view)) {
+                galaxy->set_art(std::move(*art));
+            } else {
+                OPENMOO2_LOG_WARN("app", "replay: {}", art.error());
+            }
+            galaxy->set_view(std::move(view));
+        };
         if (view_ != kReplayViewAll) {
             s.viewer = static_cast<std::uint16_t>(view_);
             if (auto view = session_galaxy_view(s); view && galaxy != nullptr) {
-                galaxy->set_view(std::move(*view));
+                show(std::move(*view));
             }
         } else if (auto state = save::to_game_state(*s.save, s.save_name); state && galaxy != nullptr) {
             s.viewer = current;
@@ -141,7 +151,7 @@ void ReplayScreen::refresh() {
             }
             sim::ViewOptions options = session_view_options(s);
             options.orders_of_others_hidden = false;  // here everything is shown
-            galaxy->set_view(sim::galaxy_view(*state, current, options));
+            show(sim::galaxy_view(*state, current, options));
         }
     }
     renew_buttons();
@@ -369,6 +379,11 @@ ui::Transition ReplayScreen::tick() {
 
 void ReplayScreen::draw(ui::Surface& surface) {
     look_at_language();
+    // On a long way the game loaded so far is that of whoever ended its last turn: the panel keeps the figures it
+    // shows until the watched person's are there (#1949).
+    if (auto* on_way = on_the_way_ ? dynamic_cast<ui::GalaxyMapScreen*>(map_.get()) : nullptr) {
+        on_way->set_values_source({});
+    }
     if (map_) {
         map_->draw(surface);
     }
