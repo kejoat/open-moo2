@@ -264,6 +264,17 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# started with, in its save; the lines here only fill in the window for the next new game.",
     // Until batch 154 (#1873): clicks and videos got lines of their own.
     "# Sound effects and videos.",
+    // Until batch 155 (#1968): plainer English.
+    "# A click on a star with an own colony opens the colony at once.",
+    "# Save before the end of every turn, to an own file (AUTOSAVE) in the folder of the saved games.",
+    "# Planets list: how far the nearest own colony is, in parsecs.",
+    "# Running turns stops when one of your ships has arrived at a star.",
+    "# Running turns stops after a battle, a lost colony or lost ships.",
+    "# Running turns stops when another empire speaks to you or a treaty changes.",
+    "# Running turns stops when a leader reaches a new level, is dismissed or joins you.",
+    "# Running turns stops when your spies or those of others report something.",
+    "# Running turns stops at a random event, a monster or a wave of invaders.",
+    "# Running turns stops when the turn summary would open by itself.",
 });
 
 }  // namespace
