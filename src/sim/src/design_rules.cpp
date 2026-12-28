@@ -48,38 +48,45 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
                             [&r](std::uint32_t row, std::uint32_t, std::int32_t v) { r.ai_refit_chance[row] = v; }));
     OPENMOO2_TRY(read_table(f, "design.unmapped_next", 1, 1, 0, hi,
                             [&r](std::uint32_t, std::uint32_t, std::int32_t v) { r.unmapped_next = v; }));
-    // The narrower limits first: a number beyond them is limited and named once, not once for every limit (#2078).
-    // Without tactical combat a ship costs one and a half times its hull, and that has to fit as well.
-    constexpr std::int32_t kMostHullCost = 20000;
-    for (std::size_t i = 0; i < r.hull.size(); ++i) {
-        OPENMOO2_TRY(narrowed(f, "design.hull", i, 0, r.hull[i][0], 0, kMostHullCost,
-                              std::clamp(r.hull[i][0], 0, kMostHullCost)));
-    }
-    // Kept in a byte: marines (twice with their device) and the counts of the computer's designs (hull columns 3..7),
-    // the combat speeds (read with a sign, 5 added) and the parsecs of a drive (2 added).
-    constexpr std::int32_t kMostByte = 127, kMostSpeed = 120, kMostParsecs = 250;
-    for (std::size_t i = 0; i < r.hull.size(); ++i) {
-        for (std::size_t c = 3; c <= 7; ++c) {
-            OPENMOO2_TRY(
-                narrowed(f, "design.hull", i, c, r.hull[i][c], 0, kMostByte, std::clamp(r.hull[i][c], 0, kMostByte)));
+    // The limits narrower than 16 bits. A game that has its numbers already is limited by them first, so that each
+    // number is limited and named once (#2078); a mod is told the 16 bits first, as before.
+    const auto narrower = [&f, &r]() -> Expected<bool, std::string> {
+        // Without tactical combat a ship costs one and a half times its hull, and that has to fit as well.
+        constexpr std::int32_t kMostHullCost = 20000;
+        for (std::size_t i = 0; i < r.hull.size(); ++i) {
+            OPENMOO2_TRY(narrowed(f, "design.hull", i, 0, r.hull[i][0], 0, kMostHullCost,
+                                  std::clamp(r.hull[i][0], 0, kMostHullCost)));
         }
-    }
-    for (std::size_t i = 0; i < r.drive.size(); ++i) {
-        for (std::size_t c = 13; c <= 24; ++c) {
-            OPENMOO2_TRY(narrowed(f, "design.drive", i, c, r.drive[i][c], 0, kMostSpeed,
-                                  std::clamp(r.drive[i][c], 0, kMostSpeed)));
+        // Kept in a byte: marines (twice with their device) and the counts of the computer's designs (hull
+        // columns 3..7), the combat speeds (read with a sign, 5 added) and the parsecs of a drive (2 added).
+        constexpr std::int32_t kMostByte = 127, kMostSpeed = 120, kMostParsecs = 250;
+        for (std::size_t i = 0; i < r.hull.size(); ++i) {
+            for (std::size_t c = 3; c <= 7; ++c) {
+                OPENMOO2_TRY(narrowed(f, "design.hull", i, c, r.hull[i][c], 0, kMostByte,
+                                      std::clamp(r.hull[i][c], 0, kMostByte)));
+            }
         }
-        OPENMOO2_TRY(narrowed(f, "design.drive", i, 25, r.drive[i][25], 0, kMostParsecs,
-                              std::clamp(r.drive[i][25], 0, kMostParsecs)));
+        for (std::size_t i = 0; i < r.drive.size(); ++i) {
+            for (std::size_t c = 13; c <= 24; ++c) {
+                OPENMOO2_TRY(narrowed(f, "design.drive", i, c, r.drive[i][c], 0, kMostSpeed,
+                                      std::clamp(r.drive[i][c], 0, kMostSpeed)));
+            }
+            OPENMOO2_TRY(narrowed(f, "design.drive", i, 25, r.drive[i][25], 0, kMostParsecs,
+                                  std::clamp(r.drive[i][25], 0, kMostParsecs)));
+        }
+        // A number that names no technology, too: before the 16 bits, so that each is limited once.
+        OPENMOO2_TRY(known_technologies(f, "design.weapon", r.weapon));
+        OPENMOO2_TRY(known_technologies(f, "design.special", r.special));
+        OPENMOO2_TRY(known_technologies(f, "design.shield", r.shield));
+        OPENMOO2_TRY(known_technologies(f, "design.computer", r.computer));
+        OPENMOO2_TRY(known_technologies(f, "design.drive", r.drive));
+        OPENMOO2_TRY(known_technologies(f, "design.armour", r.armour));
+        OPENMOO2_TRY(known_technologies(f, "design.fuel", r.fuel));
+        return true;
+    };
+    if (reading_kept_numbers()) {
+        OPENMOO2_TRY(narrower());
     }
-    // A number that names no technology, too: before the 16 bits, so that each is limited once.
-    OPENMOO2_TRY(known_technologies(f, "design.weapon", r.weapon));
-    OPENMOO2_TRY(known_technologies(f, "design.special", r.special));
-    OPENMOO2_TRY(known_technologies(f, "design.shield", r.shield));
-    OPENMOO2_TRY(known_technologies(f, "design.computer", r.computer));
-    OPENMOO2_TRY(known_technologies(f, "design.drive", r.drive));
-    OPENMOO2_TRY(known_technologies(f, "design.armour", r.armour));
-    OPENMOO2_TRY(known_technologies(f, "design.fuel", r.fuel));
     // The routines keep prices, sizes and hit points in 16 bits with a sign (#1984): a larger number turns negative.
     constexpr std::int32_t kLeast16 = -32768, kMost16 = 32767;
     OPENMOO2_TRY(narrowed_table(f, "design.hull", r.hull, 0, kMost16));
@@ -91,6 +98,9 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(narrowed_table(f, "design.armour", r.armour, kLeast16, kMost16));
     OPENMOO2_TRY(narrowed_table(f, "design.weapon_mod", r.weapon_mod, kLeast16, kMost16));
     OPENMOO2_TRY(narrowed_table(f, "design.fuel", r.fuel, 0, kMost16));
+    if (!reading_kept_numbers()) {
+        OPENMOO2_TRY(narrower());
+    }
     // The computer's least numbers of missiles, and the field that stands for none: read as 16 bits, too.
     note_limit("design.ai_hull_min", 6, 1, 0, kMost16);
     for (std::size_t i = 0; i < r.ai_hull_min.size(); ++i) {
