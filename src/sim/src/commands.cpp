@@ -1125,6 +1125,8 @@ CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command&
                 return buy_production(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
                 return open_build_screen_order(state, rules, command.player, order.seed_colony);
+            } else if constexpr (std::is_same_v<T, SeeColoniesList>) {
+                return {.message = std::format("empire {}: the colonies list was opened", command.player)};
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
                 return move_colonists(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, SellBuilding>) {
@@ -1352,6 +1354,8 @@ std::string to_text(const Command& command) {
                 return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
             } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
                 return std::format("build-screen {} {}", command.player, order.seed_colony);
+            } else if constexpr (std::is_same_v<T, SeeColoniesList>) {
+                return std::format("colonies-list {}", command.player);
             } else if constexpr (std::is_same_v<T, TalkScene>) {
                 return std::format("talk {} {} {}", command.player, order.other, order.opens ? 1 : 0);
             } else if constexpr (std::is_same_v<T, MoveShips>) {
@@ -1481,6 +1485,10 @@ Expected<Command, std::string> read_command(std::string_view text) {
     } else if (kind == "break" || kind == "war" || kind == "spy-mode" || kind == "talk") {
         if (words.size() != 4) {
             return bad_count(3);
+        }
+    } else if (kind == "colonies-list") {
+        if (words.size() != 2) {
+            return bad_count(1);
         }
     } else if (kind == "build-screen") {
         if (words.size() != 3 && words.size() != 2) {  // (without a colony: a game recorded before #1972)
@@ -1664,6 +1672,11 @@ Expected<Command, std::string> read_command(std::string_view text) {
         }
         out.player = static_cast<PlayerId>(*player);
         out.order = open;
+        return out;
+    }
+    if (kind == "colonies-list") {
+        out.player = static_cast<PlayerId>(*player);
+        out.order = SeeColoniesList{};
         return out;
     }
     if (kind == "talk") {

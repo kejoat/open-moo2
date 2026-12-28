@@ -74,8 +74,9 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
         // mark_report_read() in turn_windows.cpp joins them to the step before (#1229).
         return order.kind == sim::ReadReport::Kind::message ? ends(UndoEnd::report) : back(UndoWhat::other);
     } else {
-        static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain, sim::OpenBuildScreen>,
-                      "an order without an undo rule");
+        static_assert(
+            kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain, sim::OpenBuildScreen, sim::SeeColoniesList>,
+            "an order without an undo rule");
         return ends(UndoEnd::choice);
     }
 };

@@ -131,5 +131,5 @@ TEST_CASE("commands: an order for a thing of another empire is refused and chang
         CHECK_FALSE(apply_command(after, rules, order).ok());
         CHECK(same_tables(after, *state));
     }
-    static_assert(std::variant_size_v<decltype(Command::order)> == 38, "does the new order name somebody's thing?");
+    static_assert(std::variant_size_v<decltype(Command::order)> == 39, "does the new order name somebody's thing?");
 }

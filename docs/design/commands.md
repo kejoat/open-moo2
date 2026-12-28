@@ -65,6 +65,10 @@ on with the save, but stops a recording there. The bytes are checked (`cmd::chec
 today: with several people at one computer the slots hold prices made with the techniques and the government of the last one who sat there. This check is looser than BUILD's,
 because the computer players' routine makes the first designs of a game. A refit that is taken out again or cancelled is never refused because of its slot.
 
+**The largest warship of simple battles (#2071).** Item -16 brings its design along the same way (`ship-kept`) when a colony, outpost or transport ship was clicked after it: they share the sixth
+design slot. Only with Tactical Combat off and without `fix.design.largest_class_simple`; the slot's own bytes are taken unchecked, as the item without the words takes them. Programs from
+2026-12-26 up to this one refuse such an order (`bad_design`).
+
 **UI wiring (2026-12-17, issue #193):** CHANGE on the colony screen and the queue text of a colonies list row open the
 build screen (`ui::BuildScreen`, [`../re/build-screen.md`](../re/build-screen.md)); it edits a working copy and OK sends
 `SetBuildQueue` through `app::issue_command`. BUY on the colony screen (mouse field (590,123) 38 x 22), on every row of
@@ -145,6 +149,10 @@ slot, from which item -16 is built; `<` and `>` open the screen anew. Classic an
 in the Remake when a support ship stands in the sixth slot: the simple design replaces it, without a draw. Refused (`unsupported`) else and with tactical
 battles. The screen's order takes back nothing and ends no undo ([`undo.md`](undo.md)). In the Remake an order for a support ship gives the sixth slot back
 afterwards, so the largest class is never a support ship; Classic keeps the original's way.
+
+`SeeColoniesList{}` (text form `colonies-list P`, #2049) is no order of the player and changes nothing in the save: the colonies list gives it when it opens in Classic, once a turn. The
+original's list leaves bytes on the stack that the computer empires' defence reads in the next turn ([`../re/ai-fleet-planner.md`](../re/ai-fleet-planner.md) section 5); the turn looks for the
+order in the journal beside the save. Recordings hold games of the Remake only ([`replay.md`](replay.md)), so none has it.
 
 `TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
 sides (0). It only makes the draws the original's scene makes (three, one) and is refused outside game mode 1 and with a computer player.

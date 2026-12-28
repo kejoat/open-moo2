@@ -316,6 +316,13 @@ struct OpenBuildScreen {
     friend bool operator==(const OpenBuildScreen&, const OpenBuildScreen&) = default;
 };
 
+// The colonies list was opened since the last turn: no order of the player and nothing in the save changes, but in the
+// original the list leaves bytes on the stack which the computer empires' defence reads in the next turn (#2049,
+// docs/re/ai-fleet-planner.md section 5). Only Classic gives it, once a turn; the journal keeps it.
+struct SeeColoniesList {
+    friend bool operator==(const SeeColoniesList&, const SeeColoniesList&) = default;
+};
+
 // ---- the right panel of the galaxy map (docs/re/galaxy-map.md "The boxes behind the panel values", issue #243)
 
 // The tax rate of the empire in percent of the industry: 0 to 50 in steps of 10.
@@ -367,7 +374,7 @@ struct Command {
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
                  UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene,
-                 SendSpies, OpenBuildScreen>
+                 SendSpies, OpenBuildScreen, SeeColoniesList>
         order{};
     // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
     // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
@@ -573,6 +580,7 @@ struct MovePlan {
 //   design <player> <slot 0..4> <design>     design-fill <player> <slot 0..4> <design> (the program's own, #700)
 //   spy-mode <player> <empire> <0 espionage, 1 sabotage, 2 hide>
 //   build-screen <player> <colony shown before>     (the screen opens in simple battles, #1031)
+//   colonies-list <player>                          (the list was opened, #2049)
 //   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
 [[nodiscard]] std::string to_text(const Command& command);
 // The longest text of an order: more than any order needs, and as much as a line of a save's list of orders holds.

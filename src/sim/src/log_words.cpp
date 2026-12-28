@@ -163,6 +163,8 @@ std::string_view order_words(const Command& command) noexcept {
                 return "answer to another empire";
             } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
                 return "build screen opened";
+            } else if constexpr (std::is_same_v<T, SeeColoniesList>) {
+                return "colonies list opened";
             } else {
                 static_assert(std::is_same_v<T, TalkScene>);
                 return "talk opened or closed";

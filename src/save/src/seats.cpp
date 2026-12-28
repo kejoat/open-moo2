@@ -122,4 +122,15 @@ std::uint8_t spies_before_orders(std::span<const std::string> journal, std::uint
     return static_cast<std::uint8_t>(std::clamp(spies, 0, sim::kMostSpies));
 }
 
+bool colonies_list_seen(std::span<const std::string> journal, std::uint32_t stardate_x10) {
+    const std::string today = std::format("{} ", stardate_x10);
+    for (auto line = journal.rbegin(); line != journal.rend() && line->starts_with(today); ++line) {
+        const auto command = sim::parse_command(std::string_view{*line}.substr(today.size()));
+        if (command && std::holds_alternative<sim::SeeColoniesList>(command->order)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace openmoo2::save

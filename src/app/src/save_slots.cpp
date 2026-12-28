@@ -943,7 +943,8 @@ void note_look(Session& session) {
 
 bool given_by_opening(const sim::Command& command) {
     const auto* visit = std::get_if<sim::LeaderOrders>(&command.order);
-    return (visit != nullptr && visit->steps.empty()) || std::holds_alternative<sim::OpenBuildScreen>(command.order);
+    return (visit != nullptr && visit->steps.empty()) || std::holds_alternative<sim::OpenBuildScreen>(command.order) ||
+           std::holds_alternative<sim::SeeColoniesList>(command.order);
 }
 
 bool nothing_played(const Session& session) {

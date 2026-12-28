@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
@@ -143,6 +145,35 @@ std::vector<int> behind_name(const std::vector<int>& design) {
 }
 
 }  // namespace
+
+// The colonies list of the original leaves bytes behind that the computer empires' next turn reads (#2049).
+TEST_CASE("colonies list: Classic notes its visit once a turn beside the save, the Remake never", "[app][commands]") {
+    for (const bool classic : {true, false}) {
+        INFO("classic " << classic);
+        app::Session s = game(classic ? save::SidecarMode::classic : save::SidecarMode::modern, {}, false);
+        const auto before = save::to_turn_state(*s.save);
+        REQUIRE(before.has_value());
+        const std::uint32_t today = save::full_stardate(*s.save);
+        CHECK_FALSE(save::colonies_list_seen(s.journal, today));
+        (void)app::open_colonies_list(s);  // without pictures it stops after what the game does
+        (void)app::open_colonies_list(s);
+        CHECK(s.journal.size() == (classic ? 1 : 0));
+        CHECK(save::colonies_list_seen(s.journal, today) == classic);
+        const auto after = save::to_turn_state(*s.save);
+        REQUIRE(after.has_value());
+        CHECK(after->players.bytes() == before->players.bytes());
+        CHECK(after->rng.seed() == before->rng.seed());
+    }
+    const std::vector<std::string> notes{"35119 colonies-list 0", "35120 colonies-list 1", "35120 tax 0 10"};
+    CHECK(save::colonies_list_seen(notes, 35120));        // other orders came after it, another person looked
+    CHECK_FALSE(save::colonies_list_seen(notes, 35121));  // the next turn starts anew
+    CHECK_FALSE(save::colonies_list_seen(std::span{notes}.first(1), 35120));
+    const auto read = sim::parse_command("colonies-list 1");
+    REQUIRE(read);
+    CHECK(*read == sim::Command{.player = 1, .order = sim::SeeColoniesList{}});
+    CHECK(sim::to_text(*read) == "colonies-list 1");
+    CHECK_FALSE(sim::parse_command("colonies-list 1 2"));
+}
 
 const std::string kNew{sim::kOriginalWays};  // the line of a Remake game begun now
 

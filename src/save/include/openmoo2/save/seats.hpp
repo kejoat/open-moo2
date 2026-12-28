@@ -54,4 +54,7 @@ void clear_news_shown(SaveFile& save);
 [[nodiscard]] std::uint8_t spies_before_orders(std::span<const std::string> journal, std::uint32_t stardate_x10,
                                                std::size_t empire, std::size_t viewer, std::uint8_t now);
 
+// Whether somebody opened the colonies list since the last turn: the journal has it (sim::SeeColoniesList, #2049).
+[[nodiscard]] bool colonies_list_seen(std::span<const std::string> journal, std::uint32_t stardate_x10);
+
 }  // namespace openmoo2::save

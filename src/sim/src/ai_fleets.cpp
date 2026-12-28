@@ -77,6 +77,18 @@ void AiFleetData::size_for(int star_slots, int planet_slots, int empire_slots, i
 }
 
 // Takes the economy tables, fills the movement shell's stars and clears the planner's marks.
+namespace {
+// What the original's colonies list leaves on the stack where the defence planner (0xD9A7E) reads one byte per star:
+// the same in four different games and after any other screen, 2026-12-28 (#2049).
+constexpr std::array<std::uint8_t, 72> kAfterColoniesList{
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 5, 5, 6, 5, 1, 4, 3, 2, 5, 2, 3, 2, 3, 4, 3, 4, 4,
+    5, 4, 4, 4, 4, 4, 2, 2, 4, 4, 4, 4, 6, 5, 4, 5, 4, 4, 3, 5, 4, 2, 4, 5, 3, 5, 4, 5, 4, 5, 4, 4, 5, 4, 5, 7};
+}  // namespace
+
+std::span<const std::uint8_t> AiFleets::bytes_after_colonies_list() noexcept {
+    return kAfterColoniesList;
+}
+
 AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const LeaderRules& lr, AiFleetData& fd,
                    const AiFleetEnv& env)
     : ai_(ai), ms_(ms), mr_(mr), lr_(lr), fd_(fd), env_(env) {
@@ -90,6 +102,9 @@ AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const Lea
     star_marks_.assign(static_cast<std::size_t>(star_slots) * 10, 0);
     monster_at_.assign(static_cast<std::size_t>(star_slots), 0);
     defence_stale_.assign(static_cast<std::size_t>(star_slots), 0xFF);
+    if (env_.colonies_list_seen) {
+        set_defence_stale_bytes(bytes_after_colonies_list());
+    }
     ms_.num_stars = env_.num_stars;
     ms_.num_players = ai_.state().num_players;
     ms_.num_ships = ai_.state().num_ships;

@@ -61,11 +61,12 @@ public:
             }
         } else {
             // Orders without such a number. A new one does not compile until it is named here or above.
-            static_assert(kOneOf<T, ChooseResearch, ProposeTreaty, BreakTreaty, DeclareWar, Surrender, ToggleIgnore,
-                                 SetSpyMode, Demand, OfferGift, ExchangeTech, NameStar, SetTaxRate, ScrapFreighters,
-                                 AnswerLeaderOffer, StoreDesign, ReadReport, RelocateShips, EngageStar,
-                                 ChoosePicksAgain, AnswerEmpire, TalkScene, SendSpies, OpenBuildScreen>,
-                          "an order whose numbers nobody translates");
+            static_assert(
+                kOneOf<T, ChooseResearch, ProposeTreaty, BreakTreaty, DeclareWar, Surrender, ToggleIgnore, SetSpyMode,
+                       Demand, OfferGift, ExchangeTech, NameStar, SetTaxRate, ScrapFreighters, AnswerLeaderOffer,
+                       StoreDesign, ReadReport, RelocateShips, EngageStar, ChoosePicksAgain, AnswerEmpire, TalkScene,
+                       SendSpies, OpenBuildScreen, SeeColoniesList>,
+                "an order whose numbers nobody translates");
         }
     }
 

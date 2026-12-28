@@ -3677,6 +3677,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         state->tactical_options = prepared->rules->battle;
     }
     state->people_equal = session.game_is_remake() && hotseat_game(session);
+    state->colonies_list_seen =
+        session.game_is_classic() && save::colonies_list_seen(session.journal, save::full_stardate(*session.save));
     // The turn itself; afterwards the battle switches the player left are remembered.
     // A turn that goes on after loading begins with the job values it was started with (#1028).
     const bool given_jobs = again && session.turn->jobs;
@@ -4678,6 +4680,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
 // The COLONIES screen; its rows open the colony, buy and build screens.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_colonies_list", "viewer={}", session.viewer);
+    // The original's list leaves something behind that the computer empires' next turn reads (#2049); once is enough.
+    if (session.save && session.rules && session.game_is_classic() &&
+        !save::colonies_list_seen(session.journal, save::full_stardate(*session.save))) {
+        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::SeeColoniesList{}});
+    }
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"colonies list: no save, data or rule tables are loaded"};
     }
