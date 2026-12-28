@@ -17,7 +17,7 @@ value endgame.council_points 100
 value endgame.time_base 80
 value endgame.time_per_size 20
 value endgame.start_stardate 35000
-# race builder: points to spend, extra points with the flag byte, score percent = flat + unit x unspent points
+# the score only: the points an own race has, extra points with the flag byte, score percent = flat + unit x unspent points
 value endgame.pick_budget 10
 value endgame.pick_bonus 4
 value endgame.pick_unit 10
@@ -27,6 +27,7 @@ value endgame.score_round 50
 # spy count field is 6 bits wide
 value endgame.max_spies 63
 # the nine pick codes (three signed values each) the first nine pick bytes are compared with; a match gives cost column 1..3
+# (the game fills them from newgame.pick_remap when it reads the tables; a mod changes that one, #1987)
 table endgame.pick_codes 9 3
   -50 50 100
   -1 2 4

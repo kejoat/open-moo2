@@ -27,7 +27,7 @@ In short:
 | `formats/zip` | limits before memory is taken, `check_layout()` (the parts of an archive must say the same), a writer for stored archives |
 | `src/package` (new layer, knows no rules) | `Archive`: one file or folder, read and never unpacked; the allowed names (`Format`, `Place`); `Head`, `Words`, `Fields`, `Problem` with sentences in both languages |
 | `core/rule_changes` | changed numbers as lines, the form of the save |
-| `sim/rule_limits` | the lowest and highest value of each table, noted while the readers read them, so the list of the tool is never another one |
+| `sim/rule_limits` | the lowest and highest value of each table, noted while the readers read them, so the list of the tool is never another one; `KeptNumbers`: a game that runs or is saved already keeps opening when a limit is narrowed, the number is limited where it is used (#1983) |
 | `src/mods` | `read_mod` (mod.json, words, numbers, pairs), `load_order`, `apply_mods` |
 | `app/rules_of_game` | the tables per game instead of per program |
 | `save` | section `RULE`, lines `mod` and `rule` of the sidecar |
@@ -158,7 +158,8 @@ only the column, single values nothing):
 
 - Unknown name, a place outside the table, no whole number, outside the limits: the mod is refused with file, line, name, value and what is allowed. Nothing is half used.
 - **Order:** base set, then each mod in its order, number by number; the last one wins. Two different values for one number are named in the list.
-- **Pairs:** a list of columns that belong together (2.8, `kTwins` in `src/mods/src/mod.cpp`). The reader warns when only one of them is changed.
+- **Pairs:** a list of columns that belong together (2.8, `kTwins` in `src/mods/src/mod.cpp`). The reader warns when only one of them is changed. `newgame.pick_remap` and
+  `race.stat_amount` are a pair with a factor (`stat_pick`); `endgame.pick_codes` is filled from the first one (#1987).
 - All numbers together go through the readers of the tables once more: weights may each be 0, but not all of them. Their sentences name every number as a mod
   writes it (`'combat.weapons.2.3'`), so that `mods::clash_of` finds the mod, the file and the line (#1658).
 - `openmoo2-tool mod rules` lists every name with its shape, its limits and today's values, taken from the readers themselves, so the list is never out of date.
