@@ -457,17 +457,19 @@ TEST_CASE("same game: it does not matter who of the humans ends the turn last (#
 
 namespace {
 
-// What makes the luck of a turn depend on people, before every turn: the game is late enough for random events and one
-// is due, the first and the third human each miss one empire the others know, and with the news of every fifth turn a
-// wave of the invaders sets out for the home of the first human. The next news tell of it, and it is gone before it
-// arrives.
+// What makes the luck of a turn depend on people, before every turn: the game begins with a luck that brings battles,
+// waves and events at stars in plenty, it is late enough for random events and one is due, the first and the third
+// human each miss one empire the others know, and with the news of every fifth turn a wave of the invaders sets out for
+// the home of the first human. The next news tell of it, and it is gone before it arrives.
 void tempt_luck(app::Session& s, int turn, int& wave) {
     constexpr int kShipTurns = 0x6D, kFlies = 1, kFree = 5, kStarBase = 500, kLate = 35200;
+    constexpr std::uint32_t kLuck = 23757;  // 34 battles, 5 waves, 48 turns of an event at a star; most have as many
     auto next = std::make_shared<save::SaveFile>(*s.save);
     auto state = save::to_turn_state(*next, "same game");
     REQUIRE(state.has_value());
     if (turn == 0) {
         state->stardate = kLate;
+        state->rng = sim::Rng{kLuck};
     }
     state->event_world.last_event = 35000;
     state->event_world.delay = 100;
