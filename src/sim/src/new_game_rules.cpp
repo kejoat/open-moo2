@@ -64,6 +64,7 @@ Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(scalar(f, "newgame.advanced_cap", r.advanced_cap, 0, 5));
     OPENMOO2_TRY(scalar(f, "newgame.advanced_cap_tech", r.advanced_cap_tech, 0, 5));
     OPENMOO2_TRY(scalar(f, "newgame.advanced_tech", r.advanced_tech, 0, 255));
+    note_limit("newgame.advanced_tech", 1, 1, 0, kResearchApps - 1);
     OPENMOO2_TRY(technology(f, "newgame.advanced_tech", 0, 0, r.advanced_tech));
     OPENMOO2_TRY(scalar(f, "newgame.advanced_treasury_add", r.advanced_treasury_add, -128, 127));
     OPENMOO2_TRY(scalar(f, "newgame.advanced_treasury_unit", r.advanced_treasury_unit, 0, 10000));

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/kept16.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
 
@@ -228,7 +229,7 @@ private:
     // range) and the AI's sorting by technology tier.
     static void put_name(RecordTable& d, const std::string& name);
     void name_from_race_list(int p, RecordTable& d) const;
-    // A sum as it is stored in 16 bits: with stop_sums it stays inside them, without it is the original's (#1984).
+    // A price or hit points: with stop_sums from 0 to 32767, without it the original's (#1984, kept16.hpp).
     [[nodiscard]] std::int64_t stopped(std::int64_t v) const {
         return r_.stop_sums ? std::clamp<std::int64_t>(v, 0, 32767) : v;
     }

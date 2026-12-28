@@ -697,8 +697,8 @@ void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
 int TacticalBattle::explosion_shots(int i) const {
     const int hull = ships().u8(i, sf::hull_class);
     const int base = hull < 9 ? t_.hull_tactical[static_cast<std::size_t>(hull)][1] : 0;
-    const int v = s16(base * 5);
-    return c_.has_special(i, sp::death_blast) != 0 ? s16(v * 3) : v;
+    const int v = kept16(c_.stops_sums(), base * 5);
+    return c_.has_special(i, sp::death_blast) != 0 ? kept16(c_.stops_sums(), v * 3) : v;
 }
 
 // A blast around ship a at pixel (x, y): kinds 0..2 are the sphere weapons, 3 and 4 an exploding ship. It hits the
@@ -1722,7 +1722,7 @@ int TacticalBattle::board_kind(int a, int t) {
         return 1;
     }
     const auto [mine, theirs] = boarding_strengths(own, 1, 0, enemy, 1, 0);
-    const int ours = s16(mine + c_.fleet_leader_bonus(own, true) + c_.crew_boarding_bonus(a));
+    const int ours = kept16(c_.stops_sums(), mine + c_.fleet_leader_bonus(own, true) + c_.crew_boarding_bonus(a));
     const int defence = s16(c_.fleet_leader_bonus(enemy, true) + c_.fleet_leader_bonus(enemy, false) +
                             c_.has_special(t, sp::security) * 0x14 + c_.crew_boarding_bonus(t) + theirs);
     OPENMOO2_LOG_DEBUG("sim", "board: ship {} against {}: ours {} defence {}", a, t, ours, defence);
@@ -1945,9 +1945,9 @@ void TacticalBattle::repair_ship(int i, int pct) {
         const RecordTable& CS = s_.combat.ship_tab;
         const int hp = structure(CS.u8(cs, 0x10));
         const int a2 = armour_bonus(CS.u8(cs, 0x16));
-        cx = s16(a2 * hp / 100 + hp);
+        cx = kept16(c_.stops_sums(), a2 * hp / 100 + hp);
         if (((CS.u8(cs, 0x18) >> 6) & 1) != 0) {
-            cx = s16(cx * 3);
+            cx = kept16(c_.stops_sums(), cx * 3);
         }
     } else {
         if (S.u8(i, sf::drive) == 0) {

@@ -147,6 +147,7 @@ Expected<bool, std::string> technologies(const RuleFile& f, std::string_view nam
 }
 template <std::size_t N>
 Expected<bool, std::string> technologies(const RuleFile& f, std::string_view name, std::array<std::int32_t, N>& row) {
+    note_limit(name, 1, N, 0, kResearchApps - 1);  // the whole table: a mod's check names it
     for (std::size_t c = 0; c < N; ++c) {
         OPENMOO2_TRY(technology(f, name, 0, c, row[c]));
     }

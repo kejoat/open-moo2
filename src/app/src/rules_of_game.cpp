@@ -120,6 +120,7 @@ RulesOfGame::Tables* RulesOfGame::Made::tables(const RuleChangeLines& changes, s
         return no(read.error());
     }
     read->design.stop_sums = true;
+    read->combat.stop_sums = true;
     read->ruleset = base->raw->ruleset;
     read->own = base->raw->own;
     OPENMOO2_LOG_DEBUG("app", "rule tables with {} changed numbers made, SHA-256 {}", changes.lines().size(),

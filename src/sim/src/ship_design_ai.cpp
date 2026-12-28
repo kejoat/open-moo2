@@ -707,7 +707,8 @@ int ShipDesign::beam_favourite(int p) const {
         if (known(p, tech) && (at(r_.weapon_flags, i, 2) & 4) != 0 && at(r_.weapon, i, 1) == 0 &&
             s16(mini_level(p, tech)) >= need) {
             const std::int64_t sp = weapon_space(p, i, 1, 1, 1, 4);
-            const std::int64_t v = s16(cdiv(s16(at(r_.weapon, i, 5)) * 100, sp) + s16(at(r_.weapon, i, 5)));
+            const std::int64_t v =
+                kept16(r_.stop_sums, cdiv(s16(at(r_.weapon, i, 5)) * 100, sp) + s16(at(r_.weapon, i, 5)));
             if (v >= bv) {
                 best = i;
                 bv = v;
@@ -1008,7 +1009,7 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     // The hull space; the technology of state byte 25 adds half.
     std::int64_t space = s16(at(r_.hull, hull, 1));
     if (state_of(p, kTechFasterHull) == 3) {
-        space = space + cdiv(space, 2);
+        space = within16(r_.stop_sums, space + cdiv(space, 2));
         d.w8(0, kDSpecials, d.u8(0, kDSpecials) | (1 << 4));
     }
     space -= shield_space(p, d.u8(0, kDShield), d.u8(0, kDHull));
@@ -1032,8 +1033,8 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
             continue;
         }
         const int rnd = st.step == Step::beam && (st.col == 9 || st.col == 10) ? kRoundShare : 0;
-        esi = s16(esi) + cdiv(wt * s16(space) + rnd, 100);
-        const std::int64_t b = s16(esi);
+        esi = kept16(r_.stop_sums, esi) + cdiv(wt * kept16(r_.stop_sums, space) + rnd, 100);
+        const std::int64_t b = kept16(r_.stop_sums, esi);
         switch (st.step) {
             case Step::theme:
                 esi -= add_theme_specials(p, d, ctr, b);
@@ -1216,7 +1217,7 @@ int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& st
 std::int64_t ShipDesign::refit_price(int ship_hull, int new_cost, int old_cost) const {
     const std::int64_t quarter = cdiv(s16(at(r_.hull, ship_hull, 0)), 4);
     const std::int64_t diff2 = (static_cast<std::int64_t>(s16(new_cost)) - s16(old_cost)) * 2;
-    return (quarter < diff2 ? diff2 : quarter) & 0xFFFF;
+    return stopped(quarter < diff2 ? diff2 : quarter) & 0xFFFF;
 }
 
 }  // namespace openmoo2::sim

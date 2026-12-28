@@ -251,8 +251,10 @@ int armour_covered(const sim::CombatState& combat, int ship, const sim::DesignRu
     }
     const int points = design.hull[std::min(static_cast<std::size_t>(row), design.hull.size() - 1)][2];
     const std::size_t type = std::min(static_cast<std::size_t>(S.u8(ship, sf::armour_type)), design.armour.size() - 1);
-    const int full =
-        (points + design.armour[type][1] * points / 100) * (bit(S, ship, sf::specials, sim::sp::pierce_immune) ? 3 : 1);
+    // As the battle set-up holds them (#1984): before and after the tripling.
+    const auto held = [&design](int v) { return static_cast<int>(sim::within16(design.stop_sums, v)); };
+    const int full = held(held(points + design.armour[type][1] * points / 100) *
+                          (bit(S, ship, sf::specials, sim::sp::pierce_immune) ? 3 : 1));
     const int lost = full - S.i16(ship, sf::armour);
     if (full <= 0 || lost == 0) {
         return -1;

@@ -50,6 +50,27 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     for (std::size_t i = 0; i < r.hull.size(); ++i) {
         OPENMOO2_TRY(narrowed(f, "design.hull", i, 0, r.hull[i][0], 0, kMostHullCost, kMostHullCost));
     }
+    // Kept in a byte: marines (twice with their device) and the counts of the computer's designs (hull columns 3..7),
+    // the combat speeds (read with a sign, 5 added) and the parsecs of a drive (2 added).
+    constexpr std::int32_t kMostByte = 127, kMostSpeed = 120, kMostParsecs = 250;
+    for (std::size_t i = 0; i < r.hull.size(); ++i) {
+        for (std::size_t c = 3; c <= 7; ++c) {
+            OPENMOO2_TRY(narrowed(f, "design.hull", i, c, r.hull[i][c], 0, kMostByte, kMostByte));
+        }
+    }
+    for (std::size_t i = 0; i < r.drive.size(); ++i) {
+        for (std::size_t c = 13; c <= 24; ++c) {
+            OPENMOO2_TRY(narrowed(f, "design.drive", i, c, r.drive[i][c], 0, kMostSpeed, kMostSpeed));
+        }
+        OPENMOO2_TRY(narrowed(f, "design.drive", i, 25, r.drive[i][25], 0, kMostParsecs, kMostParsecs));
+    }
+    // The computer's least numbers of missiles, and the field that stands for none: read as 16 bits, too.
+    note_limit("design.ai_hull_min", 6, 1, 0, kMost16);
+    for (std::size_t i = 0; i < r.ai_hull_min.size(); ++i) {
+        OPENMOO2_TRY(narrowed(f, "design.ai_hull_min", i, 0, r.ai_hull_min[i], 0, kMost16, kMost16));
+    }
+    note_limit("design.unmapped_next", 1, 1, 0, kMost16);
+    OPENMOO2_TRY(narrowed(f, "design.unmapped_next", 0, 0, r.unmapped_next, 0, kMost16, kMost16));
     OPENMOO2_TRY(technologies(f, "design.weapon", r.weapon));
     OPENMOO2_TRY(technologies(f, "design.special", r.special));
     OPENMOO2_TRY(technologies(f, "design.shield", r.shield));
