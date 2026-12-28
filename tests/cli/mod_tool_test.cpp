@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../formats/wav_builder.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
 
@@ -178,4 +179,36 @@ TEST_CASE("mod tool: files with the mark of some Windows editors in front are re
     CHECK(has(check.out, "council.interval: 10 instead of"));
     CHECK(has(check.out, "title: Made"));
     fs::remove_all(root);
+}
+
+TEST_CASE("mod tool: the sounds of a mod, and the names there are (#1883)", "[cli][mods][own]") {
+    const fs::path root = test::unique_root("openmoo2-mod-sounds");
+    const std::string folder = made_folder(root / "mod", "a.json", R"({"set": {}})").string();
+    const auto write = [&](const std::string& name, const test::Tone& tone) {
+        const auto bytes = test::wav(tone);
+        fs::create_directories((root / "mod" / name).parent_path());
+        std::ofstream(root / "mod" / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    };
+    write("sounds/click.wav", {.rate = 44100, .channels = 2});
+    write("sounds/clik.wav", {});
+    const Run check = run({"mod", "check", folder});
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "sounds/click.wav: a click on a line, a star, a switch (0.50 s, 44100 Hz, stereo, 16 bit)"));
+    CHECK(has(check.out, "note: sounds/clik.wav: the game has no sound of this name"));
+    CHECK_FALSE(has(check.out, "changes nothing"));
+    CHECK(has(run({"--json", "mod", "check", folder}).out,
+              R"("seconds": 0.50, "rate": 44100, "channels": 2, "bits": 16)"));
+    CHECK(run({"mod", "pack", folder, (root / "a.ommod").string()}).code == 0);
+    CHECK(run({"mod", "check", (root / "a.ommod").string()}).code == 0);
+    write("music/map-1.wav", {.rate = 96000, .seconds = 1.0});
+    const Run bad = run({"mod", "check", folder});
+    CHECK(bad.code == 1);
+    CHECK(has(bad.err, "music/map-1.wav: the file has another form (16 bit, 1 channels, 96000 Hz)"));
+    fs::remove_all(root);
+    std::ostringstream out, err;
+    const std::vector<std::string_view> list{"mod", "sounds"};
+    CHECK(cli::Tool{}.run(list, out, err) == 0);
+    CHECK(has(out.str(), "music/battle-1.wav"));
+    CHECK(has(out.str(), "sounds/click.wav"));
 }

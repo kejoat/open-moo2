@@ -22,6 +22,12 @@ void FileNotices::add(FileNotice::Kind kind, const std::filesystem::path& file, 
     }
 }
 
+void FileNotices::add_sound(const std::filesystem::path& file, formats::SoundFault fault) {
+    if (told_.insert(FileNotice::Kind::sound_refused).second) {
+        waiting_.push_back({.kind = FileNotice::Kind::sound_refused, .file = file, .sound_fault = fault});
+    }
+}
+
 std::optional<FileNotice> FileNotices::take() {
     if (waiting_.empty()) {
         return std::nullopt;
@@ -51,6 +57,33 @@ static std::string_view picture_fault_text(formats::PictureFault fault, bool de)
     }
     return de ? "Die Datei ist beschädigt oder unvollständig. Kopiere oder speichere sie noch einmal."
               : "The file is damaged or incomplete. Copy or save it again.";
+}
+
+// Why a file cannot take the place of a sound, and what helps.
+static std::string_view sound_fault_text(formats::SoundFault fault, bool de) {
+    switch (fault) {
+        case formats::SoundFault::unknown_name:
+            return de ? "Das Spiel hat keinen Ton mit diesem Namen. Die Anleitung für Mods nennt alle Namen."
+                      : "The game has no sound of this name. The guide for mods lists all names.";
+        case formats::SoundFault::other_kind:
+        case formats::SoundFault::not_a_wav:
+            return de ? "OpenMOO2 spielt nur WAV-Dateien. Speichere den Ton mit einem Tonprogramm als WAV."
+                      : "OpenMOO2 plays only WAV files. Save the sound as WAV with a sound program.";
+        case formats::SoundFault::unsupported:
+            return de ? "Speichere sie als WAV mit 16 Bit, Mono oder Stereo, höchstens 48000 Hz."
+                      : "Save it as WAV with 16 bit, mono or stereo, at most 48000 Hz.";
+        case formats::SoundFault::too_long:
+            return de ? "Sie ist zu lang: Musik darf 10 Minuten dauern, ein Ton 15 Sekunden."
+                      : "It is too long: music may last 10 minutes, a sound 15 seconds.";
+        case formats::SoundFault::too_short:
+            return de ? "Sie ist leer oder zu kurz: Musik muss mindestens eine Sekunde dauern."
+                      : "It is empty or too short: music must last at least one second.";
+        case formats::SoundFault::cut_off:
+        case formats::SoundFault::unreadable:
+            break;
+    }
+    return de ? "Sie ist beschädigt oder unvollständig. Kopiere oder speichere sie noch einmal."
+              : "It is damaged or incomplete. Copy or save it again.";
 }
 
 std::string file_notice_text(const FileNotice& notice, Language language) {
@@ -97,6 +130,15 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
                                     picture, picture_fault_text(notice.fault, true))
                       : std::format("Your picture {} cannot be shown. {} Until then you see another picture.", picture,
                                     picture_fault_text(notice.fault, false));
+        }
+        case FileNotice::Kind::sound_refused: {
+            constexpr std::size_t kMostLetters = 40;
+            const std::string sound = shortened(name, kMostLetters);
+            return de ? std::format(
+                            "Deine Datei {} lässt sich nicht abspielen. {} Bis dahin hörst du den Ton des Spiels.",
+                            sound, sound_fault_text(notice.sound_fault, true))
+                      : std::format("Your file {} cannot be played. {} Until then you hear the sound of the game.",
+                                    sound, sound_fault_text(notice.sound_fault, false));
         }
         case FileNotice::Kind::places_refused: {
             constexpr std::size_t kMostLetters = 40;

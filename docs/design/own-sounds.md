@@ -1,0 +1,56 @@
+# Own music and sounds (issue #1883)
+
+Status 2026-12-28: WAV files of mods and of the player in place of the game's music and sounds. Remake only; Classic looks into no folder. OGG and FLAC need
+a library of others and wait for the owner's answer. For authors and players: [`../modding/sounds.md`](../modding/sounds.md). The rest of the sound: [`sound.md`](sound.md).
+
+## Who does what
+
+| Part | Task |
+|---|---|
+| `formats/own_sound.*` | our own name for each of the 28 pieces and 51 sounds, with one line in both languages; `read_wav_shape` reads the heads of a WAV file and says where the samples lie |
+| `package::Archive::look_into`, `place`, `open_packed` | a file of a mod to look into while the mod is read, and again later without the mod in memory |
+| `mods::Mod::sounds` | the files that count, each checked while the mod is read; a bad one is a mistake as a wrong number is, one with an unknown name only a note |
+| `app/own_sounds.*` | the list that counts: the switched-on mods in their order, then the folders `music` and `sounds` beside that of the saves |
+| `audio::OwnSound`, `audio::gain_for` | samples as floating point, loudness |
+| `app::GameSound` | plays them: `find_track` and `own_effect` ask the list first |
+
+The names are a promise to authors: a name never changes its meaning, new ones may come. The numbers of tracks and entries stay inside the program.
+
+## How they are played
+
+- **In the program's own thread.** The thread of the sound only gets finished samples from SDL's queue; it never reads or converts a file.
+- **Music from the disk, piece by piece:** two seconds at each pass until a minute lies in the queue, as for the game's own music. So neither a long file nor its samples are ever in memory
+  whole. That needs samples that lie in the file as they are: a file in a folder, or an entry of a zip archive that is only stored, as `mod pack` writes it. An entry that another
+  program has packed is unpacked when the piece begins (at most 32 MiB) and held while it plays.
+- **Sounds** are read whole when they are first needed (at most 15 seconds) and kept, 32 MB for all of them together.
+- **Speed:** the stream is opened with the rate of the file. An effect that the game plays lower or higher is so by the same share of its rate.
+- **Place:** in a battle an effect of a file comes from where it happens, by the same rule as the game's own (#1979): two channels become one there. Music and clicks have no place.
+- **Loudness:** up to 100 windows of 50 ms, spread over the whole; those below a tenth of the strongest one's power do not count, and the mean of the rest is the loudness. The factor makes it
+  that of the sound it replaces, at most 2. What gets louder than full scale is held by the limiter of the mix.
+- **Fades, loops, steps back, silence in the background, change of the device** are the same code as for the game's own tracks: a track is counted in bytes, whoever holds them.
+- "Less hiss" is only for the game's own 8 bit sounds.
+- The list is made at the start, when the window Mods closes, and when the switch `own_sounds` changes. A piece that plays and now has another file changes to it with the usual fade.
+
+## Files from outside
+
+| Check | Limit |
+|---|---|
+| content | RIFF WAVE, PCM (also in the longer form), 8 or 16 bit, 1 or 2 channels, 8,000 to 48,000 Hz, whatever its ending says |
+| whole | the samples lie wholly in the file, the size of a frame fits the form; a file that ends too early is refused, never played in part |
+| length | music 1 to 600 seconds, sounds up to 15 |
+| parts of the file | at most 1000 are looked at |
+| in a mod | the limits of the package: 32 MiB for a file, 64 for the mod, check sums when the mod is read |
+| folder | the first 1000 entries |
+| later | the head is read again each time a file is opened, because it may have changed since |
+
+What fails leaves the game's own sound: with a line in the small log, and for the first one of a run a box with the reason and what helps. If a file vanishes while it plays (a drive
+that is pulled out), the game's own piece begins. A file that another program holds is only logged; it counts again when the list is made anew.
+
+Tests: `tests/formats/own_sound_test.cpp`, `tests/audio/own_sound_test.cpp`, `tests/app/own_sounds_test.cpp`; fuzz target `fuzz_sound` with seeds of our own making
+(`tests/fuzz/make_sound_seeds.py`). All tones are made by the tests.
+
+## Limits
+
+- No points inside a file at which its loop begins: the whole piece repeats.
+- The sound of the films cannot be replaced.
+- More pieces than the game has cannot be added.

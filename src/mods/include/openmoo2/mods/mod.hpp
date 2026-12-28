@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/formats/own_sound.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/package/head.hpp"
 #include "openmoo2/package/problem.hpp"
@@ -39,16 +40,25 @@ struct NotWith {
     std::string why{};  // the name of a text, may be empty
 };
 
+// A piece of music or a sound in place of the game's (#1883).
+struct ModSound {
+    const formats::SoundPlace* place = nullptr;
+    formats::WavShape shape{};
+    std::string file{};  // "sounds/click.wav"
+    package::PackedPlace where{};
+};
+
 struct Mod {
     package::Head head{};
     package::Words words{};
     std::vector<std::string> after{};  // a hint for the order
     std::vector<NotWith> not_with{};
-    std::vector<Number> numbers{};                    // by table, row and column, each place once
-    std::size_t tables = 0;                           // of the rules it changes
-    std::size_t names = 0, sounds = 0, pictures = 0;  // files with them; this version does not use them yet
-    std::string sha256{};                             // of the file, empty = a folder
-    std::string content{};  // SHA-256 of what is used of it: the main file, the words and the numbers
+    std::vector<Number> numbers{};        // by table, row and column, each place once
+    std::size_t tables = 0;               // of the rules it changes
+    std::vector<ModSound> sounds{};       // each place once
+    std::size_t names = 0, pictures = 0;  // files with them; this version does not use them yet
+    std::string sha256{};                 // of the file, empty = a folder
+    std::string content{};                // SHA-256 of what is used of it: the main file, the words and the numbers
     [[nodiscard]] std::string title(std::string_view language) const {
         return words.find(head.title, language, head.default_language);
     }

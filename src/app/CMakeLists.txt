@@ -66,6 +66,7 @@ openmoo2_add_module(app
         src/open_windows.cpp
         src/options.cpp
         src/own_pictures.cpp
+        src/own_sounds.cpp
         src/planets_undo.cpp
         src/send_here.cpp
         src/scouts.cpp

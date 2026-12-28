@@ -330,7 +330,8 @@ say).
 ### mod check
 
 `openmoo2-tool --json mod check FILE|FOLDER [--rules DIR]`: whether the game can use a mod. `data`: `id`, `version`, `title`, `sha256` (empty for
-a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `warnings`: `[{"warning", "file", "line", "text"}]`. Errors: `bad-mod`
+a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds`: `[{"file", "what", "seconds", "rate", "channels", "bits"}]`,
+`warnings`: `[{"warning", "file", "line", "text"}]`. Errors: `bad-mod`
 (the message has every mistake, one to a line), `file-not-found`, `bad-rules`, `rules-not-found`.
 
 ### mod pack
@@ -342,3 +343,8 @@ a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `warnin
 
 `openmoo2-tool --json mod rules [BEGINNING] [--rules DIR]`: every table of the rules a mod can change. `data`: `tables`: `[{"name", "rows",
 "columns", "lowest", "highest", "values"}]`, `values` row by row. Error: `no-such-rule`.
+
+### mod sounds
+
+`openmoo2-tool --json mod sounds`: every piece of music and every sound a WAV file can take the place of. `data`: `sounds`: `[{"file", "music", "what"}]`,
+`file` = its name in a mod, `music` = true or false.

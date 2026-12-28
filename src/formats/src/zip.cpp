@@ -221,6 +221,20 @@ DiscResult<std::vector<std::uint8_t>> ZipArchive::read(const ZipEntry& entry) co
     return out;
 }
 
+DiscResult<std::uint64_t> ZipArchive::stored_at(const ZipEntry& entry) const {
+    std::array<std::uint8_t, 30> head{};
+    if (auto err = source_->read(entry.header_offset, head)) {
+        return Unexpected<DiscError>{*err};
+    }
+    const std::uint64_t data_at = entry.header_offset + 30 + le16(head, 26) + le16(head, 28);
+    if (entry.method != 0 || entry.compressed_size != entry.size || le32(head, 0) != 0x04034B50U ||
+        data_at > source_->size() || entry.size > source_->size() - data_at) {
+        return fail(DiscErrorCode::bad_filesystem,
+                    std::format("{}: entry '{}' does not lie there as it is", name(), entry.name));
+    }
+    return data_at;
+}
+
 DiscStatus ZipArchive::check_layout() const {
     const auto bad = [this](std::string_view what) {
         return DiscStatus{fail(DiscErrorCode::bad_filesystem, std::format("{}: {}", name(), what)).error};

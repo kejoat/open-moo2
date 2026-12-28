@@ -7,8 +7,10 @@ busy-yards.ommod
 ├── mod.json                     the head (needed)
 ├── text/en.json, text/de.json   the words of the mod: title, summary (needed for the default language)
 ├── rules/yards.json             numbers; as many files as you like, any name
+├── music/battle-1.wav           music in place of the game's (sounds.md lists the names)
+├── sounds/click.wav             sounds in place of the game's
 ├── readme.txt, licence.txt      for people; the game does not read them
-├── names/ sounds/ music/ pictures/   for later versions of the game: left out with a note
+├── names/ pictures/             for later versions of the game: left out with a note
 └── scripts/                     for later: a mod with it is refused
 ```
 
@@ -38,7 +40,7 @@ and DETAILS in the window name them.
 1. A mod counts when it is switched on, without a mistake, and everything it needs counts, too.
 2. Of two mods that do not go together the one that says so (`not_with`) is left out. When both say so, the upper one in the list stays.
 3. What others need comes first, then the hints in `after`, then the player's order in the window.
-4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number.
+4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for sounds, file by file.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
 
 ## Limits
@@ -71,6 +73,9 @@ Each names the file and the line. The most common:
 | `note: ... is left out` | the same in a folder, where it is no mistake; also a link, which is not followed |
 | `the file is saved as "Unicode" (UTF-16)`, `is not saved as UTF-8` | save the file as UTF-8, with or without BOM |
 | `a comma is missing at the end of this line` | the line named is the one where it is missing. Other slips of the writing (a bracket, a quotation mark) have a sentence that says what to do |
+| `the game has no sound of this name`, `no music of this name` | a note: `openmoo2-tool mod sounds` lists the names |
+| `the file has another form (24 bit, ...)` | save it as WAV with 16 bit, mono or stereo, at most 48,000 Hz: [`sounds.md`](sounds.md) |
+| `the content is no WAV file` | another kind with the ending `.wav`: save it as WAV with a sound program |
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |

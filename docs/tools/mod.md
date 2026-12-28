@@ -6,6 +6,7 @@ For authors of mods ([`docs/modding`](../modding/README.md)). The same reader an
 usage: openmoo2-tool [--json] mod check FILE|FOLDER [--rules DIR]
 usage: openmoo2-tool [--json] mod pack FOLDER FILE.ommod [--force] [--rules DIR]
 usage: openmoo2-tool [--json] mod rules [BEGINNING] [--rules DIR]
+usage: openmoo2-tool [--json] mod sounds
 ```
 
 - **`mod check`** says what the mod changes (each number with the one before) and its check numbers, or fails with every mistake, one to a line with
@@ -13,15 +14,18 @@ usage: openmoo2-tool [--json] mod rules [BEGINNING] [--rules DIR]
   nothing, one of two numbers with the same meaning, numbers that do not go together in a mod that needs others (the tool does not see those).
 - **`mod pack`** checks the folder and writes it as one file. The same folder always gives the same bytes. Files that do not belong into a mod stay out and are named.
 - **`mod rules`** lists the numbers a mod can change: table, lowest and highest value, one line for each row. `BEGINNING` = only names that begin so.
+- **`mod sounds`** lists the names of the music and the sounds that a WAV file can take the place of ([`sounds.md`](../modding/sounds.md)). `mod check` names for each such file of a
+  mod what it replaces, its length and its form.
 - `--rules DIR`: other rule tables than those beside the program.
 
 ```
 openmoo2-tool mod check examples/mods/busy-yards
 openmoo2-tool mod pack examples/mods/busy-yards busy-yards.ommod
 openmoo2-tool mod rules economy.building
+openmoo2-tool mod sounds
 ```
 
-With `--json`, `mod check` gives `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `warnings` and `left_out` (the names of files that are none
+With `--json`, `mod check` gives `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `warnings` and `left_out` (the names of files that are none
 of a mod).
 
 Error codes: `file-not-found`, `bad-mod` (the message has every mistake), `output-exists`, `io`, `no-such-rule`, `bad-rules`, `rules-not-found` (exit

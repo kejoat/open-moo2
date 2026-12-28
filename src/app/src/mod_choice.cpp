@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <format>
+#include <map>
 #include <ranges>
 #include <system_error>
 #include <utility>
@@ -299,6 +300,16 @@ void settle(ModShelf& shelf, const RulesOfGame& rules) {
         c.winner = file_of[c.winner];
         shelf.contests.push_back(std::move(c));
     }
+    // Two mods with a file for the same sound: the later one has it.
+    std::map<const formats::SoundPlace*, std::size_t> has;
+    for (const std::size_t m : order.order) {
+        for (const mods::ModSound& s : wish[m]->sounds) {
+            if (const auto [at, first] = has.try_emplace(s.place, m); !first) {
+                shelf.contests.push_back({.place = s.file, .loser = file_of[at->second], .winner = file_of[m]});
+                at->second = m;
+            }
+        }
+    }
     RuleChangeLines lines{rule_change_lines(rules.base(), changed.numbers)};
     if (const std::string fault = rules.new_game_fault(lines); !fault.empty()) {
         // Each number is allowed, but not all of them together (a sum of weights that is 0). The reader's words are
@@ -370,6 +381,24 @@ std::string numbers_text(const mods::Mod& mod, bool german) {
                                 mod.tables == 1 ? "table" : "tables");
 }
 
+// "Replaces 1 piece of music and 3 sounds."; empty = none.
+std::string sounds_text(const mods::Mod& mod, bool german) {
+    const auto music = static_cast<std::size_t>(
+        std::ranges::count_if(mod.sounds, [](const mods::ModSound& s) { return s.place->music; }));
+    const std::size_t effects = mod.sounds.size() - music;
+    std::string out;
+    if (music > 0) {
+        out = german ? std::format("{} {}", music, music == 1 ? "Musikstück" : "Musikstücke")
+                     : std::format("{} {} of music", music, music == 1 ? "piece" : "pieces");
+    }
+    if (effects > 0) {
+        out += out.empty() ? "" : german ? " und " : " and ";
+        out += german ? std::format("{} {}", effects, effects == 1 ? "Ton" : "Töne")
+                      : std::format("{} {}", effects, effects == 1 ? "sound" : "sounds");
+    }
+    return out.empty() ? out : std::format("{} {}.", german ? "Ersetzt" : "Replaces", out);
+}
+
 // The signs of what is in a mod (S104).
 std::string signs_of(const mods::Mod& mod, bool german) {
     std::string out;
@@ -381,7 +410,7 @@ std::string signs_of(const mods::Mod& mod, bool german) {
     };
     sign(!mod.numbers.empty(), "Rules", "Regeln");
     sign(mod.names > 0, "Names", "Namen");
-    sign(mod.sounds > 0, "Sounds", "Töne");
+    sign(!mod.sounds.empty(), "Sounds", "Töne");
     sign(mod.pictures > 0, "Pictures", "Bilder");
     return out;
 }
@@ -625,14 +654,22 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
+        } else if (mod.numbers.empty() && mod.sounds.empty()) {
+            line(own("Changes nothing in this version of OpenMOO2.", "Ändert in dieser Version von OpenMOO2 nichts."));
         } else if (!mod.numbers.empty()) {
             line(own("Changes ", "Ändert ") + numbers_text(mod, german) + ". " +
                  (session.in_game ? own("Counts from the next new game on; this game goes on with its own rules.",
                                         "Zählt ab dem nächsten neuen Spiel; dieses Spiel geht mit seinen eigenen "
                                         "Regeln weiter.")
                                   : own("Counts from the next new game on.", "Zählt ab dem nächsten neuen Spiel.")));
-        } else {
-            line(own("Changes nothing in this version of OpenMOO2.", "Ändert in dieser Version von OpenMOO2 nichts."));
+        }
+        if (!mod.sounds.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
+            line(sounds_text(mod, german) + " " +
+                 (session.comforts.own_sounds
+                      ? own("Sounds count at once, as soon as this window is closed.",
+                            "Töne zählen sofort, sobald dieses Fenster geschlossen ist.")
+                      : own("But \"Own sounds\" is off on the page Sound of the options.",
+                            "Aber \"Eigene Töne\" ist in den Optionen auf der Seite Audio aus.")));
         }
         // Who wants the same number: the lower one has it.
         for (std::size_t k = 0; k < shelf.files.size(); ++k) {
@@ -674,6 +711,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         detail(own("Licence: ", "Lizenz: ") + head.licence);
         if (!mod.numbers.empty()) {
             detail(own("Changes ", "Ändert ") + numbers_text(mod, german) + ".");
+        }
+        if (!mod.sounds.empty()) {
+            detail(sounds_text(mod, german));
         }
         // Three notes of both kinds together: the box is no higher than the screen.
         std::vector<std::string> notes;
