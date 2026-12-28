@@ -847,8 +847,8 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
                 }
             }
             if (repair) {
-                const auto same = [&](const Judged& all) {
-                    return std::ranges::count_if(all.looked_at, [&](const Point& p) {
+                const auto same = [&](const Judged& at) {
+                    return std::ranges::count_if(at.looked_at, [&](const Point& p) {
                         return p.station == repair->station && p.text.en == repair->text.en;
                     });
                 };
