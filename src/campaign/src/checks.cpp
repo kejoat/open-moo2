@@ -287,8 +287,8 @@ private:
         }
     }
 
-    // A flag, a counter, a goal or the difficulty has no sentence of the game: without "text" the player reads only that
-    // there is a condition. Only a warning.
+    // A flag, a counter, a goal or the difficulty has no sentence of the game: without "text" the player reads only
+    // that there is a condition. Only a warning.
     void without_words(const std::string& id, std::uint32_t line, const std::string& text, const Condition& when) {
         const auto unsaid = [](const auto& self, const Condition& c) -> bool {
             if (c.asks == Asks::game && (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter ||
@@ -883,12 +883,12 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                       .file = std::string{file},
                       .line = g.line,
                       .station = s.id,
-                      .text = high ? std::format("the goal {} asks for more than the \"max\" of its counter", g.id)
-                                   : std::format("the goal {} cannot be reached before its \"until_turn\" is over",
-                                                 g.id),
-                      .text_de = high ? std::format("das Ziel {} verlangt mehr als das \"max\" seines Zählers", g.id)
-                                      : std::format("das Ziel {} ist vor seinem \"until_turn\" nicht zu erreichen",
-                                                    g.id)});
+                      .text =
+                          high ? std::format("the goal {} asks for more than the \"max\" of its counter", g.id)
+                               : std::format("the goal {} cannot be reached before its \"until_turn\" is over", g.id),
+                      .text_de =
+                          high ? std::format("das Ziel {} verlangt mehr als das \"max\" seines Zählers", g.id)
+                               : std::format("das Ziel {} ist vor seinem \"until_turn\" nicht zu erreichen", g.id)});
             }
         }
         // Without a script check_campaign() tells these two as mistakes.
