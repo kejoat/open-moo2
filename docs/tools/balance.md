@@ -61,3 +61,25 @@ not like a good player: the measure tells whether things get harder or easier, n
 - The strength of fleets is always worked out by the original's rules, so that a switch that changes how computer
   players rate ships does not change the measure itself.
 - With many numbers on a page, one in twenty has a star by chance alone. The arm `D` shows how that looks.
+
+## What was found on 2026-12-28 (batch 154)
+
+Differences per computer empire against the original's rules in percent, ± the range of 19 of 20 cases; 1104 games under each set of rules, 554 of them with a person.
+
+| Recommended rules | people T200 | T250 | T300 | production T250 | T300 | research T300 | the person's people T300 |
+|---|---|---|---|---|---|---|---|
+| as they were in 154 | -1.6 ±1.2 | -5.6 ±1.7 | -11.1 ±2.3 | -10 ±4 | -18 ±4 | -23 ±4 | +10 ±9 |
+| without `fix.research.ai_quirks` | 0.0 ±1.3 | -2.0 ±1.9 | -4.9 ±2.5 | -5 ±3 | -9 ±4 | -7 ±5 | +23 ±11 |
+| and without `fix.turn.economy_step_first` | +0.8 ±1.2 | +0.1 ±1.7 | -1.3 ±2.4 | 0 ±4 | +3 ±6 | -2 ±5 | +15 ±10 |
+| and without `fix.invaders.counts_less` | +1.1 ±1.2 | +1.1 ±1.7 | +0.3 ±2.4 | +1 ±4 | +4 ±6 | -2 ±5 | +5 ±9 |
+
+- **`fix.research.ai_quirks`** repairs two things. The comparison of levels costs nothing measurable; that each empire estimates the time with its own research costs
+  7 ±3 percent of the people and 17 ±6 of the production at turn 300 (a trial program, #2092). Why the right numbers make a slower game is not known.
+- **`fix.turn.economy_step_first`**: in 1.31 a colony whose list ran empty in this turn is on trade goods when the money is booked. For the computer empires such
+  colonies hold industry worth 7 percent of all booked money at turn 50 and 62 percent at turn 300; with the switch 0.3 percent.
+- **`fix.invaders.counts_less`** acts on the two easiest levels only: alone it gives the person 27 ±12 percent more people at turn 300 and the computer empires 11 ±5 percent fewer.
+- 155 against 154 with the recommended rules: people -0.2 ±0.3, production -0.3 ±0.6, research +0.5 ±1.1 at turn 300 (622 games).
+- A game of the Remake without any switch went exactly like one of Classic without fixes in every game compared (see the comment on #2069 for their number).
+
+**Not measured:** loading a game in the middle (so what `fix.invaders.tables_in_save` changes after a load), battles played by hand, a good player, talks a
+person begins himself, 1 to 2 percent for fleet strength, wars, attacks and lost colonies: these swing so much from game to game that thousands of games would not be enough.
