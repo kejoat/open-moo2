@@ -20,6 +20,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/turn_calculation.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -701,6 +702,7 @@ TEST_CASE("app: a game saved in the middle of a turn, and a colony of an offered
             save::Sidecar settings;
             settings.mode = save::SidecarMode::modern;
             settings.turn = app::format_turn_record(turn);
+            settings.turn_calculation = 8;
             load.load = (f.save_path.parent_path() / "M.omsave").string();
             REQUIRE(save::write_remake_game(load.load, game, settings, save::kOriginNewGame, "").empty());
         }
@@ -710,5 +712,18 @@ TEST_CASE("app: a game saved in the middle of a turn, and a colony of an offered
         CHECK(session.save->colonies[given].owner == 1);
         CHECK(session.save->colonies[given].population == 42);
         CHECK(session.surplus_gone.empty());  // another empire's colony: only the log knows
+        if (mode == save::SidecarMode::modern) {
+            // The invaders are counted when no turn waits (#1766): until then every save says so.
+            CHECK(session.recount_owed == 8U);
+            CHECK(app::make_sidecar(session).turn_calculation == 8);
+            app::Options again = load;
+            again.load = (f.save_path.parent_path() / "N.omsave").string();
+            save::Sidecar through = app::make_sidecar(session);
+            through.turn.clear();
+            REQUIRE(save::write_remake_game(again.load, *session.save, through, save::kOriginNewGame, "").empty());
+            REQUIRE(app::open_galaxy_map(again, session));
+            CHECK_FALSE(session.recount_owed.has_value());
+            CHECK(app::make_sidecar(session).turn_calculation == sim::kTurnCalculation);
+        }
     }
 }

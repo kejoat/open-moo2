@@ -721,6 +721,7 @@ private:
             return e;
         }
         bool stardate = false, slot = false, description = false, invaders = false, turns = false;
+        std::optional<std::uint32_t> turns_at;  // the stardate beside `turns`
         for (const auto& [key, value] : pairs) {
             std::optional<RemakeError> e;
             if (key == "stardate") {
@@ -744,9 +745,15 @@ private:
                 out_.invader_prices = value;
             } else if (key == "turns") {
                 e = twice(s, key, turns);
-                if (!e && !parse_number(value, out_.turn_calculation)) {
-                    e = bad_key(s, key, value, "not a number 0..4294967295");
+                // The number and the stardate it was written at. Without the second it proves nothing.
+                const auto gap = value.find(' ');
+                std::uint32_t number = 0;
+                if (!e && (!parse_number(std::string_view{value}.substr(0, gap), number) ||
+                           (gap != std::string::npos &&
+                            !parse_number(std::string_view{value}.substr(gap + 1), turns_at.emplace())))) {
+                    e = bad_key(s, key, value, "not two numbers 0..4294967295");
                 }
+                out_.turn_calculation = number;
             } else {
                 out_.game_unknown.emplace_back(key, value);
             }
@@ -756,6 +763,10 @@ private:
         }
         if (!stardate) {
             return missing_key(s, "stardate");
+        }
+        if (turns_at != out_.stardate_x10) {
+            // A program that does not know the key wrote it back as it was, after turns of its own (#1766).
+            out_.turn_calculation = 0;
         }
         return std::nullopt;
     }
@@ -1503,7 +1514,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         (void)w.text_line(game, "GAME", "invader-prices", save.invader_prices);
     }
     if (save.turn_calculation != 0) {
-        (void)w.text_line(game, "GAME", "turns", std::to_string(save.turn_calculation));
+        (void)w.text_line(game, "GAME", "turns", std::format("{} {}", save.turn_calculation, save.stardate_x10));
     }
     if (auto pe = pairs(game, "GAME", save.game_unknown,
                         {"stardate", "save-slot", "description", "invader-prices", "turns"})) {

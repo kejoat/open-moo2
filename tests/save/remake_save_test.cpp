@@ -105,6 +105,23 @@ std::size_t find_section(const Bytes& b, std::string_view tag) {
     return 0;
 }
 
+// The file with another value in the line `turns` of its section GAME.
+Bytes with_turns_line(const Bytes& b, std::string_view value) {
+    const std::size_t at = find_section(b, "GAME") + 8;
+    const std::size_t size = b[at - 4] | (static_cast<std::size_t>(b[at - 3]) << 8);  // a small section
+    std::string text(b.begin() + static_cast<std::ptrdiff_t>(at), b.begin() + static_cast<std::ptrdiff_t>(at + size));
+    const std::size_t line = text.find("\nturns ");
+    REQUIRE(line != std::string::npos);
+    text.replace(line + 7, text.find('\n', line + 1) - line - 7, value);
+    Bytes out(b.begin(), b.begin() + static_cast<std::ptrdiff_t>(at));
+    out[at - 4] = static_cast<std::uint8_t>(text.size() & 0xFF);
+    out[at - 3] = static_cast<std::uint8_t>(text.size() >> 8);
+    out.insert(out.end(), text.begin(), text.end());
+    out.insert(out.end(), b.begin() + static_cast<std::ptrdiff_t>(at + size), b.end());
+    fix_sums(out);
+    return out;
+}
+
 // The code with which the bytes are refused.
 RemakeErrorCode error_of(const Bytes& b) {
     const auto r = parse_remake_save(b, "x.omsave");
@@ -189,20 +206,29 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
     state->ships.w8(kShip, 0x10, 2);
     REQUIRE_FALSE(apply_turn_state(game, *state).has_value());
 
-    const auto after_load = [&game](std::uint32_t turns) {
-        Sidecar beside = settings();
-        beside.turn_calculation = turns;
-        const auto saved = from_original_save(game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
-        REQUIRE(saved.has_value());
+    const auto load = [](const RemakeSave& saved) {
         const auto dir = test::unique_root("openmoo2-invaders-home");
         std::filesystem::create_directories(dir);
         const auto file = dir / "a.omsave";
-        const Bytes bytes = serialized(*saved);
+        const Bytes bytes = serialized(saved);
         std::ofstream(file, std::ios::binary)
             .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         auto loaded = load_save_with_sidecar(file);
         REQUIRE(loaded.has_value());
+        return std::move(*loaded);
+    };
+    const auto after_load = [&game, &load](std::uint32_t turns, bool in_a_turn = false) {
+        Sidecar beside = settings();
+        beside.turn_calculation = turns;
+        if (in_a_turn) {
+            beside.turn = {"council-winner -1"};
+        }
+        const auto saved = from_original_save(game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+        REQUIRE(saved.has_value());
+        std::optional<LoadedSave> loaded = load(*saved);
         CHECK(loaded->sidecar->turn_calculation == turns);
+        CHECK(loaded->sidecar->turn == beside.turn);
+        CHECK(recount_owed(*loaded) == (in_a_turn && turns < 9 ? std::optional{turns} : std::nullopt));
         const int back = recount_invaders_home(*loaded);
         const auto now = to_turn_state(loaded->save);
         REQUIRE(now.has_value());
@@ -211,6 +237,33 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
     CHECK(after_load(0) == std::pair<int, int>{2, 1});
     CHECK(after_load(8) == std::pair<int, int>{2, 1});
     CHECK(after_load(9) == std::pair<int, int>{0, 3});  // of this version: left alone
+    // Saved in the middle of a turn: that turn runs as it was saved.
+    CHECK(after_load(0, true) == std::pair<int, int>{0, 3});
+    CHECK(after_load(8, true) == std::pair<int, int>{0, 3});
+    CHECK(after_load(9, true) == std::pair<int, int>{0, 3});
+
+    // A program of before the key keeps the line as it was and plays on: the date beside the number gives it away. So
+    // does a number without a date.
+    Sidecar beside = settings();
+    beside.turn_calculation = 9;
+    const auto saved = from_original_save(game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+    REQUIRE(saved.has_value());
+    const std::uint32_t date = saved->stardate_x10;
+    const Bytes bytes = serialized(*saved);
+    CHECK(with_turns_line(bytes, std::format("9 {}", date)) == bytes);  // what this program writes
+    for (const auto& [line, back] : std::vector<std::pair<std::string, int>>{
+             {std::format("9 {}", date), 0}, {std::format("9 {}", date - 10), 2}, {"9", 2}}) {
+        INFO("turns " << line);
+        const auto read = parse_remake_save(with_turns_line(bytes, line), "s.omsave");
+        REQUIRE(read.has_value());
+        CHECK(read->turn_calculation == (back == 0 ? 9U : 0U));
+        LoadedSave loaded = load(*read);
+        CHECK(recount_invaders_home(loaded) == back);
+    }
+    for (const char* bad : {"", "x 1", "9 ", "9 x", "9 1 2", " 9"}) {
+        INFO("turns [" << bad << "]");
+        CHECK_FALSE(parse_remake_save(with_turns_line(bytes, bad), "s.omsave").has_value());
+    }
 }
 
 TEST_CASE("remake save: the lines of a newer sidecar stay when the Remake takes the game over (#1220)",

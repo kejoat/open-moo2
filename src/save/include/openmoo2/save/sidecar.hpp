@@ -146,8 +146,8 @@ struct Sidecar {
     // Remake save only, as above: the game was saved with rule tables that are not the program's own (META
     // `own-rules`), and what this program does not know of the file (null = nothing).
     bool own_rules = false;
-    // Remake save only: the number of the turn's calculation of the program that wrote it (`turns`,
-    // sim::kTurnCalculation); 0 = from before the key.
+    // Remake save only: the number of the turn's calculation the game has run by (`turns`, sim::kTurnCalculation);
+    // 0 = from before the key, or an older program has played on since.
     std::uint32_t turn_calculation = 0;
     std::shared_ptr<const KeptParts> kept{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
