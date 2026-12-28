@@ -321,8 +321,9 @@ SWITCHES = {'tactical': ((467, 280), 0), 'events': ((467, 315), 1), 'antarans': 
 RACES = [(410 if k < 7 else 538, 112 + 48 * (k % 7)) for k in range(13)]
 
 
-# the council's screen state: 2 the human's vote (abstain), 4 the result (refused when it asks); anything else is read on
-COUNCIL_STATE, COUNCIL = 0x1920DE, {1: (320, 300), 2: (253, 457), 3: (320, 300), 4: (230, 436), 5: (320, 300), 6: (320, 300)}
+# the council's screen state: 2 the human's vote (abstain, the third line), 4 the result (refused when it asks, the second line); anything else is read on.
+# Line k answers from y 417 + 21 k to 437 + 21 k (docs/re/council-screens.md); up to 2026-12-28 the points lay one line too high.
+COUNCIL_STATE, COUNCIL = 0x1920DE, {1: (320, 300), 2: (253, 469), 3: (320, 300), 4: (253, 448), 5: (320, 300), 6: (320, 300)}
 
 
 def options(text: str) -> dict:

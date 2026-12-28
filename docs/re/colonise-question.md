@@ -115,8 +115,9 @@ darker orange (202,101,8). Keys as in the other question boxes: Y and N, Enter w
   English 1.31, prepared save: three belts, both ships; code 0xFDB01). `fix.fleets.settlers_together` does not let it ask.
 * **Every answer forgets the planets of both ships** (0xFDB01 calls 0xA1BF4 for the outpost ship and the colony ship that wait before it looks at the
   answer; *verified* 2026-12-28, two prepared saves, either ship with the higher record): sent to two planets of one star, the outpost ship asks for its planet,
-  and after YES the colony ship asks with the free choice. The same after a base. Classic does so; with `fix.fleets.settlers_together` only the ship that founds or
-  a NO loses the order (#2070).
+  and after YES the colony ship asks with the free choice. The same after a base (*read*, not played). Classic without the switch
+  `fix.fleets.settlers_together` opens the free choice, as the original; with the switch, which the recommended bug fixes have on in Classic and in the Remake, only the ship that
+  founds or a NO loses the order (#2070).
 
 No answer draws a random number (*verified*: the generator's state is the same before and after a YES, a give-up and a founding from
 the fleet panel).

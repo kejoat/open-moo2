@@ -2637,8 +2637,8 @@
 				"de": "Kolonie- und Außenpostenschiffe blockieren sich nicht"
 			},
 			"sees": {
-				"en": "A colony ship and an outpost ship wait at the same star. One of them may not land, although it has a place there.",
-				"de": "Ein Kolonieschiff und ein Außenpostenschiff warten am selben Stern. Eines darf nicht landen, obwohl es dort einen Platz hat."
+				"en": "A colony ship and an outpost ship wait at the same star. One of them may not land, although it has a place there. Or both may: after the first has settled, the second has forgotten which planet you sent it to.",
+				"de": "Ein Kolonieschiff und ein Außenpostenschiff warten am selben Stern. Eines darf nicht landen, obwohl es dort einen Platz hat. Oder beide dürfen: Hat das erste gesiedelt, weiß das zweite nicht mehr, zu welchem Planeten du es geschickt hast."
 			},
 			"when": {
 				"en": "When only bodies for one of the two are left: asteroids and gas giants for the outpost ship, your own outpost for the colony ship.",
@@ -2650,8 +2650,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Counts every waiting ship, and a ship without a place no longer stands in front of the others.",
-				"de": "Zählt jedes wartende Schiff, und ein Schiff ohne Platz steht nicht mehr vor den anderen."
+				"en": "Counts every waiting ship, and a ship without a place no longer stands in front of the others. Each ship keeps the planet you chose for it (#2070).",
+				"de": "Zählt jedes wartende Schiff, und ein Schiff ohne Platz steht nicht mehr vor den anderen. Jedes Schiff behält den Planeten, den du ihm gegeben hast (#2070)."
 			},
 			"play": "only_then",
 			"default": {

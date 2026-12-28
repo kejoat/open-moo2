@@ -261,7 +261,7 @@ planet's population limit) appear only for over-populated colonies; the growth r
 function is shorter and the decompiler cannot follow it) and was not read to the end, so the reason (hypothesis: 1.50 changed the
 handling of population above the limit, community fix B8) is open.
 
-**Council refusal.** 1.40b23: 11 draws in step 46 as in 1.31 (6 voter draws and 5 x `rnd(14)`). 1.50 (same clicks): 6 draws, no
+**Council, the answer clicked at y 436** (the line "yes", so an acceptance; the runs were meant as refusals). 1.40b23: 11 draws in step 46 as in 1.31 (6 voter draws and 5 x `rnd(14)`). 1.50 (same clicks): 6 draws, no
 `rnd(14)`; whether the answer dialog was reached in the same way was not checked, so this is no finding about the rule.
 
 ## 3c. Live checks of single routines (2026-12-16, #172)

@@ -1594,8 +1594,10 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
     }
     // In the original the largest warship copies the design slot at the click, whatever stands in it.
     const bool copies = view_.largest_from_slot && slot_holds_ != 0 && code == sim::kQueueLargestHull;
+    const int had = editor_.count_of(code);
     const BuildNotice n = editor_.click_ship(copies ? slot_holds_ : code);
-    if (view_.largest_from_slot && n == BuildNotice::none &&
+    // It counts by the list, not by the notice: a ship without room for its repeat marker stays with "queue full".
+    if (view_.largest_from_slot && editor_.count_of(code) > had &&
         (code == sim::kQueueColonyShip || code == sim::kQueueOutpostShip || code == sim::kQueueTransport)) {
         support_in_slot(code);
     }
