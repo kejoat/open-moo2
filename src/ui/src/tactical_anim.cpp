@@ -248,7 +248,8 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
     place_sounds(event, state, known, waiting);
     // The colours of the last beams stay for every picture after them: the glass over a ship uses them, too.
     for (std::size_t k = known; k < frames_.size(); ++k) {
-        frames_[k].first_turn = !first_over_ && first_ship_ >= 0;
+        frames_[k].first_turn = !first_over_ && first_ship_ >= 0 && opened_;
+        opened_ = true;  // the battle's first picture is shown before the buttons are made
         if (!frames_[k].beams) {
             frames_[k].beams = TacticalBeamFrame{.colours = beam_colours_, .balls = beam_balls_};
         }
@@ -666,12 +667,12 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         tactical_auto_look(state, known, in_panel != nullptr && in_panel->setup.as_made, shown, setup.viewer);
     // The original's buttons are made before a battle's first ship is named, and again with the next ship: through the
     // first turn they stand there also for the computer, unless the AUTO of the viewer's side is on (0x465D0, #1781).
-    // The click on AUTO takes them away at once, the panel still shows the state before it.
     const bool attacks = setup.viewer == (known.combat.attacker_player & 0xFFFF);
     const auto by_hand = [attacks](const sim::TacticalState& s) {
         return (attacks ? s.auto_attacker : s.auto_defender) == 0;
     };
-    panel.tabs = look.tabs || (art.first_turn && by_hand(known) && by_hand(state));
+    const bool computer = shown >= 0 && shown < known.combat.count && tactical_computer_plays(known, shown);
+    panel.tabs = look.tabs || (art.first_turn && computer && by_hand(known) && by_hand(state));
     panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
     const TacticalSetup framed = in_panel != nullptr ? setup_now(art, *in_panel) : setup;
     // A view larger than the field shows all of its columns or rows.
