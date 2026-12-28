@@ -715,6 +715,8 @@ TEST_CASE("load page: a save that another program holds keeps its line in its pl
     ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
     click_on(screen, ui::load_button_rect(0));
     REQUIRE(screen.saves().lines.size() == 1);
+    // Written again since it was read, so it has to be read once more, and cannot be.
+    fs::last_write_time(g.root / "SAVE1.GAM", fs::file_time_type::clock::now() - 30min);
     {
         const test::HeldFile held(g.root / "SAVE1.GAM");
         if (!held.holds()) {
