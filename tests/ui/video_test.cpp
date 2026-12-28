@@ -264,6 +264,8 @@ TEST_CASE("video sequence: plays every clip, skips missing ones, pops at the end
                                    ui::VideoFit::native);
     REQUIRE(screen.current() != nullptr);
     CHECK(screen.current()->name() == "B");
+    CHECK(screen.click_sound({320, 240}) ==
+          ui::ClickSound::none);  // neither a click nor Enter sounds over a film (#1827)
     int ticks = 0;
     bool popped = false;
     for (; ticks < 1000 && !popped; ++ticks) {

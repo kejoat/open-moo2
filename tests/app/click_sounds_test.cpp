@@ -90,6 +90,44 @@ TEST_CASE("click sounds: a click that has closed a box sounds as the box, not as
     CHECK(play.send(Type::mouse_up, kOnButton) == ClickSound::none);  // a release without its press
 }
 
+TEST_CASE("click sounds: a pulled box is let go in silence, whatever lies under the pointer (#1827)", "[app][audio]") {
+    // A box that has the mouse for itself while it is pulled, over a window with a button.
+    class Pulled final : public ui::Screen {
+    public:
+        [[nodiscard]] std::string_view name() const noexcept override { return "pulled"; }
+        [[nodiscard]] bool holds_map() const noexcept override { return held_; }
+        [[nodiscard]] ClickSound click_sound(render::Point at) const override {
+            return kButton.contains(at) ? ClickSound::button : ClickSound::none;
+        }
+        ui::Transition handle(const ui::InputEvent& event) override {
+            held_ = event.type == Type::mouse_down || (held_ && event.type != Type::mouse_up);
+            return ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+
+    private:
+        bool held_ = false;
+    };
+    Play play(true);
+    play.stack.push(std::make_unique<Pulled>());
+    CHECK(play.send(Type::mouse_down, kBeside) == ClickSound::none);
+    REQUIRE(play.stack.box_pulled());
+    CHECK(play.send(Type::mouse_up, kOnButton) == ClickSound::none);
+    CHECK_FALSE(play.stack.box_pulled());
+}
+
+TEST_CASE("click sounds: every window that comes to the top has a number of its own (#1827)", "[app][audio]") {
+    Play play(true);
+    const auto below = play.stack.window_number();
+    play.stack.push(std::make_unique<Window>("box", true));
+    const auto box = play.stack.window_number();
+    CHECK(box != below);
+    CHECK(play.send(Type::mouse_down, kOnButton) == ClickSound::none);
+    play.stack.push(std::make_unique<Window>("box", true));  // the next box, perhaps at the place of the first
+    CHECK(play.stack.window_number() != box);
+    CHECK(play.send(Type::mouse_up, kBeside) == ClickSound::field);  // the click was the first box's
+}
+
 TEST_CASE("click sounds: silent are a film, the right button and a press the window has forgotten (#1827)",
           "[app][audio]") {
     for (const bool classic : {true, false}) {
@@ -126,5 +164,15 @@ TEST_CASE("click sounds: the keys of the GAME menu, its lists and a question as 
     CHECK(sound("game-menu-list", 'c') == ClickSound::button);
     CHECK(sound("game-menu-list", '\x1b') == ClickSound::field);
     CHECK(sound("confirm-box", 'y') == ClickSound::field);
+    for (const char* box :
+         {"help-box", "titled-box", "notice-box", "summary-box", "battle-attacked", "combat-report"}) {
+        INFO(box);
+        CHECK(sound(box, '\x1b') == ClickSound::field);  // one field over the whole screen
+    }
+    for (const char c : std::string{"+-\x1b"}) {
+        CHECK(sound("freighter-box", c) == ClickSound::button);
+    }
+    CHECK(sound("report", '\x1b') == ClickSound::button);
+    CHECK(sound("turn-summary", '\x1b') == ClickSound::none);
     CHECK(sound("a screen nobody has read", 'y') == ClickSound::none);
 }

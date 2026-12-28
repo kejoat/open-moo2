@@ -13,6 +13,7 @@
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/empire_room.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/menu_space.hpp"
 #include "openmoo2/ui/more_empires_art.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -521,6 +522,15 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
         return key(e);
     }
     return Transition::stay();
+}
+
+// CONTINUE stands there only with a game to go on with.
+ClickSound MainMenuScreen::key_sound(const InputEvent& event) const {
+    const auto go_on = static_cast<std::size_t>(MenuButton::continue_game);
+    const bool there = std::ranges::any_of(buttons_, [&](const MainMenuButtonPlace& b) {
+        return b.button == MenuButton::continue_game && state_.enabled[go_on];
+    });
+    return state_.opening || (field_key(event) == 'c' && !there) ? ClickSound::none : Screen::key_sound(event);
 }
 
 // The original's hot keys; the Remake has three more (A, O, and D for Mods: M is taken), and the arrows with Enter.
@@ -1920,13 +1930,13 @@ render::Rect HomeStarPromptScreen::accept_field() const {
             place_.at.y + kHomePromptAcceptAt.y - kHomePromptAt.y, art_->accept->size.w, art_->accept->size.h};
 }
 
-// ACCEPT lights up while the mouse button is held on it (#954).
 ClickSound HomeStarPromptScreen::click_sound(render::Point at) const {
     return accept_field().contains(at)                    ? ClickSound::button
            : on_name_field(kStarNameField, place_.at, at) ? ClickSound::field
                                                           : ClickSound::none;
 }
 
+// ACCEPT lights up while the mouse button is held on it (#954).
 std::vector<HeldButton> HomeStarPromptScreen::held_buttons() const {
     const render::Rect field = accept_field();
     return {HeldButton{.field = field, .picture = held_.get(), .at = {field.x, field.y}}};

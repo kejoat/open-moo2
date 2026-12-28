@@ -11,6 +11,7 @@
 #include "openmoo2/ui/fleet_figures.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -1017,6 +1018,50 @@ int FleetsScreen::pointer_cursor(render::Point at) const noexcept {
         return from ? kPointerFrom : kPointerNormal;
     }
     return bottom_row.contains(at) ? kPointerNormal : kPointerNo;
+}
+
+// A key sounds while its button can be pressed: SCRAP with a marked ship, LEADERS with an officer. The arrows have a
+// field only when the fleet has more rows than the grid.
+ClickSound FleetsScreen::key_sound(const InputEvent& event) const {
+    const Buttons b(layout_);
+    const char key = field_key(event);
+    const render::Rect* field = nullptr;
+    switch (key) {
+        case 'a':
+            field = &b.all;
+            break;
+        case 's':
+            field = &b.scrap;
+            break;
+        case 'l':
+            field = &b.leaders;
+            break;
+        case 'r':
+            field = &b.relocate;
+            break;
+        case 'u':
+            field = &b.support;
+            break;
+        case 'c':
+            field = &b.combat;
+            break;
+        case '+':
+        case '-':
+            if (layout_.rows_of(fleets_listed(view_, state_).size()) <= layout_.grid_rows()) {
+                return ClickSound::none;
+            }
+            break;
+        default:
+            break;
+    }
+    if (field != nullptr) {
+        const std::vector<HeldButton> held = held_buttons();
+        const render::Point middle{field->x + field->w / 2, field->y + field->h / 2};
+        if (std::ranges::none_of(held, [middle](const HeldButton& h) { return h.field.contains(middle); })) {
+            return ClickSound::none;
+        }
+    }
+    return Screen::key_sound(event);
 }
 
 // The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):

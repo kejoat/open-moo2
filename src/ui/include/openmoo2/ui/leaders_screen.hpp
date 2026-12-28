@@ -295,6 +295,7 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     // The leaders, the buttons, the ships or posts in sight; the map's stars where no list of posts stands.
     [[nodiscard]] MarkFields mark_fields() const override;
     std::int32_t scroll_list(std::int32_t lines) override;

@@ -16,7 +16,7 @@ vote the next save holds.
 Not comparable, and named as differences all the same: an audience draws random numbers with every picture of the ambassador, and
 our YES / NO boxes take Escape for NO where the original ignores it. OUT gets the saves, logs and input scripts.
 --known "6:orders,11:turn" names differences somebody has explained (a click the original lost): they are told, but only others
-make the exit code 1.
+make the exit code 1. A program that ends with an error or writes no save is never explained.
 """
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import series_cmp as S  # noqa: E402
 
 FRAMES = {'s': 14, 'm': 45, 'l': 110, 'turn': 420, 'battle': 3000}         # program frames after a step
+NO_SAVE = 'no save written'
 HELD = 8                       # frames a click is held: Classic's news page sees no shorter one, as in the original
 SAVE_CLICKS = [('c', 270, 14, 'l'), ('c', 230, 82, 'l'), ('c', 260, 147, 'm'), ('c', 215, 373, 'l')]      # to slot 4
 TURN = ('c', 578, 453, 'turn')
@@ -158,7 +159,7 @@ def real(found: list) -> list:
 def compare(ours: Path | None, theirs: Path) -> str:
     """Byte comparison of our save with the original's; returns the differences as text."""
     if ours is None:
-        return 'no save written'
+        return NO_SAVE
     a, b = ours.read_bytes(), theirs.read_bytes()
     off, size = next((o, z) for name, o, z, _ in S.REGIONS if name == 'ship')
     free = {i for i in range(500) if a[off + i * size + 0x64] == 5 == b[off + i * size + 0x64]}       # what a lost ship leaves behind
@@ -180,6 +181,9 @@ def play(a: argparse.Namespace, save: Path, steps: list, out: Path, orders: list
         cmd += ['--order', x]
     r = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
     (out / 'out.txt').write_text(r.stdout + r.stderr, encoding='utf-8')
+    if r.returncode:
+        a.crashes.append((out.parent.name, f'{out.name}: the program ended with code {r.returncode}'))
+        return None
     return result if result.exists() else None
 
 
@@ -193,6 +197,8 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     out = {'t': t, 'kinds': [k for k, _ in rec['orders']], 'turned': rec.get('turned', False)}
     out['orders'] = compare(play(a, before, orders, w / 'orders', []), ordered)
     error = S.one_turn(a.exe, a.data, a.rules, ordered, w / 'turn.GAM')
+    if error:
+        a.crashes.append((w.name, f'turn: {error[-200:]}'))
     out['turn'] = error or compare(w / 'turn.GAM', after)
     if out['turn'] in SAME:
         return out
@@ -231,6 +237,18 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     return out
 
 
+def unexplained(results: list[dict], known: set[tuple[int, str]]) -> list[tuple[int, str]]:
+    """The differences --known does not name, and every turn without a save of ours, named or not."""
+    out = []
+    for r in results:
+        attempts = [r[k] for k in ('turn', 'replay', 'whole') if k in r]
+        for kind, good, told in (('orders', r['orders'] in SAME, r['orders']),
+                                 ('turn', any(x in SAME for x in attempts), attempts[-1])):
+            if not good and ((r['t'], kind) not in known or told == NO_SAVE):
+                out.append((r['t'], kind))
+    return out
+
+
 def explained(text: str) -> set[tuple[int, str]]:
     """The differences named by --known: (turn, orders or turn)."""
     out = set()
@@ -253,17 +271,17 @@ def main(argv: list[str]) -> int:
     ap.add_argument('--known', type=explained, default=set(), help='explained differences, e.g. 6:orders,11:turn')
     ap.add_argument('--json', action='store_true', help='one JSON object per turn instead of text')
     a = ap.parse_args(argv[1:])
+    a.crashes = []                                  # (turn, what happened), from all threads
     os.environ['SDL_VIDEODRIVER'], os.environ['SDL_AUDIODRIVER'] = 'offscreen', 'dummy'
     recs = [json.loads(x) for x in (a.series / 'log.jsonl').read_text(encoding='utf-8').splitlines()]
     recs = [r for r in recs if a.first <= r['t'] <= a.last]
     with ThreadPoolExecutor(a.jobs) as pool:
         results = list(pool.map(partial(one, a), recs))
     good_orders = good_turns = 0
-    new = []
+    new = unexplained(results, a.known)
     for r in results:
         turn = any(r.get(k) in SAME for k in ('turn', 'replay', 'whole'))
         good_orders, good_turns = good_orders + (r['orders'] in SAME), good_turns + turn
-        new += [x for x, good in (((r['t'], 'orders'), r['orders'] in SAME), ((r['t'], 'turn'), turn)) if not good and x not in a.known]
         if a.json:
             print(json.dumps(r))
             continue
@@ -274,7 +292,9 @@ def main(argv: list[str]) -> int:
     if not a.json:
         print(f'{a.series.name}: {len(results)} turns, equal after the orders {good_orders}, after the turn {good_turns}'
               + (f'; not explained: {", ".join(f"{t}:{kind}" for t, kind in new)}' if new else ''))
-    return 1 if new or not results else 0
+    for turn, what in sorted(a.crashes):
+        print(f'{turn} FAILED {what}', file=sys.stderr if a.json else sys.stdout)
+    return 1 if new or a.crashes or not results else 0
 
 
 if __name__ == '__main__':
