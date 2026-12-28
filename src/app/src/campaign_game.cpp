@@ -710,12 +710,26 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
         out.row.summary = files.error();
         return out;
     }
+    const std::string language = session.language == Language::german ? "de" : "en";
+    // The list names it as its author did, as long as the files tell it (#2035).
+    if (std::string title = campaign::title_of(*files, language); title.find_first_not_of(" \n") != std::string::npos) {
+        out.row.title = std::move(title);
+    }
     auto package = campaign::open_package(std::move(*files));
     if (!package) {
-        const auto mistake =
-            std::ranges::find_if(package.error(), [](const campaign::Problem& p) { return !p.warning; });
-        out.row.summary =
-            mistake == package.error().end() ? std::string{} : mistake->sentence(session.language == Language::german);
+        // A plain sentence for who wants to play; what exactly is wrong stands behind DETAILS (#2035).
+        out.row.summary = own ? campaign_words(session, "Not finished yet. CHANGE leads to what is still missing.",
+                                               "Noch nicht fertig. ÄNDERN führt zu dem, was noch fehlt.")
+                              : campaign_words(session, "Not finished yet, it cannot be played.",
+                                               "Noch nicht fertig, man kann sie nicht spielen.");
+        // One made for a newer OpenMOO2 is finished: it says that instead.
+        const auto newer = std::ranges::find_if(package.error(), [](const campaign::Problem& p) {
+            return p.fault == campaign::Fault::other_format || p.fault == campaign::Fault::not_playable_yet;
+        });
+        if (newer != package.error().end()) {
+            out.row.summary = session.language == Language::german ? newer->text_de : newer->text;
+        }
+        out.row.details = campaign::sentences_of(package.error(), session.language == Language::german);
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
                           log::untrusted(campaign::sentences_of(package.error()), 4000));
         return out;
@@ -729,10 +743,9 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
     }
     log_warnings(session, **package);
     const campaign::Campaign& c = (*package)->campaign;
-    const std::string language = session.language == Language::german ? "de" : "en";
     std::string title = (*package)->texts.find(c.title, language);
     if (title.find_first_not_of(" \n") == std::string::npos) {
-        title = out.row.title;  // the folder's name: a row is never without one (#2001)
+        title = out.row.title;  // the name of the folder: a row is never without one (#2001)
     }
     out.row = {.title = std::move(title),
                .about = own ? out.row.about
@@ -1006,9 +1019,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         packages->emplace_back();
     }
     OPENMOO2_LOG_INFO("app", "{} campaigns in {}", rows.size(), log::path_str(folder));
-    std::vector<std::string> titles;  // for the box of the check number
+    std::vector<std::string> titles, wrong, checks;  // for the boxes of the check number and of DETAILS
     for (const ui::CampaignRow& row : rows) {
         titles.push_back(row.title);
+        wrong.push_back(row.details);
+        checks.push_back(row.check);
     }
     std::string nothing =
         campaign_words(session, "There is no campaign yet. Make your own, or put the folder of a campaign into: ",
@@ -1020,8 +1035,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
             auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
             return started ? std::move(*started) : stop_campaign_with(session, started.error());
         });
-    list->offer_check([&session, packages, titles](std::size_t index) {
-        const std::string number = ui::grouped_check_number((*packages)[index]->sha256);
+    list->offer_check([&session, titles, wrong, checks](std::size_t index) {
+        // One that was read and lacks room in the game has a check number and no package.
+        if (!wrong[index].empty()) {
+            return show_campaign_boxes(
+                session, {{campaign_words(session, "Details", "Details"), titles[index] + "\n\n" + wrong[index]}}, {});
+        }
+        const std::string number = ui::grouped_check_number(checks[index]);
         return show_campaign_boxes(session,
                                    {{campaign_words(session, "Check number", "Prüfzahl"),
                                      titles[index] + "\n\n" + number + "\n\n" +

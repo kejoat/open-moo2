@@ -10,6 +10,7 @@
 
 #include "checks.hpp"
 #include "openmoo2/campaign/script.hpp"
+#include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -260,6 +261,33 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
     std::ranges::sort(out.files);
     OPENMOO2_LOG_DEBUG("campaign", "{}: {} files", log::path_str(folder), out.files.size());
     return out;
+}
+
+std::string title_of(const PackageFiles& files, std::string_view language) {
+    const std::string* main = files.find(kMain);
+    if (main == nullptr) {
+        return {};
+    }
+    const JsonParseResult parsed = parse_json(*main);
+    const JsonValue* head = parsed.value ? parsed.value->find("package") : nullptr;
+    const JsonValue* key = head != nullptr ? head->find("title") : nullptr;
+    if (key == nullptr || !key->is_string()) {
+        return {};
+    }
+    Texts texts;
+    std::vector<Problem> problems;  // who opens the campaign tells them
+    for (const auto& [name, text] : files.files) {
+        if (const auto of = text_language(name)) {
+            texts.read(*of, text, name, problems);
+        }
+    }
+    const JsonValue* own = head->find("default_language");
+    const std::string fallback = own != nullptr && own->is_string() ? own->string : std::string{"en"};
+    texts.set_default_language(fallback);
+    if (!texts.has(key->string, language) && !texts.has(key->string, fallback)) {
+        return {};
+    }
+    return texts.find(key->string, language);
 }
 
 Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(PackageFiles files, FilesFrom from) {
