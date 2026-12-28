@@ -724,6 +724,9 @@ bool CampaignGuide::covers(render::Point at) const {
 
 bool CampaignGuide::mouse(ui::InputEvent& event) {
     using Type = ui::InputEvent::Type;
+    if (std::exchange(moves_, stack_.moves()) != stack_.moves()) {
+        press_lost();  // the box and the marked place stand elsewhere now (#1920)
+    }
     if (layer_.second_click(event)) {  // also right after END GUIDE
         return true;
     }
@@ -857,6 +860,7 @@ void CampaignGuide::do_step() {
     if (now.players_choice) {
         OPENMOO2_LOG_DEBUG("app", "guide: '{}' waits for the player's decision", name);
         doing_ = false;
+        play_every_ = 0;  // a test run stops here, it would press the same button for ever
         return;
     }
     if (now.marked()) {
@@ -992,6 +996,11 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
     } else {
         const bool own = page_ + 1 >= step.pages.size() && !now.place->text.empty();
         out.text = words(own ? now.place->text : step.pages[page_]);
+    }
+    if (now.players_choice) {  // a missile warning stands where the radar is: the box says what it is about (#1920)
+        out.text = german ? "Raketen w\u00FCrden dieses Schiff treffen. Klicke auf die Warnung, um sie zu "
+                            "ignorieren, oder weiche aus."
+                          : "Missiles would hit this ship. Click the warning to ignore it, or move elsewhere.";
     }
     // Longer than the box with its names filled in: NEXT turns through the pieces.
     std::vector<std::string> pieces =

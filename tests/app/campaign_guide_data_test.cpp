@@ -130,6 +130,15 @@ TEST_CASE("tutorial: YES at the question of the first start opens it, NO leaves 
             CHECK_FALSE(offer.layer().crowded());
             const render::Rect button = offer.layer().layout().value().buttons.at(yes ? 0 : 1);
             const render::Point at{button.x + button.w / 2, button.y + button.h / 2};
+            // A press that the window forgets, by another size of the picture, answers nothing (#1920).
+            CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_down, at)));
+            play.stack.set_canvas({854, 480}, {});
+            go(2);
+            const render::Rect moved = offer.layer().layout().value().buttons.at(yes ? 0 : 1);
+            (void)offer.mouse(mouse(ui::InputEvent::Type::mouse_up, {moved.x + moved.w / 2, moved.y + moved.h / 2}));
+            CHECK_FALSE(answer);
+            play.stack.set_canvas({640, 480}, {});
+            go(100);  // no double click of the press before
             CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_down, at)));
             CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_up, at)));
             CHECK(answer == yes);

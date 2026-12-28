@@ -145,6 +145,7 @@ private:
     int wait_ = 0;             // ticks until its next click
     int clicks_ = 0;           // it has made for this step
     int shown_for_ = 0;        // ticks since the box changed (play_every_)
+    std::uint32_t moves_ = 0;  // ScreenStack::moves() at the last mouse event
     bool pressed_ = false;     // the left button went down where it may
     bool blocked_ = false;     // it went down where nothing reacts: so does its release
     bool tell_goals_ = false;  // the guide is over and the map goes on: its goals come over the map

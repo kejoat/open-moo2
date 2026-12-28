@@ -1465,3 +1465,36 @@ TEST_CASE("screen stack: a button held while the picture changes its size clicks
     stack.handle(mouse_at(Type::mouse_up, {105, 55}));
     CHECK(s.clicks.size() == (original ? 2U : 1U));
 }
+
+namespace {
+// Counts how often a held press was taken from it.
+class Losing final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "losing"; }
+    ui::Transition handle(const ui::InputEvent& /*e*/) override { return ui::Transition::stay(); }
+    void press_lost() override { ++lost; }
+    void draw(ui::Surface& s) override { s.fill(0); }
+    int lost = 0;
+};
+}  // namespace
+
+TEST_CASE("screen stack: the right and the middle button are forgotten when the picture changes its size (#1920)",
+          "[ui][screens][wide]") {
+    const ui::MouseButton button = GENERATE(ui::MouseButton::right, ui::MouseButton::middle);
+    const bool original = GENERATE(false, true);
+    CAPTURE(static_cast<int>(button), original);
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    auto owned = std::make_unique<Losing>();
+    Losing& screen = *owned;
+    stack.push(std::move(owned));
+    ui::InputEvent down;
+    down.type = ui::InputEvent::Type::mouse_down;
+    down.button = button;
+    down.pos = {200, 100};
+    stack.handle(down);
+    const std::uint32_t before = stack.moves();
+    stack.set_canvas({960, 540}, {});
+    CHECK(screen.lost == (original ? 0 : 1));
+    CHECK(stack.moves() == before + (original ? 0 : 1));
+}

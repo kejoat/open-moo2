@@ -150,13 +150,17 @@ void ScreenStack::set_scene_hole(std::uint8_t colour) {
     }
 }
 
-// Remake: what a button held now was pressed on stands elsewhere after another size, so the press is forgotten (#1920).
+// Remake: what a button held now was pressed on stands elsewhere after another size, so the press is forgotten
+// (#1920), with any button: a turn order of the right one, a map dragged with the middle one.
 void ScreenStack::set_canvas(render::Size canvas, Chosen chosen) {
     const render::Size next{std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
     const bool moved = next != canvas_ || chosen.box_factor != chosen_.box_factor || chosen.now != chosen_.now;
-    if (moved && !original() && (holding_ || slide_)) {
-        OPENMOO2_LOG_DEBUG("ui", "the picture has another size: a press is forgotten");
-        forget_press();
+    if (moved && !original()) {
+        ++moves_;  // for the boxes over the screens, which hold presses of their own
+        if (holding_ || slide_ || std::ranges::any_of(down_, [](bool down) { return down; })) {
+            OPENMOO2_LOG_DEBUG("ui", "the picture has another size: a press is forgotten");
+            forget_press();
+        }
     }
     canvas_ = next;
     chosen_ = chosen;

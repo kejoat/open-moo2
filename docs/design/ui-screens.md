@@ -52,9 +52,10 @@ puts the picture into the presentation canvas:
   640x480 screen centred, bars index 0. Level 2 (`widescreen` setting, on by default, #164): the canvas is 480 rows high
   and as wide as the window allows, the wide screens use all of it, a darkened star field surrounds every other screen.
 
-**Another size under a held button** (Remake, #1920): when the canvas, the boxes' scale or the player's size changes while the
-left button is held, the stack forgets the press (`ScreenStack::set_canvas`, the same as a lost focus): a place pressed in the old
-picture means nothing in the new one. Classic's canvas never changes.
+**Another size under a held button** (Remake, #1920): when the canvas, the boxes' scale or the player's size changes while a
+mouse button is held, the stack forgets the press (`ScreenStack::set_canvas`, the same as a lost focus): a place pressed in the old
+picture means nothing in the new one. The boxes of the guide, of the first question and the bar of an editor's test do the
+same (`ScreenStack::moves`). Classic's canvas never changes.
 
 `--snap PATH` writes the 640x480 screen (not the canvas) as PNG when the program ends, in both modes; with
 `--canvas-width` the whole canvas.
