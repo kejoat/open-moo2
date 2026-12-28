@@ -851,6 +851,8 @@ TEST_CASE("screen stack: a second click right after a screen closed does not end
         REQUIRE(stack.size() == 1);
     };
     close();
+    CHECK(stack.click_sound({550, 450}) == ui::ClickSound::none);  // what does nothing is not heard (#1917)
+    CHECK(stack.click_sound({300, 200}) == ui::ClickSound::field);
     click({550, 450});
     CHECK(clicks == 0);
     click({300, 200});  // elsewhere a quick click counts
@@ -858,10 +860,12 @@ TEST_CASE("screen stack: a second click right after a screen closed does not end
     for (int t = 0; t < 40; ++t) {
         stack.tick();
     }
+    CHECK(stack.click_sound({550, 450}) == ui::ClickSound::field);
     click({550, 450});
     CHECK(clicks == 2);
     original = true;
     close();
+    CHECK(stack.click_sound({550, 450}) == ui::ClickSound::field);
     click({550, 450});
     CHECK(clicks == 3);
 }
