@@ -4440,8 +4440,11 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     }
     if (has_course) {
         const std::string new_star = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
+        // fix.ui.unexplored_star_name (#2023): the original names a goal the player may not know.
         if (rec.mode == 2 && rec.star_or_trip >= 1000 &&
-            static_cast<std::size_t>(rec.star_or_trip - 1000) < session.save->stars.size()) {
+            static_cast<std::size_t>(rec.star_or_trip - 1000) < session.save->stars.size() &&
+            (!rule_option_on(session, "fix.ui.unexplored_star_name") ||
+             save::star_name_known(*session.save, session.viewer, rec.star_or_trip - 1000U))) {
             questions.push_back(format_game_text(
                 h_text_of(session, kHReroute),
                 std::array<FormatArg, 3>{std::string_view{ship_name},

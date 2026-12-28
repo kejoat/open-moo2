@@ -164,7 +164,8 @@ So only this was missing, as keys (switch `keys_fleets`, on: nothing changes unt
 - **O is the click on that star**: the same check, the same order (`MoveShips`), the same boxes when it is refused. The
   panel of the original says "out of range" only while the pointer is on the star, so the key says it in a message.
 - The last destination is the star of the last accepted move order, also one given by the mouse. It is not saved, a
-  loaded or new game starts without one, and in a hot seat every human has his own. An unexplored star is not named.
+  loaded or new game starts without one, and in a hot seat every human has his own. An unexplored star is not named. An order the program
+  gives by itself (exploring, taking back a colonise order in the planets list, #2025) does not count.
 - G keeps its meaning over the panel (the GAME menu).
 
 ## All ships of a battle wait (#699)

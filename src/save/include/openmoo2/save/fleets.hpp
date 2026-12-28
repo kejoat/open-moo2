@@ -27,6 +27,10 @@ inline constexpr std::size_t kLeaderStatusOffset = 0x39;  // signed; below 0 = n
 // (#155).
 [[nodiscard]] int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool all_seeing);
 
+// May `viewer` be told the name of star number `star`: explored, seen by an all-seeing empire or home of an empire it
+// knows. The one answer of the fleets screen and of the sentences that name a star nobody may have visited (#2023).
+[[nodiscard]] bool star_name_known(const SaveFile& save, sim::PlayerId viewer, std::size_t star);
+
 // Fails like to_game_state for a damaged galaxy block and for a viewer outside the players.
 [[nodiscard]] Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer,
                                                                   std::string_view name,

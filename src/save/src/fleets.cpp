@@ -59,14 +59,14 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
 }
 
 // What the name line and the relocation lines need to know about each star. `marks` are the map's stars.
-std::vector<sim::FleetsStar> star_facts(const SaveFile& save, sim::PlayerId viewer, bool all_seeing,
+std::vector<sim::FleetsStar> star_facts(const SaveFile& save, sim::PlayerId viewer,
                                         const std::vector<sim::PlanetsMapStar>& marks) {
     std::vector<sim::FleetsStar> out;
     for (std::size_t s = 0; s < marks.size(); ++s) {
         const auto& raw = save.stars[s].raw;
         sim::FleetsStar fact;
         fact.explored = sim::empire_mask_has(raw, kStarExploredOffset, viewer);
-        fact.known = fact.explored || all_seeing || marks[s].home_colour >= 0;
+        fact.known = star_name_known(save, viewer, s);
         const auto goal = static_cast<std::int16_t>(sim::empire_u16(raw, kRelocationOffset, viewer));
         if (goal >= 0 && static_cast<std::size_t>(goal) < marks.size()) {
             fact.relocate_to = goal;
@@ -126,6 +126,15 @@ int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool
     return best;
 }
 
+bool star_name_known(const SaveFile& save, sim::PlayerId viewer, std::size_t star) {
+    if (viewer >= save.players.size() || star >= save.stars.size()) {
+        return false;
+    }
+    return sim::empire_sees_all(save.players[viewer].raw) ||
+           sim::empire_mask_has(save.stars[star].raw, kStarExploredOffset, viewer) ||
+           star_mark(save, save.stars[star], viewer, false) >= 0;
+}
+
 Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer, std::string_view name,
                                                     const sim::ViewOptions& options) {
     if (viewer >= save.player_count || viewer >= save.players.size()) {
@@ -154,7 +163,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     out.map_scale = block->whole_galaxy_scale;
     const MapShift shift = small_map_shift(*block);
     out.stars = map_stars(save, viewer, all_seeing, shift, options);
-    out.star_facts = star_facts(save, viewer, all_seeing, out.stars);
+    out.star_facts = star_facts(save, viewer, out.stars);
     for (std::size_t p = 0; p < save.players.size() && p < save.player_count; ++p) {
         out.race_names.push_back(save.players[p].race);
     }

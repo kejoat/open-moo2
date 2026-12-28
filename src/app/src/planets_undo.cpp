@@ -100,9 +100,12 @@ ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship
             return ui::Transition::stay();
         }
         // A move order without a planet also clears the colonise order.
+        // Nothing is sent anywhere new: the key "to the last destination" keeps the player's own goal (#2025).
+        const auto last = session.last_destination;
         const sim::CommandResult r = issue_command(
             session, sim::Command{.player = session.viewer,
                                   .order = sim::MoveShips{.ships = {slot}, .star = static_cast<std::uint8_t>(star)}});
+        session.last_destination = last;
         // `unsupported`: no order was possible at all, which the program tells itself.
         return r.ok() || r.refusal == sim::CommandRefusal::unsupported ? ui::Transition::stay()
                                                                        : message(session, out_of_reach);
