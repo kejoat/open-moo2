@@ -490,6 +490,23 @@ TEST_CASE("colony screen: colonists are picked up, put down and sent away", "[ui
     }
 }
 
+TEST_CASE("colony screen: the pixel where a colonist's slot ends is still his (#1974)", "[ui][colony]") {
+    Clicked t("openmoo2-colony-slot-end");
+    // 13 workers stand 190 / 13 = 14 pixels apart: a recorded click at 324 took the first one, and so all of them.
+    t.view.pops.assign(13, sim::PopSight{.race = 2, .job = 1, .empire = 2});
+    t.show();
+    (void)t.screen->tick();
+    using Kind = ui::ColonyHover::Kind;
+    CHECK(ui::colony_hover_at(*t.art, {324, 107}) == ui::ColonyHover{Kind::pop, 0, 0});
+    CHECK(ui::colony_hover_at(*t.art, {325, 107}) == ui::ColonyHover{Kind::pop, 1, 0});
+    (void)t.click({324, 107});
+    CHECK(t.logged() == "pick0 ");
+    (void)t.click(kScientistRow);
+    (void)t.logged();
+    (void)t.click({325, 107});
+    CHECK(t.logged() == "pick1 ");
+}
+
 TEST_CASE("colony screen: a native stays where he is", "[ui][colony]") {
     Clicked t("openmoo2-colony-native");
     CHECK(t.click({500, 63}).kind == ui::Transition::Kind::push);
