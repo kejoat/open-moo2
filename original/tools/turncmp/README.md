@@ -66,7 +66,7 @@ py -3 -I original/tools/turncmp/human_cmp.py openmoo2.exe original/install/1.31-
 In a turn where the galactic council met, `human_cmp.py` puts its own clicks at the place of the recorded council clicks (after the
 turn's battles, as in the original) and tries the menu rows until the vote stored in the next save (player +0xE71) comes out.
 
-Seven recorded games are runs of the reference suite (`recorded-game-*`, #1827). `--known 6:orders,11:turn` names differences that are explained, only others give exit code 1.
+Thirteen recorded games and two sets of prepared saves are runs of the reference suite (`recorded-game-*`, #1827, #1934). `--known 6:orders,11:turn` names differences that are explained, only others give exit code 1.
 
 What differs without being a wrong rule: a click the original lost, turns ended by a stray click (named as such), and what the running
 original keeps from turn to turn and no save holds: the order of the colonies list, the place in the fleets and leaders lists, a war declared for the end of the turn. Now and then a lone ship of a computer empire also leaves a star it blocks, or stays,

@@ -106,6 +106,8 @@ public:
     [[nodiscard]] int open_boxes() const noexcept;
     // Keeps only the last `count` of the waiting boxes and no other frame (a loaded battle, #548).
     void keep_boxes(int count);
+    // The battle goes on after loading: its first ship turn is over, whichever ship the first panel names (#1781).
+    void goes_on() noexcept { first_over_ = true; }
     void clear();
 
     // Ships without a drive turn at the start of a side's turn, after the panel was drawn for the ship whose turn it

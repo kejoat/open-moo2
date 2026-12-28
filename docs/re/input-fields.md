@@ -124,7 +124,7 @@ nothing is seen.
 | Research | CANCEL 269,452 92x19; the headers, lines and fields: [`research-screen.md`](research-screen.md) |
 | GAME menu | SAVE 184,68, LOAD 291,68, NEW 184,113, QUIT 291,113 (91x28), SETTINGS 184,332, RETURN 295,332 (91x27); let go beside the panel it closes, wherever the button went down (*verified*) |
 | Turn summary | CLOSE 242,374 65x19; arrows 441,95 and 441,353, 11x15, the one without a page off; the rows x 92, 308 wide; the map around the window closes it |
-| Offer of a leader after a turn | REJECT 211,333 92x27, HIRE 342,333 85x27 |
+| Offer of a leader after a turn | REJECT 211,333 92x27, HIRE 342,333 85x27; a right click on one of them opens its help (E 321 with E 506 for HIRE), beside them nothing (*verified* 2026-12-28 after a turn, the word 0x17C4B0 at 1, #2008) |
 | Fleet panel | ALL 48x21 at the lower left of the grid, the wide buttons 195x32 (the box itself is a field behind them) |
 | Command summary, value notices | one field over the whole screen |
 | Score page, its message box, hall of fame (also from the main menu), messages of the council | one field over the whole screen: a press alone does nothing, letting go goes on (*verified* 2026-12-23, English). **Clips are different:** the press ends them |
