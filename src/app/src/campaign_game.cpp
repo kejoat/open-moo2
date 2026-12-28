@@ -77,8 +77,10 @@ void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNew
     galaxy->set_start_prompt([&session, news = std::move(news)](ui::GalaxyMapScreen& self) {
         self.set_turn_picture(false);
         return show_campaign_boxes(session, briefing_boxes(session, *session.campaign, news), [&session, &self] {
-            ask_loaded_home_star_name(session, self);
-            return ui::Transition::stay();
+            return show_waiting_scenes(session, [&session, &self] {
+                ask_loaded_home_star_name(session, self);
+                return ui::Transition::stay();
+            });
         });
     });
 }
@@ -549,8 +551,8 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
     if (station->kind == campaign::StationKind::sequence) {
-        return show_campaign_boxes(
-            session, sequence_boxes(session, *package, run, seat),
+        return show_story(
+            session, sequence_story(session, *package, run, seat),
             [package, run, go_on] { return go_on(campaign::after_sequence(package->campaign, run)); },
             story_place(run));
     }
@@ -615,7 +617,7 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
         arm_campaign_end(session, map);
         return report;
     }
-    return map_result(session);
+    return show_waiting_scenes(session, [&session] { return map_result(session); });
 }
 
 // For the author: what the player will not see as it was meant. The game can play the campaign all the same.
@@ -1244,6 +1246,36 @@ void store_campaign_turn(Session& session, CampaignTurn turn) {
     for (std::string& report : news_reports(session, *session.campaign, turn.step.news)) {
         session.pending_reports.push_back(std::move(report));
     }
+}
+
+bool scene_waits(const Session& session) noexcept {
+    // Of several people at one computer only the one whose campaign it is.
+    return session.campaign && !session.campaign->state.scenes.empty() &&
+           static_cast<int>(session.viewer) == session.campaign->mission.human;
+}
+
+ui::Transition show_waiting_scenes(Session& session, std::function<ui::Transition()> then) {
+    if (!scene_waits(session)) {
+        return then ? then() : ui::Transition::stay();
+    }
+    const CampaignGame& game = *session.campaign;
+    const sim::WaitingScene& waits = game.state.scenes.front();
+    const std::vector<campaign::Scene>& scenes = game.package->campaign.scenes;
+    std::vector<StoryItem> items;
+    if (static_cast<std::size_t>(waits.scene) < scenes.size()) {  // the checks of a save let no other through
+        const campaign::Scene& scene = scenes[static_cast<std::size_t>(waits.scene)];
+        OPENMOO2_LOG_INFO("app", "campaign: scene {} of turn {}, {} wait", scene.id, waits.turn,
+                          game.state.scenes.size());
+        items.push_back(scene_story(session, game, scene));
+    }
+    return show_story(session, std::move(items), [&session, then = std::move(then)] {
+        if (session.campaign) {
+            auto after = std::make_shared<CampaignGame>(*session.campaign);
+            sim::scene_heard(after->state);
+            session.campaign = std::move(after);
+        }
+        return show_waiting_scenes(session, then);
+    });
 }
 
 bool campaign_map_ended(const Session& session) noexcept {

@@ -103,6 +103,12 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     // The original's own routines: the invaders' room asks for track 120 (0x14AE9), a film stops the music (0x14E14).
     CHECK(audio::cue_for_screen("invader-room") == MusicCue::antaran_room);
     CHECK(audio::cue_for_screen("event-clip") == MusicCue::silence);
+    // Somebody of a campaign speaks there (#1937): the music of the real rooms.
+    CHECK(audio::cue_for_screen("room-invaders") == MusicCue::antaran_room);
+    CHECK(audio::cue_for_screen("room-council") == MusicCue::council);
+    CHECK(audio::cue_for_screen("room-news") == MusicCue::event);
+    CHECK(audio::cue_for_screen("room-audience") == MusicCue::diplomacy);
+    CHECK_FALSE(audio::cue_for_screen("portrait-box").has_value());
     // Between the battles of a turn the map's music is back, as in the original when a battle, a landing or a talk
     // ends.
     CHECK(audio::cue_for_screen("turn-battles") == MusicCue::background);

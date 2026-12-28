@@ -22,6 +22,9 @@ public:
     using Finish = std::function<Transition()>;
     ScreenChain(std::vector<Stage> stages, Finish finish = {});
 
+    // Escape ends the whole chain with this instead of the present stage alone.
+    void set_leave(Finish leave) { leave_ = std::move(leave); }
+
     // The name of the running stage (the music cues and the video checks go by screen name), "chain" when none runs.
     [[nodiscard]] std::string_view name() const noexcept override { return current_ ? current_->name() : "chain"; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override {
@@ -94,6 +97,7 @@ private:
 
     std::vector<Stage> stages_;
     Finish finish_;
+    Finish leave_{};
     std::size_t next_ = 0;
     std::size_t started_ = 0;
     std::unique_ptr<Screen> current_;

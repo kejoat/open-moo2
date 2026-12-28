@@ -161,6 +161,14 @@ std::vector<std::string> titled_box_pages(const render::FontSet& fonts, std::str
     return pages.empty() ? std::vector<std::string>{std::string{}} : pages;
 }
 
+Transition in_my_place(Transition next) {
+    if (next.kind == Transition::Kind::push && next.next) {
+        const bool out = next.fade_out, in = next.fade_in;
+        return Transition::replace(std::move(next.next)).fading(out, in);
+    }
+    return next.kind == Transition::Kind::restart ? std::move(next) : Transition::pop();
+}
+
 // A titled box as a screen.
 TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                                  std::string title, std::string text, std::uint8_t text_base, BoxPlace place)
@@ -176,18 +184,10 @@ Transition TitledBoxScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
-    if (follow_up_) {
-        Transition next = follow_up_();
-        if (next.kind == Transition::Kind::push && next.next) {
-            OPENMOO2_LOG_DEBUG("ui", "titled box: on to the follow-up screen");
-            return Transition::replace(std::move(next.next));
-        }
-        if (next.kind == Transition::Kind::restart) {
-            return next;
-        }
-    }
-    OPENMOO2_LOG_DEBUG("ui", "titled box: closed");
-    return Transition::pop();
+    const bool left = leave_ && event.type == InputEvent::Type::key_down && event.key == Key::escape;
+    OPENMOO2_LOG_DEBUG("ui", "titled box: {}", left ? "left" : "closed");
+    const std::function<Transition()>& go = left ? leave_ : follow_up_;
+    return go ? in_my_place(go()) : Transition::pop();
 }
 
 void TitledBoxScreen::draw(Surface& surface) {

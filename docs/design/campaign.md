@@ -117,7 +117,7 @@ Every number may be one value or one per difficulty: `{"easy": 120, "normal": 10
 If `text` is left out, the game writes the sentence itself in the player's language ("Hold 3 systems for 5 turns, until
 turn 100"). So a goal is never without words, and translations of simple goals are free.
 
-The fields that each condition and effect takes: [`../campaign-start-guide.md`](../campaign-start-guide.md), sections 9 and 10.
+The fields that each condition and effect takes: [`../campaign-start-guide.md`](../campaign-start-guide.md), sections 9 and 11.
 
 Conditions are combined with `all`, `any`, `not` and `some` with `count` ("at least so many of these"; four levels at most). `who` is the id of an empire of this map.
 
@@ -160,7 +160,7 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 
 | Effect | What it does | State |
 |---|---|---|
-| `message`, `scene` | a text from the author or an empire; a whole sequence in the middle of a map | new window, existing screens |
+| `message`, `scene` | a text from the author or an empire; somebody speaks in a room of the game in the middle of a map | built (#620; #1937, section 23) |
 | `show_goal`, `end_goal`, `set_flag`, `add` | goals and variables | new, trivial |
 | `end_map` | ends the map with a result | new, trivial |
 | `order` | gives an order **for a group of ships of a computer empire**: `stay` holds it in its place until `free`; later also `move`, `attack_star` | `stay`, `free` built (#621, section 19) |
@@ -222,8 +222,8 @@ A sequence is a list of steps; each has text, and may have voice, music, a durat
 |---|---|---|
 | `picture` | an own PNG or a picture of the game by number; slow zoom or pan; text below | new, small |
 | `text` | text alone on the star field, for dates and epilogues | new, small |
-| `game_scene` | the audience room of race N with its ambassador speaking the author's text; the invaders' room; the news; the council; an advisor | the screens exist; they need an entry point that takes a foreign text and no game |
-| `game_video` | a clip of the player's data by our own name; skipped with a note in the log when the data lacks it | exists (`VideoSequenceScreen`) |
+| `game_scene`, `scene` | the audience room of race N with its ambassador speaking the author's text; the invaders' room; the news; the council; a leader's portrait | built (#1937, section 23) |
+| `game_video` | a clip of the player's data by our own name; skipped with a note in the log when the data lacks it | built (#1937, section 23) |
 | `video` | a file of the campaign | section 8 |
 
 - **Subtitles** are a text of the language file with time marks, `[0:04.0] First line.`; the editor reads `.srt` files.
@@ -517,10 +517,10 @@ one at once (with `--campaign-choices "race=9,size=1"` also without the windows 
 | List of the campaigns; boxes with a title; the box of a choice | `ui/campaign_list_screen`, `ui/titled_box`, `ui/choice_box` |
 | Start, end of a turn, end of a map, save and load | `app/campaign_game`, the words in `app/campaign_boxes` |
 
-**What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, and `choice` (section 21); every condition marked "today" in section 4;
+**What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21 and 23); every condition marked "today" in section 4;
 the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
-cannot play it yet", with file, line and station: the other steps of a sequence, `map_of`, `bring`, hand-made galaxies,
+cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, answers in a scene, `map_of`, `bring`, hand-made galaxies,
 pictures, flags and counters in `only_if` and `start`, the other effects. What the player chooses at the start, and what
 depends on his race, is built since #994: [`campaign-start.md`](campaign-start.md), for authors [`../campaign-start-guide.md`](../campaign-start-guide.md). The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
@@ -672,7 +672,7 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
   map without hand-fought battles give the player more than one ship.
 
 **Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`),
-`give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`, `scene`.
+`give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`.
 
 ## 20. A guide on a map (#532, #529)
 
@@ -823,3 +823,25 @@ home) are counted for the side they fought against last.
 **The save:** lines `start <n>` and `count <kind> <who> <whom> <detail> <n>` in `MISN`, only when there are any. A map counts only when one of its conditions asks for it (`Mission::counts`), so a campaign without such conditions is written as before, and the program
 version before this one still reads its saves; older saves are read as before; a campaign that was saved before
 this counts from the load on, but none of those asks for it. A line out of its order, twice, of an unknown kind, or with a number no table can have is refused as damaged, also a star the galaxy does not have.
+
+## 23. Somebody speaks (#1937, step 3 of [`campaign-next.md`](campaign-next.md))
+
+For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 10. Sample: [`the-visitors`](campaign-format/the-visitors/campaign.json).
+
+**Where it is.** `Campaign::scenes` holds the talks, `Step` the steps of a sequence. `ui/room_screen` has the two windows: `RoomScreen` (audience, news, invaders, council) and `PortraitBoxScreen` (a leader). They are not the
+real screens: those are tied to a talk, a vote or the stories of a turn. They draw the same pictures at the same pace, with the words where the real ones have them, and their names give them the same music.
+`app/campaign_story` shows a list of things one after the other, boxes, rooms and clips, and `app/campaign_boxes` makes the words.
+
+**In the middle of a map.** The order `show_scene` puts the scene into `MissionState::scenes`, with the turn, each once: that is the fixed moment, at the end of the turn together with the other effects. It changes no table of the
+game and draws no random number. The program shows what waits behind the news and the reports (`turn_prompt`), behind the briefing at the start of a map, and before the result when the map has ended. A scene is taken away when
+it is over or left, not when it opens, so a save made in it holds it (`scene <n> <turn>` in `MISN`), and one made behind it does not. A run of turns stops for it as for a message. Only the viewer whose campaign it is hears it.
+
+**For step 4** (answers): the scene that waits is in the state of the map already; `Scene` gets its answers, an answer becomes a command, and the turn must not end while a question waits. Today nothing hangs on a scene, so it is
+shown also when the empire that speaks is gone.
+
+**When something is missing** in the player's data, `campaign_story` puts the same lines into the usual box; the log names each missing thing once, and the player reads one sentence once while the program runs. A clip that cannot
+be played is left out, its text stays. Without animations a room stands still with the one who speaks in it. "Larger boxes" gives the rooms letters of double size, on more pages, and makes the box with the portrait larger.
+
+**Escape** leaves everything a sequence still has to tell, since this step also its plain boxes; `then` of the station happens. The boxes of a briefing, a result and an epilogue go on with Escape as with every key.
+
+**Not built:** the player's own pictures of these rooms ([`own-pictures.md`](own-pictures.md)) are not used here; voices, own pictures and own films wait.

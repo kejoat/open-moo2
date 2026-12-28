@@ -279,6 +279,41 @@ German; its letters have the signs of these two languages, and the check names e
 
 The finished campaign: [`two-roads`](design/campaign-format/two-roads/campaign.json).
 
+## 7. Somebody speaks in a room
+
+In section 4 the neighbour speaks in a box. In a room of the game he can be seen, too. Write the talk at the top of the file, before `nodes`, and let the event `greeting` show it in place of its `message`:
+
+```json
+  "scenes": [
+    {
+      "id": "visit",
+      "room": { "scene": "audience", "race": 5 },
+      "talk": [
+        { "by": "neighbour", "text": "visit.one" },
+        { "by": { "name": "visit.clerk" }, "text": "visit.two" }
+      ]
+    }
+  ],
+```
+
+```json
+          "then": [{ "do": "scene", "scene": "visit" }]
+```
+
+Three texts go with it: `visit.one`, `visit.two` and the name `visit.clerk`.
+
+| `scene` in `room` | Where |
+|---|---|
+| `audience`, with `race` | the audience room of this race, with its envoy |
+| `news` | the news studio |
+| `invaders` | the hall of the invaders |
+| `council`, with `race` or without | the council hall, with a delegate of this race or empty |
+| `leader`, with `leader` | the portrait of this leader in a box |
+| no `room` at all | the usual box |
+
+`by` says who speaks: an empire of the map, `{ "leader": 12 }`, or `{ "name": "visit.clerk" }` for somebody of your own, whose name stands in the file of texts. Without it only the words are
+shown. Any key goes on, Escape leaves the talk. More, also for the time between two maps: [somebody speaks](campaign-start-guide.md#10-somebody-speaks). To copy from: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
+
 ## Which number is what
 
 Races, technologies, buildings and parts of ships are named by number, for their names belong to your copy of the game. It tells you:
@@ -322,7 +357,7 @@ into its [log](logging.md).
 ## Next
 
 - What the player may choose at the start, other ways for other races, a story in which he decides and which has several endings: [`campaign-start-guide.md`](campaign-start-guide.md).
-- The whole format: [`design/campaign.md`](design/campaign.md); section 18 says what this version plays and what comes later (scenes, talks in the middle of a map, pictures).
+- The whole format: [`design/campaign.md`](design/campaign.md); section 18 says what this version plays and what comes later (talks with answers, pictures of your own).
   An editor that knows JSON Schema helps while you type: write `"$schema": "campaign.schema.json"` at the top and put
   [this file](design/campaign-format/campaign.schema.json) beside yours.
 - When goals and events are not enough, a script can calculate: [`modding/scripts.md`](modding/scripts.md).

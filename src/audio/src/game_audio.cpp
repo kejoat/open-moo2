@@ -254,7 +254,8 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "video" || name == "event-clip") {  // the small films of events go through the same player
         return MusicCue::silence;
     }
-    if (name == "invader-room") {
+    // The rooms in which somebody of a campaign speaks have the music of the real ones (#1937).
+    if (name == "invader-room" || name == "room-invaders") {
         return MusicCue::antaran_room;
     }
     // After a clip the original starts a random background track again (the video player's last step); the screens that
@@ -265,7 +266,7 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "ground-combat") {
         return MusicCue::ground_combat;
     }
-    if (name == "council") {
+    if (name == "council" || name == "room-council") {
         return MusicCue::council;
     }
     if (name == "tactical") {
@@ -274,10 +275,10 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "ship-design") {
         return MusicCue::ship_design;
     }
-    if (name == "news") {
+    if (name == "news" || name == "room-news") {
         return MusicCue::event;
     }
-    if (name == "audience") {
+    if (name == "audience" || name == "room-audience") {
         return MusicCue::diplomacy;
     }
     if (name == "research-advisor" || name == "science") {  // the box over the map leaves the music alone

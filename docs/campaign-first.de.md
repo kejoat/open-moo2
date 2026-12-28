@@ -280,6 +280,55 @@ Deutsch; seine Schrift hat die Zeichen dieser beiden Sprachen, und die Prüfung 
 
 Die fertige Kampagne, mit Englisch als Hauptsprache: [`two-roads`](design/campaign-format/two-roads/campaign.json).
 
+## 7. Jemand spricht in einem Raum
+
+Im Abschnitt 4 redet der Nachbar in einem Fenster. In einem Raum des Spiels ist er auch zu sehen. Schreib das Gespräch oben in die Datei, vor `nodes`, und lass das Ereignis `greeting` es zeigen, anstelle seiner `message`:
+
+```json
+  "scenes": [
+    {
+      "id": "visit",
+      "room": { "scene": "audience", "race": 5 },
+      "talk": [
+        { "by": "neighbour", "text": "visit.one" },
+        { "by": { "name": "visit.clerk" }, "text": "visit.two" }
+      ]
+    }
+  ],
+```
+
+```json
+          "then": [{ "do": "scene", "scene": "visit" }]
+```
+
+Dazu gehören drei Texte: `visit.one`, `visit.two` und der Name `visit.clerk`.
+
+| `scene` in `room` | Wo |
+|---|---|
+| `audience`, mit `race` | der Audienzraum dieses Volks mit seinem Botschafter |
+| `news` | das Nachrichtenstudio |
+| `invaders` | die Halle der Invasoren |
+| `council`, mit `race` oder ohne | der Ratssaal, mit einem Abgeordneten dieses Volks oder leer |
+| `leader`, mit `leader` | das Porträt dieses Anführers in einem Fenster |
+| gar kein `room` | das gewöhnliche Fenster |
+
+`by` sagt, wer spricht: ein Reich der Karte, `{ "leader": 12 }` oder `{ "name": "visit.clerk" }` für jemanden, den du dir ausdenkst; sein Name steht dann in der Datei mit den Texten. Ohne `by` stehen
+nur die Worte da. Jede Taste blättert weiter, Escape verlässt das Gespräch.
+
+**Zwischen zwei Karten** geht dasselbe in einer Folge (`"kind": "sequence"`), mit diesen Schritten:
+
+| Schritt | Zeigt |
+|---|---|
+| `{ "show": "game_scene", "scene": "news", "by": { "name": "..." }, "text": "..." }` | jemand spricht in einem Raum; `race` und `leader` wie oben. Schritte hintereinander im selben Raum sind ein Gespräch |
+| `{ "show": "game_video", "clip": "defeat", "text": "..." }` | einen Film des Spiels, danach den Text im Fenster (`text` darf fehlen) |
+| `{ "show": "scene", "scene": "visit" }` | ein Gespräch aus `scenes`. Ein Reich kann darin nicht sprechen: Zwischen zwei Karten gibt es keines |
+
+Die Filme: `intro`, `victory`, `council_victory`, `invaders_beaten`, `defeat`, `invaders_attack`, `invaders_home`, `colony_devoured`, `planet_destroyed`, `guardian_beaten`. Escape verlässt die ganze Folge; was
+in ihrem `then` steht, geschieht trotzdem.
+
+Bilder und Filme kommen aus den Spieldaten des Spielers. Fehlt eines, stehen die Worte im gewöhnlichen Fenster, und die Geschichte geht weiter. Zum Abschreiben: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
+Mehr: [somebody speaks](campaign-start-guide.md#10-somebody-speaks) (englisch).
+
 ## Welche Zahl ist was
 
 Völker, Technologien, Gebäude und Teile von Schiffen stehen als Zahl in der Datei, denn ihre Namen gehören zu deiner Kopie des Spiels. Sie verrät sie dir:
@@ -323,7 +372,7 @@ seine [Logdatei](logging.md).
 ## Weiter
 
 - Was der Spieler am Anfang wählen darf, andere Wege für andere Völker, und eine Geschichte mit Entscheidungen und mehreren Enden: [`campaign-start-guide.md`](campaign-start-guide.md) (englisch).
-- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Szenen, Gespräche mitten auf einer Karte, Bilder).
+- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Gespräche mit Antworten, eigene Bilder).
   Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
 - Wenn Ziele und Ereignisse nicht reichen, kann ein Skript rechnen: [`modding/scripts.de.md`](modding/scripts.de.md).

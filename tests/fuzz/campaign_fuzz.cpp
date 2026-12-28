@@ -77,11 +77,17 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
         }
         sim::MissionState state = sim::start_mission(mission, start);
         (void)sim::begin_mission(game, mission, state);
+        for (const campaign::Scene& s : c.scenes) {
+            (void)campaign::shown_now(c, s.talk, state.variables, level);
+        }
         std::size_t at = 0;
         for (int turn = 0; turn < 50; ++turn) {
             ++game.stardate;
             report(game, data, at);
             (void)sim::evaluate_mission(game, mission, state);
+            if (data[static_cast<std::size_t>(turn) % data.size()] % 3 == 0) {
+                sim::scene_heard(state);  // somebody listens now and then
+            }
             const auto back = campaign::parse_mission(campaign::mission_lines(state));
             if (!sim::fits_mission(mission, state) || !back || !(*back == state)) {
                 __builtin_trap();

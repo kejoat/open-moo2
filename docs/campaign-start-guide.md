@@ -2,7 +2,7 @@
 
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
-[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
@@ -172,6 +172,7 @@ the campaign does not have, more empires than the first galaxy holds, an own rac
 | ids in `rules.open` | 200 |
 | empires on a map | 13; the smallest galaxy holds 8 unless its rules give it more stars |
 | options of a choice, steps of a sequence | 6, 100 |
+| scenes, lines of one | 200, 40 |
 | conditions inside conditions | 4 levels |
 
 A flag or a counter cannot be asked for in `start` and `only_if` yet: these are decided when the campaign begins. A goal can ask for one in its `when`.
@@ -223,7 +224,53 @@ A map on which nothing asks for these counts does not count.
 
 Several people at one computer: every empire has its own counts, `who` names it.
 
-## 10. Fields of the other conditions and effects
+## 10. Somebody speaks
+
+In the rooms the game has: on a map with an event, between two maps with a step. The sample [`the-visitors`](design/campaign-format/the-visitors/campaign.json) uses each room once.
+
+**A scene** is a talk that is only listened to. It stands in the list `scenes` at the top of the file, so maps and sequences share it:
+
+```json
+"scenes": [
+  {
+    "id": "offer",
+    "room": { "scene": "audience", "race": 5 },
+    "talk": [
+      { "by": "rival", "text": "offer.one" },
+      { "by": { "leader": 12 }, "when": { "is": "flag", "variable": "met_before" }, "text": "offer.two" },
+      { "by": { "name": "clerk.name" }, "text": "offer.three" }
+    ]
+  }
+]
+```
+
+| Field | Values |
+|---|---|
+| `room` | `{ "scene": "audience", "race": 5 }`, `{ "scene": "news" }`, `{ "scene": "invaders" }`, `{ "scene": "council", "race": 9 }` (without `race` the empty hall), `{ "scene": "leader", "leader": 12 }`; left out: the usual box |
+| `talk` | 1 to 40 lines |
+| `by` | the `id` of an empire of the map (the name of its people is shown), `{ "leader": 0 to 66 }`, `{ "name": "a.text" }` for somebody of your own, who has no portrait; left out: only the words |
+| `when` | the line is said only then; it asks for `flag`, `counter`, `difficulty`, `chosen`, `race_pick` |
+
+| You want | You write |
+|---|---|
+| a talk in the middle of a map | `{ "do": "scene", "scene": "offer" }` in `then` of an event or a goal, or in `at_start` |
+| one between two maps | a step `{ "show": "scene", "scene": "offer" }` of a sequence |
+| one line in a room between two maps | a step `{ "show": "game_scene", "scene": "news", "by": { "name": "speaker.name" }, "text": "evening.news" }`, with `race` or `leader` as in `room`. Steps behind each other in the same room are one talk |
+| a clip of the game | a step `{ "show": "game_video", "clip": "defeat", "text": "after.it" }`; `text` comes in a box behind it and may be left out |
+
+**The clips:** `intro`, `victory`, `council_victory`, `invaders_beaten`, `defeat` fill the window; `invaders_attack`, `invaders_home`, `colony_devoured`, `planet_destroyed`, `guardian_beaten` stand in a small frame over the map (before the first map there is none, so they fill the window, too).
+
+- **When it comes on a map:** at the end of the turn, behind the news and all messages of the turn and before the choice of research, in the order of the events. At the start of a map: behind the briefing and the goals.
+  Flags and counters in `when` are those at the end of the turn, also when a later event of the same turn has changed them.
+- **A talk that waits is in the save.** Whoever saves in the middle of it hears it once more from its first line; whoever has heard or left it does not. While a scene still waits it is not shown a second time.
+- **Any key and a click go on,** Escape leaves the talk, and between two maps the whole sequence. Its `then` happens all the same.
+- **Between two maps no empire can speak,** for there is none: use a name or a leader. The checks say so, and also when an empire of `by` is not on the map that shows the scene.
+- **An empire that is gone can still speak:** its last words, for example.
+- **Long texts** turn their pages by themselves; a room has room for four rows with the name. A line `---` begins a new page. Short sentences look best.
+- **Pictures, clips, music** come from the player's own data. If something is missing or damaged, the words come in the usual box, the player reads once why, and the story goes on.
+- Answers of the player in such a talk are not there yet.
+
+## 11. Fields of the other conditions and effects
 
 `who` and `whom` are the ids of empires of the map, `place` one of its places. A number may be one for each level (`{"easy": 1, "normal": 2, "hard": 3}`). In brackets: may be left out.
 
@@ -262,10 +309,11 @@ The conditions of section 9 and `chosen`, `race_pick` (section 4) have their fie
 | `end_map` | `outcome` | the map ends: `won`, `lost` or a result that a link names with `"on"` |
 | `give_money` | `who`, `amount` | BC, or takes them |
 | `reveal_star` | `who`, `place` | it has seen the star |
+| `scene` | `scene` | the talk is shown (section 10) |
 
 Ships, colonies, buildings, technologies and treaties: [`design/campaign.md`](design/campaign.md), section 19.
 
-## 11. Numbers that the file takes
+## 12. Numbers that the file takes
 
 | Number | Values |
 |---|---|

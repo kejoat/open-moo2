@@ -1,0 +1,95 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.the-visitors",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC-BY-4.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "evening",
+  "player": { "race": 4 },
+  "variables": [{ "id": "listened", "type": "flag" }],
+  "scenes": [
+    {
+      "id": "adviser",
+      "room": { "scene": "leader", "leader": 12 },
+      "talk": [{ "by": { "leader": 12 }, "text": "adviser.one" }, { "by": { "leader": 12 }, "text": "adviser.two" }]
+    },
+    {
+      "id": "cold_guest",
+      "room": { "scene": "invaders" },
+      "talk": [{ "by": { "name": "guest.name" }, "text": "guest.one" }, { "by": { "name": "guest.name" }, "text": "guest.two" }]
+    },
+    {
+      "id": "assembly",
+      "room": { "scene": "council", "race": 9 },
+      "talk": [
+        { "by": "neighbour", "text": "assembly.one" },
+        { "by": "neighbour", "when": { "is": "flag", "variable": "listened" }, "text": "assembly.heard" }
+      ]
+    },
+    { "id": "farewell", "talk": [{ "by": { "name": "keeper.name" }, "text": "farewell.one" }] }
+  ],
+  "nodes": [
+    {
+      "id": "evening",
+      "kind": "sequence",
+      "title": "evening.title",
+      "at": [0, 1],
+      "steps": [
+        { "show": "game_scene", "scene": "news", "by": { "name": "speaker.name" }, "text": "evening.news" },
+        { "show": "game_video", "clip": "invaders_attack", "text": "evening.film" },
+        { "show": "game_scene", "scene": "audience", "race": 5, "by": { "name": "envoy.name" }, "text": "evening.envoy" },
+        { "show": "game_scene", "scene": "audience", "race": 5, "by": { "name": "envoy.name" }, "text": "evening.envoy_goes" }
+      ],
+      "then": [{ "do": "set_flag", "variable": "listened", "value": true }],
+      "links": [{ "to": "harbour" }]
+    },
+    {
+      "id": "harbour",
+      "kind": "map",
+      "title": "harbour.title",
+      "at": [1, 1],
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [{ "id": "you", "control": "human" }, { "id": "neighbour", "control": "computer", "race": 9 }],
+      "at_start": [{ "do": "scene", "scene": "adviser" }],
+      "briefing": { "pages": [{ "text": "harbour.briefing" }] },
+      "goals": [
+        {
+          "id": "grow",
+          "need": "required",
+          "points": 100,
+          "when": { "is": "owns_systems", "who": "you", "count": 2 }
+        }
+      ],
+      "triggers": [
+        { "id": "guest_comes", "when": { "is": "turn_reached", "turn": 1 }, "then": [{ "do": "scene", "scene": "cold_guest" }] },
+        { "id": "they_meet", "when": { "is": "turn_reached", "turn": 3 }, "then": [{ "do": "scene", "scene": "assembly" }] }
+      ],
+      "links": [{ "on": "won", "to": "morning" }]
+    },
+    {
+      "id": "morning",
+      "kind": "sequence",
+      "title": "morning.title",
+      "at": [2, 1],
+      "steps": [{ "show": "scene", "scene": "farewell" }],
+      "links": [{ "to": "end" }]
+    },
+    {
+      "id": "end",
+      "kind": "ending",
+      "title": "end.title",
+      "at": [3, 1],
+      "result": "victory",
+      "points": 50,
+      "epilogue": [{ "text": "end.text" }]
+    }
+  ]
+}

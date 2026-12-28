@@ -499,6 +499,10 @@ CollectedTurn collect_turn_events(Session& session) {
     for (const std::string& report : session.pending_reports) {
         sink.add(EventKind::event, EventPlace::none, 0, data_name(session, report), StopCause::notice);
     }
+    if (scene_waits(session)) {
+        sink.add(EventKind::event, EventPlace::none, 0,
+                 tr(session, "Somebody speaks to you.", "Jemand spricht zu dir."), StopCause::notice);
+    }
     if (session.game_end) {
         sink.add(EventKind::event, EventPlace::none, 0, tr(session, "The game is over.", "Das Spiel ist zu Ende."),
                  StopCause::game_end);
