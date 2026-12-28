@@ -24,6 +24,7 @@
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/own_sound.hpp"
 #include "openmoo2/audio/placed_sound.hpp"
+#include "openmoo2/audio/room.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -50,6 +51,9 @@ struct SoundFeatures {
 // The speakers among which music may also come from behind; none = the player does not want it.
 [[nodiscard]] std::optional<audio::Listening> rear_music_of(const ComfortSettings& in_use) noexcept;
 
+// How strong the echo of the rooms is.
+[[nodiscard]] float rooms_of(const ComfortSettings& in_use) noexcept;
+
 // So many effects sound at once: as in the original, and in the Remake (#1876).
 inline constexpr std::size_t kClassicVoices = 4;
 inline constexpr std::size_t kRemakeVoices = 32;
@@ -74,6 +78,10 @@ struct SoundSystem {
     std::function<std::unique_ptr<audio::AudioSink>()> music{};
     std::function<void(std::optional<audio::Listening>)> music_to_rear{};
     std::function<void()> look_at_speakers{};
+    // The echo of rooms (#1880), the Remake's as well: this room from now on, from 0 = no echo to 1; and whether the
+    // library can do it.
+    std::function<void(audio::Room, float)> room{};
+    std::function<bool()> has_rooms{};
 };
 // The devices of the player's computer, or silent ones for --mute and headless runs. Classic: every sound opens the
 // default device for itself, four effects at once. Remake: many on one device, whose limiter keeps their sum whole.
@@ -115,6 +123,9 @@ public:
     void listen(std::optional<audio::Listening> how);
     // Music softly from behind, too, where these speakers are there; at once.
     void music_to_rear(std::optional<audio::Listening> how);
+    // How strong the echo of the rooms is, from 0 = none to 1.
+    void set_rooms(float strength);
+    void enter_room(audio::Room room) override;
     // A device has another number of speakers, or another one is the default now.
     void look_at_speakers();
     // At once; a change of the music that runs goes on as it began.
@@ -278,6 +289,8 @@ private:
     std::chrono::microseconds front_;  // the way back from silence, kFrontWay = as loud as set
     std::string device_{};
     std::optional<audio::Listening> listening_{};
+    audio::Room room_ = audio::Room::none;
+    float rooms_ = 0.0F;
     SoundFeatures features_{};
     std::vector<Leaving> leaving_{};
     std::vector<std::unique_ptr<audio::VolumeSink>> spare_{};  // sinks of tracks that have left

@@ -124,6 +124,9 @@ struct Volumes {
 // Whether it blows something up: such a sound also comes from the speaker for deep sounds, where there is one (#1879).
 [[nodiscard]] bool is_blast(std::uint8_t entry) noexcept;
 
+// The room in which the player hears the sounds of a screen (#1880, room.hpp).
+enum class Room : std::uint8_t { none, bridge, hall, planet };
+
 // Where in its scene an effect happens (#1979): pixels of the battlefield, or of the picture of the ground combat,
 // where the two sides move apart in a wide window. The screen makes an EffectPlace of it when the picture is shown.
 struct EffectSpot {
@@ -198,6 +201,8 @@ public:
     // The newest sound of the entry that still plays fades out within about half a second.
     virtual void fade_effect(std::uint8_t /*entry*/) {}
     virtual void stop_effects() {}
+    // The sounds that start from now on are heard in this room.
+    virtual void enter_room(Room /*room*/) {}
     // Called every screen tick: the backend feeds its sinks.
     virtual void tick() {}
 };
@@ -238,6 +243,8 @@ public:
     void effect(Effect e, int pitch = 0, const std::optional<EffectPlace>& place = {});
     // Remake (#1979): effects come from their place. Off, as in Classic, the backend never hears of one.
     void set_places(bool on) noexcept { places_ = on; }
+    // Remake (#1880): the backend hears of the room of the screen in front. Off, as in Classic, it never does.
+    void set_rooms(bool on);
     void order(const EffectOrder& o);
     // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.
     void tick();
@@ -269,6 +276,8 @@ private:
     TrackId track_ = 0;
     bool all_tracks_ = false;
     bool places_ = false;
+    bool rooms_ = false;
+    Room room_ = Room::none;
     std::vector<TrackId> to_come_{};  // the mixed order, the next one last
     bool pending_follow_ = false;     // the current one-shot track is followed by background music
     bool followed_ = false;           // and that has begun, while the same screen is still in front

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/audio/placed_sound.hpp"
+#include "openmoo2/audio/room.hpp"
 #include "openmoo2/audio/stream.hpp"
 
 namespace openmoo2::platform {
@@ -48,6 +49,11 @@ public:
     void listen(std::optional<audio::Listening> how) const;
     // Music softly from the speakers behind, too, where this wish finds more than two of them (#1879); none = never.
     void music_to_rear(std::optional<audio::Listening> how) const;
+    // The room whose echo is heard with sounds that want it (AudioSink::echo, #1880), from 0 = none to 1 = full. Loads
+    // the library when there is to be one.
+    void room(audio::Room room, float strength) const;
+    // Whether the library is there and can do that; loads it.
+    [[nodiscard]] bool has_rooms() const;
     // The device may have another number of speakers now: another one is the system's default, or the player has set it
     // up anew.
     void look_at_speakers() const;
@@ -74,6 +80,7 @@ public:
 
     [[nodiscard]] bool open(const audio::PcmFormat& format) override;
     [[nodiscard]] bool open_at(const audio::PcmFormat& format, const audio::EffectPlace& place) override;
+    void echo(bool on) override;
     void queue(std::span<const std::uint8_t> samples) override;
     [[nodiscard]] std::size_t queued_bytes() const override;
     [[nodiscard]] bool is_clock() const noexcept override;

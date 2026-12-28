@@ -821,6 +821,11 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                          "In battles by hand and on the ground a sound comes from where it happens: left, right, and "
                          "quieter outside the picture; false = from the middle, as in the original.",
                          [](auto& c) -> auto& { return c.comfort.sound_places; }));
+    t.push_back(choice_key("room_sound",
+                           "The echo of the room you are in: short on the bridge (map, battles), long in the hall of "
+                           "the council and in talks, faint on a planet. Music and films have none.",
+                           std::array<std::string_view, 3>{"off", "subtle", "full"}, "subtle",
+                           [](auto& c) -> auto& { return c.comfort.room_sound; }));
     t.push_back(flag_key("clean_sound",
                          "Music and effects smoother and with less hiss: the old 8 bit sounds are worked out anew with "
                          "48,000 samples a second. false = as recorded.",

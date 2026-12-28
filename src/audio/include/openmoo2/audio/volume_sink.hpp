@@ -43,6 +43,7 @@ public:
         kind_ = format.kind;
         return inner_->open_at(format, place);
     }
+    void echo(bool on) override { inner_->echo(on); }
     void queue(std::span<const std::uint8_t> samples) override;
     [[nodiscard]] std::size_t queued_bytes() const override { return inner_->queued_bytes(); }
     [[nodiscard]] bool is_clock() const noexcept override { return inner_->is_clock(); }

@@ -112,6 +112,8 @@ SoundSystem sound_of_player(bool silent, bool classic) {
         system.music = [output] { return output.music_stream(); };
         system.music_to_rear = [output](std::optional<audio::Listening> how) { output.music_to_rear(how); };
         system.look_at_speakers = [output] { output.look_at_speakers(); };
+        system.room = [output](audio::Room room, float strength) { output.room(room, strength); };
+        system.has_rooms = [output] { return output.has_rooms(); };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -141,6 +143,18 @@ audio::Listening wish_of(Speakers speakers) noexcept {
 
 std::optional<audio::Listening> listening_of(const ComfortSettings& in_use) noexcept {
     return in_use.sound_places ? std::optional{wish_of(in_use.speakers)} : std::nullopt;
+}
+
+float rooms_of(const ComfortSettings& in_use) noexcept {
+    switch (in_use.room_sound) {
+        case RoomSound::subtle:
+            return 0.4F;
+        case RoomSound::full:
+            return 1.0F;
+        case RoomSound::off:
+            break;
+    }
+    return 0.0F;
 }
 
 std::optional<audio::Listening> rear_music_of(const ComfortSettings& in_use) noexcept {
@@ -232,6 +246,24 @@ void GameSound::listen(std::optional<audio::Listening> how) {
 void GameSound::music_to_rear(std::optional<audio::Listening> how) {
     if (system_.music_to_rear) {
         system_.music_to_rear(how);
+    }
+}
+
+void GameSound::set_rooms(float strength) {
+    if (strength != rooms_) {
+        rooms_ = strength;
+        if (system_.room) {
+            system_.room(room_, rooms_);
+        }
+    }
+}
+
+void GameSound::enter_room(audio::Room room) {
+    if (room != room_) {
+        room_ = room;
+        if (system_.room && rooms_ > 0.0F) {
+            system_.room(room_, rooms_);
+        }
     }
 }
 
@@ -800,10 +832,12 @@ void take_sound_settings(GameSound& sound, audio::GameAudio& music, const Comfor
     sound.set_features(features_of(in_use));
     sound.listen(listening_of(in_use));
     sound.music_to_rear(rear_music_of(in_use));
+    sound.set_rooms(rooms_of(in_use));
     const bool other_device = sound.choose_device(in_use.sound_device);
     music.set_volumes(volumes_of(in_use));
     music.set_all_tracks(in_use.music_choice == MusicChoice::all);
     music.set_places(in_use.sound_places);
+    music.set_rooms(in_use.room_sound != RoomSound::off);
     if (other_device) {
         music.device_came();
     }
@@ -1044,6 +1078,7 @@ bool GameSound::play(std::uint8_t entry, int pitch, const audio::EffectPlace* pl
         }
     }
     Playing sound{.entry = entry, .samples = samples, .format = format};
+    sink.echo(rooms_ > 0.0F && audio::echoes(room_, audio::group_of_entry(entry)));
     if (place != nullptr) {
         audio::EffectPlace from = *place;
         from.blast = audio::is_blast(entry);

@@ -704,6 +704,7 @@ TEST_CASE("game sound: Classic gets the samples of the archives as they are, wha
     app::GameSound out(&files, heard.system(app::sound_of_player(true, true).voices), app::volumes_of(in_use));
     out.set_features(app::features_of(in_use));
     out.listen(app::listening_of(in_use));
+    out.set_rooms(app::rooms_of(in_use));
     out.set_away(in_use.background_mute);
     REQUIRE(out.start_music(1, true));
     const Heard::Sink& music = *heard.sinks[0];
@@ -919,6 +920,73 @@ TEST_CASE("game sound: which way to listen the settings mean, and when the libra
     CHECK(said == std::vector<std::optional<audio::Listening>>{audio::Listening::headphones, std::nullopt});
 }
 
+TEST_CASE("game sound: rooms, what has their echo, and Classic that never hears of them (#1880)", "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    struct Echoing final : audio::AudioSink {
+        [[nodiscard]] bool open(const audio::PcmFormat&) override { return true; }
+        void echo(bool on) override { in_room = on; }
+        void queue(std::span<const std::uint8_t>) override {}
+        [[nodiscard]] std::size_t queued_bytes() const override { return 1; }  // so the next one gets another sink
+        [[nodiscard]] bool is_clock() const noexcept override { return true; }
+        void close() override {}
+        bool in_room = false;
+    };
+    ComfortSettings stored;
+    CHECK(app::rooms_of(effective_comfort_settings(stored, false)) == 0.0F);
+    stored.room_sound = RoomSound::full;
+    CHECK(app::rooms_of(effective_comfort_settings(stored, false)) == 1.0F);
+    CHECK(app::rooms_of(effective_comfort_settings(stored, true)) == 0.0F);
+    using audio::Room;
+    using Entered = std::vector<std::pair<Room, float>>;
+    for (const bool classic : {false, true}) {
+        std::vector<Echoing*> sinks;
+        Entered entered;
+        app::GameSound out(&files,
+                           {.stream =
+                                [&sinks] {
+                                    auto sink = std::make_unique<Echoing>();
+                                    sinks.push_back(sink.get());
+                                    return sink;
+                                },
+                            .voices = app::kRemakeVoices,
+                            .room = [&entered](Room room, float strong) { entered.emplace_back(room, strong); }},
+                           100, 100);
+        audio::GameAudio music(out, 1U);
+        const auto last = [&sinks](std::size_t n) { return sinks.at(n)->in_room; };
+        app::take_sound_settings(out, music, effective_comfort_settings(stored, classic));
+        music.follow_screen("tactical");
+        music.effect(audio::Effect::blast_8);  // sink 1
+        music.effect(audio::Effect::click);    // sink 2
+        music.follow_screen("notice-box");     // a box: the same room
+        music.follow_screen("council");
+        music.effect(audio::Effect::click);  // sink 3
+        music.follow_screen("video");
+        music.effect(audio::Effect::blast_8);  // sink 4
+        CHECK_FALSE(last(0));                  // the music
+        CHECK(last(1) != classic);
+        CHECK_FALSE(last(2));
+        CHECK(last(3) != classic);
+        CHECK_FALSE(last(4));
+        CHECK(entered ==
+              (classic ? Entered{}
+                       : Entered{{Room::none, 1.0F}, {Room::bridge, 1.0F}, {Room::hall, 1.0F}, {Room::none, 1.0F}}));
+        // Switched off and on while a room is open.
+        music.follow_screen("ground-combat");
+        entered.clear();
+        ComfortSettings off = stored;
+        off.room_sound = RoomSound::off;
+        app::take_sound_settings(out, music, effective_comfort_settings(off, classic));
+        music.effect(audio::Effect::blast_8);  // sink 5
+        CHECK_FALSE(last(5));
+        app::take_sound_settings(out, music, effective_comfort_settings(stored, classic));
+        music.effect(audio::Effect::blast_8);  // sink 6
+        CHECK(last(6) != classic);
+        CHECK(entered.empty() == classic);
+        CHECK((classic || entered.back() == std::pair{Room::planet, 1.0F}));
+    }
+}
+
 TEST_CASE("game sound: Classic never loads the sound library, the Remake does (#1878)", "[app][audio]") {
     const test::SilentDevice device;  // the real ways to a device, on the driver that plays nothing
     content::DataFiles files = data();
@@ -932,6 +1000,8 @@ TEST_CASE("game sound: Classic never loads the sound library, the Remake does (#
         CHECK_FALSE(classic.music);
         CHECK_FALSE(classic.music_to_rear);
         CHECK_FALSE(classic.look_at_speakers);
+        CHECK_FALSE(classic.room);
+        CHECK_FALSE(classic.has_rooms);
         app::GameSound out(&files, classic, 100, 100);
         audio::GameAudio music(out, 1U);
         app::take_sound_settings(out, music, effective_comfort_settings(stored, true));

@@ -6150,6 +6150,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                              .named = options.pointer.has_value() && !options.pointer_from_config},
         .sound_devices = [] { return platform::sound_devices(); },
         .sound_channels = [&comfort] { return platform::sound_channels(comfort.sound_device); },
+        .sound_rooms = sound_system.has_rooms,
         .other = settings_action,
         .canvas = battle_canvas,
         .over_map = [&stack] { return only_map_open(stack); },

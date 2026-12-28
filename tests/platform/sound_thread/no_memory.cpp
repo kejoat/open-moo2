@@ -72,10 +72,11 @@ TEST_CASE("sound thread: the mix of 32 sounds with a place asks for no memory (#
         const auto mixer = platform::SpatialMixer::open(file, how);
         REQUIRE(mixer);
         const std::vector<float> sound(22050, 0.25F);
+        REQUIRE(mixer->enter(audio::Room::hall, 1.0F));
         std::vector<std::unique_ptr<platform::SpatialMixer::Voice>> voices;
         for (int i = 0; i < 32; ++i) {
             voices.push_back(mixer->voice());
-            REQUIRE(voices.back()->play(sound, 22050, {.across = 10 * i - 160, .blast = i % 2 == 0}, 100));
+            REQUIRE(voices.back()->play(sound, 22050, {.across = 10 * i - 160, .blast = i % 2 == 0}, 100, i % 3 != 0));
         }
         std::vector<float> out(480 * mixer->channels());
         const int before = asked;
@@ -88,6 +89,9 @@ TEST_CASE("sound thread: the mix of 32 sounds with a place asks for no memory (#
         for (int call = 0; call < 50; ++call) {
             REQUIRE(voices[static_cast<std::size_t>(call) % 32]->play(sound, 11025, {.across = call}, 50));
             voices[static_cast<std::size_t>(call + 7) % 32]->stop();
+            if (call % 10 == 0) {
+                REQUIRE(mixer->enter(call % 20 == 0 ? audio::Room::bridge : audio::Room::hall, 1.0F));
+            }
             const int now = asked;
             mixer->render(out);
             CHECK(asked == now);

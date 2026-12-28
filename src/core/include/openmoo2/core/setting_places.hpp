@@ -73,6 +73,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"sound", "Output", "sound_device"},
     {"sound", "Output", "speakers"},
     {"sound", "Output", "sound_places"},
+    {"sound", "Output", "room_sound"},
     {"sound", "Output", "clean_sound"},
     {"sound", "Output", "own_sounds"},
 

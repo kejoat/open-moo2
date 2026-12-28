@@ -27,7 +27,7 @@ https://github.com/kcat/openal-soft - GNU Lesser General Public License 2.1 (rec
 {archive}  the source, unchanged, from the project itself
 recipe/  how we build it with vcpkg (portfile.cmake: every switch), and our changes as *.patch
 
-Build: unpack the source, apply both patches (patch -p1), then cmake with the switches of portfile.cmake.
+Build: unpack the source, apply the patches in the order of portfile.cmake (patch -p1), then cmake with the switches of portfile.cmake.
 Put the file (OpenAL32.dll, libopenal.so.1) in place of ours: docs/installation.md of OpenMOO2, "The sound library".
 """
 

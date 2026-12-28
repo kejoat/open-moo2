@@ -230,10 +230,11 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Output | 12 | sound device | `sound_device` | new (#1875) |
 |  | 13 | speakers: as the device, two, headphones, and 5.1 or 7.1 when the device has them | `speakers` | new (#1878, #1879) |
 |  | 14 | sounds of a battle from where they happen | `sound_places` | new (#1979) |
-|  | 15 | less hiss | `clean_sound` | new (#1881) |
-|  | 16 | music and sounds of mods and of the player's own files | `own_sounds` | new (#1883) |
+|  | 15 | echo of rooms: off, subtle, full; only there when the library can do it | `room_sound` | new (#1880) |
+|  | 16 | less hiss | `clean_sound` | new (#1881) |
+|  | 17 | music and sounds of mods and of the player's own files | `own_sounds` | new (#1883) |
 
-15 rows, 3 headings.
+17 rows, 3 headings.
 
 ### Gameplay
 

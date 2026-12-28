@@ -1,0 +1,33 @@
+diff --git a/core/filters/splitter.cpp b/core/filters/splitter.cpp
+index 269f712..045282e 100644
+--- a/core/filters/splitter.cpp
++++ b/core/filters/splitter.cpp
+@@ -76,7 +76,8 @@ void BandSplitter::processHfScale(std::span<float const> const input, std::span<
+         /* Low-pass sample processing. */
+         auto const d0 = (in - lp_z1) * lp_coeff;
+         auto const lp_y0 = lp_z1 + d0;
+-        lp_z1 = lp_y0 + d0*lp_coeff;
++        /* Changed for OpenMOO2 (kejo.at), 2026-12-28: the project's change 4d4251a (#1350), made after 1.25.2. */
++        lp_z1 = lp_y0 + d0;
+ 
+         auto const d1 = (lp_y0 - lp_z2) * lp_coeff;
+         auto const lp_y1 = lp_z2 + d1;
+diff --git a/core/hrtf.cpp b/core/hrtf.cpp
+index f65cd9e..766b130 100644
+--- a/core/hrtf.cpp
++++ b/core/hrtf.cpp
+@@ -307,8 +307,12 @@ void DirectHrtfState::build(HrtfStore const *const Hrtf, unsigned const irSize,
+             ir1offset + az1.idx,
+             ir1offset + ((az1.idx+1) % Hrtf->mElev[elev1_idx].azCount.c_val)};
+ 
+-        /* The largest blend factor serves as the closest HRIR. */
+-        const auto irOffset = idx[(elev0.blend >= 0.5f)*2_uz + (az1.blend >= 0.5f)];
++        /* The largest blend factor serves as the closest HRIR.
++         * Changed for OpenMOO2 (kejo.at), 2026-12-28: the project's change fc54133 (#1359), made after 1.25.2.
++         */
++        const auto b0 = (1.0f - elev0.blend) * std::max(1.0f - az0.blend, az0.blend);
++        const auto b1 = elev0.blend * std::max(1.0f - az1.blend, az1.blend);
++        const auto irOffset = (b1 > b0) ? idx[2_uz + (az1.blend > 0.5f)] : idx[az0.blend > 0.5f];
+         const auto res = ImpulseResponse{.hrir=Hrtf->mCoeffs[irOffset],
+             .ldelay=Hrtf->mDelays[irOffset][0].c_val, .rdelay=Hrtf->mDelays[irOffset][1].c_val};
+ 
