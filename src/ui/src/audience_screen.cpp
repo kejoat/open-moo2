@@ -43,6 +43,7 @@ constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading
 constexpr unsigned char kOfferMarker = 0x90;  // the counter-offer's item in a reply template
 constexpr std::size_t kFirstAppName = 83;     // TECHNAME: application a is string 83 + a
 constexpr std::size_t kPickPage = 11;
+constexpr std::size_t kRequestPage = 8;  // the list of an empire that offers an exchange (#2041)
 constexpr std::size_t kMsgWarAsk = 60, kMsgWarYes = 59, kMsgSurrenderAsk = 7, kMsgSurrenderYes = 6;
 constexpr int kReplyEnds = 0x82;     // "the empire has to leave": the relations are at the bottom
 constexpr int kReplyRefusal = 0x8A;  // the plain refusal, also when the same message would be shown twice
@@ -1437,16 +1438,17 @@ void AudienceScreen::fill_pick_page(bool turned) {
     menu.heading = pick_heading_;
     menu.entries.clear();
     page_values_.clear();
-    const std::size_t first = pick_page_ * kPickPage;
+    const std::size_t lines = state_.level == AudienceLevel::request ? kRequestPage : kPickPage;
+    const std::size_t first = pick_page_ * lines;
     if (pick_page_ > 0) {
         menu.entries.push_back(art_->previous_page);
         page_values_.push_back(-1);
     }
-    for (std::size_t k = first; k < std::min(first + kPickPage, pick_values_.size()); ++k) {
+    for (std::size_t k = first; k < std::min(first + lines, pick_values_.size()); ++k) {
         menu.entries.push_back("  " + pick_labels_[k]);  // the menu texts start with two blanks, so do the items
         page_values_.push_back(pick_values_[k]);
     }
-    if (first + kPickPage < pick_values_.size()) {
+    if (first + lines < pick_values_.size()) {
         menu.entries.push_back(art_->next_page);
         page_values_.push_back(-2);
     }
