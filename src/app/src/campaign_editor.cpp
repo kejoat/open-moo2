@@ -339,14 +339,10 @@ bool reach_goal_of_test(Session& session) {
         keep_jobs(session, before);
         ++session.revision;
     }
-    if (map.goals[*goal].required && !open_goal(true) && !after->map_ended()) {
-        (void)sim::apply_campaign_order(
-            *state, after->mission, after->state,
-            {.kind = sim::CampaignOrderKind::end_map, .text = std::string{sim::kMissionWon}});
-    }
+    sim::settle_mission(after->mission, after->state);  // as after an order in a turn: a failed goal loses the map
     OPENMOO2_LOG_INFO("app", "campaign editor: goal {} counts as reached, the map {}", *goal,
-                      after->map_ended() ? "is won" : "goes on");
-    session.campaign = std::move(after);
+                      after->map_ended() ? "has ended" : "goes on");
+    store_campaign_turn(session, {.after = std::move(after), .step = std::move(step)});  // its messages, as in a turn
     return true;
 }
 
@@ -434,6 +430,8 @@ void EditorTestBar::press(std::size_t button) {
             if (reach_goal_of_test(session_)) {
                 if (campaign_map_ended(session_)) {
                     arm_campaign_end(session_, *map);
+                } else if (!session_.pending_reports.empty()) {
+                    arm_research_prompt(session_, *map);  // the boxes as after a turn
                 } else {
                     stack_.request(open_campaign_goals(session_));
                 }
