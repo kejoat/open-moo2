@@ -183,7 +183,7 @@ saving the map is lost.
 ### What Continue opens
 
 **One rule (Remake): of all states the one written last is offered, and nothing newer is passed over without a word** (#1179). Continue has slot 10 or `CLOSED` by itself, whichever
-is newer (`continue_slot`). Which of two saves is newer, also after a wrong clock: [`kept-games.md`](kept-games.md) "Which one is newer" (#1853). Before it opens that one it looks for anything that is not surely older (`newer_states`) and asks. YES opens the later one, NO that slot.
+is newer (`continue_slot`). Which of two saves is newer, also after a wrong clock: [`kept-games.md`](kept-games.md) "Which one is newer" (#1853). Before it opens that one it looks for anything that is not surely older (`newer_states`) and asks, one question after the other (`ContinueStep` in `app/game_menu.hpp`). After a YES it goes on comparing with the save he took.
 
 | Written later than that slot | Continue |
 |---|---|

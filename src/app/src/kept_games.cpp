@@ -218,6 +218,25 @@ struct SavedState {
     std::optional<std::vector<std::string>> rules{};
 };
 
+// The companion file of a save; of a backup the backup of it.
+static fs::path companion_of(const fs::path& file) {
+    const std::string end = content::to_utf8(file.extension());
+    if (!end.starts_with(kBackupSuffix)) {
+        return save::sidecar_path(file);
+    }
+    fs::path out = save::sidecar_path(file.parent_path() / file.stem());
+    out += end;
+    return out;
+}
+
+// Whether a program of ours has written the save, by its names alone: an original one may be older than we are.
+static bool is_ours(const fs::path& file) {
+    std::error_code ec;
+    const std::string name = content::to_upper_ascii(content::to_utf8(file.filename()));
+    return name.find(content::to_upper_ascii(save::kRemakeSuffix)) != std::string::npos ||
+           fs::exists(companion_of(file), ec);
+}
+
 WrittenAt written_at(const fs::path& file, fs::file_time_type now) {
     std::error_code ec;
     WrittenAt out{.time = fs::last_write_time(file, ec)};
@@ -228,17 +247,17 @@ WrittenAt written_at(const fs::path& file, fs::file_time_type now) {
     constexpr std::chrono::sys_days kFirstYear{std::chrono::year{2026} / std::chrono::January / 1};
     if (out.time > now + kAhead) {
         out.clock = WrittenAt::Clock::ahead;
-    } else if (content::to_upper_ascii(content::to_utf8(file.extension())) ==
-                   content::to_upper_ascii(save::kRemakeSuffix) &&
-               // Measured from now: the file clock begins on another day in each standard library.
-               now - out.time > std::chrono::system_clock::now() - kFirstYear) {
+    } else if (now - out.time > std::chrono::system_clock::now() - kFirstYear &&  // the file clocks begin differently
+               is_ours(file)) {
         out.clock = WrittenAt::Clock::behind;
     }
     return out;
 }
 
 std::partial_ordering written_order(const WrittenAt& a, const WrittenAt& b) {
-    return a.clock == b.clock ? std::partial_ordering{a.time <=> b.time} : std::partial_ordering::unordered;
+    // An empty battery begins at the same day every time, so two such times say nothing about each other.
+    return a.clock == b.clock && a.clock != WrittenAt::Clock::behind ? std::partial_ordering{a.time <=> b.time}
+                                                                     : std::partial_ordering::unordered;
 }
 
 namespace {
@@ -258,6 +277,11 @@ bool surely_older(const WrittenAt& a, const WrittenAt& b) {
 }
 bool surely_older(const SavedState& a, const SavedState& b) {
     return written_order(a, b) == std::partial_ordering::less;
+}
+
+// The latest time it can have been written, where one of many has to go: far behind, that is just now.
+fs::file_time_type latest(const WrittenAt& at) {
+    return at.clock == WrittenAt::Clock::behind ? fs::file_time_type::max() : at.time;
 }
 
 SavedState state_of(const fs::path& file, save::LoadedSave& save) {
@@ -444,7 +468,7 @@ std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> sta
     // The furthest first, so a state goes only for one that stays itself: whatever times and orders say in a circle, no
     // way is left without its end. Of equal ones the one written last stays.
     std::ranges::sort(states, std::ranges::greater{}, [](const SavedState* s) {
-        return std::tuple{s->progress, s->whole ? s->orders.size() : std::size_t{0}, s->written.time};
+        return std::tuple{s->progress, s->whole ? s->orders.size() : std::size_t{0}, latest(s->written)};
     });
     std::vector<const SavedState*> out;
     for (const SavedState* s : states) {
@@ -453,7 +477,7 @@ std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> sta
         }
     }
     std::ranges::sort(out, std::ranges::greater{},  // the one written last first
-                      [](const SavedState* s) { return std::pair{s->written.time, s->progress}; });
+                      [](const SavedState* s) { return std::pair{latest(s->written), s->progress}; });
     const auto loss = [&](const SavedState* s) {
         Loss least{.maps = std::numeric_limits<std::int64_t>::max()};
         for (const SavedState* other : out) {
@@ -475,7 +499,7 @@ std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> sta
     };
     while (out.size() > kStatesOfGame) {
         out.erase(std::ranges::min_element(out, {}, [&](const SavedState* s) {
-            return std::tuple{held_as_last(s), wanted(s), loss(s), s->written.time};
+            return std::tuple{held_as_last(s), wanted(s), loss(s), latest(s->written)};
         }));
     }
     return out;
@@ -574,7 +598,7 @@ std::vector<KeptGame> by_game(const std::vector<SavedState>& all, const SavedSta
     std::vector<KeptGame> out;
     for (const SavedState& k : all) {
         if (k.broken) {
-            out.push_back({.broken = true, .played = k.written.time, .files = {k}});
+            out.push_back({.broken = true, .played = latest(k.written), .files = {k}});
             continue;
         }
         if (!k.known || (k.game == coming.game && same_format(k.file, coming.file))) {
@@ -600,7 +624,7 @@ void look_when_played(const fs::path& dir, std::vector<KeptGame>& games) {
         const SavedState save = look_at(file);
         for (KeptGame& g : games) {
             if (save.known && !g.broken && save.game == g.game) {
-                g.played = std::max(g.played, save.written.time);
+                g.played = std::max(g.played, latest(save.written));
             }
         }
     }
@@ -934,7 +958,7 @@ bool keep_as_backup(const fs::path& file, const fs::path& spared) {
     for (int n = 2; n <= kMostBackups; ++n) {
         const fs::path place = backup_of(n).first;
         if (fs::is_regular_file(place, ec) && !same_file(place, spared) &&
-            (oldest == 0 || fs::last_write_time(place, ec) < fs::last_write_time(backup_of(oldest).first, ec))) {
+            (oldest == 0 || latest(written_at(place)) < latest(written_at(backup_of(oldest).first)))) {
             oldest = n;
         }
     }
@@ -1027,6 +1051,12 @@ bool either_format(const fs::path& file) {
 
 }  // namespace
 
+// What the program writes by itself: Continue asks about it whichever game it is.
+static bool is_automatic(const fs::path& file) {
+    const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
+    return stem == kErrorSaveName || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == "SAVE10";
+}
+
 std::string no_to(const fs::path& file, const fs::path& chosen) {
     const SavedState state = look_at(file);
     std::vector<WrittenAt> older;
@@ -1050,26 +1080,31 @@ std::string seen_damaged(const fs::path& file) {
     return std::string{kDamaged} + stamp_text(written_at(file));
 }
 
-std::string seen_by_loading(const Session& session, const fs::path& file) {
-    if (written_at(file).clock == WrittenAt::Clock::right) {
-        return {};  // the next save is surely later
-    }
+std::string settled_by(const Session& session, const fs::path& file) {
     const SavedState state = look_at(file);
-    std::string out = mark_of(state.game) + stamp_text(state.written);
-    if (!same_file(file.parent_path(), session.save_dir)) {
-        return out;
-    }
-    for (const fs::path& other : files_in(file.parent_path())) {
-        if (other == file || !either_format(other)) {
-            continue;
+    std::string others, own = state.known ? mark_of(state.game) + stamp_text(state.written) : seen_damaged(file);
+    if (same_file(file.parent_path(), session.save_dir)) {
+        for (const fs::path& other : files_in(file.parent_path())) {
+            if (other == file || !either_format(other)) {
+                continue;
+            }
+            const SavedState s = look_at(other);
+            const bool older = surely_older(s.written, state.written) || surely_older(s, state);
+            if (s.known && state.known && s.game == state.game) {
+                if (on_the_way(s, state) || (older && s.progress <= state.progress)) {  // a further one is still asked
+                    own += stamp_text(s.written);
+                }
+            } else if (older && is_automatic(other) && (s.known || s.broken)) {
+                others = add_answers(others, s.known ? mark_of(s.game) + stamp_text(s.written) : seen_damaged(other));
+            }
         }
-        const SavedState s = look_at(other);
-        const bool further = s.game == state.game && s.progress > state.progress;  // still a question of its own
-        if (s.known && !further && surely_older(s, state)) {
-            out = with_declined(out, mark_of(s.game) + stamp_text(s.written));
-        }
     }
-    return out;
+    return add_answers(others, own);  // his own game last: the first ones go when there are too many
+}
+
+std::string seen_by_loading(const Session& session, const fs::path& file) {
+    return written_at(file).clock == WrittenAt::Clock::right ? std::string{}  // the next save is surely later
+                                                             : settled_by(session, file);
 }
 
 NewerStates newer_states(const Session& session, const fs::path& chosen, std::string_view answers) {
@@ -1101,11 +1136,11 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
     for (const auto& [surely, at, file, progress] : later) {
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         const bool rescued = stem == kErrorSaveName;
-        const bool automatic = rescued || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == "SAVE10";
+        const bool automatic = is_automatic(file);
         const SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
         if (slot.state != SlotState::ready) {
             if (automatic && slot.state == SlotState::damaged && out.unreadable.empty() &&
-                !answered(session.options.declined_states, kDamaged, at)) {
+                !answered(session.options.declined_states, kDamaged, at) && !answered(answers, kDamaged, at)) {
                 out.unreadable = file;
             }
             continue;  // whose game another one is nobody can say
@@ -1135,9 +1170,15 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
                                 .state = {.file = file,
                                           .progress = state.progress,
                                           .chosen = mine.progress,
+                                          .chosen_file = chosen,
                                           .campaign = !state.game.campaign.empty(),
                                           .other_branch = same && other_branch(state, mine)},
                                 .same = same,
+                                .last = surely && std::ranges::all_of(later,
+                                                                      [&, at = at](const Later& other) {
+                                                                          return other.file == state.file ||
+                                                                                 surely_older(other.at, at);
+                                                                      }),
                                 .ruler = ruler(file),
                                 .chosen_ruler = mine.known ? ruler(chosen) : std::string{}};
         break;
@@ -1172,18 +1213,20 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
     return FurtherState{.file = best.file,
                         .progress = best.progress,
                         .chosen = mine.progress,
+                        .chosen_file = chosen,
                         .campaign = !mine.game.campaign.empty(),
                         .other_branch = other_branch(best, mine)};
 }
 
-std::string with_declined(std::string_view remembered, std::string_view answers) {
-    constexpr std::size_t kMostTimes = 40;  // of one game
+// `remembered` with `answers`: one entry for each game, the newest last and its new times first, up to these limits.
+static std::string joined(std::string_view remembered, std::string_view answers, std::size_t most_games,
+                          std::size_t most_times) {
     std::vector<std::string> marks;
     for (const std::string_view mark : parts_of(remembered, ' ')) {
         marks.emplace_back(mark);
     }
     for (const std::string_view mark : parts_of(answers, ' ')) {
-        std::vector<std::string_view> parts = parts_of(mark, ':');  // the game, then its times: the new ones first
+        std::vector<std::string_view> parts = parts_of(mark, ':');
         std::string old;
         if (const auto at = std::ranges::find_if(
                 marks, [&](const std::string& m) { return parts_of(m, ':').front() == parts.front(); });
@@ -1197,17 +1240,27 @@ std::string with_declined(std::string_view remembered, std::string_view answers)
             }
         }
         std::string out{parts.front()};
-        for (const std::string_view part : parts | std::views::drop(1) | std::views::take(kMostTimes)) {
-            out += std::format(":{}", part);
+        for (std::size_t i = 1; i < parts.size() && i <= most_times; ++i) {
+            out += std::format(":{}", parts[i]);
         }
         marks.push_back(std::move(out));
     }
     std::string out;
-    for (std::size_t i = marks.size() - std::min(marks.size(), kKeptGames); i < marks.size(); ++i) {
+    for (std::size_t i = marks.size() - std::min(marks.size(), most_games); i < marks.size(); ++i) {
         out += out.empty() ? "" : " ";
         out += marks[i];
     }
     return out;
+}
+
+std::string add_answers(std::string_view answers, std::string_view more) {
+    constexpr std::size_t kAll = std::numeric_limits<std::size_t>::max();
+    return joined(answers, more, kAll, kAll);
+}
+
+std::string with_declined(std::string_view remembered, std::string_view answers) {
+    constexpr std::size_t kMostTimes = 100;  // of one game
+    return joined(remembered, answers, kKeptGames, kMostTimes);
 }
 
 }  // namespace openmoo2::app

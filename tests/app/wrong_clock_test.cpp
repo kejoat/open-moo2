@@ -8,12 +8,15 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "running_game.hpp"
@@ -27,11 +30,13 @@ namespace {
 
 constexpr auto kRemake = save::SidecarMode::modern;
 
-// A state of the running game on a way of its own, written so long ago; a time below zero lies in the future.
-void put(Game& g, const std::string& name, int date, const std::string& way, std::chrono::minutes ago) {
+// A state on a way of its own, written so long ago; a time below zero lies in the future. `other`: of another game.
+void put(Game& g, const std::string& name, int date, const std::string& way, std::chrono::minutes ago,
+         bool other = false) {
     const auto journal = std::exchange(g.session.journal, {"35000 " + way, "35001 " + way});
     save::SaveFile game = *g.session.save;
     game.header.stardate_x10 = static_cast<std::uint16_t>(date);
+    game.stars[0].x = static_cast<std::uint16_t>(game.stars[0].x + (other ? 1 : 0));
     const fs::path file = g.root / name;
     fs::create_directories(g.root);
     if (name.ends_with(".GAM")) {
@@ -44,39 +49,53 @@ void put(Game& g, const std::string& name, int date, const std::string& way, std
     fs::last_write_time(file, fs::file_time_type::clock::now() - ago);
 }
 
-// What Continue does when every question gets a NO: the files it names, the one it opens, and what the NOs cover.
+// One Continue: what it names, and what is opened (empty = nothing). `answers`: Y and N in turn, begun anew at its end.
 struct Walk {
     std::vector<std::string> asked{};
+    std::vector<std::string> chosen{};  // what it had to open by itself, and what got a YES
+    std::string damaged{};              // the damaged files among them
     fs::path opened{};
     std::string answers{};
 };
-Walk say_no(const app::Session& session) {
+Walk walk_through(const app::Session& session, const std::string& answers) {
+    using Ask = app::ContinueStep::Ask;
     Walk out;
-    out.opened = app::continue_slot(session, app::own_slots(session).slots[app::kAutoSaveSlot - 1]).slot.file;
-    const auto no = [&](const fs::path& file) {
-        out.asked.push_back(file.filename().string());
-        out.answers = app::with_declined(out.answers, app::no_to(file, out.opened));
-        REQUIRE(out.asked.size() < 20);  // else it asks for ever
-    };
-    for (auto next = app::newer_states(session, out.opened, out.answers).newest; next;
-         next = app::newer_states(session, out.opened, out.answers).newest) {
-        no(next->state.file);
+    app::ContinueStep step = app::first_step(session);
+    if (!step.own.empty()) {
+        out.chosen.push_back(step.own.filename().string());
     }
-    if (!out.opened.empty()) {
-        for (auto next = app::further_state(session, out.opened, out.answers); next;
-             next = app::further_state(session, out.opened, out.answers)) {
-            no(next->file);
+    for (std::size_t n = 0; step.ask != Ask::nothing; ++n) {
+        REQUIRE(n < 20);  // else it asks for ever
+        const bool yes = answers.at(n % answers.size()) == 'Y';
+        const fs::path named = step.ask == Ask::newer     ? step.newer->state.file
+                               : step.ask == Ask::further ? step.further->file
+                                                          : step.opens.file;
+        if (step.ask == Ask::damaged || step.ask == Ask::held) {
+            out.damaged += step.other.file.filename().string() + " ";
         }
+        if (step.ask == Ask::held || (step.ask == Ask::damaged && !yes)) {
+            return out;
+        }
+        out.asked.push_back(named.filename().string());
+        if (yes) {
+            out.chosen.push_back(out.asked.back());
+        }
+        step = app::next_step(session, step, yes);
     }
+    out.opened = step.opens.state == app::SlotState::ready ? step.opens.file : fs::path{};
+    out.answers = step.answers;
     return out;
+}
+Walk say_no(const app::Session& session) {
+    return walk_through(session, "N");
 }
 
 // Goes on with the save Continue has opened for one turn and leaves the program: slot 10 is written.
 void play_on(Game& g, const Walk& walk) {
     REQUIRE(app::load_into_session(g.options, g.session, walk.opened).has_value());
-    g.session.options.declined_states = app::with_declined(
-        app::with_declined(g.session.options.declined_states, app::seen_by_loading(g.session, walk.opened)),
-        walk.answers);
+    g.session.options.declined_states =
+        app::with_declined(g.session.options.declined_states,
+                           app::add_answers(app::seen_by_loading(g.session, walk.opened), walk.answers));
     const int date = g.session.save->header.stardate_x10;
     g.session.journal.push_back(std::to_string(date) + " on");
     auto game = std::make_shared<save::SaveFile>(*g.session.save);
@@ -95,118 +114,347 @@ std::map<std::string, fs::file_time_type> times_in(const fs::path& dir) {
 
 using Names = std::vector<std::string>;
 
-// Every `step`-th row of the table: each of the six saves is absent or has a right, an equal or a future time.
-void walk_the_table(std::size_t step) {
-    enum class Time { absent, right, equal, ahead };
+constexpr std::size_t kTableRows = 5 * 5 * 5 * 5 * 5 * 5;
+const std::array<std::string, 4> kAnswers{"N", "Y", "YN", "NY"};
+
+// Rows of the table: each of six saves is absent or has a right, an equal or a future time or one of an empty battery;
+// `two_games`: RESCUED and SAVE3 are of another game. For every way to answer: each state that may be newer than the
+// one opened was named, each at most once, and nothing is dropped.
+void walk_the_table(std::size_t first, std::size_t step, std::size_t ways) {
+    enum class Time { absent, right, equal, ahead, behind };
     struct Save {
         std::string name;
         int date;
         std::chrono::minutes ago;
+        bool automatic;
+        bool other;
         std::string content{};
     };
-    std::array<Save, 6> saves{{{"SAVE10.GAM", 35030, 50min},
-                               {"SAVE10.omsave", 35060, 40min},
-                               {"CLOSED.omsave", 35050, 30min},
-                               {"RESCUED.omsave", 35040, 20min},
-                               {"KEPT1.omsave", 35020, 60min},
-                               {"SAVE3.omsave", 35010, 10min}}};
-    Game g = running_game("openmoo2-clock-table", kRemake);
-    const fs::path ready = g.root.parent_path() / "ready";
-    fs::remove_all(ready);
-    for (Save& save : saves) {
-        put(g, save.name, save.date, std::string(1, static_cast<char>('a' + save.date / 10 % 10)), 0min);
-        save.content = bytes_of(g.root / save.name);
+    std::array<Save, 6> saves{{{"SAVE10.GAM", 35030, 50min, true, false},
+                               {"SAVE10.omsave", 35060, 40min, true, false},
+                               {"CLOSED.omsave", 35050, 30min, true, false},
+                               {"RESCUED.omsave", 35040, 20min, true, true},
+                               {"KEPT1.omsave", 35020, 60min, false, false},
+                               {"SAVE3.omsave", 35010, 10min, false, true}}};
+    Game g = running_game("openmoo2-clock-table-" + std::to_string(first), kRemake);
+    const std::array<fs::path, 2> ready{g.root.parent_path() / "ready-one", g.root.parent_path() / "ready-two"};
+    for (const bool two_games : {false, true}) {
+        fs::remove_all(ready.at(two_games ? 1 : 0));
+        for (const Save& save : saves) {
+            put(g, save.name, save.date, std::string(1, static_cast<char>('a' + save.date / 10 % 10)), 0min,
+                two_games && save.other);
+        }
+        fs::rename(g.root, ready.at(two_games ? 1 : 0));
     }
-    fs::rename(g.root, ready);
     const auto now = fs::file_time_type::clock::now();
-    std::size_t rows = 1;
-    for (std::size_t k = 0; k < saves.size(); ++k) {
-        rows *= 4;
-    }
-    for (std::size_t row = 1; row < rows; row += step) {
-        std::array<Time, 6> kind{};
-        std::map<std::string, std::size_t> there;
-        std::string words;
-        fs::remove_all(g.root);
-        fs::create_directories(g.root);
-        std::size_t rest = row;
-        const auto time_of = [&](std::size_t k) {
-            return kind[k] == Time::equal ? now - 45min
-                                          : (kind[k] == Time::ahead ? now + 24h - saves[k].ago : now - saves[k].ago);
-        };
-        for (std::size_t k = 0; k < saves.size(); ++k, rest /= 4) {
-            kind[k] = static_cast<Time>(rest % 4);
-            if (kind[k] == Time::absent) {
+    for (std::size_t turn = 0, row = first; row < kTableRows; row += step, ++turn) {
+        for (std::size_t way = 0; way < ways; ++way) {
+            const std::size_t chosen_way = ways == 8 ? way : turn % 8;
+            const std::string& answers = kAnswers.at(chosen_way % 4);
+            const bool two_games = chosen_way >= 4;
+            const fs::path& from = ready.at(two_games ? 1 : 0);
+            std::array<Time, 6> kind{};
+            std::map<std::string, std::size_t> there;
+            std::string words =
+                "row " + std::to_string(row) + ", answers " + answers + (two_games ? ", two games: " : ": ");
+            fs::remove_all(g.root);
+            fs::create_directories(g.root);
+            const auto time_of = [&](std::size_t k) {
+                switch (kind.at(k)) {
+                    case Time::equal:
+                        return now - 45min;
+                    case Time::ahead:
+                        return now + 24h - saves.at(k).ago;
+                    case Time::behind:
+                        return now - 24h * 7300 - saves.at(k).ago;
+                    default:
+                        return now - saves.at(k).ago;
+                }
+            };
+            std::size_t rest = row;
+            for (std::size_t k = 0; k < saves.size(); ++k, rest /= 5) {
+                kind.at(k) = static_cast<Time>(rest % 5);
+                if (kind.at(k) == Time::absent) {
+                    continue;
+                }
+                constexpr std::array<const char*, 5> kNames{"", " right, ", " equal, ", " ahead, ", " behind, "};
+                words += saves.at(k).name + kNames.at(rest % 5);
+                there[saves.at(k).name] = k;
+                fs::copy_file(from / saves.at(k).name, g.root / saves.at(k).name);
+                fs::last_write_time(g.root / saves.at(k).name, time_of(k));
+            }
+            INFO(words);
+            // The rule once more, in the words of the test. A .GAM without a companion file may be truly old.
+            const auto clock = [&](std::size_t k) {
+                return kind.at(k) == Time::ahead ? 1 : (kind.at(k) == Time::behind && k != 0 ? 2 : 0);
+            };
+            const auto game = [&](std::size_t k) { return two_games && saves.at(k).other; };
+            const auto surely_older = [&](std::size_t a, std::size_t b) {
+                return clock(a) == clock(b) && clock(a) != 2 &&
+                       (time_of(a) < time_of(b) ||
+                        (time_of(a) == time_of(b) && game(a) == game(b) && saves.at(a).date < saves.at(b).date));
+            };
+            g.session.options.declined_states.clear();
+            const auto before = times_in(g.root);
+            const Walk walk = walk_through(g.session, answers);
+            REQUIRE(times_in(g.root) == before);
+            REQUIRE(walk.damaged.empty());
+            Names once = walk.asked;
+            std::ranges::sort(once);
+            REQUIRE(std::ranges::adjacent_find(once) == once.end());
+            const auto chosen = [&](const std::string& name) {
+                return std::ranges::find(walk.chosen, name) != walk.chosen.end();
+            };
+            // Named itself, or surely older than one that was: than a NO of its game, or than what he was to open.
+            const auto settled = [&](std::size_t k) {
+                const auto by = [&](const std::string& name) {
+                    const std::size_t n = there.at(name);
+                    return k == n || (surely_older(k, n) && (game(k) == game(n) || chosen(name)));
+                };
+                return std::ranges::any_of(walk.asked, by) || std::ranges::any_of(walk.chosen, by);
+            };
+            const std::optional<std::size_t> opened =
+                walk.opened.empty() ? std::nullopt : std::optional{there.at(walk.opened.filename().string())};
+            for (const auto& [name, k] : there) {
+                INFO(name);
+                const bool concerns = saves.at(k).automatic || (opened && game(k) == game(*opened));
+                REQUIRE((!concerns || (opened && surely_older(k, *opened)) || settled(k)));
+            }
+            if (!opened) {  // no slot of its own, and a NO to everything
+                REQUIRE(walk.chosen.empty());
                 continue;
             }
-            words += saves[k].name +
-                     (kind[k] == Time::ahead ? " ahead, " : (kind[k] == Time::equal ? " equal, " : " right, "));
-            there[saves[k].name] = k;
-            fs::copy_file(ready / saves[k].name, g.root / saves[k].name);
-            fs::last_write_time(g.root / saves[k].name, time_of(k));
+            play_on(g, walk);
+            const auto after = times_in(g.root);
+            for (const auto& [name, time] : before) {
+                INFO(name);
+                REQUIRE(after.contains(name));
+                REQUIRE((name == "SAVE10.omsave" || after.at(name) == time));
+            }
+            // What stood in slot 10 and is not what he has played on is kept, with its time.
+            if (there.contains("SAVE10.omsave") && walk.opened.filename() != "SAVE10.omsave") {
+                const std::string ten = bytes_of(from / "SAVE10.omsave");
+                REQUIRE(std::ranges::any_of(after, [&](const auto& file) {
+                    return file.first.starts_with("KEPT") && file.second == before.at("SAVE10.omsave") &&
+                           bytes_of(g.root / file.first) == ten;
+                }));
+            }
+            // Nothing is named a second time. What was surely older is asked about only when it is further.
+            const Walk again = say_no(g.session);
+            REQUIRE(again.opened.filename() == "SAVE10.omsave");
+            for (const std::string& file : again.asked) {
+                INFO("again: " << file);
+                // The kept copy of what stood in slot 10 is that same state.
+                const bool copy = !there.contains(file) && after.at(file) == before.at("SAVE10.omsave");
+                const std::string name = copy ? "SAVE10.omsave" : file;
+                REQUIRE(there.contains(name));
+                const std::size_t k = there.at(name);
+                REQUIRE(std::ranges::find(walk.asked, name) == walk.asked.end());
+                REQUIRE_FALSE(chosen(name));
+                REQUIRE(game(k) == game(*opened));
+                REQUIRE(saves.at(k).date > saves.at(*opened).date);
+                REQUIRE(answers != "N");
+            }
         }
-        INFO(words);
-        // The rule once more, in the words of the test.
-        const auto surely_older = [&](std::size_t a, std::size_t b) {
-            return (kind[a] == Time::ahead) == (kind[b] == Time::ahead) &&
-                   (time_of(a) < time_of(b) || (time_of(a) == time_of(b) && saves[a].date < saves[b].date));
-        };
-        g.session.options.declined_states.clear();
-        const auto before = times_in(g.root);
-        const Walk walk = say_no(g.session);
-        REQUIRE(times_in(g.root) == before);
-        Names once = walk.asked;
-        std::ranges::sort(once);
-        REQUIRE(std::ranges::adjacent_find(once) == once.end());
-        const bool has_own =
-            there.contains("SAVE10.GAM") || there.contains("SAVE10.omsave") || there.contains("CLOSED.omsave");
-        REQUIRE(walk.opened.empty() == !has_own);
-        if (!has_own) {
-            // Only what the program saves by itself is offered; the box has no other game for a NO.
-            REQUIRE(walk.asked.empty() == !there.contains("RESCUED.omsave"));
-            continue;
-        }
-        const std::size_t opened = there.at(walk.opened.filename().string());
-        for (const auto& [name, k] : there) {
-            INFO(name);
-            const bool named = std::ranges::any_of(walk.asked, [&, k = k](const std::string& a) {
-                return k == there.at(a) || surely_older(k, there.at(a));
-            });
-            REQUIRE((k == opened || surely_older(k, opened) || named));
-        }
-        // The same questions again as long as he has not played on; then none.
-        REQUIRE(say_no(g.session).asked == walk.asked);
-        play_on(g, walk);
-        const auto after = times_in(g.root);
-        for (const auto& [name, time] : before) {
-            INFO(name);
-            REQUIRE(after.contains(name));
-            REQUIRE((name == "SAVE10.omsave" || after.at(name) == time));
-        }
-        // What stood in slot 10 and is not what he has played on is kept, with its time.
-        if (there.contains("SAVE10.omsave") && walk.opened.filename() != "SAVE10.omsave") {
-            const std::size_t ten = there.at("SAVE10.omsave");
-            REQUIRE(std::ranges::any_of(after, [&](const auto& file) {
-                return file.first.starts_with("KEPT") && file.second == before.at("SAVE10.omsave") &&
-                       bytes_of(g.root / file.first) == saves[ten].content;
-            }));
-        }
-        const Walk again = say_no(g.session);
-        REQUIRE(again.opened.filename() == "SAVE10.omsave");
-        REQUIRE(again.asked == Names{});
     }
 }
 
 }  // namespace
 
-TEST_CASE("wrong clock: Continue names everything that may be newer, once, and nothing is lost or gets another time",
+TEST_CASE("wrong clock: whatever may be newer is named once, with every way to answer, and nothing is dropped",
           "[app][saves][kept][wrong-clock]") {
-    walk_the_table(41);  // no divisor of a row's columns, so each save comes with each time
+    walk_the_table(1, 101, 1);  // no divisor of a row's columns, so each save comes with each time
 }
 
-// All 4,095 rows, about a quarter of an hour: after a change of the rule.
-TEST_CASE("wrong clock: the same with every row of the table", "[.][wrong-clock-all]") {
-    walk_the_table(1);
+// All 15,624 rows with eight ways to answer, about an hour on eight cores: after a change of the rule, one process for
+// each part (`-c "part 3"`).
+TEST_CASE("wrong clock: the same with every row of the table and every way", "[.][wrong-clock-all]") {
+    constexpr std::size_t kParts = 8;
+    for (std::size_t part = 0; part < kParts; ++part) {
+        DYNAMIC_SECTION("part " << part) {
+            walk_the_table(part == 0 ? kParts : part, kParts, 8);
+        }
+    }
+}
+
+TEST_CASE("wrong clock: after a YES the save played last is still named", "[app][saves][kept][wrong-clock]") {
+    for (const bool other : {false, true}) {
+        for (const bool slot : {true, false}) {
+            INFO("another game: " << other << ", with a slot 10: " << slot);
+            Game g = running_game("openmoo2-clock-yes", kRemake);
+            if (slot) {
+                put(g, "SAVE10.omsave", 35048, "a", -24h);
+            }
+            put(g, slot ? "QUICKSAVE.omsave" : "AUTOSAVE.omsave", 35049, "b", -25h);
+            put(g, "RESCUED.omsave", 35050, "c", 10min, other);
+            const Walk walk = walk_through(g.session, "Y");
+            CHECK(std::ranges::find(walk.asked, "RESCUED.omsave") != walk.asked.end());
+            CHECK(walk.asked.size() == 2);
+            play_on(g, walk);
+            for (const std::string& name : say_no(g.session).asked) {
+                CHECK(std::ranges::find(walk.asked, name) == walk.asked.end());
+            }
+        }
+    }
+}
+
+TEST_CASE("wrong clock: the words say \"may be\" where nobody knows", "[app][saves][wrong-clock]") {
+    Game g = running_game("openmoo2-clock-words", kRemake);
+    const auto question = [&](Language language) {
+        g.session.language = language;
+        const app::ContinueStep step = app::first_step(g.session);
+        REQUIRE(step.newer);
+        return app::newer_state_question(g.session, *step.newer, step.opens.file);
+    };
+    const auto has = [](const std::string& text, const std::string& part) {
+        return text.find(part) != std::string::npos;
+    };
+    put(g, "SAVE10.omsave", 35048, "a", -24h);
+    put(g, "SAVE3.omsave", 35040, "b", std::chrono::hours{24 * 40});
+    std::string text = question(Language::english);
+    INFO(text);
+    CHECK(text.starts_with("SAVE3.omsave may be a newer save of this game: stardate 3504.0, played on "));
+    CHECK(
+        text.ends_with("In SAVE10.omsave: stardate 3504.8, saved while the clock was wrong. Go on with SAVE3.omsave?"));
+    CHECK(question(Language::german).starts_with("SAVE3.omsave ist vielleicht ein neuerer Spielstand dieser Partie: "));
+    fs::remove(g.root / "SAVE3.omsave");
+    put(g, "CLOSED.omsave", 35040, "b", 60min, true);
+    text = question(Language::english);
+    CHECK(text.starts_with("You may have played this game last: "));
+    CHECK(has(text, " NO loads another game: "));
+    CHECK(question(Language::german).starts_with("Vielleicht hast du zuletzt diese Partie gespielt: "));
+    fs::remove(g.root / "CLOSED.omsave");
+    put(g, "RESCUED.omsave", 35040, "b", 60min);
+    CHECK(has(question(Language::english), " NO loads the other save: "));
+    CHECK(has(question(Language::german), " NEIN lädt den anderen Spielstand: "));
+    fs::remove(g.root / "RESCUED.omsave");
+    put(g, "CLOSED.omsave", 35060, "b", 60min);  // further
+    text = question(Language::english);
+    CHECK(has(text, "The other save: stardate 3504.8, saved while the clock was wrong. Go on with the further one?"));
+    CHECK(has(question(Language::german), "Der andere Spielstand: "));
+    // Nothing but the program's own saves: which one is the last?
+    fs::remove(g.root / "CLOSED.omsave");
+    fs::remove(g.root / "SAVE10.omsave");
+    put(g, "RESCUED.omsave", 35040, "b", 60min);
+    CHECK(has(question(Language::english), "An error ended OpenMOO2."));
+    fs::rename(g.root / "RESCUED.omsave", g.root / "AUTOSAVE.omsave");
+    CHECK(question(Language::english).starts_with("The last save is AUTOSAVE.omsave: "));
+    put(g, "AUTOSAVE2.omsave", 35020, "c", -24h);
+    CHECK(question(Language::english).starts_with("The last save may be AUTOSAVE"));
+    CHECK(question(Language::german).starts_with("Der letzte Spielstand ist vielleicht AUTOSAVE"));
+}
+
+TEST_CASE("wrong clock: a damaged save that may be newer is named", "[app][saves][wrong-clock]") {
+    Game g = running_game("openmoo2-clock-damaged", kRemake);
+    const auto damage = [&](const std::string& name, std::chrono::minutes ago) {
+        std::ofstream(g.root / name, std::ios::binary) << "half a save";
+        fs::last_write_time(g.root / name, fs::file_time_type::clock::now() - ago);
+    };
+    put(g, "RESCUED.omsave", 35040, "a", -24h);
+    damage("SAVE10.omsave", 10min);
+    app::ContinueStep step = app::first_step(g.session);
+    REQUIRE(step.ask == app::ContinueStep::Ask::damaged);
+    CHECK(step.other.file.filename() == "SAVE10.omsave");
+    CHECK(step.opens.file.filename() == "RESCUED.omsave");
+    g.session.language = Language::english;
+    CHECK(app::older_game_question(g.session, {.slot = step.opens, .instead_of = step.other})
+              .find("There is another save: RESCUED.omsave") != std::string::npos);
+    step = app::next_step(g.session, step, true);
+    CHECK(step.ask == app::ContinueStep::Ask::nothing);
+    CHECK(step.opens.file.filename() == "RESCUED.omsave");
+    // Also one that comes behind the one he says YES to; and only once.
+    put(g, "SAVE10.omsave", 35030, "b", 60min);
+    put(g, "RESCUED.omsave", 35040, "a", 30min);
+    damage("AUTOSAVE.omsave", -24h);
+    const Walk walk = walk_through(g.session, "Y");
+    CHECK(walk.damaged == "AUTOSAVE.omsave ");
+    CHECK(walk.opened.filename() == "RESCUED.omsave");
+    play_on(g, walk);
+    CHECK(say_no(g.session).damaged.empty());
+}
+
+TEST_CASE("wrong clock: two evenings with an empty battery, and a game of Classic from such an evening",
+          "[app][saves][kept][wrong-clock]") {
+    constexpr std::chrono::minutes kYears = 24h * 2200;
+    Game g = running_game("openmoo2-clock-battery", kRemake);
+    put(g, "SAVE10.omsave", 35050, "a", kYears - 180min);
+    put(g, "RESCUED.omsave", 35020, "b", kYears - 20min, true);  // on the second evening, by the clock before the first
+    CHECK(say_no(g.session).asked == Names{"RESCUED.omsave"});
+    fs::remove(g.root / "RESCUED.omsave");
+    // Our own .GAM has a companion file, an original one has none.
+    put(g, "SAVE10.omsave", 35050, "a", 24h * 100);
+    put(g, "SAVE10.GAM", 35060, "c", kYears);
+    CHECK(app::written_at(g.root / "SAVE10.GAM").clock == app::WrittenAt::Clock::right);
+    std::ofstream(save::sidecar_path(g.root / "SAVE10.GAM")) << "ours";
+    CHECK(app::written_at(g.root / "SAVE10.GAM").clock == app::WrittenAt::Clock::behind);
+    CHECK(app::written_order(app::written_at(g.root / "SAVE10.GAM"), app::written_at(g.root / "SAVE10.omsave")) ==
+          std::partial_ordering::unordered);
+    // Classic shows its own file again.
+    Game classic = running_game("openmoo2-clock-battery-c", save::SidecarMode::classic);
+    put(classic, "SAVE10.omsave", 35050, "a", 24h * 100);
+    put(classic, "SAVE10.GAM", 35060, "c", kYears);
+    std::ofstream(save::sidecar_path(classic.root / "SAVE10.GAM")) << "ours";
+    CHECK(app::own_slots(classic.session).slots[9].file.filename() == "SAVE10.GAM");
+}
+
+TEST_CASE("wrong clock: where one of many has to go, a time from an empty battery counts as just now",
+          "[app][saves][kept][wrong-clock]") {
+    Game g = running_game("openmoo2-clock-room", kRemake);
+    fs::create_directories(g.root);
+    const auto stars = g.session.save;
+    const auto game_number = [&](int n) {
+        auto game = std::make_shared<save::SaveFile>(*stars);
+        game->stars[0].x = static_cast<std::uint16_t>(2000 + n);
+        g.session.save = game;
+    };
+    for (int n = 1; n <= 10; ++n) {
+        game_number(n);
+        put(g, "KEPT" + std::to_string(n) + ".omsave", 35100, "a", n == 1 ? 24h * 2200 : std::chrono::hours{n});
+    }
+    game_number(11);
+    put(g, "SAVE10.omsave", 35100, "a", 5min);
+    game_number(12);
+    g.session.own_files = std::make_shared<app::OwnFiles>();
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(fs::exists(g.root / "KEPT1.omsave"));  // by its time alone the oldest
+    CHECK(fs::exists(g.root / "KEPT10.omsave.backup"));
+    // Ten backups of one file: the newest of them is the one with the oldest time.
+    const fs::path file = g.root / "SAVE5.omsave";
+    for (int n = 1; n <= 11; ++n) {
+        std::ofstream(file, std::ios::binary) << "content " << n;
+        fs::last_write_time(file,
+                            fs::file_time_type::clock::now() - (n == 5 ? 24h * 2200 : std::chrono::hours{100 - n}));
+        REQUIRE(app::keep_as_backup(file));
+    }
+    CHECK(bytes_of(g.root / "SAVE5.omsave.backup-5") == "content 5");
+    CHECK(bytes_of(g.root / "SAVE5.omsave.backup-2") == "content 11");
+}
+
+TEST_CASE("wrong clock: more old files than an entry holds do not send Continue in a circle, and real answers stay",
+          "[app][saves][kept][wrong-clock]") {
+    Game g = running_game("openmoo2-clock-many", kRemake);
+    put(g, "SAVE10.omsave", 35020, "a", 60min);
+    put(g, "RESCUED.omsave", 35030, "b", 30min);
+    put(g, "SAVE3.omsave", 35040, "c", -24h);
+    const std::string copy = "copy";
+    for (int n = 0; n < 130; ++n) {  // copies of his own
+        const fs::path to = g.root / (copy + std::to_string(n) + ".omsave");
+        fs::copy_file(g.root / "SAVE3.omsave", to);
+        fs::last_write_time(to, fs::file_time_type::clock::now() + 12h - std::chrono::minutes{n});
+    }
+    CHECK(say_no(g.session).asked == Names{"RESCUED.omsave", "SAVE3.omsave"});
+    // Loading a save of a wrong clock writes nothing about other games Continue never asks about.
+    const auto stars = g.session.save;
+    for (int n = 1; n <= 12; ++n) {
+        auto game = std::make_shared<save::SaveFile>(*stars);
+        game->stars[0].x = static_cast<std::uint16_t>(3000 + n);
+        g.session.save = game;
+        put(g, "KEPT" + std::to_string(n) + ".omsave", 35100, "a", -10h);
+    }
+    g.session.save = stars;
+    const std::string seen = app::seen_by_loading(g.session, g.root / "SAVE3.omsave");
+    CHECK(std::ranges::count(seen, ' ') == 0);
+    CHECK(app::with_declined("a:1", seen).starts_with("a:1 "));
 }
 
 TEST_CASE("wrong clock, case A: a SAVE10.GAM from the future hides neither the closed game nor what is played next",

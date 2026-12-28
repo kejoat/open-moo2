@@ -116,6 +116,7 @@ struct FurtherState {
     std::filesystem::path file{};
     GameProgress progress{};
     GameProgress chosen{};  // of the save in question
+    std::filesystem::path chosen_file{};
     bool campaign = false;
     bool other_branch = false;  // of the campaign, seen from the save in question
 };
@@ -136,6 +137,7 @@ struct NewerState {
     Kind kind = Kind::alone;
     FurtherState state{};  // `chosen`: only when it can be read
     bool same = false;     // of the same game as `chosen`
+    bool last = false;     // surely written after everything else that is there
     // UTF-8: the ruler, of several people their number. The second one empty = nothing is known of `chosen`.
     std::string ruler{}, chosen_ruler{};
 };
@@ -149,11 +151,16 @@ struct NewerStates {
 // What a NO to `file` covers when `chosen` is to be opened: this state and those of its game in the folder that are
 // surely older than it, each by its time. A state written later is a new question.
 [[nodiscard]] std::string no_to(const std::filesystem::path& file, const std::filesystem::path& chosen);
-// The same for a damaged file the player was told about; and for a save with a wrong time that he has loaded (empty =
-// its time is right): what he plays now came after it, so also after whatever is surely older and no further than it.
+// The same for a damaged file the player was told about.
 [[nodiscard]] std::string seen_damaged(const std::filesystem::path& file);
+// What is settled once `file` was named or opened by Continue: that state, and what is surely older than it or lies on
+// the way to it. Not a further state of its game: that stays a question of its own.
+[[nodiscard]] std::string settled_by(const Session& session, const std::filesystem::path& file);
+// The same for a save that was loaded; empty = its time is right, so the next save is later than all of that anyway.
 [[nodiscard]] std::string seen_by_loading(const Session& session, const std::filesystem::path& file);
-// The remembered answers with these: one entry for each game, the last kKeptGames.
+// The answers of one Continue together, none of them left out.
+[[nodiscard]] std::string add_answers(std::string_view answers, std::string_view more);
+// The remembered answers with these: one entry for each game, the last kKeptGames, a hundred times each.
 [[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view answers);
 
 }  // namespace openmoo2::app

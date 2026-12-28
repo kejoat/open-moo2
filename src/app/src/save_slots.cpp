@@ -1200,6 +1200,11 @@ ContinueGame continue_slot(const Session& session, SaveSlot slot) {
     return {.slot = std::move(slot)};
 }
 
+// Whether everybody can tell that `a` was written after `b` (kept-games.md "Which one is newer").
+static bool surely_later(const fs::path& a, const fs::path& b) {
+    return written_order(written_at(a), written_at(b)) > 0;
+}
+
 std::string older_game_question(const Session& session, const ContinueGame& found) {
     const bool de = session.language == Language::german;
     const SaveSlot& newer = found.instead_of ? *found.instead_of : found.slot;
@@ -1218,6 +1223,11 @@ std::string older_game_question(const Session& session, const ContinueGame& foun
     }
     const std::string other = content::to_utf8(found.slot.file.filename());
     const std::string date = stardate_text(session, found.slot.stardate_x10);
+    if (!surely_later(newer.file, found.slot.file)) {
+        return de ? std::format("{} Es gibt einen anderen Spielstand: {}, Sternzeit {}. Soll er geladen werden?", why,
+                                other, date)
+                  : std::format("{} There is another save: {}, stardate {}. Load it?", why, other, date);
+    }
     return de ? std::format("{} Es gibt einen älteren Spielstand: {}, Sternzeit {}. Soll er geladen werden?", why,
                             other, date)
               : std::format("{} There is an older save: {}, stardate {}. Load it?", why, other, date);
@@ -1241,13 +1251,19 @@ std::string state_words(const Session& session, const GameProgress& p, bool camp
               : std::format("map {}{}, stardate {}", p.maps + 1, attempt, date);
 }
 
+// Behind the words for a state whose file has the time of a wrong clock (#1853); else empty.
+std::string wrong_clock_words(const Session& session, const fs::path& file) {
+    return file.empty() || written_at(file).clock == WrittenAt::Clock::right ? std::string{}
+           : session.language == Language::german                            ? ", gespeichert mit falsch gestellter Uhr"
+                                                                             : ", saved while the clock was wrong";
+}
+
 // ", played on 24 Dec at 22:10"; empty when the time is not known.
 std::string played_words(const Session& session, const fs::path& file) {
     constexpr std::array<std::string_view, 12> kMonths{"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    if (written_at(file).clock != WrittenAt::Clock::right) {  // when it was played nobody knows (#1853)
-        return session.language == Language::german ? ", gespeichert mit falsch gestellter Uhr"
-                                                    : ", saved while the clock was wrong";
+    if (std::string wrong = wrong_clock_words(session, file); !wrong.empty()) {
+        return wrong;  // when it was played nobody knows
     }
     const auto t = file_time(file);
     if (!t || t->month < 1 || t->month > 12) {
@@ -1277,12 +1293,14 @@ std::string newer_state_question(const Session& session, const NewerState& newer
     const std::string state =
         state_words(session, s.progress, s.campaign, newer.same ? s.chosen : s.progress) + branch_words(session, s);
     const std::string played = played_words(session, s.file);
-    const std::string older = state_words(session, s.chosen, s.campaign && newer.same, s.progress);
+    const bool surely = surely_later(s.file, chosen);
+    const std::string older =
+        state_words(session, s.chosen, s.campaign && newer.same, s.progress) + wrong_clock_words(session, chosen);
     // What NO opens; nothing when that is not known.
     std::string no;
     if (newer.same) {
-        no = de ? std::format(" NEIN lädt den älteren Spielstand: {}.", older)
-                : std::format(" NO loads the older save: {}.", older);
+        no = de ? std::format(" NEIN lädt den {} Spielstand: {}.", surely ? "älteren" : "anderen", older)
+                : std::format(" NO loads the {} save: {}.", surely ? "older" : "other", older);
     } else if (!newer.chosen_ruler.empty()) {
         no = de ? std::format(" NEIN lädt eine andere Partie: {}, {}.", newer.chosen_ruler, older)
                 : std::format(" NO loads another game: {}, {}.", newer.chosen_ruler, older);
@@ -1300,6 +1318,14 @@ std::string newer_state_question(const Session& session, const NewerState& newer
                              state)) +
                    no;
         case Kind::same_game:
+            if (!surely) {
+                return de ? std::format(
+                                "{} ist vielleicht ein neuerer Spielstand dieser Partie: {}{}. In {}: {}. Mit "
+                                "{} weiterspielen?",
+                                file, state, played, content::to_utf8(chosen.filename()), older, file)
+                          : std::format("{} may be a newer save of this game: {}{}. In {}: {}. Go on with {}?", file,
+                                        state, played, content::to_utf8(chosen.filename()), older, file);
+            }
             return de ? std::format(
                             "{} ist ein neuerer Spielstand dieser Partie: {}{}. In {}: {}. Mit dem neueren "
                             "weiterspielen?",
@@ -1307,6 +1333,14 @@ std::string newer_state_question(const Session& session, const NewerState& newer
                       : std::format("{} is a newer save of this game: {}{}. In {}: {}. Go on with the newer one?", file,
                                     state, played, content::to_utf8(chosen.filename()), older);
         case Kind::other_game:
+            if (!newer.last) {
+                return (de ? std::format("Vielleicht hast du zuletzt diese Partie gespielt: {}, {}{}. Damit "
+                                         "weiterspielen?",
+                                         newer.ruler, state, played)
+                           : std::format("You may have played this game last: {}, {}{}. Go on with it?", newer.ruler,
+                                         state, played)) +
+                       no;
+            }
             return (de ? std::format("Zuletzt hast du diese Partie gespielt: {}, {}{}. Damit weiterspielen?",
                                      newer.ruler, state, played)
                        : std::format("This is the game you played last: {}, {}{}. Go on with it?", newer.ruler, state,
@@ -1314,6 +1348,11 @@ std::string newer_state_question(const Session& session, const NewerState& newer
                    no;
         case Kind::alone:
             break;
+    }
+    if (!newer.last) {
+        return de ? std::format("Der letzte Spielstand ist vielleicht {}: {}, {}{}. Damit weiterspielen?", file,
+                                newer.ruler, state, played)
+                  : std::format("The last save may be {}: {}, {}{}. Go on with it?", file, newer.ruler, state, played);
     }
     return de ? std::format("Der letzte Spielstand ist {}: {}, {}{}. Damit weiterspielen?", file, newer.ruler, state,
                             played)
@@ -1326,6 +1365,18 @@ std::string further_state_question(const Session& session, const FurtherState& f
         state_words(session, further.progress, further.campaign, further.chosen) + branch_words(session, further);
     const std::string chosen = state_words(session, further.chosen, further.campaign, further.progress);
     const std::string played = played_words(session, further.file);
+    if (written_order(written_at(further.file), written_at(further.chosen_file)) ==
+        std::partial_ordering::unordered) {  // which of the two is the last one nobody knows
+        const std::string other = chosen + wrong_clock_words(session, further.chosen_file);
+        return de ? std::format(
+                        "Du warst in dieser {} schon weiter: {}{}. Der andere Spielstand: {}. Mit dem weiter "
+                        "fortgeschrittenen weiterspielen?",
+                        further.campaign ? "Kampagne" : "Partie", there, played, other)
+                  : std::format(
+                        "You were already further in this {}: {}{}. The other save: {}. Go on with the further "
+                        "one?",
+                        further.campaign ? "campaign" : "game", there, played, other);
+    }
     return de ? std::format(
                     "Du warst in dieser {} schon weiter: {}{}. Dein letzter Spielstand: {}. Mit dem späteren "
                     "weiterspielen?",

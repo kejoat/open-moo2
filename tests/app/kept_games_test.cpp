@@ -1386,14 +1386,14 @@ TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[ap
     CHECK(std::ranges::count(again, ' ') == 9);
     CHECK(again.ends_with("11:-36:35"));
     CHECK(app::with_declined("", "x:1") == "x:1");
-    // The answers for one game add up, the new ones first, forty times at most; several games in one go.
+    // The answers for one game add up, the new ones first, a hundred times at most; several games in one go.
     CHECK(app::with_declined("a:1:2 b:7", "a:3:1 c:-4:5") == "b:7 a:3:1:2 c:-4:5");
     std::string many;
-    for (int k = 0; k < 60; ++k) {
+    for (int k = 0; k < 130; ++k) {
         many = app::with_declined(many, "a:" + std::to_string(k));
     }
-    CHECK(std::ranges::count(many, ':') == 40);
-    CHECK(many.starts_with("a:59:"));
+    CHECK(std::ranges::count(many, ':') == 100);
+    CHECK(many.starts_with("a:129:"));
 }
 
 TEST_CASE("kept games: a backup that cannot be made leaves the oldest one whole (#1532)", "[app][saves][kept]") {
