@@ -11,6 +11,8 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/invaders.hpp"
+#include "tail_values.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -414,11 +416,37 @@ std::size_t mend_leaders(SaveFile& save, std::size_t stars, bool as_original) {
     return out;
 }
 
+// The counters of the invaders' ships have nine size classes, and only the first five have a design. The game never
+// counts a ship in the others; sending one would end the program (#2045), so such a number becomes 0. The others grow
+// to what the rule tables allow, which hold at most 255; a number far beyond that would fill a battle at their home
+// with tens of thousands of ships, so it is cut.
+std::size_t mend_invaders(SaveFile& save) {
+    constexpr int kMostShips = 999;  // of one size: no game comes near it
+    std::size_t out = 0;
+    for (std::size_t size = 0; size < sim::kInvaderSizes; ++size) {
+        const int most = size < sim::kInvaderDesigns ? kMostShips : 0;
+        for (const std::size_t table : {kInvaderDefenseOffset, kInvaderBuiltOffset, kInvaderDeployedOffset}) {
+            const std::size_t at = table + 2 * size - kTailOffset;
+            if (at + 1 >= save.tail.size()) {
+                continue;
+            }
+            const int number = s16_at(save.tail, at);
+            if (number > most || (most == 0 && number != 0)) {
+                OPENMOO2_LOG_WARN("save", "invaders: {} ships of size class {}, the most is {}: now {}", number, size,
+                                  most, most);
+                put16_at(save.tail, at, static_cast<std::uint16_t>(most));
+                ++out;
+            }
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 std::size_t mend_links(SaveFile& save, bool as_original) {
     const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
-    std::size_t out = mend_leaders(save, stars, as_original);
+    std::size_t out = mend_leaders(save, stars, as_original) + mend_invaders(save);
     for (std::size_t s = 0; s < stars; ++s) {
         auto& raw = save.stars[s].raw;
         for (std::size_t e = 0; e < save.player_count; ++e) {

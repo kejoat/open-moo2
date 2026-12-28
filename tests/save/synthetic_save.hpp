@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
 
 namespace openmoo2::test {
 
@@ -104,6 +105,13 @@ inline save::Bytes loadable_galaxy_save_bytes(std::uint32_t seed = 7) {
         none(at + 0x29);                  // home planet
         b[at + 0x40] = b[at + 0x41] = 0;  // colonists on their way
         b[at + 0x59E] = b[at + 0x5A1] = 0xFF;
+    }
+    // No invader ships (#2045): the three tables of nine counters.
+    for (const std::size_t table :
+         {save::kInvaderDefenseOffset, save::kInvaderBuiltOffset, save::kInvaderDeployedOffset}) {
+        for (std::size_t at = table; at < table + 2 * 9; ++at) {
+            b[at] = 0;
+        }
     }
     return b;
 }
