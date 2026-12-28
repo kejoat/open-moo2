@@ -333,7 +333,7 @@ games, in the registry like every rule. Such a game has **2000 ship records, a c
 
 ### Where the rule counts, and why there
 
-**Only in new games that no save of the original can hold anyway:** more stars than the original's for the size (such a game has a star record more than the original's table, #1816, and a map the original does not have), another shape than the original's, more than 256 planets (#1789), or more than eight
+**Only in new games that no save of the original can hold anyway:** 72 stars or more (the free map point needs a record of its own), the steps with 25, 35, 45 or 67 stars (their map scales are not among those a save with the original's tables takes, so they have a star record more, #1823), another shape than the original's, more than 256 planets (#1789), or more than eight
 empires (`!SaveLayout::original()`). In every other game the switch does nothing.
 
 - **It costs nothing there.** A game of the original's size can be given back to the original (`openmoo2-tool save convert`), and longer tables would

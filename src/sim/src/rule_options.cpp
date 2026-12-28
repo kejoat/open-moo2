@@ -1696,14 +1696,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.newgame.room_for_ships", O, true, true, "Room for more ships in large games",
      "Platz für mehr Schiffe in großen Spielen",
      "1.31: all empires together have at most 500 ships and 250 colonies, and the last free places go to you first. "
-     "Option: a new game with more stars than the original's for its size, more than 256 planets, a wide galaxy or "
-     "more than 8 empires has room for 2000 ships and a colony on every planet, and the last places go to all empires "
-     "in turn. All other games stay as they are. Remake saves only.",
+     "Option: a new game with 72 stars or more, more than 256 planets, a wide galaxy or more than 8 empires has room "
+     "for 2000 ships and a "
+     "colony on every planet, and the last places go to all empires in turn. So have some smaller galaxies with more "
+     "stars than the original's (25, 35, 45 or 67). All others stay as they are. Remake saves only.",
      "1.31: Alle Reiche zusammen haben höchstens 500 Schiffe und 250 Kolonien, und die letzten freien Plätze bekommst "
      "zuerst du. Option: Ein neues Spiel ab 72 Sternen, mit mehr als 256 Planeten, mit breiter Galaxie oder mehr als 8 "
-     "Reichen hat Platz "
-     "für 2.000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
-     "Kleinere Spiele bleiben, wie sie sind. Nur Remake-Spielstände."},
+     "Reichen hat Platz für "
+     "2.000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. So auch "
+     "manche kleinere Galaxie mit mehr Sternen als im Original (25, 35, 45 oder 67). Alle anderen bleiben, wie sie "
+     "sind. Nur Remake-Spielstände."},
     {"opt.research.dearer_late_fields", O, false, true, "Late technologies cost more", "Teurere späte Technologien",
      "1.31: the last field of a branch can be researched again and again, for 15000 points and 10000 more each time. "
      "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",

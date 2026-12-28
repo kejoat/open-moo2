@@ -7,7 +7,6 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
-#include <cstdio>
 #include <optional>
 #include <string>
 #include <utility>
@@ -94,7 +93,7 @@ TEST_CASE("room for ships: only games that no save of the original can hold get 
         bool more;
     };
     const std::vector<Game> games{{8, 3, {}, false},
-                                  {5, 0, {"opt.galaxy.half_more_stars"}, true},
+                                  {5, 0, {"opt.galaxy.half_more_stars"}, false},
                                   {8, 1, {"opt.galaxy.wide"}, true},
                                   {9, 1, {}, true},
                                   {13, 3, {"opt.galaxy.triple_stars"}, true},
@@ -247,31 +246,30 @@ TEST_CASE("room for ships: a damaged save is refused or read, and what a load wo
     CHECK(played > 10);
 }
 
-// Every size and star step in the original's shape: more stars than the original's get the longer tables with the
-// rule (#1823), and only the original's four maps can be given back to the original (#1822).
+// Every size and star step in the original's shape: which get the longer tables with the rule, as its text says
+// (#1823: 72 stars or more, and 25, 35, 45 and 67), and only steps up to the original's number of stars can be given
+// back to the original (#1822).
 TEST_CASE("room for ships: every size and star step, its tables and whether the original can hold it (#1822, #1823)",
           "[limits][save]") {
-    struct Step {
-        const char* id;
-        bool more;
-    };
-    constexpr std::array<Step, 8> kSteps{{{"opt.galaxy.half_stars", false},
-                                          {"opt.galaxy.three_quarter_stars", false},
-                                          {"", false},
-                                          {"opt.galaxy.quarter_more_stars", true},
-                                          {"opt.galaxy.half_more_stars", true},
-                                          {"opt.galaxy.three_quarters_more_stars", true},
-                                          {"opt.galaxy.double_stars", true},
-                                          {"opt.galaxy.triple_stars", true}}};
+    constexpr std::array<const char*, 8> kSteps{
+        "opt.galaxy.half_stars",         "opt.galaxy.three_quarter_stars", "",
+        "opt.galaxy.quarter_more_stars", "opt.galaxy.half_more_stars",     "opt.galaxy.three_quarters_more_stars",
+        "opt.galaxy.double_stars",       "opt.galaxy.triple_stars"};
+    // By size, then by step: whether the game gets the longer tables.
+    constexpr std::array<std::array<bool, 8>, 4> kLonger{{{false, false, false, true, false, true, false, false},
+                                                          {false, false, false, true, false, false, true, true},
+                                                          {false, false, false, true, true, true, true, true},
+                                                          {false, false, false, true, true, true, true, true}}};
     for (std::uint8_t size = 0; size < 4; ++size) {
-        for (const Step& step : kSteps) {
-            INFO("size " << int{size} << " " << step.id);
-            auto in = input_of(2, size, *step.id == 0 ? std::vector<std::string>{} : std::vector<std::string>{step.id});
+        for (std::size_t step = 0; step < kSteps.size(); ++step) {
+            const std::string id = kSteps.at(step);
+            INFO("size " << int{size} << " " << id);
+            auto in = input_of(2, size, id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id});
             in.room_for_ships = true;
             const auto game = save::build_new_game_save(in, "steps");
             REQUIRE(game.has_value());
-            CHECK((game->ships.size() > save::kShipSlots) == step.more);
-            CHECK(save::to_original_save(remake_of(*game), "steps").has_value() == !step.more);
+            CHECK((game->ships.size() > save::kShipSlots) == kLonger.at(size).at(step));
+            CHECK(save::to_original_save(remake_of(*game), "steps").has_value() == (step <= 2));
         }
     }
 }
@@ -294,61 +292,4 @@ TEST_CASE("room for ships: a map the original does not have is not exported (#18
     REQUIRE_FALSE(exported.has_value());
     CHECK(exported.error().code == save::RemakeErrorCode::does_not_fit);
     CHECK(exported.error().message.find("607 x 480 at scale 12") != std::string::npos);
-}
-
-// Not part of a normal run: prints a number for the map of every size, star step and some seeds, so that a change of
-// the tables is shown to leave the galaxy of a seed as it was (#1823).
-TEST_CASE("room for ships: a number for every map, to compare two programs", "[.galaxy-prints]") {
-    const std::vector<std::string> steps{
-        "opt.galaxy.half_stars",         "opt.galaxy.three_quarter_stars", "",
-        "opt.galaxy.quarter_more_stars", "opt.galaxy.half_more_stars",     "opt.galaxy.three_quarters_more_stars",
-        "opt.galaxy.double_stars",       "opt.galaxy.triple_stars"};
-    for (std::uint8_t size = 0; size < 4; ++size) {
-        for (const std::string& step : steps) {
-            for (const int wished : {2, 5, 8}) {
-                // No more empires than the galaxy of this step holds.
-                const auto options = step.empty() ? std::vector<std::string>{} : std::vector<std::string>{step};
-                const auto empires = static_cast<std::uint8_t>(
-                    std::min(wished, sim::most_empires(size, sim::galaxy_options_from(options))));
-                for (const std::uint32_t seed : {1U, 77U, 0x13572468U, 0xBADF00DU}) {
-                    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{2}}) {
-                        auto s = sim::new_game_galaxy_settings(test::make_input(empires, size, tech, seed).settings,
-                                                               test::make_input(empires, size, tech, seed).start,
-                                                               test::rules().leaders, seed);
-                        s.options = sim::galaxy_options_from(options);
-                        const auto g = sim::generate_galaxy(test::rules().galaxy, test::synthetic_inputs(), s);
-                        std::uint64_t h = 1469598103934665603ULL;
-                        const auto add = [&h](std::uint64_t v) { h = (h ^ v) * 1099511628211ULL; };
-                        if (g) {
-                            auto in = test::make_input(empires, size, tech, seed);
-                            in.galaxy = *g;
-                            const auto built = save::build_new_game_save(in, "p");
-                            REQUIRE(built.has_value());
-                            const auto st = save::to_turn_state(*built, "p");
-                            REQUIRE(st.has_value());
-                            add(g->draws);
-                            add(g->rng_after);
-                            add(st->rng.seed());
-                            // The records in use; the tables' own length is what differs between the two programs.
-                            const auto records = [&](const sim::RecordTable& t, int n) {
-                                const auto& all = t.bytes();
-                                const std::size_t used =
-                                    all.size() / static_cast<std::size_t>(t.count()) * static_cast<std::size_t>(n);
-                                for (std::size_t k = 0; k < used; ++k) {
-                                    add(static_cast<std::uint8_t>(all[k]));
-                                }
-                            };
-                            records(st->stars, st->num_stars);
-                            records(st->planets, st->num_planets);
-                            records(st->colonies, st->num_colonies);
-                            records(st->ships, st->num_ships);
-                        }
-                        std::printf("PRINT %d %s %d %u %d %d %016llx\n", int{size}, step.c_str(), int{empires}, seed,
-                                    int{tech}, g ? 1 : 0, static_cast<unsigned long long>(h));
-                        (void)std::fflush(stdout);  // a program that ends early still says how far it came
-                    }
-                }
-            }
-        }
-    }
 }
