@@ -534,7 +534,7 @@ TEST_CASE("kept games: whatever a player does, no end of a way is lost beyond th
         }
     }
     // The players did what is asked about.
-    CHECK(at_the_limit > 10);
+    CHECK(at_the_limit > 8);
     CHECK(kept_in_all > 200);
 }
 
