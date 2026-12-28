@@ -197,7 +197,7 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
     if (slot.state == SlotState::network && session.program_is_remake()) {
         return notice(session, own_text(session,
                                         "This game was played over a network. All its players can go on at this "
-                                        "computer: load it in the main menu under MULTI PLAYER, HOTSEAT.",
+                                        "computer: load it in the main menu under MULTIPLAYER, HOTSEAT.",
                                         "Dieses Spiel lief über ein Netzwerk. Alle können an diesem Computer "
                                         "weiterspielen: Lade es im Hauptmenü unter MEHRSPIELER, HOTSEAT."));
     }
