@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -79,6 +80,10 @@ void drop(const fs::path& folder) {
         fs::remove(text, ec);
     }
     BeforeEachStep::now();
+    const fs::path script = folder / path_from_text(campaign::kScriptFile);
+    fs::remove(script, ec);
+    fs::remove(script.parent_path(), ec);
+    BeforeEachStep::now();
     fs::remove(folder / "text", ec);
     fs::remove(folder / kAbout, ec);
     fs::remove(folder, ec);
@@ -94,10 +99,12 @@ std::string write_copy(const fs::path& folder, const PackageFiles& files, const 
             return "an older copy cannot be taken away; another program holds it";  // never two states in one
         }
     }
-    fs::create_directories(folder / "text", ec);
     const auto put = [&](std::string_view name, std::string_view text) {
         BeforeEachStep::now();
-        const auto problem = replace_file(folder / path_from_text(name), bytes_of(text));
+        const fs::path file = folder / path_from_text(name);
+        std::error_code made;  // without the folder the writing itself fails and says so
+        fs::create_directories(file.parent_path(), made);
+        const auto problem = replace_file(file, bytes_of(text));
         return problem ? std::format("copy of {}: {}", name, file_problem_text(*problem, text.size())) : std::string{};
     };
     std::string fault = put(kAbout, write_json(what));

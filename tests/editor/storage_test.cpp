@@ -81,6 +81,23 @@ struct Stopped : std::runtime_error {
 
 constexpr const char *kMainFile = "campaign.json", *kText = "text/en.json";
 
+constexpr const char* kScript = "script/main.lua";
+// Gives the campaign on the disk a script (#159).
+void add_script(const Place& place, std::string_view script) {
+    const PackageFiles files = place.files();
+    const std::string* main = files.find(kMainFile);
+    REQUIRE(main != nullptr);
+    write(place.folder / kMainFile,
+          test::with(*main, "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+    write(place.folder / kScript, script);
+}
+// Everything a folder holds, with the folders in it.
+std::size_t entries(const fs::path& folder) {
+    return fs::exists(folder) ? static_cast<std::size_t>(std::distance(fs::recursive_directory_iterator(folder),
+                                                                       fs::recursive_directory_iterator()))
+                              : 0;
+}
+
 // The two files of the campaign as they lie there; one that is missing is not in it.
 using OnDisk = std::map<std::string, std::string>;
 OnDisk on_disk(const fs::path& folder) {
@@ -626,4 +643,111 @@ TEST_CASE("editor copies: going back is a step to undo, and the list says what d
     CHECK(document.files().files == before.files);
     CHECK(document.undo());
     CHECK(document.find(banner())->integer == 4);
+}
+
+TEST_CASE("editor storage: a campaign with a script is saved, and a copy holds the script (#159)", "[editor][script]") {
+    const Place place{"script"};
+    add_script(place, "-- one\n");
+    const PackageFiles before = place.files();
+    REQUIRE(before.find(kScript) != nullptr);
+    auto [storage, document] = place.open();
+    // One file, then two.
+    REQUIRE(document.change("one", {set_value(title(), text_value("One"))}));
+    const SaveResult one = storage.save(document, kMorning);
+    INFO(one.why.en);
+    CHECK(one.state == State::saved);
+    change_both(document, 4);
+    const SaveResult two = storage.save(document, kMorning);
+    INFO(two.why.en);
+    CHECK(two.state == State::saved);
+    CHECK(two.files.size() == 2);
+    CHECK(place.files().files == document.files().files);
+    CHECK_FALSE(fs::exists(place.copies / "unfinished"));  // with its script and the folder of it
+    // Back to the copy: the script is there, too.
+    const auto list = storage.copies()->list();
+    REQUIRE(list.size() == 1);
+    const auto old = Copies::read(list[0]);
+    REQUIRE(old);
+    CHECK(old->files == before.files);
+    write(place.folder / kScript, "-- two\n");
+    auto again = place.open();
+    REQUIRE(again.document.take("back to the morning", *old));
+    CHECK(again.storage.save(again.document, kMorning).state == State::saved);
+    CHECK(place.files().files == before.files);
+}
+
+TEST_CASE("editor copies: the oldest copy goes with its script and its folders (#159)", "[editor][script]") {
+    const Place place{"script-copies"};
+    add_script(place, "-- one\n");
+    Copies copies{place.copies};
+    Moment when = kMorning;
+    fs::path oldest;
+    for (std::size_t i = 0; i <= kMostCopies; ++i) {
+        when.minute = 10 + static_cast<int>(i);
+        const auto kept = copies.keep(place.files(), CopyKind::pack, when);
+        REQUIRE(kept);
+        oldest = i == 0 ? *kept : oldest;
+        CHECK(entries(*kept) == 6);  // three files of the campaign, the note about it, two folders
+    }
+    CHECK(copies.list().size() == kMostCopies);
+    CHECK_FALSE(fs::exists(oldest));
+}
+
+TEST_CASE("editor storage: with a script, stopped at any moment the campaign is the old or the new one (#159)",
+          "[editor][script]") {
+    std::size_t old_ones = 0, new_ones = 0;
+    bool through = false;
+    for (int stop = 0; !through; ++stop) {
+        REQUIRE(stop < 200);
+        INFO("stopped at step " << stop);
+        const Place place{"script-stop"};
+        add_script(place, "-- one\n");
+        const PackageFiles before = place.files();
+        PackageFiles after;
+        {
+            auto [storage, document] = place.open();
+            change_both(document, 4);
+            after = document.files();
+            int step = 0;
+            const BeforeEachStep watch{[&] {
+                if (step++ == stop) {
+                    throw Stopped{};
+                }
+            }};
+            try {
+                through = storage.save(document, kMorning).state == State::saved;
+                CHECK(through);
+            } catch (const Stopped&) {
+                through = false;
+            }
+        }
+        auto opened = place.open();
+        const PackageFiles now = place.files();
+        CHECK((now.files == before.files || now.files == after.files));
+        (now.files == before.files ? old_ones : new_ones) += 1;
+        CHECK_FALSE(opened.storage.copies()->unfinished());
+    }
+    CHECK(old_ones > 3);
+    CHECK(new_ones > 3);
+}
+
+TEST_CASE("editor storage: the note of a writing never holds the script of an older one (#159)", "[editor][script]") {
+    const Place place{"script-note"};
+    add_script(place, "-- one\n");
+    auto opened = place.open();
+    change_both(opened.document, 4);
+    save_with_a_note_left(opened, place);
+    REQUIRE(fs::exists(place.copies / "unfinished" / kScript));
+    // The campaign has no script any more when the next note is written.
+    fs::remove_all(place.folder / "script");
+    write(place.folder / kMainFile,
+          test::with(*place.files().find(kMainFile), "\"script\": \"script/main.lua\",\n", ""));
+    PackageFiles without = place.files();
+    REQUIRE(without.find(kScript) == nullptr);
+    Copies copies{place.copies};
+    REQUIRE(copies.begin({.after = without}, kMorning).empty());
+    const auto note = copies.unfinished();
+    REQUIRE(note);
+    CHECK(note->after.files == without.files);
+    CHECK_FALSE(fs::exists(place.copies / "unfinished" / "script"));
 }
