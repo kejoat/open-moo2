@@ -545,6 +545,8 @@ Files write_both(const std::string& data, const fs::path& original, const Rules&
         REQUIRE(map);
         if (mode == save::SidecarMode::modern) {
             fixes = session.sidecar->options;
+            // A Classic game holds repairs only, not the line of the original's way (#1818).
+            std::erase_if(fixes, [](const std::string& line) { return line.starts_with('-'); });
         } else {
             session.sidecar = save::Sidecar{.mode = mode, .options = fixes};
         }
