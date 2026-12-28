@@ -180,13 +180,26 @@ Pixel median(const std::vector<Pixel>& pixels) {
     return out;
 }
 
-// One edge of the painting: soft colours per row, engine flames that reach it, and the grain of the small stars.
-struct Edge {
-    std::array<Colour, kRows> soft{};
-    std::array<Colour, kRows> flame{};
-    std::vector<Pixel> dark{};   // differences to the soft colour, in black space
-    std::vector<Pixel> cloud{};  // the same in the nebula
+// A pixel of the painting beside the middle colour round it: what it adds (a star), or how many percent lighter it is.
+struct Grain {
+    Pixel add{};
+    std::int32_t lighter = 0;
 };
+// A little square of them: small stars and grain with their neighbours. One by one the same pixels would be as many as
+// the painting's but look rougher (#1846).
+constexpr std::int32_t kSquare = 5;
+using Piece = std::array<Grain, static_cast<std::size_t>(kSquare) * static_cast<std::size_t>(kSquare)>;
+
+// One edge of the painting: colours per row, engine flames that reach it, and the grain of the small stars.
+struct Edge {
+    std::array<Colour, kRows> fine{};  // right at the edge, every streak of the nebula
+    std::array<Colour, kRows> soft{};  // the same without details, for farther away
+    std::array<Colour, kRows> flame{};
+    std::vector<Piece> dark{};   // of black space
+    std::vector<Piece> cloud{};  // of the nebula
+};
+
+constexpr Fixed kRise = part(62, 100);  // rows the painting's streaks rise in a column to the right
 
 Edge measure_edge(const Painting& p, Side side) {
     constexpr std::int32_t kFirst = 43, kEnd = 437;  // rows without bracket and device
@@ -203,12 +216,29 @@ Edge measure_edge(const Painting& p, Side side) {
         }
         return out;
     };
+    // The middle colour of a short piece of a streak that ends at the edge in this row.
+    const auto along_streak = [&](std::int32_t row) {
+        constexpr std::int32_t kLong = 6;
+        std::vector<Pixel> out;
+        for (std::int32_t n = 0; n < kLong; ++n) {
+            const auto rise = static_cast<std::int32_t>((n * kRise + kOne / 2) >> 16);
+            const std::int32_t x = side == Side::left ? kLeft + 1 + n : kRight - 2 - n;
+            for (std::int32_t k = -1; k <= 1; ++k) {
+                if (const std::int32_t y = row + k + (side == Side::left ? -rise : rise); open(y)) {
+                    out.push_back(p.at(x, y));
+                }
+            }
+        }
+        return median(out);
+    };
     std::array<Pixel, kRows> soft{};
+    std::array<Pixel, kRows> fine{};
     std::vector<std::int32_t> rows;
     for (std::int32_t y = kFirst; y < kEnd; ++y) {
         if (open(y)) {
             rows.push_back(y);
             soft.at(static_cast<std::size_t>(y)) = median(block(y, 5, first, 8));
+            fine.at(static_cast<std::size_t>(y)) = along_streak(y);
         }
     }
     Edge out;
@@ -218,22 +248,33 @@ Edge measure_edge(const Painting& p, Side side) {
         const std::int32_t near =
             *std::ranges::min_element(rows, {}, [y](std::int32_t row) { return std::max(row - y, y - row); });
         const Fixed gone = falling(whole(std::max(near - y, y - near)) / 14);
-        Colour sum{};
-        Fixed weight = 0;
-        for (std::int32_t k = near - 9; k <= near + 9; ++k) {
-            if (open(k)) {
-                const Fixed w = falling(whole(std::int64_t{k - near} * (k - near)) / 32);
-                weight += w;
-                for (std::size_t c = 0; c < 3; ++c) {
-                    sum.at(c) += w * soft.at(static_cast<std::size_t>(k)).at(c);
+        // The mean of the rows round it, the farther the less.
+        const auto smooth = [&](const std::array<Pixel, kRows>& from, std::int32_t spread) {
+            Colour sum{};
+            Fixed weight = 0;
+            for (std::int32_t k = near - 9; k <= near + 9; ++k) {
+                if (open(k)) {
+                    const Fixed w = falling(whole(std::int64_t{k - near} * (k - near)) / spread);
+                    weight += w;
+                    for (std::size_t c = 0; c < 3; ++c) {
+                        sum.at(c) += w * from.at(static_cast<std::size_t>(k)).at(c);
+                    }
                 }
             }
-        }
+            for (Fixed& c : sum) {
+                c = mul(gone, c * kOne / weight);
+            }
+            sum[1] = std::min(sum[1], sum[0]);  // space has no green, lettering has
+            return sum;
+        };
+        constexpr std::int32_t kSoftSpread = 32, kFineSpread = 2;
         Colour& s = out.soft.at(at);
-        for (std::size_t c = 0; c < 3; ++c) {
-            s.at(c) = mul(gone, sum.at(c) * kOne / weight);
+        Colour& f = out.fine.at(at);
+        s = smooth(soft, kSoftSpread);
+        f = smooth(fine, kFineSpread);
+        if (f[2] >= f[0] || 10 * f[1] >= 7 * f[0]) {
+            f = s;  // no nebula, only the painting's dark grey and blue grain
         }
-        s[1] = std::min(s[1], s[0]);  // space has no green, lettering has
         if (!open(y)) {
             continue;
         }
@@ -242,25 +283,46 @@ Edge measure_edge(const Painting& p, Side side) {
         for (std::size_t c = 0; c < 3; ++c) {
             if (blue) {
                 out.flame.at(at).at(c) = whole(raw.at(c));
-                s.at(c) = 0;
+                s.at(c) = f.at(c) = 0;
             } else if (raw[2] > raw[0] + 6) {
                 out.flame.at(at).at(c) = std::max<Fixed>(0, whole(raw.at(c)) - s.at(c));
+                f.at(c) = s.at(c);
             }
         }
     }
     for (std::size_t n = 4; n + 4 < rows.size(); n += 2) {
         for (std::int32_t a = 1; a < 41; a += 5) {
             const std::int32_t x = side == Side::left ? kLeft + a : kRight - a - 5;
-            const Pixel m = median(block(rows[n], 2, x, 5));
-            if (std::ranges::max(m) > 60 || m[1] > m[0] + 7 || m[2] > m[0] + 7) {
+            const std::vector<Pixel> square = block(rows[n], kSquare / 2, x, kSquare);
+            const Pixel m = median(square);
+            const bool black = std::ranges::max(m) < 10;
+            if (std::ranges::max(m) > 60 || m[1] > m[0] + 7 || m[2] > m[0] + 7 || (!black && 10 * m[1] >= 7 * m[0]) ||
+                square.size() != Piece{}.size()) {
                 continue;  // a ship or lettering
             }
-            for (std::int32_t k = 0; k < 5; ++k) {
-                const Pixel q = p.at(x + k, rows[n]);
+            constexpr std::int32_t kStar = 30, kMostStars = 6;  // more of them are the edge of something painted
+            Piece piece{};
+            std::int32_t stars = 0;
+            bool sky = true;
+            for (std::size_t k = 0; k < piece.size(); ++k) {
+                const Pixel& q = square[k];
                 const Pixel e{q[0] - m[0], q[1] - m[1], q[2] - m[2]};
-                if (std::ranges::max(e) < 150 && e[1] <= e[0] + 24) {
-                    (std::ranges::max(m) < 10 ? out.dark : out.cloud).push_back(e);
+                const std::int32_t middle = std::ranges::max(m);
+                const bool star = std::ranges::max(e) > kStar;
+                if (black) {
+                    piece.at(k).add = e;
+                } else if (star) {  // it keeps its own colour before any nebula
+                    piece.at(k).add = {q[0] - middle, q[1] - middle, q[2] - middle};
+                } else {
+                    piece.at(k).lighter = 100 * (std::ranges::max(q) - middle) / middle;
                 }
+                stars += star ? 1 : 0;
+                // Green is lettering, blue a flame of the engines.
+                sky = sky && std::ranges::max(e) < 150 && q[2] <= q[0] + 20 &&
+                      (black ? e[1] <= e[0] + 24 : q[1] <= q[0] + 8);
+            }
+            if (sky && stars <= kMostStars) {
+                (black ? out.dark : out.cloud).push_back(piece);
             }
         }
     }
@@ -316,7 +378,8 @@ struct Sky {
     }
 };
 
-// Nebula, the painting's own colours that get lost, and the grain of small stars.
+// Nebula, the painting's own colours that get lost, and the grain of small stars. The painted nebula has flat colours
+// with single stars on them, so ours has no noise of its own.
 void paint_nebula(Sky& sky, const Edge& edge, const std::pair<Colour, Colour>& nebula, Side side) {
     const auto& [red, violet] = nebula;
     const std::int32_t base = side == Side::left ? 100 : 900;
@@ -328,7 +391,6 @@ void paint_nebula(Sky& sky, const Edge& edge, const std::pair<Colour, Colour>& n
     Noise<4> streaks(50);
     Noise<2> wide(60);
     constexpr Fixed kHalf = kOne / 2;
-    constexpr Fixed kRise = part(62, 100);  // the painting's streaks rise to the right
     for (std::int32_t y = 0; y < kRows; ++y) {
         const auto row = static_cast<std::size_t>(y);
         for (std::int32_t d = 0; d < sky.columns; ++d) {
@@ -351,25 +413,37 @@ void paint_nebula(Sky& sky, const Edge& edge, const std::pair<Colour, Colour>& n
             const Fixed from = whole(y) + away * d * kRise + mul(wy * std::min(d, 40), part(9, 10));
             const auto k = static_cast<std::size_t>(std::clamp<Fixed>(from >> 16, 0, kRows - 1));
             const Fixed keep = kOne - step(0, whole(95) + 60 * wx, whole(d));
-            const Fixed mix = step(0, whole(45), whole(d));
+            const Fixed mix = step(whole(10), whole(60), whole(d));  // details get lost first
             const Fixed left = std::max<Fixed>(0, kOne - whole(d) / 55);
             const Fixed flame = mul(left, root(left));
-            const Fixed g = chance_part(x, y, 70);
-            const Fixed grain = part(7, 10) + mul(part(6, 10), g);
             Colour c{};
             for (std::size_t i = 0; i < 3; ++i) {
                 const Fixed own = mul(mul(a, violet.at(i)) + mul(b, red.at(i)), part(115, 100));
-                const Fixed edge_colour = mul(edge.soft.at(k).at(i), mix) + mul(edge.soft.at(row).at(i), kOne - mix);
-                c.at(i) = mul(mul(own, come) + mul(edge_colour, keep), grain) +
-                          mul(mul(edge.flame.at(row).at(i), flame), part(8, 10) + mul(part(4, 10), g));
+                const Fixed edge_colour = mul(edge.soft.at(k).at(i), mix) + mul(edge.fine.at(k).at(i), kOne - mix);
+                c.at(i) = mul(own, come) + mul(edge_colour, keep) + mul(edge.flame.at(row).at(i), flame);
             }
             const Fixed light = std::ranges::max(c);
-            const bool cloud = edge.cloud.size() > 200 && light > whole(9) && chance_part(x, y, 72) < light / 26;
-            const std::vector<Pixel>& stars = cloud ? edge.cloud : edge.dark;
+            // The squares of a column begin in another row than those beside them, so no grid is seen.
+            const std::int32_t cell_x = d / kSquare;
+            const std::int32_t down = y + static_cast<std::int32_t>(chance(cell_x, 0, 73) % kSquare);
+            const std::int32_t cell_y = down / kSquare;
+            // Black space has a grain that the nebula covers, the more the lighter it is.
+            constexpr Fixed kFaint = 4, kCovered = 10;
+            const bool cloud =
+                edge.cloud.size() > 20 && whole(kFaint) + kCovered * chance_part(cell_x, cell_y, 72) < light;
+            const std::vector<Piece>& stars = cloud ? edge.cloud : edge.dark;
             if (!stars.empty()) {
-                const Pixel& q = stars[chance(x, y, 71) % stars.size()];
+                // They lie in the order of their rows. Black space takes one from about the same height, for its grain
+                // differs there; the nebula any, or the few of a height would be seen as a pattern.
+                const auto n = static_cast<std::int64_t>(stars.size());
+                const std::int64_t spread = n / 8 + 1;
+                const std::int64_t lot = chance(cell_x, cell_y, 71);
+                const std::int64_t near = n * std::int64_t{cell_y * kSquare} / kRows - spread + lot % (2 * spread + 1);
+                const Piece& piece =
+                    stars[static_cast<std::size_t>(cloud ? lot % n : std::clamp<std::int64_t>(near, 0, n - 1))];
+                const Grain& grain = piece.at(static_cast<std::size_t>(down % kSquare * kSquare + d % kSquare));
                 for (std::size_t i = 0; i < 3; ++i) {
-                    c.at(i) += whole(q.at(i));
+                    c.at(i) += c.at(i) * grain.lighter / 100 + whole(grain.add.at(i));
                 }
             }
             sky.set(d, y, c);
@@ -377,7 +451,8 @@ void paint_nebula(Sky& sky, const Edge& edge, const std::pair<Colour, Colour>& n
     }
 }
 
-// Single brighter stars: every cell of 17 pixels may hold one, anywhere in it, so no grid is seen.
+// Single brighter stars beside the small ones of the grain, few and not much brighter than the painting's: every cell
+// of 17 pixels may hold one, anywhere in it, so no grid is seen.
 void paint_stars(Sky& sky, Side side) {
     constexpr std::int32_t kCell = 17;
     constexpr std::array<Colour, 4> kTints{{{part(100, 100), part(97, 100), part(84, 100)},
@@ -388,14 +463,14 @@ void paint_stars(Sky& sky, Side side) {
     for (std::int32_t cy = -1; cy <= kRows / kCell; ++cy) {
         for (std::int32_t cx = -1; cx <= sky.columns / kCell; ++cx) {
             const std::uint32_t h = chance(cx + 50, cy, use);
-            if (h % 100 >= 44) {
+            const bool bright = (h >> 11U) % 23 == 0;
+            if (h % 100 >= (bright ? 44U : 12U)) {
                 continue;
             }
             const Fixed sx = whole(cx * kCell) + part((h >> 7U) % 1700, 100);
             const Fixed sy = whole(cy * kCell) + part(chance(cx, cy, use + 2) % 1700, 100);
             const Fixed t = part((h >> 18U) % 1000, 1000);
-            const bool bright = (h >> 11U) % 23 == 0;
-            const Fixed light = bright ? whole(170) + 60 * t : whole(45) + 95 * mul(t, mul(t, t));
+            const Fixed light = bright ? whole(120) + 50 * t : whole(45) + 95 * mul(t, mul(t, t));
             const Fixed spread = bright ? part(10368, 10000) : part(3528, 10000);  // twice the square of its size
             const auto column = static_cast<std::int32_t>(sx >> 16);
             const auto line = static_cast<std::int32_t>(sy >> 16);
