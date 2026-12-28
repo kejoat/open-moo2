@@ -62,7 +62,7 @@ that are both ahead are compared as usual. Two that are far behind are not: an e
 - where one of many has to make room (the eleventh game, the oldest backup) a time from far behind counts as just now. This is the only place that takes a side: what may be new does not go.
 
 **4. Every state that may be newer than the one opened is named, each at most once, whether he says YES or NO.** Named means the question is about it, or it is surely older than one that was named.
-- **NO** covers that state and every state of its game in the folder that is surely older, each by its own time. Then comes the next question, at once.
+- **NO** covers that state and every state of its game in the folder that is surely older, each by the time of its file and its date in the game. Then comes the next question, at once.
 - **YES** makes it the state the next question compares with. What he leaves for it was named in the question, and with it what is surely older than that or lies on the way to it. So a YES to a save of a wrong clock never hides the one played last.
 - A damaged save that may be newer is named, too. Without slot 10 and `CLOSED` a NO goes on to the next automatic save.
 - A further state that is surely older is no part of this: it stays a question of its own ("Continue asks"), after a YES at the next Continue.

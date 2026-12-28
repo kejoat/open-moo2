@@ -998,12 +998,17 @@ std::vector<fs::path> kept_files(const fs::path& dir) {
 
 namespace {
 
-// "<game>:<time>:<time>...": what an answer covers; the game as the start of a hash, so no name stands in the settings,
-// the times in the units of the file system.
+// "<game>:<state>:<state>...": what an answer covers; the game as the start of a hash, so no name stands in the
+// settings, a state as the time of its file, in the units of the file system, and its date in the game. Of a damaged
+// file only the time is known.
 constexpr std::string_view kDamaged = "0";  // in the place of the game: nobody knows whose it is
 
 std::string stamp_text(const WrittenAt& at) {
     return std::format(":{}", static_cast<std::int64_t>(at.time.time_since_epoch().count()));
+}
+
+std::string stamp_text(const SavedState& state) {
+    return std::format("{}-{}", stamp_text(state.written), state.progress.stardate);
 }
 
 std::string mark_of(const GameIdentity& game) {
@@ -1032,8 +1037,9 @@ std::vector<std::string_view> parts_of(std::string_view text, char between) {
 }
 
 // Whether an answer covers this very state: `game` = mark_of() or kDamaged. A state written later has another time.
-bool answered(std::string_view answers, std::string_view game, const WrittenAt& at) {
-    const std::string stamp = stamp_text(at).substr(1);
+// `stamp` = stamp_text().
+bool answered(std::string_view answers, std::string_view game, std::string_view stamp) {
+    stamp.remove_prefix(1);
     return std::ranges::any_of(parts_of(answers, ' '), [&](std::string_view mark) {
         const auto parts = parts_of(mark, ':');
         return parts.size() > 1 && parts.front() == game &&
@@ -1041,8 +1047,8 @@ bool answered(std::string_view answers, std::string_view game, const WrittenAt& 
     });
 }
 bool answered(const Session& session, std::string_view now, const SavedState& state) {
-    const std::string game = mark_of(state.game);
-    return answered(session.options.declined_states, game, state.written) || answered(now, game, state.written);
+    const std::string game = mark_of(state.game), stamp = stamp_text(state);
+    return answered(session.options.declined_states, game, stamp) || answered(now, game, stamp);
 }
 
 bool either_format(const fs::path& file) {
@@ -1059,19 +1065,20 @@ static bool is_automatic(const fs::path& file) {
 
 std::string no_to(const fs::path& file, const fs::path& chosen) {
     const SavedState state = look_at(file);
-    std::vector<WrittenAt> older;
+    std::vector<SavedState> older;
     for (const fs::path& other : files_in(file.parent_path())) {
         if (other == file || other == chosen || !either_format(other)) {
             continue;
         }
         if (const SavedState s = look_at(other); s.known && s.game == state.game && surely_older(s, state)) {
-            older.push_back(s.written);
+            older.push_back(s);
         }
     }
-    std::ranges::sort(older, std::ranges::greater{}, &WrittenAt::time);  // with_declined keeps the first ones
-    std::string out = mark_of(state.game) + stamp_text(state.written);
-    for (const WrittenAt& at : older) {
-        out += stamp_text(at);
+    std::ranges::sort(older, std::ranges::greater{},
+                      [](const SavedState& s) { return s.written.time; });  // with_declined keeps the first ones
+    std::string out = mark_of(state.game) + stamp_text(state);
+    for (const SavedState& s : older) {
+        out += stamp_text(s);
     }
     return out;
 }
@@ -1082,7 +1089,7 @@ std::string seen_damaged(const fs::path& file) {
 
 std::string settled_by(const Session& session, const fs::path& file) {
     const SavedState state = look_at(file);
-    std::string others, own = state.known ? mark_of(state.game) + stamp_text(state.written) : seen_damaged(file);
+    std::string others, own = state.known ? mark_of(state.game) + stamp_text(state) : seen_damaged(file);
     if (same_file(file.parent_path(), session.save_dir)) {
         for (const fs::path& other : files_in(file.parent_path())) {
             if (other == file || !either_format(other)) {
@@ -1092,10 +1099,10 @@ std::string settled_by(const Session& session, const fs::path& file) {
             const bool older = surely_older(s.written, state.written) || surely_older(s, state);
             if (s.known && state.known && s.game == state.game) {
                 if (on_the_way(s, state) || (older && s.progress <= state.progress)) {  // a further one is still asked
-                    own += stamp_text(s.written);
+                    own += stamp_text(s);
                 }
             } else if (older && is_automatic(other) && (s.known || s.broken)) {
-                others = add_answers(others, s.known ? mark_of(s.game) + stamp_text(s.written) : seen_damaged(other));
+                others = add_answers(others, s.known ? mark_of(s.game) + stamp_text(s) : seen_damaged(other));
             }
         }
     }
@@ -1140,7 +1147,8 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
         const SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
         if (slot.state != SlotState::ready) {
             if (automatic && slot.state == SlotState::damaged && out.unreadable.empty() &&
-                !answered(session.options.declined_states, kDamaged, at) && !answered(answers, kDamaged, at)) {
+                !answered(session.options.declined_states, kDamaged, stamp_text(at)) &&
+                !answered(answers, kDamaged, stamp_text(at))) {
                 out.unreadable = file;
             }
             continue;  // whose game another one is nobody can say
