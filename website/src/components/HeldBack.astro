@@ -1,0 +1,19 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* The repairs the Remake's "Recommended" leaves out: their number (what="count") or their names (what="list"), from the
+   register (src/data/fixes.json), which scripts/ci/check_fix_register.py holds to the program. Never written by hand. */
+import data from '../data/fixes.json';
+import { langOf } from '../data/site';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const held = data.fixes.filter((f) => f.state === 'switch' && f.id.startsWith('fix.') && f.default?.remake === 'off');
+const words = de
+	? ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf']
+	: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const names = held.map((f) => (de ? `„${f.title.de}“` : `"${f.title.en}"`));
+const list = new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
+const out = Astro.props.what === 'list' ? list : (words[held.length] ?? String(held.length));
+---
+{out}
