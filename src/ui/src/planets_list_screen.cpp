@@ -11,6 +11,7 @@
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
@@ -1351,6 +1352,19 @@ Transition PlanetsListScreen::handle_input(const InputEvent& event) {
     Transition transition = handle_event(event);
     planets_list_bar_frame(state_);  // the original's bar is drawn (and settled) once per input pass
     return transition;
+}
+
+// A question or notice of the list takes Escape alone; C and O sound while their buttons have a field.
+ClickSound PlanetsListScreen::key_sound(const InputEvent& event) const {
+    const char key = field_key(event);
+    if (state_.warning_open) {
+        return key == kEscapeKey ? ClickSound::field : ClickSound::none;
+    }
+    if ((key == 'c' && !(state_.colony_field && state_.colony_button != 0)) ||
+        (key == 'o' && !(state_.outpost_field && state_.outpost_button != 0))) {
+        return ClickSound::none;
+    }
+    return Screen::key_sound(event);
 }
 
 // A click or key on a SEND button: 0 unavailable, 1 available, 2 chosen.

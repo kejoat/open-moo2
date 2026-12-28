@@ -248,6 +248,7 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
 
     [[nodiscard]] const FleetsState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::FleetsView& view() const noexcept { return view_; }

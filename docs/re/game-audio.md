@@ -83,7 +83,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 |---|---|---|
 | 41 | fields without a picture: the items of the main menu, choices and switches of the options, planets, stars and fleets on the map, the value boxes of the map, the answers of questions; any click that closes a notice (reports of the spies), a help box, the warning that names an attacker, the combat report and the list after a bombing | *verified* 2026-12-24, the boxes 2026-12-26 |
 | 40 | buttons with a picture: ACCEPT and CANCEL of the options, TURN, the buttons over a beaten colony, the headers of the research box and of the advisor dialog | *verified* 2026-12-24, the headers 2026-12-26 |
-| none | Escape; the news, the science room, the whole turn summary (rows, arrows, CLOSE), the box of a leader's new level, the report of an arrival; the fields of research (box and advisor dialog) and a click beside the open list there; the empty space of the map; the volume bars while they move | *verified* 2026-12-24, all but the first two and the bars 2026-12-26 |
+| none | Escape where no button and no box has it as its key; the news, the science room, the whole turn summary (rows, arrows, CLOSE), the box of a leader's new level, the report of an arrival; the fields of research (box and advisor dialog) and a click beside the open list there; the empty space of the map; the volume bars while they move | *verified* 2026-12-24, all but the first two and the bars 2026-12-26 |
 | 33 | the sample when the sound bar of the GAME menu is let go | *verified* 2026-12-24 |
 | 51 | **only in network games:** a new turn has come (0xFC65F), a battle of the player begins or its result opens (0xE859D, 0xEA3A0, 0xEA4B1); besides that a cheat of the colony screen (0xC013E). Not played in a game at one computer: not at the end of a turn, with one, two or three humans, nor when a battle report or a colony screen opens (*verified* 2026-12-24: every call recorded). The Remake plays it at the end of a turn, Classic does not | the network places *static* (all five calls of the program) |
 | 53, 54 | the opening of the main menu: 53 while the monitor moves in, 54 when it stops or is skipped ([`new-game.md`](new-game.md)) | *verified* 2026-12-24 |
@@ -125,6 +125,7 @@ day agree. Our program plays the same (`Screen::click_sound`), in both modes; `t
 | Colony | RETURN, LEADERS, CHANGE, BUY | the switch of the auto build | colonists, buildings, planets, the lists at the left, the rest |
 | Build screen | CANCEL, OK, REFIT, DESIGN, REPEAT | the switch of the auto build, the seven rows of the queue, the lines of both lists | the rest |
 | Fleet panel | ALL, CLOSE and the button for settling | ships | the title, the rest of the panel |
+| Tax rate | ACCEPT | the six rates (*verified* 2026-12-28) | the rest |
 | Star box | CLOSE | planets and the fleet pictures; in an unexplored system one small field where a planet lies | belts, gates, the title, the rest of the box |
 
 With a star box or the fleet panel open the map keeps its own fields beside the box, with the same sounds: TURN, zoom and the bottom bar 40 (COLONIES also clicked, with both boxes), a star 41 and empty
@@ -146,9 +147,13 @@ and let go beside it: silent; the other way round: 40. The same for a sort butto
 panel by its title is silent. Classic does the same, the Remake sounds at the press (`app::ClickSounds`).
 
 **A key that presses a field sounds as the field** (*verified* 2026-12-27): N in the main menu 41; on the map G 41 and T, C, P, F, L, R, I, `+`, `-` 40; the letters of the GAME menu and of the race sheet 40. Escape sounds where it is the key
-of a button (RETURN, CLOSE, CANCEL: 40; the banners and the GAME menu's pages: 41) and is silent on the colonies list and in the options and the choice of the race. Enter sounds as the field under the pointer. The letters with 41 are those of the fields with 41 above (sort buttons, filters,
-tabs, the switch of the auto build), YES and NO of a question and the tax rates. Classic does the same (`ui::original_key_sound`), the Remake's keys are silent. Not read, so silent in Classic: the keys of the build screen,
-the ship design, the settings page, the offer of a leader and a battle.
+of a button (RETURN, CLOSE, CANCEL: 40; the banners and the GAME menu's pages: 41) and is silent on the colonies list and in the options and the choice of the race. Enter sounds as the field under the pointer. **A field that is not there has no key, and no sound**: the four buttons of the races
+screen while nobody is known, SCRAP (`S`, 40) without a marked ship, the arrows of a fleet (`+` `-`, 40) that fits the grid, POOL and DISMISS (`P` `D`, 41) without a leader on the page or while hiring, HIRE (`H`, 40) without an offer, CANCEL (`X`, 40)
+outside hiring; the button for an outpost ship (`O`, 41) comes when the fields are made anew. The two tabs of the leaders (`S` `C`, 41) and the arrows `,` `.` (40) keep their fields in every mode (all *verified* 2026-12-28). A box that is one field over the
+whole screen (help, notices, the summary of the command points) has 41 for a click and Escape; the freighter box 40 for `+` `-` and Escape, the race report 40 for Escape, an officer's offer 40 for its four letters,
+the build screen 40 for `R` `D` `E`, none for `<` `>` `B` and Escape. The letters with 41 are those of the fields with 41 above (sort buttons, filters,
+tabs, the switch of the auto build), YES and NO of a question and the tax rates. Classic does the same (`ui::original_key_sound`), the Remake's keys are silent. Not read, so silent in Classic: the keys of
+the ship design, the settings page and a battle.
 
 ## Voices
 

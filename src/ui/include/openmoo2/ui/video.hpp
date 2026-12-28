@@ -154,6 +154,7 @@ public:
                         LogoLoader logos = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "video"; }
+    [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     // The next clip begins by itself.
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(finished_); }
     [[nodiscard]] bool reads_on() const noexcept override { return true; }

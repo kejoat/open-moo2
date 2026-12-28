@@ -189,6 +189,29 @@ class Recorded(unittest.TestCase):
                 S.find_game_program(tests)
 
 
+    def test_a_build_without_the_game_program_is_told_before_anything_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "refs" / "games").mkdir(parents=True)
+            tests = root / "tests" / "openmoo2_tests.exe"
+            tests.parent.mkdir()
+            tests.write_bytes(b"")
+            table = {"runs": [{"id": "one", "tests": ["a*"]}, {"id": "two", "tests": [], "recorded": {"tool": "human_cmp.py", "series": "refs:games"}}],
+                     "excluded": {}, "allowed_skips": []}
+            ran, said = [], io.StringIO()
+            call = ["--build-dir", str(root), "--refs", str(root / "refs"), "--game", str(root)]
+            with mock.patch.multiple(S, load_table=lambda: table, run_one=lambda run, *_: ran.append(run["id"]), MAIN=root, load_counts=dict):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+                    self.assertEqual(S.main(call), S.EXIT_SETUP)
+            self.assertEqual(ran, [])
+            self.assertIn("no game program", said.getvalue())
+
+    def test_a_recorded_game_does_not_see_the_callers_variables(self):
+        with mock.patch.dict(S.os.environ, {"OPENMOO2_LOG": "x", "MOO2_LBX_DIR": "y", "PATH_OF_MINE": "z"}):
+            env = S.clean_environment()
+        self.assertEqual([env.get(k) for k in ("OPENMOO2_LOG", "MOO2_LBX_DIR", "PATH_OF_MINE")], [None, None, "z"])
+
+
 class Helpers(unittest.TestCase):
     def test_filter_escapes_names_and_keeps_tags(self):
         self.assertEqual(S.catch_filter(["[data]~[smk]", "a, b [x]*", "plain"]),
