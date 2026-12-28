@@ -183,7 +183,7 @@ saving the map is lost.
 ### What Continue opens
 
 **One rule (Remake): of all states the one written last is offered, and nothing newer is passed over without a word** (#1179). Continue has slot 10 or `CLOSED` by itself, whichever
-is newer (`continue_slot`). Before all of that a time in the future is set to now ([`kept-games.md`](kept-games.md), #1853). Before it opens that one it looks for anything written later (`newer_states`) and asks. YES opens the later one, NO that slot.
+is newer (`continue_slot`). A time in the future says nothing about when a save was written ([`kept-games.md`](kept-games.md), #1853). Before it opens that one it looks for anything written later (`newer_states`) and asks. YES opens the later one, NO that slot.
 
 | Written later than that slot | Continue |
 |---|---|

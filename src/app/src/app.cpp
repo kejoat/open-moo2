@@ -381,6 +381,7 @@ bool g_console_shows_errors = false;
 
 // Whether a window has shown a picture, and the last error before that.
 bool g_picture_shown = false;
+std::int64_t g_pictures = 0;
 std::string g_start_failure;
 bool g_start_failed_by_options = false;
 
@@ -5255,11 +5256,16 @@ bool start_failed_by_options() noexcept {
 }
 void begin_start() noexcept {
     g_picture_shown = false;
+    g_pictures = 0;
     g_start_failure.clear();
     g_start_failed_by_options = false;
 }
-void note_picture_shown() noexcept {
+void note_picture_shown(bool worked_out) noexcept {
     g_picture_shown = true;
+    g_pictures += worked_out ? 1 : 0;
+}
+std::int64_t pictures_worked_out() noexcept {
+    return g_pictures;
 }
 void note_start_failure(const std::string& text, bool by_options) {
     if (!g_picture_shown) {
@@ -6716,7 +6722,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             film_stage.forget();
             scene_stage.forget();
             window.rest();
-            note_picture_shown();  // the program runs: what fails from now on did not fail at the start
+            note_picture_shown(false);  // the program runs: what fails from now on did not fail at the start
             ++frame;
             continue;
         }

@@ -22,7 +22,7 @@ with bars.
 ## A window that stands open (#1850, #1852), both modes
 
 - **The screen may sleep and the PC may lock** by the system's own idle time, also while a turn of many computer players runs. Only while
-  a film or a moving scene is seen the program asks the system to leave the screen on.
+  a film is seen, or a moving scene and a key or the mouse was touched in the last five minutes, the program asks the system to leave the screen on.
 - **A window nobody sees** (minimised; covered on systems that say so) gets no picture at all. Time, music, the sound of a film and the
   turns go on.
 

@@ -816,7 +816,9 @@ int run(const Options& options);
 // Both begin anew with every start (#1093): the window of the import is no picture of the game, and neither is the game
 // that ran before another copy of the data was chosen.
 void begin_start() noexcept;
-void note_picture_shown() noexcept;
+void note_picture_shown(bool worked_out = true) noexcept;
+// How many pictures the main loop has worked out since begin_start() (#1852).
+[[nodiscard]] std::int64_t pictures_worked_out() noexcept;
 void note_start_failure(const std::string& text, bool by_options = false);
 
 // Entry point used by main(): parse, handle --help/--version, set up logging and crash handling, run. Exit codes: 0

@@ -917,45 +917,59 @@ TEST_CASE("kept games: a save with a time in the future counts as written now (#
     CHECK(kept_dates(g.root) == Dates{35010, 35120});
 }
 
-TEST_CASE("continue: a clock that was ahead once hides no newer save and leaves every file as it is (#1853)",
+TEST_CASE("continue: a time from the future counts as now, and no file's time is written (#1853)",
           "[app][saves][kept]") {
     Game g = running_game("openmoo2-kept-future", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
+    const fs::path closed = g.root / "CLOSED.omsave";
     load_state(g.session, 35100);
     REQUIRE(app::write_auto_save(g.session).empty());
-    put_state(g.session, g.root / "CLOSED.omsave", 35050, "a");
-    put_state(g.session, g.root / "RESCUED.omsave", 35150, "a");
-    played(g.root / "CLOSED.omsave", -24 * 365);  // the clock was a year ahead
-    played(g.root / "RESCUED.omsave", -24 * 30);
+    put_state(g.session, closed, 35050, "b");
+    played(closed, -24 * 365);  // the clock was a year ahead
     played(ten, 1);
-    const auto before = contents(g.root);
-    app::settle_future_times(g.root);
-    CHECK(contents(g.root) == before);
-    const auto now = fs::file_time_type::clock::now();
-    CHECK(fs::last_write_time(g.root / "CLOSED.omsave") <= now);
-    CHECK(fs::last_write_time(g.root / "RESCUED.omsave") < fs::last_write_time(g.root / "CLOSED.omsave"));
-    // A time that was right stays.
-    CHECK(fs::last_write_time(ten) < fs::last_write_time(g.root / "RESCUED.omsave"));
-    // A save of now is the newest again.
-    REQUIRE(app::write_auto_save(g.session).empty());
+    const auto stamp = fs::last_write_time(closed);
+    (void)app::main_menu_saves(g.session);
+    CHECK(fs::last_write_time(closed) == stamp);
+    // Slot 10, whose time is right, is Continue's own; the other one is asked about, not passed over.
     CHECK(app::continue_slot(g.session, app::read_save_slot(ten, 10)).slot.file == ten);
+    const auto asked = app::newer_states(g.session, ten);
+    REQUIRE(asked.newest);
+    CHECK(asked.newest->state.file == closed);
+    // Shown with the date of today, not with that of next year.
+    const auto shown = app::read_save_slot(closed, 10).time;
+    const auto today = app::read_save_slot(ten, 10).time;
+    REQUIRE(shown);
+    REQUIRE(today);
+    CHECK((shown->year == today->year || (today->month == 12 && shown->month == 1)));
+    // A NO to exactly this file counts, though its time cannot be a right one.
+    g.session.options.declined_states = app::with_declined({}, asked.newest->state.mark);
+    CHECK_FALSE(app::newer_states(g.session, ten).newest);
+    // It covers nothing that is written from now on.
+    put_state(g.session, g.root / "RESCUED.omsave", 35160, "b");
+    REQUIRE(app::newer_states(g.session, ten).newest);
+    CHECK(app::newer_states(g.session, ten).newest->state.file == g.root / "RESCUED.omsave");
 }
 
-TEST_CASE("continue: a NO said while the clock was ahead covers nothing that is written now (#1853)",
-          "[app][saves][kept]") {
-    Game g = running_game("openmoo2-kept-future-no", kRemake);
+TEST_CASE("continue: a save written after one from the future is offered (#1853)", "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-future-ten", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
     load_state(g.session, 35100);
     REQUIRE(app::write_auto_save(g.session).empty());
+    played(ten, -24 * 365);
     put_state(g.session, g.root / "RESCUED.omsave", 35150, "a");
-    played(g.root / "RESCUED.omsave", -24 * 365);
-    played(ten, 1);
     const auto asked = app::newer_states(g.session, ten);
     REQUIRE(asked.newest);
-    g.session.options.declined_states = app::with_declined({}, asked.newest->state.mark);
-    app::settle_future_times(g.root);
-    put_state(g.session, g.root / "RESCUED.omsave", 35160, "a");
-    CHECK(app::newer_states(g.session, ten).newest);
+    CHECK(asked.newest->state.file == g.root / "RESCUED.omsave");
+}
+
+TEST_CASE("continue: with a clock from before the program was built no time counts as ahead (#1853)",
+          "[app][saves][kept]") {
+    const auto now = fs::file_time_type::clock::now();
+    const auto today = std::chrono::system_clock::now();
+    const auto later = now + std::chrono::hours(24 * 365);
+    CHECK(app::in_the_future(later, now, today));
+    CHECK_FALSE(app::in_the_future(now, now, today));
+    CHECK_FALSE(app::in_the_future(later, now, std::chrono::system_clock::time_point{}));  // an empty battery
 }
 
 TEST_CASE("kept games: a save whose companion file is not settled is written over by nobody (#992, #1122)",
