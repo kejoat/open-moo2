@@ -259,7 +259,7 @@ TEST_CASE("attack speech: without the file of its texts the turn is given up, an
         }
     }
     const fs::path held = some / "DIPLOMSE.LBX";
-    fs::rename(held, some / "away");
+    test::rename_when_free(held, some / "away");
     auto g = open(given.turn.save, content::to_utf8(some), save::SidecarMode::modern, given.rules, given.folder);
     const auto before = app::replay_image(*g->session.save);
     g->end_turn(given.turn);
@@ -267,7 +267,7 @@ TEST_CASE("attack speech: without the file of its texts the turn is given up, an
     CHECK(app::data_file_of(g->session.data_notice) == "DIPLOMSE.LBX");
     CHECK(g->shown() == "galaxy-map");
     CHECK(save_test::differences(app::replay_image(*g->session.save), before, {}) == "");
-    fs::rename(some / "away", held);
+    test::rename_when_free(some / "away", held);
     g->session.data_notice.clear();
     g->click(given.turn.start.front());
     run_to_window(*g);

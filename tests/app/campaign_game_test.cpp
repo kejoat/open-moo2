@@ -247,7 +247,7 @@ TEST_CASE("campaign game: the end of a map comes although the new map could not 
         return *top;
     };
     const fs::path data = g.options.data_dir, file = data / "STARBG.LBX", away = data / "STARBG.away";
-    fs::rename(file, away);
+    test::rename_when_free(file, away);
     g.session.assets.reset();
     g.session.files = std::make_unique<content::DataFiles>(data);
     app::open_assets(g.session);
@@ -258,7 +258,7 @@ TEST_CASE("campaign game: the end of a map comes although the new map could not 
     }
     CHECK(entered == 0);
     g.session.data_notice.clear();
-    fs::rename(away, file);
+    test::rename_when_free(away, file);
     ui::Transition next = map().press_turn();
     REQUIRE(next.next);
     stack.request(std::move(next));

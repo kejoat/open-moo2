@@ -5,10 +5,13 @@
 #pragma once
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -56,6 +59,20 @@ inline std::filesystem::path unique_root(const std::string& base, const std::fil
         r.push_back(root);
     }
     return root;
+}
+
+// Gives a file or folder of a test another name. A virus scanner or the indexer may hold what was just written for a
+// moment, and Windows refuses the new name then (#1938): tried again for ten seconds, then the error is thrown.
+inline void rename_when_free(const std::filesystem::path& from, const std::filesystem::path& to) {
+    std::error_code ec;
+    for (int n = 0; n < 1000; ++n) {
+        std::filesystem::rename(from, to, ec);
+        if (!ec) {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    std::filesystem::rename(from, to);
 }
 
 }  // namespace openmoo2::test
