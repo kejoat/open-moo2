@@ -506,3 +506,11 @@ TEST_CASE("comfort settings: clicks and films are as loud as the effects until t
     CHECK(classic.clicks_volume == 40);
     CHECK(classic.films_volume == 40);
 }
+
+TEST_CASE("comfort settings: Classic has the original's music whatever the Remake plays (#1882)",
+          "[core][settings][classic]") {
+    CHECK(default_comfort_settings().music_choice == MusicChoice::original);
+    const ComfortSettings all = parse_comfort_settings("music_choice = all\n").settings;
+    CHECK(effective_comfort_settings(all, false).music_choice == MusicChoice::all);
+    CHECK(effective_comfort_settings(all, true).music_choice == MusicChoice::original);
+}

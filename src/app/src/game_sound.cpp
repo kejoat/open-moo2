@@ -32,7 +32,7 @@ constexpr int kMusicStep = 30;
 constexpr int kStopStep = 25;                 // before a film
 constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
 constexpr std::chrono::microseconds kPass{54'925};
-constexpr int kFullLevel = 127;  // the loudest on the card's scale
+constexpr int kFullLevel = 127;                          // the loudest on the card's scale
 constexpr std::chrono::microseconds kFrontWay{250'000};  // to silence in the background, and back
 // The Remake's additions (#1877): both tracks of a crossfade together stay about as loud as one, by the quarters of a
 // circle; before a film the old ones are gone as fast as the original's music.
