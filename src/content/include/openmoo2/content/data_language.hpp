@@ -5,7 +5,8 @@
 // hold the texts of five languages; the original's program is built for one of them (docs/re/setup.md "Language").
 //
 //   the player's choice, if the data have it; else the language the original of this copy starts in; else the language
-//   of the computer; else the first one of German, French, Spanish, Italian, English
+//   of the computer; else the first one of German, French, Spanish, Italian, English. The computer's language is passed
+//   over when a file is missing in it and another language is whole; then the first whole one (#1980).
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -37,7 +38,8 @@ struct LanguageFiles {
 // Whether the files have this language, perhaps with one missing: then the player is told which, and the game does not
 // go on in another language without a word.
 [[nodiscard]] bool has_language(const HasFile& there, DataLanguage language);
-// The languages a player can choose among: every file is there that the start and every game need.
+// The languages a player can choose among: every file is there that the start and every game need. The fonts are not
+// among them: the English ones stand in.
 [[nodiscard]] std::vector<DataLanguage> languages_to_choose(const HasFile& there);
 
 // Why it is this language.

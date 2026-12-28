@@ -4,6 +4,7 @@
 #include "openmoo2/app/texts_notice.hpp"
 
 #include <format>
+#include <string>
 #include <string_view>
 
 #include "openmoo2/content/data_language.hpp"
@@ -34,21 +35,27 @@ std::optional<std::string> changed_texts_notice(const content::DataFiles& files,
     const DataLanguageWord& is = data_language_word(now);
     const DataLanguageWord& was = data_language_word(before);
     const bool original = files.language_reason() == content::LanguageReason::original;
+    // Another language than before by the order alone: the one of before is there only in part (#1980).
+    const bool in_part = files.language_reason() == content::LanguageReason::order;
     if (words == Language::german) {
+        const std::string why = original  ? std::string{"So startet auch das Original deiner Kopie"}
+                                : in_part ? std::format("Die Texte auf {} hat deine Kopie nur zum Teil", was.german)
+                                          : std::string{"So ist dein Computer eingestellt"};
         return std::format(
             "Die Texte des Spiels sind jetzt auf {} statt auf {}: {}.\n\nSo änderst du das: {}. Spielstände lassen "
             "sich weiter laden. Aufgezeichnete Spielzüge von früher laufen nur auf {}.",
-            is.german, was.german,
-            original ? "So startet auch das Original deiner Kopie" : "So ist dein Computer eingestellt",
+            is.german, was.german, why,
             classic ? "Starte das Programm mit --import-screen oder schreibe data_language in die Konfigurationsdatei"
                     : "Einstellungen (F10), Seite Anzeige, Zeile \"Texte des Spiels\"",
             was.german);
     }
+    const std::string why = original  ? std::string{"the original of your copy starts in it, too"}
+                            : in_part ? std::format("your copy has only a part of the texts in {}", was.english)
+                                      : std::string{"it is the language of your computer"};
     return std::format(
         "The texts of the game are now in {} instead of {}: {}.\n\nTo change that: {}. Your saves still work. Turns "
         "recorded before play in {} only.",
-        is.english, was.english,
-        original ? "the original of your copy starts in it, too" : "it is the language of your computer",
+        is.english, was.english, why,
         classic ? "start the program with --import-screen, or write data_language into the configuration file"
                 : "settings (F10), page Interface, row \"Texts of the game\"",
         was.english);
