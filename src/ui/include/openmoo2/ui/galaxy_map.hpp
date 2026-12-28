@@ -443,6 +443,12 @@ public:
     // Where the right panel's values come from: asked at every drawing, so they follow every order and turn at once.
     using ValuesSource = std::function<std::optional<sim::MapValues>()>;
     void set_values_source(ValuesSource source) { values_source_ = std::move(source); }
+    // Takes the figures now, not only at the next drawing.
+    void take_values() {
+        if (values_source_) {
+            view_.values = values_source_();
+        }
+    }
     // A left click on one of the pictures of the right panel (docs/re/galaxy-map.md "The boxes behind the panel
     // values"); the research readout goes to the research handler instead.
     using ValueBoxHandler = std::function<Transition(ValueBox box)>;
