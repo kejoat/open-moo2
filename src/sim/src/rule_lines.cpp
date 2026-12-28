@@ -524,7 +524,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"opt.newgame.race_picks_5", "A race you put together has 5 picks instead of 10; click for the next.",
      "Ein eigenes Volk hat 5 statt 10 Picks; Klick: nächste Zahl."},
     {"opt.newgame.room_for_ships", "Large new games have room for 2000 ships and a colony on every planet.",
-     "Große neue Spiele haben Platz für 2000 Schiffe und eine Kolonie auf jedem Planeten."},
+     "Große neue Spiele haben Platz für 2.000 Schiffe und eine Kolonie auf jedem Planeten."},
     {"opt.research.dearer_late_fields",
      "Every level of the last research fields costs 10,000 points more, for every empire.",
      "Jede Stufe der letzten Gebiete kostet 10.000 Punkte mehr, bei jedem Reich."},

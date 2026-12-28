@@ -587,35 +587,35 @@ private:
         // Whether the other technologies are lost depends on the rules of the game, too (#1692).
         const bool half = rule_option_on(session_, "opt.research.repeat_each_tech_half");
         const bool all = half || rule_option_on(session_, "opt.research.repeat_each_tech");
-        rule(
-            all ? "Every technology of a field" : "One technology of a field",
-            all ? "Alle Technologien" : "Eine Technologie je Gebiet",
-            std::format("{}{} The last field of each branch can be researched again and again, each time at a higher "
-                        "cost.",
-                        !all   ? ""
-                        : half ? "In this game a field stays open until you have all its technologies, as its rules "
-                                 "say. The first one costs the whole price of the field, every further one half of it. "
-                               : "In this game a field stays open until you have all its technologies, as its rules "
-                                 "say. Each one costs as much as the whole field. ",
-                        all ? "After every breakthrough you choose anew: the same field or another one. A race that "
-                              "cannot choose gets the next one by lot. A race whose ability says so gets all of them "
-                              "at once."
-                            : "A finished field normally gives only the technology that was chosen. The others can "
-                              "then no longer be researched: they come only from trade, spies, conquest, leaders or "
-                              "events. A race whose ability says so gets all of them."),
-            std::format("{}{} Das letzte Gebiet jedes Zweigs lässt sich immer wieder erforschen, jedes Mal teurer.",
-                        !all   ? ""
-                        : half ? "In diesem Spiel bleibt ein Gebiet offen, bis du alle seine Technologien hast, so "
-                                 "wollen es die Regeln. Die erste kostet den ganzen Preis des Gebiets, jede weitere "
-                                 "die Hälfte. "
-                               : "In diesem Spiel bleibt ein Gebiet offen, bis du alle seine Technologien hast, so "
-                                 "wollen es die Regeln. Jede kostet so viel wie das ganze Gebiet. ",
-                        all ? "Nach jedem Durchbruch wählst du neu: dasselbe Gebiet oder ein anderes. Ein Volk, das "
-                              "nicht wählen kann, bekommt die nächste durch das Los. Ein Volk mit der passenden "
-                              "Eigenschaft erhält alle auf einmal."
-                            : "Ein fertiges Gebiet gibt gewöhnlich nur die gewählte Technologie. Die anderen lassen "
-                              "sich dann nicht mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, "
-                              "Anführer oder Ereignisse. Ein Volk mit der passenden Eigenschaft erhält alle."));
+        rule(all ? "Every technology of a field" : "One technology of a field",
+             all ? "Alle Technologien" : "Eine Technologie je Gebiet",
+             std::format(
+                 "{}{} The last field of each branch can be researched again and again, each time at a higher "
+                 "cost.",
+                 !all   ? ""
+                 : half ? "In this game a field stays open until you have all its technologies, as its rules "
+                          "say. The first one costs the whole price of the field, every further one half of it. "
+                        : "In this game a field stays open until you have all its technologies, as its rules "
+                          "say. Each one costs as much as the whole field. ",
+                 all ? "After every breakthrough you choose anew: the same field or another one. A race that "
+                       "cannot choose gets the next one at random. A race whose ability says so gets all of them "
+                       "at once."
+                     : "A finished field normally gives only the technology that was chosen. The others can "
+                       "then no longer be researched: they come only from trade, spies, conquest, leaders or "
+                       "events. A race whose ability says so gets all of them."),
+             std::format("{}{} Das letzte Gebiet jedes Zweigs lässt sich immer wieder erforschen, jedes Mal teurer.",
+                         !all   ? ""
+                         : half ? "In diesem Spiel bleibt ein Gebiet offen, bis du alle seine Technologien hast, so "
+                                  "wollen es die Regeln. Die erste kostet den ganzen Preis des Gebiets, jede weitere "
+                                  "die Hälfte. "
+                                : "In diesem Spiel bleibt ein Gebiet offen, bis du alle seine Technologien hast, so "
+                                  "wollen es die Regeln. Jede kostet so viel wie das ganze Gebiet. ",
+                         all ? "Nach jedem Durchbruch wählst du neu: dasselbe Gebiet oder ein anderes. Ein Volk, das "
+                               "nicht wählen kann, bekommt die nächste durch das Los. Ein Volk mit der passenden "
+                               "Eigenschaft erhält alle auf einmal."
+                             : "Ein fertiges Gebiet gibt gewöhnlich nur die gewählte Technologie. Die anderen lassen "
+                               "sich dann nicht mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, "
+                               "Anführer oder Ereignisse. Ein Volk mit der passenden Eigenschaft erhält alle."));
         council_rule();
         std::vector<ui::BookFact> upkeep;
         for (std::size_t c = 0; c < e.maintenance_percent.size(); ++c) {
