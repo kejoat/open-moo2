@@ -64,6 +64,12 @@ class Balance(unittest.TestCase):
             fallen = balance.measures(arms["R"][50], False)  # a beaten empire counts as nothing
             self.assertEqual((fallen["people"], fallen["living"]), (10, 0.5))
 
+    def test_verdict(self):
+        self.assertEqual(balance.verdict(1.0, 0.5), "inside")
+        self.assertEqual(balance.verdict(1.0, 1.5), "open")
+        self.assertEqual(balance.verdict(-5.0, 1.5), "outside")
+        self.assertEqual(balance.verdict(-5.0, 1.0, accepted=-5.5), "inside")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -348,7 +348,9 @@ void play(const Job& job, const ArmRules& set, const std::string& data,
     g.options.seed = job.seed;
     g.options.empires = job.empires > sim::kMaxPlayersChoice ? job.empires : 0;
     g.session.rules = tables;
-    g.session.game_mode = g.session.program_mode = job.classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+    const save::SidecarMode mode = job.classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+    g.session.game_mode = mode;
+    g.session.program_mode = mode;
     g.session.save_dir = folder;
     g.session.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
     app::open_assets(g.session);
