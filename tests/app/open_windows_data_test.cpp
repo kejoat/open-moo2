@@ -617,6 +617,7 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             REQUIRE(map);
             app::arm_research_prompt(g->session, **map);
             g->stack.request(ui::Transition::restart(std::move(*map)));
+            g->session.undo.observe(g->session);
             // The windows before the question are closed, the question gets its YES.
             bool asked = false;
             for (int n = 0; n < 40 && !asked && next_window(*g); ++n) {
@@ -678,6 +679,8 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
                 continue;
             }
             CHECK(g->shown() == "notice-box");
+            g->session.undo.observe(g->session);
+            CHECK(g->session.undo.size() == 0);  // before a later message could end the chain (#1921)
             bool summary = false;
             for (int n = 0; n < 40 && g->shown() != "turn-box"; ++n) {
                 CHECK(g->shown() != "planet-choice");  // the same star does not ask twice
@@ -690,6 +693,9 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             }
             CHECK(summary);
             CHECK(g->session.save->ships[static_cast<std::size_t>(ship) + 1].raw[kNew] == 0);
+            // The marks of these windows are no order of the player: nothing to take back (#1919).
+            g->session.undo.observe(g->session);
+            CHECK(g->session.undo.size() == 0);
             // Another turn asks again.
             auto later = *g->session.save;
             auto then = save::to_turn_state(later, "no room");

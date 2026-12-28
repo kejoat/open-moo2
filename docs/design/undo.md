@@ -8,7 +8,13 @@ key **U** (own keys: "Take back an order"), off in Classic.
 **U** on the galaxy map, over a fleet panel, on a colony screen, in the colonies and planets lists, among the
 officers or the races (the fleet panel and the officers' screen close; on the fleets screen U is the original's
 filter) takes back the last order of
-this turn, one after the other. A message names what came back. When there is nothing more, the message says why:
+this turn, one after the other. A message names what came back. When there is nothing more, the message says why.
+
+An order that changes nothing is no step: the build screen left as it was (OK, **<**, **>**), the tax rate or the
+research target that is already set. It stays given and recorded; U goes straight to the last order that did something.
+The test is one for all screens: the new save holds the same as the one before it (#1919). The last 200 steps are kept;
+beyond that the message says so. A step holds a whole save (about a quarter of a megabyte in the original's sizes, at
+most 1.3 MB in the largest Remake game).
 
 | The chain ends with | Why |
 |---|---|
@@ -19,6 +25,7 @@ this turn, one after the other. A message names what came back. When there is no
 | a message of another empire after the turn heard, the answer to a leader's offer, a second choice of race picks | asked only once |
 | a change of the game's rules (#1094) | the orders were given under the old ones; the way back is the kept game |
 | a loaded or new game, a change no order made | it is another game |
+| more orders than are kept (200) | only the last ones are kept |
 
 The orders given in the windows after a turn (the research choice, the lists of the colonies without a project) can be taken back on the map (#1229). The windows that only
 tell something (arrivals, a leader's new level, spies, the end of the reports) end nothing: their marks are made once more after the order before them went back. One that drew a
@@ -43,9 +50,9 @@ back; they are recorded for the replay like the player's own orders.
 `app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event
 and tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
 what the program does by itself (marks of the screens; the trade goods given to an empty build list on leaving a
-colony; the marks of the windows after a turn, `read()` in `turn_windows.cpp`; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
+colony; the marks of the windows after a turn, `mark_report_read()` in `turn_windows.cpp`; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
 order goes back. Every order type is named in `app/src/undo.cpp`; a new one does not compile without a rule. Steps live in
-memory only (at most 100) and are never saved.
+memory only (at most 200) and are never saved.
 
 ## Tests
 
