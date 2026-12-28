@@ -123,6 +123,11 @@ struct ComfortSettings {
     // counts then (#1677). The settings in use (effective_comfort_settings) always hold a number of percent.
     int music_volume = -1;
     int effects_volume = -1;
+    // Remake only (#1873): one volume over all others, and those of clicks and films. Auto = as loud as the effects,
+    // which held all three until then.
+    int master_volume = 100;
+    int clicks_volume = -1;
+    int films_volume = -1;
     int voice_volume = 100;
     // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
     int fade_speed = 100;
@@ -174,6 +179,10 @@ inline constexpr int kVolumeAuto = -1;
 // (docs/re/game-audio.md) and so does Classic; the Remake plays as recorded.
 [[nodiscard]] constexpr int volume_in_use(int stored, bool classic) noexcept {
     return stored != kVolumeAuto ? stored : classic ? 50 : kVolumeMax;
+}
+// The volume of the clicks or of the films: that of the effects as long as the player has set none.
+[[nodiscard]] constexpr int volume_beside_effects(int stored, int effects_in_use) noexcept {
+    return stored != kVolumeAuto ? stored : effects_in_use;
 }
 inline constexpr int kFadeSpeedMax = 400;
 inline constexpr int kAnimationSpeedMin = 25;

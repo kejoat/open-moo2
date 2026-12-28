@@ -33,7 +33,7 @@ inline constexpr std::array<SettingsPageInfo, 6> kSettingsPages{{
     {SettingsPage::sound,
      "sound",
      {"Sound", "Audio"},
-     {"How loud the music and the effects are.", "Wie laut Musik und Effekte sind."}},
+     {"How loud music, effects, clicks and films are.", "Wie laut Musik, Effekte, Klicks und Filme sind."}},
     {SettingsPage::gameplay,
      "gameplay",
      {"Gameplay", "Spiel"},

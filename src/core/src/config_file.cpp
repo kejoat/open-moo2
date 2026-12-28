@@ -755,9 +755,15 @@ void add_window_keys(std::vector<Key>& t) {
 }
 
 void add_sound_and_log_keys(std::vector<Key>& t) {
+    t.push_back(number_key("master_volume", "Everything together; each volume below counts within it.", kVolumeMin,
+                           kVolumeMax, 60, [](auto& c) -> auto& { return c.comfort.master_volume; }));
     t.push_back(volume_key("music_volume", "Music.", 40, [](auto& c) -> auto& { return c.comfort.music_volume; }));
-    t.push_back(volume_key("effects_volume", "Sound effects and videos.", 80,
+    t.push_back(volume_key("effects_volume", "Sound effects; in Classic also clicks and videos.", 80,
                            [](auto& c) -> auto& { return c.comfort.effects_volume; }));
+    t.push_back(volume_key("clicks_volume", "Clicks on buttons, lists and the map; auto = as loud as the effects.", 30,
+                           [](auto& c) -> auto& { return c.comfort.clicks_volume; }));
+    t.push_back(volume_key("films_volume", "The sound of the videos; auto = as loud as the effects.", 70,
+                           [](auto& c) -> auto& { return c.comfort.films_volume; }));
     t.push_back(number_key("voice_volume", "Voices (kept for later: the game has none outside its videos).", kVolumeMin,
                            kVolumeMax, 80, [](auto& c) -> auto& { return c.comfort.voice_volume; }));
 

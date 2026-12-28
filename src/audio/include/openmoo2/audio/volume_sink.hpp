@@ -37,6 +37,10 @@ public:
     [[nodiscard]] std::size_t queued_bytes() const override { return inner_->queued_bytes(); }
     [[nodiscard]] bool is_clock() const noexcept override { return inner_->is_clock(); }
     void close() override { inner_->close(); }
+    bool set_gain(int percent) noexcept override {
+        set_volume(percent);
+        return at_once_;
+    }
 
 private:
     std::unique_ptr<AudioSink> inner_;

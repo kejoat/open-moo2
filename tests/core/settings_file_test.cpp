@@ -44,6 +44,9 @@ std::string replaced(std::string text, std::string_view from, std::string_view t
     return text.replace(at, from.size(), to);
 }
 
+// The explanation of effects_volume.
+constexpr std::string_view kEffectsText = "## Sound effects; in Classic also clicks and videos.";
+
 // The file as this version writes it; a second time there is nothing to do.
 std::string brought_up_to_date(const std::string& text) {
     const RefreshedConfig r = refresh_config(text);
@@ -216,7 +219,8 @@ TEST_CASE("settings file: a note with two signs is not lost", "[core][config]") 
     // Beside an explanation, below a setting, on its own, in a section of the player, and a line switched off twice.
     std::string text = replaced(fresh, "\n#music_volume = auto\n",
                                 "\n## quiet at night\n##music_volume = 40\n#music_volume = auto\n## was 50\n");
-    text = replaced(text, "\n## Sound effects and videos.\n", "\n## on its own\n\n## Sound effects and videos.\n");
+    text = replaced(text, "\n" + std::string{kEffectsText} + "\n",
+                    "\n## on its own\n\n" + std::string{kEffectsText} + "\n");
     text += "\n[mods]\n## about it\nshiny = yes\n";
     const std::string now = brought_up_to_date(text);
     for (const char* note : {"\n# ## quiet at night\n", "\n# ##music_volume = 40\n", "\n# ## was 50\n",
@@ -231,8 +235,8 @@ TEST_CASE("settings file: a note with two signs is not lost", "[core][config]") 
                              "## Values: 40 at night\n## 70 at day\n"}) {
         INFO(mine);
         for (const std::string& with :
-             {replaced(fresh, "\n## Sound effects and videos.\n",
-                       "\n" + std::string{mine} + "\n## Sound effects and videos.\n"),
+             {replaced(fresh, "\n" + std::string{kEffectsText} + "\n",
+                       "\n" + std::string{mine} + "\n" + std::string{kEffectsText} + "\n"),
               replaced(fresh, "\n#music_volume = auto\n", "\n" + std::string{mine} + "#music_volume = auto\n")}) {
             const std::string kept = brought_up_to_date(with);
             std::string_view rest = mine;
@@ -603,10 +607,11 @@ TEST_CASE("settings file: the default chosen in the game goes behind the #, type
 }
 
 TEST_CASE("settings file: the lines of a newer version survive this one", "[core][config]") {
-    const std::string newer = replaced(format_config({}), "\n## Sound effects and videos.\n",
+    const std::string newer = replaced(format_config({}), "\n" + std::string{kEffectsText} + "\n",
                                        "\n## Something new.\n## Values: 1 to 9. Default: 5. Example: brand_new = 7\n"
                                        "#brand_new = 5\n\n## Something else.\n## Values: 1 to 9. Default: 5. Example: "
-                                       "also_new = 7\nalso_new = 8\n\n## Sound effects and videos.\n");
+                                       "also_new = 7\nalso_new = 8\n\n" +
+                                           std::string{kEffectsText} + "\n");
     const std::string now = brought_up_to_date(newer);
     CHECK_FALSE(has(now, "brand_new"));  // the newer version writes it again
     CHECK(has(now, "\nalso_new = 8\n"));
