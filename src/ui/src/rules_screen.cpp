@@ -63,7 +63,7 @@ constexpr Bilingual kGalaxyHelp{"The settings of the galaxy: stars, planets, mon
 constexpr Bilingual kGalaxyNotHere{"The galaxy cannot be changed here.", "Die Galaxie lässt sich hier nicht ändern."};
 constexpr Bilingual kCustomKept{"Your own choice as you last had it. Switching a rule makes a new one.",
                                 "Deine eigene Auswahl, wie sie zuletzt war. Schaltest du etwas um, wird sie neu."};
-constexpr Bilingual kNoCustom{"You have no own choice yet: switch a rule or a bug fix in the list.",
+constexpr Bilingual kNoCustom{"You have no choice of your own yet: switch a rule or a bug fix in the list.",
                               "Du hast noch keine eigene Auswahl: Schalte in der Liste etwas um."};
 constexpr std::array<Bilingual, kOwnRulePlaces> kPlaceNames{
     {{"Preset 1", "Vorlage 1"}, {"Preset 2", "Vorlage 2"}, {"Preset 3", "Vorlage 3"}}};
@@ -99,7 +99,7 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "Not yet implemented: cannot be switched on yet.",
                          "Back",
                          "Accept",
-                         "Corrections of mistakes in the original's rules. The numbers: switched on / available.",
+                         "Fixes for bugs in the original's rules. The numbers: switched on / available.",
                          "Changes and additions the original never had. The numbers: switched on / available.",
                          "Galaxy",
                          "A running game keeps its rules.",
@@ -144,14 +144,14 @@ constexpr std::array<PresetTexts, 4> kPresets{{
      {"The rules of the original, its mistakes included.", "Die Regeln des Originals mit allen Fehlern."}},
     {sim::RulePreset::all,
      {"All", "Alle"},
-     {"Every correction there is, also those that make every game play differently.",
+     {"Every bug fix there is, including those that make every game play differently.",
       "Alle Korrekturen, die es gibt, auch solche, die jedes Spiel anders verlaufen lassen."},
      {}},
     {sim::RulePreset::recommended,
      {"Recommended", "Empfohlen"},
-     {"Corrections that change a game only where the original goes wrong.",
+     {"Bug fixes that change a game only where the original goes wrong.",
       "Korrekturen, die ein Spiel nur dort ändern, wo das Original Fehler macht."},
-     {"Every correction we recommend, and some rule changes.",
+     {"Every bug fix we recommend, and some rule changes.",
       "Alle Korrekturen, die wir empfehlen, und einige Änderungen."}},
     {sim::RulePreset::custom,
      {"Custom", "Eigene"},

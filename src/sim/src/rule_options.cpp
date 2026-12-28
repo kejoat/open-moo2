@@ -48,7 +48,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Ein Computergegner bewertet eine Kolonie nach dem Volk, das dort lebt, statt nach dem eigenen, und wählt "
      "Abwehranlagen nach Kosten und Gefahr einer anderen Kolonie. Behoben: Es zählen das eigene Volk und die richtige "
      "Kolonie. Computergegner spielen dadurch anders."},
-    {"fix.ai.design_rival", F, false, true, "Computer players arm against whom they know",
+    {"fix.ai.design_rival", F, false, true, "Computer players arm against empires they know",
      "Computergegner rüsten gegen die, die sie kennen",
      "1.31: a computer player designs its ships against the first empire of the list, in a game of one person "
      "always against that person, also when they never met. Fix: against an empire it has met, first of all one it "
@@ -149,7 +149,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Ausgebildete Truppen bleiben in vollen Kolonien",
      "1.31: a colony with many people trains a ground unit every five turns and disbands it in the next turn, because "
      "two different limits are used. Fix: units stay as long as the population allows them. A few more troops. Not "
-     "recommended for now, in neither mode: in our test games the computer players ended with fewer colonies, about "
+     "recommended for now in either mode: in our test games the computer players ended with fewer colonies, about "
      "three on average.",
      "1.31: Eine Kolonie mit vielen Bewohnern bildet alle fünf Spielzüge eine Bodeneinheit aus und löst sie im "
      "nächsten Spielzug wieder auf, weil zwei verschiedene Grenzen gelten. Behoben: Einheiten bleiben, solange die "
@@ -388,7 +388,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "ihre entkommenen Schiffe trotzdem dort und können im selben Spielzug noch einmal angreifen. Behoben: Sie ziehen "
      "sich zu einem anderen "
      "Stern zurück. Während eines Hyperraumsturms gehen sie verloren, wie nach jedem verlorenen Kampf."},
-    {"fix.combat.minefield_winner", F, false, true, "Who is left after a minefield wins",
+    {"fix.combat.minefield_winner", F, false, true, "Whoever survives a minefield can win",
      "Wer nach dem Minenfeld übrig ist, siegt",
      "1.31, computed battles: attackers who lose a ship to a minefield and then destroy every defender still lose "
      "the battle and must withdraw. Fix: they win. Colonies with a minefield fall more easily.",
@@ -542,7 +542,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Kommen mit manchen Reichen mehrere Verträge zusammen, springt ihr Schutz ans andere Ende: Er ist weg, und "
      "ein Waffenstillstand endet nie. Nach vielen gebrochenen Verträgen trauen dir die anderen plötzlich mehr als je "
      "zuvor. Behoben: Diese Zahlen bleiben an ihrer Grenze stehen."},
-    {"fix.diplomacy.demand_dear_tech", F, false, true, "No dear technology for a mere demand",
+    {"fix.diplomacy.demand_dear_tech", F, false, true, "No valuable technology just for the asking",
      "Wertvolle Technologie nicht auf bloße Forderung",
      "1.31: demand a very valuable technology from a computer player and he may hand it over although he hates you, "
      "because the number for its value is too large and jumps to its other end. A cheaper one means war. Fix: the "
@@ -602,7 +602,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Greifst du ein befreundetes Reich ohne Kriegserklärung an und zerstörst viele Schiffe, bleibt es trotzdem "
      "freundlich, denn die Zahl springt ans andere Ende. Nach mehreren Kriegen springt auch die dauerhafte Stimmung "
      "der beiden so zur Freundschaft. Behoben: Sie bleiben an ihrer Grenze stehen, und das Opfer wird wütend."},
-    {"fix.diplomacy.spy_truce_pair", F, true, true, "A promise not to spy goes to who asked",
+    {"fix.diplomacy.spy_truce_pair", F, true, true, "A promise not to spy goes to the one who asked",
      "Spionageverzicht gilt für den, der fragt",
      "1.31: when a computer player accepts to stop spying, it spares the first player, whoever asked. Fix: it spares "
      "the one who asked. With one human nothing changes.",
@@ -657,7 +657,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
-     "never changes. Fix: any two empires that know each other, and their relation changes as the news say. An "
+     "never changes. Fix: any two empires that know each other, and their relation changes as the news says. An "
      "incident can bring a war. Two people at one computer are never named together.",
      "1.31: Der diplomatische Zwischenfall und die Hochzeit treffen immer dich und einen Computergegner, und die "
      "Beziehung ändert sich nie. Behoben: zwei beliebige Reiche, die sich kennen, und ihre Beziehung ändert sich, wie "
@@ -694,7 +694,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: a wandering monster rolls whether it leaves once after the battles and again for every empire, so it "
      "nearly always vanishes in the turn it arrives. Fix: one roll a turn; if it stays it flies on to the next star. "
      "One kind of monster still always leaves, and another never does. Monsters become much more dangerous. Not "
-     "recommended for now, in neither mode: nobody has tried how dangerous.",
+     "recommended for now in either mode: nobody has tried how dangerous.",
      "1.31: Ein wanderndes Monster würfelt nach den Kämpfen, ob es abzieht, und dann für jedes Reich noch einmal, und "
      "so verschwindet es fast immer im Spielzug seiner Ankunft. Behoben: ein Wurf je Spielzug; bleibt es, fliegt es "
      "zum nächsten Stern weiter. Eine Art Monster zieht weiter immer ab, eine andere nie. Monster werden viel "
@@ -802,7 +802,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
      "kleineren in alle Richtungen. Behoben: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. "
      "Ändert solche Kämpfe."},
-    {"fix.invaders.counts_less", F, false, true, "Invaders choose who counts less more seldom",
+    {"fix.invaders.counts_less", F, false, true, "Invaders spare those who count less",
      "Invasoren: Wer weniger zählt, kommt seltener dran",
      "1.31: when the invaders choose a victim, your people count only a tenth or a fifth on the two easiest levels. An "
      "empire with the gift of luck counts a third on every level. But whoever then counts less than the smallest "
@@ -865,14 +865,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "the first level. Fix: the number shown. Spy defence rises by 2 or 3.",
      "1.31: Ein Gedankenleser gibt die Spionageabwehr einer Stufe weniger, als der Bildschirm der Anführer zeigt, auf "
      "der ersten Stufe gar nichts. Behoben: die gezeigte Zahl. Die Spionageabwehr steigt um 2 oder 3."},
-    {"fix.leaders.navigator_at_once", F, false, true, "A fleet follows its pilot at once",
+    {"fix.leaders.navigator_at_once", F, false, true, "A fleet follows its navigator at once",
      "Eine Flotte folgt ihrem Navigator sofort",
-     "1.31: a fleet under way keeps the speed it had when it got the order, also when its pilot leaves, arrives or "
-     "gets better. Fix: every turn it flies with the pilot it has. Changes arrival times.",
+     "1.31: a fleet under way keeps the speed it had when it got the order, even when its navigator leaves, "
+     "arrives or gets better. Fix: every turn it flies with the navigator it has. Changes arrival times.",
      "1.31: Eine Flotte unterwegs behält das Tempo vom Augenblick des Befehls, auch wenn ihr Navigator geht, ankommt "
      "oder besser wird. Behoben: Sie fliegt in jedem Spielzug mit dem Navigator, den sie hat. Ändert Ankunftszeiten."},
-    {"fix.leaders.navigator_text", F, true, true, "A pilot's real speed is shown", "Das wahre Tempo eines Navigators",
-     "1.31: from the third level on the leaders screen shows more speed for a pilot than his fleet really gets. Fix: "
+    {"fix.leaders.navigator_text", F, true, true, "A navigator's real speed is shown",
+     "Das wahre Tempo eines Navigators",
+     "1.31: from the third level on the leaders screen shows more speed for a navigator than the fleet really gets. "
+     "Fix: "
      "the number that counts. Display only.",
      "1.31: Ab der dritten Stufe zeigt der Bildschirm der Anführer für einen Navigator mehr Tempo, als seine Flotte "
      "wirklich bekommt. Behoben: die Zahl, die zählt. Nur Anzeige."},
@@ -1203,8 +1205,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Schiff unter dem Zeiger feuern könnten, obwohl niemand zielt. Es hängt an wenigen Pixeln. Behoben: Die Liste "
      "bleibt, wie sie war.",
      true},
-    {"fix.ui.relocate_unexplored", F, true, true, "No new ships to unexplored stars",
-     "Neue Schiffe nie zu unerforschten Sternen",
+    {"fix.ui.relocate_unexplored", F, true, true, "No relocation to an unexplored star",
+     "Keine Verlegung zu einem unerforschten Stern",
      "1.31: F5 on the fleet screen and F4 on the map take an unexplored star as the goal of all new ships and tell "
      "its name, F5 a black hole, too; the normal way refuses them. Fix: refused there, too. Takes away one order.",
      "1.31: F5 auf dem Flottenbildschirm und F4 auf der Karte nehmen einen unerforschten Stern als Ziel aller neuen "
@@ -1476,7 +1478,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "106) auf einer 1,2-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
     {"opt.galaxy.half_stars", O, false, true, "Half the stars", "Halb so viele Sterne",
      "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: half as many (10, 18, 27, 35) on a map of the "
-     "same size. The ways are longer, and fewer empires have room.",
+     "same size. Distances are longer, and fewer empires have room.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: halb so viele (10, 18, 27, 35) auf "
      "einer gleich großen Karte. Die Wege sind länger, und weniger Reiche haben Platz."},
     {"opt.galaxy.harsher_climates", O, false, true, "Harsher climates", "Rauere Klimazonen",
@@ -1653,7 +1655,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Reichen hat Platz "
      "für 2000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
      "Kleinere Spiele bleiben, wie sie sind. Nur Remake-Spielstände."},
-    {"opt.research.dearer_late_fields", O, false, true, "Dearer late technologies", "Teurere späte Technologien",
+    {"opt.research.dearer_late_fields", O, false, true, "Late technologies cost more", "Teurere späte Technologien",
      "1.31: the last field of a branch can be researched again and again, for 15000 points and 10000 more each time. "
      "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",
      "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15000 Punkte und jedes Mal 10000 "

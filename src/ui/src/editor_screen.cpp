@@ -142,7 +142,7 @@ bool EditorScreen::shows_end() const {
 
 std::string EditorScreen::race_name(int race) const {
     if (names_ == nullptr || race < 0 || static_cast<std::size_t>(race) >= kEditorRaces) {
-        return say({"by lot", "ausgelost"});
+        return say({"random", "zufällig"});
     }
     const std::string& name = names_->races[static_cast<std::size_t>(race)];
     return name.empty() ? std::format("{}", race) : name;
@@ -250,7 +250,7 @@ void EditorScreen::who_spots(std::vector<Spot>& out) const {
     }
     out.push_back({.id = kRemoveRival,
                    .rect = kRemoveRivalButton,
-                   .label = say({"Without him", "Ohne ihn"}),
+                   .label = say({"Remove", "Entfernen"}),
                    .enabled = rivals.size() > 1});
 }
 
@@ -387,7 +387,7 @@ void EditorScreen::card_spots(std::vector<Spot>& out, const Places& places) cons
     constexpr std::array<Bilingual, editor::kCards> kNames{{{"Hold", "Halten"},
                                                             {"Settle", "Siedeln"},
                                                             {"Destroy", "Vernichten"},
-                                                            {"Ally", "Vertrag"},
+                                                            {"Treaty", "Vertrag"},
                                                             {"Survive", "Ausharren"},
                                                             {"Save", "Sparen"}}};
     for (std::size_t c = 0; c < kNames.size(); ++c) {
@@ -976,7 +976,7 @@ Transition EditorScreen::press(int id) {
     } else if (id >= kRace && id < kRace + static_cast<int>(kEditorRaces)) {
         editor::Plan to = plan();
         (place_->seat == 0 ? to.race : to.rivals[std::min(place_->seat, to.rivals.size()) - 1].race) = id - kRace;
-        change({"another people", "ein anderes Volk"}, std::move(to));
+        change({"another race", "ein anderes Volk"}, std::move(to));
     } else if (id >= kStrength && id < kStrength + static_cast<int>(editor::kStrengths) && place_->seat > 0) {
         editor::Plan to = plan();
         to.rivals[std::min(place_->seat, to.rivals.size()) - 1].strength = static_cast<Strength>(id - kStrength);
@@ -989,7 +989,7 @@ Transition EditorScreen::press(int id) {
         const auto task = editor::new_task(static_cast<Card>(id - kCard), plan(), work().galaxy(), german());
         if (!task) {
             tell(id == kCard + static_cast<int>(Card::ally)
-                     ? say({"None of these peoples signs a treaty with the other but peace.",
+                     ? say({"None of these races signs any treaty with the other except peace.",
                             "Keines dieser Völker schließt mit dem anderen einen Vertrag, nur Frieden."})
                      : say({"There is no free star left for that.", "Dafür ist kein Stern mehr frei."}));
             return Transition::stay();
@@ -1278,7 +1278,7 @@ std::optional<std::pair<std::string, std::string>> EditorScreen::help_of(int id)
         Help{kSeat,
              kSeat + 3,
              {"Who plays?", "Wer spielt?"},
-             {"You choose the people of the player and one to three opponents. Each people can be there once.",
+             {"You choose the race of the player and one to three opponents. Each race can take part only once.",
               "Du wählst das Volk des Spielers und einen bis drei Gegner. Jedes Volk kann nur einmal dabei sein."}},
         Help{kNewGalaxy,
              kGalaxyBefore,
@@ -1310,7 +1310,7 @@ std::optional<std::pair<std::string, std::string>> EditorScreen::help_of(int id)
         Help{kCard + 3,
              kCard + 3,
              {"Treaty", "Vertrag"},
-             {"The player needs a treaty with an opponent: an alliance, peace, trade or research.",
+             {"The player needs a treaty with an opponent: an alliance, non-aggression, trade or research.",
               "Der Spieler braucht einen Vertrag mit einem Gegner: Bündnis, Nichtangriff, Handel oder Forschung."}},
         Help{kCard + 4,
              kCard + 4,

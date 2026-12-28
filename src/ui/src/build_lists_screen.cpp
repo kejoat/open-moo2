@@ -437,7 +437,7 @@ std::string BuildListsScreen::help_text() const {
     }
     if (!row) {
         return german ? "Eine Bauvorlage sagt, was eine Kolonie der Reihe nach bauen soll. NEU legt eine an."
-                      : "A build list says what a colony shall build, in order. NEW makes one.";
+                      : "A build list says what a colony should build, in order. NEW makes one.";
     }
     if (forget_row(*row)) {
         return std::format("{}: {}", german ? "Hier wartet" : "Waiting here", item_names(art_, place_.waiting));

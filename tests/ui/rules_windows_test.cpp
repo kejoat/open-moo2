@@ -362,7 +362,7 @@ TEST_CASE("rules screen: without an own choice Custom says how to get one (#1686
     CHECK_FALSE(desk.rules().custom());
     desk.click(line_of(RulePreset::custom));
     CHECK(desk.rules().state().enabled == recommended());
-    CHECK(desk.rules().bottom_line().find("no own choice yet") != std::string::npos);
+    CHECK(desk.rules().bottom_line().find("no choice of your own yet") != std::string::npos);
 }
 
 TEST_CASE("rules screen: rules that came later are new in an own choice too, and stay so in the file (#1686, #1027)",

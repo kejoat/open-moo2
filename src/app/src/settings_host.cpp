@@ -135,7 +135,7 @@ void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
     rows.back().value = [&session](Language l) { return preset_word(shown_rules(session), l); };
     rows.push_back(
         ui::action_row(kFixesKey, {"Bug fixes...", "Korrekturen..."},
-                       {"Mistakes of the original that are repaired, each with its explanation and a switch.",
+                       {"Bugs of the original that are fixed, each with its explanation and a switch.",
                         "Fehler des Originals, die behoben sind, jeder mit seiner Erklärung und einem Schalter."}));
     rows.back().value = [&session](Language l) {
         return count_words(shown_rules(session), sim::RuleOptionKind::fix, l);
@@ -192,15 +192,17 @@ ui::SettingRow data_language_row(const Session& session) {
         kTextsKey,
         ui::SettingKind::choice,
         {"Texts of the game", "Texte des Spiels"},
-        polish
-            ? ui::Bilingual{"The original was never translated into Polish; English is there. Counts from the next "
-                            "start of the program on.",
-                            "Das Original gab es nie auf Polnisch; Englisch ist da. Gilt ab dem nächsten Start des "
-                            "Programms."}
-            : ui::Bilingual{"Counts from the next start of the program on. Saves stay good, names in them keep their "
-                            "language; recorded turns only play in the language they were played in.",
-                            "Gilt ab dem nächsten Start des Programms. Spielstände bleiben gut, Namen darin behalten "
-                            "ihre Sprache; Aufzeichnungen laufen nur in der Sprache, in der gespielt wurde."},
+        polish ? ui::Bilingual{"The original was never translated into Polish; English is there. Counts from the next "
+                               "start of the program on.",
+                               "Das Original gab es nie auf Polnisch; Englisch ist da. Gilt ab dem nächsten Start des "
+                               "Programms."}
+               : ui::Bilingual{"Counts from the next start of the program on. Your saves still work, "
+                               "names in them keep their "
+                               "language; recorded turns only play in the language they were played in.",
+                               "Gilt ab dem nächsten Start des Programms. Spielstände lassen sich weiter laden, Namen "
+                               "darin "
+                               "behalten "
+                               "ihre Sprache; Aufzeichnungen laufen nur in der Sprache, in der gespielt wurde."},
         [choices](const ComfortSettings& v) {
             const int number = v.data_language == DataLanguage::automatic ? 0 : 1 + static_cast<int>(v.data_language);
             return std::ranges::find(*choices, number, &ui::SettingChoice::value) != choices->end() ? number : 0;
@@ -337,7 +339,7 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
 
 std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHost& host, const DisplayRows* display) {
     if (row.topic == kProgramTopic) {
-        return ui::Bilingual{"Counts only until you quit: at the start the command line decides.",
+        return ui::Bilingual{"Applies only until you quit: at the next start the command line decides again.",
                              "Gilt nur, bis du das Spiel beendest: Beim Start entscheidet die Befehlszeile."};
     }
     if (display != nullptr) {
