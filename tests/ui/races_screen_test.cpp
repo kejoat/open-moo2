@@ -206,6 +206,7 @@ TEST_CASE("races screen: the wheel with a spy mode held orders nothing on the ne
             mode = {picture, picture};
         }
     }
+    art->return_pressed = picture;  // without its picture RETURN is no button
     sim::RacesView view;
     for (std::uint8_t i = 0; i < 2 * sim::kRacePanels; ++i) {
         sim::RaceRow row;
@@ -233,6 +234,7 @@ TEST_CASE("races screen: the wheel with a spy mode held orders nothing on the ne
     }
     REQUIRE(on);
     ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::RacesScreen>(two_empires(), std::make_shared<ui::RacesArt>()));
     stack.push(std::move(owned));
     stack.handle(mouse(ui::InputEvent::Type::mouse_down, on->x, on->y));
     asked.clear();
@@ -242,4 +244,17 @@ TEST_CASE("races screen: the wheel with a spy mode held orders nothing on the ne
     stack.handle(wheel);
     REQUIRE(screen.state().page == 1);
     CHECK(asked.empty());
+    // Let go over another spy mode, and in a second press over RETURN: the press is used up.
+    for (const render::Point to : {render::Point{on->x, on->y + 100}, render::Point{570, 442}}) {
+        CAPTURE(to.x, to.y);
+        stack.handle(mouse(ui::InputEvent::Type::mouse_move, to.x, to.y));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, to.x, to.y));
+        CHECK(asked.empty());
+        REQUIRE(stack.size() == 2);
+        CHECK(screen.state().mode == ui::RacesMode::none);
+        stack.handle(mouse(ui::InputEvent::Type::mouse_down, on->x, on->y));
+        wheel.wheel = screen.state().page == 1 ? 1 : -1;
+        stack.handle(wheel);
+        asked.clear();
+    }
 }

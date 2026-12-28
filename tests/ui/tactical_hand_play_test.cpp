@@ -1204,3 +1204,60 @@ TEST_CASE("lost press: battle and boarding (#1507)", "[ui][lost-press]") {
                  return std::to_string(dynamic_cast<const ui::TacticalBoardScreen&>(s).marines());
              }});
 }
+
+// Without pictures the panel's buttons are no fields, as with the enlarged boxes: the press finds the map's.
+TEST_CASE("tactical screen: Escape under a press on the options panel gives no order", "[ui][tactical]") {
+    const auto where = [](const ui::TacticalScreen& s) {
+        const sim::TacticalState& state = s.run()->state;
+        return std::array<int, 3>{state.current, state.combat.ships.u8(state.current, sf::grid_x),
+                                  state.combat.ships.u8(state.current, sf::grid_y)};
+    };
+    // A place of the map where a click gives an order.
+    std::optional<render::Point> order;
+    for (std::int32_t y = 40; y < 300 && !order; y += 20) {
+        for (std::int32_t x = 40; x < 600 && !order; x += 20) {
+            const auto probe = open_screen(human_run());
+            ticks_to_wait(*probe);
+            const auto before = where(*probe);
+            (void)click(*probe, {x, y});
+            if (where(*probe) != before) {
+                order = render::Point{x, y};
+            }
+        }
+    }
+    REQUIRE(order);
+    auto owned = open_screen(human_run());
+    ticks_to_wait(*owned);
+    ui::TacticalScreen& screen = *owned;
+    ui::ScreenStack stack;
+    stack.push(std::move(owned));
+    const auto send = [&stack](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = ui::MouseButton::left;
+        stack.handle(e);
+    };
+    const auto slide = [&stack] {
+        for (int k = 0; k < 60; ++k) {
+            stack.tick();
+        }
+    };
+    ui::InputEvent o;
+    o.type = ui::InputEvent::Type::key_down;
+    o.key = ui::Key::character;
+    o.character = 'o';
+    stack.handle(o);
+    slide();
+    REQUIRE(screen.options().is_open());
+    const auto before = where(screen);
+    send(ui::InputEvent::Type::mouse_down, *order);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    stack.handle(escape);
+    slide();
+    REQUIRE_FALSE(screen.options().shown());
+    send(ui::InputEvent::Type::mouse_up, *order);
+    CHECK(where(screen) == before);
+}

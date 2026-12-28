@@ -336,6 +336,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "tactical"; }
     // Boxes of the battle come up by themselves.
     [[nodiscard]] std::int64_t shown_page() const override { return box_waiting() ? 1 : ended_ ? 2 : 0; }
+    // The options panel: a press on it is not meant for the map that comes back, nor the other way round.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return options_.shown() ? std::optional<std::int64_t>{0} : std::nullopt;
+    }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     void press_lost() override { right_held_ = false; }

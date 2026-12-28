@@ -746,7 +746,8 @@ void RacesScreen::turn_page(bool on) {
     if (page != state_.page) {
         state_.page = page;
         state_.hover = -1;
-        mode_held_ = false;  // the held mode was one of the other page
+        mode_spent_ = mode_spent_ || mode_held_;  // the held mode was one of the other page
+        mode_held_ = false;
         OPENMOO2_LOG_DEBUG("ui", "races screen: page {} of {}", page + 1, last + 1);
     }
 }
@@ -1021,7 +1022,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_up && (event.button == MouseButton::left || !remake_input())) {
-        mode_held_ = false;
+        mode_held_ = mode_spent_ = false;
     } else if (event.type == InputEvent::Type::mouse_move && mode_held_) {
         choose_spy_mode(event.pos);
     }
@@ -1044,7 +1045,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
             return Transition::stay();
         }
         put_spies_back();
-        mode_held_ = false;
+        mode_held_ = mode_spent_ = false;
         mode_held_ = choose_spy_mode(event.pos);
         if (mode_held_) {
             return Transition::stay();
