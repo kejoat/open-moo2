@@ -336,10 +336,13 @@ std::string keep_pictures(const std::string& stem, const formats::RgbImage& clas
         chosen.empty() ? fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp" / "red-screens" : content::from_utf8(chosen);
     std::error_code ec;
     fs::create_directories(folder, ec);
+    bool written = true;
     const auto write = [&](const char* kind, const formats::RgbImage& picture) {
         const auto png = formats::encode_png_rgb(picture.width, picture.height, picture.rgb);
-        std::ofstream(folder / (stem + kind), std::ios::binary)
-            .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+        std::ofstream file(folder / (stem + kind), std::ios::binary);
+        file.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+        file.close();
+        written = written && !png.empty() && !file.fail();
     };
     write(".classic.png", classic);
     write(".remake.png", remake);
@@ -353,7 +356,7 @@ std::string keep_pictures(const std::string& stem, const formats::RgbImage& clas
         }
         write(".diff.png", diff);
     }
-    return content::to_utf8(folder / stem);
+    return content::to_utf8(folder / stem) + (written ? "" : " (NOT WRITTEN)");
 }
 
 // The first difference between both programs, and what both showed then.

@@ -86,7 +86,9 @@ it (game data). To make a reference again, run the tool named in the README; the
 Variables that only help to look at a failure (they are on the table's `excluded` list):
 
 - `OPENMOO2_SCREEN_DUMP=<folder>` (fleet panel, planets list, research box and audience screen tests): writes our picture
-  (`<capture name>.ours.png`) and a map of the differing pixels (`.diff.png`, red where ours differs) for every case;
+  (`<capture name>.ours.png`) and a map of the differing pixels (`.diff.png`, red where ours differs) for every case.
+  The comparison of a Classic and a Remake save (`classic_same_screens_data_test.cpp`) keeps `.classic.png`,
+  `.remake.png` and `.diff.png` of a difference there, without the variable in `local/tmp/red-screens`;
   the other screen tests have their own dump variables (`OPENMOO2_LEADERS_SCREEN_DUMP`, `OPENMOO2_LANDING_DUMP`, ...).
 - `OPENMOO2_STACK_REPORT=1` (Windows): the test program prints which test case pushed the main thread's stack deeper
   and how much of the 1 MiB it had used then (issue #232).

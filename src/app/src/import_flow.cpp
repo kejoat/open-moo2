@@ -471,6 +471,12 @@ void ImportFlow::run_import() {
                               data_language_word(chosen).code);
         } else {
             files.choose_language(chosen);
+            // The computer's language was passed over because only a part of it is there (#1980): the page says so.
+            const auto own = data_language_of(content::computer_language());
+            if (chosen == DataLanguage::automatic && files.language_reason() == content::LanguageReason::order && own &&
+                *own != files.language() && content::has_language(has, *own)) {
+                languages.in_part = own;
+            }
         }
         std::string warning =
             content::take_classic_texts_warning(result.data_dir, lang, files.language()).value_or(std::string{});

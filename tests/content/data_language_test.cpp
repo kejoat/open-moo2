@@ -4,8 +4,10 @@
 #include "openmoo2/content/data_language.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <set>
@@ -136,6 +138,73 @@ TEST_CASE("data language: the computer's language is not taken when only a part 
     CHECK(c::language_of_data(there, DataLanguage::french, {}, "de").language == DataLanguage::french);
     CHECK(c::language_of_data(there, DataLanguage::automatic, DataLanguage::french, "de").language ==
           DataLanguage::french);
+}
+
+// The rule over every combination: a whole language goes before a partly one, a game that ran in a language before
+// goes on in it, and another one than before comes only with a reason that is true. A language is whole, partly (a file
+// every game needs is missing), without its font file only, or gone.
+TEST_CASE("data language: a whole language goes before a partly one, in every combination (#1980)",
+          "[content][language]") {
+    enum State { whole, partly, no_font, gone };
+    const Languages languages(kAll);
+    std::size_t looked_at = 0;
+    std::vector<std::string> wrong;
+    for (unsigned set = 0; set < 1024; ++set) {  // four states of five languages
+        std::array<State, 5> state{};
+        std::set<std::string, std::less<>> files;
+        for (std::size_t n = 0; n < 5; ++n) {
+            state.at(n) = static_cast<State>((set >> (2 * n)) & 3U);
+            const c::LanguageFiles& f = c::language_files(languages[n]);
+            if (state.at(n) == gone) {
+                continue;
+            }
+            files.insert({std::string{f.e_strings}, std::string{f.h_strings}});
+            files.insert(f.others.begin(), f.others.end());
+            if (state.at(n) == partly) {
+                files.erase(std::string{f.others[0]});
+            }
+            if (state.at(n) != no_font) {
+                files.emplace(f.fonts);
+            }
+        }
+        const c::HasFile there = [&files](std::string_view name) { return files.contains(name); };
+        const auto is_whole = [&state](DataLanguage l) {
+            const State s = state.at(static_cast<std::size_t>(l));
+            return s == whole || s == no_font;
+        };
+        const bool any_whole = std::ranges::any_of(languages, is_whole);
+        const DataLanguage before = c::language_before_the_choice(there);
+        for (const char* computer : {"en", "de", "fr", "es", "it", "pl"}) {
+            for (std::size_t setting = 0; setting <= 5; ++setting) {
+                const DataLanguage chosen = setting < 5 ? languages[setting] : DataLanguage::automatic;
+                const auto got = c::language_of_data(there, chosen, {}, computer);
+                const auto own = openmoo2::data_language_of(computer);
+                ++looked_at;
+                bool right = true;
+                if (chosen != DataLanguage::automatic && c::has_language(there, chosen)) {
+                    right = got.language == chosen && got.reason == c::LanguageReason::chosen;
+                } else if (own && is_whole(*own)) {
+                    right = got.language == *own && got.reason == c::LanguageReason::computer;
+                } else if (own && c::has_language(there, *own)) {  // partly: a whole one, if there is any
+                    right = any_whole ? is_whole(got.language) : got.language == *own;
+                    right = right && (!is_whole(before) || got.language == before);
+                } else {
+                    right = got.language == before;
+                }
+                // Another language than before, and not by choice: the computer's, or the one before is not whole.
+                if (got.language != before && got.reason == c::LanguageReason::order) {
+                    right = right && !is_whole(before);
+                }
+                if (!right) {
+                    wrong.push_back(std::format("set {} computer {} setting {}: {}", set, computer, setting,
+                                                openmoo2::data_language_word(got.language).code));
+                }
+            }
+        }
+    }
+    CHECK(looked_at == 1024U * 6U * 6U);
+    INFO(wrong.size() << " wrong, the first: " << (wrong.empty() ? "" : wrong.front()));
+    CHECK(wrong.empty());
 }
 
 TEST_CASE("data language: a missing file counts for the language that is played only", "[content][language]") {

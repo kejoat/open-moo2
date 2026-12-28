@@ -62,17 +62,23 @@ inline std::filesystem::path unique_root(const std::string& base, const std::fil
 }
 
 // Gives a file or folder of a test another name. A virus scanner or the indexer may hold what was just written for a
-// moment, and Windows refuses the new name then (#1938): tried again for ten seconds, then the error is thrown.
-inline void rename_when_free(const std::filesystem::path& from, const std::filesystem::path& to) {
+// moment, and Windows refuses the new name then (#1938): tried again for ten seconds.
+inline bool try_rename_when_free(const std::filesystem::path& from, const std::filesystem::path& to) noexcept {
     std::error_code ec;
     for (int n = 0; n < 1000; ++n) {
         std::filesystem::rename(from, to, ec);
         if (!ec) {
-            return;
+            return true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    std::filesystem::rename(from, to);
+    return false;
+}
+// The same, and the error is thrown when the name cannot be given.
+inline void rename_when_free(const std::filesystem::path& from, const std::filesystem::path& to) {
+    if (!try_rename_when_free(from, to)) {
+        std::filesystem::rename(from, to);
+    }
 }
 
 }  // namespace openmoo2::test

@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -768,10 +769,10 @@ TEST_CASE("hotseat: the Remake lets nobody sit down without a file and tells whi
         fs::copy_file(start->session.save_dir / "SAVE10.omsave", file, fs::copy_options::overwrite_existing);
         for (const std::string name : {"BUFFER0.LBX", "STARBG.LBX", "RACESTUF.LBX"}) {
             INFO(name << " is missing, one human left: " << alone);
-            fs::rename(data / name, given.folder / name);
+            test::rename_when_free(data / name, given.folder / name);
             const auto t = given.open(file, save::SidecarMode::modern, Language::english, data);
             if (!t) {  // the program does not even start without it
-                fs::rename(given.folder / name, data / name);
+                test::rename_when_free(given.folder / name, data / name);
                 continue;
             }
             const auto sit = [&] { alone ? t->click({320, 300}) : t->click({250, 222}); };
@@ -786,7 +787,7 @@ TEST_CASE("hotseat: the Remake lets nobody sit down without a file and tells whi
                 CHECK(t->session.log.empty());
                 t->session.data_notice.clear();  // the program shows it in a box
             }
-            fs::rename(given.folder / name, data / name);
+            test::rename_when_free(given.folder / name, data / name);
             sit();
             CHECK(t->session.data_notice.empty());
             CHECK(t->here() == 0);

@@ -93,7 +93,8 @@ std::vector<DataLanguage> languages_to_choose(const HasFile& there) {
     for (std::size_t n = 0; n < kDataLanguages; ++n) {
         const auto language = static_cast<DataLanguage>(n);
         const LanguageFiles& f = language_files(language);
-        if (there(f.e_strings) && there(f.fonts) && there(f.h_strings) && std::ranges::all_of(f.others, there)) {
+        // Not the fonts: without a language's own file the game takes the English ones (ui::Assets).
+        if (there(f.e_strings) && there(f.h_strings) && std::ranges::all_of(f.others, there)) {
             out.push_back(language);
         }
     }
@@ -109,17 +110,20 @@ LanguageAnswer language_of_data(const HasFile& there, DataLanguage chosen, std::
         return {*original, LanguageReason::original};
     }
     // The computer's language is not taken when only a part of it is there and another one is whole: nobody has asked
-    // for it, and the game would start with a file missing (#1980).
-    std::optional<DataLanguage> in_part;
+    // for it, and the game would start with a file missing (#1980). Then the first whole one goes in.
     if (const auto own = data_language_of(computer); own && has_language(there, *own)) {
         const std::vector<DataLanguage> whole = languages_to_choose(there);
         if (whole.empty() || std::ranges::find(whole, *own) != whole.end()) {
             return {*own, LanguageReason::computer};
         }
-        in_part = own;
+        for (const DataLanguage language : kOrder) {
+            if (std::ranges::find(whole, language) != whole.end()) {
+                return {language, LanguageReason::order};
+            }
+        }
     }
     for (const DataLanguage language : kOrder) {
-        if (language != in_part && has_language(there, language)) {
+        if (has_language(there, language)) {
             return {language, LanguageReason::order};
         }
     }
