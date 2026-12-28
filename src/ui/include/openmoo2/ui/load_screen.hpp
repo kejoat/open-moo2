@@ -60,7 +60,9 @@ struct LoadLine {
 struct LoadLines {
     std::string title{};  // the place
     std::string note{};   // below the list
+    std::string path{};   // in the note's place when there is no note: of a path that is too long the end is shown
     std::vector<LoadLine> lines{};
+    bool gone = false;  // the chosen playthrough has no save left: back to the playthroughs
 };
 // A place saves can come from.
 struct LoadPlace {
@@ -113,6 +115,14 @@ public:
     virtual void leave_folder() = 0;  // one up
     virtual void take_folder() = 0;   // its saves become the list
 };
+
+// What is written below the list: at most two lines, a path takes one of them. A note that does not fit there stands
+// in the list itself when that is empty, so no sentence is cut off (#2093).
+struct LoadNote {
+    std::vector<std::string> lines{};
+    bool in_list = false;
+};
+[[nodiscard]] LoadNote load_note(const NativePainter& painter, bool path_shown, bool list_empty, std::string_view note);
 
 // ---- places (screen pixels) ----
 inline constexpr MetalPanel kLoadPanel{{141, 22}, {kMetalPieceWidth, kMetalPieceHeight}};

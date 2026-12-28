@@ -25,6 +25,7 @@ constexpr std::size_t kEmptySlotString = 0x184;
 constexpr std::int32_t kListHeight = 310;  // ten saves of 31 rows, as in the original's list
 constexpr std::int32_t kRuleHeight = 3;
 constexpr std::int32_t kNoteDown = kListHeight + 9, kNotePitch = 16;
+constexpr std::int32_t kNoteInList = 40;  // a long note in an empty list
 constexpr std::int32_t kTextLeft = 10;
 constexpr std::int32_t kTextRight = 24;  // from the right edge: the scroll bar has its room there also when it is away
 constexpr std::int32_t kScrollRight = 17;
@@ -59,27 +60,39 @@ void draw_folder_sign(NativePainter& painter, render::Point at) {
     s.fill_rect({at.x + 1, at.y + 3, 9, 1}, painter.colour(kLabel.shade));
 }
 
-// Two lines below the list. Of a path that is too long the end is shown.
-void draw_note(NativePainter& painter, std::string_view path, std::string_view note) {
+// Below the list: the path, of which the end is shown when it is too long, and the note.
+void draw_note(NativePainter& painter, std::string_view path, std::string_view note, bool list_empty = false) {
     const render::Rect list = kLoadPanel.list();
     const std::int32_t room = list.w - 2 * kTextLeft;
     render::Point at{list.x + kTextLeft, list.y + kNoteDown};
-    std::size_t most = 2;
     if (!path.empty()) {
         painter.text(kLabel, at, tail_fitting(painter, kLabel, std::string{path}, room));
         at.y += kNotePitch;
-        most = 1;
     }
-    for (const std::string& line : painter.wrap(kHint, note, room)) {
-        if (most-- == 0) {
-            break;
-        }
+    const LoadNote out = load_note(painter, !path.empty(), list_empty, note);
+    if (out.in_list) {
+        at.y = list.y + kNoteInList;
+    }
+    for (const std::string& line : out.lines) {
         painter.line(kHint, at, line);
         at.y += kNotePitch;
     }
 }
 
 }  // namespace
+
+LoadNote load_note(const NativePainter& painter, bool path_shown, bool list_empty, std::string_view note) {
+    LoadNote out{.lines = painter.wrap(kHint, note, kLoadPanel.list().w - 2 * kTextLeft)};
+    const std::size_t most = path_shown ? 1 : 2;
+    if (out.lines.size() > most) {
+        if (list_empty) {
+            out.in_list = true;
+        } else {
+            out.lines.resize(most);
+        }
+    }
+    return out;
+}
 
 Expected<std::shared_ptr<const LoadArt>, std::string> load_load_art(Assets& assets) {
     auto metal = load_metal_art(assets);
@@ -177,6 +190,12 @@ void LoadScreen::refresh() {
         case LoadPage::folders:
             folder_ = host_->folder();
             break;
+    }
+    if (page_ == LoadPage::saves && saves_.gone && through_games_) {
+        chosen_ = 0;  // never a page of empty slots without a word (#2095)
+        owes_taken_ = false;
+        open(LoadPage::games);
+        return;
     }
     scroller_.set_total(line_count());
     const bool folders = page_ == LoadPage::folders;
@@ -486,6 +505,8 @@ void LoadScreen::draw_games(NativePainter& painter) const {
     constexpr std::int32_t kMapDown = 9, kTitleDown = 7, kLinesDown = 24, kLinePitch = 14;
     constexpr render::Size kMap{100, 80};
     const std::int32_t left = list.x + kTextLeft + kMap.w + 10, right = list.x + list.w - kTextRight;
+    const bool empty = games_.games.empty();
+    const bool note_in_list = load_note(painter, false, empty, games_.note).in_list;
     // Cut at the edge: a ruler and a campaign can have long names.
     const auto cut = [&painter](const TextLook& look, std::string text, std::int32_t room) {
         while (!text.empty() && painter.line_width(look, text) > room) {
@@ -497,7 +518,9 @@ void LoadScreen::draw_games(NativePainter& painter) const {
         const std::int32_t y = load_row_rect(page_, v).y;
         const std::size_t i = scroller_.first() + v;
         if (i >= games_.games.size()) {
-            painter.line(kDim, {list.x + kTextLeft, y + kTitleDown}, art_->empty_line);
+            if (!note_in_list) {
+                painter.line(kDim, {list.x + kTextLeft, y + kTitleDown}, art_->empty_line);
+            }
             continue;
         }
         const LoadGame& game = games_.games[i];
@@ -512,17 +535,21 @@ void LoadScreen::draw_games(NativePainter& painter) const {
                          cut(small, game.lines[n], right - left));
         }
     }
-    draw_note(painter, {}, games_.note);
+    draw_note(painter, {}, games_.note, empty);
 }
 
 void LoadScreen::draw_saves(NativePainter& painter) const {
     const render::Rect list = kLoadPanel.list();
     const std::int32_t left = list.x + kTextLeft, right = list.x + list.w - kTextRight;
+    const bool empty = saves_.lines.empty();
+    const bool note_in_list = load_note(painter, false, empty, saves_.note).in_list;
     for (std::size_t v = 0; v < scroller_.visible(); ++v) {
         const std::int32_t y = load_row_rect(page_, v).y;
         const std::size_t i = scroller_.first() + v;
         if (i >= saves_.lines.size()) {
-            painter.line(kDim, {left, y + kNameDown}, art_->empty_line);
+            if (!note_in_list) {
+                painter.line(kDim, {left, y + kNameDown}, art_->empty_line);
+            }
             continue;
         }
         const LoadLine& line = saves_.lines[i];
@@ -540,7 +567,7 @@ void LoadScreen::draw_saves(NativePainter& painter) const {
         const PixelImage& icon = art_->icons.at(std::min<std::size_t>(line.row.icon, art_->icons.size() - 1));
         painter.image(icon, {right - icon.size.w, y + kLineDown - 2});
     }
-    draw_note(painter, {}, saves_.note);
+    draw_note(painter, saves_.path, saves_.note, empty);
 }
 
 void LoadScreen::draw_places(NativePainter& painter) const {
@@ -576,7 +603,8 @@ void LoadScreen::draw_folder(NativePainter& painter) const {
         painter.text(look, {left, y + kTextDown}, shortened(painter, look, line.name, room));
     }
     constexpr Bilingual kComputer{"This computer", "Dieser Computer"};
-    draw_note(painter, folder_.path.empty() ? kComputer.in(language_) : std::string_view{folder_.path}, folder_.note);
+    draw_note(painter, folder_.path.empty() ? kComputer.in(language_) : std::string_view{folder_.path}, folder_.note,
+              folder_.lines.empty());
 }
 
 void LoadScreen::draw(Surface& surface) {

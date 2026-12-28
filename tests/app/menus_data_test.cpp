@@ -15,6 +15,7 @@
 
 #include "../campaign/campaign_support.hpp"
 #include "../held_file.hpp"
+#include "../long_folder.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
@@ -31,6 +32,7 @@
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -1506,6 +1508,110 @@ TEST_CASE("menus: LOAD shows the playthroughs first in the Remake, Classic keeps
             click_in(p.stack, ui::load_button_rect(0));
             CHECK(page->page() == ui::LoadPage::saves);
             CHECK(page->saves().lines.size() == 3);
+        }
+    }
+}
+
+// What the page says of a folder it cannot use stands there whole, in both languages, also with larger boxes (#2093,
+// #2094), and the save that is gone leads back to the playthroughs (#2095).
+TEST_CASE("menus: LOAD says the whole sentence of a folder that cannot be used (needs data)",
+          "[app][menus][data][load-page]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-load-note");
+    fs::remove_all(dir);
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        const std::string tongue = german ? "de" : "en";
+        fs::create_directories(dir / "inner");
+        const auto open = [&](Program& p, const fs::path& last) {
+            p.session.language = language;
+            p.session.save_dir = dir / "none";
+            p.session.options.load_folder = content::to_utf8(last);
+            auto list = app::open_load_list(p.options, p.session);
+            REQUIRE(list.has_value());
+            p.stack.push(std::move(*list));
+            const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
+            REQUIRE(page != nullptr);
+            click_in(p.stack, ui::load_button_rect(1));
+            REQUIRE(page->page() == ui::LoadPage::places);
+            return page;
+        };
+        const auto go_to = [&](Program& p, const ui::LoadScreen* page, const std::string& title) {
+            const auto found = std::ranges::find(page->places(), title, &ui::LoadPlace::title);
+            REQUIRE(found != page->places().end());
+            const auto at = static_cast<std::size_t>(found - page->places().begin());
+            click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, at));
+        };
+        // Every word of the note is drawn.
+        const auto whole = [&](Program& p, const std::string& note, bool path_shown) {
+            const auto art = ui::load_load_art(*p.session.assets);
+            REQUIRE(art.has_value());
+            ui::Surface surface;
+            const ui::NativePainter painter(surface, (*art)->metal->palette, (*art)->metal->fonts.get());
+            const ui::LoadNote out = ui::load_note(painter, path_shown, true, note);
+            std::string drawn;
+            for (const std::string& line : out.lines) {
+                drawn += (drawn.empty() ? "" : " ") + line;
+            }
+            CHECK(drawn == render::utf8_to_font_text(note));
+            const ui::LoadNote below = ui::load_note(painter, path_shown, false, note);
+            CHECK((out.in_list || below.lines.size() == out.lines.size()));
+        };
+        const auto picture = [&](Program& p, const std::string& name) {
+            ui::Surface surface;
+            p.stack.draw(surface);
+            dump(surface, name + "-" + tongue);
+        };
+        const std::string last = german ? "Letzter Ordner" : "Last Folder";
+        {
+            INFO(tongue << ": a folder that is gone, on the page of its saves");
+            Program p(data, false);
+            const auto* page = open(p, dir / "gone");
+            go_to(p, page, last);
+            REQUIRE(page->page() == ui::LoadPage::saves);
+            whole(p, page->saves().note, false);
+            picture(p, "load-gone-saves");
+        }
+        {
+            INFO(tongue << ": a folder that goes while the player walks");
+            Program p(data, false);
+            const auto* page = open(p, dir);
+            click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, page->places().size() - 1));
+            REQUIRE(page->page() == ui::LoadPage::folders);
+            const auto inner = std::ranges::find(page->folder().lines, "inner", &ui::FolderLine::name);
+            REQUIRE(inner != page->folder().lines.end());
+            const auto at = static_cast<std::size_t>(inner - page->folder().lines.begin());
+            fs::remove(dir / "inner");
+            click_in(p.stack, ui::load_row_rect(ui::LoadPage::folders, at));
+            whole(p, page->folder().note, true);
+            picture(p, "load-gone-folder");
+            ui::set_access_look(AccessSettings{.large_boxes = true}, language);
+            picture(p, "load-gone-folder-large");
+            ui::set_access_look(AccessSettings{}, language);
+        }
+        {
+            INFO(tongue << ": a path too long for this Windows");
+            const LongPathsAssumedOff off;
+            Program p(data, false);
+            const auto* page = open(p, test::long_folder(dir / "far"));
+            go_to(p, page, last);
+            whole(p, page->saves().note, false);
+            whole(p, page->saves().note, true);
+            picture(p, "load-too-long");
+        }
+        if (long_paths_usable()) {
+            INFO(tongue << ": a folder far down is shown with the end of its path");
+            const fs::path deep = test::long_folder(dir / "far");
+            fs::create_directories(deep / "inner");
+            Program p(data, false);
+            const auto* page = open(p, deep);
+            click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, page->places().size() - 1));
+            REQUIRE(page->page() == ui::LoadPage::folders);
+            picture(p, "load-deep-folder");
+            fs::remove_all(dir / "far");
         }
     }
 }

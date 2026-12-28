@@ -17,6 +17,9 @@ target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2W
 find_package(openmoo2-lua CONFIG REQUIRED)
 target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
 openmoo2_configure_target(openmoo2_tests)
+if(MSVC)
+    target_sources(openmoo2_tests PRIVATE long_paths.manifest)
+endif()
 # The room for scripts with a realloc that can refuse: only a program of its own can replace it.
 set(OPENMOO2_ROOM_DIR "${PROJECT_SOURCE_DIR}/src/scripting")
 add_executable(openmoo2_script_refusal_tests scripting/refusal/refused_requests.cpp quiet_crt_dialogs.cpp

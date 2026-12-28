@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- Arguments, environment variables and file paths are UTF-8 whatever the system's code page is (Windows 10 1903+):
-     a user name or a folder with letters outside that code page stays usable (#292). -->
+     a user name or a folder with letters outside that code page stays usable (#292). And paths may be longer than 260
+     letters where Windows has them switched on (#2094, core/long_path.hpp). -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
     </windowsSettings>
   </application>
 </assembly>

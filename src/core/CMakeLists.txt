@@ -28,6 +28,7 @@ openmoo2_add_module(core SOURCES
     src/run_on_stack.cpp
     src/utf8.cpp
     src/read_file.cpp
+    src/long_path.cpp
     src/game_format.cpp
     src/german_names.cpp
     src/build_lists.cpp
