@@ -320,6 +320,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     }
     // Arc words and the headings of the boxes.
     art->texts.german = assets.language() == 1;
+    art->texts.small_word = assets.language() == 0;
     for (std::size_t k = 0; k < art->texts.arcs.size(); ++k) {
         if (auto m = assets.language_message("KENTEXT.LBX", 3 + k)) {
             art->texts.arcs[k] = *m;
@@ -465,7 +466,9 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
             static_cast<int>(row) == look.hover_weapon ? flashing : make_style(2, kOrange, 2);
         print(surface, fonts, table_body, 85, y, weapon_name(tx, w));
         print_right(surface, fonts, table_body, 49, y, std::format("{}", w.count));
-        if (w.damage_text) {  // the word stands in the small font
+        if (w.damage_text && !tx.small_word) {  // the original asks for the English word (seen in French and Italian)
+            print_centered(surface, fonts, table_body, 267 + at.figure_x(0), y, tx.h_string(kHSpecialWord));
+        } else if (w.damage_text) {
             render::TextStyle small = table_body;
             small.font = 1;
             small.hspace = render::TextStyle{}.hspace;

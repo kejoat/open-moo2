@@ -6,15 +6,21 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "field_stack.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 #include "width_change.hpp"
@@ -518,6 +524,50 @@ TEST_CASE("ship design screen: no help while a refusal is open (#1326)", "[ui][s
     s.handle(key(ui::Key::escape));
     CHECK(s.warning().empty());
     CHECK_FALSE(s.help().areas.empty());
+}
+
+TEST_CASE("ship design screen: the word for a damage of its own is small in English data only (#2141)",
+          "[ui][ship_design]") {
+    // Letters that are bars, as high as the number of their font says.
+    auto fonts = std::make_shared<render::FontSet>();
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        render::FontFace& face = fonts->faces[f];
+        face.height = 8;
+        face.advance.fill(4);
+        for (std::uint8_t y = 0; y < f + 2; ++y) {
+            face.glyphs['m'].push_back({1, y, 1});
+        }
+    }
+    sim::ShipDesignView view;
+    view.weapons.push_back({.weapon = 1, .count = 1, .damage_text = true});
+    // The screen with this word in the column of the damage (string 101), or with none.
+    const auto drawn = [&](const std::string& word, bool english) {
+        formats::StringTable strings;
+        strings.strings.assign(200, "");
+        strings.strings[101] = word;
+        ui::ShipDesignArt art;
+        art.fonts = fonts;
+        art.texts.h = std::make_shared<formats::StringTable>(std::move(strings));
+        art.texts.small_word = english;
+        ui::Surface surface;
+        ui::draw_ship_design(surface, art, view);
+        const auto now = surface.pixels().pixels();
+        return std::vector<std::uint8_t>{now.begin(), now.end()};
+    };
+    // How many rows the word takes, its outline too.
+    const auto rows = [&](bool english) {
+        const auto without = drawn("", english);
+        const auto with = drawn("m", english);
+        std::set<std::size_t> found;
+        for (std::size_t k = 0; k < with.size(); ++k) {
+            if (with[k] != without[k]) {
+                found.insert(k / 640);
+            }
+        }
+        return found.size();
+    };
+    REQUIRE(rows(true) >= 3);
+    CHECK(rows(false) == rows(true) + 1);
 }
 
 TEST_CASE("design list scrolling: short lists stay, long ones end at their last row", "[ui][ship_design]") {

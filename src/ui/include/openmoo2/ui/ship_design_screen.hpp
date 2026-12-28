@@ -65,6 +65,7 @@ struct ShipDesignTexts {
     std::string special_taken_short{};            // the same for two systems of one name (message 66)
     std::string special_excluded{};               // format: article, name, article, name (message 67)
     bool german = false;                          // the language of our own two headings
+    bool small_word = true;                       // English data: the word for a damage of its own stands in font 1
     std::string no_arc{};                         // format: weapons of this kind have no arc (message 79)
 
     [[nodiscard]] std::string h_string(std::size_t number) const;
