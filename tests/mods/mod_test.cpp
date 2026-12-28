@@ -155,7 +155,8 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
     }
     CHECK(changed("sounds/33.wav", "x").mod->sounds == 1);
     // One such file reads right, too: no "1 files" (#1936).
-    CHECK(says(changed("sounds/33.wav", "x"), "files with names, sounds or pictures that are left out: 1."));
+    CHECK(says(changed("sounds/33.wav", "x").problems.front().text.en,
+               "Files with names, sounds or pictures that are left out: 1."));
     CHECK(says(mistake(test::read_mod(mod_files("test.new", "", {}, "1.0.0", R"("needs_game": "99.0.0")"))),
                "this mod needs OpenMOO2 99.0.0"));
     CHECK(says(mistake(test::read_mod(mod_files("test.self", "", R"("after": ["test.self"])"))),
