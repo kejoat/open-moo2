@@ -188,14 +188,14 @@ constexpr std::array kConditions{
 };
 // Known to the format, not to this version.
 constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
-constexpr std::array<std::string_view, 7> kLaterEffects{"scene",      "give_leader", "hand_over_star", "spawn_monster",
-                                                        "game_event", "allow",       "forbid"};
+constexpr std::array<std::string_view, 6> kLaterEffects{"give_leader", "hand_over_star", "spawn_monster",
+                                                        "game_event",  "allow",          "forbid"};
 // The names of the effects, for the one that is misspelt.
-constexpr std::array<std::string_view, 19> kEffects{
-    "message",      "show_goal",   "end_goal",        "set_flag",       "add",
-    "end_map",      "give_money",  "reveal_star",     "create_ships",   "remove_group",
-    "remove_ships", "order",       "give_technology", "give_building",  "create_colony",
-    "set_treaty",   "declare_war", "lock_treaty",     "change_relation"};
+constexpr std::array<std::string_view, 20> kEffects{
+    "message",       "scene",        "show_goal",   "end_goal",        "set_flag",
+    "add",           "end_map",      "give_money",  "reveal_star",     "create_ships",
+    "remove_group",  "remove_ships", "order",       "give_technology", "give_building",
+    "create_colony", "set_treaty",   "declare_war", "lock_treaty",     "change_relation"};
 // What the sentences are about, in both languages.
 constexpr What kCondition{"a condition", "eine Bedingung"};
 constexpr What kFile{"the file", "die Datei"};
@@ -222,6 +222,10 @@ constexpr What kEnding{"an ending", "ein Ende"};
 constexpr What kStation{"a station", "eine Station"};
 constexpr What kSequence{"a sequence", "eine Folge (\"sequence\")"};
 constexpr What kStep{"a step of a sequence", "ein Schritt einer Folge"};
+constexpr What kScene{"a scene", "eine Szene (\"scenes\")"};
+constexpr What kRoom{"a room", "ein Raum (\"room\")"};
+constexpr What kTalkLine{"a line of a talk", "eine Zeile eines Gesprächs"};
+constexpr What kSpeaker{"\"by\"", "\"by\""};
 constexpr What kFork{"a choice", "eine Entscheidung (\"choice\")"};
 constexpr What kForkOption{"an option of a choice", "eine Möglichkeit einer Entscheidung"};
 constexpr What kAuthor{"an author", "ein Autor"};
@@ -794,6 +798,10 @@ private:
             if (const JsonValue* m = need(v, "text", what)) {
                 out.text = key_of(*m, "text");
             }
+        } else if (name == "scene") {
+            only(v, what, {"do", "scene"});
+            out.kind = CampaignOrderKind::show_scene;
+            out.ref = id_in(v, "scene", what);
         } else if (name == "show_goal") {
             only(v, what, {"do", "goal"});
             out.kind = CampaignOrderKind::show_goal;
@@ -1463,6 +1471,179 @@ private:
         }
     }
 
+    // ---- somebody speaks ----
+    // Where he does: "scene" names the room, "race" and "leader" say whose it is. The same members stand in "room" of a
+    // scene and in a step of a sequence.
+    Room room(const JsonValue& v, What what) {
+        Room out;
+        const JsonValue* const name = need(v, "scene", what);
+        if (name == nullptr) {
+            return out;
+        }
+        out.kind = word<RoomKind>(*name, "scene",
+                                  {{"audience", RoomKind::audience},
+                                   {"news", RoomKind::news},
+                                   {"invaders", RoomKind::invaders},
+                                   {"council", RoomKind::council},
+                                   {"leader", RoomKind::leader}});
+        if (out.kind == RoomKind::audience) {
+            out.race = need_whole(v, "race", what, 0, kRaces - 1);
+        } else if (out.kind == RoomKind::council) {
+            out.race = whole_in(v, "race", kRaces - 1, -1);
+        } else if (const JsonValue* m = v.find("race")) {
+            both(m->line, "\"race\" is for the rooms \"audience\" and \"council\" only",
+                 "\"race\" gibt es nur in den Räumen \"audience\" und \"council\"");
+        }
+        if (out.kind == RoomKind::leader) {
+            out.leader = need_whole(v, "leader", what, 0, kMaxLeader);
+        } else if (const JsonValue* m = v.find("leader")) {
+            both(m->line, "\"leader\" is for the room \"leader\" only; who speaks stands in \"by\"",
+                 "\"leader\" gibt es nur im Raum \"leader\"; wer spricht, steht in \"by\"");
+        }
+        return out;
+    }
+
+    // Who does: the id of an empire, a leader's number, or a name of the author's.
+    Speaker speaker(const JsonValue& v) {
+        Speaker out;
+        const JsonValue* const by = v.find("by");
+        if (by == nullptr) {
+            return out;
+        }
+        if (!by->is_object()) {
+            if (!by->is_string()) {
+                both(by->line,
+                     std::format(
+                         "\"by\" must be the id of an empire, {{ \"leader\": 12 }} or {{ \"name\": \"a.text\" }}, "
+                         "not {}",
+                         json_excerpt(*by)),
+                     std::format("\"by\" muss die id eines Reichs sein, {{ \"leader\": 12 }} oder {{ \"name\": "
+                                 "\"ein.text\" }}, nicht {}",
+                                 json_excerpt(*by)));
+                return out;
+            }
+            out.empire = id_of(*by, "by");
+            return out;
+        }
+        only(*by, kSpeaker, {"leader", "name"});
+        const JsonValue* const leader = by->find("leader");
+        const JsonValue* const name = by->find("name");
+        if ((leader == nullptr) == (name == nullptr)) {
+            both(by->line, "\"by\" needs a \"leader\" or a \"name\", one of them",
+                 "\"by\" braucht \"leader\" oder \"name\", eines davon");
+        } else if (leader != nullptr) {
+            out.leader = static_cast<int>(whole(*leader, "leader", 0, kMaxLeader));
+        } else {
+            out.name = key_of(*name, "name");
+        }
+        return out;
+    }
+
+    // The list "scenes" at the top of the file.
+    void scenes(const JsonValue& v, Campaign& out) {
+        for (const JsonValue& s : list(v, "scenes", 0, kMaxScenes)) {
+            if (!object(s, kScene)) {
+                continue;
+            }
+            conditions_ = 0;
+            only(s, kScene, {"id", "room", "talk", "answers"});
+            if (const JsonValue* m = s.find("answers")) {
+                later(m->line, {"\"answers\" of a scene", "\"answers\" einer Szene"});
+            }
+            Scene scene{.id = id_in(s, "id", kScene), .line = s.line};
+            if (const JsonValue* m = s.find("room"); m != nullptr && object(*m, kRoom)) {
+                only(*m, kRoom, {"scene", "race", "leader"});
+                scene.room = room(*m, kRoom);
+            }
+            for (const JsonValue& l : list(s, "talk", 1, kMaxTalk)) {
+                if (!object(l, kTalkLine)) {
+                    continue;
+                }
+                only(l, kTalkLine, {"by", "text", "when"});
+                TalkLine line{.by = speaker(l), .line = l.line};
+                if (const JsonValue* m = need(l, "text", kTalkLine)) {
+                    line.text = key_of(*m, "text");
+                }
+                line.when = known_condition(l, "when", Knows::story);
+                scene.talk.push_back(std::move(line));
+            }
+            out.scenes.push_back(std::move(scene));
+        }
+    }
+
+    // One step of a sequence; what it may say depends on what it shows.
+    std::optional<Step> step_of(const JsonValue& v) {
+        const JsonValue* const show = need(v, "show", kStep);
+        if (show == nullptr) {
+            return std::nullopt;
+        }
+        constexpr std::array<std::string_view, 2> kLaterSteps{"picture", "video"};
+        if (show->is_string() && std::ranges::find(kLaterSteps, show->string) != kLaterSteps.end()) {
+            later(show->line,
+                  Said{std::format("a step \"{}\"", show->string), std::format("ein Schritt \"{}\"", show->string)});
+            return std::nullopt;
+        }
+        Step out{.line = v.line};
+        out.kind = word<StepKind>(*show, "show",
+                                  {{"text", StepKind::text},
+                                   {"game_scene", StepKind::room},
+                                   {"game_video", StepKind::clip},
+                                   {"scene", StepKind::scene}});
+        later_members(v, kStep, {"picture", "voice", "music", "move", "seconds"});
+        out.when = known_condition(v, "when", Knows::story);
+        switch (out.kind) {
+            case StepKind::text:
+                only(v, kStep, {"show", "text", "when", "picture", "voice", "music", "move", "seconds"});
+                break;
+            case StepKind::room:
+                only(v, kStep,
+                     {"show", "scene", "race", "leader", "by", "text", "when", "picture", "voice", "music", "move",
+                      "seconds"});
+                out.room = room(v, kStep);
+                out.by = speaker(v);
+                if (!out.by.empire.empty()) {
+                    both(v.line,
+                         std::format("\"by\" names the empire {}, but between two maps there is none: write "
+                                     "{{ \"name\": \"a.text\" }} or {{ \"leader\": 12 }}",
+                                     out.by.empire),
+                         std::format("\"by\" nennt das Reich {}, aber zwischen zwei Karten gibt es keines: Schreib "
+                                     "{{ \"name\": \"ein.text\" }} oder {{ \"leader\": 12 }}",
+                                     out.by.empire));
+                }
+                break;
+            case StepKind::clip:
+                only(v, kStep, {"show", "clip", "text", "when", "picture", "voice", "music", "move", "seconds"});
+                out.clip = clip_of(v);
+                out.text = key_in(v, "text");
+                return out;
+            case StepKind::scene:
+                only(v, kStep, {"show", "scene", "when", "picture", "voice", "music", "move", "seconds"});
+                out.scene = id_in(v, "scene", kStep);
+                return out;
+        }
+        const JsonValue* const text = need(v, "text", kStep);
+        out.text = text == nullptr ? std::string{} : key_of(*text, "text");
+        return out;
+    }
+    // The clip of a step by our own name, as its place in the list.
+    int clip_of(const JsonValue& v) {
+        const JsonValue* const m = need(v, "clip", kStep);
+        if (m == nullptr) {
+            return -1;
+        }
+        const std::string_view name = m->is_string() ? std::string_view{m->string} : std::string_view{};
+        const auto found = std::ranges::find(kClipNames, name);
+        if (found != kClipNames.end()) {
+            return static_cast<int>(found - kClipNames.begin());
+        }
+        if (room_for(problems_, false)) {
+            const Said help = instead_of(name, kClipNames);
+            both(m->line, std::format("there is no clip {}{}", json_excerpt(*m), help.en),
+                 std::format("es gibt keinen Film {}{}", json_excerpt(*m), help.de));
+        }
+        return -1;
+    }
+
     void sequence_station(const JsonValue& v, Station& s) {
         conditions_ = 0;
         only(v, kSequence, {"id", "kind", "title", "at", "steps", "then", "links"});
@@ -1470,23 +1651,8 @@ private:
             if (!object(step, kStep)) {
                 continue;
             }
-            const JsonValue* const show = need(step, "show", kStep);
-            if (show == nullptr) {
-                continue;
-            }
-            constexpr std::array<std::string_view, 4> kLaterSteps{"picture", "game_scene", "game_video", "video"};
-            if (show->is_string() && std::ranges::find(kLaterSteps, show->string) != kLaterSteps.end()) {
-                later(show->line, Said{std::format("a step \"{}\"", show->string),
-                                       std::format("ein Schritt \"{}\"", show->string)});
-                continue;
-            }
-            (void)word<bool>(*show, "show", {{"text", true}});
-            later_members(step, kStep, {"picture", "voice", "music", "move", "seconds"});
-            only(step, kStep, {"show", "text", "when", "picture", "voice", "music", "move", "seconds"});
-            if (const JsonValue* m = need(step, "text", kStep)) {
-                s.sequence.steps.push_back({.text = key_of(*m, "text"),
-                                            .when = known_condition(step, "when", Knows::story),
-                                            .line = step.line});
+            if (auto read = step_of(step)) {
+                s.sequence.steps.push_back(std::move(*read));
             }
         }
         s.sequence.then = story_effects(v);
@@ -1978,7 +2144,7 @@ private:
         format(v);
         only(v, kFile,
              {"$schema", "format", "format_version", "package", "start", "saving", "player", "difficulty", "rules",
-              "choices", "variables", "script", "nodes"});
+              "choices", "variables", "script", "scenes", "nodes"});
         package(v, out);
         start(v, out);
         out.saving =
@@ -1995,6 +2161,7 @@ private:
                      std::format("\"script\" muss \"{}\" sein, nicht {}", kScriptFile, json_excerpt(*m)));
             }
         }
+        scenes(v, out);
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
         }
@@ -2102,6 +2269,11 @@ std::string Problem::sentence(bool german) const {
 const Station* Campaign::station(std::string_view wanted) const noexcept {
     const auto found = std::ranges::find(stations, wanted, &Station::id);
     return found == stations.end() ? nullptr : &*found;
+}
+
+const Scene* Campaign::scene(std::string_view wanted) const noexcept {
+    const auto found = std::ranges::find(scenes, wanted, &Scene::id);
+    return found == scenes.end() ? nullptr : &*found;
 }
 
 ReadResult read_campaign(std::string_view json, std::string_view file, FilesFrom from) {

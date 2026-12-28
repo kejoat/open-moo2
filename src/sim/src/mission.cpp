@@ -736,7 +736,19 @@ bool fits_mission(const Mission& mission, const MissionState& state) noexcept {
             return false;
         }
     }
+    for (auto s = state.scenes.begin(); s != state.scenes.end(); ++s) {
+        if (s->scene < 0 || s->scene >= mission.scenes || s->turn < 0 ||
+            std::ranges::find(state.scenes.begin(), s, s->scene, &WaitingScene::scene) != s) {
+            return false;
+        }
+    }
     return true;
+}
+
+void scene_heard(MissionState& state) {
+    if (!state.scenes.empty()) {
+        state.scenes.erase(state.scenes.begin());
+    }
 }
 
 std::string apply_campaign_order(TurnState& game, const Mission& mission, MissionState& state,
@@ -754,6 +766,15 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
         case CampaignOrderKind::message:
             tell(step,
                  {.kind = MissionNews::Kind::message, .who = order.who, .text = order.text, .script = order.script});
+            return {};
+        case CampaignOrderKind::show_scene:
+            if (order.index < 0 || order.index >= mission.scenes) {
+                return std::format("there is no scene {}", order.index);
+            }
+            // One that still waits is not told twice (an event that comes every turn while nobody looks).
+            if (std::ranges::find(state.scenes, order.index, &WaitingScene::scene) == state.scenes.end()) {
+                state.scenes.push_back({.scene = order.index, .turn = mission_turn(game)});
+            }
             return {};
         case CampaignOrderKind::show_goal:
         case CampaignOrderKind::end_goal: {

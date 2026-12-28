@@ -48,6 +48,7 @@ on the map, its lists and boxes and in a battle only. "Before" = the save holds 
 | space battle | `tactical` | every order at once | yes, F9 too | before, with every order | game menu |
 | council | `council` | when the screen closes, not at the vote | yes | before, the council from its beginning | goes on |
 | windows that tell: invaders, news, reports, arrival, leader's level, spies, statement, summary | `invader-room`, `news`, `notice-box`, `arrival-report`, `leader-notice`, `science`, `audience`, `turn-summary` | read when it **opens** | yes | the game before the window (Remake) | closes |
+| somebody of a campaign speaks (#1937), behind the news and the messages of the turn | `room-audience`, `room-news`, `room-invaders`, `room-council`, `portrait-box`, `titled-box` | read when the talk is **over** or left | yes | the game; the talk comes again from its first line | leaves the talk |
 | windows that ask: landing, research, race picks, leader, settling, request of an empire, idle or conquered colony | `landing`, `research-advisor`, `picks-again`, `leader-offer`, `confirm-box`, `planet-choice`, `audience`, `colony` | with the order it gives | yes | the game; the question comes again | refuses, or nothing where an answer is needed |
 | between two windows | `galaxy-map` with a start prompt, one tick | - | - | the game before the last window | - |
 | a window waits for a missing file | `galaxy-map`, `windows_held` | TURN shows it again | yes | the game, the window comes again | game menu |

@@ -167,10 +167,13 @@ public:
         own_race();
         for (const Station& s : c_.stations) {
             station_ = s.id;
-            for (const auto* pages : {&s.ending.epilogue, &s.sequence.steps, &s.map.briefing}) {
+            for (const auto* pages : {&s.ending.epilogue, &s.map.briefing}) {
                 for (const Page& p : *pages) {
                     asked(p.when);
                 }
+            }
+            for (const Step& step : s.sequence.steps) {
+                asked(step.when);
             }
             for (const Way& way : ways_of(s)) {
                 asked(*way.when);
@@ -180,6 +183,11 @@ public:
             }
         }
         station_.clear();
+        for (const Scene& s : c_.scenes) {
+            for (const TalkLine& l : s.talk) {
+                asked(l.when);
+            }
+        }
         for (const Link& way : c_.start_ways) {
             asked(way.when);
         }

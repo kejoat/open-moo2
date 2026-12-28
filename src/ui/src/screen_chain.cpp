@@ -53,6 +53,10 @@ void ScreenChain::press_lost() {
 }
 
 Transition ScreenChain::handle(const InputEvent& event) {
+    if (leave_ && event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "screen chain: left at stage {} of {}", next_, stages_.size());
+        return leave_();
+    }
     return current_ ? after(current_->handle(event)) : advance();  // an empty chain is done at the first input
 }
 

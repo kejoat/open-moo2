@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 3 (#1937) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -28,9 +28,10 @@ In short:
 | Given empires, ships that come, stay or go, colonies, buildings, technologies, treaties, locks | built (#621) |
 | Names of places written into the stars | built (#807) |
 | Stations `choice` and `sequence` (steps `text`), links and epilogues with a condition | built (step 1, #1778) |
-| Other steps of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
+| Rooms: scenes, the steps `game_scene`, `game_video`, `scene`, the effect `scene` | built (step 3, #1937), without answers |
+| The steps `picture` and `video` of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
-| Conditions `fleet_strength`, `chance`; effects `scene`, `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
+| Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
 | A packed file, a run between two maps, "play on", a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
@@ -57,7 +58,7 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 |---|---|---|
 | choices, links and endings by condition | built (#1778) | 1 |
 | what is open at the start, and another way for each people | built (#994) | 1b |
-| rooms of the game in which somebody speaks | refused | 3 |
+| rooms of the game in which somebody speaks | built (#1937) | 3 |
 | a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | nothing | 4 |
 | a date of its own for each map; playing on after the last required goal | nothing | 4 |
 | money, ships, leaders, technologies come along, with limits | refused | 5 |
@@ -114,8 +115,8 @@ A list `scenes` at the top of the file, so that maps, sequences and endings shar
 **Judged and saved.** An answer is a **command of the player**, `campaign_answer scene option`, checked (is this talk waiting, does `needs` hold) and
 written into the journal like every order. It is carried out at once, before the player's other orders of that turn. While a talk waits, the turn cannot end.
 Several talks wait in the order of their events. An answer cannot be taken back by UNDO. Goals are judged at the next turn end, as always.
-When nobody is there to answer (turns run by the program), the first answer that is allowed counts. New lines in `MISN`: `scene <n> <turn> <answer>`; a talk
-that waits is saved, so saving in front of a question works.
+When nobody is there to answer (turns run by the program), the first answer that is allowed counts. The line `scene <n> <turn>` in `MISN` is
+there since step 3 (a scene that waits); the answers get lines of their own. So saving in front of a question works.
 
 ### 3.2 Time
 
@@ -190,7 +191,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | 1 (built, #1778) | A story that branches (3) | S to M | - |
 | 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
 | 2 | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
-| 3 | Rooms: somebody speaks (4) | M | 1 |
+| 3 (built, #1937) | Rooms: somebody speaks (4) | M | 1 |
 | 4 | Answers, dates, playing on (new) | M | 3 |
 | 5 | What comes along (7) | M | 1 |
 | 6 (built, #1814) | The map counts (6) | M | - |
@@ -298,7 +299,11 @@ several ways through them must be possible. How it is written and shown stands i
   one wins, nothing is torn (write beside, then rename, as for saves).
 - **Tests:** stop and go on at every kind of station gives the same lines as without; damaged files; a run whose campaign was changed or deleted plays on.
 
-### Step 3. Rooms
+### Step 3. Rooms (built, #1937)
+
+How it came out stands in [`campaign.md`](campaign.md) section 23, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 10. Beyond the plan: `council` takes a `race`, whose delegate stands
+in the hall (else nobody would be seen speaking there). Not built: a scene before the briefing (`at_start` shows it behind the goals, a sequence before the map).
+Letters the fonts do not have are a warning that names them, as for every text since #1745.
 
 - **Player:** sees who speaks, in the rooms the game has (S31): the audience room of a race, the news studio, the hall of the invaders, the council hall, a leader's portrait.
   Any key goes on, Escape leaves the whole sequence. **Author:** steps `game_scene`, `game_video`; effect `scene` with a talk without answers.

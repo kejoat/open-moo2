@@ -257,6 +257,10 @@ public:
                 break;
             }
         }
+        // A scene stays, also without a line: effects and saves know it by its place.
+        for (Scene& s : out.scenes) {
+            settle_all(s.talk);
+        }
         for (Station& s : out.stations) {
             if (s.kind == StationKind::map) {
                 map(out, s.map);
@@ -478,7 +482,8 @@ bool any_asks_pick(const std::vector<Condition>& list) noexcept {
 
 bool asks_picks(const Campaign& campaign) noexcept {
     const auto when = [](const auto& e) { return any_asks_pick(e.when); };
-    if (std::ranges::any_of(campaign.start_ways, when)) {
+    if (std::ranges::any_of(campaign.start_ways, when) ||
+        std::ranges::any_of(campaign.scenes, [&](const Scene& s) { return std::ranges::any_of(s.talk, when); })) {
         return true;
     }
     return std::ranges::any_of(campaign.stations, [&](const Station& s) {

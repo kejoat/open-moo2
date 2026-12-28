@@ -98,6 +98,7 @@ struct MissionCondition {
 
 enum class CampaignOrderKind : std::uint8_t {
     message,      // `text`, from empire `who` (-1 = the author)
+    show_scene,   // scene `index` of the campaign waits for the player: somebody speaks (#1937)
     show_goal,    // goal `index` is shown from now on
     end_goal,     // goal `index` becomes `state`
     set_flag,     // variable `index` = `amount` (0 or 1)
@@ -126,7 +127,7 @@ struct CampaignOrder {
     int whom = -1;
     int star = -1;
     int orbit = -1;   // place of the planet at the star, 0..4 from the inside
-    int index = -1;   // goal, variable or ship group
+    int index = -1;   // goal, variable, ship group or scene
     int number = -1;  // design, technology or building
     std::int64_t amount = 0;
     bool hold = false;
@@ -168,6 +169,7 @@ struct Mission {
     // They win it as well, but nobody loses it by them: a map whose script has ended (#159) can always be finished.
     bool usual_victory_too = false;
     int groups = 0;  // ship groups the orders name
+    int scenes = 0;  // scenes of the campaign, which show_scene names
     std::vector<CampaignDesign> designs{};
     std::vector<MissionVariable> variables{};
     std::vector<CampaignOrder> at_start{};
@@ -191,6 +193,12 @@ struct TriggerProgress {
     std::int64_t last_turn = 0;  // of the last time
     friend bool operator==(const TriggerProgress&, const TriggerProgress&) = default;
 };
+// A scene that was asked for and that the player has not heard yet.
+struct WaitingScene {
+    int scene = -1;
+    std::int64_t turn = 0;  // the turn end that asked for it, 0 = the start of the map
+    friend bool operator==(const WaitingScene&, const WaitingScene&) = default;
+};
 struct MissionState {
     std::vector<GoalProgress> goals{};
     std::vector<std::int64_t> failures_held{};
@@ -199,6 +207,7 @@ struct MissionState {
     std::vector<std::int64_t> groups{};  // ships that were ever put into each group; who is left: campaign_marks.hpp
     std::vector<std::int64_t> bases{};   // the values of Mission::bases at the start
     MapCounts counts{};                  // what has happened since the start
+    std::vector<WaitingScene> scenes{};  // in the order they were asked for, each once; read = taken away (heard)
     std::string result{};                // empty = the map goes on; "won", "lost" or a name of the author
     friend bool operator==(const MissionState&, const MissionState&) = default;
 };
@@ -244,8 +253,12 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 
 // The state at the start of a map; `variables` are the values the run brings along (one per variable).
 [[nodiscard]] MissionState start_mission(const Mission& mission, std::vector<std::int64_t> variables);
-// Whether a saved state fits the map (numbers of goals, failures, events and variables, values inside the limits).
+// Whether a saved state fits the map (numbers of goals, failures, events and variables, values inside the limits,
+// scenes the campaign has).
 [[nodiscard]] bool fits_mission(const Mission& mission, const MissionState& state) noexcept;
+
+// The player has heard the scene that waits first, or left it: it does not come again.
+void scene_heard(MissionState& state);
 
 // Ended turns since the start of the game: 0 before the first turn.
 [[nodiscard]] std::int64_t mission_turn(const TurnState& game) noexcept;

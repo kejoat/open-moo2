@@ -19,7 +19,7 @@
 namespace openmoo2::editor {
 namespace {
 
-constexpr std::string_view kMain = "campaign.json", kStations = "nodes";
+constexpr std::string_view kMain = "campaign.json", kStations = "nodes", kScenes = "scenes";
 
 // Where a kind of id stands: in the "id" of the parts of `list`, and in the members `uses` of any part of its map.
 struct Use {
@@ -57,6 +57,11 @@ std::string_view string_in(const JsonValue& v, std::string_view key) noexcept {
 
 std::span<const JsonValue> stations_of(const Document& d) {
     const JsonValue* list = d.find(Path{std::string{kMain}, std::string{kStations}});
+    return list == nullptr ? std::span<const JsonValue>{} : std::span<const JsonValue>{list->items};
+}
+
+std::span<const JsonValue> scenes_of(const Document& d) {
+    const JsonValue* list = d.find(Path{std::string{kMain}, std::string{kScenes}});
     return list == nullptr ? std::span<const JsonValue>{} : std::span<const JsonValue>{list->items};
 }
 
@@ -173,6 +178,34 @@ private:
                 }
             });
         }
+        // The talks: a condition of a line, and an empire that speaks on this map.
+        const std::set<std::string_view> shown = scenes_shown_by({station_});
+        const auto scenes = scenes_of(d_);
+        for (std::size_t i = 0; i < scenes.size(); ++i) {
+            const bool here = shown.contains(string_in(scenes[i], "id"));
+            Path at{std::string{kMain}, std::string{kScenes}, i};
+            each_string(scenes[i], at, [&](const JsonMember& m, const Path& where) {
+                if ((kind_ == IdKind::variable && use_.names(m.key)) ||
+                    (kind_ == IdKind::empire && here && m.key == "by")) {
+                    rename(m.value.string, where);
+                }
+            });
+        }
+    }
+    // The scenes that these stations show.
+    std::set<std::string_view> scenes_shown_by(const std::set<std::string_view>& stations) const {
+        std::set<std::string_view> out;
+        for (const JsonValue& s : stations_of(d_)) {
+            if (stations.contains(string_in(s, "id"))) {
+                Path at;
+                each_string(s, at, [&](const JsonMember& m, const Path&) {
+                    if (m.key == "scene") {
+                        out.insert(m.value.string);
+                    }
+                });
+            }
+        }
+        return out;
     }
     void the_start() {
         Path at{std::string{kMain}, std::string{"start"}};
@@ -232,6 +265,13 @@ private:
         const std::set<std::string_view> speaking = speaks_of_it();
         for (const JsonValue& s : stations_of(d_)) {
             if (speaking.contains(string_in(s, "id"))) {
+                Path at;
+                each_string(s, at, [&](const JsonMember& m, const Path&) { shown.insert(m.value.string); });
+            }
+        }
+        const std::set<std::string_view> talks = scenes_shown_by(speaking);
+        for (const JsonValue& s : scenes_of(d_)) {
+            if (talks.contains(string_in(s, "id"))) {
                 Path at;
                 each_string(s, at, [&](const JsonMember& m, const Path&) { shown.insert(m.value.string); });
             }

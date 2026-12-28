@@ -137,6 +137,7 @@
       "const": "script/main.lua",
       "description": "The script of the campaign (docs/modding/scripts.md); left out = none"
     },
+    "scenes": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/scene" } },
     "nodes": {
       "type": "array",
       "minItems": 1,
@@ -418,6 +419,7 @@
         "who": { "$ref": "#/$defs/id" },
         "whom": { "$ref": "#/$defs/id" },
         "from": { "$ref": "#/$defs/id" },
+        "scene": { "$ref": "#/$defs/id", "description": "scene: one of the \"scenes\"." },
         "place": { "$ref": "#/$defs/id" },
         "to_place": { "$ref": "#/$defs/id" },
         "group": { "$ref": "#/$defs/id" },
@@ -459,17 +461,82 @@
         "to": { "$ref": "#/$defs/id" }
       }
     },
+    "leader": { "type": "integer", "minimum": 0, "maximum": 66 },
+    "speaker": {
+      "description": "Who speaks: the id of an empire of the map, a leader, or a name of the author's.",
+      "oneOf": [
+        { "$ref": "#/$defs/id" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["leader"],
+          "properties": { "leader": { "$ref": "#/$defs/leader" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": { "name": { "$ref": "#/$defs/textKey" } }
+        }
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "talk"],
+      "description": "A talk; the effect \"scene\" or a step \"scene\" shows it. \"answers\" belong to a later version.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "room": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scene"],
+          "description": "Left out: the usual box.",
+          "properties": {
+            "scene": { "enum": ["audience", "news", "invaders", "council", "leader"] },
+            "race": { "$ref": "#/$defs/race" },
+            "leader": { "$ref": "#/$defs/leader" }
+          }
+        },
+        "talk": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "by": { "$ref": "#/$defs/speaker" },
+              "text": { "$ref": "#/$defs/textKey" },
+              "when": { "$ref": "#/$defs/condition" }
+            }
+          }
+        },
+        "answers": { "type": "array" }
+      }
+    },
     "steps": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/step" } },
     "step": {
       "type": "object",
       "additionalProperties": false,
       "required": ["show"],
       "properties": {
-        "show": { "enum": ["video", "game_video", "game_scene", "picture", "text"] },
+        "show": { "enum": ["video", "game_video", "game_scene", "scene", "picture", "text"] },
         "file": { "$ref": "#/$defs/file" },
-        "clip": { "$ref": "#/$defs/id" },
-        "scene": { "enum": ["audience", "invaders", "news", "council", "advisor"] },
+        "clip": {
+          "enum": [
+            "intro", "victory", "council_victory", "invaders_beaten", "defeat", "invaders_attack", "invaders_home",
+            "colony_devoured", "planet_destroyed", "guardian_beaten"
+          ]
+        },
+        "scene": {
+          "$ref": "#/$defs/id",
+          "description": "game_scene: a room (audience, news, invaders, council, leader); scene: the id of one of the \"scenes\"."
+        },
         "race": { "$ref": "#/$defs/race" },
+        "leader": { "$ref": "#/$defs/leader" },
+        "by": { "$ref": "#/$defs/speaker" },
         "picture": { "$ref": "#/$defs/picture" },
         "text": { "$ref": "#/$defs/textKey" },
         "subtitles": { "$ref": "#/$defs/textKey" },

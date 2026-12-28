@@ -304,7 +304,7 @@ TEST_CASE("guide: the program's own names fit a star, and its texts are there fo
 
 TEST_CASE("guide: a campaign with more in it is not opened, and one with foreign parts keeps them", "[editor][guide]") {
     const fs::path samples = fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format";
-    for (const char* name : {"one-map", "the-watch", "three-ways", "three-endings"}) {
+    for (const char* name : {"one-map", "the-watch", "three-ways", "three-endings", "the-visitors"}) {
         const auto files = campaign::read_folder(samples / name);
         REQUIRE(files.has_value());
         const auto document = Document::open(*files);

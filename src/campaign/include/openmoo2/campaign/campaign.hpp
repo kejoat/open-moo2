@@ -5,8 +5,8 @@
 // campaign.json, its strict reader with all checks, and the rules of a map made from it for the simulation.
 //
 // The files come from strangers: every size is limited, every mistake is a sentence with file, line, station and value,
-// and nothing in them can crash the program. What the format knows but this version cannot play yet (rooms and pictures
-// in a sequence, some conditions and effects) is refused with a sentence of its own.
+// and nothing in them can crash the program. What the format knows but this version cannot play yet (pictures and
+// films of the author, answers in a talk, some conditions and effects) is refused with a sentence of its own.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -35,7 +35,7 @@ inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks 
                              kMaxTriggers = 200, kMaxPlaces = 64, kMaxEffects = 64, kMaxParts = 16,
                              kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 13,
                              kMaxDesigns = 40, kMaxGroups = 64, kMaxSteps = 100, kFewestForkOptions = 2,
-                             kMostForkOptions = 6;
+                             kMostForkOptions = 6, kMaxScenes = 200, kMaxTalk = 40;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
 inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
@@ -47,7 +47,7 @@ inline constexpr std::size_t kMaxProblems = 50;                        // so man
 struct Effect {
     sim::CampaignOrderKind kind = sim::CampaignOrderKind::message;
     std::string who{}, whom{}, place{};
-    std::string ref{};     // the variable, the goal or the ship group
+    std::string ref{};     // the variable, the goal, the ship group or the scene
     std::string design{};  // create_ships
     std::string text{};    // the text key, or the name of the result
     int number = -1;       // technology or building
@@ -102,10 +102,59 @@ struct Link {
     std::string to{};
     std::uint32_t line = 0;
 };
-// A page of a briefing or an epilogue, or a step of a sequence; `when` as for a link.
+// A page of a briefing or an epilogue; `when` as for a link.
 struct Page {
     std::string text{};  // text key
     std::vector<Condition> when{};
+    std::uint32_t line = 0;
+};
+
+// ---- somebody speaks (#1937) ----
+
+// Where: a room of the game, a leader's portrait in a box, or the usual box.
+enum class RoomKind : std::uint8_t { box, audience, news, invaders, council, leader };
+struct Room {
+    RoomKind kind = RoomKind::box;
+    int race = -1;    // audience: whose room; council: whose delegate speaks, -1 = the hall alone
+    int leader = -1;  // leader
+    friend bool operator==(const Room&, const Room&) = default;
+};
+// Who: nobody, an empire of the map, a leader, or somebody with a name of the author's. At most one of them.
+struct Speaker {
+    std::string empire{};
+    int leader = -1;
+    std::string name{};  // text key
+    friend bool operator==(const Speaker&, const Speaker&) = default;
+};
+// One line of a talk; `when` as for a page.
+struct TalkLine {
+    Speaker by{};
+    std::string text{};  // text key
+    std::vector<Condition> when{};
+    std::uint32_t line = 0;
+};
+// A talk that is only listened to. An event of a map (the effect "scene") or a step of a sequence shows it.
+struct Scene {
+    std::string id{};
+    Room room{};
+    std::vector<TalkLine> talk{};
+    std::uint32_t line = 0;
+};
+// The clips of the player's data a step can show, by our own names.
+inline constexpr std::array<std::string_view, 10> kClipNames{
+    "intro",           "victory",       "council_victory", "invaders_beaten",  "defeat",
+    "invaders_attack", "invaders_home", "colony_devoured", "planet_destroyed", "guardian_beaten"};
+// A step of a sequence: a text in the usual box, somebody who speaks in a room, a clip with a text behind it, or a
+// scene of the list.
+enum class StepKind : std::uint8_t { text, room, clip, scene };
+struct Step {
+    StepKind kind = StepKind::text;
+    std::string text{};  // text key; may be empty for a clip, and is for a scene
+    std::vector<Condition> when{};
+    Room room{};          // StepKind::room
+    Speaker by{};         // StepKind::room; never an empire: no map is there
+    int clip = -1;        // StepKind::clip, place in kClipNames
+    std::string scene{};  // StepKind::scene
     std::uint32_t line = 0;
 };
 // Race, banner and personality of a computer player: -1 = drawn from the seed. The human's are in Campaign.
@@ -167,7 +216,7 @@ struct Ending {
 };
 // Something is told between two maps; then flags and counters change, then the links are looked at.
 struct Sequence {
-    std::vector<Page> steps{};
+    std::vector<Step> steps{};
     std::vector<Effect> then{};  // set_flag and add only
 };
 // One way of a fork. One whose `needs` is not true is shown and cannot be taken; `needs_text` says why.
@@ -234,9 +283,11 @@ struct Campaign {
     std::vector<std::string> options_off{};   // and what it takes away
     std::vector<Variable> variables{};
     std::string script{};  // the file of the script, "" = none (script.hpp)
+    std::vector<Scene> scenes{};
     std::vector<Station> stations{};
 
     [[nodiscard]] const Station* station(std::string_view id) const noexcept;
+    [[nodiscard]] const Scene* scene(std::string_view id) const noexcept;
 };
 
 // Where the story can go on from a station, whatever its kind: the links, or the options of a fork; not one that the
@@ -292,6 +343,9 @@ struct FormatVersion {
     int major = 0, minor = 0;
 };
 [[nodiscard]] std::optional<FormatVersion> format_version(const JsonValue& file);
+
+// The scenes that the station shows, by its steps or by the effects of its map: places in Campaign::scenes, each once.
+[[nodiscard]] std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station);
 
 // All text keys the campaign uses, each once, with the line of the first use.
 struct TextUse {

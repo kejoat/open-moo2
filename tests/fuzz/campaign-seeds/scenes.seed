@@ -1,0 +1,6 @@
+goal open 1 0
+event 1 3
+variable 1
+scene 2 3
+scene 0 4
+result won

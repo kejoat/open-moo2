@@ -69,8 +69,23 @@ struct Run {
                          const std::vector<std::int64_t>& variables, Level level);
 // Whether a flag or a counter decides about one of them, so that nobody knows the answer before the story is there.
 [[nodiscard]] bool asks_story(const std::vector<Condition>& when);
-// The pages of a list that are to be shown at the station the run stands at.
-[[nodiscard]] std::vector<Page> pages_now(const Campaign& campaign, const Run& run, const std::vector<Page>& pages);
+// What of a list (pages, steps, lines of a talk) is to be shown now.
+template <class T>
+[[nodiscard]] std::vector<T> shown_now(const Campaign& campaign, const std::vector<T>& list,
+                                       const std::vector<std::int64_t>& variables, Level level) {
+    std::vector<T> out;
+    for (const T& e : list) {
+        if (holds(campaign, e.when, variables, level)) {
+            out.push_back(e);
+        }
+    }
+    return out;
+}
+// The same at the station the run stands at.
+template <class T>
+[[nodiscard]] std::vector<T> pages_now(const Campaign& campaign, const Run& run, const std::vector<T>& pages) {
+    return shown_now(campaign, pages, run.variables, run.level);
+}
 // Where the result of a map leads: the station of the first link that fits; empty = the player tries again. A link
 // without "on" fits every result but a defeat. `variables` = as the map left them. A sequence has the result "".
 [[nodiscard]] std::string next_station(const Campaign& campaign, const Station& station, std::string_view result,
