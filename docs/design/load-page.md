@@ -62,9 +62,22 @@ the line below says so. The page opens with the current saves every time.
 - Folders by name, those with a point in front last; folders of Windows itself (`$...`, `System Volume Information`) are left out. A link that leads
   nowhere and a name that is no text have no line. At most 5,000 folders and as many saves are listed.
 - A folder that cannot be opened or is gone says so and cannot be chosen; UP still works.
+- The sentence stands whole: two lines below the list (one when the path stands there too), else in the empty list itself (`ui::load_note`, #2093).
 
 **It only reads.** No file is made, moved, changed or deleted there. A game loaded from elsewhere goes on in the player's own folder: `save_dir` stays, so
 leaving it writes slot 10 there, and what stands there is kept as before every save ([`kept-games.md`](kept-games.md)). The slot used last stays the one it was.
+
+## Long paths (#2094)
+
+- Every file of the player is opened, listed, written and copied through the standard library, so one place decides for all of them: the manifest of the programs
+  (`packaging/windows/utf8.manifest`, `longPathAware`). With long paths switched on in Windows, saves, folders, settings, campaigns and mods work past 260 letters.
+- Windows has that switch **off** unless somebody sets it (registry `LongPathsEnabled`). Then a folder of about 248 letters or more cannot be used, and the page says that
+  the path is too long, not that the folder is not there (`openmoo2/core/long_path.hpp`). Linux takes 4,096 letters and 255 bytes for one name; past that the same is said.
+
+## When a save has gone since the list was opened (#2095)
+
+- The list of a playthrough that has no save left (deleted, damaged) gives way to the playthroughs; a damaged file stands there under "Other files".
+- A save another program holds keeps its line in its playthrough, so it can be tried again.
 
 ## Nothing waits for a drive
 
