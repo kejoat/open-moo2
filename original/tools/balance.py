@@ -442,7 +442,7 @@ def guard(args):
         other, name = now, "the source"
         now = set(recommended(source.read_text(encoding="utf-8")))
         stale = 2 if now != other else 0
-    if now != other:
+    if now != other and (last or not args.dir):
         words = "NOT MEASURED, " if stale else f"against {name}: "
         print(f"{words}new {', '.join(sorted(now - other)) or 'none'}; gone {', '.join(sorted(other - now)) or 'none'}")
     return 1 if outside else stale

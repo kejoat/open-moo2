@@ -139,7 +139,6 @@ class Balance(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "turn 300"):
                 self.guarded(self.folder_of(root, turns=balance.TURNS[:-1]))
 
-    @unittest.mock.patch.object(balance, "ENOUGH", 30)
     def test_a_refusal_ends_with_2(self):
         with tempfile.TemporaryDirectory() as root, contextlib.redirect_stderr(io.StringIO()) as said:
             Path(root, "kept.json").write_text('{"accepted": {}, "batches": {}}', encoding="utf-8")
@@ -147,6 +146,7 @@ class Balance(unittest.TestCase):
                 self.assertEqual(balance.run_program(), 2)
         self.assertIn("nothing can be said", said.getvalue())
 
+    @unittest.mock.patch.object(balance, "ENOUGH", 30)
     def test_guard_sees_a_change(self):
         with tempfile.TemporaryDirectory() as root:
             code, said = self.guarded(self.folder_of(root, people=21))
