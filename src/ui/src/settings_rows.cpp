@@ -51,7 +51,7 @@ constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "Englis
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
                                                         {static_cast<int>(MonitorPreset::light), {"Light", "Leicht"}},
                                                         {static_cast<int>(MonitorPreset::strong), {"Strong", "Stark"}},
-                                                        {static_cast<int>(MonitorPreset::own), {"Own", "Eigenes"}}}};
+                                                        {static_cast<int>(MonitorPreset::own), {"Custom", "Eigenes"}}}};
 
 // The look of an old monitor (#307): the preset and its single values (changing one makes it the player's own).
 void add_monitor_rows(std::vector<SettingRow>& rows) {
@@ -335,11 +335,11 @@ std::vector<SettingRow> make_rows() {
          "Sternenkarte: Ein Ring zeigt, wie weit deine Kolonien Schiffe entdecken."},
         kOverlays, &OverlaySettings::scan_range));
     rows.push_back(switch_row("overlay_colony_badges", {"Colonies per star", "Kolonien je Stern"},
-        {"Galaxy map: the number of your colonies and outposts beside every own star.",
+        {"Galaxy map: the number of your colonies and outposts beside each of your stars.",
          "Sternenkarte: die Zahl deiner Kolonien und Außenposten neben jedem eigenen Stern."},
         kOverlays, &OverlaySettings::colony_badges));
     rows.push_back(switch_row("overlay_fleet_ships", {"Ships per fleet", "Schiffe je Flotte"},
-        {"Galaxy map: the number of ships beside every own fleet of two or more.",
+        {"Galaxy map: the number of ships beside each of your fleets of two or more.",
          "Sternenkarte: die Zahl der Schiffe neben jeder eigenen Flotte ab zwei Schiffen."},
         kOverlays, &OverlaySettings::fleet_ships));
     rows.push_back(switch_row("overlay_arrivals", {"Arrival of fleets", "Ankunft der Flotten"},
@@ -347,7 +347,7 @@ std::vector<SettingRow> make_rows() {
          "Sternenkarte: die Spielzüge bis zur Ankunft deiner nächsten Flotte, am Zielstern."},
         kOverlays, &OverlaySettings::arrivals));
     rows.push_back(switch_row("overlay_list_growth", {"Colonies: growth", "Kolonien: Wachstum"},
-        {"Colony list: population, its limit and its growth below the name of every colony.",
+        {"Colonies list: population, its limit and its growth below the name of every colony.",
          "Kolonieliste: Bevölkerung, Grenze und Wachstum unter dem Namen jeder Kolonie."},
         kOverlays, &OverlaySettings::list_growth));
     for (const OverlayFlag& f : kMoreOverlayFlags) {

@@ -323,7 +323,7 @@ TEST_CASE("mod choice: the rows of the window", "[app][mods]") {
     CHECK(rows[0].about == "Test, version 1.0.0, CC0-1.0");
     CHECK(rows[0].text.find("Title of test.a stands lower and decides 1 of them.") != std::string::npos);
     CHECK(rows[1].text.find("Changes 2 numbers of the rules in 2 tables.") != std::string::npos);
-    CHECK(rows[1].text.find("1 of them Title of test.b wants, too") != std::string::npos);
+    CHECK(rows[1].text.find("Title of test.b also changes 1 of them") != std::string::npos);
     CHECK(rows[1].details.find("Check number of the file: ") != std::string::npos);
     // Beside author and version stands the start of that number (#1713).
     REQUIRE(rows[1].check.size() == 14);

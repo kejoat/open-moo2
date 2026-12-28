@@ -50,8 +50,8 @@ ui::Transition open_replay(Session& session) {
     if (!session.save || (!session.in_game && !session.replay.finished())) {
         problem = de ? "Es läuft kein Spiel, das man ansehen könnte." : "There is no game to watch.";
     } else if (!session.comforts.replays || session.program_is_classic()) {
-        problem = de ? "Die Wiederholung gibt es nur im Remake-Modus und wenn ihr Schalter an ist."
-                     : "Watching works in Remake mode with its switch on only.";
+        problem = de ? "Eine Wiederholung gibt es nur im Remake-Modus, wenn \"Spiel aufzeichnen\" an ist."
+                     : "A replay can only be watched in Remake mode, with \"Record the game\" switched on.";
     } else if (!session.replay.finished() && !human_at_computer(session)) {
         // Between two turns of several humans, after loading, while somebody is called (#567).
         problem = de ? "Die Wiederholung zeigt, was ein Spieler sieht. Sie öffnet sich, wenn er am Zug ist."
@@ -213,7 +213,7 @@ std::string ReplayScreen::label(ReplayButton b) const {
                 return de ? "Alles" : "All";
             }
             if (!player_->game_over()) {
-                return de ? "Eigene Sicht" : "Own view";
+                return de ? "Eigene Sicht" : "Your view";
             }
             return std::format("{} {}", de ? "Sicht" : "View", view_ + 1);
         }

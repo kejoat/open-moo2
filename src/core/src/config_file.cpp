@@ -702,7 +702,7 @@ constexpr std::array<std::string_view, kGameOptionCount> kGameOptionMeanings{
     "The box of a star system and the fleet box grow when they open.",
     "A fleet box opens with all its ships chosen.",
     "Animated scenes: landing, audience, council, news.",
-    "A click on a star with an own colony opens the colony at once.",
+    "A click on a star with one of your colonies opens the colony at once.",
     "Lines from stars that send their new ships elsewhere.",
     "Random events as news; false = only a text box.",
     "Trade goods and housing that stand before something else leave a build list when you accept it; false = you are "
@@ -937,7 +937,7 @@ std::string file_words(const ComfortFlag& flag) {
 void add_remake_keys(std::vector<Key>& t) {
     t.push_back(
         flag_key("auto_save_every_turn",
-                 "Save before the end of every turn, to an own file (AUTOSAVE) in the folder of the saved games.",
+                 "Save before the end of every turn, to a file of its own (AUTOSAVE) in the folder of the saved games.",
                  [](auto& c) -> auto& { return c.comfort.auto_save_every_turn; }));
     t.push_back(number_key("autosave_slots", "How many of these files are kept.", kAutosaveSlotsMin, kAutosaveSlotsMax,
                            5, [](auto& c) -> auto& { return c.comfort.comforts.autosave_slots; }));

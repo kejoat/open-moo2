@@ -377,7 +377,7 @@ TEST_CASE("settings: the row for colour blindness sets the switches below it and
     CHECK(ui::setting_choice_label(v, sight).de == "Rot-Grün");
     CHECK((signs.get(v) == 1 && lines.get(v) == 1));
     CHECK(ui::step_setting(v, signs, 0));
-    CHECK(ui::setting_choice_label(v, sight).en == "Own choice");
+    CHECK(ui::setting_choice_label(v, sight).en == "Custom");
     CHECK_FALSE(ui::step_setting(v, sight, +1));  // an own mix is not offered as a value
     CHECK(ui::step_setting(v, sight, 0));         // a click starts again at "no help"
     CHECK(v == ComfortSettings{});

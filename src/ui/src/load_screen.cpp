@@ -554,7 +554,7 @@ void LoadScreen::draw_places(NativePainter& painter) const {
             painter.line(kSmall, {left, y + kAboutDown + static_cast<std::int32_t>(i) * kAboutPitch}, lines[i]);
         }
     }
-    constexpr Bilingual kNote{"Where shall the saved games come from? Nothing is changed there.",
+    constexpr Bilingual kNote{"Where should the saved games come from? Nothing is changed there.",
                               "Woher sollen die Spielstände kommen? Dort wird nichts verändert."};
     draw_note(painter, {}, kNote.in(language_));
 }
