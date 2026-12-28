@@ -166,6 +166,7 @@ struct GameMenuActions {
     std::function<Transition()> quit{};
     std::function<Transition()> no_save{};  // why SAVE is dimmed (GameMenuState::save_shut)
     std::function<void(bool effects, int percent, bool released)> volume{};
+    std::function<void()> keep_volumes{};  // the button is let go beside the bar it has moved: no sample
     std::function<void(const GameOptions&)> options{};
     std::function<Transition()> load_page{};             // Remake: LOAD opens a page of its own (load_screen.hpp)
     std::function<Transition()> more_settings{};         // the remake's own settings (GameMenuState::more_settings)
@@ -197,7 +198,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : pages ? KeyUse::nothing : KeyUse::own;
     }
     [[nodiscard]] bool drag_from(render::Point press) const override {
-        return slider_.has_value() || name_field().contains(press);
+        return volume_moved_ || name_field().contains(press);
     }
     // The lists of LOAD and SAVE: every slot, the two buttons, the arrows between several lists. The first page
     // has keys of its own (remake_key).
@@ -234,6 +235,8 @@ private:
     Transition remake_key(const InputEvent& event);
     Transition press_remake(std::size_t button);
     void hold(render::Point at);  // the field under the pointer is the held one
+    void hold_or_drag(render::Point at);
+    void keep_volumes();
     void press(render::Point at);
     Transition release(render::Point at);
     Transition act(GameMenuButton button);
@@ -262,10 +265,11 @@ private:
     GameMenuState state_;
     // What the left button went down on.
     std::optional<std::size_t> held_row_{};
-    std::optional<int> slider_{};  // 0 music, 1 effects
+    std::optional<int> slider_{};  // the volume bar under the held pointer: 0 music, 1 effects
+    bool volume_moved_ = false;    // since the button went down
     bool held_pager_ = false;
     bool held_outside_ = false;
-    bool holding_ = false;  // the left button is down, not on a volume bar
+    bool holding_ = false;  // the left button is down
     std::int32_t slide_step_ = 0;
     bool closing_ = false;
     std::int32_t ticks_ = 0;

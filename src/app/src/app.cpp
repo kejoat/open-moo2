@@ -6056,6 +6056,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             store_settings();
         }
     };
+    menu_host.keep_volumes = [&] { store_settings(); };
     // A key that presses a marked place sounds as the click it stands for.
     stack.on_mark_press([&](render::Point at) { play_click(stack.click_sound(at)); });
     Comforts comforts(options, session, stack, comfort);

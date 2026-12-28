@@ -289,7 +289,7 @@ public:
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override;  // the lines that answer or offer
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return original_letters(key, "", false);
+        return original_letters(key, "", false, entrance_runs() ? KeyUse::nothing : KeyUse::own);
     }
     // Pictures of the room of the player's own (Remake, #1021); null = none.
     void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) {

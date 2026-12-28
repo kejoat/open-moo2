@@ -2027,7 +2027,13 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
         if (letter) {
             return event.character == 't' ? BoxPass::close : BoxPass::hide;
         }
-        return function ? (event.number == 4 ? BoxPass::keep : BoxPass::close) : BoxPass::none;
+        if (!function) {
+            return BoxPass::none;
+        }
+        // Seen in the original with both boxes: only the next star or fleet takes the place of the box. The notices of
+        // F4, F10 and the switches (Alt) stand over it, after the distances (F9) it is back, F3, F7 and F8 do nothing.
+        const bool next = event.number == 1 || event.number == 2 || event.number == 5 || event.number == 6;
+        return event.alt || (!next && event.number != 9) ? BoxPass::keep : next ? BoxPass::close : BoxPass::hide;
     }
     if (event.type != InputEvent::Type::mouse_down || event.button == MouseButton::middle) {
         return BoxPass::none;

@@ -550,6 +550,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     };
     actions.levels = std::move(host.volumes);
     actions.volume = std::move(host.set_volume);
+    actions.keep_volumes = std::move(host.keep_volumes);
     ui::GameMenuState start;
     start.save_shut = campaign_forbids_saving(session);
     start.options = session.options;

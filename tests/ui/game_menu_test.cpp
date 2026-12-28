@@ -4,6 +4,7 @@
 #include "openmoo2/ui/game_menu.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -885,4 +886,72 @@ TEST_CASE("game menu: a key that turns the page takes a held press with it in th
     REQUIRE(menu.state().page == ui::GameMenuPage::load);
     send(ui::InputEvent::Type::mouse_up);
     CHECK(log.calls.empty());
+}
+
+// Every step seen in the original (2026-12-28, English 1.31).
+TEST_CASE("game menu: a volume bar follows the pointer only while it lies under it (#2064)", "[ui][game-menu]") {
+    constexpr render::Point kMusic{144 + 62 + 100, 25 + 194 + 5}, kEffects{144 + 62 + 60, 25 + 216 + 5},
+        kPanel{144 + 62 + 20, 25 + 170}, kBeside{600, 300};
+    Log log;
+    int kept = 0;
+    const auto open = [&](ui::ScreenStack& stack) -> const ui::GameMenuScreen& {
+        log.calls.clear();
+        kept = 0;
+        ui::GameMenuActions a = actions(log);
+        a.levels = [] { return std::pair{50, 100}; };
+        a.keep_volumes = [&kept] { ++kept; };
+        stack.set_fade_speed(0);
+        stack.set_original_keys([] { return true; });
+        auto owned = std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), std::move(a));
+        const ui::GameMenuScreen& menu = *owned;
+        stack.push(std::move(owned));
+        return menu;
+    };
+    const auto drag = [](ui::ScreenStack& stack, std::initializer_list<render::Point> way) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        for (const render::Point at : way) {
+            e.pos = at;
+            stack.handle(e);
+            e.type = ui::InputEvent::Type::mouse_move;
+        }
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    };
+    {  // off the bar its value stays, let go there nothing more happens
+        ui::ScreenStack stack;
+        const auto& menu = open(stack);
+        drag(stack, {kMusic, kPanel});
+        CHECK(menu.state().music == 100);
+        CHECK(log.calls == std::vector<std::string>{"music 64"});
+        CHECK(kept == 1);  // written down all the same
+        CHECK(stack.size() == 1);
+    }
+    {  // the other bar follows then
+        ui::ScreenStack stack;
+        const auto& menu = open(stack);
+        drag(stack, {kMusic, kEffects});
+        CHECK(menu.state().music == 100);
+        CHECK(menu.state().effects == 60);
+        CHECK(log.last() == "effects 38 released");
+        CHECK(kept == 0);
+    }
+    {  // from beside onto it
+        ui::ScreenStack stack;
+        const auto& menu = open(stack);
+        drag(stack, {kPanel, kMusic, kPanel});
+        CHECK(menu.state().music == 100);
+        CHECK(kept == 1);
+    }
+    {  // let go beside the panel the menu closes, on SETTINGS its page opens
+        ui::ScreenStack stack;
+        open(stack);
+        drag(stack, {kMusic, kBeside});
+        CHECK(stack.finished());
+        ui::ScreenStack other;
+        const auto& menu = open(other);
+        drag(other, {kMusic, {144 + 40 + 20, 25 + 307 + 10}});
+        REQUIRE_FALSE(other.finished());
+        CHECK(menu.state().page == ui::GameMenuPage::settings);
+    }
 }

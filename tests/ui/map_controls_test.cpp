@@ -508,6 +508,17 @@ TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
     CHECK(map->ends_turn(letter('t')));
     CHECK(map->pass_for(function_key(1)) == BoxPass::close);
     CHECK(map->pass_for(function_key(4)) == BoxPass::keep);
+    // Tried in the original with a star box and a fleet panel (2026-12-28, #2065).
+    for (const int number : {2, 5, 6}) {
+        CHECK(map->pass_for(function_key(static_cast<std::uint8_t>(number))) == BoxPass::close);
+    }
+    for (const int number : {3, 7, 8, 10}) {
+        CHECK(map->pass_for(function_key(static_cast<std::uint8_t>(number))) == BoxPass::keep);
+    }
+    CHECK(map->pass_for(function_key(9)) == BoxPass::hide);
+    ui::InputEvent alt = function_key(1);
+    alt.alt = true;
+    CHECK(map->pass_for(alt) == BoxPass::keep);
 }
 
 // docs/re/galaxy-map.md "With a box open": the map moves, the box stays at its old place.
