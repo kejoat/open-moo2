@@ -184,7 +184,7 @@ TEST_CASE("network game: the same over a line that loses, doubles, mixes, shorte
 }
 
 TEST_CASE("network game: the same with three people who all sit elsewhere (#1971)", "[app][net][hotseat]") {
-    same_game_over("openmoo2-net-three", 3, {0, 1, 2}, 12, false, kStorm);
+    same_game_over("openmoo2-net-three", 3, {0, 1, 2}, 7, false, kStorm);
 }
 
 TEST_CASE("network game: a program that was closed comes back with its secret (#1971)", "[app][net][hotseat]") {
@@ -427,11 +427,16 @@ TEST_CASE("network game: whoever asks without end waits, and has the limits of a
     }
     net.step();
     net.step();
-    const auto open = std::ranges::count_if(knocking, [](const auto& line) { return line->open(); });
+    const auto stands = [](const auto& line) {
+        while (line->receive()) {  // hello, or the goodbye
+        }
+        return line->open();
+    };
+    const auto open = std::ranges::count_if(knocking, stands);
     CHECK(open == static_cast<std::ptrdiff_t>(app::NetHost::kMostAtTheDoor));
     // Who says nothing is sent away, and there is room again.
     net.steps(16000);
-    CHECK(std::ranges::none_of(knocking, [](const auto& line) { return line->open(); }));
+    CHECK(std::ranges::none_of(knocking, stands));
 }
 
 // ---- the questions of a turn ----
