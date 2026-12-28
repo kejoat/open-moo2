@@ -413,14 +413,24 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
 
+// Leaves for the main menu. The map behind the player is saved first, as when the window is closed.
+ui::Transition leave_after_map(const Options& options, Session& session) {
+    const auto then = [&session] { return leave_campaign(session); };
+    return session.campaign ? leave_saved(options, session, then) : then();
+}
+
+// The next station cannot be entered: the player reads why, and does not lose the map he has just finished.
+ui::Transition stop_after_map(const Options& options, Session& session, const std::string& text) {
+    OPENMOO2_LOG_WARN("app", "campaign: {}", text);
+    return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}},
+                               [&options, &session] { return leave_after_map(options, session); });
+}
+
 // The player wants to leave at a choice. The map behind him is saved first, as when the window is closed; what he
 // decides between two maps is not in any save.
 ui::Transition ask_to_leave(const Options& options, Session& session, const campaign::Package& package,
                             const campaign::Run& run) {
-    const auto leave = [&options, &session] {
-        const auto then = [&session] { return leave_campaign(session); };
-        return session.campaign ? leave_saved(options, session, then) : then();
-    };
+    const auto leave = [&options, &session] { return leave_after_map(options, session); };
     auto art = session.assets ? ui::load_confirm_box_art(*session.assets)
                               : Unexpected<std::string>{std::string{"no data folder is open"}};
     auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
@@ -463,7 +473,7 @@ Expected<ui::Transition, std::string> ask_before_map(const Options& options, Ses
                                                      const campaign::Run& run, const CampaignSeat& seat) {
     const auto go_on = [&options, &session, package, run, seat] {
         auto entered = enter_station(options, session, package, run, seat);
-        return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+        return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
     return ask_for_script(session, *package, [&options, &session, go_on](bool yes) {
         return yes ? go_on() : leave_saved(options, session, [&session] { return leave_campaign(session); }, go_on);
@@ -490,7 +500,7 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
     }
     const auto go_on = [&options, &session, package, seat](const campaign::Run& next) {
         auto entered = enter_station(options, session, package, next, seat);
-        return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+        return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
     if (station->kind == campaign::StationKind::sequence) {
         return show_campaign_boxes(
@@ -1046,7 +1056,8 @@ void install_campaigns(const Options& options, Session& session) {
             const save::Player& player = session.save->players.front();
             seat = {.ruler = player.leader, .banner = static_cast<int>(player.raw[kBanner]), .race_name = player.race};
         }
-        return enter_station(options, session, package, run, seat);
+        auto entered = enter_station(options, session, package, run, seat);
+        return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
 }
 

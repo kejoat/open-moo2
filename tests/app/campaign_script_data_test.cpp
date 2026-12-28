@@ -402,12 +402,22 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
         REQUIRE(app::save_to_slot(p.session, 3, "one").empty());
     }
     // Loads a slot with a player who has not said yes, and ends the map when it is not over yet.
-    const auto finish = [](Program& q, const std::string& slot) {
+    // `refused`: the next map needs another galaxy than comes out.
+    const auto finish = [](Program& q, const std::string& slot, bool refused = false) {
         auto game = app::load_game(q.options, q.session, app::game_save_path(q.session, q.session.save_dir, slot));
         INFO((game ? std::string{} : game.error()));
         REQUIRE(game.has_value());
         q.stack.request(std::move(*game).transition());
         CHECK(q.shown() == "galaxy-map");  // the script does not run on this map: nothing to ask
+        if (refused) {
+            auto changed = std::make_shared<app::CampaignGame>(*q.session.campaign);
+            auto other = std::make_shared<campaign::Package>(*changed->package);
+            for (campaign::Station& station : other->campaign.stations) {
+                station.map.fingerprint = station.id == "two" ? "another galaxy" : station.map.fingerprint;
+            }
+            changed->package = other;
+            q.session.campaign = changed;
+        }
         if (!app::campaign_map_ended(q.session)) {
             q.end_turn();
             q.session.pending_reports.clear();
@@ -417,7 +427,7 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
             q.stack.reset(std::move(*map));
         }
         REQUIRE(app::campaign_map_ended(q.session));
-        CHECK(read_on(q) == "confirm-box");
+        CHECK(read_on(q) == (refused ? "main-menu" : "confirm-box"));
     };
     {
         // A no that cannot save says so and asks; a no there comes back to the script, with the map still there.
@@ -445,6 +455,16 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
         for (const char* name : {"SAVE10.omsave", "CLOSED.omsave"}) {
             fs::remove_all(root / name);
         }
+    }
+    {
+        // The next map cannot be entered: the finished one is saved before the main menu comes.
+        Program stopped(dir, root);
+        app::allow_script(stopped.session, *package, false);
+        REQUIRE_FALSE(fs::exists(root / "SAVE10.omsave"));
+        finish(stopped, "SAVE3", true);
+        CHECK_FALSE(stopped.session.campaign);
+        CHECK(fs::exists(root / "SAVE10.omsave"));
+        fs::remove(root / "SAVE10.omsave");
     }
     {
         Program no(dir, root);

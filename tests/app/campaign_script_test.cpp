@@ -19,6 +19,7 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
@@ -99,9 +100,11 @@ int home_of(const app::Session& s, int empire) {
 }
 
 std::shared_ptr<const campaign::Package> package_of(const app::Session& s, std::string script,
-                                                    const std::string& at_start = {}) {
+                                                    const std::string& at_start = {}, const std::string& at_goal = {}) {
     std::string json =
         test::with(test::small_campaign(), ", \"until_turn\": { \"easy\": 30, \"normal\": 20, \"hard\": 10 }", "");
+    json = test::with(json, "\"count\": 3 }, \"hold_turns\": 2",
+                      "\"count\": 3 }, \"hold_turns\": 2, \"then\": [" + at_goal + "]");
     json = test::with(json, "\"star\": 3", "\"star\": " + std::to_string(home_of(s, 0)));
     json = test::with(json, "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": [");
     json = test::with(
@@ -647,4 +650,29 @@ TEST_CASE("campaign script in the program: a victory in the very turn in which t
             CHECK(done->after->state.result == (wins ? "won" : ""));
         }
     }
+}
+
+TEST_CASE("campaign editor: a goal that counts as reached in a test carries out its orders (#1778)",
+          "[app][campaign][editor]") {
+    Game g;
+    running_game(g, "editor-test-goal");
+    app::Session& s = g.session;
+    const auto kept = package_of(s, "on('turn_end', function() end)", {},
+                                 R"({ "do": "set_flag", "variable": "met", "value": true },
+{ "do": "give_money", "who": "player", "amount": 500 })");
+    auto package = std::make_shared<campaign::Package>(*kept);
+    package->campaign.saving = campaign::Saving::never;  // a test of the editor keeps nothing
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    CHECK_FALSE(app::reach_goal_of_test(s));  // no test: the game of a player
+    s.editor_test = std::make_shared<const app::EditorTest>(app::EditorTest{.campaign = package->campaign.id});
+    constexpr int kTreasury = 0x32;
+    const std::uint32_t before = state_of(s).players.u32(0, kTreasury);
+    const auto revision = s.revision;
+    REQUIRE(app::reach_goal_of_test(s));
+    CHECK(s.campaign->state.variables[0] == 1);
+    CHECK(state_of(s).players.u32(0, kTreasury) == before + 500);
+    CHECK(s.revision != revision);
+    CHECK(s.campaign->map_ended());  // the only required goal
+    CHECK(s.campaign->state.result == sim::kMissionWon);
 }

@@ -70,9 +70,10 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
-    // An answer counts for good, so a double click that began before the page was there gives none.
+    // An answer counts for good, so a double click that began before the page was there gives none. A page of text only
+    // asks nothing: quick clicks read on.
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
-        return static_cast<std::int64_t>(page_);
+        return only_text() ? std::nullopt : std::optional{static_cast<std::int64_t>(page_)};
     }
     void draw(Surface& surface) override;
 
