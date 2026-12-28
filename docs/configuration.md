@@ -310,8 +310,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## --- Output ---
 
-## The device that plays the sound, by the name that the settings (F10) show; auto = the system's default, also
-## as long as the named one is not there.
+## The device that plays the sound, by its full name in the system. Easiest is to choose it in the settings
+## (F10), which write the name here; auto = the system's default, also as long as the named one is not there.
 ## Values: auto or a name. Default: auto. Example: sound_device = Headphones
 ## Only in the Remake.
 #sound_device = auto

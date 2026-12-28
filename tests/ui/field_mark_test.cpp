@@ -98,6 +98,8 @@ public:
     bool opaque_ = true;
     bool text_ = false;
     bool grows_ = false;
+    bool ends_turn_ = false;  // each of its places would end the turn
+    [[nodiscard]] bool ends_turn_at(render::Point p) const override { return ends_turn_ && at(p).has_value(); }
 
 private:
     [[nodiscard]] std::optional<std::size_t> at(render::Point p) const {
@@ -446,6 +448,31 @@ TEST_CASE("mark: a sound for the press, at the place that is clicked", "[ui][mar
     play.wait();
     play.press(Key::enter);
     CHECK(heard == std::vector<render::Point>{{175, 110}});
+}
+
+TEST_CASE("mark: a key that presses TURN right after a window was closed is heard as well (#1917)", "[ui][mark]") {
+    Play play;
+    play.window->ends_turn_ = true;
+    std::vector<ui::ClickSound> heard;
+    play.stack.on_mark_press([&](render::Point at) { heard.push_back(play.stack.click_sound(at)); });
+    play.press(Key::down);
+    Seen other;
+    auto over = std::make_unique<Window>(other, Window::Acts::at_press);
+    over->then_ = [] { return ui::Transition::pop(); };
+    const render::Rect place = over->fields_.places.at(0);
+    play.stack.push(std::move(over));
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {place.x + 2, place.y + 2};
+    play.stack.handle(click);
+    REQUIRE(play.stack.size() == 1);
+    CHECK(play.stack.click_sound(click.pos) == ui::ClickSound::none);  // the mouse: ignored and silent
+    play.press(Key::down);
+    play.wait();
+    play.press(Key::enter);
+    REQUIRE(play.seen.chosen.size() == 1);  // it counts
+    CHECK(heard == std::vector{ui::ClickSound::field});
 }
 
 namespace {

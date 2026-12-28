@@ -78,9 +78,10 @@ struct Heard {
     struct Sink final : audio::AudioSink {
         [[nodiscard]] bool open(const audio::PcmFormat& f) override {
             format = f;
-            opened = true;
+            opened = !refuses;
+            refused += f.rate == 0 || f.channels == 0 ? 1 : 0;
             samples.clear();
-            return true;
+            return opened;
         }
         void queue(std::span<const std::uint8_t> s) override { samples.insert(samples.end(), s.begin(), s.end()); }
         [[nodiscard]] std::size_t queued_bytes() const override { return samples.size(); }
@@ -95,6 +96,8 @@ struct Heard {
         }
         audio::PcmFormat format{};
         bool opened = false;
+        bool refuses = false;  // no device
+        int refused = 0;       // formats that the sound library would refuse
         int gain = -1;
         std::vector<std::uint8_t> samples{};
     };
@@ -462,7 +465,7 @@ TEST_CASE("game sound: with the soft change both tracks overlap and stay about a
     REQUIRE(out.start_music(8, true));
     out.set_volumes(50, 50);
     out.pass(600ms);
-    CHECK(out.music_level() == 35);
+    CHECK(out.music_level() == 36);  // 63 of 127 at half volume, times the sine of 45 degrees, rounded up
     // Before a film all of them are silent soon.
     out.stop_music();
     CHECK_FALSE(out.music_playing());
@@ -711,6 +714,63 @@ TEST_CASE("game sound: Classic gets the samples of the archives as they are, wha
         out.pass(54'925us);
         gains.push_back(music.gain);
     }
-    CHECK(gains == std::vector<int>{50, 20, 0, 30, 50, 50});
+    CHECK(gains == std::vector<int>{50, 26, 3, 0, 30, 50});
     CHECK(heard.sinks.size() == 5);
+}
+
+TEST_CASE("game sound: choosing another device starts the music that had none (#1875)", "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    for (const bool played : {false, true}) {  // it could not start, or its stream was closed
+        CAPTURE(played);
+        Heard heard;
+        app::SoundSystem system = heard.system();
+        system.choose = [&heard](const std::string& name, bool /*at_once*/) {
+            heard.sinks[0]->refuses = name == "taken";
+            if (heard.sinks[0]->refuses) {
+                heard.sinks[0]->close();
+            }
+        };
+        app::GameSound out(&files, system, 100, 100);
+        audio::GameAudio music(out, [](unsigned) { return 0U; });
+        ComfortSettings in_use = effective_comfort_settings({}, false);
+        app::take_sound_settings(out, music, in_use);
+        heard.sinks[0]->refuses = !played;
+        music.follow_screen("galaxy-map");
+        out.pass(2s);
+        CHECK(heard.sinks[0]->opened == played);
+        if (played) {
+            in_use.sound_device = "taken";
+            app::take_sound_settings(out, music, in_use);
+            CHECK_FALSE(heard.sinks[0]->opened);
+        }
+        in_use.sound_device = "Headphones";
+        app::take_sound_settings(out, music, in_use);
+        music.follow_screen("galaxy-map");
+        out.pass(2s);
+        CHECK(heard.sinks[0]->opened);
+        CHECK_FALSE(heard.sinks[0]->samples.empty());
+        CHECK(heard.sinks[0]->gain == 100);
+        CHECK(music.current_track() != 0);
+    }
+}
+
+TEST_CASE("game sound: a sound that falls to silence already can be stopped, too (#1876)", "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    Heard heard;
+    app::GameSound out(&files, heard.system(app::kRemakeVoices), 100, 100);
+    REQUIRE(out.play_effect(1, 0));
+    out.fade_effect(1);
+    REQUIRE(heard.effects().size() == 1);
+    CHECK(heard.effects()[0]->samples.size() == kRate / 2);
+    out.stop_effects();
+    REQUIRE(heard.effects().size() == 1);
+    CHECK(heard.effects()[0]->samples.size() == kRate / 100);
+    CHECK(heard.effects()[0]->format == audio::PcmFormat{kRate, 1});
+    out.stop_effects();
+    for (const Heard::Sink* const sink : heard.sinks) {
+        CHECK(sink->refused == 0);
+    }
 }

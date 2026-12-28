@@ -83,6 +83,10 @@ SoundSystem sound_of_player(bool silent, bool classic) {
                 output.move();
             }
         };
+        system.has = [](const std::string& name) {
+            const std::vector<std::string> all = platform::sound_devices();
+            return std::ranges::find(all, name) != all.end();
+        };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -491,7 +495,7 @@ void GameSound::look_after_connection() {
     if (active_) {
         look(*music_sink_, left_.back());
     }
-    if (film_ != nullptr && film_->queued_bytes() != 0) {
+    if (film_ != nullptr && film_->queued_bytes() != 0 && !film_lost_device_) {
         return;
     }
     if (!asking_ && watch_.look(system_.now(), waits, moves)) {
@@ -535,6 +539,7 @@ void GameSound::go_on_from(std::size_t place) {
 // system can name its default device a moment after the device itself.
 void GameSound::reconnect() {
     const std::size_t place = active_ ? heard_until() : 0;
+    const bool film_waits = std::exchange(film_lost_device_, false);
     OPENMOO2_LOG_INFO("audio", "the sound server answers: a new connection");
     system_.drop();
     close_leaving();
@@ -545,6 +550,7 @@ void GameSound::reconnect() {
         go_on_from(place);
     }
     if (!opened) {
+        film_lost_device_ = film_waits;
         watch_.no_answer();
         return;
     }
@@ -552,14 +558,30 @@ void GameSound::reconnect() {
     watch_.connected();
     if (!active_) {
         music_sink_->close();
-        reconnected_ = true;
     }
+    reconnected_ = !active_ || film_waits;
 }
 
-void GameSound::choose_device(const std::string& name) {
-    if (name != device_) {
-        device_ = name;
-        go_to_device();
+bool GameSound::choose_device(const std::string& name) {
+    if (name == device_) {
+        return false;
+    }
+    device_ = name;
+    go_to_device();
+    if (system_.choose) {
+        revive_music();
+    }
+    return true;
+}
+
+void take_sound_settings(GameSound& sound, audio::GameAudio& music, const ComfortSettings& in_use) {
+    sound.set_volumes(volumes_of(in_use));
+    sound.set_features(features_of(in_use));
+    const bool other_device = sound.choose_device(in_use.sound_device);
+    music.set_volumes(volumes_of(in_use));
+    music.set_all_tracks(in_use.music_choice == MusicChoice::all);
+    if (other_device) {
+        music.device_came();
     }
 }
 
@@ -599,6 +621,8 @@ void GameSound::device_gone() {
     if (!system_.drop) {  // else the connection is made anew a moment later, on the device that counts then
         go_to_device();
     }
+    // SDL moves only what plays on the default device by itself.
+    film_lost_device_ = film_lost_device_ || (system_.drop && system_.has && !device_.empty() && !system_.has(device_));
     if (system_.drop && !asking_) {
         watch_.device_gone();
     }
@@ -742,11 +766,16 @@ void GameSound::let_fall(std::size_t voice, std::uint64_t a_second) {
     fade -= fade % frame;
     std::vector<std::uint8_t> falling(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(std::min(left, fade)));
     audio::fall_to_silence(falling, p.format);
+    Playing end_of{};
+    end_of.format = p.format;
     effect_sinks_[voice]->close();
-    if (effect_sinks_[voice]->open(p.format)) {
+    if (effect_sinks_[voice]->open(end_of.format)) {
         effect_sinks_[voice]->queue(falling);
     }
-    playing_[voice] = {};
+    // Without an entry: nobody asks for it by name any more, but it may have to end sooner still.
+    end_of.falling = std::move(falling);
+    end_of.samples = end_of.falling;
+    playing_[voice] = std::move(end_of);
     left_[voice] = effect_sinks_[voice]->queued_bytes();
 }
 

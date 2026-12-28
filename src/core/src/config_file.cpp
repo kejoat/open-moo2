@@ -439,8 +439,9 @@ Key sound_device_key() {
     return {
         .name = "sound_device",
         .meaning =
-            "The device that plays the sound, by the name that the settings (F10) show; auto = the system's default, "
-            "also as long as the named one is not there.",
+            "The device that plays the sound, by its full name in the system. Easiest is to choose it in the settings "
+            "(F10), which write the name here; auto = the system's default, also as long as the named one is not "
+            "there.",
         .values = "auto or a name",
         .example = "Headphones",
         .read =

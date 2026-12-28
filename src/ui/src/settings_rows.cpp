@@ -46,12 +46,6 @@ constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Wid
 constexpr std::array<SettingChoice, 2> kMusicChoices{
     {{static_cast<int>(MusicChoice::original), {"As in the original", "Wie im Original"}},
      {static_cast<int>(MusicChoice::all), {"All, mixed", "Alle, gemischt"}}}};
-constexpr std::array<SettingChoice, 5> kSpeakerChoices{
-    {{static_cast<int>(Speakers::automatic), {"Automatic", "Automatisch"}},
-     {static_cast<int>(Speakers::stereo), {"Stereo", "Stereo"}},
-     {static_cast<int>(Speakers::headphones), {"Headphones", "Kopfhörer"}},
-     {static_cast<int>(Speakers::surround_51), {"5.1", "5.1"}},
-     {static_cast<int>(Speakers::surround_71), {"7.1", "7.1"}}}};
 constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
 constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
@@ -282,8 +276,8 @@ std::vector<SettingRow> make_rows() {
         [](ComfortSettings& v, int choice) { v.music_choice = choice == 1 ? MusicChoice::all : MusicChoice::original; },
         kMusicChoices});
     rows.push_back(action_row("open:next_track", {"Next piece of music", "Nächstes Musikstück"},
-        {"Another piece begins at once. Also the key {next_track}, on the map, the lists and in battles.",
-         "Ein anderes Stück beginnt sofort. Auch Taste {next_track}, auf der Karte, in den Listen und im Kampf."}));
+        {"Another piece begins at once. Also the key {next_track}, on the map, the lists and in battles. Not while the music is off.",
+         "Ein anderes Stück beginnt sofort. Auch Taste {next_track}, auf der Karte, in den Listen und im Kampf. Nicht, solange die Musik aus ist."}));
     rows.push_back(switch_row("music_crossfade", {"Soft change of the music", "Weicher Musikwechsel"},
         {"The new piece comes up while the old one goes down. Off = one after the other, as in the original.",
          "Das neue Stück wird lauter, während das alte leiser wird. Aus = eins nach dem anderen, wie im Original."},
@@ -292,14 +286,6 @@ std::vector<SettingRow> make_rows() {
         {"The music gets quieter for a moment when something blows up, a ship is boarded or a new turn is called.",
          "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
         &ComfortSettings::music_ducking));
-    rows.push_back({"speakers", SettingKind::choice, {"Speakers", "Lautsprecher"},
-        {"What you listen with. It will count when sounds come from a place in space; today everything is stereo.",
-         "Womit du hörst. Zählt, sobald Klänge aus einer Richtung kommen; heute ist alles Stereo."},
-        [](const ComfortSettings& v) { return static_cast<int>(v.speakers); },
-        [](ComfortSettings& v, int kind) {
-            v.speakers = static_cast<Speakers>(std::clamp(kind, 0, static_cast<int>(Speakers::surround_71)));
-        },
-        kSpeakerChoices});
     rows.push_back(switch_row("clean_sound", {"Less hiss", "Weniger Rauschen"},
         {"Music and effects sound smoother: the old 8 bit recordings are worked out anew. Off = as recorded.",
          "Musik und Effekte klingen glatter: Die alten 8-Bit-Aufnahmen werden neu berechnet. Aus = wie aufgenommen."},

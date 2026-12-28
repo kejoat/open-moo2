@@ -5841,13 +5841,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto seed = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(clock).count());
     audio::GameAudio game_audio(game_sound, run_by_machine(options) ? 1U : seed);
     // What a change of the settings does to the sound at once, also to that of a film.
-    const auto set_sound = [&] {
-        game_sound.set_volumes(volumes_of(comfort));
-        game_sound.set_features(features_of(comfort));
-        game_sound.choose_device(comfort.sound_device);
-        game_audio.set_volumes(volumes_of(comfort));
-        game_audio.set_all_tracks(comfort.music_choice == MusicChoice::all);
-    };
+    const auto set_sound = [&] { take_sound_settings(game_sound, game_audio, comfort); };
     set_sound();
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
