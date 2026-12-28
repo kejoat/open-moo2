@@ -293,6 +293,9 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     if (own) {
         remember_slot(session, slot.number);
     }
+    if (session.program_is_remake()) {
+        session.own_files->declined = seen_by_loading(session, slot.file);
+    }
     return std::move(*game).transition();
 }
 
@@ -716,7 +719,8 @@ struct Continued {
     std::optional<NewerState> newest{};
     std::optional<SaveSlot> unreadable{};
 };
-static Continued look_for_continue(const Session& session, const SaveSlot& ten) {
+// `answers`: what the player has said since he clicked (no_to).
+static Continued look_for_continue(const Session& session, const SaveSlot& ten, std::string_view answers = {}) {
     Continued out{.base = continue_slot(session, ten)};
     if (session.save_dir.empty() || session.program_is_classic()) {
         return out;  // the original continues with slot 10 alone
@@ -726,12 +730,9 @@ static Continued look_for_continue(const Session& session, const SaveSlot& ten) 
     if (dead) {
         out.base.instead_of = std::exchange(out.base.slot, {});
     }
-    NewerStates newer = newer_states(session, out.base.slot.file);
+    NewerStates newer = newer_states(session, out.base.slot.file, answers);
     out.newest = std::move(newer.newest);
-    std::error_code ec;
-    const auto written = [&ec](const std::filesystem::path& file) {
-        return std::filesystem::last_write_time(file, ec);
-    };
+    const auto written = [](const std::filesystem::path& file) { return written_at(file).time; };
     if (const auto& bad = out.base.instead_of;
         bad && (!out.newest || written(bad->file) > written(out.newest->state.file))) {
         out.unreadable = bad;
@@ -752,8 +753,22 @@ MainMenuSaves main_menu_saves(const Session& session) {
                         std::ranges::any_of(list_saves(session), [](const SaveList& l) { return !l.empty(); })};
 }
 
-// Continue with what the program has saved by itself; `found`: of continue_slot().
-static ui::Transition continue_found(const Options& options, Session& session, const ContinueGame& found) {
+// Loads a save Continue has come to. `answers` count when the player has played on.
+static ui::Transition open_continued(const Options& options, Session& session, const SaveSlot& slot, bool own,
+                                     std::string_view answers) {
+    ui::Transition game = into_game(load_slot(options, session, slot, own));
+    session.own_files->declined = with_declined(session.own_files->declined, answers);
+    return game;
+}
+
+// What follows a NO: a further question or a notice takes the place of the box.
+static ui::Transition after_no(ui::Transition next) {
+    return next.kind == ui::Transition::Kind::push ? ui::Transition::replace(std::move(next.next)) : std::move(next);
+}
+
+// Continue with what the program has saved by itself; `found`: of continue_slot(). `answers`: see look_for_continue.
+static ui::Transition continue_found(const Options& options, Session& session, const ContinueGame& found,
+                                     const std::string& answers) {
     const SaveSlot& slot = found.slot;
     if (told_to_wait(session, slot)) {
         OPENMOO2_LOG_WARN("app", "continue: {}", slot.problem);
@@ -766,9 +781,11 @@ static ui::Transition continue_found(const Options& options, Session& session, c
         OPENMOO2_LOG_WARN("app", "continue: {}; the player is asked about the older {}", found.instead_of->problem,
                           log::path_str(slot.file));
         return question(session, render::utf8_to_font_text(older_game_question(session, found)),
-                        [&options, &session, slot] { return into_game(load_slot(options, session, slot, true)); });
+                        [&options, &session, slot, answers, damaged = seen_damaged(found.instead_of->file)] {
+                            return open_continued(options, session, slot, true, with_declined(answers, damaged));
+                        });
     }
-    if (const auto further = further_state(session, slot.file)) {
+    if (const auto further = further_state(session, slot.file, answers)) {
         if (session.program_is_classic()) {
             OPENMOO2_LOG_INFO("app", "continue: {} is a further state of the same game", log::path_str(further->file));
             return into_game(load_slot(options, session, slot, true));
@@ -777,24 +794,23 @@ static ui::Transition continue_found(const Options& options, Session& session, c
                           log::path_str(further->file));
         auto box = question_box(
             session, render::utf8_to_font_text(further_state_question(session, *further)),
-            [&options, &session, file = further->file] {
-                return into_game(load_slot(options, session, read_save_slot(file, kAutoSaveSlot), false));
+            [&options, &session, file = further->file, answers] {
+                return open_continued(options, session, read_save_slot(file, kAutoSaveSlot), false, answers);
             },
-            [&options, &session, slot, mark = further->mark] {
-                ui::Transition game = into_game(load_slot(options, session, slot, true));
-                session.own_files->declined = mark;  // counts when he has played on
-                return game;
+            [&options, &session, found, file = further->file, answers] {
+                return after_no(
+                    continue_found(options, session, found, with_declined(answers, no_to(file, found.slot.file))));
             });
         if (box) {
             return ui::Transition::push(std::move(box));
         }
     }
-    return into_game(load_slot(options, session, slot, true));
+    return open_continued(options, session, slot, true, answers);
 }
 
-// The main menu's "continue". In the Remake nothing written later is passed over without a word (#1179).
-ui::Transition continue_game(const Options& options, Session& session) {
-    Continued found = look_for_continue(session, own_slots(session).slots[kAutoSaveSlot - 1]);
+// One step of Continue: the next question, or the game.
+static ui::Transition continue_step(const Options& options, Session& session, const std::string& answers) {
+    Continued found = look_for_continue(session, own_slots(session).slots[kAutoSaveSlot - 1], answers);
     if (found.unreadable) {
         if (told_to_wait(session, *found.unreadable)) {
             OPENMOO2_LOG_WARN("app", "continue: {}", found.unreadable->problem);
@@ -802,36 +818,34 @@ ui::Transition continue_game(const Options& options, Session& session) {
         }
         // The question about a damaged file names the newest one that can be loaded.
         SaveSlot next = found.newest ? read_save_slot(found.newest->state.file, kAutoSaveSlot) : found.base.slot;
-        return continue_found(options, session, {.slot = std::move(next), .instead_of = std::move(found.unreadable)});
+        return continue_found(options, session, {.slot = std::move(next), .instead_of = std::move(found.unreadable)},
+                              answers);
     }
     if (!found.newest) {
-        return continue_found(options, session, found.base);
+        return continue_found(options, session, found.base, answers);
     }
     const FurtherState& state = found.newest->state;
+    const SaveSlot& slot = found.base.slot;
     OPENMOO2_LOG_INFO("app", "continue: the player is asked about {}, written after {}", log::path_str(state.file),
-                      found.base.slot.file.empty() ? "nothing else" : log::path_str(found.base.slot.file));
+                      slot.file.empty() ? "nothing else" : log::path_str(slot.file));
     std::function<ui::Transition()> no;  // unset = the box closes
-    if (const SaveSlot& slot = found.base.slot; slot.state == SlotState::ready && !found.base.instead_of) {
-        no = [&options, &session, slot, mark = state.mark] {
-            ui::Transition game = into_game(load_slot(options, session, slot, true));
-            session.own_files->declined = mark;  // counts when he has played on
-            return game;
-        };
-    } else if (slot.state == SlotState::ready || told_to_wait(session, slot)) {
-        no = [&options, &session, base = found.base] {
-            ui::Transition next = continue_found(options, session, base);
-            // A further question or a notice takes the place of this one.
-            return next.kind == ui::Transition::Kind::push ? ui::Transition::replace(std::move(next.next))
-                                                           : std::move(next);
+    if (slot.state == SlotState::ready || told_to_wait(session, slot)) {
+        no = [&options, &session, file = state.file, chosen = slot.file, answers] {
+            return after_no(continue_step(options, session, with_declined(answers, no_to(file, chosen))));
         };
     }
     auto box = question_box(
-        session, render::utf8_to_font_text(newer_state_question(session, *found.newest, found.base.slot.file)),
-        [&options, &session, file = state.file] {
-            return into_game(load_slot(options, session, read_save_slot(file, kAutoSaveSlot), false));
+        session, render::utf8_to_font_text(newer_state_question(session, *found.newest, slot.file)),
+        [&options, &session, file = state.file, answers] {
+            return open_continued(options, session, read_save_slot(file, kAutoSaveSlot), false, answers);
         },
         std::move(no));
     return box ? ui::Transition::push(std::move(box)) : ui::Transition::stay();
+}
+
+// The main menu's "continue". In the Remake nothing written later is passed over without a word (#1179).
+ui::Transition continue_game(const Options& options, Session& session) {
+    return continue_step(options, session, {});
 }
 
 }  // namespace openmoo2::app

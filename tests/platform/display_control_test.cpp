@@ -293,3 +293,34 @@ TEST_CASE("display control: a maximized window on the monitor that waits for a m
     CHECK(run.device.now.window.w <= 1920);
     CHECK(run.device.now.window.h <= 1080);
 }
+
+TEST_CASE("display control: a minimised window does not pop up when its monitor shrinks or goes (#1851)",
+          "[platform][display]") {
+    for (const bool goes : {false, true}) {
+        INFO("the monitor goes: " << goes);
+        auto monitors = test::two_monitors();
+        Run run;
+        run.drag({2000, 100, 2400, 1300});
+        run.device.now = {.window = {1920, 32, 2560, 1408}, .maximized = true};
+        run.control->look(run.clock += 10000);
+        run.device.now.minimized = true;
+        const int places = run.device.places;
+        if (goes) {
+            monitors.pop_back();
+        } else {
+            monitors[1] = test::made_up(2, "Right", {1920, 0, 1280, 720});
+        }
+        run.monitors(monitors);
+        CHECK(run.device.places == places);
+        CHECK(run.device.now.minimized);
+        // The player brings it back: it fits, and is maximized as before.
+        run.device.now.minimized = false;
+        run.control->look(run.clock += 60000);
+        CHECK(run.device.places == places + 1);
+        CHECK(run.device.now.maximized);
+        CHECK(run.device.now.window.w <= (goes ? 1920 : 1280));
+        CHECK(run.device.now.window.h <= (goes ? 1080 : 720));
+        run.control->look(run.clock += 10000);
+        CHECK(run.device.places == places + 1);
+    }
+}

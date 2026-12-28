@@ -68,7 +68,7 @@ nearest to the old place. Without a name the place and size must be the same.
 | goes away while the game runs (also asleep) | the game waits on the main monitor; the old one stays remembered |
 | comes back | the game goes back to it, unless the player moved or switched the window since |
 | moved, turned, other resolution | the window keeps its distance from the monitor's corner; full screen fills the new shape |
-| the monitor gets smaller than the window | the window is made to fit, also behind full screen and a maximized window (#1851). It keeps that size when the old resolution comes back |
+| the monitor gets smaller than the window | the window is made to fit, also behind full screen and a maximized window (#1851). It keeps that size when the old resolution comes back. A minimised window is put to its place when the player brings it back, so it does not pop up |
 | other scaling (100 % beside 150 %) | places and sizes are in the system's window coordinates, the height of the title bar follows the scaling |
 | all asleep | nothing until one is back |
 

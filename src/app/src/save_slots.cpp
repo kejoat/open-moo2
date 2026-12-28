@@ -84,12 +84,9 @@ bool has_suffix(const fs::path& file, std::string_view suffix) {
 // When the file was written, in the player's time zone.
 std::optional<SaveTime> file_time(const fs::path& file) {
     std::error_code ec;
-    auto written = fs::last_write_time(file, ec);
+    const auto written = fs::last_write_time(file, ec);
     if (ec) {
         return std::nullopt;
-    }
-    if (in_the_future(written)) {  // a clock that was wrong once: shown as written now (#1853)
-        written = fs::file_time_type::clock::now();
     }
     // The file clock's epoch differs between the standard libraries: measured against "now" on both clocks.
     const auto age = std::chrono::duration_cast<std::chrono::seconds>(fs::file_time_type::clock::now() - written);
@@ -694,11 +691,9 @@ std::array<SlotFiles, kSaveSlots> slot_files(const fs::path& dir, bool original_
         if (!classic) {
             std::swap(slot.first, slot.second);
         }
-        std::error_code ec;
-        std::error_code other_ec;
-        if (slot.first.empty() || (!slot.second.empty() &&
-                                   fs::last_write_time(slot.second, other_ec) > fs::last_write_time(slot.first, ec))) {
-            std::swap(slot.first, slot.second);  // the newer game stands in the slot
+        if (slot.first.empty() ||
+            (!slot.second.empty() && written_order(written_at(slot.second), written_at(slot.first)) > 0)) {
+            std::swap(slot.first, slot.second);  // the newer game stands in the slot; nobody knows = that of the mode
         }
     }
     return out;
@@ -1175,14 +1170,9 @@ ContinueGame continue_slot(const Session& session, SaveSlot slot) {
     if (file.empty()) {
         return {.slot = std::move(slot)};
     }
-    std::error_code ec;
-    const fs::file_time_type closed_time = fs::last_write_time(file, ec);
-    const fs::file_time_type slot_time = fs::last_write_time(slot.file, ec);
-    // A time from the future says nothing about when: the other one goes first then, and Continue asks about this one
-    // (newer_states, #1853).
-    const bool slot_ahead = in_the_future(slot_time);
-    const bool closed_first = slot.state == SlotState::empty ||
-                              (in_the_future(closed_time) != slot_ahead ? slot_ahead : closed_time > slot_time);
+    // When nobody knows which one is newer it is slot 10, and Continue asks about the other one (newer_states).
+    const bool closed_first =
+        slot.state == SlotState::empty || written_order(written_at(file), written_at(slot.file)) > 0;
     if (!closed_first && slot.state == SlotState::ready) {
         return {.slot = std::move(slot)};
     }
@@ -1244,6 +1234,10 @@ std::string state_words(const Session& session, const GameProgress& p, bool camp
 std::string played_words(const Session& session, const fs::path& file) {
     constexpr std::array<std::string_view, 12> kMonths{"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    if (written_at(file).clock != WrittenAt::Clock::right) {  // when it was played nobody knows (#1853)
+        return session.language == Language::german ? ", gespeichert mit falsch gestellter Uhr"
+                                                    : ", saved while the clock was wrong";
+    }
     const auto t = file_time(file);
     if (!t || t->month < 1 || t->month > 12) {
         return {};

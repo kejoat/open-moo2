@@ -28,6 +28,15 @@ struct GameIdentity {
     friend bool operator==(const GameIdentity&, const GameIdentity&) = default;
 };
 
+// When a save was written, as far as its file tells it. The one rule for all that asks which of two saves is the newer
+// one: docs/design/kept-games.md "Which one is newer". No time of a file is ever changed for it (#1853).
+struct WrittenAt {
+    // `ahead`: a time that has not come yet; `behind`: from before there was a save of the Remake. A clock was wrong.
+    enum class Clock : std::uint8_t { right, ahead, behind };
+    std::filesystem::file_time_type time{};
+    Clock clock = Clock::right;
+};
+
 // How far a game is: in a campaign the maps behind the player and the attempt at this one come first.
 struct GameProgress {
     std::int64_t maps = 0;
@@ -63,8 +72,8 @@ struct OwnFiles {
     InTheWay in_the_way{};          // of the last writing
     bool second_place = false;      // the last automatic save went there, slot 10 was not free (kClosedSaveName)
     // When the state the running game was loaded from was written. What the session finds of this game, did not write
-    // itself and is not older is another way of it (kept-games.md "Two ways of one game").
-    std::optional<std::filesystem::file_time_type> loaded_at{};
+    // itself and is not surely older is another way of it (kept-games.md "Two ways of one game").
+    std::optional<WrittenAt> loaded_at{};
     // Held for the whole patience: no automatic save waits for them again until they are free.
     std::set<std::filesystem::path> waited_for{};
     // As the game stood after loading, to see at the end whether anything was played or ordered (nothing_played).
@@ -76,7 +85,7 @@ struct OwnFiles {
     std::size_t looked_journal = 0;
     // The save that is loaded next (#1605): as long as it stands here nothing is written over it and it never goes.
     std::filesystem::path spared{};
-    std::string declined{};  // the player said NO to this further state; remembered when he plays on
+    std::string declined{};  // what he has answered at Continue (no_to); remembered when he plays on
 };
 
 }  // namespace openmoo2::app

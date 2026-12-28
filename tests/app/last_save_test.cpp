@@ -336,7 +336,7 @@ TEST_CASE("Continue: whatever was written last is found, and nothing else is ask
     // NO, and played on: nothing written up to then comes again.
     const app::NewerStates found = app::newer_states(g.session, ten);
     REQUIRE(found.newest);
-    g.session.options.declined_states = app::with_declined({}, found.newest->state.mark);
+    g.session.options.declined_states = app::with_declined({}, app::no_to(found.newest->state.file, ten));
     CHECK(newest(ten).empty());
     CHECK_FALSE(app::further_state(g.session, ten));
     // Slot 10 is the newest: the rescued game counts only when it is further.

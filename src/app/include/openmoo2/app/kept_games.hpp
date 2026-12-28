@@ -102,20 +102,27 @@ inline constexpr std::string_view kRulesOrder = "rules";
 // The files of the page "kept": the kept games, then the backups of older versions; each the one played last first.
 [[nodiscard]] std::vector<std::filesystem::path> kept_files(const std::filesystem::path& dir);
 
+// See WrittenAt (own_files.hpp).
+[[nodiscard]] WrittenAt written_at(const std::filesystem::path& file,
+                                   std::filesystem::file_time_type now = std::filesystem::file_time_type::clock::now());
+// less = `a` is surely the older one; unordered = nobody knows, for one of the two clocks was wrong.
+[[nodiscard]] std::partial_ordering written_order(const WrittenAt& a, const WrittenAt& b);
+
 // Of the states of the game in `chosen` that are further than it, the one written last: among the kept games, the
-// saves of every turn, slot 10, CLOSED and RESCUED beside it. None = there is none, or the player said NO to one of
-// that time or a later one and played on.
+// saves of every turn, slot 10, CLOSED and RESCUED beside it. None = there is none, or the player has said NO.
 struct FurtherState {
     std::filesystem::path file{};
     GameProgress progress{};
     GameProgress chosen{};  // of the save in question
     bool campaign = false;
     bool other_branch = false;  // of the campaign, seen from the save in question
-    std::string mark{};         // what a NO remembers (declined_mark)
 };
-[[nodiscard]] std::optional<FurtherState> further_state(const Session& session, const std::filesystem::path& chosen);
-// What was written after the save Continue would load by itself (`chosen`, empty = there is none) and is not on the way
-// to it (#1179): of its game every save, of another game only what the program saves by itself. The one written last.
+[[nodiscard]] std::optional<FurtherState> further_state(const Session& session, const std::filesystem::path& chosen,
+                                                        std::string_view answers = {});
+// What was written after the save Continue would load by itself (`chosen`, empty = there is none), or may have been,
+// and is not on the way to it (#1179): of its game every save, of another game only what the program saves by itself.
+// First what is surely newer, then what may be; of each the one written last. `answers`: what the player has said since
+// he clicked Continue (no_to), beside what is remembered.
 struct NewerState {
     enum class Kind : std::uint8_t {
         after_error,  // an error ended the program then (kErrorSaveName)
@@ -135,14 +142,16 @@ struct NewerStates {
     // An automatic save written later still that cannot be loaded, or not now.
     std::filesystem::path unreadable{};
 };
-// Whether the time of a file says nothing about when it was written: it lies in the future (a clock that was wrong
-// once, #1853). Such a file counts as written now, in the order of those times; the file itself stays as it is. With a
-// clock that cannot be right itself, `today` before the program was built, no time does.
-[[nodiscard]] bool in_the_future(std::filesystem::file_time_type stamp, std::filesystem::file_time_type now,
-                                 std::chrono::system_clock::time_point today);
-[[nodiscard]] bool in_the_future(std::filesystem::file_time_type stamp);
-[[nodiscard]] NewerStates newer_states(const Session& session, const std::filesystem::path& chosen);
-// The remembered NOs with this one: one for each game, the last kKeptGames.
-[[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view mark);
+[[nodiscard]] NewerStates newer_states(const Session& session, const std::filesystem::path& chosen,
+                                       std::string_view answers = {});
+// What a NO to `file` covers when `chosen` is to be opened: this state and those of its game in the folder that are
+// surely older than it, each by its time. A state written later is a new question.
+[[nodiscard]] std::string no_to(const std::filesystem::path& file, const std::filesystem::path& chosen);
+// The same for a damaged file the player was told about, and for a save with a wrong time that he has loaded (empty =
+// its time is right): neither is asked about once he has played on.
+[[nodiscard]] std::string seen_damaged(const std::filesystem::path& file);
+[[nodiscard]] std::string seen_by_loading(const Session& session, const std::filesystem::path& file);
+// The remembered answers with these: one entry for each game, the last kKeptGames.
+[[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view answers);
 
 }  // namespace openmoo2::app
