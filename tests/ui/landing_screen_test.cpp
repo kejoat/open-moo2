@@ -71,18 +71,40 @@ TEST_CASE("landing scene: one lander frame per timer tick of the original, held 
 }
 
 TEST_CASE("landing scene: the landers' sounds at the original's frames", "[ui][landing]") {
-    std::vector<audio::Effect> heard;
-    LandingScreen screen(art_with_frames(73), {}, nullptr, nullptr, [&](audio::Effect e) { heard.push_back(e); });
-    REQUIRE(heard.size() == 1);
-    CHECK(heard[0] == audio::Effect::colony_landing);
+    using Kind = audio::EffectOrder::Kind;
+    const audio::EffectOrder descent{.effect = audio::Effect::colony_landing};
+    const audio::EffectOrder touchdown{.effect = audio::Effect::colony_touchdown};
+    const audio::EffectOrder descent_ends{.effect = audio::Effect::colony_landing, .kind = Kind::fade};
+    std::vector<audio::EffectOrder> heard;
+    LandingScreen screen(art_with_frames(73), {}, nullptr, nullptr,
+                         [&](const audio::EffectOrder& order) { heard.push_back(order); });
+    REQUIRE(heard == std::vector{descent});
     for (int t = 0; t < 400; ++t) {
         (void)screen.tick();
     }
     CHECK(screen.frame() == 72);
-    REQUIRE(heard.size() == 4);
-    CHECK(heard[1] == audio::Effect::colony_landing);
-    CHECK(heard[2] == audio::Effect::colony_touchdown);
-    CHECK(heard[3] == audio::Effect::colony_touchdown);
+    // The noise of a lander ends as it touches down.
+    CHECK(heard == std::vector{descent, descent, descent_ends, touchdown, descent_ends, touchdown});
+}
+
+TEST_CASE("landing scene: a click fades the noise of the landers (#1912)", "[ui][landing]") {
+    using Kind = audio::EffectOrder::Kind;
+    std::vector<audio::EffectOrder> heard;
+    LandingScreen screen(art_with_frames(73), {}, nullptr, nullptr,
+                         [&](const audio::EffectOrder& order) { heard.push_back(order); });
+    for (int t = 0; t < 10; ++t) {
+        (void)screen.tick();
+    }
+    heard.clear();
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    (void)screen.handle(click);
+    const audio::EffectOrder descent_ends{.effect = audio::Effect::colony_landing, .kind = Kind::fade};
+    const audio::EffectOrder touchdown_ends{.effect = audio::Effect::colony_touchdown, .kind = Kind::fade};
+    CHECK(heard == std::vector{descent_ends, descent_ends, touchdown_ends, touchdown_ends});
+    (void)screen.handle(click);  // only once
+    CHECK(heard.size() == 4);
 }
 
 TEST_CASE("landing scene: a click ends it; a pushed prompt stays over the still scene until it closes",

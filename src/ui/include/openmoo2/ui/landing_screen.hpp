@@ -115,7 +115,7 @@ public:
     // overlay closes itself (`pop`) `after` runs instead. Without an overlay `done`'s transition is passed on.
     using Done = std::function<Transition()>;
     // The landers' sounds (the original: descent at frames 1 and 2, touchdown at 57 and 62).
-    using Sound = std::function<void(audio::Effect)>;
+    using Sound = std::function<void(const audio::EffectOrder&)>;
     LandingScreen(std::shared_ptr<const LandingArt> art, LandingTexts texts, Done done, Done after = {},
                   Sound sound = {});
 
