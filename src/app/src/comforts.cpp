@@ -487,6 +487,11 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::battle_wait_all:
             all_ships_wait();
             return;
+        case ui::ComfortAction::next_track:
+            if (next_track_) {
+                next_track_();
+            }
+            return;
         case ui::ComfortAction::battle_tab_own:
         case ui::ComfortAction::battle_tab_target:
             if (auto* battle = dynamic_cast<ui::TacticalScreen*>(stack_.top())) {

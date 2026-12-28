@@ -49,6 +49,7 @@ enum class ComfortAction : std::uint8_t {
     battle_wait_all,   // the own ships that have not acted yet let the enemy's act first (#699)
     battle_tab_own,    // the next tab of the own side of a battle's panel (#1015), and of the target's
     battle_tab_target,
+    next_track,  // another piece of music (#1882)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

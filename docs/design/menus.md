@@ -222,10 +222,12 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 4 | clicks; as the effects until set | `clicks_volume` | new (#1873) |
 |  | 5 | films; as the effects until set | `films_volume` | new (#1873) |
 |  | 6 | silent in the background | `background_mute` | new (#1874) |
-| Music | 7 | tracks overlap when the music changes | `music_crossfade` | new (#1877) |
-|  | 8 | music steps back for blasts, boardings and the call of a new turn | `music_ducking` | new (#1877) |
+| Music | 7 | the pieces of the everyday screens: the original's three, or all mixed | `music_choice` | new (#1882) |
+|  | 8 | next piece of music; also Shift + M | (acts at once) | new (#1882) |
+|  | 9 | tracks overlap when the music changes | `music_crossfade` | new (#1877) |
+|  | 10 | music steps back for blasts, boardings and the call of a new turn | `music_ducking` | new (#1877) |
 
-8 rows, 2 headings.
+10 rows, 2 headings.
 
 ### Gameplay
 
