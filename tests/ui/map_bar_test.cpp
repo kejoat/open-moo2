@@ -264,16 +264,22 @@ TEST_CASE("long bar: the words about the new buttons", "[ui][galaxy][map_bar]") 
 }
 
 TEST_CASE("long bar: put together from the painted parts without a hole", "[ui][galaxy][map_bar]") {
-    // A frame of even metal with a dark line at every joint; the pressed pictures are brighter.
+    // A frame of even metal with a dark line at every joint; the button that is down is brighter.
     const auto metal = [](std::int32_t x, std::int32_t) {
         const bool joint = x == 82 || x == 158 || x == 384 || x == 460;
         return joint ? 5 : 12;
     };
     const auto frame = filled({640, 480}, metal);
+    constexpr std::array<std::int32_t, ui::kPaintedBar> kFoot{4, 82, 158, 308, 384, 460};  // the buttons begin there
     std::array<std::shared_ptr<const render::Sprite>, ui::kPaintedBar> pressed;
     std::array<render::Point, ui::kPaintedBar> at;
     for (std::size_t k = 0; k < pressed.size(); ++k) {
-        pressed.at(k) = filled({k < 3 ? 239 : 237, 52}, [](std::int32_t, std::int32_t) { return 15; });
+        const std::int32_t corner = k < 3 ? 0 : 306;
+        const std::int32_t own = kFoot.at(k);
+        pressed.at(k) = filled({k < 3 ? 239 : 237, 52}, [=](std::int32_t x, std::int32_t y) {
+            const std::int32_t column = x + corner;
+            return column > own && column < own + 74 ? 15 : metal(column, y);
+        });
         at.at(k) = {k < 3 ? 0 : 306, 425};
     }
     const auto parts = ui::BarParts::from(frame.get(), pressed, at);
