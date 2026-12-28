@@ -251,7 +251,7 @@ std::int64_t ShipDesign::weapon_cost(int wid, int count, int arc, int ammo, int 
     const std::int64_t base = at(r_.weapon, wid, 3) + (kind == 1 ? ammo_add(ammo) : 0);
     std::int64_t v = cdiv(static_cast<std::int64_t>(special_mods(mods).first) * base, 100);
     v = cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).first) * v, 100);
-    v = v * s16(count);
+    v = stopped(v * s16(count));
     return s16(cost_given_m(s16(v), tech_level(s_.current, static_cast<int>(at(r_.weapon, wid, 0)))));
 }
 
@@ -259,7 +259,7 @@ std::int64_t ShipDesign::weapon_space(int p, int wid, int count, int arc, int am
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
     const std::int64_t base = at(r_.weapon, wid, 2) + (kind == 1 ? ammo_add(ammo) : 0);
     std::int64_t v = cdiv(static_cast<std::int64_t>(special_mods(mods).second) * base, 100);
-    v = cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v, 100);
+    v = stopped(cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v, 100));
     const int tech = static_cast<int>(at(r_.weapon, wid, 0));
     const std::int64_t sp = s16(space_given_m(s16(v), tech_level(p, tech), mini_category(tech)));
     const std::int64_t n = sp * s16(count);
@@ -320,7 +320,7 @@ void ShipDesign::template_costs(int p, RecordTable& t) const {
     const int dr = g16(t, kTDrive);
     p16(t, kTDriveCost, cost_given_m(at(r_.drive, dr, 7 + hull), tech_level(p, static_cast<int>(at(r_.drive, dr, 0)))));
     const int ar = g16(t, kTArmour);
-    p16(t, kTArmourCost, cdiv(at(r_.armour, ar, 2) * s16(at(r_.hull, hull, 0)), 100));
+    p16(t, kTArmourCost, stopped(cdiv(at(r_.armour, ar, 2) * s16(at(r_.hull, hull, 0)), 100)));
     for (int j = 0; j < kSlots; ++j) {
         const int wid = g16(t, kTWId + 2 * j);
         if (wid > 0) {
@@ -396,7 +396,7 @@ std::int64_t ShipDesign::total_cost(const RecordTable& t) const {
             v += g16(t, kTSCost + 2 * k);
         }
     }
-    return s32(govt_discount(s_.current, s32(v)));
+    return stopped(s32(govt_discount(s_.current, s32(v))));
 }
 
 std::int64_t ShipDesign::total_space_used(const RecordTable& t) {
@@ -1007,7 +1007,7 @@ void ShipDesign::update_strategic_ship(int ship) {
 // ---- structure points ---------------------------------------------------------------------------------------------
 std::int64_t ShipDesign::hp_of(int hull, int armour) const {
     const std::int64_t hp = s16(at(r_.hull, hull, 2));
-    return cdiv(static_cast<std::int64_t>(s16(at(r_.armour, armour, 1))) * hp, 100) + hp;
+    return stopped(cdiv(static_cast<std::int64_t>(s16(at(r_.armour, armour, 1))) * hp, 100) + hp);
 }
 
 std::int64_t ShipDesign::design_structure(const RecordTable& design, int tactical_off) const {
@@ -1017,21 +1017,21 @@ std::int64_t ShipDesign::design_structure(const RecordTable& design, int tactica
     }
     std::int64_t v = hp_of(hull, design.u8(0, kDArmour));
     if (((design.u8(0, kDSpecials + (kStructDesignTripleBit >> 3)) >> (kStructDesignTripleBit & 7)) & 1) != 0) {
-        v *= 3;
+        v = stopped(v * 3);
     }
     return v;
 }
 
 std::int64_t ShipDesign::hull_structure(int hull, int flag, int p) const {
     const std::int64_t v = hp_of(hull, look_armour(p));
-    return (flag & 0xFF) != 0 ? v * 3 : v;
+    return (flag & 0xFF) != 0 ? stopped(v * 3) : v;
 }
 
 std::int64_t ShipDesign::ship_armour_hits(int ship) const {
     const int o = ship * kDesignShipRecord;
     std::int64_t v = hp_of(s_.ships.u8(0, o + kDHull), s_.ships.u8(0, o + kDArmour));
     if (((s_.ships.u8(0, o + kDSpecials + (kStructShipTripleBit >> 3)) >> (kStructShipTripleBit & 7)) & 1) != 0) {
-        v *= 3;
+        v = stopped(v * 3);
     }
     return v;
 }

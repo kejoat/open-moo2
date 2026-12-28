@@ -39,6 +39,8 @@ struct DesignRules {
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)
     bool fix_own_prices = false;            // fix.design.own_prices (likewise)
     bool one_by_one = false;                // opt.research.repeat_each_tech (#1692; set per game, likewise)
+    // The game has numbers of its own (mods): a sum of a design stops at 32767 (#1984). Set per game, likewise.
+    bool stop_sums = false;
     // columns: cost, space, hit points, combat scale, beam / missile / special / bomb counts, auto-resolve hit points
     RuleMatrix<kDesignHulls, 9> hull{};
     // columns: technology, kind, base space, base cost, rank, top damage

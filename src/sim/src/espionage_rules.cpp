@@ -16,6 +16,7 @@ Expected<EspionageRules, std::string> EspionageRules::from_rule_file(const RuleF
                             [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) {
                                 (col == 0 ? r.bonus_tech : r.bonus_value)[row] = v;
                             }));
+    OPENMOO2_TRY(technology_column(f, "espionage.tech_bonus", r.bonus_tech));
     OPENMOO2_TRY(row(f, "espionage.gov_defence", r.gov_defence, -1000, 1000));
     OPENMOO2_LOG_TRACE("sim", "espionage rules: read");
     return r;

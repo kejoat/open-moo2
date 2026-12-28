@@ -25,6 +25,9 @@ Expected<TacticalRules, std::string> TacticalRules::from_rule_file(const RuleFil
     OPENMOO2_TRY(row(f, "combat.shield_tech", r.shield_tech, 0, 255));
     OPENMOO2_TRY(row(f, "combat.drive_tech", r.drive_tech, 0, 255));
     OPENMOO2_TRY(row(f, "combat.computer_tech", r.computer_tech, 0, 255));
+    OPENMOO2_TRY(technologies(f, "combat.shield_tech", r.shield_tech));
+    OPENMOO2_TRY(technologies(f, "combat.drive_tech", r.drive_tech));
+    OPENMOO2_TRY(technologies(f, "combat.computer_tech", r.computer_tech));
     OPENMOO2_TRY(row(f, "leaders.level_start", r.officer_level, 0, 32767));
     OPENMOO2_TRY(scalar(f, "leaders.no_famous_leader", r.no_famous_leader, 0, 66));
     OPENMOO2_TRY(row(f, "combat.planet_shield", r.planet_shield, 0, 255));

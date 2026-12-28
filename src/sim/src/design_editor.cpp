@@ -138,7 +138,7 @@ void DesignEditor::recalculate() {
 }
 
 bool DesignEditor::known(int tech) const {
-    return state_.players.u8(player_, kPlTechState + tech) == 3;
+    return tech >= 0 && tech < kResearchApps && state_.players.u8(player_, kPlTechState + tech) == 3;
 }
 
 ShipDesignView DesignEditor::view() const {
@@ -514,7 +514,7 @@ std::vector<DesignWeaponOption> DesignEditor::weapon_options(int slot, const Des
         if (w == kWeaponOncePerDesign && elsewhere) {
             continue;
         }
-        const int field = rules_->app_field[static_cast<std::size_t>(tech)];
+        const int field = tech >= 0 && tech < kResearchApps ? rules_->app_field[static_cast<std::size_t>(tech)] : -1;
         list.emplace_back(
             w, field >= 0 && field < kResearchFields ? rules_->field_cost[static_cast<std::size_t>(field)] : 0);
     }
