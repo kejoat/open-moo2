@@ -1746,11 +1746,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Option: bei jedem Spieler."},
     {"opt.turn.beaten_at_once", O, true, true, "Beaten in the same turn", "Sofort besiegt",
      "1.31: an empire without a colony leaves the game after the battles of a turn. If a star explodes or people rise "
-     "later in that turn and it loses its last colony, it plays on for one turn with nothing. Option: it is out at "
-     "once.",
+     "later in that turn and it loses its last colony, it stays in for one more turn. Option: it is out at "
+     "once, unless a colony ship of its own can settle where it is.",
      "1.31: Ein Reich ohne Kolonie scheidet nach den Kämpfen eines Spielzugs aus. Explodiert danach ein Stern oder "
-     "gibt es einen Aufstand und es verliert so die letzte Kolonie, spielt es noch einen Spielzug mit nichts weiter. "
-     "Option: Es scheidet sofort aus."},
+     "gibt es einen Aufstand und es verliert so die letzte Kolonie, bleibt es noch einen Spielzug dabei. "
+     "Option: Es scheidet sofort aus, außer ein eigenes Kolonieschiff kann dort siedeln, wo es ist."},
     {"opt.ui.refit_price_shown", O, true, true, "Refit price in the choice", "Preis des Umrüstens in der Auswahl",
      "1.31: the two windows of a refit show the price of a new ship. What the refit itself costs stands only in the "
      "build queue afterwards. Option: the choice of the design names the price of the refit.",

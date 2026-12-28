@@ -912,7 +912,6 @@ void BattleSearch::eliminated_players() {
         if (s_.players.u8(p, kPlEliminated) == 0) {
             if (!alive[static_cast<std::size_t>(p)]) {
                 env_.eliminate(p);
-                OPENMOO2_LOG_INFO("sim", "empire {} is eliminated: no colony left", p);
             }
             s_.players.w8(p, kPlLastAttacker, 0xFF);
         }

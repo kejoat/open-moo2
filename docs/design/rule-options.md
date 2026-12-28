@@ -800,12 +800,14 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
 **`opt.turn.beaten_at_once`** (#2004; Remake only, on in new games; Classic keeps the original's order in every case): 1.31 looks for empires without a colony once, at the end of the battles (step 25). A star that
 explodes (step 28) and a rising of conquered colonists (step 38) come later, so whoever loses the last colony there stays in the game until the battles of the next turn.
 
-- With the switch the same look comes once more right behind the risings (`eliminate_beaten` in `turn.cpp`), before contact, diplomacy and the council. It is the original's own routine: outposts, ships, leaders, spies and treaties go as after a battle.
+- **Spared:** whoever, person or computer player, has a colony ship at a star where it can really settle: the empire holds the star, a planet there takes a colony, a record is free (`colony_ship_has_place`, for computer players
+  the conditions of their own step 15). A colony ship anywhere else does not save. Who then founds nothing is out after the battles of the next turn, as in 1.31.
+- With the switch the same look comes once more behind the risings, right after step 40, which says who may settle where (`eliminate_beaten` in `turn.cpp`), before contact, diplomacy and the council. If somebody falls, step 40 runs again without him. It is the original's own routine: outposts, ships, leaders, spies and treaties go as after a battle.
   An empire that gets a colony back in a rising of the same turn stays.
 - **Who beat it:** nobody. The mark of the last attacker is gone after the battles, so no empire gets it as a conquest.
 - **What follows from it by itself**, because it asks for the mark of a beaten empire: victory and defeat, the goals of a campaign, the council, the offers of leaders, the seat of a person.
 - **News:** slot 29 tells it in the same turn. Fell somebody in the battles too, the slot keeps that one and the Remake's news name the other as well (#1437).
-- **Running games:** open. It is read in the turn and leaves nothing behind. No random number is added or left out.
+- **Running games:** open. It is read in the turn and leaves nothing behind. The look itself draws nothing; when it finds somebody, the rest of the turn and its news draw without that empire.
 - **Recordings:** the switch stands in their list of options; without it nothing differs.
 - Tests: `tests/sim/same_turn_test.cpp`, `tests/app/empire_ends_test.cpp`.
 

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -143,7 +144,7 @@ TEST_CASE("same turn: who loses the last colony to an exploding star is out at o
         s->leaders.w8(kLeader, 0x39, 1);
         s->leaders.w8(kLeader, 0x3A, kPlayer);
         s->leaders.w16(kLeader, 0x35, 0);
-        const TurnHooks hooks = only({kStepTurnBattleSearch, kStepEventTurnEffects, kStepColonyGroundPass});
+        const TurnHooks hooks = only({kStepTurnBattleSearch, kStepEventTurnEffects, kStepStarControllerPass});
         REQUIRE(run_turn(*s, *rules, hooks).ok);
         REQUIRE(s->colonies.i8(0, 0) == -1);
         CHECK(is_out(*s, kThird));  // had nothing when the battles were over, in both ways
@@ -171,7 +172,7 @@ TEST_CASE("same turn: who loses the last colony to an exploding star is out at o
 TEST_CASE("same turn: who loses the last colony to a rising is out at once (#2004)", "[sim][turn][fixes]") {
     const auto original = rules_with({});
     const auto at_once = rules_with({"opt.turn.beaten_at_once"});
-    const TurnHooks hooks = only({kStepColonyGroundPass});
+    const TurnHooks hooks = only({kStepColonyGroundPass, kStepStarControllerPass});
     int risen = 0;
     for (std::uint32_t seed = 1; seed <= 400 && risen < 3; ++seed) {
         CAPTURE(seed);
@@ -202,6 +203,99 @@ TEST_CASE("same turn: who loses the last colony to a rising is out at once (#200
         CHECK(now->rng.seed() == before->rng.seed());
     }
     CHECK(risen > 0);
+}
+
+namespace {
+
+constexpr int kFreePlanet = 2;
+
+// The player's only colony goes with its star or in a rising; a colony ship waits at star 1, whose second planet is
+// free (`place`) or takes no colony.
+std::unique_ptr<TurnState> last_hope(bool person, bool place, bool rising, std::uint32_t seed) {
+    constexpr int kKind = 0x11, kColonyShip = 1;
+    auto out = two_stars();
+    TurnState& t = *out;
+    t.rng.set_seed(seed * 2654435761U);
+    t.num_players = 2;
+    t.num_planets = 3;
+    t.players.w8(kPlayer, 0x28, person ? 100 : 1);
+    t.stars.w16(1, 0x4A + 2, kFreePlanet);
+    t.planets.w16(kFreePlanet, 0, 0xFFFF);
+    t.planets.w8(kFreePlanet, 2, 1);
+    t.planets.w8(kFreePlanet, 4, place ? 3 : 1);  // asteroids take no colony
+    t.planets.w8(kFreePlanet, 5, 2);
+    t.planets.w8(kFreePlanet, 6, 1);
+    t.planets.w8(kFreePlanet, 8, 8);
+    t.planets.w8(kFreePlanet, 0x0B, 2);
+    t.num_ships = 1;
+    t.ships.w8(0, kKind, kColonyShip);
+    t.ships.w8(0, kShipOwner, kPlayer);
+    t.ships.w8(0, kShipMode, 0);
+    t.ships.w16(0, kShipStar, 1);
+    if (rising) {
+        for (int pop = 0; pop < 8; ++pop) {
+            t.colonies.w32(0, 0x0C + 4 * pop, 0x401);
+        }
+    } else {
+        explode(t, 0);
+    }
+    return out;
+}
+
+// The player's answer to the question of star 1: a planet, or -1 for NO.
+Command settle(int planet) {
+    return {.player = kPlayer, .order = SettleStar{.star = 1, .planet = static_cast<std::int16_t>(planet)}};
+}
+
+}  // namespace
+
+TEST_CASE("same turn: a colony ship that can settle keeps its empire in the game (#2004)", "[sim][turn][fixes]") {
+    const TurnHooks hooks = only({kStepAiColonisePass, kStepTurnBattleSearch, kStepEventTurnEffects,
+                                  kStepColonyGroundPass, kStepStarControllerPass});
+    for (const bool together : {false, true}) {
+        std::vector<std::string> ids{"opt.turn.beaten_at_once"};
+        if (together) {
+            ids.emplace_back("fix.fleets.settlers_together");
+        }
+        const auto rules = rules_with(ids);
+        for (const bool rising : {false, true}) {
+            for (const bool person : {false, true}) {
+                CAPTURE(together, rising, person);
+                // A rising that wins comes with some beginnings only.
+                std::uint32_t seed = 0;
+                std::unique_ptr<TurnState> now;
+                do {
+                    ++seed;
+                    now = last_hope(person, true, rising, seed);
+                    REQUIRE(run_turn(*now, *rules, hooks).ok);
+                } while (now->colonies.i8(0, 0) == kPlayer && seed < 400);
+                REQUIRE(now->colonies.i8(0, 0) != kPlayer);
+                CHECK_FALSE(is_out(*now, kPlayer));
+                CHECK(empires_ended(*now).empty());
+                CHECK(now->ships.u8(0, kShipMode) == 0);
+                if (person) {
+                    const auto question = next_colonise_question(*now, kPlayer, together);
+                    REQUIRE(question.has_value());
+                    CHECK(question->star == 1);
+                    // NO: out after the battles of the next turn.
+                    const auto no = std::make_unique<TurnState>(*now);
+                    REQUIRE(apply_command(*no, *rules, settle(-1)).ok());
+                    REQUIRE(run_turn(*no, *rules, hooks).ok);
+                    CHECK(is_out(*no, kPlayer));
+                    // YES: still in the game.
+                    REQUIRE(apply_command(*now, *rules, settle(kFreePlanet)).ok());
+                }
+                REQUIRE(run_turn(*now, *rules, hooks).ok);  // a computer player settles at its beginning
+                CHECK_FALSE(is_out(*now, kPlayer));
+                CHECK(now->planets.i16(kFreePlanet, 0) >= 0);
+                // The same without a place for the ship: out at once.
+                const auto none = last_hope(person, false, rising, seed);
+                REQUIRE(run_turn(*none, *rules, hooks).ok);
+                REQUIRE(none->colonies.i8(0, 0) != kPlayer);
+                CHECK(is_out(*none, kPlayer));
+            }
+        }
+    }
 }
 
 TEST_CASE("same turn: the place of a colony that went with its star is kept for the news (#2005)",

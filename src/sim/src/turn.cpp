@@ -20,6 +20,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
@@ -2431,14 +2432,33 @@ private:
     EconomyState& st_;
 };
 
-// Empires without a colony leave the game, with a story in the news. `after_events`: the second look after the risings
-// (opt.turn.beaten_at_once), when the events of the turn are over and the news slot takes its last state itself.
-void eliminate_beaten(Ctx& c, bool after_events) {
+// Empires without a colony leave the game, with a story in the news; returns how many. `after_events`: the second look
+// of the turn (opt.turn.beaten_at_once), when the events are over and the news slot takes its last state itself. It
+// spares whoever has a colony ship where it can settle at once: the look after the next battles decides then.
+int eliminate_beaten(Ctx& c, bool after_events) {
     TurnState& ts = c.ts;
-    with_ai(c, [&c, &ts, after_events](Ai& ai) {
+    int beaten = 0;
+    with_ai(c, [&c, &ts, &beaten, after_events](Ai& ai) {
         BattleEnv be;
-        be.eliminate = [&c, &ts, after_events](int empire) {
-            OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} is eliminated", turn_text(ts.stardate), empire);
+        be.eliminate = [&c, &ts, &ai, &beaten, after_events](int empire) {
+            if (after_events) {
+                bool settles = false;
+                if (ai.state().players.u8(empire, kCtl) != kHumanCtl) {
+                    settles = ai.colony_ship_has_place(empire, ts.num_stars);
+                } else {
+                    Lend home;
+                    lend_economy(home, ts);
+                    settles = colony_ship_has_place(ts, c.r, static_cast<PlayerId>(empire));
+                }
+                if (settles) {
+                    OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} has no colony left, but a colony ship at its goal",
+                                       turn_text(ts.stardate), empire);
+                    return;
+                }
+            }
+            ++beaten;
+            OPENMOO2_LOG_INFO("sim", "turn {}: empire {} is eliminated: no colony left", turn_text(ts.stardate),
+                              empire);
             c.effect("battles", {kBattleEffectBeaten, empire});
             if (c.hooks.battles_alone) {
                 return;
@@ -2458,6 +2478,7 @@ void eliminate_beaten(Ctx& c, bool after_events) {
         BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
         bs.eliminated_players();
     });
+    return beaten;
 }
 
 // Step 25: find the battles star by star and fight them (BattleSearch asks through BattleEnv), send the losers home,
@@ -2670,7 +2691,7 @@ void battle_step(Ctx& c) {
     };
     star_discoveries(ts, c.r.small, presence, fx);
     // Empires without a colony are out.
-    eliminate_beaten(c, false);
+    (void)eliminate_beaten(c, false);
 }
 
 // Step 22: every colony's growth, ground troops and production. An abandoned colony loses its buildings with all that
@@ -3023,6 +3044,11 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepStarControllerPass:
                     star_controller_pass(ts, c.r.economy.base_refund(), c.r.small.fix_settlers_together);
+                    // Behind the risings, and here because this step says who may settle where. What the beaten held
+                    // goes to the others.
+                    if (rules.small.beaten_at_once && !hooks.battles_alone && eliminate_beaten(c, true) > 0) {
+                        star_controller_pass(ts, c.r.economy.base_refund(), c.r.small.fix_settlers_together);
+                    }
                     break;
                 case kStepSupplyRecallPass:
                     withdraw(c, [](Movement& m) { return m.recall_pass(); });
@@ -3138,9 +3164,6 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             }
                         }
                     });
-                    if (rules.small.beaten_at_once && !hooks.battles_alone) {
-                        eliminate_beaten(c, true);
-                    }
                     break;
                 case kStepShipsDriveUpgrade: {
                     PerEmpire<int> drive{};
