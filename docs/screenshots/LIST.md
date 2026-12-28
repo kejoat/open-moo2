@@ -35,15 +35,6 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q125-1.webp | The whole map with the new bar: 16:9: DESIGN and CODEX are new, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-2.webp | The whole map with the new bar: 21:9: NEXT COLONY and UNDO come in addition, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-3.webp | The whole map with the new bar: 32:9: FIND and LOG come in addition; beside the map there are stars, as today, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-4.webp | A: the bar twice as large, English words: A, 16:9, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-5.webp | A: the bar twice as large, English words: A, 21:9: NEXT COLONY is wider than its neighbours, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-6.webp | A: the bar twice as large, English words: A, 32:9, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-7.webp | B: the same in a German game: B, 16:9, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-8.webp | B: the same in a German game: B, 21:9: the left side is very tight, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
-| decisions/q125-9.webp | B: the same in a German game: B, 32:9: the left side is very tight, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
 | decisions/q129-1.webp | When your ship has its turn: A: the light begins on your ship, for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
 | decisions/q129-2.webp | When your ship has its turn: B: the light begins on the nearest enemy, Enter fires (in A after Page Down), for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
 | decisions/q129-3.webp | Flying: A: the light six cells further, for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
