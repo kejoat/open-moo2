@@ -59,6 +59,9 @@
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
+//  12 2026-12-28, under switches which older recordings may hold: after a YES the second of two settlers at a star
+//     still asks for the planet it was sent to (#2070, fix.fleets.settlers_together), a leader who has left does not
+//     come back with a ship lost in flight that still names him (#2072, fix.leaders.gone_stays_gone).
 #include <cstdint>
 
 namespace openmoo2::sim {
