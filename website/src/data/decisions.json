@@ -2,6 +2,33 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q129",
+			"when": "now",
+			"issue": 1970,
+			"title": "How shall a battle be fought with the keyboard?",
+			"asked": "2026-12-28",
+			"about": "Nearly every window of the Remake can be used without a mouse now. The battle by hand is the last large one: its buttons have letters, but cells, ships and weapons still need the mouse. The same in both ways: Tab goes from the field to the weapons and to the buttons, as on the map. Enter does what a click does at the lit place, and a few words beside the light say what that is. Shift + Enter turns the ship towards the light, as the right mouse button does. W waits, D ends the ship's turn, S scans, R retreats and asks first. The mouse works as before, and Classic stays as it is. A controller will go the same way later.",
+			"pictures": [
+				{ "title": "When your ship has its turn", "note": "All pictures are drawings made on a picture of the running program: nothing of it is built. The words and the numbers are examples.", "images": [
+					{ "file": "q129-1.webp", "label": "A: the light begins on your ship", "alt": "A space battle, the light is on the own ship at the left", "width": 720, "height": 480 },
+					{ "file": "q129-2.webp", "label": "B: the light begins on the nearest enemy, Enter fires (in A after Page Down)", "alt": "The same battle, the light is on an enemy ship at the right", "width": 720, "height": 480 }
+				] },
+				{ "title": "Flying", "note": "Both after six presses of the right arrow. In B you have gone to your own ship and pressed Enter before.", "images": [
+					{ "file": "q129-3.webp", "label": "A: the light six cells further", "alt": "The light is on a free cell, a dashed line leads there from the own ship", "width": 720, "height": 480 },
+					{ "file": "q129-4.webp", "label": "B: the step for flying, with the cells the ship can reach", "alt": "The same, and all cells the ship can reach are tinted", "width": 720, "height": 480 }
+				] },
+				{ "title": "The buttons", "note": "The same in both: Tab leads over the weapons to the buttons, and the light begins on one that costs nothing.", "images": [
+					{ "file": "q129-5.webp", "label": "The light on SCAN", "alt": "The light is on the button SCAN in the panel below the battle", "width": 720, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "A light on the field", "means": "The light begins on your ship. The arrows take it from cell to cell, and a held arrow goes on faster. Page Down jumps to the next enemy, Home back to your ship. Enter flies to a free cell or fires at an enemy. Every key always means the same. A far cell takes many presses or a held arrow." },
+				{ "key": "B", "name": "From ship to ship, and flying is a step of its own", "means": "The light begins on the nearest enemy, and the arrows go from ship to ship as they go from star to star on the map. Enter fires at once. To fly you go to your own ship and press Enter; then the arrows choose a cell, Enter flies, and Escape goes back. Firing takes fewer presses, but the arrows mean two different things, and you have to know which step you are in." }
+			],
+			"recommend": "A",
+			"why": "There is one light and one meaning for every key, so nobody flies who wanted to fire. The next enemy is only one key away. On a controller the stick moves the light and a trigger jumps to the next enemy."
+		},
+		{
 			"id": "Q128",
 			"when": "later",
 			"issue": 1883,

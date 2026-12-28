@@ -44,3 +44,8 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | decisions/q125-7.webp | B: the same in a German game: B, 16:9, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
 | decisions/q125-8.webp | B: the same in a German game: B, 21:9: the left side is very tight, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
 | decisions/q125-9.webp | B: the same in a German game: B, 32:9: the left side is very tight, for question Q125 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q129-1.webp | When your ship has its turn: A: the light begins on your ship, for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q129-2.webp | When your ship has its turn: B: the light begins on the nearest enemy, Enter fires (in A after Page Down), for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q129-3.webp | Flying: A: the light six cells further, for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q129-4.webp | Flying: B: the step for flying, with the cells the ship can reach, for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
+| decisions/q129-5.webp | The buttons: The light on SCAN, for question Q129 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-28 |
