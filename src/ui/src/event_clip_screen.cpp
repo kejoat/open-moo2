@@ -51,6 +51,12 @@ Transition EventClipScreen::tick() {
     return player_->finished() ? Transition::pop() : Transition::stay();
 }
 
+void EventClipScreen::sound_device_came() {
+    if (player_) {
+        player_->sound_device_came();
+    }
+}
+
 // Draws the frame and the film's pixels with their colours.
 void EventClipScreen::draw(Surface& surface) {
     surface.clear_clip();

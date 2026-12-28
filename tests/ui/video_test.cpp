@@ -30,6 +30,7 @@ class FakeSink final : public audio::AudioSink {
 public:
     bool open_ok = true;
     bool clock = false;
+    bool clock_when_open = false;  // from the next open on
     int opens = 0;
     int closes = 0;
     audio::PcmFormat format{};
@@ -39,6 +40,7 @@ public:
     [[nodiscard]] bool open(const audio::PcmFormat& f) override {
         ++opens;
         format = f;
+        clock = clock || clock_when_open;
         return open_ok;
     }
     void queue(std::span<const std::uint8_t> s) override { queued_total += s.size(); }
@@ -202,6 +204,45 @@ TEST_CASE("video: a clip plays on when the sound is unavailable or has run out",
     dead.played = dead.queued_total;
     q->advance(3 * kFrame + 10);  // no unplayed sound: the time given is used
     CHECK(q->frame_index() == 3);
+}
+
+TEST_CASE("video: a device that comes during a film brings its sound from there on (#1913)", "[ui][video]") {
+    constexpr std::size_t kBytes = 848;      // of a frame
+    for (const bool lost : {false, true}) {  // none at the start, or one that went with its server
+        CAPTURE(lost);
+        FakeSink sink;
+        sink.open_ok = lost;
+        sink.clock = lost;
+        const Bytes clip = make_clip(60, true, kBytes);
+        auto p = open_clip(clip, sink);
+        for (int n = 0; n < 10; ++n) {
+            sink.played += lost ? kBytes : 0;
+            p->advance(kFrame);
+        }
+        sink.clock = false;
+        sink.queued_total = sink.played = 0;
+        const std::uint32_t shown = p->frame_index();
+        const std::uint64_t time = p->clock_micros();
+        CHECK(shown >= 9);
+        sink.open_ok = sink.clock_when_open = true;
+        p->sound_device_came();
+        CHECK(p->has_sound());
+        CHECK(p->frame_index() == shown);
+        // What is queued begins at the time of the picture and goes as far as is decoded: six frames ahead.
+        CHECK(sink.queued_total > 5 * kBytes);
+        CHECK(sink.queued_total < 8 * kBytes);
+        const int opened = sink.opens;
+        p->sound_device_came();  // another one: nothing to do
+        CHECK(sink.opens == opened);
+        // The picture follows the sound from there, without a jump.
+        p->advance(1000);
+        CHECK(p->clock_micros() >= time);
+        CHECK(p->clock_micros() < time + kFrame);
+        sink.played += 5 * kBytes;
+        p->advance(1000);
+        CHECK(p->frame_index() >= shown + 4);
+        CHECK(p->frame_index() <= shown + 6);
+    }
 }
 
 TEST_CASE("video: a device clock that stops advancing does not hold the clip forever", "[ui][video]") {
