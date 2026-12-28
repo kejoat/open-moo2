@@ -32,12 +32,19 @@ void forget_waiting(Session& session, std::uint16_t colony);
 // Sets what waits at a colony of the viewer (none = no entry); a colony that has an entry keeps its place in the list.
 void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_t> items);
 
-// The start of a turn of the viewer: what waits at his colonies goes into their queues as far as it can. Colonies he
-// lost are forgotten. Off with the comfort `build_lists`.
+// The start of a turn of the viewer: what waits at his colonies goes into their queues as far as it can, and his new
+// colonies of the turn (note_joined_colonies) get their list. Off with the comfort `build_lists`.
 void bring_in_waiting(Session& session);
 // The viewer has just founded a colony on `planet`: the list for such colonies is put on it, if there is one.
 void start_new_colony(Session& session, std::uint16_t planet);
 
+// What waits at a colony that is not its empire's any more (lost, destroyed, another one in its record) is forgotten,
+// for every empire and also while the comfort is off: a colony taken back starts without the old plan (#2073). `before`
+// is the game as it was before the turn, null = none to compare with.
+void forget_lost_waits(Session& session, const save::SaveFile* before);
+// The turn has made these colonies join a human's empire: each gets the list for new colonies when that human's turn
+// starts (bring_in_waiting), also after a save in between.
+void note_joined_colonies(Session& session, const std::vector<std::uint16_t>& colonies);
 // The lines of the Remake save and back; lines that are not understood are skipped.
 [[nodiscard]] std::vector<std::string> build_wait_lines(const Session& session);
 void restore_build_waits(Session& session);

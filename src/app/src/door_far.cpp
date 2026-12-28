@@ -249,6 +249,22 @@ Expected<Answer, std::string> Door::sit() {
     return std::move(*answer);
 }
 
+namespace {
+
+// What the computer that decides has noted as new for him while his program stood: the colonies that joined him.
+void take_new_colonies(Session& session, sim::PlayerId person) {
+    for (const std::string& line : session.sidecar->build_waits) {
+        const auto wait = parse_build_wait(line);
+        if (wait && wait->new_colony && wait->empire == person &&
+            std::ranges::none_of(session.build_waits,
+                                 [&](const BuildWait& w) { return w.empire == person && w.colony == wait->colony; })) {
+            session.build_waits.push_back(*wait);
+        }
+    }
+}
+
+}  // namespace
+
 std::string sit_down_far(Session& session) {
     if (!session.door) {
         return "this computer decides itself: there is no other one to ask";
@@ -279,6 +295,7 @@ std::string sit_down_far(Session& session) {
     // A program that has just joined or comes back after an end; or the other computer was started anew and may have an
     // older state of the game, in which his numbers mean something else.
     const bool new_here = !session.save || answer->first_time;
+    const auto previous = session.save;
     session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
     session.viewer = person;
     session.game_mode = save::SidecarMode::modern;
@@ -298,6 +315,10 @@ std::string sit_down_far(Session& session) {
         std::erase_if(lines, [](const std::string& line) { return line.starts_with('@'); });
         session.log = MessageLog::from_lines(lines, message_limit(session, lines.size()));
         note_known_fleets(session);
+    } else {
+        forget_lost_waits(session, previous.get());
+        forget_lost_scouts(session);
+        take_new_colonies(session, person);
     }
 
     // What waits for him, in his language.

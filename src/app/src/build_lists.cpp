@@ -27,15 +27,35 @@
 namespace openmoo2::app {
 namespace {
 
-constexpr std::size_t kOutpostByte = 6;  // colony: not 0 = an outpost
+constexpr std::size_t kOutpostByte = 6;           // colony: not 0 = an outpost
+constexpr std::size_t kPlayerControlByte = 0x28;  // 100 = a human
 
-// A colony of the viewer that builds.
-bool own_colony(const Session& session, std::size_t colony) {
+// A colony of `empire` that builds.
+bool colony_of(const Session& session, std::size_t colony, std::size_t empire) {
     if (!session.save || colony >= session.save->colonies.size()) {
         return false;
     }
     const save::Colony& c = session.save->colonies[colony];
-    return c.used() && c.owner == session.viewer && c.raw[kOutpostByte] == 0;
+    return c.used() && c.owner == empire && c.raw[kOutpostByte] == 0;
+}
+
+bool own_colony(const Session& session, std::size_t colony) {
+    return colony_of(session, colony, session.viewer);
+}
+
+// The list for new colonies of its planet goes on a colony of the viewer.
+void give_new_colony_list(Session& session, std::uint16_t colony) {
+    forget_waiting(session, colony);  // of a colony that was here before
+    const std::size_t planet = session.save->colonies[colony].planet;
+    if (planet >= session.save->planets.size()) {
+        return;
+    }
+    if (const BuildList* list =
+            build_list_for_new_colony(session.build_lists, session.save->planets[planet].richness)) {
+        const ListResult r = put_on_colony(session, colony, list->items);
+        OPENMOO2_LOG_INFO("app", "new colony {}: a build list with {} ordered and {} waiting", colony, r.added,
+                          r.waiting);
+    }
 }
 
 std::optional<sim::ColoniesListView> colonies_of(const Session& session) {
@@ -107,6 +127,7 @@ void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_
         session.build_waits, [&](const BuildWait& w) { return w.empire == session.viewer && w.colony == colony; });
     if (at != session.build_waits.end() && !items.empty()) {
         at->items = std::move(items);  // in its place: the same list again is no change for undo (#1922)
+        at->new_colony = false;
         return;
     }
     forget_waiting(session, colony);
@@ -171,7 +192,9 @@ void bring_in_waiting(Session& session) {
                   [&](const BuildWait& w) { return w.empire == session.viewer && !own_colony(session, w.colony); });
     const std::vector<BuildWait> waits = session.build_waits;
     for (const BuildWait& w : waits) {
-        if (w.empire == session.viewer) {
+        if (w.empire == session.viewer && w.new_colony) {
+            give_new_colony_list(session, w.colony);
+        } else if (w.empire == session.viewer) {
             // Never over an order the player gave since the list was put on.
             const ListResult r = put_on_colony(session, w.colony, w.items, false);
             OPENMOO2_LOG_DEBUG("app", "colony {}: {} waiting items ordered, {} still wait", w.colony, r.added,
@@ -191,12 +214,45 @@ void start_new_colony(Session& session, std::uint16_t planet) {
         return;
     }
     session.undo.end_chain(UndoEnd::settled);
-    forget_waiting(session, colony);  // of a colony that was here before
-    if (const BuildList* list =
-            build_list_for_new_colony(session.build_lists, session.save->planets[planet].richness)) {
-        const ListResult r = put_on_colony(session, colony, list->items);
-        OPENMOO2_LOG_INFO("app", "new colony {}: a build list with {} ordered and {} waiting", colony, r.added,
-                          r.waiting);
+    give_new_colony_list(session, colony);
+}
+
+void forget_lost_waits(Session& session, const save::SaveFile* before) {
+    if (!session.save) {
+        return;
+    }
+    const auto lost = [&](const BuildWait& w) {
+        // Another planet in the same record is another colony.
+        return !colony_of(session, w.colony, w.empire) ||
+               (before != nullptr && w.colony < before->colonies.size() && before->colonies[w.colony].used() &&
+                before->colonies[w.colony].planet != session.save->colonies[w.colony].planet);
+    };
+    if (const auto n = std::erase_if(session.build_waits, lost); n != 0) {
+        OPENMOO2_LOG_DEBUG("app", "waiting build items of {} lost colonies forgotten", n);
+    }
+}
+
+void note_joined_colonies(Session& session, const std::vector<std::uint16_t>& colonies) {
+    if (!session.save) {
+        return;
+    }
+    for (const std::uint16_t colony : colonies) {
+        if (colony >= session.save->colonies.size()) {
+            continue;
+        }
+        const std::uint8_t empire = session.save->colonies[colony].owner;
+        if (!colony_of(session, colony, empire) || empire >= session.save->players.size() ||
+            session.save->players[empire].raw[kPlayerControlByte] != 100) {
+            continue;
+        }
+        // A player at another computer has lists and switches of his own there.
+        if (!session.comforts.build_lists && !session.far_people.contains(empire)) {
+            continue;
+        }
+        std::erase_if(session.build_waits, [&](const BuildWait& w) { return w.colony == colony; });
+        session.build_waits.push_back({.empire = empire, .colony = colony, .items = {}, .new_colony = true});
+        OPENMOO2_LOG_DEBUG("app", "colony {} of empire {} is new: the list for new colonies waits for its turn", colony,
+                           empire);
     }
 }
 

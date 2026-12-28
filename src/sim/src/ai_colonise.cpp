@@ -261,7 +261,7 @@ void Ai::found_outpost(int planet, int owner) {
 }
 
 // A planet with special 7 joins the empire as a colony of up to three pops.
-NativesJoin Ai::join_colony(int star, int owner) {
+NativesJoin Ai::join_colony(int star, int owner, int* colony) {
     const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     auto& pl = s_.planets;
@@ -319,6 +319,9 @@ NativesJoin Ai::join_colony(int star, int owner) {
     col.w16(c, 0x123, 0xFFD9);
     OPENMOO2_LOG_DEBUG("sim", "ai colonise: planet {} joined empire {} as colony {} with {} pops", planet, owner, c,
                        pops);
+    if (colony != nullptr) {
+        *colony = c;
+    }
     return NativesJoin::yes;
 }
 

@@ -34,7 +34,7 @@ destination" keeps the player's own last destination.
 | save | `core/scouts.*`, Remake save section `xplr` ([`remake-save.md`](remake-save.md)) |
 
 A ship is remembered by its slot in the ship table and a hash of its name. All ships of a design have one name, so the list is
-cleaned at the start of every turn, also while the switch is off (#1469): a new ship in the slot of a lost one is under
+cleaned at every turn end (for every empire) and after loading, also while the switch is off (#1469, #2073): a new ship in the slot of a lost one is under
 construction for at least a turn and does not inherit the order.
 
 Not built: the issue's "a guarded star asks once". Guarded stars are left out without a question; the player can send

@@ -1407,6 +1407,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         session.sidecar->replay = {};  // the recorder has it now
     }
     session.save = save;
+    forget_lost_waits(session, nullptr);  // a save from before #2073 may hold plans of lost colonies
+    forget_lost_scouts(session);
     if (const auto width = save::fleet_panel_width(*save)) {
         *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
     }
@@ -3785,6 +3787,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - turn_started).count());
     session.save = std::move(next);
     remember_jobs(session, session.save, state->job_memory);
+    // Also with the comforts off: what was lost in this turn keeps nothing of its plans (#2073).
+    forget_lost_waits(session, before.get());
+    forget_lost_scouts(session);
+    note_joined_colonies(session, state->joined_colonies);
     note_arrivals(session, *before);
     if (campaign) {
         store_campaign_turn(session, std::move(*campaign));

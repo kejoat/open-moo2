@@ -1473,7 +1473,8 @@
    "id": "build-lists",
    "why": "the player's build lists put on every colony of real games, what waits, new colonies (#295)",
    "tests": [
-    "build lists: on every colony of real games*"
+    "build lists: on every colony of real games*",
+    "build lists: natives who join are a new colony*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

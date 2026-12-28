@@ -36,8 +36,12 @@ random draw. The original's queue keeps its seven places.
   At the start of every turn the program orders what has become possible, in the order of the list.
 - A new list replaces what waited at the colony. The line "Nothing shall wait any more" in the window forgets it. What
   is ordered already stays.
+- **A plan ends with its colony:** when the colony is conquered, destroyed or replaced, what waited there is forgotten,
+  also while the comfort is off (#2073). Taking it back brings nothing back.
 - **New colonies:** at most one list for each kind. "Rich" = rich and ultra-rich minerals, "poor" = poor and ultra-poor;
-  they go before "every". Outposts get none; conquered colonies get none, because their buildings and orders differ.
+  they go before "every". Outposts get none; conquered colonies get none, because their buildings and orders differ. Natives who join inside
+  a turn are a new colony too: the program notes it (`bwai`: `<empire> <colony> new`) and puts the list on when their
+  player's turn starts, with several people for the right one, at another computer with that computer's lists.
 - The lists are kept in the settings of the program, for all games and all humans of a hot seat.
 
 ## Decisions
@@ -57,7 +61,7 @@ Settings: `build_list = <none|every|rich|poor> | <items> | <name>`, one line per
 numbers, `trade`, `housing`. Of two lines for the same kind of new colony the last one gets it. Lines that are not
 understood give a warning and are skipped.
 
-Save, section `bwai`: `<empire> <colony> <items>`, one line per colony ([`remake-save.md`](remake-save.md)).
+Save, section `bwai`: `<empire> <colony> <items>` or `<empire> <colony> new`, one line per colony ([`remake-save.md`](remake-save.md)).
 
 ## Code and tests
 
