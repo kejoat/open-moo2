@@ -235,7 +235,7 @@ Transition LoadScreen::back() {
     }
     const bool from_saves = page_ == LoadPage::saves;
     open(from_saves ? LoadPage::games : page_ == LoadPage::folders ? LoadPage::places : before_places_);
-    owes_taken_ = from_saves;
+    owes_taken_ = owes_taken_ || from_saves;
     light_taken();
     return Transition::stay();
 }
@@ -259,6 +259,7 @@ Transition LoadScreen::press(std::size_t button) {
         if (button == 0) {
             host_->take_folder();
             chosen_ = 0;
+            owes_taken_ = false;  // another place
             through_games_ = false;
             open(host_->first_page());
         } else {
@@ -291,6 +292,7 @@ Transition LoadScreen::click_row(std::size_t line) {
                 open(next);
             } else {
                 chosen_ = 0;
+                owes_taken_ = false;  // another place
                 through_games_ = false;
                 open(next);
             }

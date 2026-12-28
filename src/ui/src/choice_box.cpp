@@ -255,7 +255,7 @@ Transition ChoiceBoxScreen::click(render::Point at, bool again) {
         return hooks_.leave ? hooks_.leave() : Transition::stay();
     }
     if (hit(next_rect()) || only_text()) {
-        if (page_ == 0 && rest_ > 0 && again && !hit(next_rect())) {
+        if (page_ == 0 && again && !hit(next_rect())) {
             return Transition::stay();  // the second click of a double click on the box before
         }
         turn(true);

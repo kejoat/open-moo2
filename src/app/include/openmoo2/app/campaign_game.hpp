@@ -107,6 +107,11 @@ struct CampaignTurn {
 // journal.
 void store_campaign_turn(Session& session, CampaignTurn turn);
 
+// The two saves a change of maps writes by itself (#2002, docs/design/campaign.md section 21): the start of every map
+// but the first try at the first one, and the ended map before the box that says why the next one cannot start.
+void save_start_of_map(const Session& session);
+void save_ended_map(const Session& session);
+
 // True when the map of the running campaign has a result: the player reads it, then the story goes on.
 [[nodiscard]] bool campaign_map_ended(const Session& session) noexcept;
 // Puts the result of the map on the galaxy map, before anything else can be done there.
