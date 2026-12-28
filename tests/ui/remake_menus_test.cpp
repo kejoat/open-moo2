@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <ranges>
 #include <set>
@@ -670,4 +671,22 @@ TEST_CASE("main menu: Shift + Enter explains the lit button and does not press i
             CHECK(pressed == 1);
         }
     }
+}
+
+TEST_CASE("main menu: a button held across the end of the opening presses nothing in the Remake", "[ui][menus]") {
+    const bool remake = GENERATE(false, true);
+    CAPTURE(remake);
+    int actions = 0;
+    ui::MainMenuScreen menu(main_art(remake), [&actions](ui::MenuButton) {
+        ++actions;
+        return ui::Transition::stay();
+    });
+    menu.start_opening([](const audio::EffectOrder&) {});
+    (void)menu.handle(mouse(ui::InputEvent::Type::mouse_down, {450, 220}));
+    for (int ticks = 0; menu.state().opening && ticks < 1000; ++ticks) {
+        (void)menu.tick();
+    }
+    REQUIRE_FALSE(menu.state().opening);
+    (void)menu.handle(mouse(ui::InputEvent::Type::mouse_up, {450, 220}));
+    CHECK(actions == (remake ? 0 : 1));
 }

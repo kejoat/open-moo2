@@ -1959,25 +1959,3 @@ TEST_CASE("picks again: ACCEPT binds, the introduction only tells", "[ui][newgam
     (void)screen.handle(key(ui::Key::escape));
     CHECK(screen.binding_question());
 }
-
-TEST_CASE("main menu: a button held across the end of the opening presses nothing in the Remake", "[ui][newgame]") {
-    const bool remake = GENERATE(false, true);
-    CAPTURE(remake);
-    auto art = std::make_shared<ui::MainMenuArt>(*menu_art());
-    if (remake) {
-        art->remake = std::make_shared<ui::RemakeMainMenu>();
-    }
-    int actions = 0;
-    ui::MainMenuScreen menu(art, [&actions](ui::MenuButton) {
-        ++actions;
-        return ui::Transition::stay();
-    });
-    menu.start_opening([](const audio::EffectOrder&) {});
-    menu.handle(click_down({450, 220}));
-    for (int ticks = 0; menu.state().opening && ticks < 1000; ++ticks) {
-        menu.tick();
-    }
-    REQUIRE_FALSE(menu.state().opening);
-    menu.handle(click_up({450, 220}));
-    CHECK(actions == (remake ? 0 : 1));
-}
