@@ -10,9 +10,11 @@
 #include "../../src/app/src/game_sound.hpp"
 #include "../formats/lbx_builder.hpp"
 #include "../formats/text_builder.hpp"
+#include "../formats/wav_builder.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/formats/disc.hpp"
 
 using namespace openmoo2;
 using namespace std::chrono_literals;
@@ -42,7 +44,8 @@ struct Server {
 class MadeUpSink final : public audio::AudioSink {
 public:
     explicit MadeUpSink(Server& server) : server_(server) { server_.sinks.push_back(this); }
-    bool open(const audio::PcmFormat&) override {
+    bool open(const audio::PcmFormat& f) override {
+        format = f;
         queued = 0;
         is_open = false;
         if (!server_.connected) {
@@ -68,6 +71,7 @@ public:
     }
     bool set_gain(int) noexcept override { return true; }
 
+    audio::PcmFormat format{};
     std::size_t queued = 0;
     std::uint8_t first = 0;  // the sample that began the queue
     bool is_open = false;
@@ -367,4 +371,71 @@ TEST_CASE("game sound: a device that the system names late is tried again (#1579
         CHECK(p.game.current_track() != 0);
         CHECK(p.music_queue() > 0);
     }
+}
+
+TEST_CASE("game sound: a server that starts after the game gets its music (#2166)", "[app][audio]") {
+    Play p;
+    p.server.answers = false;
+    p.run(5s);  // the menu asks for its music and nobody clicks
+    CHECK(p.server.connections == 0);
+    p.server.answers = true;
+    p.run(70s);
+    CHECK(p.server.connections == 1);
+    CHECK(p.game.current_track() != 0);
+    CHECK(p.music_queue() > 0);
+}
+
+TEST_CASE("game sound: files that changed while the connection was dead count with the new one (#2170)",
+          "[app][audio]") {
+    Play p;
+    p.run(1s);
+    p.server.plays = p.server.answers = false;
+    p.sound.device_gone();
+    p.run(3s);
+    auto list = std::make_shared<audio::OwnSounds>();
+    const auto open = [] {
+        const auto file = std::make_shared<formats::MemorySource>("own", test::wav({.rate = 44100, .seconds = 90.0}));
+        const auto sound = audio::OwnSound::open(file, true);
+        return audio::OwnSounds::Opened{.sound = sound ? *sound : nullptr};
+    };
+    for (std::uint16_t track = 1; track <= 3; ++track) {
+        list->music[track] = {.mark = "a", .open = open};
+    }
+    p.sound.set_own_sounds(list);
+    p.server.answers = true;
+    p.run(20s);
+    REQUIRE(p.server.connections == 2);
+    // The made-up sink takes bytes at the rate of the game's own; the file's are floating point numbers, never 8 bit
+    // ones.
+    CHECK(p.server.sinks.front()->format.kind == audio::SampleKind::f32);
+    CHECK(p.server.sinks.front()->format.rate == 44100);
+}
+
+TEST_CASE("game sound: rooms and music from behind are not asked of a dead connection (#2170)", "[app][audio]") {
+    Play p;
+    app::SoundSystem system = p.system();
+    std::vector<float> rooms;
+    int rear = 0;
+    system.room = [&rooms](audio::Room, float strength) { rooms.push_back(strength); };
+    system.music_to_rear = [&rear](std::optional<audio::Listening>) { ++rear; };
+    app::GameSound sound{p.files.get(), system, 100, 100};
+    REQUIRE(sound.start_music(1, true));
+    sound.device_gone();
+    p.server.answers = false;
+    const auto run = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            p.server.now += kTick;
+            sound.tick();
+        }
+    };
+    run(60);  // the server is asked for and says no
+    sound.set_rooms(1.0F);
+    sound.enter_room(audio::Room::hall);
+    sound.music_to_rear(audio::Listening::surround_51);
+    CHECK(rooms.empty());
+    CHECK(rear == 0);
+    p.server.answers = true;
+    run(200);
+    CHECK(rooms == std::vector<float>{1.0F});
+    CHECK(rear == 1);
 }

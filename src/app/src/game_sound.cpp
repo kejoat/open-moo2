@@ -218,6 +218,8 @@ void GameSound::set_volumes(const audio::Volumes& volumes) {
     } else if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
         const int wanted = level_of(volumes.music);
         level_ = fade_step_ > 0 ? std::min(level_, wanted) : wanted;
+    } else if (system_.voices > kClassicVoices) {  // Remake: a lower volume is heard at once on the way down, too
+        level_ = std::min(level_, level_of(volumes.music));
     }
     apply_volumes();
 }
@@ -246,7 +248,8 @@ void GameSound::listen(std::optional<audio::Listening> how) {
 }
 
 void GameSound::music_to_rear(std::optional<audio::Listening> how) {
-    if (system_.music_to_rear) {
+    rear_ = how;
+    if (system_.music_to_rear && !dead_) {  // else with the new connection
         system_.music_to_rear(how);
     }
 }
@@ -254,7 +257,7 @@ void GameSound::music_to_rear(std::optional<audio::Listening> how) {
 void GameSound::set_rooms(float strength) {
     if (strength != rooms_) {
         rooms_ = strength;
-        if (system_.room) {
+        if (system_.room && !dead_) {  // else with the new connection
             system_.room(room_, rooms_);
         }
     }
@@ -263,7 +266,7 @@ void GameSound::set_rooms(float strength) {
 void GameSound::enter_room(audio::Room room) {
     if (room != room_) {
         room_ = room;
-        if (system_.room && rooms_ > 0.0F) {
+        if (system_.room && rooms_ > 0.0F && !dead_) {
             system_.room(room_, rooms_);
         }
     }
@@ -285,7 +288,10 @@ void GameSound::set_features(const SoundFeatures& features) {
         if (features_.clean) {
             cleaner_.emplace(format_);
         }
-        if (plays && reopen_music(place)) {
+        if (dead_) {  // nothing is opened now: the new connection opens the stream for the other format
+            music_sink_->close();
+            go_on_from(place);
+        } else if (plays && reopen_music(place)) {
             feed();
         } else {
             go_on_from(place);
@@ -352,8 +358,16 @@ void GameSound::set_own_sounds(std::shared_ptr<const audio::OwnSounds> sounds) {
         next_ = find_track(next_->id, next_->loop);
         return;  // the running track is on its way out
     }
+    if (dead_) {
+        own_changed_ = true;  // the running piece is looked at with the new connection
+        return;
+    }
+    follow_own_files();
+}
+
+void GameSound::follow_own_files() {
     const auto* const entry = active_ ? own_entry(true, track_id_) : nullptr;
-    if (active_ && !dead_ && (loop_ || !finished_) && fade_step_ >= 0 &&
+    if (active_ && (loop_ || !finished_) && fade_step_ >= 0 &&
         (entry == nullptr ? std::string{} : entry->mark) != own_mark_) {
         static_cast<void>(start_music(track_id_, loop_));
     }
@@ -621,8 +635,12 @@ bool GameSound::open_track(const Track& track) {
         cleaner_.emplace(format_);
     }
     if (!music_sink_->open(sent_format())) {
-        return false;  // no sound device: the game goes on silently
+        // No sound device: the game goes on silently. A server of Linux that starts late says nothing, so it is asked
+        // for as for one that has gone (look_after_connection).
+        refused_ = system_.drop != nullptr;
+        return false;
     }
+    refused_ = false;
     samples_ = track.samples;
     loop_ = track.loop;
     fed_ = 0;
@@ -659,6 +677,7 @@ void GameSound::close_music() {
         music_sink_->close();
     }
     active_ = false;
+    refused_ = false;  // no music is wanted any more
     finished_ = false;
     samples_ = {};
     own_.reset();
@@ -702,7 +721,7 @@ int GameSound::music_level() const noexcept {
 
 void GameSound::tick() {
     std::chrono::microseconds passed = kScreenTick;
-    if (music_sink_->is_clock()) {
+    if (hears_device()) {
         const auto now = system_.now ? system_.now() : std::chrono::steady_clock::now();
         const auto before = std::exchange(last_tick_, now);
         passed = before ? std::chrono::duration_cast<std::chrono::microseconds>(now - *before) : kScreenTick;
@@ -710,6 +729,20 @@ void GameSound::tick() {
         last_tick_.reset();
     }
     pass(passed);
+}
+
+// Whether a device takes sound, so that fades have to go by real time. During a film or with the music off that is not
+// the music's stream; in Classic only the music fades.
+bool GameSound::hears_device() const {
+    if (music_sink_->is_clock()) {
+        return true;
+    }
+    if (system_.voices <= kClassicVoices) {
+        return false;
+    }
+    return (film_ != nullptr && film_->is_clock()) ||
+           std::ranges::any_of(effect_sinks_, [](const auto& sink) { return sink->is_clock(); }) ||
+           std::ranges::any_of(leaving_, [](const Leaving& track) { return track.sink->is_clock(); });
 }
 
 // The connection, a fade, and the running track.
@@ -764,6 +797,7 @@ void GameSound::look_after_connection() {
     if (film_ != nullptr && film_->queued_bytes() != 0 && !film_lost_device_) {
         return;
     }
+    waits = waits || refused_;  // music that found no device
     if (!asking_ && watch_.look(system_.now(), waits, moves)) {
         dead_ = asking_ = true;
         OPENMOO2_LOG_INFO("audio", "the sound goes nowhere: asking the sound server");
@@ -814,6 +848,12 @@ void GameSound::reconnect() {
     if (system_.listen) {
         system_.listen(listening_);
     }
+    if (system_.music_to_rear) {
+        system_.music_to_rear(rear_);
+    }
+    if (system_.room) {
+        system_.room(room_, rooms_);
+    }
     close_leaving();
     std::ranges::fill(playing_, Playing{});
     std::ranges::fill(left_, std::size_t{0});
@@ -827,11 +867,15 @@ void GameSound::reconnect() {
         return;
     }
     dead_ = false;
+    refused_ = false;
     watch_.connected();
     if (!active_) {
         music_sink_->close();
     }
     reconnected_ = !active_ || film_waits;
+    if (std::exchange(own_changed_, false)) {
+        follow_own_files();
+    }
 }
 
 bool GameSound::choose_device(const std::string& name) {
