@@ -510,3 +510,39 @@ TEST_CASE("chart page: the words of the rest of the editor, and the money of the
         CHECK(screen.line_of(*desk->work->chart().find("map")) == (german ? "Karte, 50 Spielzüge" : "Map, 50 turns"));
     }
 }
+
+TEST_CASE("chart page, page of the goals: a star with BC in its name keeps it with the money of German data (#2080)",
+          "[ui][editor][chart][review]") {
+    for (const std::string name : {"BC 5", "Alpha BC"}) {
+        INFO(name);
+        auto begun = editor::Work::begin("en", unique_root("chart-star"), 100, made_up_look());
+        REQUIRE(begun.has_value());
+        const auto desk = std::make_shared<EditorDesk>();
+        desk->work = std::move(*begun);
+        editor::Plan plan = desk->work->plan();
+        editor::Task settle = *editor::new_task(editor::Card::settle, plan, desk->work->galaxy(), false);
+        settle.name = name;
+        editor::Task save = *editor::new_task(editor::Card::money, plan, desk->work->galaxy(), false);
+        save.count = 1000;
+        plan.tasks = {settle, save};
+        REQUIRE(desk->work->change("c", plan).empty());
+        auto names = std::make_shared<EditorNames>();
+        names->races.fill("Somebody");
+        names->money = "MC";
+        desk->place.page = EditorPage::chart;
+        const std::string facts =
+            ChartScreen(nullptr, names, desk, Language::english, {}).facts_of(*desk->work->chart().find("map"));
+        INFO(facts);
+        CHECK(facts.find(" " + name + ",") != std::string::npos);
+        CHECK(facts.find("1000 MC") != std::string::npos);
+        desk->place.page = EditorPage::tasks;
+        const EditorScreen page(nullptr, names, desk, Language::english, {});
+        std::string labels;
+        for (const EditorScreen::Spot& s : page.spots()) {
+            labels += s.label + "|";
+        }
+        INFO(labels);
+        CHECK(labels.find("|" + name + "|") != std::string::npos);
+        CHECK(labels.find("|1000 MC|") != std::string::npos);
+    }
+}

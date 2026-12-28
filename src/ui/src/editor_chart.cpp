@@ -15,7 +15,6 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
-#include "openmoo2/ui/units.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
@@ -242,9 +241,9 @@ std::string ChartScreen::facts_of(const ChartStation& s) const {
         std::string sentence;
         for (const editor::Piece& piece : editor::sentence_of(t, *plan, rivals, german())) {
             const bool close = piece.field == editor::FieldKind::none && piece.text.size() == 1;
-            sentence += (sentence.empty() || close ? "" : " ") + piece.text;
+            sentence += (sentence.empty() || close ? "" : " ") + shown_piece(piece, names_.get());
         }
-        out += names_ != nullptr ? in_money(std::move(sentence), names_->money) : sentence;
+        out += sentence;
     }
     return out;
 }

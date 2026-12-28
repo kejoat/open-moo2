@@ -17,6 +17,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/console_frame.hpp"
+#include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/reading_font.hpp"
@@ -45,6 +46,12 @@ struct TypedField {
     TextEdit::Did key(std::string& text, TextEdit& edit, const InputEvent& event, const TextRule& rule,
                       const TextTools* tools) const;
 };
+
+// ---- the goals ------------------------------------------------------------------------------------------------------
+
+// A piece of a goal's sentence as it is shown: a sum has the money of the data (`names` may be null). Only a sum: a
+// star or an opponent may have "BC" in its name.
+[[nodiscard]] std::string shown_piece(editor::Piece piece, const EditorNames* names);
 
 // ---- the large pages ------------------------------------------------------------------------------------------------
 

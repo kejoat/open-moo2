@@ -151,6 +151,7 @@ void CampaignGuide::follow_campaign() {
     part_ = 0;
     parts_ = 1;
     split_of_.clear();
+    pieces_.clear();  // else an empty page would show those of the step before
     read_ = seen_ = chosen_ = doing_ = pressed_ = blocked_ = gave_up_ = false;
     map_look_ = Look::waits;
     on_map_ = 0;
@@ -383,6 +384,7 @@ void CampaignGuide::next_step() {
     part_ = 0;
     parts_ = 1;
     split_of_.clear();
+    pieces_.clear();  // else an empty page would show those of the step before
     read_ = seen_ = chosen_ = doing_ = gave_up_ = false;
     map_look_ = Look::waits;
     on_map_ = 0;

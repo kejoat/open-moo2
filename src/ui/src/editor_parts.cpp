@@ -8,9 +8,15 @@
 
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
+#include "openmoo2/ui/units.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui::editor_parts {
+
+std::string shown_piece(editor::Piece piece, const EditorNames* names) {
+    const bool sum = names != nullptr && piece.field == editor::FieldKind::count;
+    return sum ? in_money(std::move(piece.text), names->money) : std::move(piece.text);
+}
 
 // ---- typing ---------------------------------------------------------------------------------------------------------
 
