@@ -325,6 +325,17 @@ public:
         marked_name_ = name;
         marked_rect_ = rect;
     }
+    // The place in each area where the mark stood last (MarkFields::areas): Tab comes back to it.
+    void note_area(std::size_t area, std::int64_t name) {
+        area_marks_.resize(std::max(area_marks_.size(), area + 1));
+        area_marks_[area] = name;
+    }
+    [[nodiscard]] std::optional<std::int64_t> area_mark(std::size_t area) const {
+        return area < area_marks_.size() ? area_marks_[area] : std::nullopt;
+    }
+    // An arrow in a window whose places are no rows and columns (the stars of the map): the window moves the mark
+    // itself with set_marked and says so.
+    virtual bool walk_mark(MarkStep /*step*/) { return false; }
     // A list longer than its window (MarkFields::list): moves it by `lines`, down when positive, and says by how many
     // it has moved; 0 at its end.
     virtual std::int32_t scroll_list(std::int32_t /*lines*/) { return 0; }
@@ -539,6 +550,7 @@ protected:
         marked_.reset();
         marked_name_.reset();
         marked_rect_.reset();
+        area_marks_.clear();
         ++marks_forgotten_;
     }
     // The list has another order now: the mark stays with its entry, and the list scrolls to it.
@@ -557,6 +569,7 @@ private:
     std::optional<std::size_t> marked_{};
     std::optional<std::int64_t> marked_name_{};  // MarkFields::names
     std::optional<render::Rect> marked_rect_{};
+    std::vector<std::optional<std::int64_t>> area_marks_{};
     std::uint32_t marks_forgotten_ = 0;
     bool sorted_ = false;
     bool system_pointer_ = false;

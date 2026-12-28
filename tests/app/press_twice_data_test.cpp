@@ -193,7 +193,16 @@ struct World {
     }
     // The mark on a place, as with Tab.
     void go_to(std::size_t place) {
-        const std::size_t count = stack.top()->mark_fields().places.size();
+        const ui::MarkFields fields = stack.top()->mark_fields();
+        const std::size_t count = fields.places.size();
+        if (!fields.areas.empty()) {  // Tab goes through its areas only
+            if (!stack.marked_place()) {
+                press(Key::tab);
+            }
+            stack.top()->set_marked(place, fields.names.at(place), fields.places.at(place));
+            run(1);
+            return;
+        }
         for (std::size_t n = 0; n <= count && (!stack.marked_place() || stack.top()->marked() != place); ++n) {
             press(Key::tab);
         }
@@ -539,7 +548,9 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
         std::vector<Step> steps = own_keys(name);
         if (const std::size_t count = first.stack.top()->mark_fields().places.size();
             count > 0 && !first.stack.top()->takes_text()) {
-            std::erase_if(steps, [](const Step& s) { return s.letter == 0 && s.number == 0 && s.key != Key::escape; });
+            std::erase_if(steps, [](const Step& s) {
+                return !s.click && s.letter == 0 && s.number == 0 && s.key != Key::escape;
+            });
             for (const std::size_t place : some_places(count)) {
                 steps.push_back({.place = place});
             }
