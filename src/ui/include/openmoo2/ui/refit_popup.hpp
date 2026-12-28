@@ -151,7 +151,8 @@ private:
 };
 
 // Second popup: a click on a design of the ship's hull class calls `chosen(slot)`; another hull class answers with the
-// notice; the "design screen" line calls `design_screen()`.
+// notice; the "design screen" line calls `design_screen()`. Only CANCEL leaves (in the Remake Escape too); a right
+// click opens a box about the place under the pointer.
 class RefitDesignScreen final : public Screen {
 public:
     using Chosen = std::function<Transition(int slot)>;
@@ -167,12 +168,11 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] MarkFields mark_fields() const override;  // the designs, the line below them and CANCEL
-    // A right click leaves here and explains nothing: Shift + Enter does nothing.
-    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     void draw(Surface& surface) override;
     [[nodiscard]] const RefitDesignState& state() const noexcept { return state_; }
 
 private:
+    [[nodiscard]] Transition explain(render::Point at) const;
     std::shared_ptr<const sim::BuildScreenView> view_;
     std::shared_ptr<const RefitPopupArt> art_;
     Chosen chosen_;

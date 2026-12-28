@@ -1406,3 +1406,33 @@ TEST_CASE("build screen: the refit price is in the language chosen while the pop
     CHECK(ui::refit_price_line(v, 0, 0) == "kostet 748 Produktion");
     ui::set_access_look({});
 }
+
+// Looked up in the original (2026-12-28): six right clicks, a box each time.
+TEST_CASE("refit popup 2: a right click explains the place and never leaves (#2058)", "[ui][build][refit]") {
+    auto view = std::make_shared<sim::BuildScreenView>();
+    view->refit_ships.resize(1);
+    view->refit_designs[0].named = true;
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    art->cancel.fill(std::make_shared<render::Sprite>(render::Sprite{.size = {88, 21}}));
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    for (const bool classic : {false, true}) {
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<ui::RefitDesignScreen>(view, art, 0, [](int) { return ui::Transition::pop(); }));
+        for (const render::Point at :
+             {render::Point{250, 83}, {250, 105}, {320, 215}, {318, 450}, {60, 300}, {300, 350}}) {
+            CAPTURE(classic, at.x, at.y);
+            ui::InputEvent e = click(at.x, at.y);
+            e.button = ui::MouseButton::right;
+            stack.handle(e);
+            REQUIRE(stack.size() == 2);
+            CHECK(stack.top()->name() == "titled-box");
+            ui::InputEvent escape;
+            escape.key = ui::Key::escape;
+            stack.handle(escape);
+            REQUIRE(stack.size() == 1);
+            CHECK(stack.top()->name() == "refit-designs");
+        }
+    }
+}

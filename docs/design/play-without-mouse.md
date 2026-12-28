@@ -121,7 +121,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   take it to the last line. On a button they move the list and leave the mark.
 - **The mark belongs to the entry,** not to the line: after sorting or with another filter it is on the same colony, and the list scrolls
   to it. Is the entry gone, the mark stays at its line. After the wheel of the mouse it comes back at a line in sight.
-- **Shift + Enter never closes a window and never presses.** Where a right click only leaves (technology tree, the designs of a refit) `left_by_right_click`
+- **Shift + Enter never closes a window and never presses.** Where a right click only leaves (technology tree) `left_by_right_click`
   says so, and in a window that takes the arrows itself the stack drops the key. A test goes through the windows (`press_twice_data_test.cpp`).
 - **Shift + Enter** is a right click at the marked place: the help text, the window of a ship, where a leader is. It does nothing where a
   right click would leave the window (`left_by_right_click`: build screen, message log), Escape does that.
