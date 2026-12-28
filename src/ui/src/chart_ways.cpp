@@ -38,8 +38,7 @@ private:
 class Router {
 public:
     Router(const Chart& chart, const ChartDetail& detail, Cell first)
-        : chart_(chart),
-          detail_(detail),
+        : detail_(detail),
           first_(first),
           across_(detail.gap.w - kBeforeCard - detail.thick, detail.lane),
           along_(detail.gap.h - detail.thick, detail.lane) {
@@ -163,7 +162,6 @@ private:
         return r.y + r.h + detail_.thick / 2 + 1 + along_.at(row, target);
     }
 
-    const Chart& chart_;
     ChartDetail detail_;
     Cell first_;
     Lanes across_, along_;
