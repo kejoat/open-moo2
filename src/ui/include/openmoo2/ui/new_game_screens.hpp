@@ -156,6 +156,7 @@ public:
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     void press_lost() override { held_ = false; }

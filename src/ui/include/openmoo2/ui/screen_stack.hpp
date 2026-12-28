@@ -128,6 +128,10 @@ public:
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
+    // The number of the window on top: another one for every window that comes there.
+    [[nodiscard]] std::uint64_t window_number() const noexcept { return window_; }
+    // A box is pulled aside now: its release clicks nothing, wherever the pointer is.
+    [[nodiscard]] bool box_pulled() const { return !screens_.empty() && screens_.back()->holds_map(); }
     // Classic: the sound of a key, asked before it is handled: that of the field it presses. The Remake's are silent.
     [[nodiscard]] ClickSound key_sound(const InputEvent& event) const;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).

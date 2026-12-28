@@ -9,6 +9,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -766,6 +767,35 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         add(down, kLeaderScrollDownAt, right, upper);
     }
     return out;
+}
+
+// The fields that come and go: POOL and DISMISS with a leader on the page, HIRE with an offer, CANCEL while hiring, the
+// arrows of the lists. The tabs and the arrows between the systems stay in every mode, also where they do nothing.
+ClickSound LeadersScreen::key_sound(const InputEvent& event) const {
+    const bool hires = state_.mode == LeadersMode::hire;
+    bool there = true;
+    switch (field_key(event)) {
+        case 'p':
+        case 'd':
+            there = !hires && !view_.rows[page()].empty();
+            break;
+        case 'h':
+            there = !hires && view_.offer_waiting[page()];
+            break;
+        case 'x':
+            there = hires;
+            break;
+        case '+':
+        case '-': {
+            const std::vector<HeldButton> held = held_buttons();
+            const render::Point up{kLeaderScrollUpAt.x + layout_.right(), kLeaderScrollUpAt.y};
+            there = std::ranges::any_of(held, [up](const HeldButton& b) { return b.field.contains(up); });
+            break;
+        }
+        default:
+            break;
+    }
+    return there ? Screen::key_sound(event) : ClickSound::none;
 }
 
 // The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
