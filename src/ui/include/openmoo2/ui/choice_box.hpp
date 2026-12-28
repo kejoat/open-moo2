@@ -94,7 +94,7 @@ private:
     [[nodiscard]] bool open_here(std::size_t option) const;
     void turn(bool forward);
     Transition choose(std::size_t option);
-    Transition click(render::Point at);
+    Transition click(render::Point at, bool again);  // `again`: the second or a later click of a series
 
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;

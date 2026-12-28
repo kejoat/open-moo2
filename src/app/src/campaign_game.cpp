@@ -192,7 +192,7 @@ std::string script_that_cannot_start(const Session& session, const campaign::Pac
     run.station = maps.front()->id;
     const sim::Mission mission = campaign::make_mission(package.campaign, maps.front()->map, level);
     sim::MissionState state = campaign::start_map(run, mission);
-    campaign::ScriptRun script_run{};
+    campaign::ScriptRun script_run{.mark = campaign::script_mark(package)};
     const campaign::MapScript script({.package = package,
                                       .station = *maps.front(),
                                       .mission = mission,
