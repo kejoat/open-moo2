@@ -306,9 +306,17 @@ With `CDEF` a run never breaks when the campaign is updated or removed: it is pl
 pictures, sound and video come from the installed package and are left out when missing. After an update the campaign
 screen offers to start again from any reached station with the new version.
 
-Between two maps there is no game to save. The program writes the run after each station into its own small file (same
-container, `.omrun`, sections `META CAMP CDEF SUMS`) with a snapshot per station; "restart from a station" reads it.
-Auto-saves and quick saves work as always. Games of a campaign are marked in the load list with title and map.
+Between two maps there is no game to save: what stands in the save is the finished map (section 21), and from the start
+of the next one that map. A small file of its own for the run (same container, `.omrun`, sections `META CAMP CDEF SUMS`,
+with a snapshot per station, for "restart from a station") is **not built** (step 2 of
+[`campaign-next.md`](campaign-next.md)). Auto-saves and quick saves work as always.
+
+**A won map is not lost (#2002).** From the second map on the start of a map is written to the slot of the automatic save
+at once, with its briefing; before the first map that slot stays the game of before until the first turn. When the next
+map cannot be entered, the finished one is written before the box that says why. The state from before the victory is
+kept in both cases ([`kept-games.md`](kept-games.md)), so the map can still be played better. A campaign that forbids
+saving writes nothing, and with the automatic save switched off the start of a map is not written. A crash or power cut
+while the result or the story between two maps is shown still goes back to the last save before it. Games of a campaign are marked in the load list with title and map.
 
 **Determinism.** Conditions read the simulation state only: no clock, no language, no window size. Numbers are whole.
 Random choices (`chance`) use a generator of their own (seeded from the run's seed and the station id, its state in
