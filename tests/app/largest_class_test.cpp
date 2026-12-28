@@ -164,7 +164,7 @@ TEST_CASE(
     CHECK(simple.ship.at(1) == 0);  // a warship
     app::Session classic = game(save::SidecarMode::classic, {}, true);
     const Made original = ordered(classic);
-    CHECK(original.seed != start.seed);  // it draws
+    CHECK(original.seed == start.seed);  // it draws from numbers of its own (#1972)
     CHECK(original.ship.at(0) == 5);
     CHECK(original.ship.at(1) == 0);
     CHECK(original.ship == behind_name(original.slot));
