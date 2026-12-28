@@ -48,7 +48,8 @@ GROUPS = [
 ]
 # What an "at" line holds after the empire's number.
 FIELDS = ("alive", "people", "colonies", "outposts", "food", "industry", "research", "gross", "income", "techs",
-          "tech_worth", "warships", "hulls", "strength", "money", "wars")
+          "tech_worth", "warships", "hulls", "strength", "money", "wars",
+          "booked", "paid_back", "trading")
 SO_FAR = ("first_attack", "attacks", "taken", "razed", "battles", "changed_hands")
 
 
@@ -171,7 +172,7 @@ def measures(look, person):
     empires, so_far = look
     rivals = [e for p, e in empires.items() if not (person and p == 0)]
     n = len(rivals)
-    out = {k: sum(e[k] for e in rivals if e["alive"]) / n for k in FIELDS if k != "alive"}
+    out = {k: sum(e[k] for e in rivals if e["alive"]) / n for k in FIELDS if k != "alive" and k in rivals[0]}
     out["living"] = sum(e["alive"] for e in rivals) / n
     out["largest"] = max(e["people"] if e["alive"] else 0 for e in rivals)
     out["battles"] = so_far["battles"] / n
@@ -210,7 +211,7 @@ def compare(base, arm, base_name, arm_name, chosen=lambda s: True):
         for t in TURNS:
             if len(arms[base_name][t][0]) and len(other[arm_name][t][0]):
                 x, y = measures(arms[base_name][t], person), measures(other[arm_name][t], person)
-                for k in x:
+                for k in x.keys() & y.keys():
                     pairs["person" if person else "computer", k, t].append((x[k], y[k]))
                     if not k.startswith("person_"):
                         pairs["all", k, t].append((x[k], y[k]))
@@ -230,7 +231,8 @@ def table(result, kind, keys):
 
 
 ALL = ("people", "colonies", "industry", "research", "gross", "income", "techs", "tech_worth", "warships", "hulls", "strength",
-       "money", "wars", "living", "largest", "battles", "changed_hands")
+       "money", "wars", "living", "largest", "battles", "changed_hands",
+       "booked", "paid_back", "trading")
 PERSON = ("person_people", "person_colonies", "person_industry", "person_research", "person_techs", "person_strength", "person_lives",
           "person_attacked", "person_attacks", "person_taken")
 
