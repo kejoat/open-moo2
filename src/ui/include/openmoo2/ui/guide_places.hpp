@@ -77,6 +77,7 @@ struct GuideAnswer {
     render::Point click{};                 // where a click does what the step wants
     bool done = false;                     // nothing left to do here: the next part of the step counts
     bool typing = false;                   // a field for a name stands there: its letters are the player's
+    bool players_choice = false;           // the player has to decide something first: nothing is locked or clicked
     std::vector<render::Rect> keep{};      // what the box must leave free beside the mark
     std::vector<render::Rect> rather{};    // the same, as long as there is another place for it
     std::optional<render::Rect> inside{};  // where the box may stand; none = as the screen's frame says

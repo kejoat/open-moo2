@@ -67,6 +67,7 @@ private:
         const campaign::GuidePlace* place = nullptr;
         std::vector<ui::GuideAnswer> answers{};  // one per button; in pixels of the picture
         bool anywhere = false;                   // a click anywhere goes on
+        bool players_choice = false;             // GuideAnswer::players_choice
         std::vector<render::Rect> keep{};
         std::vector<render::Rect> rather{};  // free as long as there is another place for the box
         std::optional<render::Rect> inside{};

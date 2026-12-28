@@ -25,6 +25,7 @@
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -1165,4 +1166,30 @@ TEST_CASE("lost press: battle and boarding (#1507)", "[ui][lost-press]") {
              [](const ui::Screen& s) {
                  return std::to_string(dynamic_cast<const ui::TacticalBoardScreen&>(s).marines());
              }});
+}
+
+TEST_CASE("tactical screen: the guide sends nobody to the radar while a missile warning stands there (#1920)",
+          "[ui][tactical]") {
+    const bool warned = GENERATE(false, true);
+    INFO("warning " << warned);
+    constexpr int kCampaignShip = 0x1E;
+    auto run = human_run();
+    sim::CombatState& c = run->state.combat;
+    for (int i = 1; i < c.count; ++i) {  // every ship far from the first view but the one whose turn it is
+        c.ships.w8(i, sf::grid_x, 60);
+        c.ships.w8(i, sf::grid_y, 30);
+        c.ships.w16(i, kCampaignShip, static_cast<std::uint16_t>(i));
+    }
+    run->state.step_word = warned ? 1 : 0;
+    auto screen = open_screen(std::move(run));
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const sim::TacticalState& s = screen->run()->state;
+    const int target = s.current == 1 ? 2 : 1;
+    const std::vector<int> ships{target};
+    ui::GuideAnswer out;
+    screen->guide_place({.part = ui::GuidePart::radar, .ships = ships}, out);
+    REQUIRE_FALSE(out.done);
+    CHECK(out.players_choice == warned);
+    CHECK(out.mark.has_value() != warned);
 }

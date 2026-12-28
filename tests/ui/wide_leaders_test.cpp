@@ -771,3 +771,18 @@ TEST_CASE("wide leaders: the mark goes through all posts and the list scrolls wi
     walk.press({ui::Key::home});
     CHECK(screen.state().first_post == 0);
 }
+
+TEST_CASE("leaders screen: a taller window puts the bar where its list is (#1920)", "[ui][leaders][tall]") {
+    const auto scrolled = [](render::Size first, render::Size then) {
+        ui::LeadersScreen screen(view_of(100), art());
+        screen.set_canvas(first);
+        ui::InputEvent wheel;
+        wheel.type = ui::InputEvent::Type::mouse_wheel;
+        wheel.wheel = -1;
+        screen.handle(wheel);
+        screen.set_canvas(then);
+        REQUIRE(screen.state().first_row == 1);
+        return screen.state().bar.position - screen.state().bar.track;
+    };
+    CHECK(scrolled({640, 480}, {640, 540}) == scrolled({640, 540}, {640, 540}));
+}
