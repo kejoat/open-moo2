@@ -75,7 +75,7 @@ leaving it writes slot 10 there, and what stands there is kept as before every s
   - a folder of about 248 letters or more: the page says that its path is too long (Current Saves, Backups, Choose Folder), not that it is empty or gone;
   - a single save of 260 letters or more in a folder that opens has no line, and the line below says how many there are;
   - an original save whose companion file has such a path is refused with that reason, as for a companion another program holds.
-- Not yet said elsewhere (saving, the original's slots, a mod folder, the data folder): an issue of its own.
+- Not yet said elsewhere (saving, the original's slots, a mod folder, the data folder): #2150.
 - Linux takes 4,096 letters and 255 bytes for one name; past that the same is said.
 
 ## When a save has gone since the list was opened (#2095)
