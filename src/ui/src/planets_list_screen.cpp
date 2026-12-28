@@ -1249,7 +1249,7 @@ void PlanetsListScreen::store_choices() const {
 
 std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
     if (state_.warning_open) {
-        return {};
+        return {held_everywhere()};  // the click that closes the box presses nothing below it
     }
     const std::int32_t dx = layout_.extra();
     const std::int32_t down = layout_.down();
@@ -1514,27 +1514,33 @@ void PlanetsListScreen::open_warning(std::string text) {
 Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     const std::int32_t dx = layout_.extra();
     const std::int32_t down = layout_.down();
-    bool closed_box = false;
     if (state_.warning_open) {
-        // The warning box is modal: any key closes it and nothing else happens; a mouse click closes it and then
-        // acts on the list as any click does, except that it opens no new box (the capture after a click on a map
-        // star of a system without listed planets with the box open shows that star scanned and no box, #231). With
-        // "Larger boxes" nobody sees what lies under the box: there the click only closes it.
+        // The warning box is modal: a key or a click closes it and presses nothing below it (seen in the original with
+        // a sort button, a restriction and RETURN under the pointer). The list then looks where the pointer is: a star
+        // of the map is scanned (#231) and a row, too. With "Larger boxes" nobody sees what lies under the box.
         if (warning_deaf_ && event.type == InputEvent::Type::key_down && event.key == Key::escape) {
             OPENMOO2_LOG_DEBUG("ui", "planets list: the warning box does not hear Escape");
             return Transition::stay();
         }
-        if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
+        const bool click = event.type == InputEvent::Type::mouse_down;
+        if (event.type == InputEvent::Type::key_down || click) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: warning box closed");
             state_.warning_open = false;
             state_.warning.clear();
             state_.warning_frame = 0;
             state_.warning_step = 1;
-            closed_box = true;
         }
-        if (event.type != InputEvent::Type::mouse_down || access_look().large_boxes) {
-            OPENMOO2_LOG_DEBUG("ui", "planets list: warning box closed");
-            return Transition::stay();
+        if (click && !access_look().large_boxes) {
+            hover_at(event.pos);
+            for (std::size_t i = 0; i < view_.stars.size(); ++i) {
+                if (map_star_field(view_, i, layout_.map_box()).contains(event.pos)) {
+                    state_.scanned_star = static_cast<std::int32_t>(i);
+                    state_.scan_by_ship = false;
+                    break;
+                }
+            }
         }
+        return Transition::stay();
     }
     // The wheel scrolls.
     if (event.type == InputEvent::Type::mouse_wheel) {
@@ -1612,7 +1618,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 state_.scan_by_ship = false;
                 OPENMOO2_LOG_DEBUG("ui", "planets list: star {} clicked on the small map", i);
                 if (state_.list.order.size() > layout_.rows() &&
-                    !planets_list_show_star(state_, view_, i, !original_orders_) && !closed_box) {
+                    !planets_list_show_star(state_, view_, i, !original_orders_)) {
                     // ... and scrolls the list to it; a star without listed planets opens the warning box instead
                     OPENMOO2_LOG_DEBUG("ui", "planets list: star {} has no listed planet, warning box", i);
                     open_warning(

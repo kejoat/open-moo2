@@ -55,9 +55,14 @@ public:
         return introduction_ || !warning_.empty() ? std::nullopt : std::optional<std::int64_t>{0};
     }
     Transition tick() override;
+    // The introduction hears Escape and Enter, a refusal F1 to F10 as well; the sheet itself has no key.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        if (introduction_ || !warning_.empty()) {
+            return one_field_key(key, !introduction_);
+        }
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     // The lines that can be changed and ACCEPT; none while the introduction or a warning is open.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;

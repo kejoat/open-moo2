@@ -165,7 +165,7 @@ TEST_CASE("click sounds: the keys of the GAME menu, its lists and a question as 
     CHECK(sound("game-menu-list", '\x1b') == ClickSound::field);
     CHECK(sound("confirm-box", 'y') == ClickSound::field);
     for (const char* box :
-         {"help-box", "titled-box", "notice-box", "summary-box", "battle-attacked", "combat-report"}) {
+         {"help-box", "titled-box", "notice-box", "warning-box", "summary-box", "battle-attacked", "combat-report"}) {
         INFO(box);
         CHECK(sound(box, '\x1b') == ClickSound::field);  // one field over the whole screen
     }

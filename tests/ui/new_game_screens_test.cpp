@@ -1994,3 +1994,121 @@ TEST_CASE("picks again: ACCEPT binds, the introduction only tells", "[ui][newgam
     (void)screen.handle(key(ui::Key::escape));
     CHECK(screen.binding_question());
 }
+
+namespace {
+// The race sheet with its red box open, on a stack in one of the two modes.
+struct RefusedRace {
+    ui::ScreenStack stack{};
+    int accepted = 0;
+    const ui::CustomRaceScreen* screen = nullptr;
+
+    explicit RefusedRace(bool classic) {
+        stack.set_original_keys([classic] { return classic; });
+        auto owned = std::make_unique<ui::CustomRaceScreen>(custom_art(), sim::CustomRace{},
+                                                            [this](const auto&, const std::string&) {
+                                                                ++accepted;
+                                                                return ui::Transition::stay();
+                                                            });
+        screen = owned.get();
+        for (const std::size_t penalty : {2U, 3U, 4U}) {
+            owned->handle(click_down(ability_at(penalty)));
+        }
+        REQUIRE(screen->state().warning == "limit");
+        stack.push(std::move(owned));
+    }
+    void click(render::Point at) {
+        ui::InputEvent e = click_down(at);
+        stack.handle(e);
+        CHECK(screen->state().warning == "limit");  // the box goes when the button is let go
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    }
+    [[nodiscard]] bool open() const { return !screen->state().warning.empty(); }
+};
+}  // namespace
+
+// Looked up in the original (2026-12-28): the box is one field over the whole screen.
+TEST_CASE("custom race: the click that closes the refusal does nothing below it (#2054)", "[ui][newgame]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        for (const render::Point below : {ability_at(4), ability_at(5), ui::kCustomAcceptAt, ui::kCustomClearAt}) {
+            CAPTURE(below.x, below.y);
+            RefusedRace race(classic);
+            race.click({below.x + 1, below.y + 1});
+            CHECK_FALSE(race.open());
+            const auto& picks = race.screen->state().race.ability;
+            CHECK((picks[2] && picks[3] && !picks[4] && !picks[5]));
+            CHECK(race.accepted == 0);
+        }
+    }
+    RefusedRace by_key(true);  // Enter clicks at the pointer
+    ui::InputEvent move = click_down(ability_at(4));
+    move.type = ui::InputEvent::Type::mouse_move;
+    by_key.stack.handle(move);
+    by_key.stack.handle(key(ui::Key::enter));
+    CHECK_FALSE(by_key.open());
+}
+
+TEST_CASE("custom race: in Classic only Escape, Enter and F1 to F10 close the refusal (#2055)",
+          "[ui][newgame][classic]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        const auto closes = [classic](const ui::InputEvent& e) {
+            RefusedRace race(classic);
+            for (int press = 0; press < 2 && race.open(); ++press) {  // the first one may come too soon in the Remake
+                for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+                    race.stack.tick();
+                }
+                race.stack.handle(e);
+            }
+            return !race.open();
+        };
+        for (const ui::InputEvent& e :
+             {key(ui::Key::character, 'x'), key(ui::Key::character, 'a'), key(ui::Key::space), key(ui::Key::up)}) {
+            CHECK(closes(e) == !classic);  // in the Remake any key
+        }
+        ui::InputEvent f1 = key(ui::Key::function);
+        f1.number = 1;
+        CHECK(closes(f1));
+        CHECK(closes(key(ui::Key::escape)));
+    }
+    // It sounds as the click on it; ACCEPT below hears no letter.
+    const RefusedRace race(true);
+    CHECK(race.screen->key_sound(key(ui::Key::escape)) == ui::ClickSound::field);
+    CHECK(race.screen->key_sound(key(ui::Key::character, 'a')) == ui::ClickSound::none);
+}
+
+TEST_CASE("picks again: in Classic no letter closes its boxes (#2055)", "[ui][newgame][classic]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::PicksAgainArt>();
+        auto sheet = std::make_shared<ui::CustomRaceArt>(*custom_art());
+        sheet->buttons[1] = std::make_shared<render::Sprite>(render::Sprite{.size = {67, 21}});
+        art->sheet = sheet;
+        art->notice = std::make_shared<ui::NoticeBoxArt>();
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        auto owned = std::make_unique<ui::PicksAgainScreen>(art, sim::CustomRace{}, nullptr);
+        const ui::PicksAgainScreen& screen = *owned;
+        stack.push(std::move(owned));
+        CHECK(screen.key_sound(key(ui::Key::escape)) == ui::ClickSound::field);
+        stack.handle(key(ui::Key::character, 'x'));
+        CHECK(screen.help().areas.empty() == classic);  // the introduction is still open
+        stack.handle(key(ui::Key::escape));
+        CHECK_FALSE(screen.help().areas.empty());
+        CHECK(screen.key_sound(key(ui::Key::escape)) == ui::ClickSound::none);
+    }
+}
+
+// A grey line of the original's main menu has no field (2026-12-28, without a single save).
+TEST_CASE("main menu: the keys of grey lines are silent (#2066)", "[ui][newgame][classic]") {
+    ui::MainMenuScreen menu(menu_art(), [](ui::MenuButton) { return ui::Transition::stay(); });
+    for (const auto& [button, letter] :
+         {std::pair{ui::MenuButton::continue_game, 'c'}, {ui::MenuButton::load_game, 'l'}}) {
+        CAPTURE(letter);
+        CHECK(menu.key_sound(key(ui::Key::character, letter)) == ui::ClickSound::none);
+        menu.set_enabled(button, true);
+        CHECK(menu.key_sound(key(ui::Key::character, letter)) == ui::ClickSound::field);
+    }
+    CHECK(menu.key_sound(key(ui::Key::character, 'n')) == ui::ClickSound::field);
+}
