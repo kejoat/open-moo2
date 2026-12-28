@@ -107,7 +107,7 @@ and in no save, so a loaded game would give another answer.
 | `act.end_goal(goal, state)` | state: one of reached, failed | ends a goal |
 | `act.set_flag(variable, value)` | value: true or false | sets a flag |
 | `act.add(variable, amount)` | amount: a whole number from -1000000 to 1000000 | adds to a counter |
-| `act.end_map(outcome)` |  | ends the map |
+| `act.end_map(outcome)` |  | ends the map; `false` when no link of the map leads on for this outcome, or only links that hang on a flag or a counter |
 | `act.give_money(who, amount)` | amount: a whole number from -1000000 to 1000000 | gives BC, or takes them |
 | `act.give_technology(who, number)` | number: a whole number from 0 to 999 | gives a technology |
 | `act.give_leader(who, number)` | number: a whole number from 0 to 999 | gives a leader |

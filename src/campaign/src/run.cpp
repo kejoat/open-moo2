@@ -156,6 +156,14 @@ bool holds(const Campaign& campaign, const std::vector<Condition>& when, const s
     return truth_of(campaign, when, {.level = level, .variables = &variables}) == Truth::yes;
 }
 
+bool asks_story(const std::vector<Condition>& when) {
+    return std::ranges::any_of(when, [](const Condition& c) {
+        return (c.asks == Asks::game &&
+                (c.kind == sim::ConditionKind::flag || c.kind == sim::ConditionKind::counter)) ||
+               asks_story(c.parts);
+    });
+}
+
 std::vector<Page> pages_now(const Campaign& campaign, const Run& run, const std::vector<Page>& pages) {
     std::vector<Page> out;
     std::ranges::copy_if(pages, std::back_inserter(out),

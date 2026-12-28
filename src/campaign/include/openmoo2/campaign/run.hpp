@@ -67,6 +67,8 @@ struct Run {
 // Whether all conditions of a way, a page or an option are true now (none = yes). `variables` as in Run.
 [[nodiscard]] bool holds(const Campaign& campaign, const std::vector<Condition>& when,
                          const std::vector<std::int64_t>& variables, Level level);
+// Whether a flag or a counter decides about one of them, so that nobody knows the answer before the story is there.
+[[nodiscard]] bool asks_story(const std::vector<Condition>& when);
 // The pages of a list that are to be shown at the station the run stands at.
 [[nodiscard]] std::vector<Page> pages_now(const Campaign& campaign, const Run& run, const std::vector<Page>& pages);
 // Where the result of a map leads: the station of the first link that fits; empty = the player tries again. A link
