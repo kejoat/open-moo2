@@ -75,7 +75,7 @@ private:
 struct Difference {
     std::size_t stations = 0;  // new, gone or changed
     std::size_t texts = 0;     // the same, over all languages
-    bool other = false;        // anything else in campaign.json
+    bool other = false;        // anything else in campaign.json, or the script
 };
 [[nodiscard]] Difference difference(const campaign::PackageFiles& a, const campaign::PackageFiles& b);
 
