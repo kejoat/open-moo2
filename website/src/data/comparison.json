@@ -44,10 +44,10 @@
 					"when": "An AI without a certain farming technology holds a liberated, blockaded world without food, whose former owner had that technology",
 					"want": "Turn ends",
 					"de": {
-						"see": "Das Spiel hängt am Ende eines Zuges",
+						"see": "Das Spiel hängt am Ende eines Spielzugs",
 						"when": "Ein Computergegner ohne eine bestimmte Farmtechnologie besitzt eine befreite, blockierte Welt ohne Nahrung, deren früherer Besitzer diese Technologie hatte",
-						"want": "Der Zug geht zu Ende",
-						"note": "Eine eroberte Welt ohne eigene Nahrung erhebt sich für ihr altes Reich, während es dort blockiert wird; der nächste Zug endet nie. OpenMOO2 hängt dort nicht"
+						"want": "Der Spielzug geht zu Ende",
+						"note": "Eine eroberte Welt ohne eigene Nahrung erhebt sich für ihr altes Reich, während es dort blockiert wird; der nächste Spielzug endet nie. OpenMOO2 hängt dort nicht"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
@@ -64,7 +64,7 @@
 					"de": {
 						"see": "Das Spiel hängt bei einem glücklichen Forschungsereignis",
 						"when": "Das Ereignis kommt, während kein Forschungsprojekt gewählt ist",
-						"want": "Der Zug geht weiter"
+						"want": "Der Spielzug geht weiter"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.15",
@@ -162,7 +162,7 @@
 						"see": "Das Spiel hängt nach einer Änderung an der Bauliste",
 						"when": "Du baust auf einem vollen Planeten einen Androiden mit Wiederholung und antwortest auf die Warnung mit Nein. Eine Wiederholung ohne Auftrag bleibt stehen. Dann fügst du einen anderen Auftrag hinzu",
 						"want": "Keine Wiederholung ohne Auftrag, kein Hänger",
-						"note": "Steht die Wiederholung allein an erster Stelle, hängt der Kolonieschirm; nur mit Tastendrücken geht es weiter. Unser Programm hängt dort nicht"
+						"note": "Steht die Wiederholung allein an erster Stelle, hängt der Koloniebildschirm; nur mit Tastendrücken geht es weiter. Unser Programm hängt dort nicht"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
@@ -1331,7 +1331,7 @@
 					"want": "Same battle for all",
 					"de": {
 						"see": "Die Spieler sehen nach einer neuen Technologie verschiedene Kämpfe",
-						"when": "Eine Kampftechnologie kommt im Zug des Kampfes durch Forschung, Diebstahl oder Eroberung dazu",
+						"when": "Eine Kampftechnologie kommt im Spielzug des Kampfes durch Forschung, Diebstahl oder Eroberung dazu",
 						"want": "Derselbe Kampf für alle",
 						"note": "Lässt sich nur mit zwei verbundenen Computern prüfen"
 					},
@@ -1347,7 +1347,7 @@
 					"want": "Same battle",
 					"de": {
 						"see": "Die Spieler sehen nach der späten Mutation eines Volkes verschiedene Kämpfe",
-						"when": "Die Mutation wird im Zug des Kampfes gewählt",
+						"when": "Die Mutation wird im Spielzug des Kampfes gewählt",
 						"want": "Derselbe Kampf",
 						"note": "Wahrscheinlich: Der andere Computer kennt die neuen Eigenschaften noch nicht. Nicht nachgespielt"
 					},
@@ -1363,7 +1363,7 @@
 					"want": "Independent battles",
 					"de": {
 						"see": "Ein gewonnener Kampf zählt nicht mehr; das Monster oder verlorene Schiffe sind wieder da",
-						"when": "Zwei Spieler kämpfen im selben Zug gegen die gleiche Art von Monster",
+						"when": "Zwei Spieler kämpfen im selben Spielzug gegen die gleiche Art von Monster",
 						"want": "Jeder Kampf steht für sich",
 						"note": "Wahrscheinlich: Der Gastgeber merkt sich für jede Art von Monster nur einen Kampf. Nicht nachgespielt"
 					},
@@ -1413,7 +1413,7 @@
 						"see": "Anführer haben auf verschiedenen Computern verschiedene Ränge",
 						"when": "Ein Anführer wurde entlassen",
 						"want": "Derselbe Rang",
-						"note": "Im Original stimmt es bis zum nächsten Zug, aber nur auf dem Computer, der den Anführer entlassen hat. OpenMOO2 hat noch kein Netzwerkspiel; dort wird ein einziger Computer entscheiden"
+						"note": "Im Original stimmt es bis zum nächsten Spielzug, aber nur auf dem Computer, der den Anführer entlassen hat. OpenMOO2 hat noch kein Netzwerkspiel; dort wird ein einziger Computer entscheiden"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
@@ -1475,9 +1475,9 @@
 					"want": "Bonus stays",
 					"de": {
 						"see": "Der Forschungsbonus durch alte Funde verschwindet",
-						"when": "Spiel im lokalen Netz, ein Gegner beendet seinen Zug zuerst",
+						"when": "Spiel im lokalen Netz, ein Gegner beendet seinen Spielzug zuerst",
 						"want": "Der Bonus bleibt",
-						"note": "Dieselbe Ursache wie bei einem bekannten Fehler: Wird die Besonderheit eines Systems gefunden, verlieren einen Zug später dessen Planeten ihre eigenen. Das behebt ein Schalter"
+						"note": "Dieselbe Ursache wie bei einem bekannten Fehler: Wird die Besonderheit eines Systems gefunden, verlieren einen Spielzug später dessen Planeten ihre eigenen. Das behebt ein Schalter"
 					},
 					"kind": "original",
 					"source": "fan patch 1.40",
@@ -1560,9 +1560,9 @@
 					"want": "Empire is handed over",
 					"de": {
 						"see": "Sich einem Mitspieler zu ergeben hat keine Wirkung",
-						"when": "Du ergibst dich in der Diplomatie und beendest den Zug",
+						"when": "Du ergibst dich in der Diplomatie und beendest den Spielzug",
 						"want": "Das Reich wird übergeben",
-						"reason": "Mit mehreren Personen an einem Computer geht das Reich am Ende des Zuges über; ein Netzwerkspiel wurde nicht geprüft"
+						"reason": "Mit mehreren Personen an einem Computer geht das Reich am Ende des Spielzugs über; ein Netzwerkspiel wurde nicht geprüft"
 					},
 					"kind": "unclear",
 					"source": "orion2re",
@@ -1728,7 +1728,7 @@
 						"see": "Mehr Forschung durch Klicken",
 						"when": "Du klickst bei einer Kolonie auf einer Welt mit alten Funden die Forschungssymbole an. Die Summe steigt wirklich, auch wenn die Sternenkarte es nicht zeigt",
 						"want": "Nur eine Anzeige",
-						"reason": "Nur die angezeigte Zahl ist zu hoch, der Zug bringt keine zusätzliche Forschung. Die Anzeige berichtigt ein Schalter"
+						"reason": "Nur die angezeigte Zahl ist zu hoch, der Spielzug bringt keine zusätzliche Forschung. Die Anzeige berichtigt ein Schalter"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
@@ -1981,7 +1981,7 @@
 						"see": "Bei einem Volk, das unter der Erde lebt, sterben am Zugende die letzten Infanteristen und Panzer einer vollen Kolonie",
 						"when": "Die Höchstzahl der Truppen ist erreicht",
 						"want": "Sie bleiben",
-						"note": "Alle fünf Züge wird eine Einheit ausgebildet und im Zug darauf wieder aufgelöst"
+						"note": "Alle fünf Spielzüge wird eine Einheit ausgebildet und im Spielzug darauf wieder aufgelöst"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
@@ -2087,10 +2087,10 @@
 					"when": "End the first turn without choosing a field",
 					"want": "It is kept",
 					"de": {
-						"see": "Die Forschung des ersten Zuges geht verloren",
-						"when": "Du beendest den ersten Zug, ohne ein Projekt zu wählen",
+						"see": "Die Forschung des ersten Spielzugs geht verloren",
+						"when": "Du beendest den ersten Spielzug, ohne ein Projekt zu wählen",
 						"want": "Sie bleibt erhalten",
-						"note": "Ist kein Projekt gewählt, geht die Forschung des Zuges verloren"
+						"note": "Ist kein Projekt gewählt, geht die Forschung des Spielzugs verloren"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
@@ -2123,10 +2123,10 @@
 					"when": "Chance is already certain",
 					"want": "One turn",
 					"de": {
-						"see": "Bei der Forschung wird ein Zug zu viel angezeigt",
+						"see": "Bei der Forschung wird ein Spielzug zu viel angezeigt",
 						"when": "Die Chance liegt schon bei 100 %",
-						"want": "Ein Zug",
-						"note": "100 % und 2 Züge stehen nebeneinander"
+						"want": "Ein Spielzug",
+						"note": "100 % und 2 Spielzüge stehen nebeneinander"
 					},
 					"kind": "original",
 					"source": "orion2re",
@@ -2362,9 +2362,9 @@
 					"want": "Discovery first",
 					"de": {
 						"see": "Ein gestrandeter Held geht verloren",
-						"when": "Du wirbst im selben Zug den vierten Anführer an, bevor der Held entdeckt wird",
+						"when": "Du heuerst im selben Spielzug den vierten Anführer an, bevor der Held entdeckt wird",
 						"want": "Die Entdeckung kommt zuerst",
-						"note": "Der am Stern gefundene Held ist verloren, wenn ein Angebot im selben Zug den vierten Platz füllt"
+						"note": "Der am Stern gefundene Held ist verloren, wenn ein Angebot im selben Spielzug den vierten Platz füllt"
 					},
 					"kind": "original",
 					"source": "orion2re",
@@ -2473,7 +2473,7 @@
 						"see": "Die Supernova wird aufgehalten, obwohl dort niemand forscht",
 						"when": "Ein System ganz ohne Forschung",
 						"want": "Die Gefahr bleibt",
-						"note": "Forscht dort niemand, endet die Supernova nach einem Zug von selbst, und die Nachricht meldet eine Rettung"
+						"note": "Forscht dort niemand, endet die Supernova nach einem Spielzug von selbst, und die Nachricht meldet eine Rettung"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.12",
@@ -2488,7 +2488,7 @@
 					"when": "Destroy it completely",
 					"want": "At once",
 					"de": {
-						"see": "Ein Komet gilt erst einen Zug später als zerstört",
+						"see": "Ein Komet gilt erst einen Spielzug später als zerstört",
 						"when": "Du zerstörst ihn ganz",
 						"want": "Sofort",
 						"note": "In 5 % der Fälle läuft ein zerstörter Komet weiter; einer, der schon eingeschlagen hat, kann sogar noch einmal treffen"
@@ -2545,7 +2545,7 @@
 						"see": "Ein wanderndes Monster verschwindet, wenn es sein Ziel nicht mehr gibt; Kolonien der Computergegner verschont es",
 						"when": "Zerstöre das Ziel, bevor es ankommt; beobachte die Welten der Computergegner",
 						"want": "Es zieht weiter und behandelt alle gleich",
-						"note": "Ein wanderndes Monster verschwindet fast immer im Zug seiner Ankunft, mit oder ohne Ziel. Eine Art verwüstet Planeten für immer, aber nur die von Spielern"
+						"note": "Ein wanderndes Monster verschwindet fast immer im Spielzug seiner Ankunft, mit oder ohne Ziel. Eine Art verwüstet Planeten für immer, aber nur die von Spielern"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
@@ -2563,7 +2563,7 @@
 						"see": "Die Seuche dauert an, obwohl laut Nachricht keine Forschung mehr nötig ist",
 						"when": "Du forschst gegen die Seuche",
 						"want": "Sie endet",
-						"note": "In 5 % der Fälle dauert die besiegte Seuche einen Zug länger, und laut Nachricht fehlen 0 Punkte oder weniger"
+						"note": "In 5 % der Fälle dauert die besiegte Seuche einen Spielzug länger, und laut Nachricht fehlen 0 Punkte oder weniger"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
@@ -2666,7 +2666,7 @@
 					"want": "No influence",
 					"de": {
 						"see": "Der Zoom der Karte beeinflusst, wo Invasoren und Monster auftauchen, und später auch den Zufall",
-						"when": "Gleicher Spielstand: Beende den Zug einmal mit großer, einmal mit kleiner Karte",
+						"when": "Gleicher Spielstand: Beende den Spielzug einmal mit großer, einmal mit kleiner Karte",
 						"want": "Kein Einfluss",
 						"note": "Vom Zoom der Karte hängt ab, wo Monster und Invasoren auftauchen, wann sie ankommen und wie der Zufall danach ausfällt"
 					},
@@ -2749,19 +2749,19 @@
 				},
 				{
 					"n": 166,
-					"see": "Largest ship class in simple battles has wrong weapons and price",
+					"see": "Without tactical battles the largest ship class has wrong weapons and price",
 					"when": "Strategic combat game, look at the design",
 					"want": "Strategic values",
 					"de": {
-						"see": "Die größte Schiffsklasse hat in einfachen Kämpfen falsche Waffen und einen falschen Preis",
+						"see": "Die größte Schiffsklasse hat ohne taktische Kämpfe falsche Waffen und einen falschen Preis",
 						"when": "Spiel ohne taktischen Kampf, sieh dir den Entwurf an",
 						"want": "Die Werte für berechnete Kämpfe",
-						"note": "In einfachen Kämpfen bekommt die größte Klasse den Entwurf, der für taktische Kämpfe gedacht ist"
+						"note": "Ohne taktische Kämpfe bekommt die größte Klasse den Entwurf, der für taktische Kämpfe gedacht ist"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "confirmed",
-					"note": "With simple battles the largest ship class gets the design made for tactical battles",
+					"note": "Without tactical battles the largest ship class gets the design made for tactical battles",
 					"issue": 834,
 					"done": "menu"
 				},
@@ -3174,7 +3174,7 @@
 					"want": "Right icon",
 					"de": {
 						"see": "Die Symbole winziger feindlicher Planeten sind vertauscht",
-						"when": "In der Übersicht des Systems im Kolonieschirm",
+						"when": "In der Übersicht des Systems im Koloniebildschirm",
 						"want": "Das richtige Symbol",
 						"note": "Die drei kleinsten Symbole sind in der Bilddatei des Spiels vertauscht: giftig ist rot, verstrahlt grau, öde gelb"
 					},
@@ -3210,9 +3210,9 @@
 					"want": "Proper list",
 					"de": {
 						"see": "Ein leeres Feld bei der Wahl der Technologie",
-						"when": "Ein fertiges Projekt und ein glückliches Ereignis in einem Zug",
+						"when": "Ein fertiges Projekt und ein glückliches Ereignis in einem Spielzug",
 						"want": "Eine richtige Liste",
-						"note": "Drei Versuche mit einem fertigen Projekt und einem glücklichen Ereignis im selben Zug ergaben eine richtige Liste"
+						"note": "Drei Versuche mit einem fertigen Projekt und einem glücklichen Ereignis im selben Spielzug ergaben eine richtige Liste"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
@@ -3423,7 +3423,7 @@
 						"see": "Die Bauliste steht still und hat vorn eine Lücke",
 						"when": "Fertige Androiden mit Wiederholung",
 						"want": "Der nächste Auftrag rückt nach",
-						"reason": "Der erste Platz bleibt zwar leer, aber das Spiel öffnet die Kolonie sofort, und beim Verlassen schließt sich die Lücke; kein Zug geht verloren"
+						"reason": "Der erste Platz bleibt zwar leer, aber das Spiel öffnet die Kolonie sofort, und beim Verlassen schließt sich die Lücke; kein Spielzug geht verloren"
 					},
 					"kind": "unclear",
 					"source": "orion2re",
@@ -3697,7 +3697,7 @@
 			"what": "Undo a purchase in the same turn",
 			"gain": "A mis-click costs nothing",
 			"de": {
-				"what": "Einen Kauf im selben Zug zurücknehmen",
+				"what": "Einen Kauf im selben Spielzug zurücknehmen",
 				"gain": "Ein falscher Klick kostet nichts"
 			},
 			"kind": "comfort",
@@ -3719,7 +3719,7 @@
 			"what": "A preset that runs by itself each turn on chosen colonies",
 			"gain": "New colonies look after themselves",
 			"de": {
-				"what": "Eine Bauliste, die in jedem Zug von selbst für gewählte Kolonien gilt",
+				"what": "Eine Bauliste, die in jedem Spielzug von selbst für gewählte Kolonien gilt",
 				"gain": "Neue Kolonien kommen allein zurecht"
 			},
 			"kind": "comfort",
@@ -3730,7 +3730,7 @@
 			"what": "Several products finished in one turn",
 			"gain": "Rich colonies waste no production",
 			"de": {
-				"what": "Mehrere Aufträge in einem Zug fertig bauen",
+				"what": "Mehrere Aufträge in einem Spielzug fertig bauen",
 				"gain": "Reiche Kolonien vergeuden keine Industrie"
 			},
 			"kind": "rules",
@@ -3778,7 +3778,7 @@
 			"what": "Autosave every turn, before battles",
 			"gain": "A lost battle can be replayed",
 			"de": {
-				"what": "Automatisch speichern, in jedem Zug vor den Kämpfen",
+				"what": "Automatisch speichern, in jedem Spielzug vor den Kämpfen",
 				"gain": "Einen verlorenen Kampf kannst du noch einmal spielen"
 			},
 			"kind": "comfort",
@@ -3789,8 +3789,8 @@
 			"what": "Kept, compressed backup of every autosaved turn, one folder per game",
 			"gain": "Go back to any turn; helps bug reports",
 			"de": {
-				"what": "Von jedem automatisch gespeicherten Zug bleibt eine gepackte Kopie, ein Ordner je Partie",
-				"gain": "Zurück zu jedem Zug; hilft auch bei Fehlermeldungen"
+				"what": "Von jedem automatisch gespeicherten Spielzug bleibt eine gepackte Kopie, ein Ordner je Partie",
+				"gain": "Zurück zu jedem Spielzug; hilft auch bei Fehlermeldungen"
 			},
 			"kind": "comfort",
 			"state": "open"
@@ -3907,7 +3907,7 @@
 			"what": "Leader experience shown; a leader's technology shown before hiring",
 			"gain": "Informed hiring",
 			"de": {
-				"what": "Erfahrung der Anführer und ihre Technologie schon vor dem Anwerben sehen",
+				"what": "Erfahrung der Anführer und ihre Technologie schon vor dem Anheuern sehen",
 				"gain": "Du weißt, wen du anwirbst"
 			},
 			"kind": "comfort",
@@ -3942,8 +3942,8 @@
 			"what": "Start-of-turn reports in a more logical order",
 			"gain": "Explore first, then colonize, then hire",
 			"de": {
-				"what": "Berichte am Anfang des Zuges in einer sinnvolleren Reihenfolge",
-				"gain": "Erst erkunden, dann siedeln, dann anwerben"
+				"what": "Berichte am Anfang des Spielzugs in einer sinnvolleren Reihenfolge",
+				"gain": "Erst erkunden, dann siedeln, dann anheuern"
 			},
 			"kind": "comfort",
 			"state": "open"

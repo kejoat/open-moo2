@@ -41,7 +41,7 @@ Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In eine
 - **Neues Spiel:** An jedem Banner stehen die Form und der Name der Farbe.
 - **Sternenkarte:** Die Form steht neben Sternnamen und Flotten, ein Buchstabe an jedem Stern nennt seine Klasse, und Linien
   von anderen oder zu unerreichbaren Zielen sind gestrichelt. Hast du die Gebiete der Reiche eingeschaltet, ist jedes mit der Form seines Reichs bestreut.
-- **Kleine Sternkarten** (Planeten, Kolonien, Flotten, Anführer): Ein Stern mit Besitzer ist dessen Form; Sterne ohne
+- **Kleine Sternenkarten** (Planeten, Kolonien, Flotten, Anführer): Ein Stern mit Besitzer ist dessen Form; Sterne ohne
   Besitzer bleiben kleine Kreuze.
 - **Listen und Fenster:** Die Form kennzeichnet fremde Kolonien in der Planetenliste, Flaggen und Schiffe im Fenster eines
   Sternsystems, Porträts, Kurven und Überschriften.
@@ -49,7 +49,7 @@ Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In eine
 - **Schiffe:** Ein Kreuz kennzeichnet ein beschädigtes System; der verlorene Teil eines Schadensbalkens ist eine dünne
   Linie; ein Torpedorohr, das noch lädt, zeigt leere Quadrate.
 - **Kolonisten schicken:** `!` vor dem Namen einer Kolonie, die blockiert ist oder die Seuche hat.
-- **Informationsschirm:** Zahlen verbinden die Säulen deiner Ausgaben mit den Zeilen darunter.
+- **Informationsbildschirm:** Zahlen verbinden die Säulen deiner Ausgaben mit den Zeilen darunter.
 - **Kämpfe:** Formen an Schiffen, Jägern und Porträts; auf dem Radar sind die Schiffe der anderen Kreuze.
 
 Nur das Bild ändert sich: keine Regel, kein Ergebnis und kein Spielstand.
