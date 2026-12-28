@@ -328,14 +328,19 @@ TEST_CASE("choice box: the second click of a double click on the box before turn
           "[ui][box][campaign]") {
     Box box(words(500));
     REQUIRE(box.screen->pages().size() > 1);
-    ui::InputEvent e;
-    e.type = ui::InputEvent::Type::mouse_down;
-    e.pos = {320, 200};
-    e.clicks = 2;
-    box.walk->stack.handle(e);
+    const auto second_click = [&box] {
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = {320, 200};
+            e.clicks = 2;
+            box.walk->stack.handle(e);
+        }
+    };
+    second_click();
     CHECK(box.screen->page() == 0);
     box.walk->wait(20);
-    box.walk->stack.handle(e);
+    second_click();
     CHECK(box.screen->page() == 1);
 }
 
