@@ -1303,3 +1303,25 @@ TEST_CASE("tactical screen: the guide sends nobody to the radar while a missile 
     CHECK(out.players_choice == warned);
     CHECK(out.mark.has_value() != warned);
 }
+
+// One field lies over the whole screen while the other side moves (docs/re/input-fields.md "Battle").
+TEST_CASE("tactical screen: in Classic the options open only while a ship waits (#2059)", "[ui][tactical][classic]") {
+    for (const bool classic_program : {true, false}) {
+        CAPTURE(classic_program);
+        auto run = human_run();
+        run->fast_key_waits = classic_program;
+        auto screen = open_screen(std::move(run));
+        ticks_to_wait(*screen);
+        REQUIRE(screen->waiting());
+        key(*screen, 't');  // the end of the side's turn
+        REQUIRE_FALSE(screen->waiting());
+        REQUIRE_FALSE(screen->auto_on());
+        click(*screen, centre(ui::TacticalButton::options));
+        CHECK(screen->options().wanted() == !classic_program);
+        ticks_to_wait(*screen);
+        if (classic_program && screen->waiting()) {
+            click(*screen, centre(ui::TacticalButton::options));
+            CHECK(screen->options().wanted());
+        }
+    }
+}
