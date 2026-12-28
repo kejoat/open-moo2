@@ -989,6 +989,9 @@ TEST_CASE("one door: a note of a new colony is used once, and a lost plan is for
     app::Session& guest = t.player(1);
     guest.comforts.build_lists = true;
     guest.build_lists = {{.name = "all", .start = BuildListStart::every, .items = {kListHousing}}};
+    // The one computer has the same list, or its colony would not get what the other computer's gets.
+    t.one->comforts.build_lists = true;
+    t.one->build_lists = guest.build_lists;
     const auto own = [](const app::Session& s) {
         return static_cast<std::uint16_t>(std::ranges::find(s.save->colonies, std::uint8_t{1}, &save::Colony::owner) -
                                           s.save->colonies.begin());
@@ -1000,6 +1003,7 @@ TEST_CASE("one door: a note of a new colony is used once, and a lost plan is for
         return std::ranges::count_if(s.build_waits, [](const BuildWait& w) { return w.new_colony; });
     };
     t.host->build_waits = {note};
+    t.one->build_waits = {note};
     t.sit(0);
     t.end_seat(0);
     t.sit(1);
@@ -1023,6 +1027,7 @@ TEST_CASE("one door: a note of a new colony is used once, and a lost plan is for
     t.end_turn();
     t.sit(0);
     t.host->build_waits = {{.empire = 0, .colony = own(*t.host), .items = {}, .new_colony = true}};
+    t.one->build_waits = t.host->build_waits;
     REQUIRE(app::take_seat(*t.host, 0, "one door").has_value());
     CHECK(notes(*t.host) == 0);
 }
