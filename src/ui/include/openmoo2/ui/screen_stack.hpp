@@ -106,6 +106,12 @@ public:
     }
     // The pointer has left the window, or the window has lost the focus: no event comes until it is back.
     void pointer_left();
+    // Every open screen is told that sound is possible again.
+    void sound_device_came() {
+        for (const auto& screen : screens_) {
+            screen->sound_device_came();
+        }
+    }
     // The window has lost the focus: a mouse button held now clicks nothing when it is let go, here or elsewhere.
     void forget_press();
     // A turn is over or a game is loaded (Remake): for kMarkRestTicks keys and clicks do nothing in the window that

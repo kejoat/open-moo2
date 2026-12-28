@@ -29,6 +29,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    void sound_device_came() override;
 
     [[nodiscard]] const VideoPlayer* player() const noexcept { return player_.get(); }
 
