@@ -9,10 +9,14 @@
 
 namespace openmoo2::app {
 
+// The language of the open data; English without any.
+DataLanguage names_language(const Session& session) {
+    return session.assets ? static_cast<DataLanguage>(session.assets->language()) : DataLanguage::english;
+}
+
 // A name of the player's data (font codes) as UTF-8.
 std::string data_name(const Session& session, std::string_view codes) {
-    return render::font_text_to_utf8(
-        codes, session.assets ? static_cast<DataLanguage>(session.assets->language()) : DataLanguage::english);
+    return render::font_text_to_utf8(codes, names_language(session));
 }
 
 // The data's language, else the one of the program.

@@ -24,9 +24,9 @@ TEST_CASE("text fields: every sign that is taken can be drawn (needs MOO2_LBX_DI
     ui::Assets assets(files);
     const auto fonts = assets.fonts();
     REQUIRE(fonts);
-    const bool german = assets.language() == 1;
-    const auto names = german ? ui::TextSigns::german : ui::TextSigns::game;
-    const auto own = german ? ui::TextSigns::own_german : ui::TextSigns::own;
+    const auto data = static_cast<DataLanguage>(assets.language());
+    const auto names = ui::name_signs(data);
+    const auto own = ui::own_signs(data);
     // Saves 2, ruler and star 3, ships and races 4; the windows of the Remake 2.
     const auto drawn = [&](std::size_t font, const std::string& codes) {
         const render::FontFace& face = (*fonts)->faces[font];

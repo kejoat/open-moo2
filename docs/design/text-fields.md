@@ -35,14 +35,15 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
 
 | `TextSigns` | English data | German data |
 |---|---|---|
-| names (`game`, `german`) | 0x20 to 0x7D without `_` and `\|` | the same without `[ ] { } # $ \|`, with umlauts and the sharp s, stored as those seven codes |
+| names (`game`, `german`; `french`, `spanish`, `italian` the same way with the signs of their fonts, #2147) | 0x20 to 0x7D without `_` and `\|` | the same without `[ ] { } # $ \|`, with umlauts and the sharp s, stored as those seven codes |
 | the Remake's own (`own`, `own_german`) | 0x20 to 0x7D, umlauts, sharp s, as UTF-8 | the same without `[ ] { } # $ \|` |
 | Classic (`original`) | 0x20 to 0x7E without `_` | the same |
 
 - The font of the ruler's and the stars' names has no `|` (found by the test over all signs), so no name takes it.
 - So `?`, `!`, quotes and brackets are all there. With German data the seven signs would show as umlauts; up to batch 148 the Remake took them.
 - Curly quotes, long dashes and special blanks become the plain ones, typed or pasted.
-- Letters with other accents, other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
+- In which signs a name is stored: [`data-language.md`](data-language.md) "Names in a game".
+- Letters with other accents that the data's fonts lack become the plain letter. Other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
 
 ## Keys
 
@@ -60,7 +61,7 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
 - **Find:** Up, Down, Page Up, Page Down, Home and End stay with the list; with Shift, Home and End mark.
 - **Encyclopedia:** Up, Down, Home and End stay with the list, with or without Shift. Left goes back a page while the search is empty, else it moves the cursor.
 - **Note:** Up and Down go through the lines; with a single line they choose the sign, as before. Tab and Shift + Tab always choose it. Delete takes
-  letters. In an empty text it removes the note, but not while it is held down after the last letter. Four lines are seen, the text scrolls with the cursor.
+  letters. In an empty text it removes the note, but only when it is pressed anew, not while it is held down (`InputEvent::repeat`, #2148). Four lines are seen, the text scrolls with the cursor.
 - **Own race:** Enter ends the typing, Escape too and brings the name from before back.
 
 **The program's own keys are silent** while a field is open in the Remake: every key but F1 to F12 goes to the screen with the field alone, whatever

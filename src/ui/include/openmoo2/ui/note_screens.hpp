@@ -73,7 +73,6 @@ private:
     MapNote note_;
     TextEdit edit_{};
     std::size_t first_line_ = 0;
-    bool erasing_ = false;  // Delete was the last key and took letters: held down it does not delete the note
     Done done_;
     ButtonRow buttons_;
 };
