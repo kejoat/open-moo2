@@ -69,7 +69,7 @@
 	--sl-menu-button-size: 2.1rem;
 	--sl-sidebar-width: 16.5rem;
 	--sl-sidebar-pad-x: 0.7rem;
-	--sl-content-width: 45rem;
+	--sl-content-width: 58rem;
 	--sl-content-pad-x: clamp(1rem, 2.6vw, 3rem);
 }
 :root,
@@ -121,7 +121,7 @@
 		font-size: 125%;
 	}
 	:root {
-		--sl-content-width: 46rem;
+		--sl-content-width: 60rem;
 	}
 }
 
