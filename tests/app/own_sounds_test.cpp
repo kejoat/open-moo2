@@ -273,15 +273,16 @@ TEST_CASE("own sounds: the library gets a file as one point and its place, also 
             const Sink& sink = **at;
             CHECK(sink.place == (library ? std::optional{left} : std::nullopt));
             CHECK(sink.format == audio::PcmFormat{44100, library ? 1U : 2U, kOwn});
-            const std::size_t whole = sink.floats().size();
-            CHECK(whole == std::size_t{44100} / 2 * (library ? 1 : 2));
+            const std::vector<float> whole = sink.floats();
+            CHECK(whole.size() == std::size_t{44100} / 2 * (library ? 1 : 2));
             if (library) {  // as loud as the game's own, the library makes the sides
-                CHECK(loud(sink.floats(), 1, 44100) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
+                CHECK(loud(whole, 1, 44100) == Approx(kGameLoud / std::sqrt(2.0)).epsilon(0.05));
             }
             p.out->fade_effect(kBeam);
             CHECK(sink.place == (library ? std::optional{left} : std::nullopt));
-            CHECK(sink.floats().size() < whole);
-            CHECK_FALSE(sink.floats().empty());
+            const std::vector<float> falling = sink.floats();
+            REQUIRE_FALSE(falling.empty());
+            CHECK(loud(falling, library ? 1 : 2, 44100) < 0.8 * loud(whole, library ? 1 : 2, 44100));
         }
     }
 }
