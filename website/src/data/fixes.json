@@ -1519,7 +1519,7 @@
 			"group": "colonies",
 			"title": {
 				"en": "Cancelled refit keeps the ship",
-				"de": "Abgebrochenes Umrüsten behält das Schiff"
+				"de": "Abgebrochenes Umrüsten kostet kein Schiff"
 			},
 			"sees": {
 				"en": "You order a refit, think better of it and leave the build screen with CANCEL. The game asks once, and then the ship is gone for good, although nothing was built.",
@@ -2693,7 +2693,7 @@
 			"basis": "program",
 			"reason": {
 				"en": "The flight itself is right and the wrong number is gone after one turn; computer players may read it once. Both modes do as the original does.",
-				"de": "Der Flug selbst stimmt, und die falsche Zahl ist nach einem Spielzug weg; Computerspieler lesen sie höchstens einmal. Beide Modi verhalten sich wie das Original."
+				"de": "Der Flug selbst stimmt, und die falsche Zahl ist nach einem Spielzug weg; Computergegner lesen sie höchstens einmal. Beide Modi verhalten sich wie das Original."
 			},
 			"play": "only_then",
 			"evidence": {
@@ -2728,7 +2728,7 @@
 			},
 			"when": {
 				"en": "It would need ships worth more than 131,000 production at one star. The richest fleet at one star in 2,412 recorded saves would bring 3,604 BC; the fault begins above 32,767.",
-				"de": "Nötig wären Schiffe für mehr als 131.000 Produktion an einem Stern. Die teuerste Flotte an einem Stern in 2.412 aufgezeichneten Spielständen brächte 3.604 BC; der Fehler beginnt über 32.767."
+				"de": "Nötig wären Schiffe für mehr als 131.000 Produktion an einem Stern. Die teuerste Flotte an einem Stern in 2.412 aufgezeichneten Spielständen brächte 3.604 MC; der Fehler beginnt über 32.767."
 			},
 			"right": {
 				"en": "A quarter of the price of every ship.",
@@ -2938,8 +2938,8 @@
 				"de": "Schadensfehler im Kampf"
 			},
 			"sees": {
-				"en": "Four slips in battles: a ship's evasion device can save a missile, weapons that break structure do their extra damage twice, faster missiles are no harder to hit, and in quick battles a ship goes on firing at a wreck.",
-				"de": "Vier Fehler im Kampf: Das Ausweichsystem eines Schiffs kann eine Rakete retten, Waffen gegen die Struktur machen ihren Zusatzschaden doppelt, schnellere Raketen sind nicht schwerer zu treffen, und in Schnellkämpfen feuert ein Schiff weiter auf ein Wrack."
+				"en": "Four slips in battles: a ship's evasion device can save a missile, weapons that break structure do their extra damage twice, faster missiles are no harder to hit, and in computed battles a ship goes on firing at a wreck.",
+				"de": "Vier Fehler im Kampf: Das Ausweichsystem eines Schiffs kann eine Rakete retten, Waffen gegen die Struktur machen ihren Zusatzschaden doppelt, schnellere Raketen sind nicht schwerer zu treffen, und in berechneten Kämpfen feuert ein Schiff weiter auf ein Wrack."
 			},
 			"when": {
 				"en": "In every battle with such weapons; the last one only in battles that are calculated without the tactical screen.",
@@ -3783,8 +3783,8 @@
 				"de": "Die große Bodenbatterie einer Kolonie feuert, und ihre vier Schüsse verschwinden einfach."
 			},
 			"when": {
-				"en": "In a quick battle, when every attacker is already badly damaged on arrival.",
-				"de": "Im Schnellkampf, wenn alle Angreifer schon schwer beschädigt ankommen."
+				"en": "In a computed battle, when every attacker is already badly damaged on arrival.",
+				"de": "In einem berechneten Kampf, wenn alle Angreifer schon schwer beschädigt ankommen."
 			},
 			"right": {
 				"en": "The shots hit an attacker, as they do in every other case.",
@@ -4380,7 +4380,7 @@
 			},
 			"sees": {
 				"en": "Computer players design ships as if weapons cost them what they cost you, and needed as much room. With several players at one computer it depends on who ended the turn last.",
-				"de": "Computergegner entwerfen Schiffe, als kosteten Waffen sie so viel wie dich und brauchten so viel Platz. Bei mehreren Spielern an einem Rechner hängt es davon ab, wer den Spielzug zuletzt beendet hat."
+				"de": "Computergegner entwerfen Schiffe, als kosteten Waffen sie so viel wie dich und brauchten so viel Platz. Bei mehreren Spielern an einem Computer hängt es davon ab, wer den Spielzug zuletzt beendet hat."
 			},
 			"when": {
 				"en": "In every design by a computer player.",
@@ -4857,8 +4857,8 @@
 				"de": "Die Minen um ein Sternsystem machen in einem selbst gespielten Kampf 160 bis 560 Schaden, nicht die 100 bis 500 der Hilfe. Das Handbuch nennt eine dritte Regel."
 			},
 			"when": {
-				"en": "Whenever a ship is hit. In an automatic battle it is 75 to 275, and the shield does not help.",
-				"de": "Bei jedem Treffer. In einem automatischen Kampf sind es 75 bis 275, und der Schild hilft nicht."
+				"en": "Whenever a ship is hit. In a computed battle it is 75 to 275, and the shield does not help.",
+				"de": "Bei jedem Treffer. In einem berechneten Kampf sind es 75 bis 275, und der Schild hilft nicht."
 			},
 			"right": {
 				"en": "Not clear: help and manual contradict each other.",
@@ -5333,7 +5333,7 @@
 			"group": "combat",
 			"title": {
 				"en": "Many captures in one turn of a very large battle",
-				"de": "Viele gekaperte Schiffe in einer Runde einer sehr großen Schlacht"
+				"de": "Viele gekaperte Schiffe in einer Runde eines sehr großen Kampfes"
 			},
 			"sees": {
 				"en": "The game writes over other values of the battle, and a little later it crashes.",
@@ -5381,8 +5381,8 @@
 			"state": "kept",
 			"group": "combat",
 			"title": {
-				"en": "Automatic battle with about 490 ships",
-				"de": "Automatischer Kampf mit etwa 490 Schiffen"
+				"en": "Computed battle with about 490 ships",
+				"de": "Berechneter Kampf mit etwa 490 Schiffen"
 			},
 			"sees": {
 				"en": "Anything can happen: the game writes over other values.",
@@ -7935,8 +7935,8 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "All relocations to an unexplored star",
-				"de": "Alle Verlegungen zu einem unerforschten Stern"
+				"en": "No new ships to unexplored stars",
+				"de": "Neue Schiffe nie zu unerforschten Sternen"
 			},
 			"sees": {
 				"en": "A message tells the name of a star the empire has never visited, and the ships fly there.",
@@ -7971,7 +7971,7 @@
 				"ref": "V199",
 				"note": {
 					"en": "Played with an unexplored star; that a black hole is taken too was only read in the program.",
-					"de": "Gespielt mit einem unerforschten Stern; dass auch ein schwarzes Loch genommen wird, wurde nur im Programm gelesen."
+					"de": "Gespielt mit einem unerforschten Stern; dass auch ein Schwarzes Loch genommen wird, wurde nur im Programm gelesen."
 				}
 			},
 			"issue": 867,
@@ -9420,8 +9420,8 @@
 			},
 			"basis": "program",
 			"reason": {
-				"en": "Classic asks as the original does; the Remake has no such keys. A switch for Classic's menu of bug fixes is not decided.",
-				"de": "Classic fragt wie das Original; das Remake hat diese Tasten nicht. Ein Schalter für das Menü der Fehlerbehebungen in Classic ist nicht entschieden."
+				"en": "Classic asks as the original does; the Remake has no such keys. A switch for Classic's rules window is not decided.",
+				"de": "Classic fragt wie das Original; das Remake hat diese Tasten nicht. Ein Schalter für das Fenster der Regeln in Classic ist nicht entschieden."
 			},
 			"play": "no",
 			"evidence": {
@@ -10627,7 +10627,7 @@
 			},
 			"sees": {
 				"en": "Ships that got away from a lost battle stand at the same star and attack again in the same turn.",
-				"de": "Schiffe, die einer verlorenen Schlacht entkommen sind, stehen beim selben Stern und greifen im selben Spielzug wieder an."
+				"de": "Schiffe, die einem verlorenen Kampf entkommen sind, stehen beim selben Stern und greifen im selben Spielzug wieder an."
 			},
 			"when": {
 				"en": "When the battle itself, or the bombs of a computer player or a monster, have destroyed their only colony there.",
@@ -10640,7 +10640,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "The colony is no longer counted. During a hyperspace flux the ships are lost, as after every lost battle.",
-				"de": "Die Kolonie wird nicht mehr mitgezählt. Während eines Hyperraumsturms gehen die Schiffe verloren, wie nach jeder verlorenen Schlacht."
+				"de": "Die Kolonie wird nicht mehr mitgezählt. Während eines Hyperraumsturms gehen die Schiffe verloren, wie nach jedem verlorenen Kampf."
 			},
 			"play": "only_then",
 			"default": {
@@ -11637,11 +11637,11 @@
 			"group": "combat",
 			"title": {
 				"en": "Point defence fires although switched off",
-				"de": "Nahabwehr feuert, obwohl sie abgeschaltet ist"
+				"de": "Punktabwehr feuert, obwohl sie abgeschaltet ist"
 			},
 			"sees": {
 				"en": "A point defence weapon that you switched off fires at arriving missiles.",
-				"de": "Eine abgeschaltete Nahabwehrwaffe feuert auf ankommende Raketen."
+				"de": "Eine abgeschaltete Waffe mit Punktabwehr feuert auf ankommende Raketen."
 			},
 			"when": {
 				"en": "Every time missiles or fighters reach the ship.",
@@ -11789,7 +11789,7 @@
 			},
 			"when": {
 				"en": "When two ships hold each other in a black hole and both would be destroyed at the same time.",
-				"de": "Wenn zwei Schiffe einander in einem schwarzen Loch halten und beide gleichzeitig zerstört würden."
+				"de": "Wenn zwei Schiffe einander in einem Schwarzen Loch halten und beide gleichzeitig zerstört würden."
 			},
 			"right": {
 				"en": "Open to argument: the game's help says that a ship is saved when the one that holds it is destroyed, and that is what happens.",
@@ -11798,7 +11798,7 @@
 			"basis": "help",
 			"repair": {
 				"en": "Two ships that hold each other and are due in the same round are both lost. If they were the last ones, nobody has won. Every other black hole is as in the original.",
-				"de": "Zwei Schiffe, die einander halten und in derselben Runde fällig sind, gehen beide verloren. Waren es die letzten, hat niemand gewonnen. Jedes andere schwarze Loch wirkt wie im Original."
+				"de": "Zwei Schiffe, die einander halten und in derselben Runde fällig sind, gehen beide verloren. Waren es die letzten, hat niemand gewonnen. Jedes andere Schwarze Loch wirkt wie im Original."
 			},
 			"play": "only_then",
 			"default": {
@@ -11864,7 +11864,7 @@
 			},
 			"when": {
 				"en": "When two ships hold each other in a black hole and both would be destroyed at the same time.",
-				"de": "Wenn zwei Schiffe einander in einem schwarzen Loch halten und beide gleichzeitig zerstört würden."
+				"de": "Wenn zwei Schiffe einander in einem Schwarzen Loch halten und beide gleichzeitig zerstört würden."
 			},
 			"right": {
 				"en": "Open to argument: the game's help says that a ship is saved when the one that holds it is destroyed, and that is what happens.",
@@ -11873,7 +11873,7 @@
 			"basis": "help",
 			"repair": {
 				"en": "Of two ships that hold each other and are due in the same round the defender's is lost, and that frees the attacker's. Every other black hole is as in the original.",
-				"de": "Von zwei Schiffen, die einander halten und in derselben Runde fällig sind, geht das des Verteidigers verloren, und das des Angreifers kommt dadurch frei. Jedes andere schwarze Loch wirkt wie im Original."
+				"de": "Von zwei Schiffen, die einander halten und in derselben Runde fällig sind, geht das des Verteidigers verloren, und das des Angreifers kommt dadurch frei. Jedes andere Schwarze Loch wirkt wie im Original."
 			},
 			"play": "only_then",
 			"default": {
@@ -11951,7 +11951,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "The bonus of the officer also counts for the beams and bombs of the fighters of his side, as long as his ship is in the battle and still on that side. Shuttles with troops do no damage and get nothing. It counts for every side alike.",
-				"de": "Der Bonus des Offiziers zählt auch für die Strahlen und Bomben der Jäger seiner Seite, solange sein Schiff im Kampf ist und noch zu dieser Seite gehört. Fähren mit Truppen machen keinen Schaden und bekommen nichts. Das gilt für jede Seite gleich."
+				"de": "Der Bonus des Offiziers zählt auch für die Strahlen und Bomben der Jäger seiner Seite, solange sein Schiff im Kampf ist und noch zu dieser Seite gehört. Shuttles mit Truppen machen keinen Schaden und bekommen nichts. Das gilt für jede Seite gleich."
 			},
 			"play": "only_then",
 			"default": {
@@ -12388,7 +12388,7 @@
 			},
 			"sees": {
 				"en": "The leaders screen promises a mind reader's bonus against spies, but the number on the diplomacy screen rises by less, or not at all.",
-				"de": "Der Anführer-Bildschirm verspricht den Bonus eines Gedankenlesers gegen Spione, aber die Zahl auf dem Diplomatie-Bildschirm steigt um weniger oder gar nicht."
+				"de": "Der Bildschirm der Anführer verspricht den Bonus eines Gedankenlesers gegen Spione, aber die Zahl auf dem Bildschirm der Völker steigt um weniger oder gar nicht."
 			},
 			"when": {
 				"en": "With every mind reader you employ.",
@@ -12396,7 +12396,7 @@
 			},
 			"right": {
 				"en": "The number on the leaders screen, as the leader for spying himself really gives it.",
-				"de": "Die Zahl auf dem Anführer-Bildschirm, so wie der Anführer für die Spionage selbst sie wirklich gibt."
+				"de": "Die Zahl auf dem Bildschirm der Anführer, so wie der Anführer für die Spionage selbst sie wirklich gibt."
 			},
 			"basis": "help",
 			"repair": {
@@ -12675,7 +12675,7 @@
 			"group": "leaders",
 			"title": {
 				"en": "A debt dismisses only leaders in service",
-				"de": "Schulden entlassen nur, wer im Dienst ist"
+				"de": "Schulden treffen nur Anführer im Dienst"
 			},
 			"sees": {
 				"en": "The report says that a leader was dismissed for lack of money who died long ago. He can be hired again, one rank higher. Leaders who wait for an answer vanish. And a leader you have just hired \"has reached a new level\".",
@@ -12683,11 +12683,11 @@
 			},
 			"when": {
 				"en": "An empire is in debt, and selling ships and buildings is not enough. The new level: he gained it with a computer player, whose debt dismissed him.",
-				"de": "Ein Reich hat Schulden, und der Verkauf von Schiffen und Gebäuden genügt nicht. Die neue Stufe: Er hat sie bei einem Computerspieler erreicht, dessen Schulden ihn entlassen haben."
+				"de": "Ein Reich hat Schulden, und der Verkauf von Schiffen und Gebäuden genügt nicht. Die neue Stufe: Er hat sie bei einem Computergegner erreicht, dessen Schulden ihn entlassen haben."
 			},
 			"right": {
 				"en": "A debt dismisses leaders to save their upkeep. The dead and those only on offer cost nothing.",
-				"de": "Schulden entlassen Anführer, um ihren Unterhalt zu sparen. Tote und bloß angebotene kosten nichts."
+				"de": "Bei Schulden werden Anführer entlassen, um ihren Unterhalt zu sparen. Tote und bloß angebotene kosten nichts."
 			},
 			"basis": "program",
 			"repair": {
@@ -13033,7 +13033,7 @@
 			},
 			"when": {
 				"en": "Only with a very full treasury, above about 65,000 BC.",
-				"de": "Nur bei sehr voller Kasse, ab etwa 65.000 BC."
+				"de": "Nur bei sehr voller Kasse, ab etwa 65.000 MC."
 			},
 			"right": {
 				"en": "30 to 50 % are lost, as with a smaller treasury.",
@@ -14360,8 +14360,8 @@
 				"de": "Charaktere passen zu den Volkseigenschaften"
 			},
 			"sees": {
-				"en": "A race of born gunners plays like any other, and a little more food counts like much.",
-				"de": "Ein Volk geborener Schützen spielt wie jedes andere, und etwas mehr Nahrung zählt wie viel."
+				"en": "A race of born gunners plays like any other, and a small food bonus counts like a big one.",
+				"de": "Ein Volk geborener Schützen spielt wie jedes andere, und ein kleiner Nahrungsbonus zählt wie ein großer."
 			},
 			"when": {
 				"en": "At the start of every game, for races with these picks.",
@@ -14429,8 +14429,8 @@
 				"de": "Deine Flotte zerstört an einer Kolonie alles, und es heißt, sie habe verloren."
 			},
 			"when": {
-				"en": "In automatic battles, when the minefield there has sunk at least one attacker.",
-				"de": "In automatischen Kämpfen, wenn das Minenfeld dort mindestens einen Angreifer versenkt hat."
+				"en": "In computed battles, when the minefield there has sunk at least one attacker.",
+				"de": "In berechneten Kämpfen, wenn das Minenfeld dort mindestens einen Angreifer versenkt hat."
 			},
 			"right": {
 				"en": "Who is left has won, as without a minefield.",
@@ -14478,8 +14478,8 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Simple battles: the largest ships too",
-				"de": "Einfache Kämpfe: auch die größten Schiffe"
+				"en": "Without tactical battles: the largest ships too",
+				"de": "Ohne taktische Kämpfe: auch die größten Schiffe"
 			},
 			"sees": {
 				"en": "The largest ship costs about half as much again as the rule of the other classes says, and its weapons do not fit.",
@@ -14955,7 +14955,7 @@
 			},
 			"when": {
 				"en": "For colonies with at least 5 people and less than 15 industry once the building is known, and for empires with 1500 BC that lose 64 or more a turn: computer players, and your colonies that build automatically.",
-				"de": "Bei Kolonien mit mindestens 5 Einwohnern und weniger als 15 Industrie, sobald das Gebäude bekannt ist, und bei Reichen mit 1500 BC, die 64 oder mehr je Spielzug verlieren: bei Computergegnern und in deinen Kolonien, die automatisch bauen."
+				"de": "Bei Kolonien mit mindestens 5 Einwohnern und weniger als 15 Industrie, sobald das Gebäude bekannt ist, und bei Reichen mit 1500 MC, die 64 oder mehr je Spielzug verlieren: bei Computergegnern und in deinen Kolonien, die automatisch bauen."
 			},
 			"right": {
 				"en": "More industry and more income are to give more weight; below zero there is nothing to give.",
@@ -15142,8 +15142,8 @@
 				"de": "Kaum etwas: Manche Träger der Computergegner tragen mehr, als du in so ein Schiff einbauen könntest."
 			},
 			"when": {
-				"en": "Late in long games, when a computer player knows one of the two larger kinds of fighters. With simple battles never.",
-				"de": "Spät in langen Partien, wenn ein Computergegner eine der beiden größeren Arten von Jägern kennt. Bei einfachen Kämpfen nie."
+				"en": "Late in long games, when a computer player knows one of the two larger kinds of fighters. Without tactical battles never.",
+				"de": "Spät in langen Partien, wenn ein Computergegner eine der beiden größeren Arten von Jägern kennt. Ohne taktische Kämpfe nie."
 			},
 			"right": {
 				"en": "The same limits as for you.",
