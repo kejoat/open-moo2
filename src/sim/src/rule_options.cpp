@@ -1159,11 +1159,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ui.queue_moves", F, true, true, "Moving a repeated item in the build queue",
      "Verschieben eines wiederholten Auftrags in der Bauliste",
      "1.31: when you move a repeated item, the item behind it is lost. An item put onto a repeated one takes over its "
-     "repeat. The settlement base stays in the list after the last free planet is taken. Fix: item and repeat move "
-     "together, nothing is lost, and the list is up to date.",
+     "repeat. The settlement base stays in the list after the last free planet is taken. YES at the question about "
+     "endless items can also delete the one at the end. Fix: item and repeat move together, nothing is lost, and the "
+     "list is up to date.",
      "1.31: Verschiebst du einen Auftrag mit Wiederholung, geht der Auftrag dahinter verloren. Ein Auftrag, den du auf "
      "einen wiederholten legst, übernimmt dessen Wiederholung. Die Siedlungsbasis bleibt in der Liste, auch wenn kein "
-     "Planet mehr frei ist. Behoben: Auftrag und Wiederholung wandern gemeinsam, nichts geht verloren, und die Liste "
+     "Planet mehr frei ist. JA bei der Frage nach endlosen Aufträgen kann auch den letzten löschen. Behoben: Auftrag "
+     "und Wiederholung wandern gemeinsam, nichts geht verloren, und die Liste "
      "ist aktuell.",
      true},
     {"fix.ui.race_selection_custom_button", F, true, true, "Right button for a custom race",

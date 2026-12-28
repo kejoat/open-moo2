@@ -2,11 +2,13 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of original/tools/turncmp/human_plan.py and human_cmp.py on made-up saves.
 Run: py -3 -I -m unittest discover original/tools/tests"""
+import argparse
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'turncmp'))
 import human_cmp as C  # noqa: E402
@@ -67,6 +69,32 @@ class HumanCmpTest(unittest.TestCase):
         for wrong in ('6', '6:all', 'x:turn'):
             with self.assertRaises(C.argparse.ArgumentTypeError):
                 C.explained(wrong)
+
+    def test_a_turn_without_a_save_is_never_explained(self):
+        lost, equal, other = C.NO_SAVE, 'EQUAL', 'ship3:64'
+        results = [{'t': 0, 'orders': other, 'turn': equal}, {'t': 1, 'orders': lost, 'turn': equal},
+                   {'t': 2, 'orders': equal, 'turn': other, 'replay': lost, 'whole': other},
+                   {'t': 3, 'orders': equal, 'turn': other, 'replay': other, 'whole': lost}, {'t': 4, 'orders': equal, 'turn': other, 'replay': equal}]
+        named = {(t, kind) for t in range(5) for kind in ('orders', 'turn')}
+        self.assertEqual(C.unexplained(results, named), [(1, 'orders'), (3, 'turn')])
+        self.assertEqual(C.unexplained(results, set()), [(0, 'orders'), (1, 'orders'), (2, 'turn'), (3, 'turn')])
+
+    def test_a_crash_is_told_also_when_the_save_was_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / '006' / 'orders'
+            a = argparse.Namespace(exe='x', data='d', rules=None, crashes=[])
+
+            def ended(code):
+                def run(*_, **__):
+                    (out / 'SAVE4.GAM').write_bytes(b'x')
+                    return C.subprocess.CompletedProcess([], code, stdout='', stderr='')
+                return run
+            with mock.patch.object(C.subprocess, 'run', side_effect=ended(0)):
+                self.assertEqual(C.play(a, Path('t'), [], out, []), out / 'SAVE4.GAM')
+            self.assertEqual(a.crashes, [])
+            with mock.patch.object(C.subprocess, 'run', side_effect=ended(3)):
+                self.assertIsNone(C.play(a, Path('t'), [], out, []))
+            self.assertEqual(a.crashes, [('006', 'orders: the program ended with code 3')])
 
     def test_script(self):
         text, end = C.script([('c', 5, 6, 's'), ('k', 'ESC', 0, 'm')])

@@ -123,7 +123,8 @@ TaxBoxScreen::TaxBoxScreen(std::shared_ptr<const TaxBoxArt> art, int percent, Ch
 }
 
 ClickSound TaxBoxScreen::click_sound(render::Point at) const {
-    return buttons_.at(at) ? ClickSound::button : ClickSound::none;
+    const auto on = buttons_.at(at);  // the rates, then ACCEPT
+    return !on ? ClickSound::none : *on == kTaxChoices ? ClickSound::button : ClickSound::field;
 }
 
 // A rate takes effect at once, unless the caller refuses it.

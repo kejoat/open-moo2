@@ -14,6 +14,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/units.hpp"
@@ -869,6 +870,11 @@ ClickSound RacesScreen::click_sound(render::Point at) const {
         }
     }
     return ClickSound::none;
+}
+
+// The four buttons have no field, and so no key, while nobody is known.
+ClickSound RacesScreen::key_sound(const InputEvent& event) const {
+    return field_key(event) == kEscapeKey || knows_somebody(view_) ? Screen::key_sound(event) : ClickSound::none;
 }
 
 // The spy mode buttons of a listed empire's panel (the strip's pictures are the hot rectangles). Unlike every other

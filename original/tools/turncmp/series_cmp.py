@@ -80,6 +80,8 @@ def one_turn(exe: Path, data: Path, rules: Path | None, save: Path, out: Path) -
     if rules:
         cmd += ['--rules', str(rules)]
     r = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
+    if r.returncode:
+        return f'the program ended with code {r.returncode}: {(r.stdout + r.stderr)[-300:]}'
     return '' if out.exists() else (r.stdout + r.stderr)[-300:] or 'no save written'
 
 

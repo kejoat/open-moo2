@@ -8,6 +8,10 @@
 
 namespace openmoo2::ui {
 
+// The letter in small, the digit or the sign of a key, '\x1b' for Escape; 0 for every other key.
+inline constexpr char kEscapeKey = '\x1b';
+[[nodiscard]] char field_key(const InputEvent& event) noexcept;
+
 // The sound of a key on the screen with this name; none for a key without a field and for the screens whose fields were
 // not read. The lists of the GAME menu go by the name "game-menu-list".
 [[nodiscard]] ClickSound original_key_sound(std::string_view screen, const InputEvent& event) noexcept;

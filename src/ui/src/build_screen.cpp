@@ -19,6 +19,7 @@
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/quiet_line.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
@@ -1720,6 +1721,12 @@ ClickSound BuildScreen::click_sound(render::Point at) const {
         }
     }
     return ClickSound::none;
+}
+
+// REFIT and DESIGN are not there with the calculated battles.
+ClickSound BuildScreen::key_sound(const InputEvent& event) const {
+    const char key = field_key(event);
+    return (key == 'r' || key == 'd') && !view_.design_buttons ? ClickSound::none : Screen::key_sound(event);
 }
 
 // Keys ('<' '>' 'e' 'b' 'r' 'd', Escape) and clicks.

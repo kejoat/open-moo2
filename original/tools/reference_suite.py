@@ -272,6 +272,11 @@ def find_game_program(tests: Path) -> Path:
     raise SetupError(f"no game program '{name}' beside {tests} nor in src/app of its build folder")
 
 
+def clean_environment() -> dict[str, str]:
+    """The caller's environment without variables of the project: a stray one must not change a run."""
+    return {k: v for k, v in os.environ.items() if not k.startswith(("MOO2_", "OPENMOO2_"))}
+
+
 def run_recorded(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout: int) -> RunResult:
     """A run with "recorded": plays a recorded game of the original with the game program and one of the tools in
     turncmp ("tool": human_cmp.py or series_cmp.py, "series": where the game lies, "args": more arguments)."""
@@ -282,7 +287,8 @@ def run_recorded(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, ti
            "--rules", str(REPO / "data" / "rules"), *recorded.get("args", [])]
     started = time.monotonic()
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=run.get("timeout", timeout), stdin=subprocess.DEVNULL)
+        proc = subprocess.run(cmd, env=clean_environment(), capture_output=True, text=True, timeout=run.get("timeout", timeout),
+                              stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         result.problem, result.exit_code = f"timeout after {run.get('timeout', timeout)} s", -1
         return result
@@ -484,6 +490,8 @@ def main(argv: list[str] | None = None) -> int:
         scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
         try:
             check_references(runs, refs, game, scratch)
+            if any("recorded" in r for r in runs):
+                find_game_program(exe)  # a build without it is told before anything runs
             wrong, more = compare_counts(runs, refs, load_counts())
             for line in more:
                 log.warning("more cases than noted, note them with --write-counts: %s", line)

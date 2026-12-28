@@ -27,13 +27,14 @@ namespace {
 constexpr ui::ClickSound kButton = ui::ClickSound::button, kField = ui::ClickSound::field, kNone = ui::ClickSound::none;
 
 // The game of the recordings, or a skipped test.
-std::unique_ptr<Game> recorded_game(save::SidecarMode mode, const fs::path& folder) {
+std::unique_ptr<Game> recorded_game(save::SidecarMode mode, const fs::path& folder,
+                                    const std::string& name = "SAVE_011.GAM") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
     const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
     if (data.empty() || saves.empty()) {
         SKIP("MOO2_LBX_DIR or MOO2_SAVE_DIR is not set");
     }
-    const fs::path save = content::from_utf8(saves) / "SAVE_011.GAM";
+    const fs::path save = content::from_utf8(saves) / name;
     if (!fs::exists(save)) {
         SKIP("the save of the recordings is not there");
     }
@@ -148,6 +149,9 @@ std::vector<Shown> recorded_fields() {
           {{13, 20, 172, 19}, kField},
           {{485, 58, 139, 19}, kField},
           {{40, 300, 80, 60}, kNone}}},
+        {"tax-box",
+         {{580, 85}},
+         {{{234, 198, 40, 22}, kField}, {{357, 198, 44, 22}, kField}, {{237, 254, 73, 19}, kButton}}},
         {"fleet-panel",
          {{374, 38}},
          {{{36, 267, 54, 54}, kField},
@@ -248,20 +252,28 @@ TEST_CASE("clicks: in Classic a key sounds as the original's field it presses, i
     struct Keys {
         std::vector<render::Point> way;  // clicks from the map
         std::string buttons, fields, silent;
+        std::string save = "SAVE_011.GAM";
     };
+    // Nobody is known in the first save and one governor is there; the second has other empires.
+    const std::string known = "SAVE_058.GAM";
     const std::vector<Keys> screens{{{}, "tcpflri+-", "g", "xz1"},
                                     {{{46, 452}}, "+-", "npfisrb", "\x1bx"},
-                                    {{{114, 452}}, "+-\x1b", "12345c", "x"},
-                                    {{{196, 452}}, ",.al\x1b", "ruc", "x"},
-                                    {{{356, 452}}, ",.\x1b", "scpd", "z"},
-                                    {{{420, 452}}, "ardi\x1b", "", "x"},
+                                    {{{114, 452}}, "+-\x1b", "12345c", "xo"},
+                                    {{{196, 452}}, ",.al\x1b", "ruc", "xs+-"},
+                                    {{{196, 452}, {376, 82}}, ",.als\x1b", "ruc", "x+-"},
+                                    {{{356, 452}}, ",.\x1b", "scpd", "zhx"},
+                                    {{{356, 452}, {226, 22}}, ",.+-\x1b", "sc", "pdhx"},
+                                    {{{420, 452}}, "\x1b", "", "ardi"},
+                                    {{{420, 452}}, "ardi\x1b", "", "x", known},
+                                    {{{580, 85}}, "\x1b", "012345", "x"},
+                                    {{{46, 452}, {56, 50}, {549, 134}}, "red", "", "<>b\x1b"},
                                     {{{496, 452}}, "\x1b", "", "x"},
                                     {{{374, 38}}, "t\x1b", "g", "x"},
                                     {{{46, 452}, {56, 50}}, "lb<", "a\x1b", ">cx"}};
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         const bool classic = mode == save::SidecarMode::classic;
         for (const Keys& screen : screens) {
-            auto g = recorded_game(mode, folder);
+            auto g = recorded_game(mode, folder, screen.save);
             g->stack.set_original_keys([classic] { return classic; });
             for (const render::Point at : screen.way) {
                 g->click(at);
