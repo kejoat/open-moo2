@@ -23,6 +23,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -37,6 +38,9 @@ using namespace openmoo2;
 namespace {
 
 constexpr std::uint32_t kFarmer = 0x200, kWorker = 0x280, kScientist = 0x300;
+// Why the viewer may be told the name of a ship's goal.
+enum class Knows : std::uint8_t { nothing, visited, sees_all, met_colony };
+
 constexpr std::size_t kSoldBuilding = 15, kCapital = 9, kBuildings = 48;  // the building whose sale mixes the people
 
 // A new game of five empires; the viewer's home colony is changed by the tests in the bytes of the save.
@@ -449,9 +453,11 @@ TEST_CASE("planets list: re-routing a ship tells no goal nobody has visited (#20
     const std::string data = data_folder();
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         for (const bool repaired : {true, false}) {
-            for (const bool visited : {false, true}) {
+            // Nobody has been there, or the viewer may know the name: visited, sees everything, a colony of a met
+            // empire.
+            for (const Knows knows : {Knows::nothing, Knows::visited, Knows::sees_all, Knows::met_colony}) {
                 INFO("Remake " << (mode == save::SidecarMode::modern) << ", fix.ui.unexplored_star_name " << repaired
-                               << ", goal visited " << visited);
+                               << ", goal known by " << static_cast<int>(knows));
                 Game game(data, mode);
                 const auto before = save::parse_save(game.bytes, "test");
                 REQUIRE(before.has_value());
@@ -465,7 +471,8 @@ TEST_CASE("planets list: re-routing a ship tells no goal nobody has visited (#20
                 game.start(switches);
                 std::size_t goal = before->star_count;
                 for (std::size_t s = 0; s < before->star_count && goal == before->star_count; ++s) {
-                    if (s == game.home_star || before->stars[s].color == 6) {
+                    if (s == game.home_star || before->stars[s].color == 6 ||
+                        std::ranges::all_of(before->stars[s].orbit, [](std::uint16_t p) { return p == 0xFFFF; })) {
                         continue;
                     }
                     const auto sent = app::issue_command(
@@ -480,14 +487,32 @@ TEST_CASE("planets list: re-routing a ship tells no goal nobody has visited (#20
                 auto changed = std::make_shared<save::SaveFile>(*game.session.save);
                 changed->stars[goal].name = "Zzyzx";
                 auto& known = changed->stars[goal].raw[save::kStarExploredOffset];
-                known = static_cast<std::uint8_t>(visited ? known | 1 : known & 0xFE);
+                known = static_cast<std::uint8_t>(knows == Knows::visited ? known | 1 : known & 0xFE);
+                if (knows == Knows::sees_all) {
+                    changed->players[0].raw[sim::kSeesAllPickByte] = 1;
+                }
+                if (knows == Knows::met_colony) {
+                    // The other empire's home colony moves to a planet of the goal.
+                    changed->players[0].raw[save::kPlayerKnownOffset + 1] = 1;
+                    const auto other = std::ranges::find_if(
+                        changed->colonies, [](const save::Colony& c) { return c.used() && c.owner == 1; });
+                    REQUIRE(other != changed->colonies.end());
+                    const auto there =
+                        *std::ranges::find_if(changed->stars[goal].orbit, [](std::uint16_t p) { return p != 0xFFFF; });
+                    changed->planets[other->planet].colony = 0xFFFF;
+                    changed->planets[there].colony = static_cast<std::uint16_t>(other - changed->colonies.begin());
+                    other->planet = there;
+                }
                 game.session.save = std::move(changed);
                 ++game.session.revision;
 
                 Windows planets(app::open_planets_list(game.session));
+                // The new star of the question is another one, so only the old goal can bring the name.
+                const auto& list = planets.top<ui::PlanetsListScreen>();
+                REQUIRE(list.view().planets.at(list.state().list.order.at(0)).star != goal);
                 planets.click({200, 60});  // the first row: its nearest ship is the one on its way
                 const std::string question = planets.top<ui::ConfirmBoxScreen>().text();
-                CHECK((question.find("Zzyzx") != std::string::npos) == (visited || !repaired));
+                CHECK((question.find("Zzyzx") != std::string::npos) == (knows != Knows::nothing || !repaired));
             }
         }
     }
@@ -516,6 +541,7 @@ TEST_CASE("planets list: taking an order back keeps the last destination (#2025,
     }
     REQUIRE(goal < stars);
     REQUIRE(game.session.last_destination == goal);
+    REQUIRE(goal + 1 != game.home_star);  // else the order back would note the same number and prove nothing
     game.session.last_destination = static_cast<std::uint16_t>(goal + 1);  // where the player sent others since
     sim::PlanetsListShip flying;
     flying.slot = slot;
