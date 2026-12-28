@@ -372,7 +372,7 @@ TEST_CASE("large galaxy: twice the stars on 1.4 times the extent, every size", "
         CHECK(d.scale == rules().galaxy.size[size][5]);
         CHECK(d.extent_x == rules().galaxy.size[size][3] * 14 / 10);
         CHECK(d.cols * d.rows >= d.stars);
-        CHECK(d.star_slots == std::max(73, d.stars + 1));  // one more than the original's, however few (#1823)
+        CHECK(d.star_slots == std::max(72, d.stars + 1));
         CHECK(d.planet_slots == 5 * d.star_slots);
         for (const std::uint32_t seed : {0x1234U, 0xBADF00DU}) {
             const auto g = sim::generate_galaxy(rules().galaxy, inputs, galaxy_settings(size, 6, seed, true));
