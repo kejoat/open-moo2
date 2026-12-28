@@ -1831,6 +1831,21 @@ More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code
 - A computer empire can prepare an attack while your treaties still stand. It declares war one turn before its fleet arrives; then its leader says why and the battle follows. Nothing can be answered (verified).
 - Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).
 
+### What batch 156 added (2026-12-28, English 1.31)
+
+*verified* = seen in the running original; *read* = read in the program only.
+
+- **Documents against Classic** (#2043, *verified*): the closing click of a box belongs to the box; which planet a star's box takes a click for; the
+  release counts at the choice of a planet and of a kind of game; volume bars; F1 to F10 over the map's boxes; answers between two people
+  ([`docs/re/input-fields.md`](../docs/re/input-fields.md), [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md),
+  [`docs/re/hotseat.md`](../docs/re/hotseat.md)).
+- **Settlers, simple battles, council** (#2044, *verified*): every answer about settlers forgets the planets of both waiting ships
+  ([`docs/re/colonise-question.md`](../docs/re/colonise-question.md)); with Tactical Combat off a ship item copies the sixth design slot at the click; a
+  refusal in the council draws no random number.
+- **Recorded games** (#2049, *verified*): the colonies list always leaves the same stack bytes for the computer's defence planner
+  ([`docs/re/colonies-list.md`](../docs/re/colonies-list.md)).
+- **Saves** (#1822): a save can hold each of the four map sizes with each of the four map scales ([`docs/re/formats/save.md`](../docs/re/formats/save.md)).
+
 ### What batch 155 added (2026-12-28, English 1.31)
 
 - **Recorded games** (#1934, *verified*): while the build screen is open the game's random generator is put aside and one of its own runs, begun
