@@ -1205,29 +1205,35 @@ TEST_CASE("lost press: battle and boarding (#1507)", "[ui][lost-press]") {
              }});
 }
 
-// Without pictures the panel's buttons are no fields, as with the enlarged boxes: the press finds the map's.
+// Without pictures the panel's buttons are no fields, as with the enlarged boxes: the press finds the map's. What a
+// click of the map does is seen on the scan: with it on, a click on a ship looks at that ship.
 TEST_CASE("tactical screen: Escape under a press on the options panel gives no order", "[ui][tactical]") {
-    const auto where = [](const ui::TacticalScreen& s) {
-        const sim::TacticalState& state = s.run()->state;
-        return std::array<int, 3>{state.current, state.combat.ships.u8(state.current, sf::grid_x),
-                                  state.combat.ships.u8(state.current, sf::grid_y)};
+    int looked = 0;
+    const auto scanning = [&looked] {
+        auto run = human_run();
+        run->scan = [&looked](const sim::TacticalState&, int) {
+            ++looked;
+            return ui::Transition::stay();
+        };
+        auto made = open_screen(std::move(run));
+        ticks_to_wait(*made);
+        (void)key(*made, 's');
+        return made;
     };
-    // A place of the map where a click gives an order.
-    std::optional<render::Point> order;
-    for (std::int32_t y = 40; y < 300 && !order; y += 20) {
-        for (std::int32_t x = 40; x < 600 && !order; x += 20) {
-            const auto probe = open_screen(human_run());
-            ticks_to_wait(*probe);
-            const auto before = where(*probe);
-            (void)click(*probe, {x, y});
-            if (where(*probe) != before) {
-                order = render::Point{x, y};
+    std::optional<render::Point> ship;
+    {
+        const auto probe = scanning();
+        for (std::int32_t y = 4; y < 480 && !ship; y += 8) {
+            for (std::int32_t x = 4; x < 640 && !ship; x += 8) {
+                (void)click(*probe, {x, y});
+                if (looked > 0 && probe->run()->state.scan != 0) {
+                    ship = render::Point{x, y};
+                }
             }
         }
     }
-    REQUIRE(order);
-    auto owned = open_screen(human_run());
-    ticks_to_wait(*owned);
+    REQUIRE(ship);
+    auto owned = scanning();
     ui::TacticalScreen& screen = *owned;
     ui::ScreenStack stack;
     stack.push(std::move(owned));
@@ -1250,14 +1256,18 @@ TEST_CASE("tactical screen: Escape under a press on the options panel gives no o
     stack.handle(o);
     slide();
     REQUIRE(screen.options().is_open());
-    const auto before = where(screen);
-    send(ui::InputEvent::Type::mouse_down, *order);
+    looked = 0;
+    send(ui::InputEvent::Type::mouse_down, *ship);
     ui::InputEvent escape;
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;
     stack.handle(escape);
     slide();
     REQUIRE_FALSE(screen.options().shown());
-    send(ui::InputEvent::Type::mouse_up, *order);
-    CHECK(where(screen) == before);
+    send(ui::InputEvent::Type::mouse_up, *ship);
+    CHECK(looked == 0);
+    // The next click of the map is one again.
+    send(ui::InputEvent::Type::mouse_down, *ship);
+    send(ui::InputEvent::Type::mouse_up, *ship);
+    CHECK(looked == 1);
 }
