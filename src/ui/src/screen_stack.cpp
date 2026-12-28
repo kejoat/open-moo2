@@ -495,8 +495,7 @@ void ScreenStack::pass_on(const InputEvent& event) {
     }
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
     if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        const bool ends = !original() && !clicking_ && (ticks_ - closed_at_ < kSecondClickTicks || turn_rests()) &&
-                          turn_ends_at(pointer_);
+        const bool ends = !clicking_ && ignores_click(pointer_);
         const bool unread = answers_unread(e);
         swallow_release_ = ends || unread;
         if (swallow_release_) {
@@ -916,6 +915,10 @@ bool ScreenStack::turn_ends_at(render::Point at) const {
     return below.ends_turn_at(below.in_frame(at));
 }
 
+bool ScreenStack::ignores_click(render::Point at) const {
+    return !original() && (ticks_ - closed_at_ < kSecondClickTicks || turn_rests()) && turn_ends_at(at);
+}
+
 // Remembers the last place over a button that stays chosen.
 void ScreenStack::note_kept() {
     if (const auto held = button_at(pointer_); held && held->button.stays) {
@@ -1240,6 +1243,9 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     }
     const Screen& top = *screens_.back();
     const render::Point p = unzoomed(at);
+    if (ignores_click(p)) {
+        return ClickSound::none;
+    }
     // Beside a live box the screen below gets the click (button_at).
     if (const auto live = top.live_box();
         live && screens_.size() > 1 && !live->box.contains(top.in_frame(p)) && !top.takes_beside(top.in_frame(p))) {
