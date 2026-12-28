@@ -29,6 +29,8 @@ ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vect
 // What waits at the colony, null = nothing.
 [[nodiscard]] const BuildWait* waiting_at(const Session& session, std::uint16_t colony) noexcept;
 void forget_waiting(Session& session, std::uint16_t colony);
+// Sets what waits at a colony of the viewer (none = no entry); a colony that has an entry keeps its place in the list.
+void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_t> items);
 
 // The start of a turn of the viewer: what waits at his colonies goes into their queues as far as it can. Colonies he
 // lost are forgotten. Off with the comfort `build_lists`.
