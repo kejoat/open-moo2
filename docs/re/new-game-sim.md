@@ -100,7 +100,8 @@ its economy once the home colonies exist.
 
 `newgame.races` 13, `banners` 8, `names_per_race` 8, `custom_first_difficulty` 3, `custom_variants` 3, `leader_tech_range`
 102, `start_stardate_x10` 35000, `fleet_average` (0 0 5), `advanced_cap` 3, `advanced_cap_tech` 4, `advanced_tech` 186,
-`advanced_treasury_add` 2 / `unit` 100; tables `skill_mask` and `skill_kind` (54), `pick_remap` (31),
+`advanced_treasury_add` 2 / `unit` 100. `names_per_race` is the number of names the draw takes from a race's group of
+8 in the player's data: a larger one (a mod) counts as 8 (#1992). Tables `skill_mask` and `skill_kind` (54), `pick_remap` (31),
 `race_custom` (13 x 170), `race_extra` (13 x 50). Equal in 1.30 and 1.31 (the generator reads the data object of the
 program). Written by `newgame_gen.py`.
 

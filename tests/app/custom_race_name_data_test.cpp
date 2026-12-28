@@ -10,6 +10,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/save.hpp"
+#include "running_game.hpp"
 
 using namespace openmoo2;
 using namespace new_game_walk;
@@ -71,5 +72,53 @@ TEST_CASE("custom race: the typed name is the name of the race in the game (need
         click(game.stack, {318, 265});  // begin, and YES to the question
         click(game.stack, {260, 314});
         CHECK(names_in_file(game.session, 2) == std::vector<std::string>{typed, second});
+    }
+}
+
+// --save-to never writes over a save of the original in the Remake: the start is refused, and the game that was open
+// stays whole (#1992).
+TEST_CASE("new game: a start refused at the export leaves the game of before as it was (needs MOO2_LBX_DIR)",
+          "[app][newgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto root = openmoo2::test::unique_root("new-game-refused");
+    std::filesystem::create_directories(root);
+    const auto target = root / "SAVE1.GAM";
+    REQUIRE(save::write_original_save_file(target, openmoo2::test::saves::synthetic_game(7, 35001)).has_value());
+    const std::string bytes = openmoo2::test::saves::bytes_of(target);
+    for (const int humans : {1, 2}) {
+        CAPTURE(humans);
+        Menu game(dir, save::SidecarMode::modern);
+        game.options.save_to = content::to_utf8(target);
+        const auto before = std::make_shared<const save::SaveFile>(openmoo2::test::saves::synthetic_game(9, 35007));
+        game.session.save = before;
+        game.session.save_name = "before";
+        game.session.journal = {"a line of the game before"};
+        game.session.sidecar = save::Sidecar{};
+        game.session.sidecar->mode = save::SidecarMode::modern;
+        game.session.viewer = 1;
+        if (humans == 1) {
+            press(game.stack, ui::Key::character, 'n');
+        } else {
+            press(game.stack, ui::Key::character, 'm');
+            click(game.stack, {425, 177});
+        }
+        click(game.stack, {480, 403});
+        press(game.stack, ui::Key::enter);
+        choose_custom_race(game.stack, {400, 110}, nullptr, {140, 180});
+        if (humans == 2) {
+            click(game.stack, {318, 228});
+            choose_custom_race(game.stack, {400, 158}, nullptr, {260, 180});
+            click(game.stack, {318, 265});
+            click(game.stack, {260, 314});
+        }
+        CHECK(game.session.save == before);
+        CHECK(game.session.save_name == "before");
+        CHECK(game.session.journal == std::vector<std::string>{"a line of the game before"});
+        CHECK(game.session.viewer == 1);
+        CHECK(game.session.save_to.empty());
+        CHECK(openmoo2::test::saves::bytes_of(target) == bytes);
     }
 }

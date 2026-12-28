@@ -931,6 +931,40 @@ static std::string written(const Session& session, const save::SaveFile& save, c
     return error;
 }
 
+// Whether the file is there and holds a save of the original game.
+static bool holds_original_save(const std::filesystem::path& path) {
+    std::ifstream existing(path, std::ios::binary);
+    if (!existing) {
+        return false;
+    }
+    std::array<std::uint8_t, save::kOriginalHeadSize> head{};
+    existing.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
+    return save::is_original_save(
+        std::span<const std::uint8_t>{head.data(), static_cast<std::size_t>(existing.gcount())});
+}
+
+std::string export_refusal(const Session& session, const std::filesystem::path& path) {
+    if (session.game_is_remake() && holds_original_save(path)) {
+        return original_save_text(session, content::to_utf8(path));
+    }
+    // A folder under the name, or none to write into: tried with a file of our own beside the target.
+    std::error_code ec;
+    std::filesystem::path probe = path;
+    probe += ".openmoo2-probe";
+    bool writable = !std::filesystem::is_directory(path, ec);
+    if (writable && !std::filesystem::exists(probe, ec)) {
+        writable = std::ofstream(probe, std::ios::binary).good();
+        std::filesystem::remove(probe, ec);
+    }
+    if (writable) {
+        return {};
+    }
+    OPENMOO2_LOG_WARN("app", "nothing can be written to {}", log::path_str(path));
+    return session.language == Language::german
+               ? std::format("{}: Dorthin kann nicht geschrieben werden.", content::to_utf8(path))
+               : std::format("{}: nothing can be written there.", content::to_utf8(path));
+}
+
 std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
     if (session.door) {
         OPENMOO2_LOG_DEBUG("app", "save refused, the game is at another computer: {}", log::path_str(path));

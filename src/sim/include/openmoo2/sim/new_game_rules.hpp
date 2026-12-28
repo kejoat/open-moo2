@@ -25,6 +25,9 @@ inline constexpr std::size_t kAiRaceRows = 14;  // the race rows of the AI perso
 inline constexpr std::size_t kAiRollColumns = 10;
 inline constexpr std::size_t kStartBuildingOrder = 42;  // entries of the building list of a new colony
 
+// The ruler names of the player's data stand in groups of so many, one group for each race.
+inline constexpr std::int32_t kRulerNameGroup = 8;
+
 // Numbers of the new game and advanced start (newgame.*).
 struct NewGameRules {
     std::int32_t races = 0;
