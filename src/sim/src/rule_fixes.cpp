@@ -165,6 +165,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");
     rules.picks_again.fix_owned_price = on("fix.newgame.mutation_choices");
+    rules.picks_again.creation_picks = chosen_race_picks(enabled);
     rules.small.fix_relocate_all = on("fix.ui.relocate_unexplored");
     // The reported faults of leaders and events (#652, #811 to #830).
     apply_rule_fixes(rules.espionage, enabled);

@@ -24,6 +24,7 @@
 {"theme": "empires", "issues": [434, 163, 500, 551, 565, 573, 585, 616, 631, 632, 647], "en": "Up to 13 empires in one game", "de": "Bis zu 13 Reiche in einer Partie"},
 {"theme": "empires", "issues": [435], "en": "Larger galaxies in several sizes", "de": "Größere Galaxien in mehreren Stufen"},
 {"theme": "empires", "issues": [432], "en": "A wide galaxy for wide screens", "de": "Eine breite Galaxie für breite Bildschirme"},
+{"theme": "rules", "issues": [1887], "en": "Choose how many picks your own race gets", "de": "Wählen, wie viele Picks das eigene Volk bekommt"},
 {"theme": "empires", "issues": [169], "en": "More settings for a new galaxy", "de": "Mehr Einstellungen für eine neue Galaxie"},
 {"theme": "screen", "issues": [438, 502, 503, 504, 505, 506, 507, 544, 617, 627], "en": "The picture fills the whole height of the window", "de": "Das Bild füllt die ganze Höhe des Fensters"},
 {"theme": "screen", "issues": [164, 468, 469], "en": "Better use of the room on wide screens", "de": "Der Platz auf breiten Bildschirmen wird besser genutzt"},

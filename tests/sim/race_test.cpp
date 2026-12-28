@@ -261,3 +261,46 @@ TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][rac
     CHECK(c.ability[11]);
     CHECK(c.to_picks() == picks);
 }
+
+TEST_CASE("custom race: the budgets of the rule for the picks of an own race (#1887)", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    CHECK(race_limits_of({}) == RaceLimits{});  // off: the original's numbers
+    CHECK_FALSE(chosen_race_picks({}).has_value());
+    for (const int budget : {0, 5, 10, 15, 20, 25, 30}) {
+        CAPTURE(budget);
+        const std::vector<std::string> on =
+            budget == 10 ? std::vector<std::string>{}
+                         : std::vector<std::string>{"opt.newgame.race_picks_" + std::to_string(budget)};
+        CustomRace c;
+        c.limits = race_limits_of(on);
+        CHECK(c.limits.give_back == kCustomRacePenaltyLimit);  // weak sides still give at most 10 back
+        CHECK(c.picks_left(rules) == budget);
+        CHECK(c.acceptable(rules));
+        CHECK(c.score_percent(rules) == 200);  // nothing taken: as with the original's 10, whatever the budget
+        (void)c.click_stat(rules, 0, 2);       // costs 6
+        CHECK(c.picks_left(rules) == budget - 6);
+        CHECK(c.acceptable(rules) == (budget >= 6));
+        CHECK(c.score_percent(rules) == 140);
+        c.clear();
+        CHECK(c.picks_left(rules) == budget);
+        CHECK(c.limits == race_limits_of(on));
+    }
+    // More than 10 spent costs nothing; the score never falls below 100 %.
+    // Two of them in a file changed by hand: the one the window shows, the first in the order of its clicks.
+    const std::vector<std::string> two{"opt.newgame.race_picks_15", "opt.newgame.race_picks_5"};
+    CHECK(chosen_race_picks(two) == 15);
+    CustomRace big;
+    big.limits = race_limits_of(std::vector<std::string>{"opt.newgame.race_picks_30"});
+    (void)big.click_stat(rules, 0, 2);
+    (void)big.click_ability(rules, 14);
+    CHECK(big.picks_left(rules) == 30 - 6 - rules.ability_cost[14]);
+    CHECK(big.score_percent(rules) == 100);
+    CHECK(big.acceptable(rules));
+    // A race that was made with 10 or more picks no longer fits a budget of 0: ACCEPT refuses until picks are gone.
+    CustomRace kept;
+    (void)kept.click_stat(rules, 0, 2);
+    kept.limits = race_limits_of(std::vector<std::string>{"opt.newgame.race_picks_0"});
+    CHECK_FALSE(kept.acceptable(rules));
+    CHECK(kept.click_stat(rules, 0, 2) == CustomRace::Click::done);
+    CHECK(kept.acceptable(rules));
+}

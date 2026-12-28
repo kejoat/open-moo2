@@ -422,3 +422,31 @@ TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#11
         CHECK(drawn(ready) == fresh);
     }
 }
+
+TEST_CASE("custom race: the rule gives the sheet its picks in the Remake, never in Classic (#1887, needs MOO2_LBX_DIR)",
+          "[app][newgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    static constexpr render::Point kPicture{400, 110};
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        CAPTURE(classic);
+        for (const int budget : {0, 30}) {
+            CAPTURE(budget);
+            Menu game(dir, mode);
+            to_races(game, 'n');
+            // Put in by hand, also in Classic: the sheet has to leave it alone there by itself.
+            game.session.new_game_rule_options.push_back("opt.newgame.race_picks_" + std::to_string(budget));
+            click(game.stack, kCustomButton);
+            click(game.stack, kPicture);
+            REQUIRE(game.stack.top()->name() == "custom-race");
+            const auto& sheet = dynamic_cast<const ui::CustomRaceScreen&>(*game.stack.top()).state();
+            CHECK(sheet.race.limits.picks == (classic ? 10 : budget));
+            click(game.stack, {100, 458});  // CLEAR
+            const auto& cleared = dynamic_cast<const ui::CustomRaceScreen&>(*game.stack.top()).state();
+            CHECK(cleared.race.picks_left(app::new_game_race_rules(game.session)) == (classic ? 10 : budget));
+        }
+    }
+}
