@@ -11,13 +11,21 @@ namespace openmoo2::sim {
 namespace {
 thread_local RuleLimits* noted = nullptr;
 thread_local bool kept = false;
+thread_local std::vector<KeptNumber>* told = nullptr;
 }  // namespace
 
-KeptNumbers::KeptNumbers() noexcept : before_(kept) {
+KeptNumbers::KeptNumbers(std::vector<KeptNumber>* into) noexcept : before_(kept), told_before_(told) {
     kept = true;
+    told = into != nullptr ? into : told;
 }
 KeptNumbers::~KeptNumbers() {
     kept = before_;
+    told = told_before_;
+}
+void tell_kept(const KeptNumber& number) {
+    if (told != nullptr) {
+        told->push_back(number);
+    }
 }
 bool reading_kept_numbers() noexcept {
     return kept;

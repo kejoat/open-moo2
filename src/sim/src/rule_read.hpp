@@ -111,6 +111,7 @@ inline Expected<bool, std::string> narrowed(const RuleFile& f, std::string_view 
     }
     OPENMOO2_LOG_WARN("sim", "{}: {} is outside {}..{}; this game goes on with {}", rule_at(f, name, row, col), value,
                       lo, hi, instead);
+    tell_kept({.where = rule_at(f, name, row, col), .value = value, .lowest = lo, .highest = hi, .used = instead});
     value = instead;
     return true;
 }

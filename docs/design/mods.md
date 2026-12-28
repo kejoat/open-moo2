@@ -27,7 +27,7 @@ In short:
 | `formats/zip` | limits before memory is taken, `check_layout()` (the parts of an archive must say the same), a writer for stored archives |
 | `src/package` (new layer, knows no rules) | `Archive`: one file or folder, read and never unpacked; the allowed names (`Format`, `Place`); `Head`, `Words`, `Fields`, `Problem` with sentences in both languages |
 | `core/rule_changes` | changed numbers as lines, the form of the save |
-| `sim/rule_limits` | the lowest and highest value of each table, noted while the readers read them, so the list of the tool is never another one; `KeptNumbers`: a game that runs or is saved already keeps opening when a limit is narrowed, the number is limited where it is used (#1983) |
+| `sim/rule_limits` | the lowest and highest value of each table, noted while the readers read them, so the list of the tool is never another one; `KeptNumbers`: a game that runs or is saved already keeps opening when a limit is narrowed, the number is limited where it is used (#1983). The player's own rule tables (`--rules`) are read the same way: the program opens, a box names file, line, value and what is allowed, and sums stop in 16 bits as with mods (#2078) |
 | `src/mods` | `read_mod` (mod.json, words, numbers, pairs), `load_order`, `apply_mods` |
 | `app/rules_of_game` | the tables per game instead of per program |
 | `save` | section `RULE`, lines `mod` and `rule` of the sidecar |

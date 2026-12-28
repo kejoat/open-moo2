@@ -338,6 +338,8 @@ struct Session {
     // A notice about a file of the game data that could not be read (game_inputs.hpp, #541): the main loop shows it
     // over the screen and clears it. `windows_held`: a window after the turn waits for that file; TURN shows it.
     std::string data_notice{};
+    // Said once over the first screen: numbers of the player's own rule tables that were limited (#2078).
+    std::string tables_notice{};
     std::string data_missing{};         // the file it names, looked for at the next try
     std::set<std::string> lost_told{};  // files the player heard of because a window of this turn could not be shown
     // The turn has happened, its map could not be shown: the one before still stands there, and TURN brings the new
