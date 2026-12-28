@@ -156,6 +156,7 @@ private:
     Transition drop_on_chart(render::Point at);
     [[nodiscard]] std::optional<std::string> station_under(render::Point at) const;
     [[nodiscard]] std::optional<editor::WayRef> way_under(render::Point at) const;
+    [[nodiscard]] bool crowded(const editor_chart::Places& at, std::string_view station) const;
     [[nodiscard]] std::optional<editor::WayRef> plate_under(render::Point at) const;
     // ---- texts ----
     [[nodiscard]] std::optional<Typed> typed() const;

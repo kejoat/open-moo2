@@ -142,6 +142,10 @@ struct Reader {
         const bool map = s.kind == StationKind::map;
         const std::vector<JsonValue>& list = list_in(v, "links");
         for (std::size_t i = 0; i < list.size(); ++i) {
+            if (!list[i].is_object()) {  // by hand, and no way: the reader tells it, and nothing here writes into it
+                s.by_hand = true;
+                continue;
+            }
             const std::string on = text_in(list[i], "on");
             ChartWay w{.only_if = condition_in(list[i], "when"),
                        .to = text_in(list[i], "to"),
@@ -181,6 +185,10 @@ struct Reader {
     void answers(const JsonValue& v, ChartStation& s) const {
         const std::vector<JsonValue>& list = list_in(v, "options");
         for (std::size_t i = 0; i < list.size(); ++i) {
+            if (!list[i].is_object()) {
+                s.by_hand = true;
+                continue;
+            }
             s.by_hand = s.by_hand || !only(list[i], {"id", "text", "to"});
             s.ways.push_back({.kind = WayKind::answer,
                               .name = word(text_in(list[i], "text")),
@@ -329,6 +337,9 @@ Chart read_chart(const Document& document) {
     const Path start{std::string{kMain}, std::string{"start"}};
     if (const JsonValue* s = read.file->find("start"); s != nullptr && s->is_array()) {
         for (std::size_t i = 0; i < s->items.size(); ++i) {
+            if (!s->items[i].is_object()) {
+                continue;
+            }
             out.start.push_back({.kind = WayKind::start,
                                  .only_if = condition_in(s->items[i], "when"),
                                  .to = text_in(s->items[i], "to"),

@@ -643,6 +643,14 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
         whole_in(*galaxy, "tech_level") != 1 || page_text(briefing_of(*p.map)).empty()) {
         return refuse();
     }
+    // What should be a list and is none (a slip by hand) stays as it is: nothing can be put into it.
+    const auto list = [&](std::string_view name, bool needed) {
+        const JsonValue* v = p.map->find(name);
+        return v != nullptr ? v->is_array() : !needed;
+    };
+    if (!list("goals", true) || !list("places", false) || !list("at_start", false) || !list("links", false)) {
+        return refuse();
+    }
     const auto seed = whole_in(*galaxy, "seed"), size = whole_in(*galaxy, "size");
     if (!seed || *seed < 0 || *seed > std::int64_t{0xFFFFFFFF} || !size || *size < 0 || *size > 3) {
         return refuse();

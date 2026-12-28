@@ -1246,6 +1246,13 @@ std::optional<std::string> ChartScreen::station_under(render::Point at) const {
     return std::nullopt;
 }
 
+// The smallest cards have no room for the ways of a choice with several answers: they lie on each other, so none of
+// them can be taken there.
+bool ChartScreen::crowded(const Places& at, std::string_view station) const {
+    const ChartStation* s = kChartDetails[view(at).shown].words == 0 ? chart().find(station) : nullptr;
+    return s != nullptr && s->kind == StationKind::choice && s->ways.size() > 1;
+}
+
 // The plate of a way at a point; the last one lies on top.
 std::optional<WayRef> ChartScreen::plate_under(render::Point at) const {
     const Places now = places();
@@ -1253,7 +1260,7 @@ std::optional<WayRef> ChartScreen::plate_under(render::Point at) const {
         return std::nullopt;
     }
     for (const ChartLine& line : view(now).drawing.lines | std::views::reverse) {
-        if (plate_at(now, line).contains(at)) {
+        if (!crowded(now, line.way.station) && plate_at(now, line).contains(at)) {
             return line.way;
         }
     }
@@ -1313,6 +1320,9 @@ void ChartScreen::press_on_chart(render::Point at, int /*clicks*/) {
         pulled_ = way;
         drag_ = Drag::way;
         choose(way->station);
+        if (crowded(now, way->station)) {
+            pulled_.reset();  // the card is chosen, and nothing is held
+        }
     } else if (const auto station = station_under(at)) {
         choose(*station);
         dragged_ = *station;
@@ -1338,6 +1348,9 @@ void ChartScreen::drag_on_chart(render::Point at) {
 
 Transition ChartScreen::drop_on_chart(render::Point at) {
     const Drag drag = std::exchange(drag_, Drag::none);
+    if (drag == Drag::way && !pulled_) {
+        return Transition::stay();  // the answers of a choice too small to be told apart
+    }
     const auto under = station_under(at);
     if (!moved_) {
         if (const auto pick = place_->chart.pick) {
