@@ -12,6 +12,7 @@
 #include <string>
 
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "synthetic_save.hpp"
@@ -506,4 +507,33 @@ TEST_CASE("save links: real saves have no broken link (needs MOO2_SAVE_DIR)", "[
         CHECK(mend_links(copy, true) == 0);
     }
     CHECK(seen > 0);
+}
+
+TEST_CASE("save links: invader ships of a size class without a design are taken away (#2045)", "[save][links]") {
+    for (const bool as_original : {false, true}) {
+        CAPTURE(as_original);
+        SaveFile s = a_game();
+        const auto place = [](std::size_t table, std::size_t size) { return table + 2 * size - kTailOffset; };
+        s.tail.resize(std::max(s.tail.size(), place(kInvaderDeployedOffset, 9)), 0);
+        s.tail[place(kInvaderBuiltOffset, 4)] = 3;  // the largest class with a design
+        CHECK(mend_links(s, as_original) == 0);
+        s.tail[place(kInvaderBuiltOffset, 5)] = 4;
+        s.tail[place(kInvaderDefenseOffset, 8) + 1] = 1;
+        s.tail[place(kInvaderDeployedOffset, 7)] = 0xFF;  // -1: fewer sent out than none
+        s.tail[place(kInvaderDeployedOffset, 7) + 1] = 0xFF;
+        CHECK(mend_links(s, as_original) == 3);
+        CHECK(static_cast<int>(s.tail[place(kInvaderBuiltOffset, 4)]) == 3);
+        s.tail[place(kInvaderDefenseOffset, 2)] = 0x20;  // 20000: a battle at their home would not end
+        s.tail[place(kInvaderDefenseOffset, 2) + 1] = 0x4E;
+        CHECK(mend_links(s, as_original) == 1);
+        CHECK(static_cast<int>(s.tail[place(kInvaderDefenseOffset, 2)]) == 999 % 256);
+        CHECK(static_cast<int>(s.tail[place(kInvaderDefenseOffset, 2) + 1]) == 999 / 256);
+        CHECK(mend_links(s, as_original) == 0);
+        for (std::size_t size = 5; size < 9; ++size) {
+            for (const std::size_t table : {kInvaderDefenseOffset, kInvaderBuiltOffset, kInvaderDeployedOffset}) {
+                CHECK(static_cast<int>(s.tail[place(table, size)]) == 0);
+                CHECK(static_cast<int>(s.tail[place(table, size) + 1]) == 0);
+            }
+        }
+    }
 }

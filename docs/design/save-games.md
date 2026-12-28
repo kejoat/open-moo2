@@ -127,6 +127,8 @@ both modes, with one line in the log for each, and the save loads:
 |---|---|
 | the employer of a leader in service or offered is no empire | he is among the free leaders again, and no ship and no star names him |
 | the post of a leader | none; who was on the way there waits for a new one |
+| ships of the invaders counted in one of the size classes 5 to 8, which have no design (#2045) | none of that size |
+| more than 999 ships of the invaders of one size (the rule tables allow at most 255) | 999 |
 | the officer of a ship, the governor of a star, the leader offered to an empire, the star a computer player gathers at | none |
 
 **One of these states is no damage:** idle with employer 255. The original's own rules make it ([`leaders.md`](../re/leaders.md) 5, `fix.leaders.gone_stays_gone`), and until 2026-12-26 ours refused every
