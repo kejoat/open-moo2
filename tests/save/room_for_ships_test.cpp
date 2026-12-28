@@ -293,3 +293,17 @@ TEST_CASE("room for ships: a map the original does not have is not exported (#18
     CHECK(exported.error().code == save::RemakeErrorCode::does_not_fit);
     CHECK(exported.error().message.find("607 x 480 at scale 12") != std::string::npos);
 }
+
+// The "Cluster" galaxy of the original 1.40b23 is one unit narrower than the large map (docs/re/fixes-140b23.md).
+TEST_CASE("room for ships: the map of the original's Cluster galaxy can be exported (#1822)", "[limits][save]") {
+    const auto game = save::build_new_game_save(input_of(2, 2, {}), "cluster");
+    REQUIRE(game.has_value());
+    save::Bytes bytes = bytes_of(*game);
+    bytes[save::kGalaxyWidthOffset] = static_cast<std::uint8_t>(1011 & 0xFF);
+    bytes[save::kGalaxyWidthOffset + 1] = static_cast<std::uint8_t>(1011 >> 8);
+    const auto patched = save::parse_save(bytes, "cluster");
+    REQUIRE(patched.has_value());
+    const auto exported = save::to_original_save(remake_of(*patched), "cluster");
+    INFO((exported ? std::string{} : exported.error().message));
+    CHECK(exported.has_value());
+}

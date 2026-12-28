@@ -543,6 +543,17 @@ TEST_CASE("app: Classic refuses a save whose map is none of the original's four 
     const auto refused = app::open_galaxy_map(f.options, classic);
     REQUIRE_FALSE(refused);
     CHECK(refused.error().find("four maps") != std::string::npos);
+    // With rule tables of the player's own the map may be another one.
+    app::Session own = session_with_rules(save::SidecarMode::classic);
+    auto tables = std::make_shared<content::GameRules>();
+    tables->ruleset = "classic-1.31";
+    tables->rules_hash = std::string(64, 'd');
+    tables->own = true;
+    own.rules = std::move(tables);
+    own.program_mode = save::SidecarMode::classic;
+    const auto loaded = app::open_galaxy_map(f.options, own);
+    INFO((loaded ? std::string{} : loaded.error()));
+    CHECK(loaded);
     app::Session remake = session_with_rules(save::SidecarMode::modern);
     const auto map = app::open_galaxy_map(f.options, remake);
     INFO((map ? std::string{} : map.error()));

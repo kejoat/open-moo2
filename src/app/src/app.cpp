@@ -1090,7 +1090,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
                   "Remake."};
     }
     // Nor a map that is not one of the original's four (more stars, wide or larger galaxies, #1816).
-    if (session.program_is_classic()) {
+    // Rule tables of the player's own may make other maps; such a game is theirs to load.
+    if (session.program_is_classic() && !(session.rules && session.rules.identity().own)) {
         if (const auto g = save::read_galaxy_block(save_read->save, options.load);
             g && !sim::is_original_map(g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale)) {
             OPENMOO2_LOG_WARN("app", "{}: refused, Classic has no map of {} x {} at scale {}", options.load,
@@ -4946,28 +4947,44 @@ void show_build_queue(Session& session, ui::BuildScreen& screen) {
 
 namespace {
 
+// Whether the build screen makes a design of its own when it opens now. Not while a saved turn waits for a missing
+// file: the game takes no order then, and the player only looks.
+bool screen_makes_design(const Session& session) {
+    if (!session.save || !session.rules || session.save->header.raw.at(save::kTacticalOffOffset) == 0 ||
+        (session.turn && session.turn->kept)) {
+        return false;
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "{}", state.error().message);
+        return false;
+    }
+    state->largest_design = largest_design_of(session);
+    return sim::build_screen_makes_design(*state, *play_rules(session), session.viewer);
+}
+
+bool order_largest_design(Session& session, std::uint16_t shown_before) {
+    return issue_command(session, sim::Command{.player = session.viewer,
+                                               .order = sim::OpenBuildScreen{.seed_colony = shown_before}})
+        .ok();
+}
+
 // With simple battles the original makes the design of the largest class when the build screen opens
 // (sim::OpenBuildScreen, #1031); where the simple design holds, only a support ship in its slot gives way (#1813). It
 // is the program's own step: it takes back no order and ends no chain of them, so an undo makes it again, from the
 // same numbers: they begin with the colony shown before (#1972).
 void make_largest_design(Session& session, std::uint16_t shown_before) {
-    if (!session.save || !session.rules || session.save->header.raw.at(save::kTacticalOffOffset) == 0) {
-        return;
-    }
-    auto state = save::to_turn_state(*session.save, session.save_name);
-    if (!state) {
-        OPENMOO2_LOG_WARN("app", "{}", state.error().message);
-        return;
-    }
-    state->largest_design = largest_design_of(session);
-    if (!sim::build_screen_makes_design(*state, *play_rules(session), session.viewer)) {
+    if (!screen_makes_design(session)) {
         return;
     }
     session.undo.observe(session);  // what stands since the last tick is a step of its own
-    if (issue_command(session, sim::Command{.player = session.viewer,
-                                            .order = sim::OpenBuildScreen{.seed_colony = shown_before}})
-            .ok()) {
-        session.undo.absorb(session, [shown_before](Session& s) { make_largest_design(s, shown_before); });
+    if (order_largest_design(session, shown_before)) {
+        // The repeat after an undo only gives the order: looking for changes there would end the chain.
+        session.undo.absorb(session, [shown_before](Session& s) {
+            if (screen_makes_design(s)) {
+                (void)order_largest_design(s, shown_before);
+            }
+        });
     }
 }
 

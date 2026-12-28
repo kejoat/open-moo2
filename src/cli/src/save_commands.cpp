@@ -16,6 +16,8 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::cli {
 namespace {
@@ -585,8 +587,25 @@ CommandResult run_convert(const CommandContext& ctx) {
                                        files[0], size, save::kStandardSize));
         }
         save::drop_false_wide_marks(loaded->save);
-        auto remake = save::from_original_save(loaded->save, loaded->sidecar, save::kOriginOriginal131,
-                                               loaded->file_sha256, files[0]);
+        // A Classic game or a bare save is taken over as the program does it (#1819): what the Remake always did is
+        // on, which the tool can only say, and the game goes on the original's way (#1818, #1820).
+        std::optional<save::Sidecar> carried = loaded->sidecar;
+        std::string added;
+        if (!carried || carried->mode != save::SidecarMode::modern) {
+            save::Sidecar taken = carried.value_or(save::Sidecar{});
+            std::vector<std::string> switches = sim::imported_options(sim::rule_option_registry(), taken.options);
+            for (const std::string& id : switches) {
+                if (std::ranges::find(taken.options, id) == taken.options.end()) {
+                    added += (added.empty() ? "" : ", ") + id;
+                }
+            }
+            switches.emplace_back(sim::kOriginalWays);
+            taken.options = std::move(switches);
+            taken.mode = save::SidecarMode::modern;
+            carried = std::move(taken);
+        }
+        auto remake =
+            save::from_original_save(loaded->save, carried, save::kOriginOriginal131, loaded->file_sha256, files[0]);
         if (!remake) {
             return failure("remake-" + std::string{save::to_string(remake.error().code)}, remake.error().message);
         }
@@ -600,11 +619,18 @@ CommandResult run_convert(const CommandContext& ctx) {
                   {"bytes", std::to_string(*written)},
                   {"sidecar", loaded->sidecar ? "used" : "none"},
                   {"origin", remake->meta.origin}};
-        if (!loaded->warnings.empty()) {
-            std::string warnings;
-            for (const std::string& w : loaded->warnings) {
-                warnings += (warnings.empty() ? "" : " | ") + w;
-            }
+        std::string warnings;
+        for (const std::string& w : loaded->warnings) {
+            warnings += (warnings.empty() ? "" : " | ") + w;
+        }
+        if (!added.empty()) {
+            warnings += (warnings.empty() ? "" : " | ") +
+                        std::format(
+                            "Repairs the Remake always had are on now (the Rules window can switch them off): "
+                            "{}.",
+                            added);
+        }
+        if (!warnings.empty()) {
             r.data.emplace_back("warnings", warnings);
         }
         return r;
