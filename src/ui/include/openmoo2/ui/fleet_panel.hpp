@@ -277,7 +277,6 @@ private:
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
     [[nodiscard]] BoxPass pass_of(const InputEvent& event) const;
     void hover(std::optional<std::size_t> star);
-    [[nodiscard]] bool covers(render::Point at) const;  // the box or its strip, in its own pixels
     // The strip as it is with the pointer on `star`.
     [[nodiscard]] std::optional<std::pair<PanelFooter, render::Rect>> footer_for(std::optional<std::size_t> star) const;
     // The map below works in canvas pixels, the panel in those of its own frame.
