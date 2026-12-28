@@ -1296,15 +1296,31 @@ void BuildScreen::keep_designs(const sim::BuildScreenView& view) {
             continue;
         }
         const auto item = static_cast<std::int16_t>(kDesignSlotFirst - static_cast<int>(slot));
-        view_.new_ships.push_back({.code = *code,
-                                   .picture = before.record[0x5C],
-                                   .colour = view_.viewer_colour,
-                                   .refit = false,
-                                   .design = before.record});
-        if (const sim::BuildItemFacts* f = view_.find_facts(item)) {
-            view_.facts.push_back({.code = *code, .cost = f->cost, .upkeep = f->upkeep});
+        add_kept(*code, item, before.record);
+    }
+}
+
+// See the header.
+void BuildScreen::add_kept(std::int16_t code, std::int16_t item, const sim::DesignRecordBytes& design) {
+    view_.new_ships.push_back(
+        {.code = code, .picture = design[0x5C], .colour = view_.viewer_colour, .refit = false, .design = design});
+    if (const sim::BuildItemFacts* f = view_.find_facts(item)) {
+        view_.facts.push_back({.code = code, .cost = f->cost, .upkeep = f->upkeep});
+    }
+}
+
+// See the header.
+void BuildScreen::support_in_slot(std::int16_t code) {
+    if (slot_holds_ == 0) {
+        const auto largest = std::ranges::find(view_.new_ships, sim::kQueueLargestHull, &sim::QueueShip::code);
+        if (largest != view_.new_ships.end()) {
+            const sim::DesignRecordBytes design = largest->design;
+            if (const auto kept = editor_.keep_item(sim::kQueueLargestHull, design)) {
+                add_kept(*kept, sim::kQueueLargestHull, design);
+            }
         }
     }
+    slot_holds_ = code;
 }
 
 namespace {
@@ -1576,7 +1592,13 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
             });
         }
     }
-    const BuildNotice n = editor_.click_ship(code);
+    // In the original the largest warship copies the design slot at the click, whatever stands in it.
+    const bool copies = view_.largest_from_slot && slot_holds_ != 0 && code == sim::kQueueLargestHull;
+    const BuildNotice n = editor_.click_ship(copies ? slot_holds_ : code);
+    if (view_.largest_from_slot && n == BuildNotice::none &&
+        (code == sim::kQueueColonyShip || code == sim::kQueueOutpostShip || code == sim::kQueueTransport)) {
+        support_in_slot(code);
+    }
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: ship entry {} clicked, notice {}, queue {} {} {} {} {} {} {}",
                        view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1],
                        editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],

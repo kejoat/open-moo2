@@ -317,7 +317,7 @@ with the running original is *not done yet* (see Verification).
 |---|---|---|
 | design slot (-50 .. -99) | the colony's build check (`econ_can_build`) must say yes, otherwise the notice E 0x245 / E 0x237 (no technology / not buildable); then a ship record is created from that design slot | static |
 | colony ship (-12), transport (-11), outpost ship (-17) | the matching support design is written into the empire's **design slot 5** (the sixth design, a scratch slot), then a ship record is created from slot 5 | static; the AI port's design loader is oracle-verified for kinds 1 and 2, kind 4 is read from the disassembly |
-| largest hull (-16) | the build check of slot 5 (code -55) must say yes, then a ship record from slot 5 as it is | static |
+| largest hull (-16) | the build check of slot 5 (code -55) must say yes, then a ship record from slot 5 as it is **at the click**: a colony, outpost or transport ship clicked before stands there, and the item becomes a second one of it; one clicked after it, or moved in front of it, changes nothing | *verified* 2026-12-28, English 1.31: three orders of clicks, the ship records of the saves read (#2071) |
 | design screen entry (-13) | opens the design screen (`return_to_build_popup` flag set, the automatic-build flag stored); never an item | static |
 
 The record creation (`ship_spawn` 0xaf7b4 called through `colbldg_create_ship` 0xaf76f with the empire of the current colony,
@@ -410,7 +410,7 @@ screen's BUY, the colonies list's BUY buttons and the build screen's `B` key; th
   because of later turn steps that are not ported (crew experience +0x72, step 27, and the "new this turn" flag +0x80,
   which the original's turn clears again). Not covered by a run: the repeat marker's copy, the crew training building,
   releases with an officer (unit tests only). The original's build screen also rewrites design slot 5 when it opens; the
-  remake does not (a side effect of the screen).
+  remake does so with the order `OpenBuildScreen` ("Opening with Tactical Combat off").
 - The same test replays clicks into the build screen and compares the command it sends with the order whose result the
   original's saved records equal ([`../design/commands.md`](../design/commands.md) "Verification"): the clicks of the first
   earlier case (housing added, spy and freighters appended, spy moved first, housing removed, OK, YES) give

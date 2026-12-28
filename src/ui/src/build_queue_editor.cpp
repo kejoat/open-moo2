@@ -451,15 +451,19 @@ std::optional<std::int16_t> BuildQueueEditor::keep_design(int slot, const sim::D
                                colony_, r.ship, slot);
         }
     }
-    const auto item = static_cast<std::int16_t>(kFirstDesign - slot);
+    return keep_item(static_cast<std::int16_t>(kFirstDesign - slot), before);
+}
+
+// See the header.
+std::optional<std::int16_t> BuildQueueEditor::keep_item(std::int16_t item, const sim::DesignRecordBytes& before) {
     if (!in_queue(item)) {
         return std::nullopt;
     }
     const auto code = static_cast<std::int16_t>(kKeptDesignCode - static_cast<int>(kept_.size()));
     std::ranges::replace(queue_, item, code);
     kept_.push_back({.code = code, .item = item, .design = before});
-    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: {} items keep the old design of slot {}", colony_,
-                       count_of(code), slot);
+    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: {} items of code {} keep their design", colony_, count_of(code),
+                       item);
     return code;
 }
 
