@@ -48,6 +48,16 @@ using BeginCampaign = std::function<ui::Transition(const std::shared_ptr<const c
                                               const std::string& key, std::size_t longest);
 // Leaves the campaign that is played or begun.
 [[nodiscard]] ui::Transition leave_campaign(Session& session);
+// What the running map has ended with, and the run behind it (campaign_game.cpp).
+struct MapEnd {
+    campaign::MapResult result{};
+    campaign::Run next{};
+};
+[[nodiscard]] MapEnd after_running_map(const Session& session);
+// Enters a station; when that does not work the player reads why.
+[[nodiscard]] ui::Transition enter_campaign_station(const Options& options, Session& session,
+                                                    const std::shared_ptr<const campaign::Package>& package,
+                                                    const campaign::Run& run, const CampaignSeat& seat);
 // A sentence of the program in a box, then the main menu.
 [[nodiscard]] ui::Transition stop_campaign_with(Session& session, const std::string& text);
 

@@ -82,7 +82,8 @@ bool has_suffix(const fs::path& file, std::string_view suffix) {
     return content::to_upper_ascii(content::to_utf8(file.extension())) == content::to_upper_ascii(suffix);
 }
 
-// When the file was written, in the player's time zone.
+}  // namespace
+
 std::optional<SaveTime> file_time(const fs::path& file) {
     std::error_code ec;
     const auto written = fs::last_write_time(file, ec);
@@ -100,6 +101,8 @@ std::optional<SaveTime> file_time(const fs::path& file) {
     }
     return SaveTime{local->tm_year + 1900, local->tm_mon + 1, local->tm_mday, local->tm_hour, local->tm_min};
 }
+
+namespace {
 
 std::string slot_file_name(int number, std::string_view suffix) {
     return std::format("SAVE{}{}", number, suffix);

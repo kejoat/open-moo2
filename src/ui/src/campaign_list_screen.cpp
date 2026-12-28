@@ -21,6 +21,8 @@ constexpr std::int32_t kAboutDown = kRuleDown + 9, kSummaryDown = kAboutDown + 1
 constexpr std::int32_t kSummaryPitch = 14, kSummaryWidth = 318 + (kWide - 106);
 constexpr std::size_t kSummaryLines = 7;
 constexpr std::int32_t kLevelsDown = kSummaryDown + static_cast<std::int32_t>(kSummaryLines) * kSummaryPitch + 8;
+constexpr std::int32_t kRunsDown = kLevelsDown + kMetalRowPitch + 7;
+constexpr std::size_t kGoOn = 4, kStations = 5;  // the buttons in the list field
 constexpr std::int32_t kLevelPitch = 150, kLevelText = 28;
 constexpr std::int32_t kCheckWide = 190, kCheckGap = 12;
 
@@ -87,8 +89,13 @@ render::Rect campaign_button_rect(std::size_t index) noexcept {
     struct Place {
         std::int32_t centre, width;
     };
-    constexpr std::array<Place, 4> kPlaces{{{72, 100}, {443, 100}, {317, 132}, {186, 108}}};
+    constexpr std::array<Place, 6> kPlaces{{{72, 100}, {443, 100}, {317, 132}, {186, 108}, {92, 108}, {216, 120}}};
     const Place& p = kPlaces[std::min<std::size_t>(index, kPlaces.size() - 1)];
+    if (index >= kGoOn) {
+        render::Rect out = kCampaignPanel.button(p.centre, p.width);
+        out.y = kCampaignPanel.at.y + kRunsDown;
+        return out;
+    }
     return kCampaignPanel.button(p.centre, p.width);
 }
 
@@ -102,9 +109,10 @@ CampaignListScreen::CampaignListScreen(std::shared_ptr<const MetalArt> art, std:
       scroller_({kCampaignPanel.at.x + kScrollLeft, kCampaignPanel.list().y + 2, kScrollBarWidth,
                  kRuleDown - 2 - (kCampaignPanel.list().y - kCampaignPanel.at.y)},
                 kCampaignRowsVisible),
-      buttons_({campaign_button_rect(0), campaign_button_rect(1)}) {
+      buttons_({campaign_button_rect(0), campaign_button_rect(1), campaign_button_rect(2), campaign_button_rect(3),
+                campaign_button_rect(kGoOn), campaign_button_rect(kStations)}) {
     scroller_.set_total(rows_.size());
-    buttons_.enable(0, false);
+    enable_buttons();
     if (!rows_.empty()) {
         const auto first = std::ranges::find(rows_, true, &CampaignRow::playable);
         choose(first == rows_.end() ? 0 : static_cast<std::size_t>(first - rows_.begin()));
@@ -114,19 +122,33 @@ CampaignListScreen::CampaignListScreen(std::shared_ptr<const MetalArt> art, std:
 
 void CampaignListScreen::offer_editor(Editor editor) {
     editor_ = std::move(editor);
-    buttons_ =
-        ButtonRow({campaign_button_rect(0), campaign_button_rect(1), campaign_button_rect(2), campaign_button_rect(3)});
-    buttons_.enable(0, chosen_ && rows_[*chosen_].playable);
-    buttons_.enable(3, chosen_ && rows_[*chosen_].own);
+    enable_buttons();
+}
+
+void CampaignListScreen::offer_runs(Runs runs) {
+    runs_ = std::move(runs);
+    enable_buttons();
+}
+
+// Which buttons have something to do for the chosen campaign.
+void CampaignListScreen::enable_buttons() {
+    const CampaignRow none{.playable = false};
+    const CampaignRow& row = chosen_ ? rows_[*chosen_] : none;
+    buttons_.enable(0, row.playable);
+    buttons_.enable(2, static_cast<bool>(editor_.make));
+    buttons_.enable(3, editor_.change && row.own);
+    buttons_.enable(kGoOn, runs_.go_on && !row.stands.empty());
+    buttons_.enable(kStations, runs_.stations && row.stations);
+}
+
+bool CampaignListScreen::has_button(std::size_t button) const noexcept {
+    return button < 2 || (button >= kGoOn ? static_cast<bool>(runs_.go_on) : static_cast<bool>(editor_.make));
 }
 
 void CampaignListScreen::choose(std::size_t row) {
     chosen_ = row;
     scroller_.show(row);
-    buttons_.enable(0, rows_[row].playable);
-    if (buttons_.count() > 3) {
-        buttons_.enable(3, rows_[row].own);
-    }
+    enable_buttons();
     if (tab_button_ && !buttons_.enabled(*tab_button_)) {
         tab_button_.reset();
     }
@@ -173,6 +195,10 @@ Transition CampaignListScreen::press(std::size_t button) const {
             return editor_.make ? editor_.make() : Transition::stay();
         case 3:
             return editor_.change && chosen_ && rows_[*chosen_].own ? editor_.change(*chosen_) : Transition::stay();
+        case kGoOn:
+            return buttons_.enabled(kGoOn) ? runs_.go_on(*chosen_) : Transition::stay();
+        case kStations:
+            return buttons_.enabled(kStations) ? runs_.stations(*chosen_) : Transition::stay();
         default:
             return Transition::pop();
     }
@@ -193,8 +219,9 @@ std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const no
     return std::nullopt;
 }
 
-// Keys: arrows choose, 1 to 3 the difficulty, D the check number, R the whole description, Enter starts, Escape goes
-// back. Tab goes round the buttons, and Enter presses the one it is at.
+// Keys: arrows choose, 1 to 3 the difficulty, D the check number, R the whole description, W goes on with what was
+// begun, S shows its stations, Enter starts, Escape goes back. Tab goes round the buttons, and Enter presses the one it
+// is at.
 Transition CampaignListScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -202,11 +229,11 @@ Transition CampaignListScreen::key(const InputEvent& e) {
         case Key::enter:
             return press(tab_button_.value_or(0));
         case Key::tab: {
-            // In the order they stand in: start, change, make, back.
-            constexpr std::array<std::size_t, 4> kOrder{0, 3, 2, 1};
+            // In the order they stand in: go on, stations, then start, change, make, back.
+            constexpr std::array<std::size_t, 6> kOrder{kGoOn, kStations, 0, 3, 2, 1};
             const std::size_t count = kOrder.size();
-            auto at = static_cast<std::size_t>(std::ranges::find(kOrder, tab_button_.value_or(e.shift ? 0 : 1)) -
-                                               kOrder.begin());
+            auto at = static_cast<std::size_t>(
+                std::ranges::find(kOrder, tab_button_.value_or(e.shift ? kGoOn : std::size_t{1})) - kOrder.begin());
             for (std::size_t n = 0; n < count; ++n) {
                 at = (at + (e.shift ? count - 1 : std::size_t{1})) % count;
                 if (kOrder[at] < buttons_.count() && buttons_.enabled(kOrder[at])) {
@@ -233,6 +260,10 @@ Transition CampaignListScreen::key(const InputEvent& e) {
                 return details_(*chosen_);
             } else if (e.character == 'r') {
                 return read_all();
+            } else if (e.character == 'w') {
+                return press(kGoOn);
+            } else if (e.character == 's') {
+                return press(kStations);
             }
             break;
         default:
@@ -282,7 +313,7 @@ Transition CampaignListScreen::handle(const InputEvent& e) {
 }
 
 ClickSound CampaignListScreen::click_sound(render::Point at) const {
-    if (const auto b = buttons_.at(at)) {
+    if (const auto b = buttons_.at(at); b && has_button(*b)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
     bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at)) ||
@@ -384,9 +415,29 @@ void CampaignListScreen::draw(Surface& surface) {
         painter.text(l == level_ ? kLabel : kDim, {r.x + kLevelText, r.y + kTextDown}, kLevelNames[l].in(language_));
     }
 
-    constexpr std::array<Bilingual, 4> kButtons{
-        {{"Start", "Starten"}, {"Back", "Zurück"}, {"Make your own", "Selbst bauen"}, {"Change", "Ändern"}}};
+    // Where the player stands in it, beside the two buttons.
+    if (chosen_ && runs_.go_on) {
+        constexpr Bilingual kNone{"Not begun yet", "Noch nicht begonnen"};
+        constexpr Bilingual kDone{"Played to its end", "Zu Ende gespielt"};
+        const CampaignRow& row = rows_[*chosen_];
+        const render::Rect last = campaign_button_rect(kStations);
+        const std::int32_t from = last.x + last.w + 14;
+        const std::string stands{!row.stands.empty() ? std::string_view{row.stands}
+                                                     : (row.stations ? kDone : kNone).in(language_)};
+        painter.text(row.stands.empty() ? kDim : kLabel, {from, last.y + 6},
+                     shortened(painter, kLabel, stands, left + kSummaryWidth - from));
+    }
+
+    constexpr std::array<Bilingual, 6> kButtons{{{"Start", "Starten"},
+                                                 {"Back", "Zurück"},
+                                                 {"Make your own", "Selbst bauen"},
+                                                 {"Change", "Ändern"},
+                                                 {"Go on", "Weiter"},
+                                                 {"Stations", "Stationen"}}};
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
+        if (!has_button(i)) {
+            continue;
+        }
         draw_socket(painter, art, buttons_.rect(i));
         draw_button(painter, art.button, buttons_.rect(i), kButtons[i].in(language_), buttons_.held() == i,
                     buttons_.enabled(i));

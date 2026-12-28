@@ -33,6 +33,8 @@ struct CampaignRow {
     std::string check{};  // SHA-256 of its files (64 digits), empty when it could not be read (#1713)
     // What is wrong in the words for who writes the files, for the box behind DETAILS (#2035); empty = no such box.
     std::string details{};
+    std::string stands{};   // where the player stands in it: "Map 2: The second sun"; empty = nothing to go on with
+    bool stations = false;  // he has reached some (#2103)
 };
 
 inline constexpr MetalPanel kCampaignPanel{{62, 22}, {236, 58}};
@@ -48,7 +50,7 @@ inline constexpr std::size_t kCampaignLevels = 3;  // easy, normal, hard
 [[nodiscard]] render::Rect campaign_summary_rect() noexcept;
 // A check number cut to its first `digits` signs, in groups of four, as two people read it to each other (#1713).
 [[nodiscard]] std::string grouped_check_number(std::string_view number, std::size_t digits = std::string_view::npos);
-// 0 start, 1 back, 2 make an own one, 3 change an own one.
+// 0 start, 1 back, 2 make an own one, 3 change an own one; within the list field 4 go on, 5 the stations (#2103).
 [[nodiscard]] render::Rect campaign_button_rect(std::size_t index) noexcept;
 
 class CampaignListScreen final : public Screen {
@@ -65,6 +67,12 @@ public:
         std::function<Transition(std::size_t campaign)> change{};
     };
     void offer_editor(Editor editor);
+    // What the player has begun (#2103): two buttons under the difficulty. Both get the number of the campaign.
+    struct Runs {
+        std::function<Transition(std::size_t campaign)> go_on{};
+        std::function<Transition(std::size_t campaign)> stations{};
+    };
+    void offer_runs(Runs runs);
     // The box with the whole check number of the campaign with this number (#1713): a click on the short one, or D.
     using Details = std::function<Transition(std::size_t campaign)>;
     void offer_check(Details details) { details_ = std::move(details); }
@@ -96,7 +104,9 @@ private:
     [[nodiscard]] Transition start() const;
     [[nodiscard]] Transition press(std::size_t button) const;
     void choose(std::size_t row);
+    void enable_buttons();
     void take_level(std::size_t level);
+    [[nodiscard]] bool has_button(std::size_t button) const noexcept;  // it is there for the player
     [[nodiscard]] bool level_open(std::size_t level) const noexcept;
     // The chosen one has a check number or what is wrong to tell; both stand at the same place and open with D.
     [[nodiscard]] bool has_check() const noexcept;
@@ -109,6 +119,7 @@ private:
     LiveLanguage language_;
     Start start_;
     Editor editor_{};
+    Runs runs_{};
     Details details_{};
     Read read_{};
     bool cut_ = false;

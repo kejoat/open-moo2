@@ -1,0 +1,567 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The runs through campaigns (campaign_runs.hpp): their files, what is noted when, going on and beginning again.
+#include "campaign_runs.hpp"
+
+#include <algorithm>
+#include <format>
+#include <functional>
+#include <system_error>
+#include <tuple>
+#include <utility>
+
+#include "campaign_boxes.hpp"
+#include "campaign_script.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/campaign/start.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/folder_lock.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/ui/campaign_stations_screen.hpp"
+#include "openmoo2/ui/native_look.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+namespace fs = std::filesystem;
+constexpr std::size_t kRaceByte = 0x25, kBannerByte = 0x26;  // of a player's record
+
+// Where the runs lie: beside the saves. Empty = this run of the program saves nothing.
+const fs::path& run_folder(const Session& session) {
+    return session.save_dir.empty() ? session.auto_save_dir : session.save_dir;
+}
+
+// The same run has the same name everywhere, so a save finds its file and nothing has to be looked up.
+fs::path file_of(const fs::path& folder, const campaign::Run& run) {
+    constexpr std::size_t kDigits = 16;
+    const std::string mark = sha256_hex(std::format("{}\n{}\n{}\n{}", run.campaign, run.sha256, run.seed, run.again));
+    return folder / std::format("RUN-{}{}", mark.substr(0, kDigits), campaign::kRunSuffix);
+}
+
+std::vector<fs::path> run_files(const fs::path& folder) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    if (folder.empty()) {
+        return out;
+    }
+    const std::string suffix = content::to_upper_ascii(campaign::kRunSuffix);
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code one;
+        if (it->is_regular_file(one) && content::to_upper_ascii(content::to_utf8(it->path().extension())) == suffix) {
+            out.push_back(it->path());
+        }
+    }
+    return out;
+}
+
+bool is_saved(const Session& session, const campaign::Package& package) {
+    return session.program_is_remake() && package.campaign.saving != campaign::Saving::never &&
+           !run_folder(session).empty();
+}
+
+// The place of a run among those that make room: one that is over, one in which nothing is behind the player, the rest.
+int worth(const StoredRun& run) {
+    return run.file.finished ? 0 : campaign::has_history(run.file.last()) ? 2 : 1;
+}
+
+// A new file comes: with more than kMostRuns the least of them goes. One that cannot be read never does.
+void make_room(const Session& session) {
+    std::vector<StoredRun> runs = stored_runs(session);
+    while (runs.size() >= kMostRuns) {
+        const auto goes =
+            std::ranges::min_element(runs, {}, [](const StoredRun& r) { return std::pair{worth(r), r.written.time}; });
+        std::error_code ec;
+        fs::remove(goes->path, ec);
+        OPENMOO2_LOG_INFO("app", "campaign: {} runs are kept, {} goes{}", kMostRuns, log::path_str(goes->path),
+                          ec ? ": not now" : "");
+        runs.erase(goes);
+    }
+}
+
+// Writes the way. The file of before is replaced whole or stays; one that is no run any more gets a copy beside it.
+bool write_way(const Session& session, const fs::path& file, const std::optional<std::vector<std::uint8_t>>& known,
+               const campaign::RunFile& way) {
+    std::error_code ec;
+    if (const std::string problem = save_folder_problem(file.parent_path()); !problem.empty()) {
+        OPENMOO2_LOG_WARN("app", "campaign: the run is not kept: {}", problem);
+        return false;
+    }
+    fs::create_directories(file.parent_path(), ec);
+    if (!fs::exists(file, ec)) {
+        make_room(session);
+    }
+    const std::vector<std::uint8_t> bytes = campaign::write_run_file(way);
+    const auto of_before =
+        known ? std::optional{std::span<const std::uint8_t>{*known}} : std::optional<std::span<const std::uint8_t>>{};
+    if (const auto problem = replace_known_file(file, of_before, bytes)) {
+        OPENMOO2_LOG_WARN("app", "campaign: the run is not kept in {}: {}", log::path_str(file),
+                          file_problem_text(*problem, bytes.size()));
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("app", "campaign: the run stands at {} in {}, {} stations", way.last().station,
+                       log::path_str(file), way.entrances.size());
+    return true;
+}
+
+// Reads the file of the way again, changes it and writes it: another program may have written there. `there`: whether
+// it had one.
+void change_way(Session& session, campaign::RunFile way, bool write,
+                const std::function<void(campaign::RunFile&, bool there)>& change) {
+    const fs::path file = file_of(run_folder(session), way.entrances.front().run);
+    const FolderLock folder(file.parent_path());
+    std::optional<std::vector<std::uint8_t>> known;
+    bool same = false;
+    if (auto bytes = read_file_bytes(file, campaign::kMaxRunFile, kPatience)) {
+        if (auto there = campaign::read_run_file(*bytes)) {
+            const campaign::RunFile before = *there;
+            for (campaign::Entrance& e : way.entrances) {
+                (void)campaign::take_entrance(*there, std::move(e));
+            }
+            way = std::move(*there);
+            change(way, true);
+            same = way == before;
+            known = std::move(*bytes);
+            write = true;
+        } else {
+            OPENMOO2_LOG_WARN("app", "campaign: {} is not read: {}", log::path_str(file), there.error().text);
+        }
+    }
+    if (!known) {
+        change(way, false);
+    }
+    CampaignWay out{.file = std::move(way), .on_disk = same};
+    if (write && !same) {
+        out.on_disk = write_way(session, file, known, out.file);
+    }
+    session.campaign_way = std::make_shared<const CampaignWay>(std::move(out));
+}
+
+CampaignSeat seat_of_game(const Session& session) {
+    if (!session.save || session.save->players.empty()) {
+        return {};
+    }
+    const save::Player& player = session.save->players.front();
+    return {.ruler = player.leader, .banner = static_cast<int>(player.raw[kBannerByte]), .race_name = player.race};
+}
+
+// The run of a save and what its map ended with.
+struct SavedRun {
+    campaign::Run run{};
+    std::string result{};
+};
+std::optional<SavedRun> run_in_save(const fs::path& file) {
+    const log::Quiet quiet;  // a look at it is no loading
+    const auto save = save::load_save_with_sidecar(file);
+    if (!save || !save->sidecar || save->sidecar->campaign_run.empty()) {
+        return std::nullopt;
+    }
+    auto run = campaign::parse_run(save->sidecar->campaign_run);
+    const auto map = campaign::parse_mission(save->sidecar->campaign_map);
+    return run && map ? std::optional{SavedRun{.run = std::move(*run), .result = map->result}} : std::nullopt;
+}
+
+// Whether the map of the save has ended, and the run went on behind exactly this end.
+bool leads_to(const SavedRun& saved, const campaign::Run& run) {
+    const std::size_t maps = saved.run.results.size();
+    return !saved.result.empty() && campaign::same_run(saved.run, run) && campaign::on_the_way(saved.run, run) &&
+           run.results.size() > maps && run.results[maps].station == saved.run.station &&
+           run.results[maps].result == saved.result;
+}
+
+// The station is entered over the main menu, as at the start of a campaign.
+ui::Transition enter_stored(const Options& options, Session& session, campaign::RunFile file, bool on_disk) {
+    auto package = campaign_of_run(file);
+    if (!package) {
+        OPENMOO2_LOG_WARN("app", "campaign: a run cannot go on: {}", package.error());
+        return stop_campaign_with(session, campaign_words(session,
+                                                          "This version of the game cannot play the campaign of this "
+                                                          "run any more. The file stays as it is.",
+                                                          "Diese Version des Spiels kann die Kampagne dieses Laufs "
+                                                          "nicht mehr spielen. Die Datei bleibt, wie sie ist."));
+    }
+    if (!script_allowed(session, **package)) {
+        auto question = ask_for_script(session, **package, [&options, &session, file, on_disk](bool yes) {
+            return yes ? enter_stored(options, session, file, on_disk) : ui::Transition::stay();
+        });
+        return question ? std::move(*question) : stop_campaign_with(session, question.error());
+    }
+    auto menu = open_main_menu(options, session);  // nobody plays a map now
+    if (!menu) {
+        return stop_campaign_with(session, menu.error());
+    }
+    session.editor_test.reset();
+    session.campaign.reset();
+    session.campaign_start.reset();
+    session.new_game_mods = {};
+    const campaign::Entrance here = file.entrances.at(file.current);
+    const bool unread = file.result_unread;
+    const CampaignSeat seat{.ruler = file.ruler, .banner = file.banner, .race_name = file.race_name};
+    session.story_names = names_as_game(here.behind, seat.ruler);
+    session.campaign_way = std::make_shared<const CampaignWay>(CampaignWay{std::move(file), on_disk});
+    OPENMOO2_LOG_INFO("app", "campaign {}: the run goes on at {}", here.run.campaign, here.run.station);
+    const auto enter = [&options, &session, package = *package, run = here.run, seat] {
+        return enter_campaign_station(options, session, package, run, seat);
+    };
+    ui::Transition next = unread ? show_campaign_boxes(session, last_result_boxes(session, **package, here.run), enter,
+                                                       ui::BoxPlace::screen)
+                                 : enter();
+    return next.kind == ui::Transition::Kind::push ? ui::Transition::restart(std::move(*menu), std::move(next.next))
+                                                   : std::move(next);
+}
+
+std::string date_words(const Session& session, const fs::path& file) {
+    const auto t = file_time(file);
+    return !t ? std::string{}
+           : session.language == Language::german
+               ? std::format("{}.{}. {}:{:02}", t->day, t->month, t->hour, t->minute)
+               : std::format("{}-{:02}-{:02} {}:{:02}", t->year, t->month, t->day, t->hour, t->minute);
+}
+
+}  // namespace
+
+std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread) {
+    std::vector<StoredRun> out;
+    if (session.program_is_classic()) {
+        return out;
+    }
+    for (const fs::path& file : run_files(run_folder(session))) {
+        const auto bytes = read_file_bytes(file, campaign::kMaxRunFile);
+        auto run = bytes ? campaign::read_run_file(*bytes)
+                         : Expected<campaign::RunFile, campaign::RunFileError>{
+                               Unexpected<campaign::RunFileError>{{.text = bytes.error().text()}}};
+        if (run) {
+            out.push_back({.path = file, .file = std::move(*run), .written = written_at(file)});
+            continue;
+        }
+        OPENMOO2_LOG_WARN("app", "campaign: {} is not read and stays as it is: {}", log::path_str(file),
+                          run.error().text);
+        if (unread != nullptr) {
+            using Why = UnreadRun::Why;
+            const bool held = !bytes && bytes.error().why == ReadError::Why::unreadable;
+            unread->push_back({.path = file, .why = held ? Why::held : run.error().newer ? Why::newer : Why::damaged});
+        }
+    }
+    std::ranges::sort(out, std::ranges::greater{},
+                      [](const StoredRun& r) { return std::pair{r.written.time, r.path}; });
+    return out;
+}
+
+// ---- noting ----
+
+campaign::NamesBehind names_of_map(const Session& session, const campaign::Run& run) {
+    campaign::NamesBehind out;
+    if (!session.campaign || !session.save || !campaign::same_run(session.campaign->run, run) ||
+        run.results.size() <= session.campaign->run.results.size()) {
+        return out;
+    }
+    const save::SaveFile& game = *session.save;
+    const campaign::Map& map = session.campaign->station().map;
+    const std::size_t empires = std::min({map.empires.size(), game.players.size(), campaign::kMostEmpiresBehind});
+    for (std::size_t i = 0; i < empires; ++i) {
+        out.empires.push_back({.ruler = game.players[i].leader,
+                               .race = game.players[i].race,
+                               .race_number = game.players[i].raw[kRaceByte]});
+    }
+    for (const campaign::Place& place : map.places) {
+        const auto star = static_cast<std::size_t>(std::max(place.star, 0));
+        if (star < std::min(game.stars.size(), campaign::kMostStarsBehind) &&
+            out.stars.size() < campaign::kMostStarsBehind) {
+            out.stars.push_back({.number = static_cast<std::uint16_t>(star), .name = game.stars[star].name});
+        }
+    }
+    return out;
+}
+
+std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names, const std::string& ruler) {
+    auto out = std::make_shared<save::SaveFile>();
+    for (const campaign::NamesBehind::Empire& m : names.empires) {
+        save::Player& player = out->players.emplace_back();
+        player.leader = m.ruler;
+        player.race = m.race;
+        player.raw[kRaceByte] = m.race_number;
+    }
+    if (out->players.empty()) {
+        out->players.emplace_back().leader = ruler;
+    }
+    for (const campaign::NamesBehind::Star& s : names.stars) {
+        out->stars.resize(std::max<std::size_t>(out->stars.size(), std::size_t{s.number} + 1));
+        out->stars[s.number].name = s.name;
+    }
+    return out;
+}
+
+void note_station(Session& session, const campaign::Package& package, const campaign::Run& run,
+                  const CampaignSeat& seat, StationNote note) {
+    if (!is_saved(session, package)) {
+        session.campaign_way.reset();
+        return;
+    }
+    campaign::RunFile way;
+    if (session.campaign_way && campaign::same_run(session.campaign_way->file.last(), run)) {
+        way = session.campaign_way->file;
+    } else {
+        way.files = campaign::pack_files(package.files);
+        if (session.campaign && campaign::same_run(session.campaign->run, run)) {
+            way.entrances.push_back({.run = session.campaign->run});  // a loaded map: the way begins there
+        }
+    }
+    way.ruler = seat.ruler;
+    way.banner = seat.banner;
+    way.race_name = seat.race_name;
+    const auto change = [&](campaign::RunFile& file, bool there) {
+        const std::size_t at = campaign::take_entrance(file, {.run = run, .behind = note.behind});
+        if (!note.go && there && at != file.current) {
+            return;
+        }
+        file.finished = file.finished && file.current == at;
+        file.current = at;
+        file.result_unread = note.unread;
+    };
+    if (way.entrances.empty()) {
+        (void)campaign::take_entrance(way, {.run = run, .behind = note.behind});
+    }
+    change_way(session, std::move(way), note.always || campaign::has_history(run), change);
+}
+
+void note_played_turn(Session& session) {
+    if (!session.campaign) {
+        return;
+    }
+    const campaign::Run& run = session.campaign->run;
+    const CampaignWay* const way = session.campaign_way.get();
+    if (way != nullptr && way->on_disk && campaign::same_visit(way->file.last(), run) &&
+        way->file.last().attempts == run.attempts) {
+        return;
+    }
+    note_station(session, *session.campaign->package, run, seat_of_game(session), {.always = true});
+}
+
+void note_ended_map(Session& session) {
+    session.story_names.reset();
+    if (!session.campaign || !session.campaign->map_ended() || nothing_played(session)) {
+        return;  // whoever only looks at an old save has not come here now
+    }
+    const CampaignGame& game = *session.campaign;
+    const campaign::Run next = after_running_map(session).next;
+    if (next.station != game.run.station) {  // else he tries again, and the start of the map is saved
+        note_station(session, *game.package, next, seat_of_game(session),
+                     {.unread = true, .behind = names_of_map(session, next)});
+    }
+}
+
+void note_finished(Session& session) {
+    if (session.campaign_way && session.campaign_way->on_disk) {
+        change_way(session, session.campaign_way->file, true,
+                   [](campaign::RunFile& file, bool) { file.finished = true; });
+    }
+}
+
+bool run_is_kept(const Session& session, const campaign::Run& run) {
+    return session.campaign_way && session.campaign_way->on_disk &&
+           campaign::same_visit(session.campaign_way->file.last(), run);
+}
+
+void forget_way(Session& session) {
+    session.campaign_way.reset();
+    session.story_names.reset();
+}
+
+std::uint32_t free_number(const Session& session, const campaign::Run& run) {
+    std::uint32_t out = run.again;
+    for (const StoredRun& r : stored_runs(session)) {
+        campaign::Run first = r.file.last();
+        first.again = run.again;
+        if (campaign::same_run(first, run)) {
+            out = std::max(out, r.file.last().again + 1);
+        }
+    }
+    return out;
+}
+
+// ---- going on ----
+
+Expected<std::shared_ptr<const campaign::Package>, std::string> campaign_of_run(const campaign::RunFile& run) {
+    auto files = campaign::unpack_files(run.files);
+    if (!files) {
+        return Unexpected<std::string>{files.error()};
+    }
+    auto package = campaign::open_package(std::move(*files), campaign::FilesFrom::save);
+    if (!package) {
+        return Unexpected<std::string>{campaign::sentences_of(package.error())};
+    }
+    for (const campaign::Entrance& e : run.entrances) {
+        if (std::string error = campaign::check_run(**package, e.run); !error.empty()) {
+            return Unexpected<std::string>{std::move(error)};
+        }
+        if ((*package)->campaign.station(e.run.station) == nullptr) {
+            return Unexpected<std::string>{
+                std::format("the campaign has no station {}", log::untrusted(e.run.station, 80))};
+        }
+    }
+    return campaign::settled(*package, run.last());
+}
+
+bool can_go_on(const StoredRun& run) noexcept {
+    return !run.file.finished;
+}
+
+fs::path save_of_run(const Session& session, const campaign::RunFile& run) {
+    struct Found {
+        fs::path file{};
+        WrittenAt written{};
+    };
+    std::vector<Found> found;
+    std::error_code ec;
+    const std::string suffix = content::to_upper_ascii(save::kRemakeSuffix);
+    for (fs::directory_iterator it(run_folder(session), ec), end; !ec && it != end; it.increment(ec)) {
+        if (content::to_upper_ascii(content::to_utf8(it->path().extension())) != suffix) {
+            continue;
+        }
+        const auto saved = run_in_save(it->path());
+        if (saved && campaign::same_visit(saved->run, run.last()) && saved->run.attempts >= run.last().attempts) {
+            found.push_back({it->path(), written_at(it->path())});
+        }
+    }
+    const auto best = std::ranges::max_element(found, {}, [](const Found& f) { return f.written.time; });
+    return best == found.end() ? fs::path{} : best->file;
+}
+
+ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run) {
+    // A save of the map holds everything the run knows, and more.
+    if (const fs::path save = save_of_run(session, run.file); !save.empty()) {
+        OPENMOO2_LOG_INFO("app", "campaign: the run goes on with {}", log::path_str(save));
+        return open_saved_game(options, session, save);
+    }
+    return enter_stored(options, session, run.file, true);
+}
+
+ui::Transition start_again_from(const Options& options, Session& session, const StoredRun& run, std::size_t at) {
+    campaign::RunFile again = campaign::begin_again(run.file, at, free_number(session, run.file.last()));
+    OPENMOO2_LOG_INFO("app", "campaign: again from the station {}, as run {}", again.last().station,
+                      again.last().again);
+    return enter_stored(options, session, std::move(again), false);
+}
+
+std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step) {
+    for (StoredRun& run : stored_runs(session)) {
+        // The first map without a save would only begin again: that is no going on, and an older game comes first.
+        if (!can_go_on(run) || !campaign::has_history(run.file.last())) {
+            continue;
+        }
+        bool ask = false;
+        for (const fs::path& save : {step.opens.file, step.other.file, step.newer ? step.newer->state.file : fs::path{},
+                                     step.further ? step.further->file : fs::path{}}) {
+            if (save.empty()) {
+                continue;
+            }
+            const std::partial_ordering order = written_order(run.written, written_at(save));
+            if (order > 0) {
+                continue;
+            }
+            if (const auto saved = run_in_save(save); saved && leads_to(*saved, run.file.last())) {
+                continue;  // the ended map he left: the run knows what came behind it
+            }
+            if (order != std::partial_ordering::unordered) {
+                return std::nullopt;  // a save is the last thing he has played
+            }
+            ask = true;
+        }
+        // At a map the saves tell where he is.
+        return save_of_run(session, run.file).empty() ? std::optional{RunToContinue{.run = std::move(run), .ask = ask}}
+                                                      : std::nullopt;
+    }
+    return std::nullopt;
+}
+
+std::optional<StoredRun> run_behind(const Session& session, const fs::path& save) {
+    const auto saved = session.program_is_remake() ? run_in_save(save) : std::nullopt;
+    if (!saved || saved->result.empty()) {
+        return std::nullopt;
+    }
+    for (StoredRun& run : stored_runs(session)) {
+        if (can_go_on(run) && leads_to(*saved, run.file.last()) && save_of_run(session, run.file).empty()) {
+            return std::move(run);
+        }
+    }
+    return std::nullopt;
+}
+
+std::string run_question(const Session& session, const StoredRun& run) {
+    const auto package = campaign_of_run(run.file);
+    const std::string where =
+        package ? station_words(session, **package, run.file, run.file.current) : run.file.last().station;
+    const std::string title = package ? campaign_title(session, **package) : run.file.last().campaign;
+    return session.language == Language::german
+               ? std::format(
+                     "Vielleicht hast du zuletzt die Kampagne \"{}\" gespielt: {}. Die Uhr ging einmal falsch. Dort "
+                     "weiterspielen?",
+                     title, where)
+               : std::format("You may have played the campaign \"{}\" last: {}. The clock was wrong once. Go on there?",
+                             title, where);
+}
+
+// ---- the window ----
+
+ui::Transition open_stations(const Options& options, Session& session, const std::vector<StoredRun>& runs) {
+    auto art = session.assets ? ui::load_metal_art(*session.assets)
+                              : Expected<std::shared_ptr<const ui::MetalArt>, std::string>{
+                                    Unexpected<std::string>{std::string{"no data is open"}}};
+    if (!art) {
+        return stop_campaign_with(session, art.error());
+    }
+    struct Place {
+        std::size_t run = 0, at = 0;
+        bool go_on = false;
+    };
+    auto places = std::make_shared<std::vector<Place>>();
+    auto all = std::make_shared<const std::vector<StoredRun>>(runs);
+    std::vector<ui::StationRow> rows;
+    std::string title;
+    for (std::size_t r = 0; r < all->size(); ++r) {
+        const campaign::RunFile& file = (*all)[r].file;
+        const auto package = campaign_of_run(file);
+        if (!package) {
+            OPENMOO2_LOG_WARN("app", "campaign: the stations of {} are not shown: {}", log::path_str((*all)[r].path),
+                              package.error());
+            continue;
+        }
+        title = title.empty() ? campaign_title(session, **package) : title;
+        const std::string when = date_words(session, (*all)[r].path);
+        const auto add = [&](std::size_t at, bool go_on) {
+            const campaign::Run& run = file.entrances[at].run;
+            std::string about = history_words(session, **package, file, at);
+            if (!go_on && !campaign::on_the_way(run, file.last())) {
+                about = campaign_words(session, "On another way than the one you play now.\n",
+                                       "Auf einem anderen Weg als dem, den du jetzt spielst.\n") +
+                        about;
+            }
+            rows.push_back({.title = station_words(session, **package, file, at),
+                            .date = go_on ? when : std::string{},
+                            .about = std::move(about),
+                            .go_on = go_on});
+            places->push_back({r, at, go_on});
+        };
+        if (can_go_on((*all)[r])) {
+            add(file.current, true);
+        }
+        for (std::size_t at = file.entrances.size(); at-- > 0;) {
+            add(at, false);
+        }
+    }
+    return ui::Transition::push(std::make_unique<ui::CampaignStationsScreen>(
+        std::move(*art), std::move(title), std::move(rows), session.language,
+        [&options, &session, places, all](std::size_t row) {
+            const Place& p = places->at(row);
+            const StoredRun& run = all->at(p.run);
+            return p.go_on ? go_on_with(options, session, run) : start_again_from(options, session, run, p.at);
+        }));
+}
+
+}  // namespace openmoo2::app

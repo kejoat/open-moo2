@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Between two maps of a campaign (#2103): leaving and going on at every kind of station, beginning again beside the old
+// run, runs whose campaign was changed or is gone, old saves, damaged files, a wrong clock. Needs MOO2_LBX_DIR.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../../src/app/src/campaign_runs.hpp"
+#include "../test_tmp.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/campaign_stations_screen.hpp"
+#include "story_program.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+using test::StoryProgram;
+
+namespace {
+
+std::string data_folder() {
+    return content::environment_variable("MOO2_LBX_DIR");
+}
+
+// A folder of its own that goes at the end.
+struct Folder {
+    fs::path root;
+    explicit Folder(const std::string& name) : root(test::unique_root(name)) { fs::remove_all(root); }
+    ~Folder() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+    Folder(const Folder&) = delete;
+    Folder& operator=(const Folder&) = delete;
+    Folder(Folder&&) = delete;
+    Folder& operator=(Folder&&) = delete;
+    [[nodiscard]] fs::path saves() const { return root / "saves"; }
+};
+
+std::vector<fs::path> run_files(const fs::path& saves) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(saves, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() == campaign::kRunSuffix) {
+            out.push_back(it->path());
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+std::string content_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
+const ui::CampaignListScreen& list_of(StoryProgram& p) {
+    auto list = app::open_campaign_list(p.options, p.session);
+    INFO((list ? std::string{} : list.error()));
+    REQUIRE(list.has_value());
+    p.stack.request(ui::Transition::push(std::move(*list)));
+    const auto* screen = dynamic_cast<const ui::CampaignListScreen*>(p.stack.top());
+    REQUIRE(screen != nullptr);
+    return *screen;
+}
+
+// Opens the window with the stations of the chosen campaign and takes the first line with this word, one to begin
+// again.
+void take_station(StoryProgram& p, std::string_view word) {
+    p.press(ui::Key::character, 's');
+    const auto* screen = dynamic_cast<const ui::CampaignStationsScreen*>(p.stack.top());
+    INFO("looked for " << word << ", on top: " << p.top());
+    REQUIRE(screen != nullptr);
+    const auto& rows = screen->rows();
+    const auto row = std::ranges::find_if(
+        rows, [&](const ui::StationRow& r) { return !r.go_on && r.title.find(word) != std::string::npos; });
+    REQUIRE(row != rows.end());
+    for (auto n = row - rows.begin(); n > 0; --n) {
+        p.press(ui::Key::down);
+    }
+    p.press(ui::Key::enter);
+}
+
+// The sample in the folder of the campaigns, so the list has it.
+void install_sample(const Folder& folder) {
+    fs::create_directories(folder.root / "campaigns");
+    fs::copy(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/three-endings",
+             folder.root / "campaigns" / "three-endings", fs::copy_options::recursive);
+}
+
+// Plays the sample to one of its endings. `stops`: at every station between two maps the program ends hard once, and
+// another one goes on.
+struct Way {
+    std::string first;
+    std::size_t option;
+    std::string second, ending;
+};
+struct Played {
+    std::vector<std::string> run{};  // the lines of the run at its end
+    std::string last{};              // the last thing it told
+    std::size_t stops = 0;
+};
+Played play(const std::string& dir, Language language, const Way& way, bool stops) {
+    const Folder folder("campaign-runs-same");
+    const auto package = test::sample_campaign();
+    auto p = std::make_unique<StoryProgram>(dir, folder.saves(), language);
+    Played out;
+    std::set<std::string> stopped;
+    const auto read = [&] {
+        while (true) {
+            if (const auto runs = app::stored_runs(p->session); stops && !runs.empty() && !runs.front().file.finished) {
+                const campaign::RunFile& file = runs.front().file;
+                const bool map = package->campaign.station(file.last().station)->kind == campaign::StationKind::map;
+                if ((!map || file.result_unread) && p->top() != "main-menu" &&
+                    stopped.insert(file.last().station + (file.result_unread ? " result" : "")).second) {
+                    p = std::make_unique<StoryProgram>(dir, folder.saves(), language);
+                    p->go_on();
+                    INFO("stopped at " << file.last().station);
+                    REQUIRE(p->top() != "galaxy-map");
+                }
+            }
+            if (p->top() != "titled-box") {
+                break;
+            }
+            out.last = p->box();
+            p->read(1);
+            for (int n = 0; n < 5 && p->top() == "galaxy-map"; ++n) {
+                p->stack.tick();
+            }
+        }
+        p->read();  // the name of the home star
+    };
+    const auto end_map = [&](const std::string& result, bool chest) {
+        REQUIRE(app::write_auto_save(p->session).empty());
+        test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{2});
+        p->end_map(result, chest);
+    };
+    p->start(package);
+    p->read();
+    end_map(way.first, way.option == 1);
+    read();
+    p->choose(way.option);
+    read();
+    if (!way.second.empty()) {
+        REQUIRE(p->session.campaign);
+        end_map(way.second, false);
+        read();
+    }
+    CHECK(p->top() == "main-menu");
+    const auto runs = app::stored_runs(p->session);
+    REQUIRE(runs.size() == 1);
+    CHECK(runs.front().file.finished);
+    CHECK_FALSE(app::run_to_continue(p->session, {}).has_value());  // it is over
+    out.run = campaign::run_lines(runs.front().file.last());
+    out.stops = stopped.size();
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("campaign runs: stopping at every station and going on gives the same way (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        for (const Way& way :
+             std::vector<Way>{{"won", 0, "", "harbour"}, {"lost", 1, "won", "tower"}, {"won", 2, "lost", "night"}}) {
+            INFO((language == Language::german ? "de to " : "en to ") << way.ending);
+            const Played whole = play(dir, language, way, false), parted = play(dir, language, way, true);
+            CHECK(whole.stops == 0);
+            CHECK(parted.stops >= 4);
+            CHECK(whole.run == parted.run);
+            CHECK(whole.last == parted.last);  // the sum of the campaign
+            CHECK(std::ranges::find(whole.run, "station " + way.ending + " 1") != whole.run.end());
+        }
+    }
+}
+
+TEST_CASE("campaign runs: whoever leaves at a choice comes back to it, nothing is told twice (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool by_window : {false, true}) {
+        CAPTURE(by_window);
+        const Folder folder("campaign-runs-leave");
+        {
+            StoryProgram p{dir, folder.saves()};
+            p.start(test::sample_campaign());
+            p.read();
+            p.end_map("won", true);
+            p.read();
+            REQUIRE(p.top() == "choice-box");
+            if (by_window) {
+                CHECK(app::close_program(p.options, p.session, true) == nullptr);
+            } else {
+                p.press(ui::Key::escape);
+                const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+                REQUIRE(question != nullptr);
+                CHECK(question->text().find("go on here later") != std::string::npos);
+                p.press(ui::Key::character, 'y');
+                REQUIRE(p.top() == "main-menu");
+                p.go_on();  // also in the same program, over the game that is still in memory
+                CHECK(p.top() == "choice-box");
+            }
+        }
+        StoryProgram p{dir, folder.saves()};
+        p.go_on();
+        REQUIRE(p.top() == "choice-box");
+        const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
+        REQUIRE(choice != nullptr);
+        CHECK(choice->options()[1].open);  // the chest of the map that was won
+        p.choose(1);
+        p.read();
+        REQUIRE(p.session.campaign);
+        CHECK(p.session.campaign->run.station == "storm");
+        CHECK(p.session.campaign->run.variables == std::vector<std::int64_t>{0, 1, 3});
+        CHECK(p.session.campaign->run.results.front().result == "won");
+        // The map has begun and is saved: from here on the save goes on.
+        StoryProgram next{dir, folder.saves()};
+        next.go_on();
+        CHECK(next.top() != "choice-box");
+        next.read();
+        CHECK(next.top() == "galaxy-map");
+        REQUIRE(next.session.campaign);
+        CHECK(next.session.campaign->run == p.session.campaign->run);
+    }
+}
+
+TEST_CASE("campaign runs: again from a station is a new run, the old one stays (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-again");
+    install_sample(folder);
+    StoryProgram p{dir, folder.saves()};
+    p.start(test::sample_campaign());
+    p.read();
+    const auto first_map = p.session.save;
+    p.end_map("won", true);
+    p.read();
+    p.choose(1);
+    p.read();
+    REQUIRE(p.session.campaign);
+    const auto old_storm = p.session.save;
+    REQUIRE(app::write_closing_save(p.session).empty());
+    const std::vector<fs::path> old = run_files(folder.saves());
+    REQUIRE(old.size() == 1);
+    const std::string before = content_of(old.front());
+
+    // From the choice: another answer.
+    StoryProgram q{dir, folder.saves()};
+    {
+        const auto& list = list_of(q);
+        REQUIRE(list.rows().size() == 1);
+        CHECK(list.rows().front().stands.starts_with("Map 2: "));
+        CHECK(list.rows().front().stations);
+    }
+    take_station(q, "Choice");
+    REQUIRE(q.top() == "choice-box");
+    q.choose(0);
+    q.read();
+    CHECK(q.top() == "main-menu");  // the ending
+    CHECK(run_files(folder.saves()).size() == 2);
+    CHECK(content_of(old.front()) == before);
+    const auto runs = app::stored_runs(q.session);
+    REQUIRE_FALSE(runs.empty());
+    CHECK(runs.front().file.finished);
+    CHECK(runs.front().file.last().station == "harbour");
+    CHECK(runs.front().file.last().again == 1);
+
+    // From the first map: the same stars.
+    (void)list_of(q);
+    take_station(q, "Map 1");
+    q.read();
+    REQUIRE(q.top() == "galaxy-map");
+    REQUIRE(q.session.campaign);
+    CHECK(q.session.campaign->run.again == 2);
+    CHECK(q.session.campaign->run.results.empty());
+    CHECK(q.session.save->stars == first_map->stars);
+    CHECK(run_files(folder.saves()).size() == 2);  // nothing was played there yet
+
+    // The old run goes on where it stood: with the save of its map.
+    StoryProgram r{dir, folder.saves()};
+    (void)list_of(r);
+    r.press(ui::Key::character, 'w');
+    r.read();
+    REQUIRE(r.top() == "galaxy-map");
+    CHECK(r.session.campaign->run.station == "storm");
+    CHECK(r.session.campaign->run.again == 0);
+    CHECK(r.session.save->stars == old_storm->stars);
+}
+
+TEST_CASE("campaign runs: a run goes on when its campaign was changed or is gone (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-gone");
+    install_sample(folder);
+    {
+        StoryProgram p{dir, folder.saves(), Language::german};
+        p.start(test::sample_campaign());
+        p.read();
+        p.end_map("won");
+        p.read();
+        REQUIRE(p.top() == "choice-box");
+    }
+    const fs::path file = folder.root / "campaigns" / "three-endings" / "campaign.json";
+    std::string json = content_of(file);
+    json.replace(json.find("\"version\": \"1.0.0\""), 18, "\"version\": \"2.0.0\"");
+    std::ofstream(file, std::ios::binary) << json;
+    for (const bool gone : {false, true}) {
+        CAPTURE(gone);
+        if (gone) {
+            fs::remove_all(folder.root / "campaigns");
+        }
+        StoryProgram p{dir, folder.saves(), Language::german};
+        const auto& list = list_of(p);
+        REQUIRE(list.rows().size() == 1);
+        CHECK(list.rows().front().playable != gone);
+        CHECK(list.rows().front().stands.starts_with("Entscheidung: "));
+        p.press(ui::Key::character, 'w');
+        REQUIRE(p.top() == "choice-box");
+        CHECK(app::stored_runs(p.session).front().file.last().version == "1.0.0");
+    }
+}
+
+TEST_CASE("campaign runs: a save of an older version begins a run, a mere look moves none (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-old-save");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        p.end_map("won", true);
+        REQUIRE(app::save_to_slot(p.session, 1, "ended").empty());
+    }
+    for (const fs::path& file : run_files(folder.saves())) {
+        fs::remove(file);  // an older version wrote none
+    }
+    const auto load_ended = [&](StoryProgram& p) {
+        auto map = app::load_into_session(p.options, p.session, folder.saves() / "SAVE1.omsave");
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        p.stack.reset(std::move(*map));
+        p.read();
+        REQUIRE(p.top() == "choice-box");
+    };
+    {
+        StoryProgram p{dir, folder.saves()};
+        load_ended(p);
+        const auto runs = app::stored_runs(p.session);
+        REQUIRE(runs.size() == 1);
+        CHECK(runs.front().file.last().station == "crossing");
+        CHECK(runs.front().file.entrances.size() == 2);  // the map of the save is the first station it knows
+        p.choose(1);
+        p.read();
+        REQUIRE(p.session.campaign->run.station == "storm");
+    }
+    StoryProgram p{dir, folder.saves()};
+    load_ended(p);
+    CHECK(app::stored_runs(p.session).front().file.last().station == "storm");
+    p.press(ui::Key::escape);
+    p.press(ui::Key::character, 'y');
+    REQUIRE(p.top() == "main-menu");
+    p.go_on();
+    p.read();
+    REQUIRE(p.session.campaign);
+    CHECK(p.session.campaign->run.station == "storm");
+}
+
+TEST_CASE("campaign runs: a damaged file is named and stays, Continue takes the save (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-damaged");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        REQUIRE(app::write_auto_save(p.session).empty());
+        p.end_map("won");
+        p.read();
+    }
+    const std::vector<fs::path> files = run_files(folder.saves());
+    REQUIRE(files.size() == 1);
+    std::string broken = content_of(files.front());
+    broken.resize(broken.size() / 2);
+    std::ofstream(files.front(), std::ios::binary | std::ios::trunc) << broken;
+    StoryProgram p{dir, folder.saves()};
+    {
+        const auto& list = list_of(p);
+        REQUIRE(list.rows().size() == 1);
+        CHECK(list.rows().front().title == files.front().filename().string());
+        CHECK(list.rows().front().summary.find("damaged") != std::string::npos);
+        CHECK_FALSE(list.rows().front().playable);
+    }
+    p.press(ui::Key::escape);
+    p.go_on();
+    p.read();
+    CHECK(p.top() == "galaxy-map");
+    CHECK(content_of(files.front()) == broken);
+    // Played on, the run has a file again, and the damaged one lies beside it.
+    p.end_map("won");
+    p.read();
+    CHECK(app::stored_runs(p.session).size() == 1);
+    CHECK(run_files(folder.saves()).size() == 2);
+}
+
+TEST_CASE("campaign runs: after a wrong clock Continue asks, NO opens the save (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        for (const bool yes : {true, false}) {
+            CAPTURE(yes);
+            const Folder folder("campaign-runs-clock");
+            {
+                StoryProgram p{dir, folder.saves(), language};
+                p.start(test::sample_campaign());
+                p.read();
+                REQUIRE(app::write_auto_save(p.session).empty());
+                p.end_map("won");
+                p.read();
+            }
+            test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{-60 * 24 * 30});  // a month ahead
+            StoryProgram p{dir, folder.saves(), language};
+            p.go_on();
+            REQUIRE(p.top() == "confirm-box");
+            if (yes) {
+                p.press(ui::Key::character, 'j');
+                if (p.top() == "confirm-box") {  // the letter of the player's data
+                    p.press(ui::Key::character, 'y');
+                }
+            } else {
+                p.press(ui::Key::escape);
+            }
+            p.read();
+            CHECK(p.top() == (yes ? "choice-box" : "galaxy-map"));
+        }
+    }
+}

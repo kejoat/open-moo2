@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "campaign_runs.hpp"
 #include "campaign_script.hpp"
 #include "campaign_start.hpp"
 #include "game_inputs.hpp"
@@ -460,6 +461,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
                                                 const std::shared_ptr<const campaign::Package>& package,
                                                 const campaign::Run& run, const CampaignSeat& seat) {
     sim::MissionStep first;
+    const campaign::NamesBehind behind = names_of_map(session, run);  // before the new map takes its place
     auto map = generate_map(options, session, *package, run, seat, [&](save::SaveFile& game) {
         return prepare_campaign_map(session, package, run, game, first);
     });
@@ -470,7 +472,9 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     OPENMOO2_LOG_INFO("app", "campaign {}: map {} starts, level {}, attempt {}, seed {}", c.id, run.station,
                       campaign::to_string(run.level), run.attempts, campaign::map_seed(run, *c.station(run.station)));
     session.campaign_start.reset();
+    session.story_names.reset();
     note_orders(session, kStartStardate, first);
+    note_station(session, *package, run, seat, {.behind = behind});  // before the save: that one is the newer state
     save_start_of_map(session);
     arm_briefing(session, **map, std::move(first.news));
     return ui::Transition::restart(std::move(*map)).fading(true, true);
@@ -491,8 +495,8 @@ ui::Transition stop_after_map(const Options& options, Session& session, const st
                                [&options, &session] { return leave_after_map(options, session); });
 }
 
-// The player wants to leave at a choice. The map behind him is saved first, as when the window is closed; what he
-// decides between two maps is not in any save.
+// The player wants to leave at a choice. The map behind him is saved first, as when the window is closed; where he
+// stands is in the file of the run (campaign_runs.hpp).
 ui::Transition ask_to_leave(const Options& options, Session& session, const campaign::Package& package,
                             const campaign::Run& run) {
     const auto leave = [&options, &session] { return leave_after_map(options, session); };
@@ -509,6 +513,12 @@ ui::Transition ask_to_leave(const Options& options, Session& session, const camp
     } else if (package.campaign.saving == campaign::Saving::never) {
         text = campaign_words(session, "Do you want to end this and go back to the main menu? Nothing is saved.",
                               "Willst du aufhören und zum Hauptmenü zurück? Es wird nichts gespeichert.");
+    } else if (run_is_kept(session, run)) {
+        text = campaign_words(session,
+                              "Do you want to leave the campaign? You can go on here later, with Continue in the main "
+                              "menu or in the list of campaigns.",
+                              "Willst du die Kampagne verlassen? Du kannst später hier weiterspielen, mit Fortsetzen "
+                              "im Hauptmenü oder in der Liste der Kampagnen.");
     } else if (run.results.empty()) {
         text = campaign_words(session, "Do you want to leave the campaign? Nothing is saved before the first map.",
                               "Willst du die Kampagne verlassen? Vor der ersten Karte wird nichts gespeichert.");
@@ -563,6 +573,11 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
     if (run.results.empty()) {
         session.campaign.reset();  // of a game that was left for a new one: nobody plays a map here yet
     }
+    // Whoever only reads on from an old save has not come here now: where the run stands stays as it is until he plays
+    // or decides something.
+    const bool decided = session.campaign && run.decisions.size() > session.campaign->run.decisions.size();
+    note_station(session, *package, run, seat,
+                 {.go = !session.in_game || decided || !nothing_played(session), .behind = names_of_map(session, run)});
     const auto go_on = [&options, &session, package, seat](const campaign::Run& next) {
         auto entered = enter_station(options, session, package, next, seat);
         return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
@@ -571,7 +586,7 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         return show_story(
             session, sequence_story(session, *package, run, seat),
             [package, run, go_on] { return go_on(campaign::after_sequence(package->campaign, run)); },
-            story_place(run));
+            story_place(session, run));
     }
     if (station->kind == campaign::StationKind::fork) {
         return show_campaign_fork(
@@ -582,18 +597,20 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
     return show_campaign_boxes(
-        session, ending_boxes(session, *package, run, seat), [&session] { return leave_campaign(session); },
-        story_place(run));
+        session, ending_boxes(session, *package, run, seat),
+        [&session] {
+            note_finished(session);
+            return leave_campaign(session);
+        },
+        story_place(session, run));
 }
 
 // The result of the map, then the next station; after a defeat without one the player may try again.
 ui::Transition map_result(Session& session) {
     const std::shared_ptr<const CampaignGame> game = session.campaign;
-    const std::int64_t turns = session.save ? std::int64_t{save::full_stardate(*session.save)} - kStartStardate : 0;
-    const campaign::MapResult result =
-        campaign::judge_map(game->run, game->station(), game->mission, game->state, turns);
-    const campaign::Run next =
-        campaign::after_map(game->package->campaign, game->run, game->station(), game->state, result);
+    const MapEnd end = after_running_map(session);
+    const campaign::MapResult& result = end.result;
+    const campaign::Run& next = end.next;
     // With a guide to the end the story goes on at once: it has said what was done. A defeat always has its box.
     if (guide_speaks(*game) && result.result != "lost" && next.station != game->run.station) {
         return enter(session, game->package, next);
@@ -622,6 +639,7 @@ ui::Transition map_result(Session& session) {
 
 // The boxes of the last turn first, then the result.
 ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
+    note_ended_map(session);      // first of all: from here on no end of the program takes the victory (#2017)
     session.open_window.reset();  // the one before is closed: read
     map.set_turn_picture(false);
     session.pending_invaders.reset();
@@ -781,8 +799,11 @@ std::string open_data(const Options& options, Session& session) {
 
 // What the windows end with: the first station.
 BeginCampaign beginning(const Options& options, Session& session) {
-    return [&options, &session](const std::shared_ptr<const campaign::Package>& package, const campaign::Run& run,
+    return [&options, &session](const std::shared_ptr<const campaign::Package>& package, const campaign::Run& begun,
                                 const CampaignSeat& seat) {
+        forget_way(session);
+        campaign::Run run = begun;
+        run.again = free_number(session, run);  // with a seed of the command line the same run may be there already
         const auto then = [&options, &session, package, run, seat](const std::string& error) {
             if (!error.empty()) {
                 return stop_campaign_with(session, error);
@@ -852,11 +873,27 @@ void save_ended_map(const Session& session) {
     }
 }
 
+MapEnd after_running_map(const Session& session) {
+    const CampaignGame& game = *session.campaign;
+    const std::int64_t turns = session.save ? std::int64_t{save::full_stardate(*session.save)} - kStartStardate : 0;
+    MapEnd out{.result = campaign::judge_map(game.run, game.station(), game.mission, game.state, turns)};
+    out.next = campaign::after_map(game.package->campaign, game.run, game.station(), game.state, out.result);
+    return out;
+}
+
+ui::Transition enter_campaign_station(const Options& options, Session& session,
+                                      const std::shared_ptr<const campaign::Package>& package, const campaign::Run& run,
+                                      const CampaignSeat& seat) {
+    auto entered = enter_station(options, session, package, run, seat);
+    return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
+}
+
 ui::Transition leave_campaign(Session& session) {
     // Without a map it is a test, too, when one was begun: start_campaign() forgets an older one.
     const auto test = editor_test_runs(session) || !session.campaign ? session.editor_test : nullptr;
     session.campaign.reset();
     session.campaign_start.reset();
+    session.story_names.reset();
     if (test) {
         return test->back();
     }
@@ -979,6 +1016,91 @@ std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& fol
     return found;
 }
 
+namespace {
+
+// Why the file of a run cannot be read, for its line in the list.
+std::string unread_run_text(const Session& session, UnreadRun::Why why) {
+    switch (why) {
+        case UnreadRun::Why::held:
+            return campaign_words(session,
+                                  "This file says how far you are in a campaign. It cannot be read now, perhaps "
+                                  "another program has it open. Try again in a moment.",
+                                  "In dieser Datei steht, wie weit du in einer Kampagne bist. Sie lässt sich gerade "
+                                  "nicht lesen, vielleicht hat ein anderes Programm sie geöffnet. Versuch es gleich "
+                                  "noch einmal.");
+        case UnreadRun::Why::newer:
+            return campaign_words(session,
+                                  "This file says how far you are in a campaign. A newer OpenMOO2 wrote it, so this "
+                                  "one cannot read it. It stays as it is.",
+                                  "In dieser Datei steht, wie weit du in einer Kampagne bist. Ein neueres OpenMOO2 "
+                                  "hat sie geschrieben, dieses kann sie nicht lesen. Sie bleibt, wie sie ist.");
+        case UnreadRun::Why::damaged:
+            break;
+    }
+    return campaign_words(session,
+                          "This file says how far you are in a campaign, and it is damaged. It stays as it is. Your "
+                          "saves of the campaign are not touched: load the last one.",
+                          "In dieser Datei steht, wie weit du in einer Kampagne bist, und sie ist beschädigt. Sie "
+                          "bleibt, wie sie ist. Deine Spielstände der Kampagne sind nicht betroffen: Lade den "
+                          "letzten.");
+}
+
+// What the player has begun, for each row of the list (#2103). A campaign whose folder is gone gets a row, for it can
+// be played to its end, and so does a file that cannot be read.
+std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
+    const Session& session, std::vector<ui::CampaignRow>& rows,
+    std::vector<std::shared_ptr<const campaign::Package>>& packages) {
+    auto runs = std::make_shared<std::vector<std::vector<StoredRun>>>(rows.size());
+    std::vector<UnreadRun> unread;
+    for (StoredRun& run : stored_runs(session, &unread)) {
+        const std::string& id = run.file.last().campaign;
+        bool placed = false;
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            std::vector<StoredRun>& there = (*runs)[i];
+            if (packages[i] ? packages[i]->campaign.id == id
+                            : !there.empty() && there.front().file.last().campaign == id) {
+                there.push_back(run);
+                placed = true;
+            }
+        }
+        if (placed) {
+            continue;
+        }
+        const auto package = campaign_of_run(run.file);
+        rows.push_back(
+            {.title = package ? campaign_title(session, **package) : id,
+             .about = campaign_words(session, "its folder is not there any more", "ihr Ordner ist nicht mehr da"),
+             .summary = campaign_words(session,
+                                       "This campaign cannot be started anew, but what you have begun can be played to "
+                                       "its end.",
+                                       "Diese Kampagne lässt sich nicht neu starten. Was du begonnen hast, kannst du "
+                                       "aber zu Ende spielen."),
+             .playable = false,
+             .check = run.file.last().sha256});
+        packages.emplace_back();
+        runs->emplace_back().push_back(std::move(run));
+    }
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const std::vector<StoredRun>& begun = (*runs)[i];
+        rows[i].stations = !begun.empty();
+        if (const auto open = std::ranges::find_if(begun, can_go_on); open != begun.end()) {
+            const auto package = campaign_of_run(open->file);
+            rows[i].stands =
+                package ? station_words(session, **package, open->file, open->file.current) : open->file.last().station;
+        }
+    }
+    for (const UnreadRun& one : unread) {
+        rows.push_back({.title = content::to_utf8(one.path.filename()),
+                        .summary = unread_run_text(session, one.why),
+                        .playable = false});
+        packages.emplace_back();
+        runs->emplace_back();
+    }
+    return runs;
+}
+
+}  // namespace
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options, Session& session) {
     if (is_classic(session)) {
         return Unexpected<std::string>{std::string{kRemakeOnly}};
@@ -1009,6 +1131,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         rows.push_back(std::move(one.row));
         packages->push_back(std::move(one.package));
     }
+    const std::shared_ptr<std::vector<std::vector<StoredRun>>> runs = add_runs(session, rows, *packages);
     if (unread || unread_work) {  // the player's own are there and not in the list: a line of it says so
         const std::filesystem::path& held = unread ? folder : work;
         rows.push_back({.title = content::to_utf8(held.filename()),
@@ -1017,6 +1140,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
                                    content::to_utf8(held),
                         .playable = false});
         packages->emplace_back();
+        runs->emplace_back();
     }
     OPENMOO2_LOG_INFO("app", "{} campaigns in {}", rows.size(), log::path_str(folder));
     std::vector<std::string> titles, wrong, checks;  // for the boxes of the check number and of DETAILS
@@ -1035,6 +1159,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
             auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
             return started ? std::move(*started) : stop_campaign_with(session, started.error());
         });
+    list->offer_runs({.go_on =
+                          [&options, &session, runs](std::size_t index) {
+                              const std::vector<StoredRun>& begun = (*runs)[index];
+                              const auto open = std::ranges::find_if(begun, can_go_on);
+                              return open == begun.end() ? ui::Transition::stay() : go_on_with(options, session, *open);
+                          },
+                      .stations = [&options, &session, runs](
+                                      std::size_t index) { return open_stations(options, session, (*runs)[index]); }});
     list->offer_check([&session, titles, wrong, checks](std::size_t index) {
         // One that was read and lacks room in the game has a check number and no package.
         if (!wrong[index].empty()) {
@@ -1180,8 +1312,7 @@ void install_campaigns(const Options& options, Session& session) {
             const save::Player& player = session.save->players.front();
             seat = {.ruler = player.leader, .banner = static_cast<int>(player.raw[kBanner]), .race_name = player.race};
         }
-        auto entered = enter_station(options, session, package, run, seat);
-        return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
+        return enter_campaign_station(options, session, package, run, seat);
     };
 }
 
@@ -1307,6 +1438,7 @@ void store_campaign_turn(Session& session, CampaignTurn turn) {
     for (std::string& report : news_reports(session, *session.campaign, turn.step.news)) {
         session.pending_reports.push_back(std::move(report));
     }
+    note_played_turn(session);
 }
 
 bool scene_waits(const Session& session) noexcept {

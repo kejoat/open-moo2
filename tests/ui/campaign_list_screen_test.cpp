@@ -12,6 +12,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/campaign_stations_screen.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -188,4 +189,81 @@ TEST_CASE("campaign list: a long description ends in dots and opens whole (needs
         (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_summary_rect()));
         CHECK(read.empty());
     }
+}
+
+TEST_CASE("campaign list: what was begun has two buttons, only where there is something (#2103)", "[ui][campaign]") {
+    std::vector<CampaignRow> rows{{.title = "new"},
+                                  {.title = "begun", .stands = "Map 2: Storm", .stations = true},
+                                  {.title = "over", .stations = true},
+                                  {.title = "gone", .playable = false, .stands = "Choice", .stations = true}};
+    CampaignListScreen list{nullptr, std::move(rows), "", Language::english, {}};
+    std::vector<std::pair<char, std::size_t>> asked;
+    const auto note = [&asked](char what) {
+        return [&asked, what](std::size_t campaign) {
+            asked.emplace_back(what, campaign);
+            return Transition::stay();
+        };
+    };
+    const auto click = [&list](std::size_t button) {
+        (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_button_rect(button)));
+        (void)list.handle(mouse(InputEvent::Type::mouse_up, campaign_button_rect(button)));
+    };
+    const render::Rect go_on = campaign_button_rect(4);
+    CHECK(list.click_sound({go_on.x + 5, go_on.y + 5}) != ClickSound::button);  // not offered: no button there
+    (void)list.handle(key(Key::character, 'w'));
+    list.offer_runs({.go_on = note('w'), .stations = note('s')});
+    for (std::size_t row = 0; row < 4; ++row) {
+        click(4);
+        click(5);
+        (void)list.handle(key(Key::character, 'w'));
+        (void)list.handle(key(Key::character, 's'));
+        (void)list.handle(key(Key::down));
+    }
+    using Asked = std::vector<std::pair<char, std::size_t>>;
+    CHECK(asked ==
+          Asked{{'w', 1}, {'s', 1}, {'w', 1}, {'s', 1}, {'s', 2}, {'s', 2}, {'w', 3}, {'s', 3}, {'w', 3}, {'s', 3}});
+}
+
+TEST_CASE("campaign stations: keys and mouse take a line", "[ui][campaign]") {
+    std::vector<std::size_t> taken;
+    const auto make_window = [&taken] {
+        std::vector<StationRow> rows(20, StationRow{.title = "Map 1"});
+        rows.front().go_on = true;
+        return CampaignStationsScreen{nullptr, "Title", std::move(rows), Language::english, [&taken](std::size_t row) {
+                                          taken.push_back(row);
+                                          return Transition::stay();
+                                      }};
+    };
+    CampaignStationsScreen window = make_window();
+    (void)window.handle(key(Key::up));  // the first one stays chosen
+    (void)window.handle(key(Key::enter));
+    (void)window.handle(key(Key::down));
+    (void)window.handle(key(Key::enter));
+    (void)window.handle(mouse(InputEvent::Type::mouse_down, station_row_rect(5)));
+    (void)window.handle(mouse(InputEvent::Type::mouse_down, station_button_rect(0)));
+    (void)window.handle(mouse(InputEvent::Type::mouse_up, station_button_rect(0)));
+    CHECK(taken == std::vector<std::size_t>{0, 1, 5});
+    for (int n = 0; n < 40; ++n) {
+        (void)window.handle(key(Key::down));
+    }
+    CHECK(window.chosen() == 19);
+    CHECK(window.handle(key(Key::escape)).kind == Transition::Kind::pop);
+    CHECK(window.handle(mouse(InputEvent::Type::mouse_down, station_row_rect(2), MouseButton::right)).kind ==
+          Transition::Kind::pop);
+    (void)window.handle(mouse(InputEvent::Type::mouse_down, station_button_rect(1)));
+    CHECK(window.handle(mouse(InputEvent::Type::mouse_up, station_button_rect(1))).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("lost press: stations of a campaign (#1507)", "[ui][lost-press]") {
+    const std::vector<StationRow> rows(30, StationRow{.title = "Map"});
+    int acts = 0;
+    lost_press::check<CampaignStationsScreen>(
+        [&] {
+            return std::make_unique<CampaignStationsScreen>(nullptr, "Title", rows, Language::english,
+                                                            [&acts](std::size_t) {
+                                                                ++acts;
+                                                                return Transition::pop();
+                                                            });
+        },
+        {.acts = [&acts] { return acts; }});
 }

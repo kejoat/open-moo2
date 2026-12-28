@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "campaign_runs.hpp"
 #include "campaign_script.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/campaign/start.hpp"
@@ -112,9 +113,13 @@ struct Words {
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
           const std::vector<std::int64_t>& variables)
         : Words(session, package, run, variables, session.save.get()) {}
+    // The game with the names of the map before: the open one, or what the file of the run remembers of it.
+    static const save::SaveFile* behind(const Session& session) {
+        return session.story_names ? session.story_names.get() : session.save.get();
+    }
     // Between two maps: the map before is still open and has the names. Before the first one nobody has a game.
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run, const CampaignSeat& seat)
-        : Words(session, package, run, run.variables, run.results.empty() ? nullptr : session.save.get()) {
+        : Words(session, package, run, run.variables, run.results.empty() ? nullptr : behind(session)) {
         if (run.results.empty()) {
             names.ruler = data_name(session, seat.ruler);
             names.player_race =
@@ -327,6 +332,55 @@ std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& w
     return out;
 }
 
+// The title of a map whose game is not open: a place in it is called by the author's name, an empire by its race, else
+// by the id. `saved` has the ruler's name.
+std::string title_without_game(const Session& session, const campaign::Package& package, campaign::Run run,
+                               const campaign::Station& map, const save::SaveFile* saved) {
+    run.station = map.id;
+    Words earlier{session, package, run, run.variables, saved};
+    earlier.names.place_star = [&](int star) -> std::string {
+        const auto place = std::ranges::find(map.map.places, star, &campaign::Place::star);
+        return place == map.map.places.end() ? std::string{}
+               : place->name.empty()         ? place->id
+                                             : package.texts.find(place->name, language_of(session));
+    };
+    earlier.names.empire = [&](int number) -> std::string {
+        for (const campaign::Empire& e : map.map.empires) {
+            if (campaign::empire_number(map.map, e.id) == number) {
+                const int race = e.human ? package.campaign.race : e.race;
+                const std::string name = race >= 0 ? earlier.names.race(race) : std::string{};
+                return name.empty() ? e.id : name;
+            }
+        }
+        return {};
+    };
+    return earlier.say(map.title);
+}
+
+// "Victory", "Defeat" or the end the author has given.
+std::string result_title(const Session& session, const campaign::MapResult& result) {
+    return result.result == sim::kMissionWon    ? campaign_words(session, "Victory", "Sieg")
+           : result.result == sim::kMissionLost ? campaign_words(session, "Defeat", "Niederlage")
+                                                : campaign_words(session, "The map ends", "Die Karte endet");
+}
+
+// The numbers of a map that has ended: turns, medal, points.
+std::string result_numbers(const Session& session, const campaign::Package& package,
+                           const campaign::MapResult& result) {
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    std::string text = std::format("\n\n{}: {}", say("Turns", "Spielzüge"), result.turns);
+    if (package.campaign.saving != campaign::Saving::never && result.result != sim::kMissionLost) {
+        const std::string medal = result.medal == campaign::Medal::gold     ? say("gold", "Gold")
+                                  : result.medal == campaign::Medal::silver ? say("silver", "Silber")
+                                                                            : say("bronze", "Bronze");
+        if (result.medal != campaign::Medal::none) {
+            text += std::format("\n{}: {}", say("Medal", "Medaille"), medal);
+        }
+        text += std::format("\n{}: {}", say("Points", "Punkte"), result.points);
+    }
+    return text;
+}
+
 // The boxes behind `index`, each opening the next one.
 std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>& art,
                                    const std::shared_ptr<const render::FontSet>& fonts,
@@ -378,8 +432,8 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
     return ui::Transition::push(box_at(*art, *fonts, pages, 0, then, place));
 }
 
-ui::BoxPlace story_place(const campaign::Run& run) noexcept {
-    return run.results.empty() ? ui::BoxPlace::screen : ui::BoxPlace::map;
+ui::BoxPlace story_place(const Session& session, const campaign::Run& run) noexcept {
+    return run.results.empty() || session.story_names ? ui::BoxPlace::screen : ui::BoxPlace::map;
 }
 
 std::string saved_map_words(const Session& session, const save::LoadedSave& save, std::string* campaign_title) {
@@ -486,20 +540,72 @@ std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame
             text += std::format("\n- {}: {}", say("Defeat", "Niederlage"), why);
         }
     }
-    text += std::format("\n\n{}: {}", say("Turns", "Spielzüge"), result.turns);
-    if (game.package->campaign.saving != campaign::Saving::never && result.result != sim::kMissionLost) {
-        const std::string medal = result.medal == campaign::Medal::gold     ? say("gold", "Gold")
-                                  : result.medal == campaign::Medal::silver ? say("silver", "Silber")
-                                                                            : say("bronze", "Bronze");
-        if (result.medal != campaign::Medal::none) {
-            text += std::format("\n{}: {}", say("Medal", "Medaille"), medal);
-        }
-        text += std::format("\n{}: {}", say("Points", "Punkte"), result.points);
+    text += result_numbers(session, *game.package, result);
+    return {{result_title(session, result), std::move(text)}};
+}
+
+std::vector<CampaignBox> last_result_boxes(const Session& session, const campaign::Package& package,
+                                           const campaign::Run& run) {
+    if (run.results.empty()) {
+        return {};
     }
-    const std::string title = result.result == sim::kMissionWon    ? say("Victory", "Sieg")
-                              : result.result == sim::kMissionLost ? say("Defeat", "Niederlage")
-                                                                   : say("The map ends", "Die Karte endet");
-    return {{title, std::move(text)}};
+    const campaign::MapResult& result = run.results.back();
+    const campaign::Station* const map = package.campaign.station(result.station);
+    const std::string title =
+        map != nullptr ? title_without_game(session, package, run, *map, session.story_names.get()) : result.station;
+    return {{result_title(session, result), title + result_numbers(session, package, result)}};
+}
+
+std::string campaign_title(const Session& session, const campaign::Package& package) {
+    return package.texts.find(package.campaign.title, language_of(session));
+}
+
+std::string station_words(const Session& session, const campaign::Package& package, const campaign::RunFile& file,
+                          std::size_t at) {
+    const campaign::Entrance& here = file.entrances.at(at);
+    const campaign::Station& station = *package.campaign.station(here.run.station);
+    const auto saved = names_as_game(here.behind, file.ruler);
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const bool map = station.kind == campaign::StationKind::map;
+    const std::string title =
+        map ? title_without_game(session, package, here.run, station, saved.get())
+            : Words{session, package, here.run, here.run.variables, saved.get()}.say(station.title);
+    const std::string kind = map ? std::format("{} {}", say("Map", "Karte"), here.run.results.size() + 1)
+                             : station.kind == campaign::StationKind::sequence ? say("Story", "Geschichte")
+                             : station.kind == campaign::StationKind::fork     ? say("Choice", "Entscheidung")
+                                                                               : say("Ending", "Ende");
+    return title.empty() ? kind : std::format("{}: {}", kind, title);
+}
+
+std::string history_words(const Session& session, const campaign::Package& package, const campaign::RunFile& file,
+                          std::size_t at) {
+    const campaign::Run& run = file.entrances.at(at).run;
+    const auto saved = names_as_game({}, file.ruler);
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    std::string out;
+    for (const campaign::MapResult& r : run.results) {
+        const campaign::Station* const map = package.campaign.station(r.station);
+        const std::string end = r.result == sim::kMissionWon    ? say("won", "gewonnen")
+                                : r.result == sim::kMissionLost ? say("lost", "verloren")
+                                                                : say("ended", "beendet");
+        out += std::format("{}{}: {}, {} {}, {} {}", out.empty() ? "" : "\n",
+                           map != nullptr ? title_without_game(session, package, run, *map, saved.get()) : r.station,
+                           end, r.turns, r.turns == 1 ? say("turn", "Spielzug") : say("turns", "Spielzüge"), r.points,
+                           r.points == 1 ? say("point", "Punkt") : say("points", "Punkte"));
+    }
+    for (const campaign::Decision& d : run.decisions) {
+        const campaign::Station* const fork = package.campaign.station(d.station);
+        const auto option = fork == nullptr
+                                ? std::vector<campaign::ForkOption>::const_iterator{}
+                                : std::ranges::find(fork->fork.options, d.option, &campaign::ForkOption::id);
+        if (fork != nullptr && option != fork->fork.options.end()) {
+            campaign::Run then = run;
+            then.station = d.station;
+            out += std::format("{}{}: {}", out.empty() ? "" : "\n", say("Your choice", "Deine Entscheidung"),
+                               Words{session, package, then, run.variables, saved.get()}.say(option->text));
+        }
+    }
+    return out.empty() ? say("The beginning of the campaign.", "Der Anfang der Kampagne.") : out;
 }
 
 std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Package& package,
@@ -514,32 +620,12 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     if (package.campaign.saving == campaign::Saving::never) {
         return out;
     }
-    // The title of an earlier map may name its places and empires, whose game is gone: the author's name of the place
-    // and the name of the race, else the id.
+    // The title of an earlier map may name its places and empires, whose game is gone.
     const auto title_of = [&](const campaign::Station& map) {
         if (map.id == run.results.back().station) {
             return words.say(map.title);
         }
-        campaign::Run then = run;
-        then.station = map.id;
-        Words earlier{session, package, then, run.variables};
-        earlier.names.place_star = [&](int star) -> std::string {
-            const auto place = std::ranges::find(map.map.places, star, &campaign::Place::star);
-            return place == map.map.places.end() ? std::string{}
-                   : place->name.empty()         ? place->id
-                                                 : package.texts.find(place->name, language_of(session));
-        };
-        earlier.names.empire = [&](int number) -> std::string {
-            for (const campaign::Empire& e : map.map.empires) {
-                if (campaign::empire_number(map.map, e.id) == number) {
-                    const int race = e.human ? package.campaign.race : e.race;
-                    const std::string name = race >= 0 ? earlier.names.race(race) : std::string{};
-                    return name.empty() ? e.id : name;
-                }
-            }
-            return {};
-        };
-        return earlier.say(map.title);
+        return title_without_game(session, package, run, map, Words::behind(session));
     };
     const campaign::Score score = campaign::score_of(run, station.ending);
     std::string text = words.say(package.campaign.title) + "\n";
@@ -664,7 +750,7 @@ ui::Transition show_campaign_fork(Session& session, const campaign::Package& pac
             .text = station.fork.text.empty() ? std::string{} : render::utf8_to_font_text(words.say(station.fork.text)),
             .back = field("Back", "Zurück"),
             .next = field("Next", "Weiter")},
-        std::move(options), std::move(hooks), story_place(run)));
+        std::move(options), std::move(hooks), story_place(session, run)));
 }
 
 std::vector<std::string> news_reports(const Session& session, const CampaignGame& game,

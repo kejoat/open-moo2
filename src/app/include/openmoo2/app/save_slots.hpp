@@ -45,6 +45,9 @@ struct SaveTime {
     friend bool operator==(const SaveTime&, const SaveTime&) = default;
 };
 
+// When it was written, in the player's time zone; nothing when the file does not say it.
+[[nodiscard]] std::optional<SaveTime> file_time(const std::filesystem::path& file);
+
 // Why a file of a list is no save for this program.
 enum class SaveTrouble : std::uint8_t {
     damaged,        // damaged, cut off or no save at all

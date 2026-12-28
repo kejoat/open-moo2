@@ -7,12 +7,15 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
 #include <string_view>
 
 #include "../../src/app/src/campaign_boxes.hpp"
+#include "../../src/app/src/campaign_runs.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -1118,4 +1121,168 @@ TEST_CASE("campaign game: the start of a later map and the ended one are written
     app::save_start_of_map(g.session);
     CHECK(date_in(g, "SAVE10") == 35000);
     CHECK(app::kept_files(g.session.save_dir).size() == 2);  // the state before the victory, and the won map
+}
+
+namespace {
+
+std::vector<fs::path> runs_in(const Game& g) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(g.session.save_dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() == campaign::kRunSuffix) {
+            out.push_back(it->path());
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("campaign runs: a run has its file from the first turn on, an ended map leads on at once (#2017, #2103)",
+          "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-turns", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    app::note_station(g.session, *g.session.campaign->package, g.session.campaign->run, {.ruler = "R"});
+    CHECK(runs_in(g).empty());  // who only looks into a campaign leaves nothing behind
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(runs_in(g).size() == 1);
+    CHECK(app::stored_runs(g.session).front().file.last().station == "first");
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::campaign_map_ended(g.session));
+    app::note_ended_map(g.session);  // nothing of the end is told yet
+    const auto runs = app::stored_runs(g.session);
+    REQUIRE(runs.size() == 1);
+    CHECK(runs.front().file.last().station == "second");
+    CHECK(runs.front().file.last().results.size() == 1);
+    CHECK(runs.front().file.result_unread);
+    CHECK(runs.front().file.entrances.size() == 2);
+    CHECK_FALSE(runs.front().file.entrances.back().behind.empires.empty());
+    CHECK(app::run_is_kept(g.session, runs.front().file.last()));
+}
+
+TEST_CASE("campaign runs: a campaign that forbids saving and a Classic program write and read none (#2103)",
+          "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-never", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session,
+                 test::with(two_maps(), "\"start\": \"first\",", "\"start\": \"first\", \"saving\": \"never\","));
+    g.session.in_game = true;
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    app::note_ended_map(g.session);
+    CHECK(runs_in(g).empty());
+
+    Game other = running_game("campaign-run-classic", save::SidecarMode::modern);
+    put_campaign(other.session, two_maps());
+    REQUIRE(app::end_turn(other.session).empty());
+    REQUIRE(runs_in(other).size() == 1);
+    fs::remove(other.session.save_dir / "SAVE10.omsave");
+    other.session.program_mode = save::SidecarMode::classic;
+    CHECK(app::stored_runs(other.session).empty());
+    CHECK_FALSE(app::run_to_continue(other.session, {}).has_value());
+    CHECK_FALSE(app::main_menu_saves(other.session).can_continue);
+}
+
+TEST_CASE("campaign runs: twenty are kept, one that is over goes first (#2103)", "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-many", save::SidecarMode::modern);
+    put_campaign(g.session, two_maps());
+    const campaign::Package& package = *g.session.campaign->package;
+    const auto note = [&](std::uint32_t seed, bool history, bool finished) {
+        campaign::Run run = g.session.campaign->run;
+        run.seed = seed;
+        if (history) {
+            run.station = "second";
+            run.results.push_back({.station = "first", .result = "won", .turns = 2});
+        }
+        app::forget_way(g.session);
+        app::note_station(g.session, package, run, {.ruler = "R"}, {.always = true});
+        if (finished) {
+            app::note_finished(g.session);
+        }
+        const auto runs = app::stored_runs(g.session);
+        const auto written =
+            std::ranges::find_if(runs, [&](const app::StoredRun& r) { return r.file.last().seed == seed; });
+        REQUIRE(written != runs.end());
+        // The later the seed the later the run, whatever times the disk can tell apart.
+        fs::last_write_time(written->path, fs::last_write_time(written->path) - std::chrono::hours{100 - seed});
+    };
+    const auto seeds = [&] {
+        std::set<std::uint32_t> out;
+        for (const app::StoredRun& r : app::stored_runs(g.session)) {
+            out.insert(r.file.last().seed);
+        }
+        return out;
+    };
+    for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+        note(seed, seed != 12, seed == 15 || seed == 17);
+    }
+    std::ofstream(g.session.save_dir / "RUN-broken.omrun") << "no run";
+    CHECK(seeds().size() == 20);
+    const auto gone_after = [&](std::uint32_t seed) {
+        const std::set<std::uint32_t> before = seeds();
+        note(seed, true, false);
+        const std::set<std::uint32_t> after = seeds();
+        CHECK(after.size() == 20);
+        for (const std::uint32_t s : before) {
+            if (!after.contains(s)) {
+                return s;
+            }
+        }
+        return std::uint32_t{0};
+    };
+    CHECK(gone_after(21) == 15);  // over, the older one of two
+    CHECK(gone_after(22) == 17);
+    CHECK(gone_after(23) == 12);  // nothing was behind the player there
+    CHECK(gone_after(24) == 1);   // not played for the longest time
+    CHECK(fs::exists(g.session.save_dir / "RUN-broken.omrun"));
+}
+
+TEST_CASE("campaign runs: a full disk leaves the file of before (#2103)", "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-full", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    const auto stands = [&] { return app::stored_runs(g.session).front().file.last(); };
+    {
+        const DiskFullAfter disk(100);
+        app::note_ended_map(g.session);
+        CHECK(stands().station == "first");
+        CHECK_FALSE(app::run_is_kept(g.session, app::after_running_map(g.session).next));
+    }
+    CHECK(runs_in(g).size() == 1);
+    app::note_ended_map(g.session);
+    CHECK(stands().station == "second");
+}
+
+TEST_CASE("campaign runs: two programs that write into one run lose no station (#2103)", "[app][campaign][runs]") {
+    Game a = running_game("campaign-run-two-a", save::SidecarMode::modern);
+    put_campaign(a.session, two_maps());
+    Game b = running_game("campaign-run-two-b", save::SidecarMode::modern);
+    put_campaign(b.session, two_maps());
+    b.session.save_dir = a.session.save_dir;
+    const auto go_to_second = [](Game& g, std::int64_t points) {
+        campaign::Run run = g.session.campaign->run;
+        run.station = "second";
+        run.results.push_back({.station = "first", .result = "won", .turns = 2, .points = points});
+        app::note_station(g.session, *g.session.campaign->package, run, {.ruler = "R"});
+    };
+    app::note_played_turn(a.session);
+    app::note_played_turn(b.session);
+    go_to_second(a, 10);
+    go_to_second(b, 20);  // has not seen what the other one wrote
+    const auto runs = app::stored_runs(a.session);
+    REQUIRE(runs.size() == 1);
+    CHECK(runs.front().file.entrances.size() == 3);
+    CHECK(runs.front().file.last().results.front().points == 20);
+    // Somebody reads on from an old save of a third way: the station is known then, and he stands where he stood.
+    campaign::Run other = b.session.campaign->run;
+    other.station = "second";
+    other.results.push_back({.station = "first", .result = "won", .turns = 2, .points = 30});
+    app::note_station(b.session, *b.session.campaign->package, other, {.ruler = "R"}, {.go = false});
+    CHECK(app::stored_runs(a.session).front().file.entrances.size() == 4);
+    CHECK(app::stored_runs(a.session).front().file.last().results.front().points == 20);
 }

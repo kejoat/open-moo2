@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "campaign_runs.hpp"
 #include "load_saved.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -327,6 +328,10 @@ bool told_to_wait(const Session& session, const SaveSlot& slot) {
 }
 
 }  // namespace
+
+ui::Transition open_saved_game(const Options& options, Session& session, const std::filesystem::path& file) {
+    return into_game(load_slot(options, session, read_save_slot(file, 0), false));
+}
 
 ui::Transition into_game(ui::Transition t) {
     const bool game = t.kind != ui::Transition::Kind::push && t.kind != ui::Transition::Kind::stay;
@@ -812,7 +817,8 @@ ContinueStep next_step(const Session& session, const ContinueStep& before, bool 
 MainMenuSaves main_menu_saves(const Session& session) {
     using Ask = ContinueStep::Ask;
     const ContinueStep step = look_for_newer(session, {}, {});
-    return {.can_continue = step.ask != Ask::nothing || step.opens.state == SlotState::ready,
+    return {.can_continue = step.ask != Ask::nothing || step.opens.state == SlotState::ready ||
+                            run_to_continue(session, step).has_value(),
             // The Remake's page leads to every folder of the computer, so there may always be something.
             .can_load = session.program_is_remake() ||
                         std::ranges::any_of(list_saves(session), [](const SaveList& l) { return !l.empty(); })};
@@ -828,6 +834,10 @@ static ui::Transition show_step(const Options& options, Session& session, const 
     const auto open = [&] {
         if (step.opens.state != SlotState::ready) {
             return ui::Transition::stay();
+        }
+        // The map in it has ended and the story went on behind it: nothing of that is told or asked twice (#2103).
+        if (const auto run = run_behind(session, step.opens.file)) {
+            return go_on_with(options, session, *run);
         }
         ui::Transition game = into_game(load_slot(options, session, step.opens, step.opens.file == step.own));
         // They count when he has played on.
@@ -873,7 +883,18 @@ static ui::Transition show_step(const Options& options, Session& session, const 
 
 // The main menu's "continue". In the Remake nothing that may be newer is passed over without a word (#1179, #1853).
 ui::Transition continue_game(const Options& options, Session& session) {
-    return show_step(options, session, first_step(session));
+    const ContinueStep first = first_step(session);
+    if (const auto found =
+            run_to_continue(session, first)) {  // a story between two maps is the last thing he has played
+        const auto go_on = [&options, &session, run = found->run] { return go_on_with(options, session, run); };
+        if (!found->ask) {
+            return go_on();
+        }
+        auto box = question_box(session, render::utf8_to_font_text(run_question(session, found->run)), go_on,
+                                [&options, &session, first] { return show_step(options, session, first); });
+        return box ? ui::Transition::push(std::move(box)) : go_on();
+    }
+    return show_step(options, session, first);
 }
 
 }  // namespace openmoo2::app
