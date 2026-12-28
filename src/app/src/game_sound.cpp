@@ -67,7 +67,14 @@ SoundSystem sound_of_player(bool silent, bool classic) {
     if (classic) {
         system.stream = [] { return std::make_unique<platform::AudioStream>(); };
     } else {
-        system.stream = [output = platform::SoundOutput{}] { return output.stream(); };
+        const platform::SoundOutput output;
+        system.stream = [output] { return output.stream(); };
+        system.choose = [output](const std::string& name, bool at_once) {
+            output.choose(name);
+            if (at_once) {
+                output.move();
+            }
+        };
     }
 #if defined(__linux__)
     system.drop = [] { platform::drop_sound_connection(); };
@@ -493,13 +500,51 @@ void GameSound::reconnect() {
     }
 }
 
+void GameSound::choose_device(const std::string& name) {
+    if (name != device_) {
+        device_ = name;
+        go_to_device();
+    }
+}
+
+void GameSound::go_to_device() {
+    if (!system_.choose) {
+        return;
+    }
+    // While the connection is dead nothing is opened: the new one takes the chosen device.
+    const std::size_t place = active_ ? heard_until() : 0;
+    const bool played = music_sink_->is_clock();
+    system_.choose(device_, !dead_);
+    if (active_ && played && !music_sink_->is_clock()) {
+        go_on_from(place);  // no device: the time of the track goes on in silence
+    }
+}
+
+void GameSound::revive_music() {
+    if (!active_ || dead_ || music_sink_->is_clock()) {
+        return;
+    }
+    const std::size_t place = heard_until();
+    if (music_sink_->open(format_)) {
+        go_on_from(place);
+        feed();
+    }
+}
+
 void GameSound::device_came() {
     if (dead_ && !asking_) {
         watch_.device_gone();  // the next try soon
     }
+    go_to_device();
+    if (system_.choose) {
+        revive_music();
+    }
 }
 
 void GameSound::device_gone() {
+    if (!system_.drop) {  // else the connection is made anew a moment later, on the device that counts then
+        go_to_device();
+    }
     if (system_.drop && !asking_) {
         watch_.device_gone();
     }

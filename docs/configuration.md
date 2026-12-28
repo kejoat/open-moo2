@@ -308,6 +308,20 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #music_ducking = false
 
+## --- Output ---
+
+## The device that plays the sound, by the name that the settings (F10) show; auto = the system's default, also
+## as long as the named one is not there.
+## Values: auto or a name. Default: auto. Example: sound_device = Headphones
+## Only in the Remake.
+#sound_device = auto
+
+## What you listen with, for sound that has a place in space. The game has none yet: today everything is played
+## in stereo.
+## Values: auto, stereo, headphones, 5.1 or 7.1. Default: auto. Example: speakers = headphones
+## Only in the Remake.
+#speakers = auto
+
 [gameplay]
 ## Rules, battles, saving, the end of the turn and helpers.
 
