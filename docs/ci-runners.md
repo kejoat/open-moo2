@@ -67,6 +67,10 @@ It takes the longer of the two times for each name. In a calculation with the ti
 side by side: 18 on Windows, 16 on Linux, no slowing down of each other counted) the tests take 25 to 26 min instead of 31 to 32 on
 Windows and 31 to 33 min instead of 41 to 44 on Linux.
 
+Splitting a long test into parts gains nothing now: the longest one (18 min) is shorter than the whole set takes per core (25 min on
+Windows, 33 on Linux), so with the longest first the end is within a minute of the best possible. Look at it again when one test
+takes longer than that.
+
 The Windows job builds with 16 compilers (`CMAKE_BUILD_PARALLEL_LEVEL`, was 10): one job of ours runs there at a time, and one compiler
 takes 0.25 GB, the largest seen 0.53 GB, with 24 GB free during a run. The Linux machine has its own setting.
 
