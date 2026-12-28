@@ -372,7 +372,7 @@ void settle_changed_rules(TurnState& state, const TurnRules& rules, const RuleCh
         if (const std::string error =
                 run_movement_routine(state, rules, [](Movement& movement) { movement.follow_pilots(); });
             !error.empty()) {
-            OPENMOO2_LOG_WARN("sim", "rules changed: the pilots of the fleets under way: {}", error);
+            OPENMOO2_LOG_WARN("sim", "rules changed: the navigators of the fleets under way: {}", error);
         }
     }
     OPENMOO2_LOG_DEBUG("sim", "rules changed in a running game: {} on, {} off", changes.on.size(), changes.off.size());

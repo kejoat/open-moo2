@@ -1098,7 +1098,8 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
         if (const std::string error =
                 run_movement_routine(state, rules, [](Movement& movement) { movement.follow_pilots(); });
             !error.empty()) {
-            OPENMOO2_LOG_WARN("sim", "order {}: the pilots of the fleets under way: {}", order_words(command), error);
+            OPENMOO2_LOG_WARN("sim", "order {}: the navigators of the fleets under way: {}", order_words(command),
+                              error);
         }
     }
     return result;

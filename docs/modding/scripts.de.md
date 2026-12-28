@@ -38,7 +38,7 @@ openmoo2-tool campaign check meine-kampagne
 
 Das sagt dir, was nicht stimmt, mit Datei und Zeile. Es probiert dein Skript auch ohne Spiel aus: jede Funktion, auf jeder Karte, mit erfundenen Antworten, in
 einigen Spielzügen (höchstens 16: 1, 20, 100 und die Zahlen deines Skripts, zuerst die auf einer Zeile mit `turn`; die Prüfung sagt, wenn sie Zahlen
-ausgelassen hat), eine Schlacht auch ohne Ort oder Seite. Die meisten falsch
+ausgelassen hat), ein Kampf auch ohne Ort oder Seite. Die meisten falsch
 geschriebenen Namen fallen so gleich auf. Code hinter bestimmten Antworten bleibt vielleicht unprobiert: Spiel die Kampagne auch.
 
 **4. Spielen.**
