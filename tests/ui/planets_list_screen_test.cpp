@@ -1142,6 +1142,27 @@ TEST_CASE("planets list: the click that closes the red box presses nothing below
             CHECK(screen.state().filters.in_range == filters.in_range);
             CHECK(screen.state().filters.no_enemy == filters.no_enemy);
         }
+        // What lies under the pointer is scanned at once, with either button (seen in the original): a row and a star.
+        for (const ui::MouseButton button : {ui::MouseButton::left, ui::MouseButton::right}) {
+            for (const bool row : {true, false}) {
+                CAPTURE(static_cast<int>(button), row);
+                click(ui::map_star_at(view, 7));
+                REQUIRE(screen.state().warning_open);
+                ui::InputEvent e;
+                e.button = button;
+                e.pos =
+                    row ? render::Point{200, button == ui::MouseButton::left ? 170 : 280} : ui::map_star_at(view, 6);
+                for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                    e.type = type;
+                    stack.handle(e);
+                }
+                CHECK_FALSE(screen.state().warning_open);
+                const ui::PlanetsListState& now = screen.state();
+                REQUIRE((now.hover_row >= 0) == row);  // another row for each button: the same one is not scanned twice
+                const std::size_t at = now.first + static_cast<std::size_t>(row ? now.hover_row : 0);
+                CHECK(now.scanned_star == (row ? view.planets[now.list.order[at]].star : 6));
+            }
+        }
         // F1 closes it, too (#2055); a letter only in the Remake.
         click(ui::map_star_at(view, 7));
         stack.handle(key(ui::Key::character, 'x'));

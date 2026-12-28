@@ -345,7 +345,8 @@ private:
     [[nodiscard]] std::int32_t fade_step() const noexcept;
 
     std::vector<std::unique_ptr<Screen>> screens_;
-    bool renew_ = false;      // the hidden box gets a call of uncovered
+    bool renew_ = false;  // the hidden box gets a call of uncovered
+    [[nodiscard]] std::size_t left_out() const;
     std::size_t hidden_ = 0;  // number + 1 of a box that is not drawn while something is open over it; 0 = none
     HelpOpener help_{};
     render::Size canvas_ = kScreenSize;

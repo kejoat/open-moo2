@@ -405,7 +405,7 @@ group), wrapped to 226 pixels, each line centred as `210 + (226 - w - 1) / 2` an
 18). The centre uses a floor division (a line as wide as the text area, numerator -1, starts one pixel left: *verified* with a
 capture of such a line, #231). Seven lines or more are printed in font 3 ([`hall-of-fame.md`](hall-of-fame.md) section 1). The box is modal: Escape closes it, Enter as a click at the pointer; letters and the space bar do nothing (*verified* 2026-12-24, #920); a mouse click closes it and
 presses nothing below it (*verified* 2026-12-28 with a sort button, a restriction and RETURN under the pointer, 1.31 English, headless; until then this said that it acts on the list, #2054). The star of
-the map that lies under the pointer then is scanned, without a new box (*verified*, #231; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
+the map or the row that lies under the pointer then is scanned at once, with the right button too (*verified* 2026-12-28), without a new box (*verified*, #231; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
 
 ## Verification (2026-12-15)
 

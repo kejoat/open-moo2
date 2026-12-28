@@ -150,4 +150,3 @@ A foreign fleet in transit shows the same panel as an own one, titled with the o
 and 0xB4 within 2 parsecs of a star with a base of the own empire (star bytes +0x3C and +0x3B, one bit per empire). In reach the ships start marked and a click on a star gives them a new target from
 where they are; the trip line and the turns count from there. Out of reach nothing can be marked (*verified* 2026-12-17) and a click on a star opens its box. Remake: `sim::ship_takes_orders`, checked by the panel and
 by `MoveShips`. Check: the order case "reroute" (every byte of the ship records equal after the order and after the next turn).
-

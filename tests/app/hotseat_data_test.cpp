@@ -373,7 +373,7 @@ TEST_CASE("hotseat: the one who offers a system asks whether the other takes it 
 }
 
 // Seen in the original (2026-12-28) with the same save: a tribute demanded, and a treaty proposed by somebody who has
-// neither money nor a technology nor a system for the other one.
+// neither money nor a technology for the other one, with and without a system he could hand over.
 TEST_CASE("hotseat: a better offer is asked for only where there can be one (#2061, needs MOO2_LBX_DIR)",
           "[app][hotseat][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -384,10 +384,10 @@ TEST_CASE("hotseat: a better offer is asked for only where there can be one (#20
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
-    // The same game with a first human who owns nothing the other one could want.
+    // The same game with a first human who owns nothing the other one could want, or only a system.
     const fs::path folder = test::unique_root("poor-proposer", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
     fs::create_directories(folder);
-    const fs::path poor = folder / "SAVE1.GAM";
+    const fs::path poor = folder / "SAVE1.GAM", landed = folder / "SAVE2.GAM";
     {
         auto game = save::read_save_file(content::from_utf8(talk));
         REQUIRE(game.has_value());
@@ -396,18 +396,21 @@ TEST_CASE("hotseat: a better offer is asked for only where there can be one (#20
         for (std::size_t k = 0; k < kTechCount; ++k) {
             game->players[0].raw[kTechs + k] = game->players[1].raw[kTechs + k];
         }
+        REQUIRE(save::write_original_save_file(landed, *game).has_value());
         for (auto& star : game->stars) {
             star.raw[kPromised] = 1;  // his byte of the star: it is promised to somebody already
         }
         REQUIRE(save::write_original_save_file(poor, *game).has_value());
     }
-    enum class Case : std::uint8_t { proposal, poor_proposal, demand };
+    enum class Case : std::uint8_t { proposal, only_a_system, poor_proposal, demand };
     std::vector<std::string> headings;
-    for (const Case what : {Case::proposal, Case::poor_proposal, Case::demand}) {
+    for (const Case what : {Case::proposal, Case::only_a_system, Case::poor_proposal, Case::demand}) {
         CAPTURE(static_cast<int>(what));
         app::Options options;
         options.data_dir = dir;
-        options.load = what == Case::poor_proposal ? content::to_utf8(poor) : talk;
+        options.load = what == Case::poor_proposal   ? content::to_utf8(poor)
+                       : what == Case::only_a_system ? content::to_utf8(landed)
+                                                     : talk;
         app::Session session;
         session.rules = shared_rules;
         session.game_mode = save::SidecarMode::classic;
@@ -430,12 +433,14 @@ TEST_CASE("hotseat: a better offer is asked for only where there can be one (#20
         }
         const auto* asked = dynamic_cast<const ui::HumanAnswerScreen*>(stack.top());
         REQUIRE(asked != nullptr);
-        CHECK(asked->answers().entries.size() == (what == Case::proposal ? 3 : 2));
+        const bool more = what == Case::proposal || what == Case::only_a_system;
+        CHECK(asked->answers().entries.size() == (more ? 3 : 2));
         headings.push_back(asked->answers().heading);
     }
     CHECK(headings[0] == headings[1]);
-    CHECK(headings[2] != headings[0]);
-    CHECK_FALSE(headings[2].empty());
+    CHECK(headings[0] == headings[2]);
+    CHECK(headings[3] != headings[0]);
+    CHECK_FALSE(headings[3].empty());
 }
 
 TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of the others (needs MOO2_LBX_DIR)",
