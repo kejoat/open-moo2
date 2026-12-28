@@ -15,6 +15,16 @@
 #define SDL_MAIN_NOIMPL
 #include <SDL3/SDL_main.h>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "sdl_error.hpp"
@@ -79,10 +89,30 @@ std::string list_video_drivers() {
     return list;
 }
 
+#if defined(_WIN32)
+// Runs in a thread of its own. For a closed window Windows ends the program when this returns, or after some seconds:
+// until then the main loop saves the game and ends.
+BOOL WINAPI console_signal(DWORD what) {
+    if (!console_asks_to_end(what)) {
+        return FALSE;
+    }
+    if (what == CTRL_CLOSE_EVENT) {
+        Sleep(INFINITE);  // the end of the program ends this thread
+    }
+    return TRUE;
+}
+#endif
+
 // A terminal that is closed ends the programs started in it with SIGHUP. SDL makes a quit event of SIGTERM only, so
 // that one is passed on, and the game is saved (#1581). Who ignores the signal (nohup) goes on without the terminal.
 void end_with_the_terminal() {
-#if !defined(_WIN32)
+#if defined(_WIN32)
+    static const bool watched = SetConsoleCtrlHandler(console_signal, TRUE) != FALSE;
+    if (!watched) {
+        OPENMOO2_LOG_WARN("platform", "a closed console window ends the game without a save (error {})",
+                          GetLastError());
+    }
+#else
     struct sigaction now{};
     if (sigaction(SIGHUP, nullptr, &now) != 0 || now.sa_handler != SIG_DFL) {  // NOLINT(*-union-access)
         return;
@@ -98,6 +128,21 @@ void end_with_the_terminal() {
 }
 
 }  // namespace
+
+bool console_asks_to_end(std::uint32_t what) {
+#if defined(_WIN32)
+    // Ctrl+C is SDL's own already; signing out and shutting down reach the window (session_end.hpp).
+    if ((what != CTRL_CLOSE_EVENT && what != CTRL_BREAK_EVENT) || !g_alive) {
+        return false;
+    }
+    SDL_Event quit{};
+    quit.type = SDL_EVENT_QUIT;
+    return SDL_PushEvent(&quit);
+#else
+    static_cast<void>(what);
+    return false;
+#endif
+}
 
 // Starts SDL (video and events); headless takes dummy drivers and the software renderer.
 Platform::Platform(const InitOptions& options) : headless_(options.headless) {

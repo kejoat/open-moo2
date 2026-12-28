@@ -5415,10 +5415,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // Without data folder: the import screen; the access settings chosen there are saved at once.
     {
         const bool chosen = options.language.has_value() || comfort.language_chosen;
-        const Language language = options.language.value_or(
-            chosen                                                               ? comfort.language
-            : content::ui_language_from_environment() == content::UiLanguage::de ? Language::german
-                                                                                 : Language::english);
+        const Language language =
+            language_without_data(chosen ? std::optional{options.language.value_or(comfort.language)} : std::nullopt);
         const AccessSettings before = stored.access;
         // The command line decides for this run only; what the import screen is told goes into the file.
         options.data_language = options.data_language.value_or(comfort.data_language);
@@ -5639,13 +5637,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         base = std::move(*tactical);
     } else if (outdated_data(options)) {
         // Version 1.1 or 1.2: said at once, whatever the start asked for; a run that was to play ends with the error.
-        const std::string text = old_data_text(options, session.language);
+        const Language words =
+            language_without_data(session.language_chosen ? std::optional{session.language} : std::nullopt);
+        const std::string text = old_data_text(options, words);
         if (options.turns > 0 || !options.orders.empty()) {
             report_option_error(text);
             return 1;
         }
         OPENMOO2_LOG_WARN("app", "the data are older than version 1.3: no game can be played from them");
-        base = std::make_unique<NoMenuScreen>(text, session.language);
+        base = std::make_unique<NoMenuScreen>(text, words);
     } else if (!options.campaign.empty()) {
         // --campaign PATH: its first station
         session.save_to = content::from_utf8(options.save_to);
@@ -5698,8 +5698,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 }
                 base = std::make_unique<NoMenuScreen>(std::move(text), session.language);
             } else {
-                base = std::make_unique<TestPatternScreen>();
-                bar_index = render::kPatternFiller;
+                // A person reads which folder has no data (#2160); a run by a machine keeps the test picture.
+                const Language words =
+                    language_without_data(session.language_chosen ? std::optional{session.language} : std::nullopt);
+                if (auto text = no_data_screen_text(options, words)) {
+                    base = std::make_unique<NoMenuScreen>(std::move(*text), words);
+                } else {
+                    base = std::make_unique<TestPatternScreen>();
+                    bar_index = render::kPatternFiller;
+                }
             }
         }
     } else {
@@ -6530,6 +6537,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     window.on_session_end([&] {
         try {
             close_window(saves_on_close, false);
+            kept_settings.finish();          // Windows may end the program before the loop does (#2165)
         } catch (const std::exception& e) {  // from here it could not go through the system to the main loop
             OPENMOO2_LOG_ERROR("app", "the end of the session: {}", e.what());
             last_save.save_now();

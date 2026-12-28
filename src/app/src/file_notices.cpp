@@ -9,6 +9,12 @@
 
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/warnings.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -219,6 +225,50 @@ std::string settings_refused_import_text(const std::filesystem::path& file, Lang
                      name);
 }
 
+Language language_without_data(std::optional<Language> chosen) {
+    if (chosen) {
+        return *chosen;
+    }
+    return content::ui_language_from_environment() == content::UiLanguage::de ? Language::german : Language::english;
+}
+
+std::optional<std::string> no_data_screen_text(const Options& options, Language language) {
+    if (run_by_machine(options)) {
+        return std::nullopt;
+    }
+    std::string folder = "?";
+    try {
+        folder = content::to_utf8(data_folder(options));
+    } catch (const content::ImportError& e) {
+        OPENMOO2_LOG_DEBUG("app", "no data folder to name: {}", e.what());
+    }
+    return language == Language::german
+               ? std::format(
+                     "Das Spiel kann nicht starten. In diesem Ordner sind keine Spieldaten, oder er ist gerade nicht "
+                     "da: {}\n\nLiegt er auf einem Stick oder Netzlaufwerk, verbinde es und starte neu. Sonst starte "
+                     "das Programm zusätzlich mit --import-screen und importiere dein Spiel.",
+                     folder)
+               : std::format(
+                     "The game cannot start. There are no game data in this folder, or it is not there now: {}\n\n"
+                     "If it is on a stick or a network drive, connect it and start again. Else start the program with "
+                     "--import-screen added and import your game.",
+                     folder);
+}
+
+// A folder's name for a text of four lines: a very long one keeps its end.
+static std::string folder_in_a_sentence(const std::filesystem::path& folder) {
+    constexpr std::size_t kMost = 140;
+    std::string text = path_to_text(folder);
+    if (text.size() > kMost) {
+        std::size_t from = text.size() - kMost;
+        while (from < text.size() && (static_cast<unsigned char>(text[from]) & 0xC0U) == 0x80U) {
+            ++from;  // not in the middle of a letter
+        }
+        text = "..." + text.substr(from);
+    }
+    return text;
+}
+
 std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language) {
     const bool de = language == Language::german;
     std::error_code ec;
@@ -228,11 +278,11 @@ std::string data_folder_import_text(const std::filesystem::path& folder, bool na
                : de   ? std::format(
                           "Der Ordner deiner Spieldaten ist nicht da: {}. Liegt er auf einem Stick oder "
                             "Netzlaufwerk, verbinde es und starte neu: Dann brauchst du keinen Import.",
-                          path_to_text(folder))
+                          folder_in_a_sentence(folder))
                     : std::format(
                           "The folder of your game data is not there: {}. If it is on a stick or a network drive, "
                           "connect it and start again: then you need no import.",
-                          path_to_text(folder));
+                          folder_in_a_sentence(folder));
     }
     ec.clear();
     const std::filesystem::directory_iterator look(folder, ec);
@@ -242,11 +292,11 @@ std::string data_folder_import_text(const std::filesystem::path& folder, bool na
     return de ? std::format(
                     "Der Ordner deiner Spieldaten lässt sich nicht lesen: {}. Prüfe, ob du ihn öffnen darfst, und "
                     "starte neu: Dann brauchst du keinen Import.",
-                    path_to_text(folder))
+                    folder_in_a_sentence(folder))
               : std::format(
                     "The folder of your game data cannot be read: {}. Check that you may open it, and start again: "
                     "then you need no import.",
-                    path_to_text(folder));
+                    folder_in_a_sentence(folder));
 }
 
 void show_file_notice(Session& session, ui::ScreenStack& stack, bool tells) {

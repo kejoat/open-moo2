@@ -155,7 +155,7 @@ shift.
 
 ## The new-game flow (#135)
 
-Without `--load` the program opens the **main menu** of the player's data (without data: the test picture). RE and
+Without `--load` the program opens the **main menu** of the player's data (without data: a person reads why, a headless or scripted run shows the test picture). RE and
 verification: [`../re/new-game.md`](../re/new-game.md). Screens in `ui/new_game_screens.hpp`: `MainMenuScreen`,
 `NewGameOptionsScreen`, `RaceSelectScreen`, `CustomRaceScreen`, `RulerNameScreen`, `BannerScreen`, each with a loader (`load_main_menu_art`,
 `load_new_game_options_art`, `load_race_select_art`, `load_ruler_name_art`, `load_banner_art`), a free draw function (`draw_main_menu`,

@@ -37,6 +37,8 @@ nothing is published yet.
   ([`configuration.md`](configuration.md#where-it-is)). Only the
   rule tables in `data\rules\classic-1.31` are the program's own: an update replaces all `*.rules` files there, added
   ones included.
+  Closing the console window (`cmd`, PowerShell) the game was started from ends it like closing its window: the game is
+  saved. Windows allows only some seconds, so a turn that is just being worked out may not make it.
 - **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
   the action *OpenMOO2 Classic*; `./OpenMOO2-<version>-x86_64.AppImage --classic` starts Classic, and
   `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool. Portable mode: put a file `portable.txt`
