@@ -133,18 +133,9 @@ void TacticalPlayer::keep_pulse() {
 // Takes one event of the battle and queues the frames that show it.
 void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const std::size_t known = frames_.size();
-    // The first panel of a battle names the ship of its first turn; the next one for another ship ends that turn.
-    if (event.kind == Kind::panel) {
-        if (first_ship_ < 0 && state.round == 0) {
-            first_ship_ = state.current;
-        } else if (state.current != first_ship_) {
-            first_over_ = true;
-        }
-    }
     record_event(event, state);
     // The colours of the last beams stay for every picture after them: the glass over a ship uses them, too.
     for (std::size_t k = known; k < frames_.size(); ++k) {
-        frames_[k].first_turn = !first_over_ && first_ship_ >= 0;
         if (!frames_[k].beams) {
             frames_[k].beams = TacticalBeamFrame{.colours = beam_colours_, .balls = beam_balls_};
         }
@@ -559,8 +550,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     const TacticalAutoLook look =
         tactical_auto_look(state, known, in_panel != nullptr && in_panel->setup.as_made, shown, setup.viewer);
-    // In the first turn of a battle the original shows the lit tab, also while the computer plays (seen, #1781).
-    panel.tabs = look.tabs || art.first_turn;
+    panel.tabs = look.tabs;
     panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
     const TacticalSetup framed = in_panel != nullptr ? setup_now(art, *in_panel) : setup;
     // A view larger than the field shows all of its columns or rows.
@@ -635,9 +625,7 @@ void draw_under(Surface& surface, const TacticalFrameArt& art, const TacticalSce
 }  // namespace
 
 // One queued frame: stored screen below, state, ship apart, effects, beams and the boarding box.
-void draw_tactical_frame(Surface& surface, const TacticalFrameArt& given, const TacticalFrame& frame) {
-    TacticalFrameArt art = given;
-    art.first_turn = frame.first_turn;
+void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
     const TacticalScene& scene = *frame.scene;
     TacticalSetup setup = setup_now(art, scene);
     if (frame.under) {
