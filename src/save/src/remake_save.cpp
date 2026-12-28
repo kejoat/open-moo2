@@ -1446,6 +1446,21 @@ bool is_remake_save(std::span<const std::uint8_t> data) noexcept {
                       [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; });
 }
 
+std::optional<Sha256Digest> remake_save_sum(std::span<const std::uint8_t> data) {
+    constexpr std::array<std::uint8_t, kSectionHead> kHead{'S', 'U', 'M', 'S', 32, 0, 0, 0};
+    static_assert(kRemakeSumsSize == kSectionHead + std::tuple_size_v<Sha256Digest>);
+    if (!is_remake_save(data) || data.size() < kRemakeMagic.size() + kRemakeSumsSize) {
+        return std::nullopt;
+    }
+    const auto section = data.last(kRemakeSumsSize);
+    if (!std::ranges::equal(section.first(kSectionHead), kHead)) {
+        return std::nullopt;
+    }
+    Sha256Digest out{};
+    std::ranges::copy(section.subspan(kSectionHead), out.begin());
+    return out;
+}
+
 Expected<RemakeSave, RemakeError> parse_remake_save(std::span<const std::uint8_t> data, std::string_view name,
                                                     RemakeReadOptions options) {
     return Parser{data, name, options}.run();
@@ -2173,7 +2188,7 @@ Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::p
 Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path, const RemakeSave& save,
                                                             Bytes* written) {
     const std::string name = path_to_generic_text(path);
-    const auto bytes = serialize_remake_save(save, name);
+    auto bytes = serialize_remake_save(save, name);
     if (!bytes) {
         return Unexpected{bytes.error()};
     }
@@ -2182,10 +2197,11 @@ Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesyste
     }
     OPENMOO2_LOG_DEBUG("save", "Remake save '{}' written: {} bytes through a temporary file", log::path_str(path),
                        bytes->size());
+    const auto size = static_cast<std::uint64_t>(bytes->size());
     if (written != nullptr) {
-        *written = *bytes;
+        *written = std::move(*bytes);
     }
-    return static_cast<std::uint64_t>(bytes->size());
+    return size;
 }
 
 }  // namespace openmoo2::save

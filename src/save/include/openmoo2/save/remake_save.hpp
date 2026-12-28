@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 
@@ -194,6 +195,10 @@ struct RemakeSave {
 
 // True when `data` starts with the magic (no other check).
 [[nodiscard]] bool is_remake_save(std::span<const std::uint8_t> data) noexcept;
+// The SHA-256 a Remake save carries in its last section, about everything before that section: read only, not
+// compared. Nothing when the bytes are no Remake save or do not end with it.
+inline constexpr std::size_t kRemakeSumsSize = 40;  // of that section
+[[nodiscard]] std::optional<Sha256Digest> remake_save_sum(std::span<const std::uint8_t> data);
 
 // Limits of the reader.
 struct RemakeReadOptions {

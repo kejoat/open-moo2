@@ -33,7 +33,11 @@ void Sha256::reset() noexcept {
 }
 
 void Sha256::block(const std::uint8_t* data) noexcept {
-    std::array<std::uint32_t, 64> w{};
+    // Through pointers: a build with checked access else asks at some 400 places for each 64 bytes, and in a long game
+    // this is most of what a save costs (#1954). Every number below is smaller than 64.
+    std::array<std::uint32_t, 64> words{};
+    std::uint32_t* const w = words.data();
+    const std::uint32_t* const round = kRound.data();
     for (std::size_t i = 0; i < 16; ++i) {
         w[i] = (std::uint32_t{data[i * 4]} << 24U) | (std::uint32_t{data[i * 4 + 1]} << 16U) |
                (std::uint32_t{data[i * 4 + 2]} << 8U) | std::uint32_t{data[i * 4 + 3]};
@@ -47,7 +51,7 @@ void Sha256::block(const std::uint8_t* data) noexcept {
     for (std::size_t i = 0; i < 64; ++i) {
         const std::uint32_t s1 = std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25);
         const std::uint32_t ch = (e & f) ^ (~e & g);
-        const std::uint32_t t1 = h + s1 + ch + kRound[i] + w[i];
+        const std::uint32_t t1 = h + s1 + ch + round[i] + w[i];
         const std::uint32_t s0 = std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22);
         const std::uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
         const std::uint32_t t2 = s0 + maj;
