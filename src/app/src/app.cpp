@@ -5741,16 +5741,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     DisplayKeeper keeper(window, display_start);
     const bool silent = stays_silent(options, platform::mute_requested_by_environment());
     // Declared after the platform and before the stack: players close the sink when the stack goes away.
-    std::unique_ptr<audio::AudioSink> sink;
-    {
-        std::unique_ptr<audio::AudioSink> device;
-        if (silent) {
-            device = std::make_unique<audio::NullSink>();
-        } else {
-            device = std::make_unique<platform::AudioStream>();
-        }
-        sink = std::make_unique<audio::VolumeSink>(std::move(device), volumes_of(comfort).films);
-    }
+    const SoundSystem sound_system = sound_of_player(silent, classic_mode);
+    const std::unique_ptr<audio::AudioSink> sink =
+        std::make_unique<audio::VolumeSink>(sound_system.stream(), volumes_of(comfort).films);
     session.audio_sink = sink.get();
     session.video_fit = video_fit(cli_options, comfort);
     session.video_pace = video_pace(session, comfort);
@@ -5841,7 +5834,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // Music and sound effects of the game (#206): the screens' cues and the game's actions go to GameAudio, which tells
     // GameSound what to play. --mute, OPENMOO2_MUTE and headless runs use silent sinks (the decisions are still logged
     // at info level). Declared after the session: it reads the music and sounds from the session's data files.
-    GameSound game_sound(session.files.get(), silent, volumes_of(comfort));
+    GameSound game_sound(session.files.get(), sound_system, volumes_of(comfort));
     game_sound.watch_film(sink.get());
     // The choice among the tracks comes from the clock, as in the original; a test run always hears the same.
     const auto clock = std::chrono::system_clock::now().time_since_epoch();

@@ -15,9 +15,25 @@ namespace openmoo2::platform {
 
 void drop_sound_connection();
 
+// One device for many streams (#1876, Remake): the system mixes them, and an audio::Limiter in front of the card keeps
+// the sum from being cut off, however many sound at once. Opened with the first stream that plays. A copy is the same
+// output; its streams keep it alive.
+class SoundOutput {
+public:
+    SoundOutput();
+    [[nodiscard]] std::unique_ptr<audio::AudioSink> stream() const;
+
+    struct Device;  // of audio_stream.cpp
+
+private:
+    std::shared_ptr<Device> device_;
+};
+
+// Without a SoundOutput every stream opens the default device for itself, as Classic does.
 class AudioStream final : public audio::AudioSink {
 public:
     AudioStream();
+    explicit AudioStream(std::shared_ptr<SoundOutput::Device> shared);
     ~AudioStream() override;
 
     [[nodiscard]] bool open(const audio::PcmFormat& format) override;
