@@ -61,7 +61,7 @@ TEST_CASE("own rule tables beyond a limit: the program opens and says which numb
     app::Session session;
     session.rules = *rules;
     session.game_mode = save::SidecarMode::modern;
-    CHECK(app::play_rules(session)->turn.design.stop_sums);
+    CHECK(app::play_rules(session)->design.stop_sums);
     // The program's own tables: nothing to say, and sums as before.
     options.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     limited.clear();
@@ -69,5 +69,5 @@ TEST_CASE("own rule tables beyond a limit: the program opens and says which numb
     REQUIRE(shipped.has_value());
     CHECK(limited.empty());
     session.rules = *shipped;
-    CHECK_FALSE(app::play_rules(session)->turn.design.stop_sums);
+    CHECK_FALSE(app::play_rules(session)->design.stop_sums);
 }
