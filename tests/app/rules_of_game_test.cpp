@@ -253,3 +253,15 @@ TEST_CASE("rules of the game: no tables, and two threads that ask at once", "[ap
     s.rules.reset();
     CHECK(app::play_rules(s) == nullptr);
 }
+
+// Without game data: a game with numbers of its own holds its sums in 16 bits, a game without does not (#1984).
+TEST_CASE("rules of the game: with a mod's numbers the sums stay in 16 bits", "[app][rules]") {
+    const auto raw = tables();
+    app::Session s = playing(raw, {});
+    CHECK_FALSE(app::play_rules(s)->design.stop_sums);
+    CHECK_FALSE(app::play_rules(s)->combat.stop_sums);
+    s.sidecar->rule_changes = RuleChangeLines{std::vector<std::string>{"design.hull 5 0 500"}};
+    REQUIRE(app::play_rules(s)->design.hull[5][0] == 500);
+    CHECK(app::play_rules(s)->design.stop_sums);
+    CHECK(app::play_rules(s)->combat.stop_sums);
+}

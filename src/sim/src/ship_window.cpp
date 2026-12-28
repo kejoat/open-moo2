@@ -71,9 +71,10 @@ void fill(ShipWindowView& v, const RecordTable& players, const RecordTable& lead
     v.drive_parsecs = cell(design.drive, r.u8(0, sf::drive), kParsecs);
     v.computer_attack = cell(design.computer, r.u8(0, sf::computer), kAttack);
     const int hull = cell(design.hull, hull_row(lay, r, station), kHits);
-    v.full_armour = hull + cell(design.armour, r.u8(0, sf::armour_type), kArmourPercent) * hull / 100;
+    v.full_armour = static_cast<int>(
+        within16(design.stop_sums, hull + cell(design.armour, r.u8(0, sf::armour_type), kArmourPercent) * hull / 100));
     if (bit(r, sf::specials, kTripleArmour)) {
-        v.full_armour *= 3;
+        v.full_armour = static_cast<int>(within16(design.stop_sums, v.full_armour * 3));
     }
     for (int k = 0; k < static_cast<int>(v.weapon_kind.size()); ++k) {
         const int id = r.i16(0, sf::weapon(k, sf::w_id));

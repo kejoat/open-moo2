@@ -7,9 +7,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mod_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/sim/rule_limits.hpp"
 #include "openmoo2/sim/ship_design.hpp"
@@ -162,4 +165,119 @@ TEST_CASE("mod limits: the check of a mod tells what a number does not change (#
     CHECK(warnings(R"("newgame.pick_remap.8": 3, "race.stat_amount.1.2": 15)").first == 0);
     CHECK(says(warnings(R"("endgame.pick_codes.0.2": 80)").second, "changes nothing"));
     CHECK(says(warnings(R"("endgame.pick_budget": 12)").second, "changes only the score"));
+}
+
+namespace {
+
+struct Place {
+    std::string_view table;
+    std::uint32_t row, col;
+};
+
+// What a design with one of every part comes to; `ship` says nothing about prices a mod has not touched.
+std::array<std::int64_t, 6> metrics(const DesignRules& rules) {
+    DesignState state;
+    state.players = RecordTable(kDesignPlayerRecord, 4);
+    state.ships = RecordTable(kDesignShipRecord, 1);
+    state.players.w8(0, 0x89F, 5);  // a government without a discount
+    state.players.w8(0, 0x170, 3);  // the technology that adds hull space
+    RecordTable design(kDesignRecord, 1);
+    design.w8(0, 0x10, 5);          // hull
+    design.w8(0, 0x12, 1);          // shield
+    design.w8(0, 0x13, 1);          // drive
+    design.w8(0, 0x15, 1);          // computer
+    design.w8(0, 0x16, 1);          // armour
+    design.w8(0, 0x17, 1 << 3);     // special 3
+    design.w16(0, 0x1C, 5);         // weapon 5 ...
+    design.w8(0, 0x1C + 2, 3);      // ... three of it
+    design.w16(0, 0x1C + 5, 0x1A);  // with one special modifier and two others
+    ShipDesign routines(rules, state);
+    RecordTable t;
+    const std::int64_t cost = routines.cost_of_design(0, design, &t);
+    return {cost,
+            static_cast<std::int64_t>(t.u32(0, 0xED)),  // space used
+            static_cast<std::int64_t>(t.u32(0, 0xE9)),  // hull space
+            routines.design_structure(design, 0),
+            routines.hull_structure(5, 1, 0),
+            routines.refit_price(5, static_cast<int>(cost), 0)};
+}
+
+}  // namespace
+
+TEST_CASE("mod limits: no sum of a design turns into its opposite, at any number a mod may write (#1984)",
+          "[mods][rules]") {
+    const std::vector<Place> places{
+        {"design.hull", 5, 0},       {"design.hull", 5, 1},       {"design.hull", 5, 2},
+        {"design.weapon", 5, 2},     {"design.weapon", 5, 3},     {"design.weapon_mod", 1, 1},
+        {"design.weapon_mod", 1, 2}, {"design.weapon_mod", 3, 1}, {"design.weapon_mod", 3, 2},
+        {"design.weapon_mod", 4, 1}, {"design.weapon_mod", 4, 2}, {"design.armour", 1, 1},
+        {"design.armour", 1, 2},     {"design.shield", 1, 6},     {"design.shield", 1, 12},
+        {"design.computer", 1, 6},   {"design.drive", 1, 6},      {"design.drive", 1, 12},
+        {"design.special", 3, 6},    {"design.special", 3, 12}};
+    const sim::RuleLimits& limits = test::shipped_limits();
+    // Alone and with each of the others at its highest, so every two that meet in one sum meet at their ends.
+    for (std::size_t partner = 0; partner <= places.size(); ++partner) {
+        for (std::size_t at = 0; at < places.size(); ++at) {
+            const Place& p = places[at];
+            const std::int32_t highest = p.table == "design.hull" && p.col == 0 ? 20000 : 32767;
+            std::array<std::int64_t, 6> before{};
+            for (const std::int32_t value : {0, 1, 300, 8000, 16000, highest - 1, highest}) {
+                RuleFile file = *test::shipped_rules().numbers;
+                const auto put = [&file](const Place& where, std::int32_t v) {
+                    RuleTable& t = file.tables.find(where.table)->second;
+                    t.values[(std::size_t{where.row} * t.cols) + where.col] = v;
+                };
+                if (partner < places.size()) {
+                    const Place& other = places[partner];
+                    put(other, other.table == "design.hull" && other.col == 0 ? 20000 : 32767);
+                }
+                put(p, std::min(value, limits.find(p.table)->second.highest));
+                auto read = content::game_rules_of(std::move(file));
+                REQUIRE(read.has_value());
+                read->design.stop_sums = true;
+                const auto now = metrics(read->design);
+                for (std::size_t m = 0; m < now.size(); ++m) {
+                    CAPTURE(p.table, p.col, value, partner, m, now[m], before[m]);
+                    REQUIRE(now[m] >= before[m]);
+                }
+                before = now;
+            }
+        }
+    }
+}
+
+TEST_CASE("mod limits: a mod's reduction stays one (#1984)", "[mods][rules]") {
+    DesignRules rules = test::shipped_rules().design;
+    const std::int64_t plain = metrics(rules)[0];
+    rules.armour[1][2] = -50;
+    const std::int64_t shipped_sum = metrics(rules)[0];
+    rules.stop_sums = true;
+    CHECK(metrics(rules)[0] == shipped_sum);
+    CHECK(shipped_sum < plain);
+}
+
+TEST_CASE("mod limits: a strong shield stays positive (#1984)", "[mods][rules]") {
+    content::GameRules rules = kept({{"combat.shield_level", 0, 5, 1000}});
+    rules.combat.stop_sums = true;
+    CombatState state;
+    state.ships = RecordTable(0x200, 2);
+    state.ships.w8(1, sf::shield_type, 5);
+    state.ships.w8(1, sf::hull_class, 8);
+    const Combat combat(state, rules.combat);
+    CHECK(combat.shield_strength(1) == 32767);
+}
+
+TEST_CASE("mod limits: a game with more leaders than the screen shows hires none until there is room (#1985)",
+          "[mods][rules]") {
+    const content::GameRules rules = kept({{"leaders.max_per_kind", 0, 0, 6}});
+    LeaderState state;
+    for (int lid = 0; lid < 6; ++lid) {
+        state.leaders.w8(lid, 0x3A, 1);  // serves empire 1
+        state.leaders.w8(lid, 0x39, 0);  // idle
+    }
+    state.leaders.w8(6, 0x3A, 0xFF);
+    Leaders leaders(state, rules.leaders);
+    REQUIRE(leaders.count_kind(1, 0) >= 6);
+    leaders.commit(6, 1, true);
+    CHECK(state.leaders.u8(6, 0x3A) == 0xFF);
 }

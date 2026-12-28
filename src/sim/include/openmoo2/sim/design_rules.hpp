@@ -12,6 +12,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/kept16.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 
 namespace openmoo2::sim {

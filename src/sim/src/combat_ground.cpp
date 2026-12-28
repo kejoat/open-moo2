@@ -182,10 +182,12 @@ int Combat::resolve_raid(int a, int t, int n) {
     }
     int marines = S.u8(t, sf::marines);
     int raiders = n;
-    const int bonus_a = (fleet_leader_bonus(owner_a, true) + crew_boarding_bonus(a)) & 0xFFFF;
-    const int bonus_t = (fleet_leader_bonus(owner_t, true) + fleet_leader_bonus(owner_t, false) +
-                         has_special(t, sp::security) * 0x14 + crew_boarding_bonus(t)) &
-                        0xFFFF;
+    const int bonus_a =
+        static_cast<int>(within16(r_.stop_sums, fleet_leader_bonus(owner_a, true) + crew_boarding_bonus(a)) & 0xFFFF);
+    const int bonus_t =
+        static_cast<int>(within16(r_.stop_sums, fleet_leader_bonus(owner_t, true) + fleet_leader_bonus(owner_t, false) +
+                                                    has_special(t, sp::security) * 0x14 + crew_boarding_bonus(t)) &
+                         0xFFFF);
     auto [sa, sb] = ground::board_setup(r_, s_.players, s_.ground_level, owner_a, s16(n), s16(bonus_a), owner_t,
                                         marines, s16(bonus_t));
     const int strength_a = ground::word(sa, 4);

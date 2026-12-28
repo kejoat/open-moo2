@@ -12,6 +12,7 @@
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/damage_fixes.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/kept16.hpp"
 
 namespace openmoo2::sim {
 
@@ -47,6 +48,7 @@ struct CombatRules {
     std::array<std::int32_t, 9>
         net_chance{};  // by hull class: percent chance that the defender's minefield hits a ship
     std::array<std::int32_t, 6> computer_attack{};
+    bool stop_sums = false;  // the game has numbers of its own (mods): sums stay in 16 bits (#1984, kept16.hpp)
     std::array<std::int32_t, 7> armour_bonus{};  // hit point bonus percent by armour type
     RuleMatrix<9, 6> hull{};                     // by hull class: beams, missiles, specials, bombs, defence, hit points
     RuleMatrix<kCombatComponentCount, 2> component{};  // by ship component: kind, value

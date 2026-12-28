@@ -24,7 +24,10 @@ part of the program and cannot be changed.
 A few places of a table allow less than the table as a whole, and `mod check` says so: the divisor of a skill (`leaders.skill.N.3`) is at least 1, the lowest
 damage of a weapon is not above its highest one (raise `combat.weapons.N.4` together with `.3`), and every armour leaves some hit points.
 The price of a hull (`design.hull.N.0`) is at most 20000, a technology has a number from 0 to 211, and each of the eight research branches stands
-once in `research.column_order`. The `design` numbers end at 32767, and with a mod the sum of a ship's price or hit points stops there too.
+once in `research.column_order`. The `design` numbers end at 32767, and with a mod every sum made of them or of the battle's numbers stops there
+(prices and hit points never fall below 0; a reduction stays one). Some are kept in one byte and end earlier: the marines and the weapon counts
+of a hull (`design.hull.N.3` to `.7`) at 127, the speeds of a drive (`design.drive.N.13` to `.24`) at 120, its parsecs (`.25`) at 250.
+`design.ai_weights`, `ai_devices`, `ai_wish` and `weapon_flags` are no prices or sizes and keep their wider limits.
 
 A game that was saved with a number that is no longer allowed still opens: the number is limited, and the log says so.
 

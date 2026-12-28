@@ -388,6 +388,7 @@ public:
     // ---- damage to a ship (section 5) ----
     // Strength of one shield facing; one hit on ship t from one side.
     [[nodiscard]] int shield_strength(int i) const;
+    [[nodiscard]] bool stops_sums() const noexcept { return r_.stop_sums; }  // CombatRules::stop_sums
     ShipDamageResult ship_damage(int t, int dmg, int facing, int mods, int wflags, int doubler, int bypass,
                                  int drive_first);
     // Marines lost, internal points, how a ship is dead (0 alive), weighted index, the system hit, damage to it, stasis
