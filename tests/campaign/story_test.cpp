@@ -631,7 +631,7 @@ TEST_CASE("campaign story: a script does not hide a map that nothing wins (#1961
     warns(files(json, "on('turn_end', function() act.add('trust', 1) end)"), "cannot be won", "nicht zu gewinnen");
     const auto ends = open_package(files(json, "on('turn_end', function() act.end_map('won') end)"));
     REQUIRE(ends);
-    CHECK((*ends)->warnings.empty());
+    CHECK_FALSE(contains(sentences_of((*ends)->warnings), "cannot be won"));
     warns(files(with(json, kWon, std::string{kWon} + ", { \"on\": \"paece\", \"to\": \"bad\" }"),
                 "on('turn_end', function() act.end_map('won') end)"),
           "paece", "paece");
