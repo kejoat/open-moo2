@@ -953,3 +953,21 @@ TEST_CASE("campaign game: a hidden goal that is missed is no matter of time (#12
     INFO(text);
     CHECK(contains(text, "- Defeat: A goal for the victory was missed"));
 }
+
+TEST_CASE("campaign: a map that took one turn says so in the box of the end (#1842)", "[app][campaign]") {
+    const auto package = campaign::open_package(test::small_files());
+    REQUIRE(package);
+    campaign::Run run;
+    run.station = "good";
+    run.results = {{.station = "first", .turns = 1, .points = 1}};
+    app::Session session;
+    const auto said = [&](Language language) {
+        session.language = language;
+        const auto boxes = app::ending_boxes(session, **package, run);
+        REQUIRE_FALSE(boxes.empty());
+        return boxes.back().text;
+    };
+    INFO(said(Language::english));
+    CHECK(said(Language::english).find(": 1 turn, 1 point\n") != std::string::npos);
+    CHECK(said(Language::german).find(": 1 Spielzug, 1 Punkt\n") != std::string::npos);
+}

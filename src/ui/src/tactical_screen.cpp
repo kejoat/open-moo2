@@ -2123,7 +2123,6 @@ ScreenHelp TacticalScreen::help() const {
     const bool listed = listed_specials();
     TacticalPanel panel =
         tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, listed, target());
-    panel.shorten_names = r.shorten_names;
     // A hidden ship's lists have no help either: it would name them.
     const bool secret = r.comforts != nullptr && r.comforts->battle_hide_cloaked &&
                         hide_battle_turn(panel, r.state, shown, setup_.viewer, r.language);
@@ -2178,6 +2177,7 @@ void TacticalScreen::draw(Surface& surface) {
     art.tab = specials_;
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
     art.hide_cloaked = r.comforts != nullptr && r.comforts->battle_hide_cloaked;
+    art.shorten_names = r.shorten_names;
     const BattleTilePlan plan = tiles();
     art.windows = {
         plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, waiting_.at(r.state.current),

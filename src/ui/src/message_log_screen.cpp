@@ -84,6 +84,9 @@ std::string log_message_help(const TurnEvent& event, Language language) {
         return text;
     }
     text.erase(text.find_last_not_of(' ') + 1);
+    if (text.ends_with(',')) {
+        text += " ...";  // a part of a long message: it goes on in the next line
+    }
     if (!text.empty()) {
         text += std::string_view{".!?:"}.find(text.back()) == std::string_view::npos ? ". " : " ";
     }

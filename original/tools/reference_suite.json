@@ -39,7 +39,9 @@
    "id": "languages",
    "why": "a copy with the texts of all five languages: files, letters, credits and sentences of each (#1565)",
    "tests": [
-    "languages: every one of the data*"
+    "languages: every one of the data*",
+    "tactical screen: a long weapon name stays in the list of the panel*",
+    "encyclopedia: the names of its list have no blanks at an end*"
    ],
    "env": {
     "MOO2_LBX_DIR": "install:1.31-fr"

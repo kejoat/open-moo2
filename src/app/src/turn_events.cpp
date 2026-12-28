@@ -750,6 +750,11 @@ bool take_known(std::vector<std::string>& known, const TurnEvent& event) {
         e.number = 0;
         return event_to_line(e);
     };
+    // A log of a version before holds a long message as one line, cut.
+    if (const auto whole = std::ranges::find(known, words(event)); whole != known.end()) {
+        known.erase(whole);
+        return true;
+    }
     // A long message stands in the log in parts: it is known when all of them are.
     std::vector<std::string> left = known;
     for (std::string& text : message_parts(event.text)) {

@@ -340,8 +340,8 @@ The first run is never changed.
   around them.
 - Line breaks are free, a line `---` starts a new page. There is no other markup, so nothing has to be escaped or
   trusted.
-- Own texts are drawn with the game's fonts where they fit its screens, composed umlauts included; characters those
-  fonts cannot show (é, ñ, Cyrillic) are a question mark, and the checks warn of them (#1745), until a font for long texts is there (step E4 of
+- Own texts are drawn with the game's fonts where they fit its screens, composed umlauts included; accented letters
+  (é, ñ) are shown without their accent unless the game data's own fonts have them, others (Cyrillic) are a question mark, and the checks warn of them (#1745), until a font for long texts is there (step E4 of
   [`campaign-editor-steps.md`](campaign-editor-steps.md)). Dashes, quotation marks and an ellipsis are drawn in their simple form. The signs `] [ { } $ # |`
   look like umlauts with German game data; that is a warning, too.
 
