@@ -50,6 +50,10 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return introduction_ || !warning_.empty() ? std::vector{held_everywhere()} : std::vector<HeldButton>{};
     }
+    // ACCEPT is for good; the introduction and a warning only tell.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return introduction_ || !warning_.empty() ? std::nullopt : std::optional<std::int64_t>{0};
+    }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

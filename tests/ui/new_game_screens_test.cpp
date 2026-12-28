@@ -1912,3 +1912,13 @@ TEST_CASE("game options: only the Italian original calls the smallest galaxy med
     settings.galaxy_size = 1;
     CHECK(texts.value_text(settings, sim::OptionKind::galaxy_size) == "middlo");
 }
+
+TEST_CASE("picks again: ACCEPT binds, the introduction only tells", "[ui][newgame]") {
+    auto art = std::make_shared<ui::PicksAgainArt>();
+    art->sheet = custom_art();
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    ui::PicksAgainScreen screen(art, sim::CustomRace{}, {});
+    CHECK_FALSE(screen.binding_question());
+    (void)screen.handle(key(ui::Key::escape));
+    CHECK(screen.binding_question());
+}

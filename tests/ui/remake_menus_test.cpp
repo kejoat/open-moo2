@@ -17,6 +17,7 @@
 #include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/options_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 using ui::MenuWord;
@@ -524,4 +525,19 @@ TEST_CASE("lost press: GAME menu and options of the Remake (#1507)", "[ui][lost-
         more);
     lost_press::check<ui::OptionsScreen>([&] { return std::make_unique<ui::OptionsScreen>(options_art(), act, act); },
                                          more);
+}
+
+TEST_CASE("game menu of the Remake: a window that opens keeps the choice of the arrows", "[ui][menus]") {
+    ui::GameMenuState state;
+    state.options.animations = false;
+    auto owned = std::make_unique<ui::GameMenuScreen>(game_art(), std::move(state), ui::GameMenuActions{});
+    ui::GameMenuScreen& menu = *owned;
+    ui::ScreenStack stack;
+    stack.push(std::move(owned));
+    (void)menu.handle(key(ui::Key::up));
+    (void)menu.handle(key(ui::Key::up));
+    REQUIRE(menu.state().active == 9U);
+    stack.push(std::make_unique<ui::OptionsScreen>(options_art(), nullptr, nullptr));
+    stack.request(ui::Transition::pop());
+    CHECK(menu.state().active == 9U);
 }

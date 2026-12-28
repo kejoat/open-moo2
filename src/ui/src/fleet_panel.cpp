@@ -804,8 +804,9 @@ Transition FleetPanel::handle(const InputEvent& event) {
         hover(std::nullopt);
         return close();
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        map_press_ = false;
+    if ((event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::mouse_up) &&
+        event.button == MouseButton::left) {
+        map_press_ = false;  // the stack has asked drag_from() by now
     }
     if (pull_aside(event)) {
         return Transition::stay();

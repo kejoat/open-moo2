@@ -267,7 +267,9 @@ or middle press while the left button holds a button does not take that click aw
 closes the options panel of a battle, the arrow keys move the boarding slider, and letting go of the click that decided a ground combat does not leave it.
 **When the window loses the focus** no button is held any more (both modes, #1507; the original has no such moment): `ScreenStack::forget_press` clears its own
 presses and calls `Screen::press_lost` on every screen, which orders, closes and stores nothing and ends a drag where it stands. A release without its press is
-dropped. A window that opens over another one does the same to the ones below (#1861). A new screen that remembers a press needs both, `press_lost` and the check of `tests/ui/lost_press.hpp`; `lost_press_test.cpp` finds it if not.
+dropped. In the Remake a window that opens over another one does the same to the ones below (#1861). Classic
+keeps what it did before, also the end of the freighter slider and of a held spy mode at the release of any button; the original was not looked at for
+these. A new screen that remembers a press needs both, `press_lost` and the check of `tests/ui/lost_press.hpp`; `lost_press_test.cpp` finds it if not.
 In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
 closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).

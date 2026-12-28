@@ -722,10 +722,13 @@ Transition GameMenuScreen::release(render::Point at) {
 // The left button is not held any more, and nothing was clicked.
 void GameMenuScreen::press_lost() {
     end_drag();
-    holding_ = held_pager_ = held_outside_ = false;
+    const bool by_mouse = std::exchange(holding_, false);
+    held_pager_ = held_outside_ = false;
     held_row_.reset();
     state_.pressed.reset();
-    state_.active.reset();
+    if (by_mouse) {
+        state_.active.reset();  // else the arrow keys have chosen it
+    }
     other_opens();  // the marking of a name
 }
 

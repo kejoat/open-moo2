@@ -212,6 +212,10 @@ public:
     // By the screen stack before each input: what the fields of the Remake work with (text_edit.hpp); null in Classic,
     // where names are typed as in the original.
     void set_text_tools(const TextTools* tools) noexcept { text_tools_ = tools; }
+    // By the screen stack before each input: whether the Remake's rules for the mouse hold (off in Classic, and for a
+    // screen that is asked directly).
+    void set_remake_input(bool on) noexcept { remake_input_ = on; }
+    [[nodiscard]] bool remake_input() const noexcept { return remake_input_; }
     // It wants every small step of a touch pad (InputEvent::wheel_part), also those that make no whole row (`wheel` 0).
     [[nodiscard]] virtual bool takes_wheel_parts() const noexcept { return false; }
     // An opaque screen paints every pixel of the surface, so the screens below it are not drawn. Popups return false.
@@ -538,6 +542,7 @@ protected:
 
 private:
     const TextTools* text_tools_ = nullptr;
+    bool remake_input_ = false;
     std::optional<std::size_t> marked_{};
     std::optional<std::int64_t> marked_name_{};  // MarkFields::names
     std::uint32_t marks_forgotten_ = 0;
