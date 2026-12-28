@@ -437,4 +437,17 @@ std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> regis
     return std::move(list.on);
 }
 
+std::vector<std::string> imported_options(std::span<const RuleOptionDef> registry,
+                                          const std::vector<std::string>& classic) {
+    std::vector<std::string> out = usable_names(registry, classic);
+    std::erase_if(out, classic_only);
+    for (const RuleOptionDef& d : registry) {
+        if (d.remake_always && !has(out, d.id)) {
+            out.emplace_back(d.id);
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
 }  // namespace openmoo2::sim

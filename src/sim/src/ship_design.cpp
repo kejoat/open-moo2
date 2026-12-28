@@ -1062,6 +1062,22 @@ void ShipDesign::refresh_player_designs(int p) {
     }
 }
 
+void ShipDesign::reprice_designs(int p) {
+    // The price routines ask for "the human at the computer" (shields, space, prices): here that is the empire itself.
+    const int seat = s_.current;
+    s_.current = p;
+    for (int j = 0; j < 6; ++j) {
+        const int o = slot_off(p, j);
+        // Without tactical combat the price is the hull class's, and the slot is the class.
+        const std::int64_t cost =
+            s_.tactical_off == 1 ? strategic_design_cost(p, j) : cost_of_design(p, slot_copy(p, j));
+        OPENMOO2_LOG_TRACE("sim", "empire {}: design slot {} costs {} (was {})", p, j, cost,
+                           s_.players.u16(0, o + kDCost));
+        s_.players.w16(0, o + kDCost, cost & 0xFFFF);
+    }
+    s_.current = seat;
+}
+
 void ShipDesign::refresh_ships_in_production(int p) {
     if (s_.players.u8(p, kPlEmpireFlag) != 0) {
         return;

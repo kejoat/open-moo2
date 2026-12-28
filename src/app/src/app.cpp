@@ -1249,7 +1249,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         // What the Remake always did goes on in it too; a game of the Remake has been read that way already (#1030).
         if (save_read->sidecar->mode != save::SidecarMode::modern) {
             save_read->sidecar->options =
-                sim::read_saved_options(sim::rule_option_registry(), save_read->sidecar->options);
+                sim::imported_options(sim::rule_option_registry(), save_read->sidecar->options);
         }
         save_read->sidecar->mode = save::SidecarMode::modern;
     }
