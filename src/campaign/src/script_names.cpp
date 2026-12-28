@@ -268,9 +268,9 @@ Named<sim::CampaignOrder> order_of(const ScriptNames& names, const scripting::Co
         case Function::end_map:
             o.kind = CampaignOrderKind::end_map;
             o.text = text(args, 0);
-            // A way with a condition always has one without behind it (checks.cpp), so the result alone decides.
+            // The flags at the end of the map are not known yet: only a way that hangs on none of them counts.
             if (o.text != sim::kMissionLost && std::ranges::none_of(names.station.links, [&o](const Link& l) {
-                    return l.on.empty() || l.on == o.text;
+                    return (l.on.empty() || l.on == o.text) && !asks_story(l.when);
                 })) {
                 fault = {
                     std::format("no link of the map {} says where the result {} leads", names.station.id, o.text),

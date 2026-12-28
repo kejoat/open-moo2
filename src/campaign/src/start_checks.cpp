@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "checks.hpp"
+#include "openmoo2/campaign/run.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -548,15 +549,6 @@ private:
                  std::format("ob {} hier siegen kann, hängt von den Eigenschaften oder einer anderen Wahl ab", de),
                  true);
         }
-    }
-
-    // Whether a condition asks for a flag or a counter.
-    static bool asks_story(const std::vector<Condition>& list) {
-        return std::ranges::any_of(list, [](const Condition& c) {
-            return (c.asks == Asks::game &&
-                    (c.kind == sim::ConditionKind::flag || c.kind == sim::ConditionKind::counter)) ||
-                   asks_story(c.parts);
-        });
     }
 
     // The results the orders of a map give, but for a defeat.

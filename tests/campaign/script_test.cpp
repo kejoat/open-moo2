@@ -273,6 +273,21 @@ TEST_CASE("campaign script: end_map only with a result that leads somewhere", "[
     CHECK(p.state.result == "lost");
 }
 
+TEST_CASE("campaign script: end_map takes a result only when a way without a flag leads on (#159, #1778)",
+          "[campaign][script]") {
+    constexpr std::string_view kLinks = R"("links": [{ "on": "won", "to": "good" }, )";
+    constexpr std::string_view kMet = R"({ "when": { "is": "flag", "variable": "met" }, "to": "good" }, )";
+    for (const bool sure : {false, true}) {
+        CAPTURE(sure);
+        const std::string more = std::string{kLinks} + std::string{kMet} + (sure ? R"({ "to": "bad" }, )" : "");
+        Played p(R"lua(on("turn_end", function() act.end_map("peace") end))lua",
+                 test::with(with_script(), kLinks, more));
+        (void)p.begin();
+        CHECK_FALSE(stopped(p.turn()));
+        CHECK(p.state.result == (sure ? "peace" : ""));
+    }
+}
+
 TEST_CASE("campaign script: every question is answered, every wrong name ends the script", "[campaign][script]") {
     const std::vector<std::string> right{
         "game.eliminated('third') == true",
