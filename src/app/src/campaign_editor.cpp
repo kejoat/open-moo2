@@ -139,7 +139,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> screen_of(const Options& opti
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    ui::EditorScreen::Host host;
+    ui::EditorHost host;
     host.play = [&options, &session, desk] { return start_test(options, session, desk); };
     host.leave = [&options, &session] {
         auto list = open_campaign_list(options, session);
@@ -149,8 +149,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> screen_of(const Options& opti
         return show_campaign_boxes(session, {{title, text}}, {});
     };
     host.new_seed = clock_seed;
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::EditorScreen>(
-        std::move(*art), names_of_races(session), std::move(desk), session.language, std::move(host))};
+    return ui::open_editor_page(std::move(*art), names_of_races(session), std::move(desk), session.language,
+                                std::move(host));
 }
 
 // From the test game to the page it was started from.
@@ -236,6 +236,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_editor(
             return say(work.error().en, work.error().de);
         }
         desk->work = std::move(*work);
+        // The guide for one map; everything else is a picture of several stations.
+        if (!desk->work->guide_shows_all()) {
+            desk->place.page = ui::EditorPage::chart;
+        }
     } else {
         auto work = editor::Work::begin(session.language == Language::german ? "de" : "en", campaigns,
                                         options.seed.value_or(clock_seed()), look);

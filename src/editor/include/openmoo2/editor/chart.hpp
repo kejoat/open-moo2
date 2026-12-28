@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The chart of a campaign (docs/design/campaign-editor-steps.md section 3.13, #1948): its stations, the ways between
+// them and where each stands in the picture. It is read out of the document and never kept beside it. What this program
+// cannot change here is still shown and marked as made by hand.
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/editor/document.hpp"
+#include "openmoo2/editor/storage.hpp"
+
+namespace openmoo2::editor {
+
+enum class StationKind : std::uint8_t {
+    map,
+    scene,   // pages of text ("sequence" in the file)
+    choice,  // the player decides
+    ending,
+    unknown,  // of a newer version
+};
+
+enum class WayKind : std::uint8_t {
+    start,   // of the campaign
+    won,     // a map
+    lost,    // the same; without a target the player tries the map again
+    result,  // another result of a map, written by hand
+    next,    // a scene goes on
+    answer,  // of a choice
+};
+
+// One way on. The ways everybody expects are there, too, when the file does not have them yet.
+struct ChartWay {
+    WayKind kind = WayKind::next;
+    std::string name{};  // the text of an answer, the name of a result
+    Words only_if{};     // its condition in plain words, empty = none
+    std::string to{};    // the id of a station, "" = it leads nowhere
+    Path at{};           // the link, the answer or the start; empty = not in the file yet
+    // Whether the story stops here.
+    [[nodiscard]] bool open() const noexcept { return to.empty() && kind != WayKind::lost; }
+};
+
+// A place in the grid of the chart.
+struct Cell {
+    int column = 0, row = 0;
+    friend bool operator==(const Cell&, const Cell&) = default;
+    friend auto operator<=>(const Cell&, const Cell&) = default;
+};
+
+struct ChartStation {
+    std::string id{}, title{};
+    StationKind kind = StationKind::map;
+    std::size_t node = 0;  // its number in the file
+    Cell cell{};
+    std::vector<ChartWay> ways{};
+    std::size_t pages = 0;  // of a scene or an ending
+    bool victory = true;    // an ending
+    bool by_hand = false;   // it has parts that this page keeps as they are
+};
+
+struct Chart {
+    std::vector<ChartStation> stations{};  // in the order of the file
+    std::vector<ChartWay> start{};         // one, or several with conditions
+    std::size_t maps = 0;
+    bool by_hand = false;  // the campaign has parts of its own that no page shows (a script, things it remembers ...)
+    [[nodiscard]] const ChartStation* find(std::string_view id) const noexcept;
+};
+
+// One of the ways: of a station, or of the start of the campaign (station "").
+struct WayRef {
+    std::string station{};
+    std::size_t way = 0;
+    friend bool operator==(const WayRef&, const WayRef&) = default;
+};
+[[nodiscard]] const ChartWay* find_way(const Chart& chart, const WayRef& ref) noexcept;
+
+[[nodiscard]] Chart read_chart(const Document& document);
+// The ways that lead to a station.
+[[nodiscard]] std::vector<WayRef> ways_to(const Chart& chart, std::string_view station);
+// By station whether the story can come there.
+[[nodiscard]] std::vector<bool> reached(const Chart& chart);
+// Whether the way may lead to the station; else why not (a circle).
+[[nodiscard]] std::optional<Words> why_not(const Chart& chart, const WayRef& way, std::string_view to);
+// The station and all from which the story can come to it: no way of its own may lead there.
+[[nodiscard]] std::set<std::string, std::less<>> before(const Chart& chart, std::string_view station);
+// The stations in the order of the way, each after those that lead to it: for a list instead of the picture.
+[[nodiscard]] std::vector<std::size_t> in_order(const Chart& chart);
+// Places by the way through the story, for a file that has none.
+[[nodiscard]] std::vector<Cell> arranged_cells(const Chart& chart);
+
+// The texts of a station.
+struct ChartText {
+    Path at{};  // where the words stand; empty = there is no such text
+    std::string words{};
+    Words only_if{};  // of a page that not everybody sees
+};
+[[nodiscard]] ChartText title_of(const Document& document, const ChartStation& station);
+// The question of a choice, else page `number` of a scene or an ending.
+[[nodiscard]] ChartText page_of(const Document& document, const ChartStation& station, std::size_t number = 0);
+[[nodiscard]] ChartText answer_of(const Document& document, const ChartStation& station, std::size_t number);
+
+// "a map", "eine Karte" ...
+[[nodiscard]] Words kind_words(StationKind kind);
+
+}  // namespace openmoo2::editor

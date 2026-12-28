@@ -163,6 +163,12 @@ openmoo2_add_module(ui
         src/console_frame.cpp
         src/editor_console.cpp
         src/editor_console_draw.cpp
+        src/editor_parts.cpp
+        src/editor_chart.cpp
+        src/editor_chart_draw.cpp
+        src/editor_chart_places.cpp
+        src/chart_art.cpp
+        src/chart_ways.cpp
         src/reading_font.cpp
         src/star_map.cpp
         src/message_log_screen.cpp

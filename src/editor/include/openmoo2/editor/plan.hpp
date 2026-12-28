@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// A campaign as the guide of the editor shows it (docs/design/campaign-editor-steps.md sections 1 and 4, #1638): one
-// map and one ending. It is only another way to look at the document: read_plan() takes it out of the files,
-// change_plan() writes what differs back as one step to undo, and whatever else stands in the files stays as it is.
+// A map as the guide of the editor shows it (docs/design/campaign-editor-steps.md sections 1 and 4, #1638): with the
+// ending behind it, when there is one. It is only another way to look at the document: read_plan() takes it out of the
+// files, change_plan() writes what differs back as one step to undo, and whatever else stands in the files stays as it
+// is.
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -59,6 +60,8 @@ inline constexpr std::size_t kMostTasks = 5;  // as many as the page has room fo
 inline constexpr int kMostTurns = 999, kMostMoney = 99999, kMostSystems = 72;
 
 struct Plan {
+    std::string map = "map";      // the id of the station
+    bool ends = true;             // a victory leads to an ending; without one `end` says nothing
     std::string language = "en";  // of the author's words
     std::string title{};
     int race = 0;  // the player's
@@ -75,17 +78,19 @@ struct Plan {
 // which never changes. The error: why the plan makes no campaign.
 [[nodiscard]] Expected<Document, std::string> new_document(const Plan& plan, std::string_view id = "own.campaign");
 
-// The plan of a document. The error says, for its author, why the guide cannot show it: it has more than one map, or
-// something the guide would lose.
-[[nodiscard]] Expected<Plan, Words> read_plan(const Document& document);
+// The plan of the map with this id, "" = of the only one. The error says, for its author, why the guide cannot show it:
+// there is more than one map to choose from, or something the guide would lose.
+[[nodiscard]] Expected<Plan, Words> read_plan(const Document& document, std::string_view station = {});
+// What makes the map say what `to` says; the map is the one `to` names.
+[[nodiscard]] Expected<std::vector<Command>, std::string> plan_changes(const Document& document, const Plan& to);
 // Makes the document say what `to` says, as one step with this name; nothing happens when it does already.
 [[nodiscard]] ChangeResult change_plan(Document& document, std::string step, const Plan& to);
 
 // Where the words stand, for Document::type.
 [[nodiscard]] Path title_path(const Document& document);
-[[nodiscard]] Path begin_path(const Document& document);
-[[nodiscard]] Path end_path(const Document& document);
-[[nodiscard]] Path name_path(const Document& document, std::string_view place);
+[[nodiscard]] Path begin_path(const Document& document, std::string_view map);
+[[nodiscard]] Path end_path(const Document& document, std::string_view map);
+[[nodiscard]] Path name_path(const Document& document, std::string_view place, std::string_view map);
 
 // The id for the next thing of a kind: "rival", "rival_2" ...
 [[nodiscard]] std::string free_id(std::string_view base, const std::vector<std::string>& taken);

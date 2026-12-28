@@ -10,84 +10,74 @@
 #include <optional>
 #include <utility>
 
+#include "json_parts.hpp"
 #include "openmoo2/core/json_write.hpp"
 
 namespace openmoo2::editor {
+
+using namespace parts;
+
 namespace {
 
-constexpr std::string_view kMain = "campaign.json";
 constexpr std::string_view kSettlers = "settlers";  // the design of the second colony ship of a strong opponent
 constexpr std::int64_t kStrongMoney = 300;          // what it has more, in BC
-constexpr std::size_t kNoIndex = static_cast<std::size_t>(-1);
 
-using Member = std::pair<std::string_view, JsonValue>;
-JsonValue object_of(std::vector<Member> members) {
-    JsonValue out;
-    out.type = JsonValue::Type::object;
-    for (Member& m : members) {
-        out.members.push_back({std::string{m.first}, std::move(m.second)});
-    }
-    return out;
-}
-JsonValue empty_list() {
-    JsonValue out;
-    out.type = JsonValue::Type::array;
-    return out;
-}
-
-// ---- looking into a tree ----
-std::string text_in(const JsonValue& v, std::string_view name) {
-    const JsonValue* m = v.find(name);
-    return m != nullptr && m->is_string() ? m->string : std::string{};
-}
-std::optional<std::int64_t> whole_in(const JsonValue& v, std::string_view name) {
-    const JsonValue* m = v.find(name);
-    return m != nullptr && m->is_integer() ? std::optional{m->integer} : std::nullopt;
-}
-const std::vector<JsonValue>& list_in(const JsonValue& v, std::string_view name) {
-    static const std::vector<JsonValue> kNothing;
-    const JsonValue* m = v.find(name);
-    return m != nullptr && m->is_array() ? m->items : kNothing;
-}
-bool only(const JsonValue& v, std::initializer_list<std::string_view> known) {
-    return v.is_object() && std::ranges::all_of(v.members, [&](const JsonMember& m) {
-               return std::ranges::find(known, m.key) != known.end();
-           });
-}
-// The item of a list with this id.
-std::size_t index_of(const std::vector<JsonValue>& list, std::string_view id) {
-    for (std::size_t i = 0; i < list.size(); ++i) {
-        if (text_in(list[i], "id") == id) {
-            return i;
-        }
-    }
-    return kNoIndex;
-}
-
-// Where the parts of a campaign of the guide stand.
+// Where the parts of a map stand that the guide shows.
 struct Parts {
     const JsonValue* file = nullptr;
     const JsonValue* package = nullptr;
     const JsonValue* map = nullptr;
-    const JsonValue* ending = nullptr;
+    const JsonValue* ending = nullptr;  // whose words belong to the map: a victory leads there
     std::size_t map_at = 0;
     std::string words_file{};  // "text/en.json"
     const JsonValue* words = nullptr;
 };
-Parts parts_of(const Document& document) {
+std::string page_text(const std::vector<JsonValue>& pages);
+
+// The ending a victory on the map leads to, without another station between them; null = none of that kind.
+const JsonValue* ending_after(const JsonValue& map, const std::vector<JsonValue>& nodes) {
+    for (const JsonValue& link : list_in(map, "links")) {
+        const std::string on = text_in(link, "on");
+        if ((on == "won" || on.empty()) && link.find("when") == nullptr) {
+            const std::size_t at = index_of(nodes, text_in(link, "to"));
+            return at != kNoIndex && text_in(nodes[at], "kind") == "ending" ? &nodes[at] : nullptr;
+        }
+    }
+    return nullptr;
+}
+
+// The parts of the map with this id; "" = of the only one.
+Parts parts_of(const Document& document, std::string_view station) {
     Parts out;
     out.file = document.find({std::string{kMain}});
     if (out.file == nullptr) {
         return out;
     }
-    const std::vector<JsonValue>& nodes = list_in(*out.file, "nodes");
+    const std::vector<JsonValue>& nodes = list_in(*out.file, kStations);
+    std::size_t maps = 0;
+    const JsonValue* first_ending = nullptr;
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         const std::string kind = text_in(nodes[i], "kind");
-        if (kind == "map" && out.map == nullptr) {
-            out.map = &nodes[i];
-            out.map_at = i;
-        } else if (kind == "ending" && out.ending == nullptr) {
-            out.ending = &nodes[i];
+        if (kind == "map") {
+            ++maps;
+            if (out.map == nullptr && (station.empty() || text_in(nodes[i], "id") == station)) {
+                out.map = &nodes[i];
+                out.map_at = i;
+            }
+        } else if (kind == "ending" && first_ending == nullptr) {
+            first_ending = &nodes[i];
+        }
+    }
+    if (station.empty() && maps != 1) {
+        out.map = nullptr;
+    }
+    if (out.map != nullptr) {
+        out.ending = ending_after(*out.map, nodes);
+        // Round a single map somebody has written more (#1778): the first ending belongs to it.
+        out.ending = out.ending == nullptr && maps == 1 ? first_ending : out.ending;
+        if (out.ending != nullptr &&
+            (text_in(*out.ending, "result") != "victory" || page_text(list_in(*out.ending, "epilogue")).empty())) {
+            out.ending = nullptr;
         }
     }
     out.package = out.file->find("package");
@@ -324,7 +314,7 @@ public:
           from_(from),
           to_(to),
           player_(text_in(list_in(*parts.map, "empires").front(), "id")),
-          map_{std::string{kMain}, std::string{"nodes"}, parts.map_at} {}
+          map_{std::string{kMain}, std::string{kStations}, parts.map_at} {}
 
     std::vector<Command> all() {
         if (from_.title != to_.title) {
@@ -333,7 +323,7 @@ public:
         if (from_.begin != to_.begin) {
             put_word(page_text(briefing_of(*parts_.map)), to_.begin);
         }
-        if (from_.end != to_.end) {
+        if (from_.end != to_.end && parts_.ending != nullptr) {
             put_word(page_text(list_in(*parts_.ending, "epilogue")), to_.end);
         }
         if (from_.race != to_.race) {
@@ -354,13 +344,22 @@ private:
         out.insert(out.end(), more.begin(), more.end());
         return out;
     }
+    // The name of the text for a new place: another map may have a place with the same id.
+    [[nodiscard]] std::string free_name(const std::string& place) const {
+        std::string name = std::format("place.{}", place);
+        const std::string base = std::format("{}.{}", to_.map, name);
+        for (int n = 1; parts_.words->find(name) != nullptr; ++n) {
+            name = n == 1 ? base : std::format("{}.{}", base, n);
+        }
+        return name;
+    }
     void put_word(const std::string& name, const std::string& text) {
         out_.push_back(set_value({parts_.words_file, name}, text_value(text)));
     }
     // A list that a file written by hand may lack.
     void need_list(const std::string& name) {
         if (parts_.map->find(name) == nullptr && std::ranges::find(made_, name) == made_.end()) {
-            out_.push_back(set_value(in_map({name}), empty_list()));
+            out_.push_back(set_value(in_map({name}), list_of()));
             made_.push_back(name);
         }
     }
@@ -541,7 +540,7 @@ private:
                 need_list("places");
                 std::vector<Member> place{{"id", text_value(s.id)}, {"star", number_value(std::max(s.star, 0))}};
                 if (s.name) {
-                    const std::string name = std::format("place.{}", s.id);
+                    const std::string name = free_name(s.id);
                     place.emplace_back("name", text_value(name));
                     put_word(name, *s.name);
                 }
@@ -604,16 +603,10 @@ Expected<Document, std::string> new_document(const Plan& plan, std::string_view 
     return std::move(*fresh);
 }
 
-Expected<Plan, Words> read_plan(const Document& document) {
-    const Parts p = parts_of(document);
+Expected<Plan, Words> read_plan(const Document& document, std::string_view station) {
+    const Parts p = parts_of(document, station);
     const auto refuse = [] { return Unexpected<Words>{more_than_the_guide()}; };
-    if (p.file == nullptr || p.package == nullptr || p.map == nullptr || p.ending == nullptr || p.words == nullptr) {
-        return refuse();
-    }
-    // What somebody has written round the one map by hand (sequences, choices, more endings) stays as it is (#1778);
-    // the guide goes on changing the map and the first ending.
-    const std::vector<JsonValue>& nodes = list_in(*p.file, "nodes");
-    if (std::ranges::count_if(nodes, [](const JsonValue& n) { return text_in(n, "kind") == "map"; }) != 1) {
+    if (p.file == nullptr || p.package == nullptr || p.map == nullptr || p.words == nullptr) {
         return refuse();
     }
     const JsonValue* galaxy = p.map->find("galaxy");
@@ -627,8 +620,7 @@ Expected<Plan, Words> read_plan(const Document& document) {
                        "goals", "links"}) ||
         !only(*galaxy, {"source", "seed", "size", "age", "tech_level", "fingerprint"}) ||
         text_in(*galaxy, "source") != "generated" || whole_in(*galaxy, "age") != 1 ||
-        whole_in(*galaxy, "tech_level") != 1 || text_in(*p.ending, "result") != "victory" ||
-        page_text(briefing_of(*p.map)).empty() || page_text(list_in(*p.ending, "epilogue")).empty()) {
+        whole_in(*galaxy, "tech_level") != 1 || page_text(briefing_of(*p.map)).empty()) {
         return refuse();
     }
     const auto seed = whole_in(*galaxy, "seed"), size = whole_in(*galaxy, "size");
@@ -636,10 +628,12 @@ Expected<Plan, Words> read_plan(const Document& document) {
         return refuse();
     }
     Plan out;
+    out.map = text_in(*p.map, "id");
+    out.ends = p.ending != nullptr;
     out.language = text_in(*p.package, "default_language");
     out.title = word_of(p, text_in(*p.package, "title"));
     out.begin = word_of(p, page_text(briefing_of(*p.map)));
-    out.end = word_of(p, page_text(list_in(*p.ending, "epilogue")));
+    out.end = out.ends ? word_of(p, page_text(list_in(*p.ending, "epilogue"))) : std::string{};
     out.race = static_cast<int>(*whole_in(*player, "race"));
     out.size = static_cast<int>(*size);
     out.seed = static_cast<std::uint32_t>(*seed);
@@ -680,33 +674,37 @@ Expected<Plan, Words> read_plan(const Document& document) {
     return out;
 }
 
-ChangeResult change_plan(Document& document, std::string step, const Plan& to) {
-    const auto from = read_plan(document);
+Expected<std::vector<Command>, std::string> plan_changes(const Document& document, const Plan& to) {
+    const auto from = read_plan(document, to.map);
     if (!from) {
         return Unexpected<std::string>{from.error().en};
     }
-    const Parts parts = parts_of(document);
-    std::vector<Command> commands = Changes{parts, *from, to}.all();
-    if (commands.empty()) {
-        return std::monostate{};
+    const Parts parts = parts_of(document, to.map);
+    return Changes{parts, *from, to}.all();
+}
+
+ChangeResult change_plan(Document& document, std::string step, const Plan& to) {
+    auto commands = plan_changes(document, to);
+    if (!commands) {
+        return Unexpected<std::string>{commands.error()};
     }
-    return document.change(std::move(step), std::move(commands));
+    return commands->empty() ? ChangeResult{std::monostate{}} : document.change(std::move(step), std::move(*commands));
 }
 
 Path title_path(const Document& document) {
-    const Parts p = parts_of(document);
+    const Parts p = parts_of(document, {});
     return p.package != nullptr ? Path{p.words_file, text_in(*p.package, "title")} : Path{};
 }
-Path begin_path(const Document& document) {
-    const Parts p = parts_of(document);
+Path begin_path(const Document& document, std::string_view map) {
+    const Parts p = parts_of(document, map);
     return p.map != nullptr ? Path{p.words_file, page_text(briefing_of(*p.map))} : Path{};
 }
-Path end_path(const Document& document) {
-    const Parts p = parts_of(document);
+Path end_path(const Document& document, std::string_view map) {
+    const Parts p = parts_of(document, map);
     return p.ending != nullptr ? Path{p.words_file, page_text(list_in(*p.ending, "epilogue"))} : Path{};
 }
-Path name_path(const Document& document, std::string_view place) {
-    const Parts p = parts_of(document);
+Path name_path(const Document& document, std::string_view place, std::string_view map) {
+    const Parts p = parts_of(document, map);
     if (p.map == nullptr) {
         return {};
     }

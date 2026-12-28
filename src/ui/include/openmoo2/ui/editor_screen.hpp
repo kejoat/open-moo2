@@ -36,6 +36,10 @@ namespace openmoo2::ui {
 namespace editor_places {
 struct Places;
 }
+namespace editor_parts {
+struct TypedField;
+class Backdrop;
+}  // namespace editor_parts
 
 inline constexpr std::size_t kEditorRaces = 13;
 
@@ -47,7 +51,9 @@ inline constexpr render::Size kConsoleLargest{4096, 4096};
 enum class ConsoleView : std::uint8_t { map, goals, words };
 
 // Pictures of the pages, all from the player's data.
+struct ChartArt;  // chart_art.hpp
 struct EditorArt {
+    std::shared_ptr<const ChartArt> chart{};
     std::shared_ptr<const ConsoleFrameArt> frame{};  // of the page "console"
     std::shared_ptr<const MetalArt> metal{};
     std::shared_ptr<const TutorialMarkArt> marks{};  // the brackets round a star of the map
@@ -65,13 +71,28 @@ struct EditorNames {
     std::string money = "BC";                       // the unit of the data's language
 };
 
-enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console };
+enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console, chart };
 inline constexpr std::size_t kEditorPages = 5;  // of the guide
+
+// Where the author is on the chart (editor_chart.hpp).
+struct ChartPlace {
+    enum class Tab : std::uint8_t { chart, station, campaign };
+    EditorPage from = EditorPage::chart;  // the page of the guide it was opened from; chart = from the list
+    Tab tab = Tab::chart;   // where the canvas shows one thing at a time; beside the chart one of the other two
+    std::string station{};  // the chosen one
+    std::optional<editor::WayRef> pick{};  // this way is asked for a target
+    std::string aim{};                     // and the keys are at this station
+    std::size_t page = 0, answer = 0;      // of the chosen station
+    int detail = -1;                       // how much a card shows, 0 the most; -1 = by the room there is
+    render::Point scroll{};                // the first column and row of the chart in sight, in pixels
+    std::size_t first_line = 0;            // of the text
+};
 
 // Where the author is. It outlives the screen, so a test game comes back to the same page and the same letter.
 struct EditorPlace {
     EditorPage page = EditorPage::name;
-    EditorPage guide = EditorPage::tasks;  // page "console": the page of the guide it was opened from
+    EditorPage guide = EditorPage::tasks;  // the page "console" and the chart: where they were opened from
+    bool from_chart = false;               // a page of the guide: it shows a map of the chart and leads back there
     ConsoleView view = ConsoleView::goals;
     int finer = 0;                                      // and so many steps finer (below 0: larger) than it begins with
     int focus = 0;                                      // the spot the keys are at
@@ -80,6 +101,14 @@ struct EditorPlace {
     editor::FieldKind field = editor::FieldKind::none;  // ... and its field
     bool after_victory = false;                         // page "words": which of the two texts
     TextEdit edit{};
+    ChartPlace chart{};
+};
+// What the program does for the pages.
+struct EditorHost {
+    std::function<Transition()> play{};   // the campaign as it is now, and back to this desk
+    std::function<Transition()> leave{};  // to the list
+    std::function<Transition(const std::string& title, const std::string& text)> show_box{};
+    std::function<std::uint32_t()> new_seed{};
 };
 // A desk that goes away writes what is not saved yet, whatever ends it: the editor is left, the program ends, an error.
 struct EditorDesk {
@@ -99,12 +128,7 @@ inline constexpr MetalPanel kEditorPanel{{22, 22}, {316, 58}};
 
 class EditorScreen final : public Screen {
 public:
-    struct Host {
-        std::function<Transition()> play{};   // the campaign as it is now, and back to this desk
-        std::function<Transition()> leave{};  // to the list
-        std::function<Transition(const std::string& title, const std::string& text)> show_box{};
-        std::function<std::uint32_t()> new_seed{};
-    };
+    using Host = EditorHost;
     // What can be clicked, or reached with Tab.
     struct Spot {
         enum class Kind : std::uint8_t {
@@ -126,6 +150,11 @@ public:
 
     EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<const EditorNames> names,
                  std::shared_ptr<EditorDesk> desk, Language language, Host host);
+    ~EditorScreen() override;
+    EditorScreen(const EditorScreen&) = delete;
+    EditorScreen& operator=(const EditorScreen&) = delete;
+    EditorScreen(EditorScreen&&) = delete;
+    EditorScreen& operator=(EditorScreen&&) = delete;
 
     [[nodiscard]] std::string_view name() const noexcept override { return kEditorName; }
     [[nodiscard]] bool opaque() const noexcept override { return console_; }
@@ -217,6 +246,8 @@ private:
     [[nodiscard]] const editor::Task* chosen_task() const;
     [[nodiscard]] std::vector<std::string> rival_names() const;
     [[nodiscard]] std::string race_name(int race) const;
+    [[nodiscard]] std::string heading() const;
+    [[nodiscard]] bool shows_end() const;  // the words after the victory belong to this map
     // ---- input ----
     Transition key(const InputEvent& event);
     Transition press(int id);
@@ -246,10 +277,10 @@ private:
     [[nodiscard]] std::optional<Typed> typed() const;  // the text of the focus
     [[nodiscard]] TextRule rule(const Typed& typed) const;
     void store(const Typed& typed);
-    [[nodiscard]] std::vector<TextLine> area_lines() const;
+    [[nodiscard]] const std::string& area_text() const;
+    [[nodiscard]] editor_parts::TypedField area_field(const editor_places::Places& at) const;
+    [[nodiscard]] editor_parts::TypedField typed_field() const;
     void show_cursor();
-    [[nodiscard]] std::size_t area_place(render::Point at) const;
-    [[nodiscard]] std::size_t line_place(render::Point at) const;
     // ---- drawing (editor_draw.cpp) ----
     void draw_page(NativePainter& painter);
     void draw_name(NativePainter& painter);
@@ -262,7 +293,6 @@ private:
     void draw_map(NativePainter& painter, render::Rect area, bool places);
     // Of the page "console" (editor_console_draw.cpp).
     void draw_console(Surface& surface);
-    void draw_sky(NativePainter& painter, render::Rect area);
     void draw_goals(NativePainter& painter, NativePainter& metal, const editor_places::Places& at);
     void draw_open_field(NativePainter& painter, const editor_places::Places& at);
     void draw_area(NativePainter& painter, const editor_places::Places& at);
@@ -284,10 +314,8 @@ private:
     Host host_;
     bool console_ = false;             // this screen shows the page "console", for as long as it is open
     std::array<bool, 2> size_room_{};  // a larger and a finer size are left
-    struct FramePicture;               // the frame and the star field as they were put together last
-    std::shared_ptr<FramePicture> picture_{};
-    struct Sky;
-    std::shared_ptr<Sky> sky_{};
+    std::unique_ptr<editor_parts::Backdrop> backdrop_;
+    std::string map_{};  // the station this page is about
     Heard heard_{};
     bool keys_ = false;          // the last input was a key: the map shows its star, a goal its field
     std::optional<int> held_{};  // the button that is held down
@@ -303,9 +331,15 @@ private:
     std::uint32_t ticks_ = 0;
 };
 
+// The screen for the page the desk is at.
+[[nodiscard]] std::unique_ptr<Screen> open_editor_page(std::shared_ptr<const EditorArt> art,
+                                                       std::shared_ptr<const EditorNames> names,
+                                                       std::shared_ptr<EditorDesk> desk, Language language,
+                                                       EditorHost host);
+
 // The numbers of the spots, for the program's own tests.
 namespace editor_spot {
-inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kTakeIt = 6, kConsole = 7;
+inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kTakeIt = 6, kConsole = 7, kStory = 8;
 inline constexpr int kTitle = 10, kSeat = 20, kRemoveRival = 30, kRace = 40, kStrength = 60;
 inline constexpr int kSize = 80, kNewGalaxy = 90, kGalaxyBefore = 91;
 inline constexpr int kMap = 100, kLess = 101, kMore = 102, kStarName = 103, kRemoveTask = 104, kCard = 110;

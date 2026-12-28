@@ -6,103 +6,26 @@
 #include <algorithm>
 #include <format>
 
+#include "editor_parts.hpp"
 #include "editor_places.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
-#include "openmoo2/ui/map_layout.hpp"
 
 namespace openmoo2::ui {
 
 using namespace editor_spot;
 using namespace editor_places;
+using namespace editor_parts;
 using editor::FieldKind;
 using metal_list::kDim;
 
 namespace {
 
-// Texts on the dark ground of the panel.
-constexpr formats::Vga6 kWords{45, 49, 55}, kFieldWords{58, 60, 63}, kAnswer{32, 60, 28}, kQuiet{30, 33, 38};
-constexpr formats::Vga6 kWarn{62, 60, 26}, kWrong{63, 34, 26};
-constexpr formats::Vga6 kPanelGround{0, 3, 4}, kStripGround{2, 4, 7}, kBoxGround{1, 4, 7}, kChosenGround{3, 8, 18},
-    kAreaGround{1, 2, 4};
-constexpr formats::Vga6 kFieldGround{3, 7, 22}, kOpenGround{8, 17, 46}, kLitGround{14, 30, 62};
-constexpr formats::Vga6 kEdgeDark{5, 6, 8}, kEdgeLight{22, 25, 32}, kChosenEdge{30, 38, 56};
-constexpr formats::Vga6 kMarkGround{8, 17, 46};
 constexpr TextLook kSaved{.font = 2, .shade = {26, 28, 32}, .body = {44, 47, 52}, .hspace = 1};
 constexpr TextLook kNotSaved{.font = 2, .shade = {30, 6, 2}, .body = {63, 28, 18}, .hspace = 1};
 
-// A sunken field with a thin edge.
-void draw_field_ground(NativePainter& painter, render::Rect r, formats::Vga6 ground, formats::Vga6 light) {
-    render::Framebuffer8& pixels = painter.surface().pixels();
-    pixels.fill_rect(r, painter.colour(light));
-    pixels.fill_rect({r.x, r.y, r.w - 1, r.h - 1}, painter.colour(kEdgeDark));
-    pixels.fill_rect({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, painter.colour(ground));
-}
-
-// A piece of a text that is typed, with its part of the marking and with the cursor when that stands in it: a line
-// under its place, as the fields of the game have it.
-void draw_read_part(NativePainter& painter, ReadingInk& ink, render::Point at, const std::string& text,
-                    const TextEdit& edit, TextLine part, bool cursor) {
-    const ReadingFont& font = ink.font();
-    const std::string_view all = text;
-    const auto left_of = [&](std::size_t place) {
-        return font.width(all.substr(part.from, std::min(place, part.to) - part.from));
-    };
-    render::Framebuffer8& pixels = painter.surface().pixels();
-    const auto [from, to] = edit.marked(text);
-    const std::size_t begin = std::max(from, part.from), end = std::min(to, part.to);
-    if (from != to && begin <= end && to > part.from) {
-        // A line break inside the marking shows as a small piece behind the line.
-        const std::int32_t behind = to > part.to && part.to < text.size() ? 4 : 0;
-        const std::int32_t left = left_of(begin);
-        pixels.fill_rect({at.x + left - 1, at.y, left_of(end) - left + 1 + behind, font.pitch()},
-                         painter.colour(kMarkGround));
-    }
-    ink.line(at, all.substr(part.from, part.to - part.from));
-    if (cursor) {
-        const std::size_t place = edit.cursor(text);
-        const std::size_t next = next_sign(text, place);
-        const std::int32_t left = left_of(std::max(place, part.from));
-        const std::int32_t wide = place < part.to ? left_of(next) - left : font.width("n");
-        pixels.fill_rect({at.x + left, at.y + font.base() + 2, std::max(wide, 3), font.height() > 8 ? 2 : 1},
-                         painter.colour(kFieldWords));
-    }
-}
-
 }  // namespace
 
-// The frame as it was put together last: it changes only with the canvas, the title and a held key.
-struct EditorScreen::FramePicture {
-    ConsoleFrame frame{};
-    std::int32_t title = -1;
-    std::optional<std::size_t> held{};
-    WideFrame picture{};
-};
-
-// The star field behind the map, which changes only with the map's place.
-struct EditorScreen::Sky {
-    render::Rect area{};
-    render::Framebuffer8 picture{};
-};
-
-void EditorScreen::draw_sky(NativePainter& painter, render::Rect area) {
-    render::Framebuffer8& pixels = painter.surface().pixels();
-    if (sky_ && sky_->area == area) {
-        pixels.blit(sky_->picture, {area.x, area.y});
-        return;
-    }
-    draw_star_sky(painter, art_->stars, area);
-    sky_ = std::make_shared<Sky>();
-    sky_->area = area;
-    sky_->picture.resize({area.w, area.h});
-    for (std::int32_t y = 0; y < area.h; ++y) {
-        const auto from =
-            pixels.row(area.y + y).subspan(static_cast<std::size_t>(area.x), static_cast<std::size_t>(area.w));
-        std::ranges::copy(from, sky_->picture.row(y).begin());
-    }
-}
-
 void EditorScreen::draw_console_frame(Surface& surface, NativePainter& painter, const Places& at) {
-    const ConsoleFrameArt& art = *art_->frame;
     std::optional<std::size_t> held;
     std::size_t key = 0;
     for (const Spot& s : spots()) {
@@ -113,25 +36,7 @@ void EditorScreen::draw_console_frame(Surface& surface, NativePainter& painter, 
             ++key;
         }
     }
-    const std::int32_t title = console_title_width(painter, at.frame, plan().title);
-    if (!picture_ || !(picture_->frame == at.frame) || picture_->title != title || picture_->held != held) {
-        const PixelImage made = console_frame_picture(art, at.frame, title, held);
-        picture_ = std::make_shared<FramePicture>();
-        picture_->frame = at.frame;
-        picture_->title = title;
-        picture_->held = held;
-        picture_->picture.pixels.resize(made.size);
-        picture_->picture.opaque.assign(made.pixels.size(), 0);
-        const auto to = picture_->picture.pixels.pixels();
-        for (std::size_t i = 0; i < made.pixels.size(); ++i) {
-            if (made.pixels[i] != PixelImage::kClear) {
-                to[i] = static_cast<std::uint8_t>(made.pixels[i]);
-                picture_->picture.opaque[i] = 1;
-            }
-        }
-    }
-    draw_wide_frame(surface.pixels(), picture_->picture);
-    draw_console_title(painter, at.frame, plan().title);
+    backdrop_->draw_frame(surface, painter, *art_->frame, at.frame, heading(), held);
 }
 
 // Each goal in a box of its own; its fields are spots and drawn as such.
@@ -198,19 +103,13 @@ void EditorScreen::draw_open_field(NativePainter& painter, const Places& at) {
 }
 
 void EditorScreen::draw_area(NativePainter& painter, const Places& at) {
-    draw_field_ground(painter, at.area, kAreaGround, kEdgeLight);
-    const std::string& text = place_->after_victory ? plan().end : plan().begin;
-    const std::vector<TextLine> all = area_lines();
-    const std::size_t cursor = line_of(all, place_->edit.cursor(text));
-    ReadingInk ink(painter, *at.font, kFieldWords);
-    const std::size_t end = std::min(all.size(), first_line_ + at.area_lines);
-    for (std::size_t i = std::min(first_line_, end); i < end; ++i) {
-        draw_read_part(painter, ink,
-                       {at.area.x + 4, at.area.y + 2 + static_cast<std::int32_t>(i - first_line_) * at.area_pitch},
-                       text, place_->edit, all[i], place_->focus == kArea && i == cursor);
-    }
-    if (all.size() > at.area_lines) {
-        const std::string more = std::format("{} / {}", end, all.size());
+    const std::string& text = area_text();
+    const TypedField field = area_field(at);
+    const std::size_t count = field.all_lines(text).size();
+    const std::size_t end =
+        draw_read_lines(painter, *at.font, field, text, place_->edit, first_line_, place_->focus == kArea);
+    if (count > at.area_lines) {
+        const std::string more = std::format("{} / {}", end, count);
         painter.text(kDim, {at.area.x + at.area.w, at.area.y + at.area.h + 4}, more, TextPlace::right);
         heard(painter, kDim, more, at.area.w);
     }
@@ -284,18 +183,12 @@ void EditorScreen::draw_console_spot(NativePainter& painter, NativePainter& meta
             break;
         }
         case Spot::Kind::text: {
-            draw_field_ground(painter, s.rect, kAreaGround, kEdgeLight);
-            ReadingInk ink(painter, *at.font, kFieldWords);
             const std::string& text = chosen_task()->name;
             const bool typing = place_->focus == s.id;
-            // A long name shows the part with the cursor; a click counts by the same part.
-            const TextEdit edit = typing ? place_->edit : TextEdit{};
-            const TextWidth width = at.font->measure();
-            const LineView view = line_view(text, edit.cursor(text), s.rect.w - 8, width);
-            const std::int32_t lead = ink.line({s.rect.x + 4, s.rect.y + 2}, view.lead);
-            draw_read_part(painter, ink, {s.rect.x + 4 + lead, s.rect.y + 2}, text, edit, {view.from, view.to}, typing);
+            const std::int32_t width =
+                draw_read_line(painter, *at.font, s.rect, text, typing ? place_->edit : TextEdit{}, typing);
             if (heard_) {
-                heard_(text, lead + width(std::string_view{text}.substr(view.from, view.to - view.from)), s.rect.w - 8);
+                heard_(text, width, s.rect.w - 8);
             }
             break;
         }
