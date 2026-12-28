@@ -715,7 +715,12 @@ std::optional<Words> Work::make_folder() {
         return fault(ec.message());
     }
     std::filesystem::path folder;
-    std::vector<std::string> taken;
+    // Windows makes no folder with the name of a device. The same on every system: a campaign may move.
+    std::vector<std::string> taken{"con", "prn", "aux", "nul"};
+    for (int n = 1; n <= 9; ++n) {
+        taken.push_back(std::format("com{}", n));
+        taken.push_back(std::format("lpt{}", n));
+    }
     for (int n = 0;; ++n) {
         const std::string name = free_id(id_from(plan_.title), taken);
         folder = root / name;
