@@ -1328,7 +1328,7 @@ TEST_CASE("one door: no other place changes the game (#1722)", "[app][one-door]"
         {"last_save.cpp", 2},        // the end of the program: a save is written, and there is none at another computer
         {"new_game.cpp", 1},         // another game
         {"running_rules.cpp", 1},    // refused at another computer
-        {"running_session.hpp", 1},  // a load or a new game that failed: the game of before
+        {"running_session.hpp", 1},  // a load or a new game that failed: the game of before comes back
         {"settings_effects.cpp", 2},
         {"turn_reports.cpp", 2},
         {"turn_run.cpp", 2},  // the turn, only here
