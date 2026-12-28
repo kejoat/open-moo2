@@ -375,7 +375,7 @@ void news_fields(Wire& w, Ref<Wire, SeatNews> news) {
 
 // ---- the copy ----
 
-using Check = std::array<std::uint8_t, 8>;
+using Check = std::array<std::uint8_t, 8>;  // not an empire
 Check check_of(std::span<const std::uint8_t> bytes) {
     Sha256 sha;
     sha.update(bytes);
