@@ -9,6 +9,7 @@
 #include <format>
 #include <limits>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "job_memory.hpp"
@@ -34,6 +35,9 @@ constexpr std::string_view kRoomMagic = "RPL3";
 // it is not packed). Only these need it, so a program from before 2026-12-28 still reads every shorter one.
 constexpr std::string_view kPackedMagic = "RPL4";
 constexpr std::size_t kPackFrom = std::size_t{1} << 20U;  // so many bytes of entries are packed together
+// Packed parts of one recording. This program writes some 130 at most; each costs far more memory than the three bytes
+// it can have in a hostile file.
+constexpr std::size_t kMostPacks = 1000;
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxInTurn = 20'000;  // entries between two ends of a turn: far more than people give orders
 constexpr std::uint64_t kMaxOptions = 1024;
@@ -355,11 +359,33 @@ void put_entry(ReplayBytes& out, const ReplayEntry& e) {
     }
 }
 
-// How many bytes that has, or a few less.
+// How many bytes put_number and put_entry write.
+std::size_t size_of(std::uint64_t value) noexcept {
+    std::size_t out = 1;
+    for (; value >= 0x80; value >>= 7U) {
+        ++out;
+    }
+    return out;
+}
 std::size_t size_of(const ReplayEntry& e) noexcept {
-    constexpr std::size_t kAround = 10, kOfTurn = 36;  // the numbers of every entry, and what only a turn has
-    const bool turn = e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken;
-    return kAround + e.data.size() + (turn ? kOfTurn + e.invader_prices.size() : 0);
+    std::size_t out = 1 + size_of(e.stardate) + size_of(e.rng) + size_of(e.data.size()) + e.data.size();
+    if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
+        out += size_of(e.options) + size_of(static_cast<std::uint64_t>(std::int64_t{e.council_winner} + 1)) + 1 +
+               size_of(e.invader_prices.size()) + e.invader_prices.size() + e.after.size();
+    }
+    return out;
+}
+
+// Whether a reader takes so many entries: in all, and between two ends of a turn.
+bool readable(std::span<const ReplayEntry> entries, std::span<const ReplayEntry> added) noexcept {
+    std::size_t in_turn = 0;
+    const auto takes = [&in_turn](const ReplayEntry& e) {
+        const bool turn = e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken;
+        in_turn = turn ? 0 : in_turn + 1;
+        return in_turn <= kMaxInTurn;
+    };
+    return entries.size() + added.size() <= kMostReplayEntries && std::ranges::all_of(entries, takes) &&
+           std::ranges::all_of(added, takes);
 }
 
 std::shared_ptr<const ReplayPack> packed(const ReplayBytes& bytes, std::size_t entries) {
@@ -501,7 +527,7 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
         const std::uint64_t size = in.number();
         const std::uint64_t packed_size = in.number();
         const std::size_t begin = plain.size();
-        if (!in.ok() || size > kMostReplayBytes - begin) {
+        if (!in.ok() || size == 0 || size > kMostReplayBytes - begin) {
             return damaged("size of a part");
         }
         const auto part = in.take(packed_size == 0 ? size : packed_size);
@@ -510,6 +536,8 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
         }
         if (packed_size == 0) {
             plain.insert(plain.end(), part.begin(), part.end());
+        } else if (parts.size() == kMostPacks) {
+            return damaged("number of packed parts");
         } else if (unpack_bytes(part, static_cast<std::size_t>(size), plain)) {
             parts.push_back({.begin = begin, .end = plain.size(), .packed = part});
         } else {
@@ -544,7 +572,7 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
 void ReplayRecorder::reset() noexcept {
     record_.reset();
     packs_.clear();
-    bytes_ = 0;
+    left_out_ = told_ = false;
     anchor_.reset();
     player_fresh_ = false;
     player_jobs_.reset();
@@ -573,7 +601,7 @@ void ReplayRecorder::start(const Session& session) {
     }
     record_ = std::move(r);
     packs_.clear();
-    bytes_ = 0;
+    left_out_ = told_ = false;
     player_fresh_ = true;
     OPENMOO2_LOG_DEBUG("app", "replay: a recording starts, image {} bytes", r.tables.image_size);
     anchor_ = session.save;
@@ -597,6 +625,9 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
             packs_ = std::move(read->packs);
+            if (packs_.size() > kMostPacks / 2) {
+                packs_.clear();  // not from this program: packed anew, so there is room for all that come
+            }
             anchor_ = session.save;
             const bool unsaved = !rule_option_on(session, "fix.invaders.tables_in_save");
             own_tables_ = unsaved;
@@ -841,14 +872,26 @@ void ReplayRecorder::pack_old() {
                            packs_.back()->bytes.size());
         begin = n;
     }
-    bytes_ = rest;
-    for (const auto& p : packs_) {
-        bytes_ += p->size;
-    }
 }
 
 bool ReplayRecorder::fits() const noexcept {
-    return !record_ || (bytes_ <= kMostReplayBytes && record_->entries.size() <= kMostReplayEntries);
+    if (!record_) {
+        return true;
+    }
+    // As encode() adds it up. Without packed parts it is far below the limit.
+    const std::vector<ReplayEntry>& all = record_->entries;
+    std::size_t size = size_of(all.size()) + std::tuple_size_v<Sha256Digest>;
+    for (const auto& p : packs_) {
+        size += p->size;
+    }
+    for (std::size_t n = packs_.empty() ? 0 : packs_.back()->entries; n < all.size(); ++n) {
+        size += size_of(all[n]);
+    }
+    return size <= kMostReplayBytes && readable(all, {});
+}
+
+bool ReplayRecorder::outgrown() noexcept {
+    return !told_ && (left_out_ || !fits()) && !std::exchange(told_, true);
 }
 
 // The recording to write into a save, brought up to the written state.
@@ -923,12 +966,13 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
         }
         put_part(tail.size(), 0, tail);
     }
-    if (size > kMostReplayBytes || entries + added.size() > kMostReplayEntries) {
+    if (size > kMostReplayBytes || !readable(std::span(all).first(entries), added)) {
         // No load would take it, and it would only cost the game its room in the file.
         OPENMOO2_LOG_WARN("app",
                           "replay: a recording of {} bytes and {} entries is too large for a save (at most {} "
-                          "and {}) and is left out",
-                          size, entries + added.size(), kMostReplayBytes, kMostReplayEntries);
+                          "and {}, and {} entries between two ends of a turn) and is left out",
+                          size, entries + added.size(), kMostReplayBytes, kMostReplayEntries, kMaxInTurn);
+        left_out_ = true;
         return {};
     }
     return out;
@@ -948,6 +992,7 @@ void ReplayRecorder::back_to(const Mark& mark) {
     while (!packs_.empty() && packs_.back()->entries > mark.entries) {
         packs_.pop_back();
     }
+    left_out_ = false;  // it is shorter now
     anchor_ = mark.anchor;
     player_fresh_ = false;
     player_jobs_.reset();

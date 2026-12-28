@@ -820,14 +820,16 @@ void tell_second_place(Session& session) {
                                 "FORTSETZEN im Hauptmenü findet ihn.")});
 }
 
-// The recording is too large for a save from now on (ReplayRecorder::fits). It is lost with the running program only,
-// and the game itself with nothing: one line in the message list, too.
+// The recording is too large for a save from now on. It is lost with the running program only, and the game itself with
+// nothing: one line in the message list, too, under the turn that has just ended.
 void tell_replay_too_large(Session& session) {
-    if (!session.comforts.message_log || !session.save || human_empires(session) != 1) {
+    // Switched off, nobody can watch it and no new one begins (#989). Asked last: it says yes only once.
+    if (!session.comforts.message_log || !session.comforts.replays || !session.save || human_empires(session) != 1 ||
+        !session.replay.outgrown()) {
         return;
     }
     session.log.add(
-        {.turn = static_cast<std::int32_t>(save::full_stardate(*session.save) + 1 - kFirstStardate),
+        {.turn = static_cast<std::int32_t>(save::full_stardate(*session.save) - kFirstStardate),
          .text = tr(session,
                     "The recording of this game has become too large to be saved with it. You can watch it "
                     "until you leave the program; after the next load a new one begins. The game itself is "

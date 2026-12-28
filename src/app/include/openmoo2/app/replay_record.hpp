@@ -175,8 +175,10 @@ public:
     // recorded, and when it is more than anybody would read again (fits).
     [[nodiscard]] ReplayBytes encode(const Session& session, const save::SaveFile& written,
                                      const Mark* until = nullptr) const;
-    // Whether the recording still goes into a save; asked after every turn, so the player can be told once.
+    // Whether the recording still goes into a save, by the same limits as encode() and the reader.
     [[nodiscard]] bool fits() const noexcept;
+    // True once for a recording that no longer does, whatever made it too large: the player is told then.
+    [[nodiscard]] bool outgrown() noexcept;
 
     [[nodiscard]] Mark mark() const;
     void back_to(const Mark& mark);
@@ -209,7 +211,8 @@ private:
     std::optional<ReplayRecord> record_{};
     std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry
     ReplayPacks packs_{};                             // of the beginning of the record; empty = it is short
-    std::size_t bytes_ = 0;                           // of the whole record, not packed, after the last turn
+    mutable bool left_out_ = false;                   // encode() has left it out of a save
+    bool told_ = false;                               // outgrown() has said so
     // The job values somebody has who plays the recording up to here: those of a load after an image of the game, else
     // what the last step left. Not known (nothing) when the recording came out of a save or was taken back.
     bool player_fresh_ = false;
