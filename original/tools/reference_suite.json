@@ -858,14 +858,14 @@
   },
   {
    "id": "recorded-game-facts-12-A",
-   "why": "30 turns with orders of every kind and talks; the five differences are of the kinds the README of turncmp explains: lost clicks, the order of the colonies list, a new game's network set-up, a talk (#1827)",
+   "why": "30 turns with orders of every kind and talks; the four differences are of the kinds the README of turncmp explains: lost clicks, the order of the colonies list, a new game's network set-up, a talk (#1827)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
     "series": "refs:recorded-games/facts-12-A",
     "args": [
      "--known",
-     "0:orders,6:orders,9:orders,21:orders,28:orders",
+     "0:orders,6:orders,9:orders,21:orders",
      "--jobs",
      "4"
     ]
@@ -986,14 +986,14 @@
   },
   {
    "id": "recorded-game-parity-player-T3",
-   "why": "110 turns; the original loaded fresh gives our result where the order of a list decides or a click had been lost; one turn was ended by a click (#1934)",
+   "why": "110 turns; the original loaded fresh gives our result where the order of a list decides or a click had been lost (#1934)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
     "series": "refs:recorded-games/parity-player-T3",
     "args": [
      "--known",
-     "47:orders,52:orders,57:turn,68:turn,100:orders",
+     "47:orders,52:orders,57:turn,68:turn",
      "--jobs",
      "4"
     ]
@@ -1003,14 +1003,78 @@
   },
   {
    "id": "recorded-game-parity-player-T5",
-   "why": "55 turns; the original loaded fresh gives our result where the order of the colonies list decides or a click had been lost; one turn was ended by a click (#1934)",
+   "why": "55 turns; the original loaded fresh gives our result where the order of the colonies list decides or a click had been lost (#1934)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
     "series": "refs:recorded-games/parity-player-T5",
     "args": [
      "--known",
-     "9:orders,31:orders,38:orders,39:orders,47:orders",
+     "9:orders,38:orders,39:orders,47:orders",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
+   "id": "recorded-game-events-1934",
+   "why": "103 prepared saves, one event each: every kind but 13, new, running out and failing, for the human and another empire, the turn after it (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/events-1934",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
+   "id": "recorded-game-finds-1934",
+   "why": "18 prepared saves: a ship reaches an unknown star with every kind of find, the turn after it (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/finds-1934",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
+   "id": "recorded-game-player-rest-G2",
+   "why": "85 turns; the original loaded fresh gives our result in the turns named (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/player-rest-G2",
+    "args": [
+     "--known",
+     "6:orders,13:orders,41:orders,62:orders,78:turn",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 7200
+  },
+  {
+   "id": "recorded-game-player-rest-G1",
+   "why": "105 turns; the original loaded fresh gives our result in the turns named, turn 20 is #2049 (#1934)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/player-rest-G1",
+    "args": [
+     "--known",
+     "12:turn,15:turn,20:orders,20:turn,22:turn,29:turn,36:turn,40:turn,57:orders,62:orders,83:orders,95:orders,95:turn,96:orders,96:turn,97:orders,97:turn,98:orders,98:turn,99:orders,99:turn,100:orders,100:turn,101:orders,101:turn,102:turn,103:turn,104:orders",
      "--jobs",
      "4"
     ]
