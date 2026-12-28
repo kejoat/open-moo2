@@ -506,7 +506,9 @@ private:
     bool by_light_ = false;               // the player goes by keys: the light counts, not the pointer
     bool by_key_ = false;                 // what is handled now comes from a key
     bool look_at_light_ = false;          // it has moved by itself: the view goes there when it has to
+    std::int64_t seen_from_ = 0;          // the tick from which a press may count after the view went there
     int light_turn_ = -1;                 // the ship for whose turn it was put home
+    int chosen_ship_ = -1;                // the ship an order of the player has just chosen
     PressRest turn_rest_{};               // a letter meant for the ship before does nothing to the next one
     PressRest box_rest_{};                // nor does a key close a box that has just come up
     int scrolled_ = 0;                    // passes the pointer has been at the screen's edge

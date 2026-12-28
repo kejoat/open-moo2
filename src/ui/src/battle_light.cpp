@@ -124,7 +124,8 @@ BattleAim battle_aim(const sim::TacticalState& state, const BattleLight& light, 
         }
     }
     if (const int ship = ship_in(state, light.cell, hidden); ship >= 0) {
-        return {What::ship, ship, ship_cell(state, ship), battle_ship_cells(state, ship)};
+        const What what = flies && ship == state.current ? What::own : What::ship;
+        return {what, ship, ship_cell(state, ship), battle_ship_cells(state, ship)};
     }
     return {What::nothing, -1, to, render::intersect({to.x, to.y, size, size}, kField)};
 }
@@ -277,8 +278,12 @@ std::string ship_words(const sim::TacticalBattle& battle, const sim::TacticalSta
         return takes ? (german ? "dieses Schiff nehmen" : "take this ship")
                      : (german ? "dein Schiff, nicht am Zug" : "your ship, not its turn");
     }
-    if (battle.order_check({Kind::fire_ship, ship}) == Refusal::target_in_stasis) {
+    const Refusal refusal = battle.order_check({Kind::fire_ship, ship});
+    if (refusal == Refusal::target_in_stasis) {
         return german ? "eingefroren: befreien?" : "frozen: release it?";
+    }
+    if (refusal == Refusal::target_cloaked) {
+        return german ? "getarnt: kein Schuss" : "cloaked: no shot";
     }
     return fire_words(battle, state, rules, ship, false, german);
 }

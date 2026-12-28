@@ -70,6 +70,7 @@ struct Fight {
             c.players.w8(p, sim::pf::control, p == c.attacker_player ? 0x64 : 1);
         }
         state->auto_attacker = state->auto_defender = 0;
+        state->effects = animations ? 1 : 0;
         for (int i = 1; i < c.count; ++i) {  // every ship can fly, has a beam all round and a rack of missiles
             c.ships.w8(i, sf::stasis_by, 0xFF);
             c.ships.w8(i, sf::black_hole_by, 0xFF);
@@ -711,4 +712,189 @@ TEST_CASE("boarding box: left and right are the number, RAID and CAPTURE need th
     w.press({Key::left, Key::down, Key::enter});
     REQUIRE(answer);
     CHECK(*answer == std::pair{false, 8});
+}
+
+// The first press at a light that is out of the picture only brings the view there, whatever has moved it.
+TEST_CASE("battle light: nothing is done at a place out of the picture", "[ui][tactical][mark][wide]") {
+    const auto in_picture = [](const Fight& f) {
+        const render::Point cell = f.cell();
+        const std::int32_t rows = ui::tactical_map_height(f.screen->canvas_height());
+        const render::Point at{(cell.x - f.screen->setup().view_x) * ui::kTacticalCell + ui::kTacticalCell / 2,
+                               (cell.y - f.screen->setup().view_y) * ui::kTacticalCell + ui::kTacticalCell / 2};
+        return render::Rect{0, 0, f.screen->canvas_width(), rows}.contains(at);
+    };
+    const auto first_and_second = [&in_picture](Fight& f, std::size_t before) {
+        const render::Point cell = f.cell();
+        f.press(Key::enter);
+        CHECK(f.orders().size() == before);
+        CHECK(f.cell() == cell);
+        CHECK(in_picture(f));
+        f.enter();
+        CHECK(f.orders().size() == before + 1);
+    };
+    const auto at_enemy = [](Fight& f) {
+        f.press(Key::page_down);
+        REQUIRE(f.screen->light_aim().what == What::ship);
+        f.wait(ui::kMarkRestTicks + 1);
+    };
+    SECTION("the pointer at the edge of the picture") {
+        int gone = 0;
+        for (const render::Point edge : {render::Point{0, 200}, {639, 200}, {300, 0}, {300, 479}}) {
+            Fight f;
+            at_enemy(f);
+            f.mouse(ui::InputEvent::Type::mouse_move, {300, 200});
+            f.mouse(ui::InputEvent::Type::mouse_move, edge);
+            f.wait(400);
+            gone += in_picture(f) ? 0 : 1;
+            if (!in_picture(f)) {
+                first_and_second(f, 0);
+            }
+        }
+        CHECK(gone > 0);
+    }
+    SECTION("the small map") {
+        int gone = 0;
+        for (const render::Point corner : {render::Point{502, 366}, {618, 366}, {502, 463}, {618, 463}}) {
+            Fight f;
+            at_enemy(f);
+            f.click(corner);
+            gone += in_picture(f) ? 0 : 1;
+            if (!in_picture(f)) {
+                first_and_second(f, 0);
+            }
+        }
+        CHECK(gone > 0);
+    }
+    SECTION("a smaller window") {
+        for (const bool tick : {false, true}) {
+            Fight f({1620, 1120});
+            f.press(Key::right);
+            for (int k = 0; k < 90; ++k) {
+                f.press(Key::up);
+                f.press(Key::left);
+            }
+            REQUIRE(f.cell() == render::Point{0, 0});
+            f.wait(ui::kMarkRestTicks + 1);
+            f.stack.set_canvas({640, 480});
+            if (tick) {
+                f.wait(2);
+                CHECK(in_picture(f));
+            } else {
+                REQUIRE_FALSE(in_picture(f));
+                f.press(Key::enter, true);  // it is out of reach for a flight, but the ship can turn towards it
+                CHECK(f.orders().empty());
+                CHECK(in_picture(f));
+                f.wait(ui::kMarkRestTicks + 1);
+                f.press(Key::enter, true);
+                CHECK(f.orders() == std::vector<std::string>{"turn 0 0"});
+            }
+        }
+    }
+    SECTION("a picture that played") {
+        Fight f;
+        at_enemy(f);
+        f.press(Key::enter);
+        REQUIRE(f.orders().size() == 1);
+        REQUIRE(f.screen->animating());
+        f.state->view_x = f.cell().x > sim::kTacticalGridW / 2 ? 0 : ui::kTacticalMaxViewX;
+        f.until_waiting();
+        f.wait(2);
+        CHECK(in_picture(f));
+        f.enter();
+    }
+    SECTION("anything else: the press itself looks") {
+        for (const bool turns : {false, true}) {
+            Fight f;
+            at_enemy(f);
+            f.state->view_x = f.cell().x > sim::kTacticalGridW / 2 ? 0 : ui::kTacticalMaxViewX;
+            f.press(Key::enter, turns);
+            CHECK(f.orders().empty());
+            CHECK(in_picture(f));
+            f.wait(ui::kMarkRestTicks + 1);
+            f.press(Key::enter, turns);
+            CHECK(f.orders().size() == 1);
+        }
+    }
+}
+
+TEST_CASE("battle light: the questions of a battle begin on NO, by keys and after a click", "[ui][tactical][mark]") {
+    const auto answers_no = [](Fight& f) {
+        REQUIRE(f.stack.top()->name() == "confirm-box");
+        const std::size_t before = f.orders().size();
+        for (int k = 0; k < 4 && f.stack.top() != f.screen; ++k) {
+            f.enter();
+        }
+        CHECK(f.stack.top() == f.screen);
+        CHECK(f.orders().size() == before);
+    };
+    for (const bool keys : {true, false}) {
+        CAPTURE(keys);
+        {
+            Fight f;  // a frozen enemy
+            const int foe = f.foe();
+            f.press(Key::page_down);
+            f.press(Key::page_up);
+            f.press(Key::home);
+            f.press(Key::page_down);
+            const int target = f.screen->light_aim().index;
+            REQUIRE(target > 0);
+            f.state->combat.ships.w8(target, sf::stasis_by, foe == target ? f.ship() : foe);
+            CHECK(f.screen->light_words() == "frozen: release it?");
+            if (keys) {
+                f.enter();
+            } else {
+                f.click(middle(*f.stack.marked_place()));
+            }
+            answers_no(f);
+        }
+        {
+            Fight f;  // SELF DESTRUCT
+            f.press(Key::right);
+            f.letter('o');
+            f.wait(90);
+            REQUIRE(f.screen->options().is_open());
+            const render::Point button{ui::kOptionsDestructAt.x + 20, ui::kOptionsDestructAt.y + 8};
+            f.click(button);
+            answers_no(f);
+        }
+    }
+}
+
+TEST_CASE("battle light: a letter counts at once for a ship the player has just chosen", "[ui][tactical][mark]") {
+    Fight f;
+    const int first = f.ship();
+    int other = -1;
+    for (int i = 1; i < f.state->combat.count; ++i) {
+        const bool own = f.state->combat.ships.u8(i, sf::owner) == f.state->combat.ships.u8(first, sf::owner);
+        other = own && i != first ? i : other;
+    }
+    REQUIRE(other > 0);
+    f.screen->order({Order::select, other});
+    REQUIRE(f.ship() == other);
+    f.letter('d');
+    CHECK(f.orders().back() == "done");
+    const std::size_t given = f.orders().size();
+    f.letter('d');  // the ship that comes then was not chosen
+    CHECK(f.orders().size() == given);
+}
+
+TEST_CASE("battle light: the words tell what the press does", "[ui][tactical][mark]") {
+    Fight f;
+    f.press(Key::right);
+    sim::RecordTable& ships = f.state->combat.ships;
+    ships.w8(f.ship(), sf::hull_class, 1);
+    ships.w16(f.ship(), sf::moves_left, 0);
+    f.screen->order({Order::look, 40, 30});  // makes the grid of moves again
+    f.press(Key::home);
+    f.press(Key::up);
+    CHECK(f.screen->light_words() == "out of reach");
+    f.press(Key::left);  // the top left cell of the ship itself
+    CHECK(f.screen->light_aim().what == What::own);
+    CHECK(f.screen->light_words().find("your ship") == 0);
+    f.enter();
+    CHECK(f.orders().empty());
+    f.comforts.battle_hide_cloaked = false;
+    f.press(Key::page_down);
+    ships.w8(f.screen->light_aim().index, sf::cloak_state, 4);
+    CHECK(f.screen->light_words() == "cloaked: no shot");
 }

@@ -919,6 +919,7 @@ void TacticalScreen::canvas_changed() {
     } else if (!animating()) {
         update();
     }
+    look_at_light_ = true;  // with the next step: a picture that is only drawn moves nothing
 }
 
 void TacticalScreen::pointer_changed() {
@@ -1143,6 +1144,7 @@ void TacticalScreen::show_next_frame() {
     }
     if (player_->empty()) {
         setup_.tick = player_->tick();
+        look_at_light_ = true;  // what was shown may have moved the view
         update();
         return;
     }
@@ -1353,6 +1355,7 @@ Transition TacticalScreen::refused(sim::TacticalRefusal refusal, bool also_hard)
 }
 
 // A YES / NO question before an order is given.
+// `weighs`: every question whose YES costs something, also after a click.
 Transition TacticalScreen::ask(std::string question, const sim::TacticalOrder& order, bool close_options, bool weighs) {
     if (!run_->panel) {
         return Transition::stay();
@@ -1394,6 +1397,12 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     if (order.kind == sim::TacticalOrder::Kind::look && refusal == sim::TacticalRefusal::none) {
         camera_->look({order.a, order.b}, run_->state);
         keep_light_in_view();
+    }
+    if (order.kind != sim::TacticalOrder::Kind::look && order.kind != sim::TacticalOrder::Kind::scroll) {
+        look_at_light_ = true;  // the battle moves its view, too
+    }
+    if (order.kind == sim::TacticalOrder::Kind::select && refusal == sim::TacticalRefusal::none) {
+        chosen_ship_ = order.a;
     }
     if (order.kind == sim::TacticalOrder::Kind::select && order.a == clicked_ship_ &&
         refusal == sim::TacticalRefusal::none) {
@@ -1677,7 +1686,8 @@ Transition TacticalScreen::click_map(render::Point at) {
     }
     const sim::TacticalOrder fire{Kind::fire_ship, p.index};
     if (battle_->order_check(fire) == sim::TacticalRefusal::target_in_stasis) {
-        return run_->panel ? ask(run_->panel->texts.message(tm::release_stasis), {Kind::release_stasis, p.index})
+        return run_->panel ? ask(run_->panel->texts.message(tm::release_stasis), {Kind::release_stasis, p.index}, false,
+                                 remake_input())
                            : Transition::stay();
     }
     return order(fire);
@@ -2139,6 +2149,15 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     mouse_ = event.pos;
+    if (event.by_mark && waiting() && light_on_field()) {  // nothing is done at a place nobody has seen
+        if (!light_in_sight()) {
+            look_at_light_ = true;
+            update();
+        }
+        if (ticks_ < seen_from_) {  // the view has just gone there, perhaps with the first half of this press
+            return Transition::stay();
+        }
+    }
     const bool on_map = event.pos.x >= 0 && event.pos.y >= 0 && event.pos.x < canvas_width() && drag_from(event.pos);
     if (event.button == MouseButton::right) {  // turn towards the pointer, once the button is let go
         if (run_ && !run_->right_button) {

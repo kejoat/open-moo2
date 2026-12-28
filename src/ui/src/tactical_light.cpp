@@ -46,6 +46,7 @@ bool TacticalScreen::note_hand(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move && event.rests && by_light_ && mark_fields().places.empty()) {
         return false;
     }
+    look_at_light_ = look_at_light_ || (event.by_mark && !by_light_);  // the hand may have moved the view
     by_light_ = event.by_mark;
     return true;
 }
@@ -173,9 +174,13 @@ bool TacticalScreen::follow_turn() {
         return false;
     }
     const bool turn = light_turn_ != run_->state.current;
+    const bool chosen = std::exchange(chosen_ship_, -1) == run_->state.current;
     if (turn) {
         light_turn_ = run_->state.current;
         turn_rest_.begin(ticks_, true);
+    }
+    if (chosen) {
+        turn_rest_ = {};  // a letter now is meant for it
     }
     if (turn || (light_ && !battle_light_holds(run_->state, *light_, hidden_ships()))) {
         light_.reset();
@@ -186,6 +191,7 @@ bool TacticalScreen::follow_turn() {
         return false;
     }
     const render::Point cell = light().cell;
+    seen_from_ = ticks_ + kMarkRestTicks;
     order({Kind::look, cell.x, cell.y});
     return true;
 }
