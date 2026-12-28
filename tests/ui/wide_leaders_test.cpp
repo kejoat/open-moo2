@@ -771,3 +771,18 @@ TEST_CASE("wide leaders: the mark goes through all posts and the list scrolls wi
     walk.press({ui::Key::home});
     CHECK(screen.state().first_post == 0);
 }
+
+TEST_CASE("leaders screen: a taller window puts the bar where its list is (#1920)", "[ui][leaders][tall]") {
+    const auto scrolled = [](render::Size first, render::Size then) {
+        ui::LeadersScreen screen(view_of(100), art());
+        screen.keep_page(std::make_shared<std::size_t>(0));  // the ship officers
+        screen.set_canvas(first);
+        // The arrow below the list, one row down.
+        screen.handle(press({ui::kLeaderScrollDownAt.x + 3, ui::kLeaderScrollDownAt.y + screen.layout().upper() + 5}));
+        REQUIRE(screen.state().first_row == 1);
+        screen.set_canvas(then);
+        REQUIRE(screen.state().first_row == 1);
+        return screen.state().bar.position - screen.state().bar.track;
+    };
+    CHECK(scrolled({640, 480}, {640, 540}) == scrolled({640, 540}, {640, 540}));
+}

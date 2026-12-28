@@ -150,8 +150,15 @@ void ScreenStack::set_scene_hole(std::uint8_t colour) {
     }
 }
 
+// Remake: what a button held now was pressed on stands elsewhere after another size, so the press is forgotten (#1920).
 void ScreenStack::set_canvas(render::Size canvas, Chosen chosen) {
-    canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
+    const render::Size next{std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
+    const bool moved = next != canvas_ || chosen.box_factor != chosen_.box_factor || chosen.now != chosen_.now;
+    if (moved && !original() && (holding_ || slide_)) {
+        OPENMOO2_LOG_DEBUG("ui", "the picture has another size: a press is forgotten");
+        forget_press();
+    }
+    canvas_ = next;
     chosen_ = chosen;
     lay_out();
 }

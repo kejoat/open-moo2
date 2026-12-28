@@ -204,3 +204,15 @@ TEST_CASE("map visit: none in Classic, with calm pictures or for an unknown star
     CHECK_FALSE(classic.visiting());
     CHECK(zoom == ui::MapZoomView{});
 }
+
+TEST_CASE("map visit: a resize during the look at a star outside the window ends on the whole galaxy (#1920)",
+          "[ui][galaxy][visit]") {
+    Map m({640, 480}, true, nullptr, {.scale = 5, .middle = {480, 40}, .fine = ui::FineView{5.0, 480.0, 40.0}});
+    REQUIRE(m.screen->visit(kStar));
+    for (int k = 0; k < 20; ++k) {
+        (void)m.screen->tick();
+    }
+    m.screen->set_canvas({800, 600});
+    CHECK_FALSE(m.screen->visiting());
+    CHECK(m.camera == ui::MapCamera{});
+}

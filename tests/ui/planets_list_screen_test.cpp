@@ -1042,3 +1042,24 @@ TEST_CASE("planets list: a list opened empty chooses a kind of ship when it firs
     REQUIRE_FALSE(opened->state().list.order.empty());
     CHECK(opened->state().ship_button == 0);
 }
+
+TEST_CASE("planets list: the warning of an unexplored star is in the language of now (#1920)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(12);
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+    screen.set_unexplored_text("unknown", "unbekannt");
+    ui::set_access_look({}, Language::german);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = ui::map_star_at(view, 7);
+    screen.handle(click);
+    ui::set_access_look({});
+    CHECK(screen.state().warning == "unbekannt");
+}
