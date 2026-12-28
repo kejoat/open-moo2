@@ -489,7 +489,8 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
     }
     // What the pointer is on: the star's line and the ship's data.
     if (state.hover_star >= 0) {
-        draw_fleets_star_line(surface, art.texts, view, static_cast<std::size_t>(state.hover_star), state.plan);
+        draw_fleets_star_line(surface, art.texts, view, static_cast<std::size_t>(state.hover_star), state.plan,
+                              state.original_words);
     }
     if (own && state.hover_ship >= 0 && static_cast<std::size_t>(state.hover_ship) < ships_in(view, state)) {
         const sim::FleetsShip& ship =

@@ -33,7 +33,7 @@ constexpr std::array<std::uint8_t, 8> kEmpireLineBase{73, 98, 110, 15, 62, 148, 
 
 // H string numbers.
 constexpr std::size_t kHBlackHole = 0x21, kHOrbiting = 0x67, kHTurnTo = 0x69, kHEta = 0x6B, kHImmobile = 0x6E,
-                      kHParsecTo = 0x6F, kHFlux = 0x73, kHParsecs = 0xEB;
+                      kHParsecTo = 0x6F, kHNoRange = 0x71, kHFlux = 0x73, kHParsecs = 0xEB;
 constexpr std::size_t kHStarLeaderEta1 = 0x92, kHStarLeaderEta = 0x93, kHUnknownStar = 0x94;
 constexpr std::size_t kHCrew = 0x8A, kHExtraStar = 0x68, kHAttack = 0x99, kHDefence = 0x9A, kHDestination = 0x9B,
                       kHUnknownDestination = 0x9C, kHWeapons = 0x9D, kHSpecials = 0x9E, kHNone = 0x9F;
@@ -144,7 +144,8 @@ StarLine name_of_star(const Surface& surface, const FleetsTexts& t, const sim::F
     return out;
 }
 
-StarLine trip_line(const FleetsTexts& t, const sim::FleetsView& view, std::size_t star, const sim::MovePlan& p) {
+StarLine trip_line(const FleetsTexts& t, const sim::FleetsView& view, std::size_t star, const sim::MovePlan& p,
+                   bool original) {
     const std::string_view name{view.stars[star].name};
     const bool explored = view.star_facts[star].explored;
     // Between stars a fleet with a navigator passes a black hole: marked as blocked, and still possible (#2024).
@@ -165,6 +166,9 @@ StarLine trip_line(const FleetsTexts& t, const sim::FleetsView& view, std::size_
     }
     if (p.out_of_range) {
         const std::int32_t gap = p.range_gap;
+        if (!original && !explored && gap == 0) {  // no range at all: the fleet panel has a sentence for it (#2067)
+            return {t.h_string(kHNoRange), kGrey};
+        }
         return {explored ? t.format(kHParsecTo + (gap == 1 ? 0 : 1), {gap, name}) : t.format(kHParsecs, {gap}), kGrey};
     }
     return {p.refused ? t.h_string(kHFlux) : std::string{}, kGrey};
@@ -328,13 +332,18 @@ std::string fleets_officer_name(const FleetsTexts& t, const sim::ShipDetails& d)
     return out;
 }
 
+std::string fleets_trip_words(const FleetsTexts& texts, const sim::FleetsView& view, std::size_t star,
+                              const sim::MovePlan& plan, bool original) {
+    return trip_line(texts, view, star, plan, original).text;
+}
+
 // The line under the map for a star: its name, or what the trip there takes.
 void draw_fleets_star_line(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view, std::size_t star,
-                           const std::optional<sim::MovePlan>& plan) {
+                           const std::optional<sim::MovePlan>& plan, bool original) {
     if (star >= view.stars.size() || star >= view.star_facts.size()) {
         return;
     }
-    const StarLine line = plan ? trip_line(t, view, star, *plan) : name_of_star(surface, t, view, star);
+    const StarLine line = plan ? trip_line(t, view, star, *plan, original) : name_of_star(surface, t, view, star);
     // Font 3, squeezed before the smaller font 2 is taken.
     render::TextStyle style = make_style(3, line.colours, 2);
     for (const auto& [font, spacing] : {std::pair<std::size_t, std::int32_t>{3, 2}, {3, 1}, {2, 2}, {2, 1}}) {

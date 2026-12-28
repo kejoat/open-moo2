@@ -133,6 +133,7 @@ struct FleetsState {
     std::optional<sim::MovePlan> plan{};  // the trip of the selected ships to `hover_star`
     std::uint32_t flash_frame = 0;        // frame of the shown fleet's blinking icon on the map
     std::uint32_t line_phase = 0;         // the moving pattern of the lines (0..7)
+    bool original_words = true;           // draw_fleets_star_line
 };
 
 // The ships of the shown fleet the filters let through, as indexes into it: the grid's cells.

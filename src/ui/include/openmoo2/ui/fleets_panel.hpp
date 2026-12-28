@@ -44,9 +44,11 @@ struct FleetsTexts {
 [[nodiscard]] std::string fleets_officer_name(const FleetsTexts& texts, const sim::ShipDetails& ship);
 
 // The line under the small map for the scanned star. `plan` is the trip of the selected ships there, empty when no ship
-// is selected.
+// is selected. `original`: with no range left at all it tells a distance of 0, as Classic does.
 void draw_fleets_star_line(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view, std::size_t star,
-                           const std::optional<sim::MovePlan>& plan);
+                           const std::optional<sim::MovePlan>& plan, bool original = true);
+[[nodiscard]] std::string fleets_trip_words(const FleetsTexts& texts, const sim::FleetsView& view, std::size_t star,
+                                            const sim::MovePlan& plan, bool original);
 // The same place for a scanned fleet icon.
 void draw_fleets_icon_line(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view, std::size_t icon,
                            render::Rect box = {0x43, 0xF8, 0xC7, 0x15});

@@ -1017,3 +1017,27 @@ TEST_CASE("fleets screen: in Classic a press that marks a ship still clicks SCRA
     send(stack, ui::InputEvent::Type::mouse_up, ui::kFleetsScrapAt);
     CHECK(questions == (original ? 1 : 0));
 }
+
+TEST_CASE("fleets screen: with no range left the Remake names no distance of 0 (#2067)", "[ui][fleets]") {
+    const auto art = screen_art();
+    sim::FleetsView view = order_view();
+    view.stars[0].black_hole = false;
+    sim::MovePlan plan;
+    plan.ok = false;
+    plan.out_of_range = true;
+    ui::FleetsTexts texts = art->texts;
+    std::vector<std::string> lines(0x140, "other");
+    lines[0x71] = "no range";
+    lines[0xEB] = "%d parsecs";
+    texts.h = std::make_shared<formats::StringTable>(formats::StringTable{.strings = lines});
+    for (const bool original : {true, false}) {
+        view.star_facts[0].explored = false;
+        plan.range_gap = 0;
+        CHECK(ui::fleets_trip_words(texts, view, 0, plan, original) == (original ? "0 parsecs" : "no range"));
+        plan.range_gap = 5;
+        CHECK(ui::fleets_trip_words(texts, view, 0, plan, original) == "5 parsecs");
+        view.star_facts[0].explored = true;
+        plan.range_gap = 0;
+        CHECK(ui::fleets_trip_words(texts, view, 0, plan, original) == "other");
+    }
+}

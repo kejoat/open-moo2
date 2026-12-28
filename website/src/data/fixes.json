@@ -15711,6 +15711,50 @@
 					"issue": 1770
 				}
 			]
+		},
+		{
+			"id": "none.ui.zero_parsecs",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "The fleets screen names a distance of 0 parsecs",
+				"de": "Der Flottenbildschirm nennt eine Entfernung von 0 Parsec"
+			},
+			"sees": {
+				"en": "Ships are marked and the pointer is on a star out of their range: the line below the map tells of 0 parsecs.",
+				"de": "Schiffe sind markiert, und der Zeiger steht auf einem Stern außerhalb ihrer Reichweite: Die Zeile unter der Karte spricht von 0 Parsec."
+			},
+			"when": {
+				"en": "Only at a star nobody of the empire has explored, when the empire has no colony or a black hole blocks the range.",
+				"de": "Nur bei einem Stern, den das Reich noch nicht erkundet hat, wenn es keine Kolonie besitzt oder ein Schwarzes Loch die Reichweite versperrt."
+			},
+			"right": {
+				"en": "The line says that the star cannot be reached, as the fleet panel on the map does.",
+				"de": "Die Zeile sagt, dass der Stern nicht zu erreichen ist, wie das Flottenfenster auf der Karte."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Classic writes what the original writes; the Remake uses the sentence of the fleet panel, so no switch is needed.",
+				"de": "Classic schreibt, was das Original schreibt; das Remake nimmt den Satz des Flottenfensters, deshalb braucht es keinen Schalter."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-28",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R196"
+			},
+			"issue": 2067,
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2067
+				}
+			]
 		}
 	]
 }
