@@ -14,8 +14,8 @@ You need a campaign that runs ([start here](../campaign-first.md)), a text edito
 
 ```lua
 on("turn_end", function(event)
-  if event.turn == 5 and game.treasury("player") < 100 then
-    act.give_money("player", 250)
+  if event.turn == 5 and game.treasury("you") < 100 then
+    act.give_money("you", 250)
     act.message("story.help")
   end
 end)
@@ -27,7 +27,8 @@ end)
 "script": "script/main.lua",
 ```
 
-The name is always this one. The text `story.help` stands in `text/en.json`, like every text of your campaign.
+The name is always this one. The text `story.help` stands in `text/en.json`, like every text of your campaign. `"you"` is the `id` that the human has in
+`empires` of your map, as in [the first campaign](../campaign-first.md); write the one your map has.
 
 **3. Check it.**
 
@@ -35,8 +36,9 @@ The name is always this one. The text `story.help` stands in `text/en.json`, lik
 openmoo2-tool campaign check my-campaign
 ```
 
-It says what is wrong, with file and line. It also tries your script without a game: every function, on every map, with made-up answers. So a name that is
-misspelt comes out at once. It cannot find everything: play it, too.
+It says what is wrong, with file and line. It also tries your script without a game: every function, on every map, with made-up answers, in a few turns (1,
+20, 100 and the numbers your script compares a turn with), and a battle also without a place or a side. So most misspelt names come out at once. Code behind
+certain answers may stay untried: play it, too.
 
 **4. Play it.**
 
@@ -119,7 +121,7 @@ script goes on.
 | `act.end_goal(goal, state)` | ends a goal as `"reached"` or `"failed"`; what the goal has in `then` happens, too |
 | `act.set_flag(variable, value)` | sets a flag to `true` or `false` |
 | `act.add(variable, amount)` | adds to a counter, or takes away; it stays inside its limits |
-| `act.end_map(outcome)` | ends the map: `"won"`, `"lost"` or a result for which the map has a link. The last order of a function, and not before the first turn is over |
+| `act.end_map(outcome)` | ends the map: `"won"`, `"lost"` or a result for which the map has a link that asks for no flag and no counter. The last order of a function, and not before the first turn is over |
 | `act.give_money(who, amount)` | gives BC, or takes them; never below 0 |
 | `act.give_technology(who, number)` | gives a technology |
 | `act.give_leader(who, number)` | a leader whom nobody has enters its service, for free. There must be a place for a leader of this kind |
