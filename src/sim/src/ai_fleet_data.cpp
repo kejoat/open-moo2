@@ -917,7 +917,10 @@ void AiFleets::star_value_and_threat() {
             }
             if (bw_row[static_cast<std::size_t>(o)] < cw(planet, o)) {
                 bp_row[static_cast<std::size_t>(o)] = planet;
-                bw_row[static_cast<std::size_t>(o)] = s16v(cw(planet, o));
+                // The original reads the worth back as a signed word: above 32,767 it is below zero, and the value of
+                // the star begins again below 2^32. fix.ai.strong_ships takes it as it is (#2031).
+                bw_row[static_cast<std::size_t>(o)] =
+                    ai_.rules().fix_strong_ships ? cw(planet, o) : s16v(cw(planet, o));
             }
         }
         for (int e = npl - 1; e >= 0; --e) {
