@@ -464,7 +464,8 @@ void arm(RecordTable& t, int record, int at) {
     t.w8(record, at + 0x20, 1);
 }
 
-// Eight full weapon slots on the largest hull, of the first weapon that makes a ship stronger than 32,767.
+// Eight full weapon slots with every modification on the largest hull, of the first weapon that makes a ship stronger
+// than 32,767.
 void arm_to_the_teeth(World& w, RecordTable& t, int record, int at) {
     const int probe = w.ship(1, 6);
     int weapon = 0;
@@ -477,6 +478,7 @@ void arm_to_the_teeth(World& w, RecordTable& t, int record, int at) {
                 table->w8(row, base + 0x1E + 8 * slot, 99);
                 table->w8(row, base + 0x1F + 8 * slot, 99);
                 table->w8(row, base + 0x20 + 8 * slot, 1);
+                table->w16(row, base + 0x21 + 8 * slot, 0xFFFF);
             }
         }
         weapon = w.ai.ordered_ship_strength(probe) > 32767 ? id : 0;
@@ -647,6 +649,7 @@ TEST_CASE("computer plans: the wish for spies does not begin again at 0 either (
                 for (std::uint32_t seed = 1; seed <= 40; ++seed) {
                     World w(fix, "fix.ai.spy_groups", 6);
                     w.s.rng.set_seed(seed * 7919);
+                    w.s.players.w8(2, kKind, 0);  // the character that wishes for one more in every second turn
                     for (int k = 0; k < 5; ++k) {
                         w.s.players.w8_of(1, kSpies, k == 1 ? 5 : k, k == 4 ? fifth : 63);
                     }
@@ -663,10 +666,10 @@ TEST_CASE("computer plans: the wish for spies does not begin again at 0 either (
                 if (fix) {
                     CHECK(least == room);
                     CHECK(most == room);
-                } else if (fifth == 3) {  // the original: 255 and up to two more, in a byte
+                } else if (fifth == 3) {  // the original: 255 - own and up to two more, in a byte
                     CHECK(most == room);
-                    CHECK(least < 2);
-                } else {  // the original: the sum itself has begun again, at 59
+                    CHECK((least < 2) == (mine == 0));  // with one spy at home, one more cannot pass 255
+                } else {                                // the original: the sum itself has begun again, at 59
                     CHECK(least >= 59 - mine);
                     CHECK(most <= 61 - mine);
                 }
