@@ -1190,9 +1190,9 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
                                           .other_branch = same && other_branch(state, mine)},
                                 .same = same,
                                 .last = surely && std::ranges::all_of(later,
-                                                                      [&, at = at](const Later& other) {
+                                                                      [&, its_time = at](const Later& other) {
                                                                           return other.file == state.file ||
-                                                                                 surely_older(other.at, at);
+                                                                                 surely_older(other.at, its_time);
                                                                       }),
                                 .ruler = ruler(file),
                                 .chosen_ruler = mine.known ? ruler(chosen) : std::string{}};
