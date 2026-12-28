@@ -84,9 +84,12 @@ bool has_suffix(const fs::path& file, std::string_view suffix) {
 // When the file was written, in the player's time zone.
 std::optional<SaveTime> file_time(const fs::path& file) {
     std::error_code ec;
-    const auto written = fs::last_write_time(file, ec);
+    auto written = fs::last_write_time(file, ec);
     if (ec) {
         return std::nullopt;
+    }
+    if (in_the_future(written)) {  // a clock that was wrong once: shown as written now (#1853)
+        written = fs::file_time_type::clock::now();
     }
     // The file clock's epoch differs between the standard libraries: measured against "now" on both clocks.
     const auto age = std::chrono::duration_cast<std::chrono::seconds>(fs::file_time_type::clock::now() - written);
@@ -1173,8 +1176,13 @@ ContinueGame continue_slot(const Session& session, SaveSlot slot) {
         return {.slot = std::move(slot)};
     }
     std::error_code ec;
-    const bool closed_first =
-        slot.state == SlotState::empty || fs::last_write_time(file, ec) > fs::last_write_time(slot.file, ec);
+    const fs::file_time_type closed_time = fs::last_write_time(file, ec);
+    const fs::file_time_type slot_time = fs::last_write_time(slot.file, ec);
+    // A time from the future says nothing about when: the other one goes first then, and Continue asks about this one
+    // (newer_states, #1853).
+    const bool slot_ahead = in_the_future(slot_time);
+    const bool closed_first = slot.state == SlotState::empty ||
+                              (in_the_future(closed_time) != slot_ahead ? slot_ahead : closed_time > slot_time);
     if (!closed_first && slot.state == SlotState::ready) {
         return {.slot = std::move(slot)};
     }

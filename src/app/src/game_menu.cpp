@@ -717,9 +717,6 @@ struct Continued {
     std::optional<SaveSlot> unreadable{};
 };
 static Continued look_for_continue(const Session& session, const SaveSlot& ten) {
-    if (!session.save_dir.empty() && !session.program_is_classic()) {
-        settle_future_times(session.save_dir);  // before the times are compared (#1853)
-    }
     Continued out{.base = continue_slot(session, ten)};
     if (session.save_dir.empty() || session.program_is_classic()) {
         return out;  // the original continues with slot 10 alone

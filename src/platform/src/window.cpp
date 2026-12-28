@@ -218,6 +218,8 @@ struct Window::Impl {
     render::Rgba32Image rgba;
     std::string renderer_name;
     std::unique_ptr<SdlDisplay> device;
+    // The last key or mouse of the player: a scene that only waits keeps the screen on for so long (#1850).
+    std::chrono::steady_clock::time_point last_input = std::chrono::steady_clock::now();
     std::unique_ptr<DisplayControl> display;
     bool key_repeat = false;
     TextKeys text;
@@ -420,6 +422,10 @@ bool Window::keeps_screen_awake() const noexcept {
     return !SDL_ScreenSaverEnabled();
 }
 
+void Window::idle_unseen(std::chrono::seconds by) {
+    impl_->last_input -= by;
+}
+
 void Window::rest() {
     keep_screen_awake(false);
     // Nobody sees it, and a minimised window does not wait for the screen on every system: the program would run as
@@ -557,6 +563,9 @@ std::vector<Event> Window::poll_events() {
     bool monitors_changed = false;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_EVENT_KEY_DOWN || (e.type >= SDL_EVENT_MOUSE_MOTION && e.type <= SDL_EVENT_MOUSE_WHEEL)) {
+            impl_->last_input = std::chrono::steady_clock::now();
+        }
         switch (e.type) {
             case SDL_EVENT_QUIT:
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -963,7 +972,10 @@ void Window::present_scene(const render::Rgba32Image& picture, render::Rect plac
     try_look_again();
     const render::Size out = output_size();
     impl_->watch_frame_time(out);
-    show([&] { draw_film(picture, place, out, fresh, &on); }, true);
+    // A scene may only wait for a click, unlike a film: then the screen's own idle time counts after a while.
+    constexpr std::chrono::minutes kScene{5};
+    show([&] { draw_film(picture, place, out, fresh, &on); },
+         std::chrono::steady_clock::now() - impl_->last_input < kScene);
 }
 
 // A new texture takes the picture in any case, so a film goes on where it is.

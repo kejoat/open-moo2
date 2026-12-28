@@ -187,8 +187,40 @@ struct SavedState {
 
 namespace {
 
+// The day before the one this program was built on, so that no time zone puts a right clock before it.
+std::chrono::system_clock::time_point built_day() {
+    constexpr std::string_view kDate = __DATE__;  // "Dec 28 2026", the day with a blank before one digit
+    constexpr std::string_view kMonths = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    const auto number = [](std::string_view digits) {
+        int out = 0;
+        for (const char c : digits) {
+            out = c == ' ' ? out : (out * 10) + (c - '0');
+        }
+        return out;
+    };
+    const std::chrono::year_month_day day{
+        std::chrono::year{number(kDate.substr(7))},
+        std::chrono::month{static_cast<unsigned>(kMonths.find(kDate.substr(0, 3)) / 3) + 1},
+        std::chrono::day{static_cast<unsigned>(number(kDate.substr(4, 2)))}};
+    return std::chrono::sys_days{day} - std::chrono::days{1};
+}
+
+}  // namespace
+
+bool in_the_future(fs::file_time_type stamp, fs::file_time_type now, std::chrono::system_clock::time_point today) {
+    // A folder of another machine may be a little ahead.
+    constexpr auto kAhead = std::chrono::minutes{1};
+    return today >= built_day() && stamp > now + kAhead;
+}
+
+bool in_the_future(fs::file_time_type stamp) {
+    return in_the_future(stamp, fs::file_time_type::clock::now(), std::chrono::system_clock::now());
+}
+
+namespace {
+
 fs::file_time_type not_later_than_now(fs::file_time_type stamp) {
-    return std::min(stamp, fs::file_time_type::clock::now());
+    return in_the_future(stamp) ? fs::file_time_type::clock::now() : stamp;
 }
 SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     std::error_code ec;
@@ -946,53 +978,40 @@ std::optional<std::int64_t> time_of_mark(std::string_view mark) {
 
 // Whether the player has said NO to `state`, or to one of its game written later, and has played on.
 static bool declined_before(const Session& session, const SavedState& state, std::string_view mark) {
-    // A NO to a time that has not come yet was said while the clock was wrong: it would cover everything until then.
-    const auto now = fs::file_time_type::clock::now().time_since_epoch().count();
+    const auto stamp = state.stamp.time_since_epoch().count();
+    // A NO to a time that has not come yet counts for exactly that file: it would cover everything until then (#1853).
     return std::ranges::any_of(marks_in(session.options.declined_states), [&](std::string_view m) {
         const auto declined = time_of_mark(m);
-        return declined && *declined <= now && game_of_mark(m) == game_of_mark(mark) &&
-               *declined >= state.stamp.time_since_epoch().count();
+        if (!declined || game_of_mark(m) != game_of_mark(mark)) {
+            return false;
+        }
+        const fs::file_time_type said{fs::file_time_type::duration{*declined}};
+        return *declined == stamp || (*declined >= stamp && !in_the_future(said));
     });
-}
-
-void settle_future_times(const fs::path& dir) {
-    // A folder of another machine may be a little ahead.
-    constexpr auto kAhead = std::chrono::minutes{1};
-    const auto now = fs::file_time_type::clock::now();
-    std::vector<std::pair<fs::file_time_type, fs::path>> future;
-    for (const fs::path& file : files_in(dir)) {
-        std::error_code ec;
-        const fs::file_time_type stamp = fs::last_write_time(file, ec);
-        if (!ec && stamp > now + kAhead && (same_format(file, "a.GAM") || same_format(file, "a.omsave"))) {
-            future.emplace_back(stamp, file);
-        }
-    }
-    std::ranges::sort(future);
-    // Two seconds apart, the latest one now.
-    auto behind = static_cast<std::int64_t>(future.size());
-    for (const auto& [stamp, file] : future) {
-        std::error_code ec;
-        fs::last_write_time(file, now - std::chrono::seconds{2 * --behind}, ec);
-        if (ec) {
-            OPENMOO2_LOG_WARN("app", "{} has a time in the future, which cannot be changed: {}", log::path_str(file),
-                              ec.message());
-        } else {
-            OPENMOO2_LOG_INFO("app", "{} had a time in the future: it counts as written now", log::path_str(file));
-        }
-    }
 }
 
 NewerStates newer_states(const Session& session, const fs::path& chosen) {
     NewerStates out;
     const SavedState mine = chosen.empty() ? SavedState{} : look_at(chosen);
     std::vector<std::pair<fs::file_time_type, fs::path>> later;
+    // Of a `chosen` from the future nobody knows when it was written: every save with a right time may be later.
+    const bool mine_ahead = !chosen.empty() && in_the_future(mine.stamp);
     for (const fs::path& file : files_in(session.save_dir)) {
         const std::string name = content::to_upper_ascii(content::to_utf8(file.filename()));
         std::error_code ec;
         const fs::file_time_type stamp = fs::last_write_time(file, ec);
-        // Slot 10 and CLOSED are what `chosen` is chosen from (continue_slot).
-        if ((name.ends_with(content::to_upper_ascii(save::kRemakeSuffix)) || name.ends_with(kOriginalSuffix)) && !ec &&
-            !name.starts_with("SAVE10.") && name != "CLOSED.OMSAVE" && (chosen.empty() || stamp > mine.stamp)) {
+        if (ec || (!name.ends_with(content::to_upper_ascii(save::kRemakeSuffix)) && !name.ends_with(kOriginalSuffix))) {
+            continue;
+        }
+        // Slot 10 and CLOSED are what `chosen` is chosen from (continue_slot): the other one of them is older, unless
+        // one of the two has a time from the future (#1853).
+        const bool ahead = in_the_future(stamp);
+        const bool other_choice = name == "SAVE10.OMSAVE" || name == "CLOSED.OMSAVE";
+        const bool passed_over = other_choice && file != chosen && (ahead || mine_ahead);
+        if ((name.starts_with("SAVE10.") || name == "CLOSED.OMSAVE") && !passed_over) {
+            continue;
+        }
+        if (chosen.empty() || stamp > mine.stamp || (mine_ahead && !ahead && file != chosen)) {
             later.emplace_back(stamp, file);
         }
     }
@@ -1000,7 +1019,7 @@ NewerStates newer_states(const Session& session, const fs::path& chosen) {
     for (const auto& [stamp, file] : later) {
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         const bool rescued = stem == kErrorSaveName;
-        const bool automatic = rescued || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName;
+        const bool automatic = rescued || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == "SAVE10";
         const SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
         if (slot.state != SlotState::ready) {
             if (automatic && slot.state == SlotState::damaged && out.unreadable.empty()) {

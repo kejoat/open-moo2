@@ -295,3 +295,17 @@ TEST_CASE("a second program writes its log beside that of the first (#1856)", "[
     CHECK(openmoo2::log::log_files().front() == dir / "detail.log");
     openmoo2::log::shutdown();
 }
+
+TEST_CASE("a log file named by hand keeps its name and locks no folder (#1856)", "[core][log]") {
+    const auto dir = openmoo2::test::unique_root("log-by-hand");
+    std::filesystem::create_directories(dir);
+    auto config = test_config("off");
+    config.file = dir / "bug.log";  // no small log: nothing of the program's own
+    REQUIRE(openmoo2::log::init(config));
+    bool free = false;
+    std::thread other([&] { free = openmoo2::FolderLock{dir, std::chrono::milliseconds{0}}.held(); });
+    other.join();
+    CHECK(free);  // the saves and the settings of this folder wait for nothing
+    CHECK(openmoo2::log::log_files().front() == dir / "bug.log");
+    openmoo2::log::shutdown();
+}

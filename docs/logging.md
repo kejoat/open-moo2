@@ -23,7 +23,7 @@ A full file is renamed (`openmoo2.1.log`, `openmoo2.2.log`, ...) and a new one b
 numbers can be changed in the section `[log]` of `openmoo2.ini`.
 
 A second copy of the program that runs at the same time with the same folder writes `openmoo2-2.log` (and `openmoo2-detail-2.log`), so that
-neither empties the file of the other (#1856). A third one shares the second's files.
+neither empties the file of the other (#1856). A third one shares the second's files. A file named with `--log-file` in another folder keeps its name.
 
 A line reads: time (UTC), level, `[part]`, thread, `function (file.cpp:line)`, text. A line that begins with `[preview ...]`,
 `[replay]` or `[read for the message log, on a copy]` belongs to a calculation on a copy of the game: what it tells did not
