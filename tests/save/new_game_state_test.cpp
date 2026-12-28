@@ -610,3 +610,25 @@ TEST_CASE("new game state: every size, age, empire count, start level and diffic
         }
     }
 }
+
+TEST_CASE("new game state: a computer ruler's name is one of its own race, however many the draw takes (#1992)",
+          "[newgame][save]") {
+    const std::vector<sim::HumanSetup> humans{{.race = 0, .banner = 1}};
+    sim::NewGameSettings settings;
+    settings.players = 7;
+    settings.galaxy_size = 3;
+    settings.tech_level = 1;
+    auto in = make_input(settings, 0x2468ACE0, plain_picks(), humans);
+    // Tables whose draw takes the first name only; the data still has eight names for each race.
+    sim::NewGameRules one = *in.new_game;
+    one.names_per_race = 1;
+    in.new_game = &one;
+    in.start = sim::new_game_start(one, settings, humans, 0x2468ACE0, plain_picks());
+    const auto built = save::build_new_game_save(in, "test");
+    REQUIRE(built.has_value());
+    for (std::size_t p = 1; p < 7; ++p) {
+        CAPTURE(p);
+        const int race = in.start.players[p].race;
+        CHECK(built->players[p].leader == "Ruler" + std::to_string(race) + "-0");
+    }
+}

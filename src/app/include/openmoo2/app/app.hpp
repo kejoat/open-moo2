@@ -643,6 +643,9 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // Writes `save` in the format of the game's mode (#157, docs/design/remake-save.md): Classic as the original's save
 // file `path` and its sidecar `<path>.openmoo2` (make_sidecar), Modern as a Remake save (settings of make_sidecar,
 // origin of the session). Returns the error text (file and values), empty on success.
+// Why the game of this session's mode could not be written to `path`, in the player's language; empty = nothing stands
+// in the way. Asked before a running game is given up for a new one that has to be written (#1992). Writes nothing.
+[[nodiscard]] std::string export_refusal(const Session& session, const std::filesystem::path& path);
 [[nodiscard]] std::string write_game_save(const Session& session, const save::SaveFile& save,
                                           const std::filesystem::path& path);
 
