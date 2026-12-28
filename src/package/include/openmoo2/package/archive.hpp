@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/package/problem.hpp"
 
 namespace openmoo2::formats {
@@ -68,14 +69,18 @@ struct PackedPlace {
     std::string packed{};          // its name in the archive when it has to be unpacked; empty = it lies there as it is
     std::uint64_t at = 0, size = 0;
 };
-// Opens it again. The file may have changed meanwhile: what comes out of it must be checked like any stranger's.
-[[nodiscard]] Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const PackedPlace& place);
+// Opens it again. The file may have changed meanwhile: what comes out of it must be checked like any stranger's. A
+// packed one (formats::EntrySource) is unpacked only as far as somebody reads. `patience` = to wait for a file that is
+// held; null, while a game runs = not at all.
+[[nodiscard]] Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const PackedPlace& place,
+                                                                                        Patience* patience = nullptr);
 
 class Archive {
 public:
     // A file or a folder of an author. The folder's other files are left alone, links in it are not followed.
-    [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> open(const Format& format,
-                                                                                const std::filesystem::path& path);
+    // `patience` is shared by whoever looks at many of them; without it this one has its own.
+    [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> open(
+        const Format& format, const std::filesystem::path& path, std::shared_ptr<Patience> patience = nullptr);
     // An archive that is in memory; `name` for the log.
     [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> read_bytes(const Format& format,
                                                                                       std::vector<std::uint8_t> bytes,
@@ -90,7 +95,7 @@ public:
     // One file; its size is that of files() or it is an error.
     [[nodiscard]] Expected<std::string, Problem> read(std::string_view name) const;
 
-    // The same as something to look into: in an author's folder nothing is read before somebody asks for it.
+    // The same as something to look into: only what somebody reads is read and unpacked, and no check sum is looked at.
     [[nodiscard]] Expected<std::shared_ptr<const formats::ByteSource>, Problem> look_into(std::string_view name) const;
     // Of an archive that was read from memory the place names no file.
     [[nodiscard]] PackedPlace place(std::string_view name) const;
@@ -109,6 +114,7 @@ private:
                                                                               std::string_view name);
     std::filesystem::path folder_{};
     std::filesystem::path file_{};  // the archive on the disk
+    std::shared_ptr<Patience> patience_ = std::make_shared<Patience>();
     std::unique_ptr<const formats::ZipArchive> zip_;
     std::vector<PackedFile> files_{};
     std::vector<std::string> passed_over_{};

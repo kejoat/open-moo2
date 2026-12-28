@@ -24,6 +24,9 @@ namespace openmoo2::mods {
 // The file: a zip archive with the ending .ommod, or an author's folder with the same content.
 [[nodiscard]] const package::Format& mod_format() noexcept;
 
+// One sound: more than the longest one has, so that it is unpacked in a moment. Music may have
+// package::kMostEntryBytes.
+inline constexpr std::uint64_t kMostSoundBytes = std::uint64_t{4} << 20;
 inline constexpr std::size_t kMostNumbers = 20'000;  // more than the rule tables have
 
 // "economy.building_cost.7": one number of a rule table.
@@ -72,7 +75,10 @@ struct ReadMod {
     std::vector<package::Problem> problems{};
 };
 // `base` are the numbers of the program and `limits` what each table allows (content::rule_limits).
-[[nodiscard]] ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits);
+// `whole` = for an author: his sounds are unpacked to their end and must have their check sums. The game only looks at
+// their heads here, or a folder full of mods would stop it for a minute, and at the rest when it plays them.
+[[nodiscard]] ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits,
+                               bool whole = false);
 
 // "economy.building_cost.7" or "design.hull.2.0" for a place of a table: a single value has no number behind its name,
 // a table of one row only the column.

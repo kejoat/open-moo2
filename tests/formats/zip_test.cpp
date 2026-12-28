@@ -4,6 +4,7 @@
 // with an independent compressor (stored, fixed-Huffman and dynamic-Huffman blocks). No game data.
 #include "openmoo2/formats/zip.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -293,4 +294,45 @@ TEST_CASE("zip: all packed sizes together never exceed the archive", "[formats][
     REQUIRE(zip.has_value());
     CHECK_FALSE(zip->read(zip->entries()[0]).has_value());
     CHECK(*zip->read(zip->entries()[1]) == long_text());
+}
+
+TEST_CASE("zip: an entry that is unpacked bit by bit is the same as at once (#1883)", "[formats][zip]") {
+    std::vector<std::uint8_t> data(300'000);
+    std::uint32_t noise = 7;
+    for (std::uint8_t& b : data) {
+        noise = noise * 1664525U + 1013904223U;
+        b = static_cast<std::uint8_t>(noise >> 24);
+    }
+    const auto open = [&data](std::uint32_t crc_xor) {
+        const auto bytes = build_zip({{.name = "a.wav", .data = data, .deflated = packed_plainly(data)}}, crc_xor);
+        auto zip = ZipArchive::open(std::make_shared<MemorySource>("test", bytes));
+        REQUIRE(zip);
+        const auto entry = zip->look_into(zip->entries()[0]);
+        REQUIRE(entry);
+        return std::dynamic_pointer_cast<const EntrySource>(*entry);
+    };
+    const auto file = open(0);
+    REQUIRE(file);
+    CHECK(file->size() == data.size());
+    std::vector<std::uint8_t> head(44);
+    CHECK_FALSE(file->read(0, head));
+    CHECK(std::ranges::equal(head, std::span{data}.first(44)));
+    CHECK(file->state() == EntrySource::State::more);  // only its beginning
+    int steps = 0;
+    while (file->unpack(1000) == EntrySource::State::more) {
+        ++steps;
+    }
+    CHECK(steps > 250);
+    CHECK(file->state() == EntrySource::State::whole);
+    std::vector<std::uint8_t> all(data.size());
+    CHECK_FALSE(file->read(0, all));
+    CHECK(all == data);
+    CHECK(file->read(1, all));
+    // A wrong sum is seen at the end.
+    const auto damaged = open(1);
+    CHECK_FALSE(damaged->read(0, head));
+    while (damaged->unpack(100'000) == EntrySource::State::more) {
+    }
+    CHECK(damaged->state() == EntrySource::State::damaged);
+    CHECK(damaged->read(0, head));
 }

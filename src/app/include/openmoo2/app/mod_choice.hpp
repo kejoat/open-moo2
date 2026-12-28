@@ -16,6 +16,7 @@
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/mods/mod.hpp"
 #include "openmoo2/mods/order.hpp"
 #include "openmoo2/package/problem.hpp"
@@ -73,8 +74,13 @@ struct ModShelf {
     package::Said fault{};                  // why no game can begin with all of them together, and whose number it is
     NewGameMods game{};                     // what a new game gets
 };
-// Looks into the folder; empty in Classic, which does not open it. Tests count the looks.
-[[nodiscard]] ModShelf look_at_mods(const Options& options, const Session& session);
+// Looks into the folder; empty in Classic, which does not open it. Tests count the looks. What was read of a file is
+// kept as long as its size and time stay. `only_on` = files of mods that are not switched on are left out, for whoever
+// only wants what counts now. `patience` = the wait for held files, one for all of them.
+[[nodiscard]] ModShelf look_at_mods(const Options& options, const Session& session, bool only_on = false,
+                                    std::shared_ptr<Patience> patience = nullptr);
+// How many files of mods were read anew so far, for tests.
+[[nodiscard]] int mods_read() noexcept;
 [[nodiscard]] int mod_folder_looks() noexcept;
 
 // Before a new game: session.new_game_mods gets what the switched-on mods change. Gives the sentences the player reads

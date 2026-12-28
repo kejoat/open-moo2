@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <map>
 #include <ranges>
@@ -15,8 +16,11 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/formats/zip.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/ui/native_look.hpp"
 
@@ -31,7 +35,7 @@ constexpr std::size_t kMostMods = 200, kDigits = 8;
 // an author wrote inside one is shortened where the sentence is made.
 constexpr std::size_t kMostTold = 3, kLongestTold = 300, kLongestSummaryTold = 240, kLongestNote = 120;
 constexpr std::string_view kFolderDigits = "folder", kZippedEnding = ".ommod.zip";
-std::atomic<int> looks{0};
+std::atomic<int> looks{0}, reads{0};
 
 bool is_classic(const Session& session) {
     return session.program_is_classic();
@@ -109,14 +113,21 @@ InFolder files_in(const std::filesystem::path& folder, bool named) {
     return found;
 }
 
+// Whether nobody can say now what the file is.
+bool held(const ModFile& file) {
+    return std::ranges::any_of(file.read.problems, &package::Problem::held);
+}
+
 // `named` = chosen with --mod: then its name does not matter.
-ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, bool named) {
+ModFile read_anew(const std::filesystem::path& path, const RulesOfGame& rules, bool named,
+                  const std::shared_ptr<Patience>& patience) {
+    ++reads;
     std::error_code ec;
     ModFile out{.path = path, .name = path_to_text(path.filename()), .folder = std::filesystem::is_directory(path, ec)};
     if (!named && !out.folder && has_ending(out.name, kZippedEnding)) {
         out.read.problems.push_back({.text = {"the name must end in .ommod, not in .ommod.zip",
                                               "der Name muss auf .ommod enden, nicht auf .ommod.zip"}});
-    } else if (auto archive = package::Archive::open(mods::mod_format(), path); !archive) {
+    } else if (auto archive = package::Archive::open(mods::mod_format(), path, patience); !archive) {
         out.read.problems.push_back(archive.error());
     } else {
         out.read = mods::read_mod(**archive, rules.base(), rules.limits());
@@ -132,14 +143,74 @@ ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, b
     return out;
 }
 
+// What was read of the files so far. Reading one of 64 MB takes half a second and more, and the folder is looked at
+// again and again; so a file counts as the same while its size and time stay.
+struct KeptMod {
+    std::uintmax_t size = 0;
+    std::filesystem::file_time_type time{};
+    std::string rules{};  // the tables it was checked against
+    ModFile file{};
+};
+
+// The same from what was kept. A folder is always read anew, for nothing says that a file in it has changed.
+ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, const std::string& tables, bool named,
+                  const std::shared_ptr<Patience>& patience) {
+    // A file that was written a moment ago could change once more within the same tick of the clock of the disk.
+    constexpr std::chrono::seconds kFresh{2};
+    static std::map<std::filesystem::path, KeptMod> kept;
+    std::error_code ec;
+    const bool file = std::filesystem::is_regular_file(path, ec);
+    const std::uintmax_t size = file ? std::filesystem::file_size(path, ec) : 0;
+    const auto time = file && !ec ? std::filesystem::last_write_time(path, ec) : std::filesystem::file_time_type{};
+    if (!file || ec || named) {
+        return read_anew(path, rules, named, patience);
+    }
+    if (const auto at = kept.find(path); at != kept.end()) {
+        if (at->second.size == size && at->second.time == time && at->second.rules == tables) {
+            return at->second.file;
+        }
+        kept.erase(at);
+    }
+    ModFile out = read_anew(path, rules, named, patience);
+    if (!held(out) && std::filesystem::file_time_type::clock::now() - time > kFresh) {
+        if (kept.size() >= 2 * kMostMods) {
+            kept.clear();
+        }
+        kept.emplace(path, KeptMod{.size = size, .time = time, .rules = tables, .file = out});
+    }
+    return out;
+}
+
+// The id of an archive without reading the rest of it; empty = it does not say so easily.
+std::string id_of(const std::filesystem::path& path) {
+    formats::DiscStatus error;
+    auto file = std::make_shared<formats::FileSource>(path, &error);
+    if (error || file->size() > package::kMostPackageBytes) {
+        return {};
+    }
+    constexpr formats::ZipLimits kLimits{.entries = 2 * package::kMostEntries,
+                                         .directory_bytes = std::uint64_t{1} << 20};
+    const auto zip = formats::ZipArchive::open(std::move(file), kLimits);
+    if (!zip) {
+        return {};
+    }
+    const auto main = std::ranges::find(zip->entries(), mods::mod_format().main_file, &formats::ZipEntry::name);
+    if (main == zip->entries().end() || main->size > package::kMostTextBytes) {
+        return {};
+    }
+    const auto bytes = zip->read(*main);
+    if (!bytes) {
+        return {};
+    }
+    const JsonParseResult json = parse_json(std::string(bytes->begin(), bytes->end()));
+    const JsonValue* const head = json.value ? json.value->find("package") : nullptr;
+    const JsonValue* const id = head != nullptr ? head->find("id") : nullptr;
+    return id != nullptr && id->is_string() ? id->string : std::string{};
+}
+
 // Whether the player has switched on another file of this mod than the one that is there now.
 bool is_changed(const ModShelf& shelf, const ModFile& file) {
     return std::ranges::find(shelf.changed, file.id(), &ModWish::id) != shelf.changed.end();
-}
-
-// Whether nobody can say now what the file is.
-bool held(const ModFile& file) {
-    return std::ranges::any_of(file.read.problems, &package::Problem::held);
 }
 
 // The place of a remembered mod that was not found. `file` = the one that cannot be used and may be it, or null and
@@ -453,15 +524,24 @@ int mod_folder_looks() noexcept {
     return looks;
 }
 
-ModShelf look_at_mods(const Options& options, const Session& session) {
+int mods_read() noexcept {
+    return reads;
+}
+
+ModShelf look_at_mods(const Options& options, const Session& session, bool only_on,
+                      std::shared_ptr<Patience> patience) {
     ModShelf out;
     if (is_classic(session) || options.no_mods || !session.rules) {
         return out;
     }
+    if (!patience) {
+        patience = std::make_shared<Patience>();
+    }
+    const std::string tables = rule_set_hash(session.rules.base());
     if (!options.mods.empty()) {  // --mod: just these, all on, in this order
         out.fixed = true;
         for (const std::string& path : options.mods) {
-            out.files.push_back(read_file(content::from_utf8(path), session.rules, true));
+            out.files.push_back(read_file(content::from_utf8(path), session.rules, tables, true, patience));
             out.files.back().wanted = true;
             out.on.push_back(out.files.back().read.mod != nullptr);
         }
@@ -469,11 +549,19 @@ ModShelf look_at_mods(const Options& options, const Session& session) {
         ++looks;
         out.folder = mods_folder(options);
         InFolder found = files_in(out.folder, !options.mods_dir.empty());
+        const std::vector<ModWish> wishes = read_wishes(session.mods);
+        const auto is_on = [&wishes](const std::string& id) {
+            return id.empty() || std::ranges::any_of(wishes, [&id](const ModWish& w) { return w.on && w.id == id; });
+        };
         for (const std::filesystem::path& path : found.files) {
-            out.files.push_back(read_file(path, session.rules, false));
+            std::error_code ec;
+            if (only_on && std::filesystem::is_regular_file(path, ec) && !is_on(id_of(path))) {
+                continue;
+            }
+            out.files.push_back(read_file(path, session.rules, tables, false, patience));
         }
         out.not_all = std::move(found.not_all);
-        put_in_order(out, read_wishes(session.mods));
+        put_in_order(out, wishes);
     }
     settle(out, session.rules);
     OPENMOO2_LOG_INFO("app", "mods: {} in {}, {} count for a new game, {} changed numbers", out.files.size(),

@@ -286,10 +286,14 @@ Expected<std::shared_ptr<Archive>, Problem> Archive::read_zip(const Format& form
     return out;
 }
 
-Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& format, const fs::path& path) {
+Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& format, const fs::path& path,
+                                                                std::shared_ptr<Patience> patience) {
+    if (!patience) {
+        patience = std::make_shared<Patience>();
+    }
     std::error_code ec;
     if (!fs::is_directory(path, ec)) {
-        auto bytes = openmoo2::read_file_bytes(path, kMostPackageBytes, kPatience);
+        auto bytes = openmoo2::read_file_bytes(path, kMostPackageBytes, *patience);
         if (!bytes) {
             return not_read({}, bytes.error());
         }
@@ -302,6 +306,7 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& fo
     }
     std::shared_ptr<Archive> out(new Archive());
     out->folder_ = path;
+    out->patience_ = std::move(patience);
     Listed listed;
     list_folder(format, path, {}, 2, listed);
     if (listed.fault) {
@@ -341,7 +346,7 @@ Expected<std::string, Problem> Archive::read(std::string_view name) const {
         }
         return std::string{bytes->begin(), bytes->end()};
     }
-    auto text = openmoo2::read_file_text(folder_ / path_from_text(known->name), known->size, kPatience);
+    auto text = openmoo2::read_file_text(folder_ / path_from_text(known->name), known->size, *patience_);
     if (!text) {
         return not_read(known->name, text.error());
     }
@@ -350,14 +355,16 @@ Expected<std::string, Problem> Archive::read(std::string_view name) const {
 
 Expected<std::shared_ptr<const formats::ByteSource>, Problem> Archive::look_into(std::string_view name) const {
     if (!zip_ && has(name)) {
-        return open_packed(place(name));
+        return open_packed(place(name), patience_.get());
     }
-    const auto bytes = read(name);
+    if (!has(name)) {
+        return refuse(shown(name), "the file is missing", "die Datei fehlt");
+    }
+    const auto bytes = zip_->look_into(*std::ranges::find(zip_->entries(), name, &formats::ZipEntry::name));
     if (!bytes) {
-        return Unexpected<Problem>{bytes.error()};
+        return unreadable(bytes.error());
     }
-    return std::shared_ptr<const formats::ByteSource>{
-        std::make_shared<OwnedBytes>(std::string{name}, std::vector<std::uint8_t>(bytes->begin(), bytes->end()))};
+    return *bytes;
 }
 
 PackedPlace Archive::place(std::string_view name) const {
@@ -370,14 +377,15 @@ PackedPlace Archive::place(std::string_view name) const {
     }
     const auto entry = std::ranges::find(zip_->entries(), name, &formats::ZipEntry::name);
     if (entry->method == 0) {
-        if (const auto at = zip_->stored_at(*entry)) {
+        if (const auto at = zip_->data_at(*entry)) {
             return {.file = file_, .at = *at, .size = known->size};
         }
     }
     return {.file = file_, .packed = known->name, .size = known->size};
 }
 
-Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const PackedPlace& place) {
+Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const PackedPlace& place,
+                                                                          Patience* patience) {
     const std::string name = place.packed.empty() ? path_to_text(place.file.filename()) : place.packed;
     const auto changed = [&name] {
         return refuse(name, "the file has changed since it was looked at",
@@ -385,6 +393,11 @@ Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const 
     };
     formats::DiscStatus error;
     std::shared_ptr<const formats::ByteSource> whole = std::make_shared<formats::FileSource>(place.file, &error);
+    std::error_code ec;
+    while (error && patience != nullptr && fs::exists(place.file, ec) && patience->wait()) {
+        error.reset();
+        whole = std::make_shared<formats::FileSource>(place.file, &error);
+    }
     if (error) {
         return not_read(name, ReadError{});
     }
@@ -403,11 +416,11 @@ Expected<std::shared_ptr<const formats::ByteSource>, Problem> open_packed(const 
     if (entry == zip->entries().end() || entry->size != place.size || entry->size > kMostEntryBytes) {
         return changed();
     }
-    auto bytes = zip->read(*entry);
+    const auto bytes = zip->look_into(*entry);
     if (!bytes) {
         return unreadable(bytes.error());
     }
-    return std::shared_ptr<const formats::ByteSource>{std::make_shared<OwnedBytes>(name, std::move(*bytes))};
+    return *bytes;
 }
 
 }  // namespace openmoo2::package

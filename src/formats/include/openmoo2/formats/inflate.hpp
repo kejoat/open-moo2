@@ -6,6 +6,8 @@
 // values.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -23,5 +25,26 @@ inline constexpr std::size_t kLeastInflateBlockBytes = 100;
 // says why and at which byte.
 [[nodiscard]] Expected<std::vector<std::uint8_t>, std::string> inflate(std::span<const std::uint8_t> data,
                                                                        std::uint64_t limit);
+
+// The same bit by bit, for data that would take too long at once or that is only looked into. `more` gives the next
+// piece of the packed data, empty = there is no more of it or it cannot be read.
+class StepInflater {
+public:
+    using More = std::function<std::span<const std::uint8_t>()>;
+    StepInflater(More more, std::uint64_t limit);
+    ~StepInflater();
+    StepInflater(const StepInflater&) = delete;
+    StepInflater& operator=(const StepInflater&) = delete;
+
+    // Works until there are `bytes` of output (at most 64 KiB more), the stream has ended or it is damaged. False =
+    // damaged, see error().
+    [[nodiscard]] bool reach(std::uint64_t bytes);
+    [[nodiscard]] bool ended() const noexcept;
+    [[nodiscard]] const std::vector<std::uint8_t>& output() const noexcept;
+    [[nodiscard]] const std::string& error() const noexcept;
+
+private:
+    std::unique_ptr<class Inflater> work_;
+};
 
 }  // namespace openmoo2::formats

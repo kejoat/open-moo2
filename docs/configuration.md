@@ -335,8 +335,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #clean_sound = false
 
-## WAV files take the place of music and sounds: from mods, and from the folders 'music' and 'sounds' beside
-## the saves.
+## WAV files take the place of music and sounds: from mods, and from the folder 'own-sounds' beside the saves.
 ## Values: true or false. Default: true. Example: own_sounds = false
 ## Only in the Remake.
 #own_sounds = true

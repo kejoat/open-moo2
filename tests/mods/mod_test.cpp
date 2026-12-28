@@ -527,3 +527,22 @@ TEST_CASE("mods: an empty reason drops out, and a warning names the file the tex
         }
     }
 }
+
+TEST_CASE("mods: the game looks at the head of a packed sound, the tool at all of it (#1883)", "[mods][own]") {
+    auto files = mod_files("test.packed", "");
+    const auto wav = test::wav({});
+    files.emplace_back("sounds/click.wav", std::string{wav.begin(), wav.end()});
+    auto bytes = test::mod_bytes(files, true);
+    // One bit behind the head: the sum is wrong.
+    const std::string name = "sounds/click.wav";
+    const auto at = std::ranges::search(bytes, name).end() + 5000;
+    *at ^= 4;
+    const auto archive = package::Archive::read_bytes(mods::mod_format(), bytes, "test");
+    REQUIRE(archive);
+    const RuleFile& base = *test::shipped_rules().numbers;
+    CHECK(mods::read_mod(**archive, base, test::shipped_limits()).mod);
+    CHECK(says(mistake(mods::read_mod(**archive, base, test::shipped_limits(), true)), "sounds/click.wav: damaged"));
+    // A sound of 4 MiB and more is none.
+    files.back().second.resize(mods::kMostSoundBytes + 1);
+    CHECK_FALSE(test::read_mod(files).mod);
+}

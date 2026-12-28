@@ -5,6 +5,7 @@ and with one fault each. Nothing comes from the game.
 Run: py -3 -I tests/fuzz/make_sound_seeds.py"""
 import math
 import struct
+import zlib
 from pathlib import Path
 
 
@@ -53,6 +54,10 @@ def main() -> None:
         "bad-empty": wav(chunk(b"fmt ", form()), chunk(b"data", b"")),
         "bad-short-form": wav(chunk(b"fmt ", b"\1\0"), chunk(b"data", tone(9))),
     }
+    for name in ("mono8", "longer-form"):  # the same as packed data, with codes of their own, fixed ones and none
+        for kind, level, way in (("dynamic", 9, zlib.Z_DEFAULT_STRATEGY), ("fixed", 9, zlib.Z_FIXED), ("stored", 0, 0)):
+            packer = zlib.compressobj(level, zlib.DEFLATED, -15, 9, way)
+            seeds[f"packed-{kind}-{name}"] = packer.compress(seeds[name]) + packer.flush()
     for name, data in seeds.items():
         (out / f"{name}.seed").write_bytes(data)
 

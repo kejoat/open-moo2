@@ -19,6 +19,7 @@
 
 #include "../../src/app/src/game_inputs.hpp"
 #include "../campaign/campaign_support.hpp"
+#include "../formats/wav_builder.hpp"
 #include "../held_file.hpp"
 #include "../held_folder.hpp"
 #include "../test_tmp.hpp"
@@ -28,6 +29,7 @@
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/hall_store.hpp"
 #include "openmoo2/app/own_pictures.hpp"
+#include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -336,6 +338,36 @@ void rules_row(const fs::path& dir) {
     CHECK(says(refused.error(), content::to_utf8(file.filename())));
 }
 
+void sounds_row(const fs::path& dir) {
+    app::Session session;
+    session.program_mode = session.game_mode = save::SidecarMode::modern;
+    session.comforts = ComfortFeatures{};
+    session.save_dir = dir / "sounds-game" / "saves";
+    const app::Options options;
+    const auto look = [&] { return app::find_own_sounds(options, session); };
+    CHECK_FALSE(look().sounds);  // missing: the game's own
+    CHECK_FALSE(look().held);
+    const fs::path file = app::own_sounds_folder(session.save_dir, false) / "click.wav";
+    const auto write = [&file](const std::vector<std::uint8_t>& bytes) {
+        fs::create_directories(file.parent_path());
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    };
+    write(test::wav({}));
+    static_cast<void>(app::take_refused_sound());
+    {
+        const test::HeldFile held(file);
+        const InsteadOfWaiting at_once([] { return false; });
+        CHECK_FALSE(look().sounds);
+        CHECK(look().held);  // looked for again
+        CHECK_FALSE(app::take_refused_sound());
+    }
+    CHECK(look().sounds);
+    write(std::vector<std::uint8_t>(100, 0));
+    CHECK_FALSE(look().sounds);  // damaged: the game's own, and it is not looked for again
+    CHECK_FALSE(look().held);
+}
+
 void data_row(const fs::path& dir) {
     // Before the start: why the game that was imported is not found.
     const fs::path data = dir / "data";
@@ -399,6 +431,7 @@ std::vector<Row> rows() {
         {"mods", {}, "mod_choice_test.cpp"},
         {"campaigns", campaigns_row},
         {"own pictures", pictures_row, "own_pictures_test.cpp"},
+        {"own music and sounds", sounds_row, "own_sounds_test.cpp"},
         {"rule tables", rules_row, "unreadable_files_test.cpp"},
         {"imported game data", data_row, "safe_turn_test.cpp"},
         {"what the program remembers for itself", {}, "unreadable_files_test.cpp"},

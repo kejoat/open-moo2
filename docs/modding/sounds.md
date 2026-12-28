@@ -8,7 +8,7 @@ OGG, FLAC and MP3 do not work yet: save the sound as WAV.
 | Where the files lie | For what |
 |---|---|
 | in a mod: `music/battle-1.wav`, `sounds/click.wav` | to pass on. Every file name stands in the lists below |
-| in the folders `music` and `sounds` beside the folder of your saves (Windows `%APPDATA%\OpenMOO2`, Linux `~/.local/share/OpenMOO2`, a portable copy `userdata`) | for yourself, without a mod. Make the folders yourself |
+| in the folder `own-sounds` beside the folder of your saves: `own-sounds/music/battle-1.wav`, `own-sounds/sounds/click.wav` (Windows `%APPDATA%\OpenMOO2\own-sounds`, Linux `~/.local/share/OpenMOO2/own-sounds`, a portable copy `userdata/own-sounds`; if you chose a folder for the saves, beside that one) | for yourself, without a mod. Make the folders yourself |
 
 - Your own file wins over every mod; of two mods the lower one in the window Mods wins.
 - A sound for which there is no file stays that of the game. You need not replace all of them.
@@ -21,7 +21,7 @@ OGG, FLAC and MP3 do not work yet: save the sound as WAV.
 |---|---|
 | Kind | WAV, PCM, 8 or 16 bit, one or two channels, 8,000 to 48,000 Hz. 16 bit with 44,100 Hz is a good choice |
 | Length | music 1 second to 10 minutes, a sound at most 15 seconds |
-| Size in a mod | 32 MiB for a file, 64 MiB for the whole mod. 32 MiB are 3 minutes of stereo with 16 bit and 44,100 Hz, or 6 minutes with 22,050 Hz. In your own folders only the length counts |
+| Size in a mod | 32 MiB for a piece of music, 4 MiB for a sound, 64 MiB for the whole mod. 32 MiB are 3 minutes of stereo with 16 bit and 44,100 Hz, or 6 minutes with 22,050 Hz. In your own folders only the length counts |
 
 - **Speed** is that of the file. Some sounds are played a little lower by the game, for example hits on large ships; yours, too.
 - **Place:** in a battle a sound comes from where it happens. There both channels of a stereo file become one.
@@ -29,7 +29,7 @@ OGG, FLAC and MP3 do not work yet: save the sound as WAV.
   quiet places inside a file stay as they are. The volumes of the options count as for the game's own sounds.
 - **Music loops** from its last sample to its first, without a gap. Let both fit together, and leave no silence at the end. Only `science` plays once.
   The game fades a piece in and out by itself.
-- **No sound at all:** a file with a tenth of a second of silence.
+- **No sound at all:** a file with a tenth of a second of silence (music: one second).
 
 ```
 openmoo2-tool mod sounds            all names
@@ -39,6 +39,8 @@ openmoo2-tool mod check my-mod      which files count, how long they are, and wh
 In a mod a damaged file, or one of another kind, is a mistake, and nothing of the mod counts until it is repaired. A file with an unknown name is
 only left out with a note. In your own folders each file stands for itself: one that cannot be played is left out, the game says so once, and you hear
 the game's own sound.
+
+Make the file of the mod with `mod pack`: it leaves the sounds as they are. Another zip program packs them, and then a long piece begins a second or two later.
 
 An example with a script that makes its tones: [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md). Put only sounds into a mod that you
 may pass on.

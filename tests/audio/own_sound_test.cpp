@@ -100,6 +100,6 @@ TEST_CASE("own sounds: as loud as the sound they replace, and no loud surprise",
     CHECK(audio::gain_for(0.4, 0.1) == Approx(0.25));
     CHECK(audio::gain_for(0.1, 0.15) == Approx(1.5));
     CHECK(audio::gain_for(0.01, 0.4) == Approx(2.0));  // its noise would grow, too
-    CHECK(audio::gain_for(0.0, 0.4) == Approx(1.0));   // silence stays silence
+    CHECK(audio::gain_for(0.0, 0.4) == Approx(0.4));   // silence, and no surprise if there is more in it
     CHECK(audio::gain_for(0.7, 0.0) < 0.2F);           // nothing to compare with
 }

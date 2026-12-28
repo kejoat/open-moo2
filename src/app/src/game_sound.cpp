@@ -51,6 +51,9 @@ constexpr std::chrono::microseconds kDuckMost{1'200'000};  // for one sound, how
 constexpr int kCleanPieces = 1;
 // A file is read from the disk while it plays: so many quarters of a second at each pass, until the lead is there.
 constexpr int kOwnPieces = 8;
+// One that is packed in an archive is unpacked first: so long at each pass, less than half of a picture's time at 60 a
+// second.
+constexpr std::chrono::microseconds kPrepareTime{6'000};
 // The effects of files that stay in memory; the longest one has 6 MB.
 constexpr std::size_t kMostOwnEffectBytes = std::size_t{32} << 20;
 constexpr std::chrono::microseconds kScreenTick{1'000'000 / ui::ScreenStack::kTicksPerSecond};
@@ -262,6 +265,15 @@ void GameSound::set_own_sounds(std::shared_ptr<const audio::OwnSounds> sounds) {
     own_sounds_ = std::move(sounds);
     failed_.clear();
     own_effects_.clear();
+    preparing_.clear();
+    to_prepare_.clear();
+    if (own_sounds_) {
+        for (const auto& [number, entry] : own_sounds_->effects) {
+            if (entry.packed) {
+                to_prepare_.push_back(static_cast<std::uint8_t>(number));
+            }
+        }
+    }
     if (next_) {
         next_ = find_track(next_->id, next_->loop);
         return;  // the running track is on its way out
@@ -275,11 +287,52 @@ void GameSound::set_own_sounds(std::shared_ptr<const audio::OwnSounds> sounds) {
 
 void GameSound::own_track_failed() {
     OPENMOO2_LOG_WARN("audio", "music track {}: its file cannot be read any more; the game's own plays", track_id_);
+    if (const auto* const entry = own_entry(true, track_id_);
+        entry != nullptr && entry->is_damaged && own_ && own_->state() == audio::OwnSound::State::damaged) {
+        entry->is_damaged();
+    }
     failed_.insert({true, track_id_});
-    const auto original = original_track(track_id_, loop_);
+    if (fade_step_ < 0) {  // it was on its way out: what follows it comes now
+        end_or_next(std::exchange(next_, std::nullopt));
+        return;
+    }
+    end_or_next(original_track(track_id_, loop_));
+}
+
+void GameSound::end_or_next(std::optional<Track> next) {
     close_music();
-    if (original) {
-        static_cast<void>(open_track(*original));
+    if (next && !open_track(*next)) {
+        OPENMOO2_LOG_DEBUG("audio", "no sound device for music track {}: it waits for one", next->id);
+    }
+}
+
+void GameSound::measure_track() {
+    own_measured_ = true;
+    own_gain_ = audio::gain_for(own_->loudness(), own_loudness_);
+    OPENMOO2_LOG_DEBUG("audio", "music track {}: a file takes its place, {:.0f} s, times {:.2f}", track_id_,
+                       own_->shape().seconds(), own_gain_);
+}
+
+// The running piece first, then the effects, so that they are there when they are needed.
+void GameSound::prepare_own() {
+    if (track_waits()) {
+        if (own_->prepare(kPrepareTime) == audio::OwnSound::State::damaged) {
+            own_track_failed();
+        }
+        return;
+    }
+    if (!to_prepare_.empty()) {
+        const std::uint8_t entry = to_prepare_.back();
+        if (make_own_effect(entry, kPrepareTime) != nullptr || !preparing_.contains(entry)) {
+            std::erase(to_prepare_, entry);
+        }
+        std::size_t bytes = 0;
+        for (const auto& [other, effect] : own_effects_) {
+            bytes += effect.samples->size() * sizeof(float);
+        }
+        if (bytes > kMostOwnEffectBytes / 2) {
+            to_prepare_.clear();  // the others when they are first played
+        }
     }
 }
 
@@ -329,7 +382,7 @@ void GameSound::close_leaving() {
 
 // Both ways of a crossfade.
 void GameSound::pass_crossfade(std::chrono::microseconds time) {
-    if (rising_) {
+    if (rising_ && !track_waits()) {
         *rising_ += time;
         const double way = static_cast<double>(rising_->count()) / static_cast<double>(kCrossfade.count());
         if (way >= 1.0) {
@@ -383,21 +436,18 @@ void GameSound::set_away(bool away) {
 std::optional<GameSound::Track> GameSound::find_track(audio::TrackId track, bool loop) const {
     std::optional<Track> original = original_track(track, loop);
     const auto* const entry = own_entry(true, track);
-    std::shared_ptr<const audio::OwnSound> own = entry == nullptr ? nullptr : entry->open();
+    std::shared_ptr<const audio::OwnSound> own = entry == nullptr ? nullptr : entry->open().sound;
     if (!own) {  // the same file is tried again with the next start of the track
         return original;
     }
     const double wanted =
         original ? audio::loudness_u8(original->samples, original->format.channels, original->format.rate) : 0.0;
-    const float gain = audio::gain_for(own->loudness(), wanted);
-    OPENMOO2_LOG_DEBUG("audio", "music track {}: a file takes its place, {:.0f} s, times {:.2f}", track,
-                       own->shape().seconds(), gain);
     return Track{.id = track,
                  .format = {own->shape().rate, own->shape().channels, audio::SampleKind::f32},
                  .loop = loop,
                  .own = std::move(own),
                  .mark = entry->mark,
-                 .gain = gain};
+                 .loudness = wanted};
 }
 
 std::optional<GameSound::Track> GameSound::original_track(audio::TrackId track, bool loop) const {
@@ -464,7 +514,8 @@ bool GameSound::open_track(const Track& track) {
     track_id_ = track.id;
     own_ = track.own;
     own_mark_ = track.mark;
-    own_gain_ = track.gain;
+    own_loudness_ = track.loudness;
+    own_measured_ = false;
     format_ = track.format;
     cleaner_.reset();
     cleaned_all_ = false;
@@ -485,6 +536,9 @@ bool GameSound::open_track(const Track& track) {
     fade_clock_ = {};
     OPENMOO2_LOG_DEBUG("audio", "music track {} starts, loop={}, {} Hz, {} channels", track.id, loop_, format_.rate,
                        format_.channels);
+    if (track_waits()) {
+        prepare_own();  // a small one is there at once
+    }
     feed();  // fill the first chunk now
     return true;
 }
@@ -574,7 +628,8 @@ void GameSound::pass(std::chrono::microseconds time) {
         pass_ducking(time);
         apply_volumes();
     }
-    if (active_ && fade_step_ != 0) {
+    prepare_own();
+    if (active_ && fade_step_ != 0 && !(fade_step_ > 0 && track_waits())) {
         fade_music(time);
     } else {
         fade_clock_ = {};  // the next fade begins with a whole step
@@ -739,7 +794,7 @@ void GameSound::device_gone() {
 
 // Feeds the device, or advances the silent clock.
 void GameSound::feed() {
-    if (!active_ || track_size() == 0) {
+    if (!active_ || track_size() == 0 || track_waits()) {
         return;
     }
     const std::size_t bps = track_second();
@@ -754,6 +809,9 @@ void GameSound::feed() {
             }
         }
         return;
+    }
+    if (own_ && !own_measured_) {
+        measure_track();
     }
     const std::size_t lead = bps * (music_sink_->follows_at_once() ? kLeadSeconds : kShortLeadSeconds);
     int pieces = 0;
@@ -806,22 +864,71 @@ std::size_t GameSound::voice_for_next() const {
     return static_cast<std::size_t>(oldest - playing_.begin());
 }
 
-// The file that takes the place of an effect, as loud as that; read once. Null = there is none that can be used.
-const GameSound::OwnEffect* GameSound::own_effect(std::uint8_t entry, std::span<const std::uint8_t> original,
-                                                  const audio::PcmFormat& original_format) {
-    const auto* const file = own_entry(false, entry);
-    if (file == nullptr) {
+std::pair<std::span<const std::uint8_t>, audio::PcmFormat> GameSound::original_effect(std::uint8_t entry,
+                                                                                      std::string& fault) const {
+    const auto data = files_->entry("SOUND.LBX", entry);
+    if (!data) {
+        fault = data.error();
+        return {};
+    }
+    const auto clip = audio::pcm_from_wav(*data, std::format("SOUND {}", entry));
+    if (!clip || clip->bits != 8) {
+        fault = clip ? "not 8 bit samples" : clip.error();
+        return {};
+    }
+    return {clip->data, {clip->rate, clip->channels}};
+}
+
+// The file that takes the place of an effect, as loud as that; read once. Null = there is none that can be played now.
+const GameSound::OwnEffect* GameSound::own_effect(std::uint8_t entry) {
+    if (own_entry(false, entry) == nullptr) {
         return nullptr;
     }
     if (const auto known = own_effects_.find(entry); known != own_effects_.end()) {
         return &known->second;
     }
-    const std::shared_ptr<const audio::OwnSound> own = file->open();
+    const OwnEffect* const made = make_own_effect(entry, kPrepareTime);
+    if (made == nullptr && preparing_.contains(entry)) {  // the game's own this time; it is the next one to be made
+        std::erase(to_prepare_, entry);
+        to_prepare_.push_back(entry);
+    }
+    return made;
+}
+
+const GameSound::OwnEffect* GameSound::make_own_effect(std::uint8_t entry, std::chrono::microseconds time) {
+    const auto* const file = own_entry(false, entry);
+    if (file == nullptr) {
+        return nullptr;
+    }
+    std::shared_ptr<const audio::OwnSound> own;
+    if (const auto begun = preparing_.find(entry); begun != preparing_.end()) {
+        own = begun->second;
+    } else {
+        const audio::OwnSounds::Opened opened = file->open();
+        own = opened.sound;
+        if (!own) {
+            if (!opened.held) {
+                failed_.insert({false, entry});
+            }
+            return nullptr;
+        }
+    }
+    const audio::OwnSound::State state = own->prepare(time);
+    if (state == audio::OwnSound::State::more) {
+        preparing_[entry] = std::move(own);
+        return nullptr;
+    }
+    preparing_.erase(entry);
+    if (state == audio::OwnSound::State::damaged && file->is_damaged) {
+        file->is_damaged();
+    }
+    std::string fault;
+    const auto [original, format] = original_effect(entry, fault);
+    const float gain =
+        audio::gain_for(own->loudness(), audio::loudness_u8(original, format.channels, std::max(format.rate, 1U)));
     auto samples = std::make_shared<std::vector<float>>();
-    const float gain = own ? audio::gain_for(own->loudness(), audio::loudness_u8(original, original_format.channels,
-                                                                                 original_format.rate))
-                           : 1.0F;
-    if (!own || !own->read(0, static_cast<std::size_t>(own->shape().frames()), gain, *samples)) {
+    if (state == audio::OwnSound::State::damaged ||
+        !own->read(0, static_cast<std::size_t>(own->shape().frames()), gain, *samples)) {
         failed_.insert({false, entry});
         return nullptr;
     }
@@ -841,20 +948,9 @@ bool GameSound::play(std::uint8_t entry, int pitch, const audio::EffectPlace* pl
     if (files_ == nullptr || dead_) {
         return false;
     }
-    audio::PcmFormat format{};
-    std::span<const std::uint8_t> samples{};
     std::string fault;
-    if (const auto data = files_->entry("SOUND.LBX", entry); !data) {
-        fault = data.error();
-    } else if (const auto clip = audio::pcm_from_wav(*data, std::format("SOUND {}", entry)); !clip) {
-        fault = clip.error();
-    } else if (clip->bits != 8) {
-        fault = "not 8 bit samples";
-    } else {
-        format = {clip->rate, clip->channels};
-        samples = clip->data;
-    }
-    const OwnEffect* const own = own_effect(entry, samples, format);
+    auto [samples, format] = original_effect(entry, fault);
+    const OwnEffect* const own = own_effect(entry);
     if (own == nullptr && format.rate == 0) {
         OPENMOO2_LOG_DEBUG("audio", "effect {}: {}", entry, fault);
         return false;

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "openmoo2/formats/disc.hpp"
+#include "openmoo2/formats/inflate.hpp"
 
 namespace openmoo2::formats {
 
@@ -40,6 +41,34 @@ struct ZipEntry {
     [[nodiscard]] bool is_directory() const noexcept { return !name.empty() && name.back() == '/'; }
 };
 
+// An entry of an archive as a file of its own that is unpacked only as far as somebody has read, and stays in memory.
+// The sum of the archive counts when all of it is there.
+class EntrySource final : public ByteSource {
+public:
+    EntrySource(std::shared_ptr<const ByteSource> archive, ZipEntry entry, std::uint64_t data_at);
+    ~EntrySource() override;
+    [[nodiscard]] std::uint64_t size() const noexcept override { return entry_.size; }
+    [[nodiscard]] const std::string& name() const noexcept override { return entry_.name; }
+    [[nodiscard]] DiscStatus read(std::uint64_t offset, std::span<std::uint8_t> out) const override;
+
+    enum class State : std::uint8_t { more, whole, damaged };
+    // Unpacks at most about so many bytes further.
+    State unpack(std::uint64_t bytes) const;
+    [[nodiscard]] State state() const noexcept { return state_; }
+
+private:
+    State reach(std::uint64_t bytes) const;
+    mutable std::shared_ptr<const ByteSource> archive_;  // until all of it is unpacked
+    ZipEntry entry_;
+    mutable std::uint64_t next_ = 0;  // the packed bytes that were not read yet: where, and how many
+    mutable std::uint64_t left_ = 0;
+    mutable std::vector<std::uint8_t> piece_{};
+    mutable std::uint32_t sum_ = 0;
+    mutable std::size_t summed_ = 0;
+    mutable State state_ = State::more;
+    std::unique_ptr<StepInflater> inflater_;
+};
+
 // A zip archive opened for reading.
 class ZipArchive {
 public:
@@ -52,8 +81,12 @@ public:
     // The whole decompressed entry; checks size and CRC-32.
     [[nodiscard]] DiscResult<std::vector<std::uint8_t>> read(const ZipEntry& entry) const;
 
-    // Where the bytes of an entry that is only stored begin; the same as read() gives, but its sum is not looked at.
-    [[nodiscard]] DiscResult<std::uint64_t> stored_at(const ZipEntry& entry) const;
+    // Where the bytes of an entry begin in the archive, packed or not; their sum is not looked at.
+    [[nodiscard]] DiscResult<std::uint64_t> data_at(const ZipEntry& entry) const;
+
+    // The entry as a file to look into: a stored one lies there as it is, a packed one is unpacked as far as it is
+    // read.
+    [[nodiscard]] DiscResult<std::shared_ptr<const ByteSource>> look_into(const ZipEntry& entry) const;
 
     // For archives of strangers, whose bytes may say two things: every local header must name the same entry as the
     // directory, no two entries may share a byte, and nothing may stand before the first or behind the end record.
