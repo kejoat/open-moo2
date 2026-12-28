@@ -113,6 +113,23 @@ void buy(InvaderState& s, const InvaderRules& r, bool attack, int since_start, i
     }
 }
 
+// The points not spent yet that the attack test counts. The original counts all of them: once the attack fleet has its
+// largest size they pile up and no wave leaves any more. fix.invaders.waves_go_on leaves out those for which nothing is
+// left to buy (#2116). The two smallest sizes do not matter here: their time is over long before.
+[[nodiscard]] int unspent_points(const InvaderState& s, const InvaderRules& r, const InvaderPrices& p) {
+    if (!r.fix_waves_go_on) {
+        return s.offense_points + s.defense_points;
+    }
+    constexpr int kFirstLasting = 2;
+    bool attack_full = true;
+    bool home_full = true;
+    for (int k = 0; k < kInvaderSizes; ++k) {
+        attack_full = attack_full && (k < kFirstLasting || s.built[ix(k)] >= p.max_offense[ix(k)]);
+        home_full = home_full && s.defense[ix(k)] >= r.max_defense[ix(k)];
+    }
+    return (attack_full ? 0 : s.offense_points) + (home_full ? 0 : s.defense_points);
+}
+
 }  // namespace
 
 // Every `period` turns after the delay: income for both pools (all to attack once home is full), then buying.
@@ -147,7 +164,7 @@ bool invader_attack_due(InvaderState& s, const InvaderRules& r, Rng& rng) {
         attack = s16(attack + p.cost[ix(k)] * s.built[ix(k)]);
         home = s16(home + p.cost[ix(k)] * s.defense[ix(k)]);
     }
-    if (attack * 4 < s16(home + attack + s.offense_points + s.defense_points)) {
+    if (attack * 4 < s16(home + attack + unspent_points(s, r, p))) {
         OPENMOO2_LOG_TRACE("sim", "invaders: attack check: fleet worth {}, home worth {}: fleet too small", attack,
                            home);
         return false;

@@ -407,6 +407,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.combat.fighters_reload: Every fighter that comes home counts
 ##    fix.combat.fled_ship_saved: A ship that got away is not lost
 ##    fix.combat.frozen_ship_out: Frozen ships are out of the battle
+##    fix.combat.guardian_must_fall: The guardian must really fall
 ##    fix.combat.hidden_ship_untouchable: Fully hidden ships are out of reach
 ##  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
 ##    fix.combat.initiative_fraction: Ship initiative counts all of the attack
@@ -475,6 +476,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.invaders.counts_less: Invaders spare those who count less
 ##  - fix.invaders.home_fighters: Fighters at the invaders' home
 ##    fix.invaders.tables_in_save: Invaders stay as strong after loading
+##  - fix.invaders.waves_go_on: Invaders never stop attacking
 ##  * fix.leaders.captured_on_the_way: No leader for a captured ship
 ##  * fix.leaders.discovery_first: A hero found joins before an offer
 ##    fix.leaders.gone_stays_gone: A leader who has left can be hired again

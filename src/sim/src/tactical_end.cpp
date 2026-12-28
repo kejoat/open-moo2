@@ -383,7 +383,14 @@ int End::run(int result) {
     }
     if ((r16 == -1 || r16 == 666) && !lay.special(def) && lay.from_monsters(att) && !fa.empty() &&
         t_.ships.u8(fa.front(), kShDrive) != 0) {
-        env_.monster(att, -1, def);
+        // fix.events.monster_news: the rounds ran out and it is still there, so nobody has beaten it (#2113).
+        bool lives = false;
+        for (int i = 1; i < s_.combat.count; ++i) {
+            lives = lives || (S.u8(i, sf::owner) == (att & 0xFFFF) && S.u8(i, sf::removed) != 5);
+        }
+        if (!c_.combat->fix_monster_news || !lives) {
+            env_.monster(att, -1, def);
+        }
     }
     return r16 == 666 ? 0 : r16;
 }
