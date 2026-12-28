@@ -287,8 +287,8 @@ private:
         audio::PcmFormat format{};
     };
     [[nodiscard]] const OwnEffect* own_effect(std::uint8_t entry);
-    // Null when it is packed (in an archive or as FLAC) and there is more to do than fits between two pictures; then it
-    // goes on at the next passes.
+    // Null when it is packed (in an archive, as FLAC or OGG) and there is more to do than fits between two pictures;
+    // then it goes on at the next passes.
     [[nodiscard]] const OwnEffect* make_own_effect(std::uint8_t entry, std::chrono::microseconds time);
     // The samples of the player's data; a format without a rate = there are none, `fault` says why.
     [[nodiscard]] std::pair<std::span<const std::uint8_t>, audio::PcmFormat> original_effect(std::uint8_t entry,
@@ -339,7 +339,7 @@ private:
     std::string own_state_{};
     bool own_measured_ = false;
     // What is known by the state of a file, and by the track of the game: each is measured once.
-    std::map<std::string, double> file_loudness_{};
+    std::map<std::string, audio::OwnSound::Measured> measured_files_{};
     mutable std::map<audio::TrackId, double> track_loudness_{};
     float own_gain_ = 1.0F;
     std::span<const std::uint8_t> samples_{};

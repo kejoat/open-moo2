@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Music and sounds of a mod or of the player in place of the game's (#1883, Remake only, docs/design/own-sounds.md):
-// our own neutral name for every one of them, and the look at the head of a stranger's file, WAV or FLAC (#2091). It
-// says what the file is and where the sound lies, so a long piece never has to be in memory whole. The samples of a
-// packed kind come from sound_decoder.hpp.
+// our own neutral name for every one of them, and the look at the head of a stranger's file, WAV, FLAC or OGG (#2091,
+// #2123). It says what the file is and where the sound lies, so a long piece never has to be in memory whole. The
+// samples of a packed kind come from sound_decoder.hpp.
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -34,15 +34,15 @@ struct SoundPlace {
 [[nodiscard]] std::string sound_file_name(const SoundPlace& place);
 
 // The kinds the game plays. What counts is the content of a file and not its ending; one of these it must have.
-enum class SoundKind : std::uint8_t { wav, flac };
+enum class SoundKind : std::uint8_t { wav, flac, ogg };
 [[nodiscard]] std::string_view to_string(SoundKind kind) noexcept;  // "WAV"
-inline constexpr std::array<std::string_view, 2> kSoundEndings{".wav", ".flac"};
+inline constexpr std::array<std::string_view, 3> kSoundEndings{".wav", ".flac", ".ogg"};
 
 // Why a file cannot take the place of a sound.
 enum class SoundFault : std::uint8_t {
     unreadable,    // not now: another program may have it
     unknown_name,  // no sound has this name
-    other_kind,    // OGG, MP3 ...: a kind of sound this version cannot read
+    other_kind,    // MP3, Opus ...: a kind of sound this version cannot read
     not_a_sound,   // the content is of no kind we know
     unsupported,   // another form of a known kind: 96 kHz, six channels, a WAV file with 24 bit
     cut_off,       // it ends too early, or says two things
@@ -61,7 +61,7 @@ inline constexpr std::uint64_t kLatestSound = std::uint64_t{1} << 20;  // so man
 inline constexpr std::uint32_t kShortestMusicSeconds = 1;              // a loop of a few samples would only be work
 
 // What the head of a file says: PCM of 8 bit unsigned or 16 bit signed in a WAV file, 8 to 24 bit in a FLAC file, one
-// or two channels.
+// or two channels. An OGG file has no bits; 16 stand for what a WAV file of it would have.
 struct SoundShape {
     SoundKind kind = SoundKind::wav;
     std::uint32_t rate = 0;

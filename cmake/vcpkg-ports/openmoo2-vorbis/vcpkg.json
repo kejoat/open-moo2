@@ -1,0 +1,7 @@
+{
+  "name": "openmoo2-vorbis",
+  "version-date": "2026-08-04",
+  "description": "The sources of libvorbis' reader and of the bit reader of libogg, for own music and sounds (docs/design/own-sounds.md)",
+  "homepage": "https://github.com/xiph/vorbis",
+  "license": "BSD-3-Clause"
+}

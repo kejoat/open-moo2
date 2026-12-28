@@ -31,8 +31,7 @@ constexpr std::size_t kMostEntries = 1000;  // of a folder that are looked at
 constexpr std::size_t kMostTold = 1000, kLongestReason = 300;
 // Kinds of sound that other programs know, so the player hears why nothing happens. Everything else in the folder, a
 // text or a picture, is his own business.
-constexpr std::array<std::string_view, 9> kOtherKinds{".ogg", ".oga", ".opus", ".mp3", ".m4a",
-                                                      ".aac", ".wma", ".aif",  ".aiff"};
+constexpr std::array<std::string_view, 8> kOtherKinds{".oga", ".opus", ".mp3", ".m4a", ".aac", ".wma", ".aif", ".aiff"};
 // Unpacked pieces stay in memory up to so many bytes of their files, the one played longest ago goes first.
 constexpr std::uint64_t kMostUnpacked = std::uint64_t{64} << 20;
 
@@ -211,14 +210,14 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
         tell(true, std::format("own sounds: {} cannot be read: {}", log::path_str(folder), ec.message()));
         look.held = true;
     }
-    // Of two files with one name the first one with a good head counts: FLAC before WAV, however they are written.
+    // Of two files with one name the first one with a good head counts: FLAC, OGG, WAV, however they are written.
     std::ranges::sort(files, {}, [](const fs::path& f) { return std::pair{small(path_to_text(f.filename())), f}; });
     std::size_t used = 0;
     std::set<const formats::SoundPlace*> taken;
     for (const fs::path& file : files) {
         const std::string ending = small(path_to_text(file.extension()));
         if (std::ranges::find(kOtherKinds, ending) != kOtherKinds.end()) {
-            refuse(file, {}, SoundFault::other_kind, "only WAV and FLAC files can be played");
+            refuse(file, {}, SoundFault::other_kind, "only WAV, FLAC and OGG files can be played");
             continue;
         }
         if (std::ranges::find(formats::kSoundEndings, ending) == formats::kSoundEndings.end()) {

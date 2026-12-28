@@ -1,0 +1,3 @@
+openmoo2-vorbis provides the sources of a reader; src/formats/CMakeLists.txt says how they are compiled:
+
+  find_path(VORBIS_SOURCE_DIR "openmoo2-vorbis/lib/synthesis.c" REQUIRED)

@@ -2,17 +2,17 @@
 
 [Deutsch](sounds.de.md)
 
-A WAV or FLAC file with the right name takes the place of a piece of music or a sound of the game. Only in the Remake; Classic keeps the original's.
-FLAC is the same sound in about half the size. OGG and MP3 do not work yet: save the sound as WAV or FLAC.
+A WAV, FLAC or OGG file with the right name takes the place of a piece of music or a sound of the game. Only in the Remake; Classic keeps the original's.
+FLAC is the same sound in about half the size, OGG (Vorbis) about a tenth of it with a small loss. MP3 and Opus do not work: save the sound as one of the three.
 
 | Where the files lie | For what |
 |---|---|
-| in a mod: `music/battle-1.wav`, `sounds/click.flac` | to pass on. Every file name stands in the lists below; each may end in `.flac` instead of `.wav` |
+| in a mod: `music/battle-1.wav`, `sounds/click.flac` | to pass on. Every file name stands in the lists below; each may end in `.flac` or `.ogg` instead of `.wav` |
 | in the folder `own-sounds` beside the folder of your saves: `own-sounds/music/battle-1.wav`, `own-sounds/sounds/click.wav` (Windows `%APPDATA%\OpenMOO2\own-sounds`, Linux `~/.local/share/OpenMOO2/own-sounds`, a portable copy `userdata/own-sounds`; if you chose a folder for the saves, beside that one) | for yourself, without a mod. Make the folders yourself |
 
 - Your own file wins over every mod; of two mods the lower one in the window Mods wins.
 - A sound for which there is no file stays that of the game. You need not replace all of them.
-- One file for each sound: `click.wav` and `click.flac` together are a mistake in a mod; in your own folders the FLAC file counts.
+- One file for each sound: `click.wav` and `click.flac` together are a mistake in a mod; in your own folders FLAC goes before OGG, and OGG before WAV.
 - **When it counts:** at once when you close the window Mods, also in a running game; sounds are never part of a save. A new file in your own
   folders counts from the next start on, or when you switch "Own sounds" off and on (options, page Sound). That switch also silences those of mods.
 
@@ -20,9 +20,9 @@ FLAC is the same sound in about half the size. OGG and MP3 do not work yet: save
 
 | | |
 |---|---|
-| Kind | WAV (PCM, 8 or 16 bit) or FLAC (8 to 24 bit), one or two channels, 8,000 to 48,000 Hz. 16 bit with 44,100 Hz is a good choice |
+| Kind | WAV (PCM, 8 or 16 bit), FLAC (8 to 24 bit) or OGG Vorbis with one piece in it; one or two channels, 8,000 to 48,000 Hz. 16 bit with 44,100 Hz is a good choice |
 | Length | music 1 second to 10 minutes, a sound at most 15 seconds |
-| Size in a mod | 32 MiB for a piece of music, 4 MiB for a sound, 64 MiB for the whole mod. 32 MiB of WAV are 3 minutes of stereo with 16 bit and 44,100 Hz, or 6 minutes with 22,050 Hz; as FLAC usually about 6 and 12. In your own folders only the length counts |
+| Size in a mod | 32 MiB for a piece of music, 4 MiB for a sound, 64 MiB for the whole mod. 32 MiB of WAV are 3 minutes of stereo with 16 bit and 44,100 Hz, or 6 minutes with 22,050 Hz; as FLAC usually about 6 and 12; as OGG in good quality more than the 10 minutes a piece may last. In your own folders only the length counts |
 | Notes and pictures in the file | are passed over. The sound must begin within the first 1 MiB; save a file with a large picture without it |
 
 - **Speed** is that of the file. Some sounds are played a little lower by the game, for example hits on large ships; yours, too.
@@ -44,9 +44,9 @@ the game's own sound.
 
 Make the file of the mod with `mod pack`: it leaves the sounds as they are. Another zip program packs them, and then a long piece begins a second or two later.
 
-A piece of music that is FLAC is looked through once before it is first played: is it whole, how long, how loud. So it begins a moment later the first time (less than a second for three minutes);
+A piece of music that is FLAC or OGG is looked through once before it is first played: is it whole, how long, how loud. So it begins a moment later the first time (less than a second for three minutes);
 after that it comes at once until you leave the game.
-Save long sounds as WAV: a FLAC sound of more than about three seconds may be the game's own the first time.
+Save long sounds as WAV: a FLAC or OGG sound of more than about three seconds may be the game's own the first time.
 
 An example with a script that makes its tones: [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md). Put only sounds into a mod that you
 may pass on.

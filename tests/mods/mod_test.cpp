@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
@@ -166,7 +168,7 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
                "the game has no music of this name"));
     // One of a known name must be playable, or nothing of the mod counts.
     const auto text = [](const std::vector<std::uint8_t>& bytes) { return std::string{bytes.begin(), bytes.end()}; };
-    CHECK(says(mistake(changed("sounds/click.wav", "x")), "sounds/click.wav: the content is no WAV and no FLAC file"));
+    CHECK(says(mistake(changed("sounds/click.wav", "x")), "sounds/click.wav: the content is no WAV, FLAC or OGG file"));
     CHECK(says(mistake(changed("sounds/click.wav", text(test::wav({.bits = 24})))), "24 bit, 1 channels, 22050 Hz"));
     CHECK(says(mistake(changed("music/map-1.wav", text(test::wav({})))), "at least one second"));
     const auto with_sound = changed("sounds/click.wav", text(test::wav({.rate = 44100, .channels = 2})));
@@ -568,6 +570,16 @@ TEST_CASE("mods: the game looks at the head of a packed sound, the tool at all o
     CHECK(says(mistake(mods::read_mod(**both, base, test::shipped_limits())),
                "sounds/click.wav: sounds/click.flac is for the same sound"));
     files.pop_back();
+    // An OGG file, whose length only its end tells.
+    std::ifstream in(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "tests/fuzz/sound-seeds/ogg-tone-mono.seed",
+                     std::ios::binary);
+    files.back() = {"sounds/click.ogg", std::string{std::istreambuf_iterator<char>(in), {}}};
+    const auto ogg = package::Archive::read_bytes(mods::mod_format(), test::mod_bytes(files), "test");
+    REQUIRE(ogg);
+    const auto tone = mods::read_mod(**ogg, base, test::shipped_limits(), true);
+    REQUIRE(tone.mod);
+    CHECK(tone.mod->sounds[0].shape.kind == formats::SoundKind::ogg);
+    CHECK(tone.mod->sounds[0].shape.frames() == 4000);
     // A sound of 4 MiB and more is none.
     files.back().second.resize(mods::kMostSoundBytes + 1);
     CHECK_FALSE(test::read_mod(files).mod);

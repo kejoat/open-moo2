@@ -204,7 +204,7 @@ DiscStatus PartSource::read(std::uint64_t offset, std::span<std::uint8_t> out) c
 }
 
 std::string_view to_string(SoundKind kind) noexcept {
-    return kind == SoundKind::flac ? "FLAC" : "WAV";
+    return kind == SoundKind::flac ? "FLAC" : kind == SoundKind::ogg ? "OGG" : "WAV";
 }
 
 namespace {
@@ -299,12 +299,10 @@ Expected<SoundShape, SoundProblem> read_sound_shape(const ByteSource& file, bool
         return detail::read_flac_shape(file, music);
     }
     if (begins(head, "OggS")) {
-        return refuse_sound(file, SoundFault::other_kind,
-                            "OGG files cannot be played yet; save the sound as WAV or FLAC",
-                            "OGG-Dateien lassen sich noch nicht abspielen; speichere den Ton als WAV oder FLAC");
+        return detail::read_ogg_shape(file);
     }
-    return refuse_sound(file, SoundFault::not_a_sound, "the content is no WAV and no FLAC file",
-                        "der Inhalt ist keine WAV- und keine FLAC-Datei");
+    return refuse_sound(file, SoundFault::not_a_sound, "the content is no WAV, FLAC or OGG file",
+                        "der Inhalt ist keine WAV-, FLAC- oder OGG-Datei");
 }
 
 }  // namespace openmoo2::formats

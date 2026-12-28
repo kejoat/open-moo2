@@ -63,8 +63,8 @@ Expected<std::uint64_t, SoundProblem> find_mark(const ByteSource& file) {
     }
     std::array<std::uint8_t, kMark.size()> mark{};
     if (at + mark.size() > file.size() || file.read(at, mark) || !begins(mark, kMark)) {
-        return refuse_sound(file, SoundFault::not_a_sound, "the content is no WAV and no FLAC file",
-                            "der Inhalt ist keine WAV- und keine FLAC-Datei");
+        return refuse_sound(file, SoundFault::not_a_sound, "the content is no WAV, FLAC or OGG file",
+                            "der Inhalt ist keine WAV-, FLAC- oder OGG-Datei");
     }
     return at;
 }
