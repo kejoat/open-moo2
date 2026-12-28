@@ -15,7 +15,8 @@
 
 namespace openmoo2::platform {
 
-// Where the library lies for a program in this folder: beside it, on Linux also in ../lib (the package).
+// Where the library lies for a program in this folder: beside it, on Linux also in ../lib (the package). Empty
+// when the folder is not known: the library never comes from the current folder.
 [[nodiscard]] std::filesystem::path spatial_library_file(const std::filesystem::path& program_folder);
 // How many different files have been loaded so far. Classic leaves it at 0.
 [[nodiscard]] int spatial_libraries_loaded() noexcept;
@@ -33,8 +34,9 @@ public:
     SpatialMixer& operator=(const SpatialMixer&) = delete;
 
     [[nodiscard]] audio::Listening listening() const noexcept;
-    // Another way to listen; what plays goes on. Nobody may be in render() meanwhile.
-    void listen(audio::Listening how);
+    // Another way to listen; what plays goes on. Nobody may be in render() meanwhile. False: the library refuses, and
+    // nothing can be said about what it does from now on.
+    [[nodiscard]] bool listen(audio::Listening how);
     // The next samples, the channels interleaved. For the sound thread: no lock, no memory, no log.
     void render(std::span<float> out) noexcept;
 
@@ -48,8 +50,9 @@ public:
         Voice(const Voice&) = delete;
         Voice& operator=(const Voice&) = delete;
 
-        // Plays this sound (one channel) from its beginning, in place of the one before.
-        bool play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place, int percent);
+        // Plays this sound (one channel) from its beginning, in place of the one before; false: the library refuses it.
+        [[nodiscard]] bool play(std::span<const float> samples, std::uint32_t rate, const audio::EffectPlace& place,
+                                int percent);
         // Samples that have not been rendered yet; 0 = over.
         [[nodiscard]] std::size_t left() const;
         void set_volume(int percent);

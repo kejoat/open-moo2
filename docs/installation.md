@@ -62,7 +62,7 @@ own. You may put another file of the same library in its place, for example one 
 - **Linux:** `usr/lib/libopenal.so.1` in the AppImage. Unpack it (`./OpenMOO2-<version>-x86_64.AppImage --appimage-extract`),
   exchange the file in `squashfs-root` and start `squashfs-root/AppRun`.
 
-Nothing checks the file. It needs the loopback mode (`ALC_SOFT_loopback`, in OpenAL Soft since 1.14), and head data built in for
+Nothing checks the file. It has to be OpenAL Soft 1.17 or later (the program uses its loopback mode and `ALC_SOFT_HRTF`), with head data built in for
 headphones. A file of yours may also read OpenAL Soft's own settings (`alsoft.ini`, `ALSOFT_...`); ours does not. If the file is missing or cannot be used, the
 program works out left, right and distance itself and says so in one line of the log; with headphones the sounds are then
 not around the head. Classic never uses it. Its source lies beside the packages (`OpenMOO2-<version>-openal-soft-source.zip`).

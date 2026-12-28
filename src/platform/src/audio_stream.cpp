@@ -85,6 +85,7 @@ struct SoundOutput::Device {
     std::filesystem::path library{};
     bool tried = false;  // to load it
     std::unique_ptr<SpatialMixer> mixer{};
+    bool broken = false;  // it refused something: from then on our own places. The mixer stays, voices refer to it
     SDL_AudioStream* placed = nullptr;
     std::array<float, 1024 * SpatialMixer::kChannels> piece{};  // the sound thread's
 
@@ -121,7 +122,7 @@ struct SoundOutput::Device {
     }
     // Lets the sounds with a place be heard; false: no library or no device.
     [[nodiscard]] bool open_placed() {
-        if (!mixer || !open()) {
+        if (!mixer || broken || !open()) {
             return false;
         }
         if (placed != nullptr) {
@@ -142,6 +143,13 @@ struct SoundOutput::Device {
         SDL_DestroyAudioStream(placed);  // waits until the sound thread is out of give_placed()
         placed = nullptr;
     }
+    void give_up() {
+        if (!std::exchange(broken, true)) {
+            OPENMOO2_LOG_WARN("platform",
+                              "the sound library is not used any more: sounds have their place from left to "
+                              "right only");
+        }
+    }
     void listen(audio::Listening how) {
         if (!mixer) {
             if (!std::exchange(tried, true) && !library.empty()) {
@@ -149,12 +157,15 @@ struct SoundOutput::Device {
             }
             return;
         }
-        if (mixer->listening() == how) {
+        if (broken || mixer->listening() == how) {
             return;
         }
         // The sound thread goes on with everything else meanwhile.
         SDL_UnbindAudioStream(placed);
-        mixer->listen(how);
+        if (!mixer->listen(how)) {
+            give_up();
+            close_placed();
+        }
         if (placed != nullptr && !SDL_BindAudioStream(id, placed)) {
             OPENMOO2_LOG_WARN("platform", "the sounds with a place are not heard again: {}", SDL_GetError());
             close_placed();
@@ -220,12 +231,6 @@ struct SoundOutput::Device {
 
 SoundOutput::SoundOutput(std::filesystem::path spatial_library) : device_(std::make_shared<Device>()) {
     device_->library = std::move(spatial_library);
-}
-
-void SoundOutput::listen(std::optional<audio::Listening> how) const {
-    if (how) {
-        device_->listen(*how);
-    }
 }
 
 std::unique_ptr<audio::AudioSink> SoundOutput::stream() const {
@@ -316,6 +321,21 @@ void SoundOutput::choose(std::string name) const {
     device_->wanted = std::move(name);
 }
 
+void SoundOutput::listen(std::optional<audio::Listening> how) const {
+    if (!how) {
+        return;
+    }
+    device_->listen(*how);
+    if (!device_->broken) {
+        return;
+    }
+    for (AudioStream::Impl* const one : AudioStream::Impl::all()) {
+        if (one->shared == device_ && one->place) {
+            one->close_stream();  // it would never end
+        }
+    }
+}
+
 bool SoundOutput::lost() const {
     if (device_->id == 0 || device_->on == kDefaultPlayback) {
         return false;
@@ -402,7 +422,10 @@ void AudioStream::queue(std::span<const std::uint8_t> samples) {
         std::vector<float> sound(samples.size() / sizeof(float));
         if (!sound.empty()) {
             std::memcpy(sound.data(), samples.data(), sound.size() * sizeof(float));
-            impl_->voice->play(sound, impl_->place->rate, impl_->place->at, impl_->gain);
+            if (!impl_->voice->play(sound, impl_->place->rate, impl_->place->at, impl_->gain)) {
+                impl_->shared->give_up();  // this sound is lost, the next one gets our own sides
+                close();
+            }
         }
         return;
     }

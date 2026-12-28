@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
@@ -18,7 +19,10 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "openmoo2/audio/placed_sound.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
+#include "openmoo2/platform/spatial_mixer.hpp"
 #include "silent_device.hpp"
 
 using namespace openmoo2;
@@ -171,4 +175,50 @@ TEST_CASE("sound output: another device is taken while something plays, and one 
     }
     CHECK(test::wait_until([&] { return effect->queued_bytes() == 0; }));
     CHECK(music->queued_bytes() > 22050 * 10);
+}
+
+TEST_CASE("sound output: a sound with a place reaches the card as loud as it should, at every volume (#1878)",
+          "[platform][audio]") {
+    const std::filesystem::path library = platform::spatial_library_file(content::executable_dir());
+    if (!std::filesystem::exists(library)) {
+        SKIP("the library is not beside this program");
+    }
+    const std::filesystem::path dir = test::unique_root("openmoo2-sound-output-placed");
+    std::filesystem::create_directories(dir);
+    constexpr float kLoud = 0.1F;  // so quiet that the limiter has nothing to do
+    std::vector<float> tone(22050);
+    for (std::size_t i = 0; i < tone.size(); ++i) {
+        tone[i] = kLoud * static_cast<float>(std::sin(2.0 * std::numbers::pi * 441.0 * static_cast<double>(i) / 22050));
+    }
+    const audio::EffectPlace place{.across = -100};
+    const audio::SideGains want = audio::gains_at(place);
+    for (const int percent : {100, 50}) {
+        const std::filesystem::path file = dir / std::to_string(percent);
+        SDL_AudioSpec spec{};
+        {
+            const FileDevice device(file);
+            REQUIRE(device.there());
+            const platform::SoundOutput output(library);
+            output.listen(audio::Listening::speakers);
+            const auto stream = output.stream();
+            CHECK(stream->set_gain(percent));
+            REQUIRE(stream->open_at({22050, 1, audio::SampleKind::f32}, place));
+            stream->queue({reinterpret_cast<const std::uint8_t*>(tone.data()), tone.size() * sizeof(float)});
+            CHECK(test::wait_until([&] { return stream->queued_bytes() == 0; }));
+            REQUIRE(SDL_GetAudioDeviceFormat(0xFFFFFFFFU, &spec, nullptr));
+        }
+        REQUIRE(spec.channels == 2);
+        const std::vector<float> mix = samples_of(file, spec.format);
+        REQUIRE(mix.size() > 20000);
+        // The highest point of each side is that of the tone.
+        std::array<float, 2> top{};
+        for (std::size_t i = 0; i < mix.size(); ++i) {
+            top.at(i % 2) = std::max(top.at(i % 2), mix[i]);
+        }
+        const float whole = kLoud * static_cast<float>(percent) / 100.0F;
+        INFO(percent << " percent: " << top[0] / whole << " and " << top[1] / whole << ", wanted " << want.left
+                     << " and " << want.right);
+        CHECK(std::abs(top[0] / whole - want.left) < 0.05F);
+        CHECK(std::abs(top[1] / whole - want.right) < 0.05F);
+    }
 }

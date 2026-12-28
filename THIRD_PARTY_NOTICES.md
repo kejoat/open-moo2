@@ -30,6 +30,8 @@ some that the program only loads from the system when it runs.
 ours; nothing checks it ([`docs/installation.md`](docs/installation.md#the-sound-library)). You may also reverse engineer
 the program to find faults of such a change. The source of exactly this file (the project's archive, our recipe and our
 patches) lies as `OpenMOO2-<version>-openal-soft-source.zip` at the same place as the packages of every release.
+The built-in head data (for headphones) come from the [KEMAR measurements](http://sound.media.mit.edu/resources/KEMAR.html)
+by Bill Gardner and Keith Martin, Copyright 1994 MIT Media Laboratory.
 
 Parts of the packages that do not come from vcpkg:
 

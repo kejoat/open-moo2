@@ -142,17 +142,19 @@ audio::Listening SpatialMixer::listening() const noexcept {
     return impl_->wanted;
 }
 
-void SpatialMixer::listen(audio::Listening how) {
+bool SpatialMixer::listen(audio::Listening how) {
     if (how == impl_->wanted) {
-        return;
+        return true;
     }
     const auto format = Impl::format(how);
     if (impl_->al->reset_device(impl_->device, format.data()) == ALC_FALSE) {
         OPENMOO2_LOG_WARN("platform", "the sound library does not change to {}",
                           how == audio::Listening::headphones ? "headphones" : "two speakers");
+        return false;
     }
     impl_->look(how);
     OPENMOO2_LOG_INFO("platform", "sounds with a place: now {}", impl_->around_head ? "headphones" : "two speakers");
+    return true;
 }
 
 void SpatialMixer::render(std::span<float> out) noexcept {

@@ -291,8 +291,8 @@ std::vector<SettingRow> make_rows() {
          "Die Musik wird kurz leiser, wenn etwas explodiert, ein Schiff geentert wird oder ein neuer Spielzug beginnt."},
         &ComfortSettings::music_ducking));
     rows.push_back({"speakers", SettingKind::choice, {"Speakers", "Lautsprecher"},
-        {"Headphones: the sounds of a battle lie around your head. Switch off the spatial sound of Windows for it (Windows Sonic, Dolby Atmos).",
-         "Kopfhörer: Die Klänge eines Kampfes liegen rund um deinen Kopf. Schalte dafür den Raumklang von Windows aus (Windows Sonic, Dolby Atmos)."},
+        {"Headphones: the sounds of a battle lie around your head. Switch off the spatial sound of Windows for it (Windows Sonic, Dolby Atmos). Needs \"Sound from its place\".",
+         "Kopfhörer: Die Klänge eines Kampfes liegen rund um deinen Kopf. Schalte dafür den Raumklang von Windows aus (Windows Sonic, Dolby Atmos). Braucht \"Klang vom Ort des Geschehens\"."},
         [](const ComfortSettings& v) {
             return static_cast<int>(v.speakers == Speakers::headphones ? Speakers::headphones : Speakers::stereo);
         },

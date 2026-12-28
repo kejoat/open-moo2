@@ -75,7 +75,7 @@ vcpkg_copy_pdbs()
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/lib/cmake" "${CURRENT_PACKAGES_DIR}/lib/pkgconfig")
 
 vcpkg_install_copyright(
-    COMMENT "OpenAL Soft is used under the GNU Lesser General Public License, version 2.1. Parts of it are under the BSD 3-Clause and the MIT licence. OpenMOO2 has changed it, the patches lie beside the recipe in cmake/vcpkg-ports/openmoo2-openal."
+    COMMENT "OpenAL Soft is used under the GNU Lesser General Public License, version 2.1. Parts of it are under the BSD 3-Clause and the MIT licence. The built-in head data come from the KEMAR measurements by Bill Gardner and Keith Martin, Copyright 1994 MIT Media Laboratory. OpenMOO2 has changed it, the patches lie beside the recipe in cmake/vcpkg-ports/openmoo2-openal."
     FILE_LIST
         "${CMAKE_CURRENT_LIST_DIR}/lgpl-2.1.txt"
         "${SOURCE_PATH}/COPYING"

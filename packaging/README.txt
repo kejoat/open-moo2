@@ -35,7 +35,8 @@ Licence and source code
   AGPL-3.0-only (file LICENSE; commercial licences: COMMERCIAL.md). Libraries: THIRD_PARTY_NOTICES.md and the folder
   "licenses". Source code of this version and the documentation: https://github.com/kejoat/open-moo2
   OpenAL Soft (OpenAL32.dll, libopenal.so.1) is under the LGPL 2.1: you may put your own file in its place. Its source,
-  with our changes, lies as OpenMOO2-<version>-openal-soft-source.zip where you got this package.
+  with our changes, lies as OpenMOO2-<version>-openal-soft-source.zip where you got this package. Its head data for
+  headphones: KEMAR measurements by Bill Gardner and Keith Martin, Copyright 1994 MIT Media Laboratory.
 
 Deutsch
 -------
@@ -74,4 +75,5 @@ Lizenz und Quelltext
   Ordner "licenses". Quelltext dieser Version und Dokumentation: https://github.com/kejoat/open-moo2
   OpenAL Soft (OpenAL32.dll, libopenal.so.1) steht unter der LGPL 2.1: Du darfst deine eigene Datei an ihre Stelle
   setzen. Ihr Quelltext mit unseren Änderungen liegt als OpenMOO2-<version>-openal-soft-source.zip dort, wo du dieses
-  Paket bekommen hast.
+  Paket bekommen hast. Ihre Kopfdaten für Kopfhörer: KEMAR-Messungen von Bill Gardner und Keith Martin, Copyright 1994
+  MIT Media Laboratory.

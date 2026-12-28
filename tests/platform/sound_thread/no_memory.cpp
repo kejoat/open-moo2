@@ -84,7 +84,7 @@ TEST_CASE("sound thread: the mix of 32 sounds with a place asks for no memory (#
         CHECK(voices.front()->left() == 0);
         // And while they are stopped, moved and begun again in between.
         for (int call = 0; call < 50; ++call) {
-            voices[static_cast<std::size_t>(call) % 32]->play(sound, 11025, {.across = call}, 50);
+            REQUIRE(voices[static_cast<std::size_t>(call) % 32]->play(sound, 11025, {.across = call}, 50));
             voices[static_cast<std::size_t>(call + 7) % 32]->stop();
             const int now = asked;
             mixer->render(out);
