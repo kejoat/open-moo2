@@ -102,7 +102,7 @@ void AiFleets::add32(ByteTable& t, std::size_t off, std::uint32_t v) {
 
 // ---- 0xFFBD6: travel turns of empire p from star a to star b (-1 none) ----
 // `lane` keeps the mark of the lane from a to b for the next empire (-1 = not tested yet).
-int AiFleets::travel_turns(const Movement& mv, int p, int a, int b, int& lane) {
+int AiFleets::travel_turns(const Movement& mv, int p, int a, int b, int& lane, KnownTrips& known) {
     if (a == b) {
         return 0;
     }
@@ -126,6 +126,15 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b, int& lane) {
     if ((!both && lane != 0) || (speed & 0xFFFF) == 0) {
         return -1;
     }
+    // The flight asks for its empire only about a zone of others at the goal (Movement::in_zone).
+    const bool zoned =
+        (static_cast<std::uint32_t>(sr.mask(b, mov::kStZoneMask)) & ~(1U << (static_cast<unsigned>(p) & 31U))) != 0;
+    const std::uint32_t way = static_cast<std::uint32_t>(speed) << 1U | (zoned ? 1U : 0U);
+    for (const auto& [made, turns] : known) {
+        if (made == way) {
+            return turns;
+        }
+    }
     int x = sr.i16(a, kSX);
     int y = sr.i16(a, kSY);
     const int bx = sr.i16(b, kSX);
@@ -146,10 +155,30 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b, int& lane) {
                               "ai fleet data: the travel count of empire {} from star {} to star {} does not end "
                               "(endless loop in the original)",
                               p, a, b);
-            return -1;
+            return -1;  // not remembered: every empire has its note
         }
     }
+    known.emplace_back(way, turns);
     return turns;
+}
+
+// The copies of the travel table for turns_with_stop.
+void AiFleets::line_up_turns() {
+    const int ns = fd_.stars;
+    const int npl = std::min(st().num_players, fd_.rows.slots);
+    const auto size =
+        static_cast<std::size_t>(std::max(npl, 0)) * static_cast<std::size_t>(ns) * static_cast<std::size_t>(ns);
+    turns_from_.assign(size, 0);
+    turns_to_.assign(size, 0);
+    std::size_t at = 0;
+    for (int p = 0; p < npl; ++p) {
+        for (int a = 0; a < ns; ++a) {
+            for (int b = 0; b < ns; ++b, ++at) {
+                turns_from_[at] = fd_.turns[fd_.turns_at(a, b, p)];
+                turns_to_[at] = fd_.turns[fd_.turns_at(b, a, p)];
+            }
+        }
+    }
 }
 
 // ---- 0xD3576: best turns directly or with one stop, cached in four bytes per (a, b, p) ----
@@ -190,6 +219,16 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
             }
         }
         if (cache[1] == 0xFF) {
+            // The same two numbers from the lined-up copies, when they are made (data_tables).
+            const std::size_t row = static_cast<std::size_t>(p) * static_cast<std::size_t>(fd_.stars);
+            const std::uint8_t* const from =
+                turns_from_.empty()
+                    ? nullptr
+                    : turns_from_.data() + (row + static_cast<std::size_t>(a)) * static_cast<std::size_t>(fd_.stars);
+            const std::uint8_t* const to =
+                turns_to_.empty()
+                    ? nullptr
+                    : turns_to_.data() + (row + static_cast<std::size_t>(b)) * static_cast<std::size_t>(fd_.stars);
             for (int k = env_.num_stars - 1; cache[0] > 1 && k >= 0; --k) {
                 if (!in(rx, k, p)) {
                     continue;
@@ -198,7 +237,7 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
                                (!sr.mask_has(k, kSColonized, p) && sr.mask(k, kSColonized) != 0))) {
                     continue;
                 }
-                const int u = tb(a, k, p) + tb(k, b, p);
+                const int u = from != nullptr ? from[k] + to[k] : tb(a, k, p) + tb(k, b, p);
                 const auto hop = static_cast<std::uint8_t>(k == a ? b : k);
                 if (in(rg, k, p) && u < cache[0]) {
                     cache[0] = static_cast<std::uint8_t>(u);
@@ -899,6 +938,18 @@ void AiFleets::star_value_and_threat() {
         return static_cast<int>(u16_at(fd_.colony_worth, 2 * rows.at(planet, e)));
     };
     const auto info6 = [this](int e) { return ai_.data().empire_s16(e, 6); };
+    // The stars where strength of q against e arrives at once: most hold none, and the loop below asks for each
+    // (#2096).
+    std::vector<std::vector<std::pair<int, std::uint32_t>>> arriving(std::size_t{wide::kSlots} * wide::kSlots);
+    for (int q = npl - 1; q >= 0; --q) {
+        for (int e = npl - 1; e >= 0; --e) {
+            for (int t = env_.num_stars - 1; t >= 0; --t) {
+                if (const std::uint32_t r = rd32(fd_.reach, 4 * rows.foe_turn(t, q, e, 0)); r != 0 && q != e) {
+                    arriving[static_cast<std::size_t>(q * wide::kSlots + e)].emplace_back(t, r);
+                }
+            }
+        }
+    }
     // Best colony per owner at the star, then the threat of the fleets that can reach it soon.
     for (int s = env_.num_stars - 1; s >= 0; --s) {
         if (stars.mask(s, kSColonized) == 0) {
@@ -938,11 +989,7 @@ void AiFleets::star_value_and_threat() {
                 if (info6(q) * 5 < info6(e)) {
                     limit = info6(q) == 1 ? 1 : 4;
                 }
-                for (int t = env_.num_stars - 1; t >= 0; --t) {
-                    const std::uint32_t r = rd32(fd_.reach, 4 * rows.foe_turn(t, q, e, 0));
-                    if (r == 0) {
-                        continue;
-                    }
+                for (const auto& [t, r] : arriving[static_cast<std::size_t>(q * wide::kSlots + e)]) {
                     const int tt = s16v(turns_with_stop(q, t, s, true));
                     if (tt < limit) {
                         threat = u32v(static_cast<std::int64_t>(threat) + r / static_cast<std::uint32_t>(tt + 1));
@@ -980,21 +1027,26 @@ void AiFleets::data_tables() {
         Scope scope(st(), ms_);
         const Movement mv(ms_, mr_, lr_);
         std::vector<int> lanes(static_cast<std::size_t>(ns));  // the lanes from star a, the same for every empire
+        std::vector<KnownTrips> known(static_cast<std::size_t>(ns));
         for (int a = ns - 1; a >= 0; --a) {
             std::ranges::fill(lanes, -1);
+            for (KnownTrips& of_star : known) {
+                of_star.clear();
+            }
             for (int p = npl - 1; p >= 0; --p) {
                 if (((rx[static_cast<std::size_t>(a)] >> p) & 1) == 0) {
                     continue;
                 }
                 for (int b = ns - 1; b >= 0; --b) {
                     if (((rx[static_cast<std::size_t>(b)] >> p) & 1) != 0) {
-                        fd_.turns[fd_.turns_at(a, b, p)] =
-                            static_cast<std::uint8_t>(travel_turns(mv, p, a, b, lanes[static_cast<std::size_t>(b)]));
+                        fd_.turns[fd_.turns_at(a, b, p)] = static_cast<std::uint8_t>(travel_turns(
+                            mv, p, a, b, lanes[static_cast<std::size_t>(b)], known[static_cast<std::size_t>(b)]));
                     }
                 }
             }
         }
     }
+    line_up_turns();
     std::fill(fd_.stop_cache.begin(), fd_.stop_cache.end(), std::uint8_t{0xFF});
     OPENMOO2_LOG_TRACE("sim", "ai fleet data: {} stars, {} empires, travel table done", ns, npl);
     // 3. ships on the way
@@ -1026,6 +1078,8 @@ void AiFleets::data_tables() {
     for (int p = npl - 1; p >= 0; --p) {
         stage_points(p);
     }
+    turns_from_.clear();  // the table may change after this
+    turns_to_.clear();
     OPENMOO2_LOG_TRACE("sim", "ai fleet data: tables done, {} warships", fd_.ship_list_count);
 }
 
