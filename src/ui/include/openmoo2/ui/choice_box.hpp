@@ -70,6 +70,10 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
+    // An answer counts for good, so a double click that began before the page was there gives none.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return static_cast<std::int64_t>(page_);
+    }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const Words& words() const noexcept { return words_; }
@@ -90,7 +94,6 @@ private:
     void turn(bool forward);
     Transition choose(std::size_t option);
     Transition click(render::Point at);
-    Transition leave();
 
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
