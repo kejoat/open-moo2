@@ -98,6 +98,16 @@ public:
         pick_lines();
     }
 
+    [[nodiscard]] std::optional<std::size_t> taken_game() const override {
+        if (filter_ == Filter::others) {
+            return games_.size();
+        }
+        const auto at = std::ranges::find(games_, chosen_game_, &Playthrough::game);
+        return filter_ == Filter::game && at != games_.end()
+                   ? std::optional{static_cast<std::size_t>(at - games_.begin())}
+                   : std::nullopt;
+    }
+
     [[nodiscard]] ui::LoadLines saves() override {
         take_saves();
         pick_lines();

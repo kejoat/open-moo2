@@ -98,6 +98,8 @@ public:
     // The one played last first. While they are read the list only gets longer at its end.
     [[nodiscard]] virtual LoadGames games() = 0;
     virtual void take_game(std::size_t game) = 0;  // its saves become the list
+    // Where the taken one stands now, for the order changes when a game is saved; nullopt = not read again yet.
+    [[nodiscard]] virtual std::optional<std::size_t> taken_game() const = 0;
     // The saves of the chosen playthrough, or all of the place. While they are read the list only gets longer at its
     // end.
     [[nodiscard]] virtual LoadLines saves() = 0;

@@ -369,6 +369,8 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     s.rules_notice = {"rules", "Regeln"};
     s.windows_held = true;
     s.map_camera.scale = 10;
+    s.map_light = std::size_t{5};
+    s.script_misses = 2;
     s.command_count.total = 7;
     s.new_ships_unread.command_points = 3;
     s.invader_prices.emplace().cut = true;
@@ -432,6 +434,8 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     CHECK(s.rules_notice[0] == "rules");
     CHECK(s.windows_held);
     CHECK(s.map_camera.scale == 10);
+    CHECK(s.map_light == std::size_t{5});
+    CHECK(s.script_misses == 2);
     CHECK(s.command_count.total == 7);
     CHECK(s.new_ships_unread.command_points == 3);
     CHECK((s.invader_prices && s.invader_prices->cut));

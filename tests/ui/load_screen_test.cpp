@@ -29,6 +29,7 @@ struct Told {
     std::size_t folders = 2;
     bool can_take = true;
     bool more = false;
+    std::optional<std::size_t> taken{};  // where the taken playthrough stands now
     [[nodiscard]] std::string last() const { return calls.empty() ? std::string{} : calls.back(); }
 };
 
@@ -39,6 +40,7 @@ public:
     LoadPage first_page() override { return told_.games > 1 || told_.reading ? LoadPage::games : LoadPage::saves; }
     LoadGames games() override { return {.games = std::vector<LoadGame>(told_.games)}; }
     void take_game(std::size_t game) override { told_.calls.push_back("game " + std::to_string(game)); }
+    std::optional<std::size_t> taken_game() const override { return told_.taken; }
     LoadLines saves() override {
         LoadLines out;
         for (std::size_t i = 0; i < told_.count; ++i) {
@@ -298,6 +300,20 @@ TEST_CASE("playthroughs: a click chooses, LOAD or a double click opens, CANCEL c
     CHECK(click(*page, load_row_rect(LoadPage::saves, 0), 3).kind == Transition::Kind::stay);  // one click too many
     page->handle(key(Key::escape));
     CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("playthroughs: coming back the one he was in is bright, also when another one was saved meanwhile (#1802)",
+          "[ui][load-page]") {
+    Told told{.games = 3};
+    const auto page = make(told);
+    click(*page, load_button_rect(0));
+    REQUIRE(page->page() == LoadPage::saves);
+    CHECK(told.last() == "game 0");
+    told.taken = 1;  // the running game was saved before a load that failed, and stands first now
+    click(*page, load_button_rect(2));
+    REQUIRE(page->page() == LoadPage::games);
+    click(*page, load_button_rect(0));
+    CHECK(told.last() == "game 1");
 }
 
 TEST_CASE("playthroughs: another place begins with its own ones (#1802)", "[ui][load-page]") {
