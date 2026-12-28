@@ -983,7 +983,8 @@ bool TacticalScreen::auto_on() const noexcept {
 // Makes the battle on the run's state and wires the animation player and the screen's switches.
 void TacticalScreen::start() {
     TacticalRun& r = *run_;
-    if (r.battle) {  // goes on after loading
+    const bool goes_on = r.battle != nullptr;
+    if (goes_on) {  // after loading
         battle_ = std::move(r.battle);
         rounds_ = r.rounds;
         looked_after_ = r.state.current;  // the view is the saved one
@@ -1006,6 +1007,9 @@ void TacticalScreen::start() {
         });
         player_->set_beam_art(art_ ? art_->beams : nullptr);
         player_->set_effect_art(art_ ? art_->effects : nullptr);
+        if (goes_on) {
+            player_->goes_on();
+        }
         // The boxes that waited when the game was saved show again; their animations do not.
         for (const auto& [event, state] : r.open_boxes) {
             player_->record(camera_->shown(event, state), state);

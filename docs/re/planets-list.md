@@ -287,7 +287,8 @@ opening (without icons) and again after a box of an order. So:
   overwrite the places (*verified*), the map, the colonies, the races and the info screen do not; what a turn leaves is *open*: in one recorded turn a key of an
   earlier turn was still there, the same turn from a fresh load had none.
 
-In the same way a question can lose its Y or N after a question answered with NO (*static*). Classic does the same
+The red warning box of the list (a star without listed planets, an order that cannot be undone) puts its field into the same table (0x77433 through 0x77961): after a first
+notice it ignored Escape twice, a click closed it (*verified* 2026-12-28). In the same way a question can lose its Y or N after a question answered with NO (*static*). Classic does the same
 (`PlanetsFieldTable`, cleared by the fleets, the leaders and a new date); the Remake closes every notice with Escape.
 
 **Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner

@@ -1500,6 +1500,16 @@ ClickSound PlanetsListScreen::click_sound(render::Point at) const {
     return field ? ClickSound::field : ClickSound::none;
 }
 
+// The list's own warning box; its field goes into the same table as those of the notices.
+void PlanetsListScreen::open_warning(std::string text) {
+    state_.warning_open = true;
+    state_.warning = std::move(text);
+    warning_deaf_ = fields_ && fields_->lost_key() == PlanetsFieldTable::kEscape;
+    if (fields_) {
+        fields_->box_opens(false);
+    }
+}
+
 // One input event: warning box, wheel, keys, scroll bar, row hover, then clicks.
 Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     const std::int32_t dx = layout_.extra();
@@ -1510,6 +1520,10 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         // acts on the list as any click does, except that it opens no new box (the capture after a click on a map
         // star of a system without listed planets with the box open shows that star scanned and no box, #231). With
         // "Larger boxes" nobody sees what lies under the box: there the click only closes it.
+        if (warning_deaf_ && event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: the warning box does not hear Escape");
+            return Transition::stay();
+        }
         if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
             state_.warning_open = false;
             state_.warning.clear();
@@ -1601,12 +1615,11 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                     !planets_list_show_star(state_, view_, i, !original_orders_) && !closed_box) {
                     // ... and scrolls the list to it; a star without listed planets opens the warning box instead
                     OPENMOO2_LOG_DEBUG("ui", "planets list: star {} has no listed planet, warning box", i);
-                    state_.warning_open = true;
-                    state_.warning =
+                    open_warning(
                         !view_.stars[i].explored && !unexplored_text_[0].empty()
                             ? unexplored_text_.at(access_language() == Language::german ? 1 : 0)
                             : format_game_text(art_->texts.h_string(kHNoPlanetsInStar),
-                                               std::array<FormatArg, 1>{std::string_view{view_.stars[i].name}});
+                                               std::array<FormatArg, 1>{std::string_view{view_.stars[i].name}}));
                 }
                 break;
             }
@@ -1698,9 +1711,8 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
             if (ship < 0) {
                 // The original's field takes the click and finds no ship: the order is one of an earlier visit.
                 OPENMOO2_LOG_DEBUG("ui", "planets list: the icon's field finds no ship for planet {}", planet.planet);
-                state_.warning_open = true;
-                state_.warning = format_game_text(art_->texts.h_string(k == 0 ? kHNoUndoColony : kHNoUndoOutpost),
-                                                  std::array<FormatArg, 1>{std::string_view{planet.name}});
+                open_warning(format_game_text(art_->texts.h_string(k == 0 ? kHNoUndoColony : kHNoUndoOutpost),
+                                              std::array<FormatArg, 1>{std::string_view{planet.name}}));
                 check_buttons_ = true;
                 state_.hover_row = -1;
                 return Transition::stay();

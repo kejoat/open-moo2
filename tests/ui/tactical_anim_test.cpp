@@ -1833,4 +1833,18 @@ TEST_CASE("tactical panel: the tabs are lit through the battle's first ship turn
     s.current = 1;  // the first ship again, in a later turn
     player.record({.kind = Kind::panel, .ship = 1}, s);
     CHECK_FALSE(drawn());
+
+    // A battle that goes on after loading, still in its first round: this panel is not that of the first ship turn.
+    ui::TacticalPlayer loaded([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    loaded.enable(true);
+    loaded.goes_on();
+    loaded.record({.kind = Kind::panel, .ship = 1}, s);
+    for (int k = 0; k < 2; ++k) {
+        while (!loaded.empty()) {
+            loaded.pop();
+        }
+        loaded.record({.kind = Kind::drawn, .ship = 1, .computer = true}, s);
+        REQUIRE_FALSE(loaded.empty());
+        CHECK_FALSE(loaded.front().first_turn);
+    }
 }
