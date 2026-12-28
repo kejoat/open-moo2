@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -675,4 +677,58 @@ TEST_CASE("campaign script: the trial is as strict as the game about what a call
     CHECK(cut.cut_short);
     CHECK_FALSE(cut.problems.empty());
     CHECK(cut.trials < 240);
+}
+
+TEST_CASE("campaign script: the trial runs the turns the script names (#1958)", "[campaign][script]") {
+    const ScriptReport report = try_script(
+        *opened(scripted("on('turn_end', function(event) if event.turn == 5 then act.message('helo') end end)")));
+    INFO(sentences_of(report.problems));
+    REQUIRE(report.problems.size() == 1);
+    CHECK(report.problems[0].text.find("there is no text helo") != std::string::npos);
+}
+
+TEST_CASE("campaign script: the trial tells a battle without a place or a side, and every goal (#1958)",
+          "[campaign][script]") {
+    const auto tried = [](const std::string& script) { return try_script(*opened(scripted(script))); };
+    const ScriptReport bare =
+        tried("on('battle_start', function(e)\n  if game.owns_star('player', e.place) then end\nend)");
+    INFO(sentences_of(bare.problems));
+    REQUIRE(bare.problems.size() == 1);
+    CHECK(bare.problems[0].warning);
+    CHECK(bare.problems[0].line == 2);
+    CHECK(tried("on('battle_start', function(e) if e.place and game.owns_star('player', e.place) then end end)")
+              .problems.empty());
+    const ScriptReport goals =
+        tried("on('goal_reached', function(e)\n  if e.goal == 'rich' then act.message('helo') end\nend)");
+    CHECK(goals.problems.size() == 1);
+}
+
+TEST_CASE("campaign script: the first script of the pages passes the check and says a missing text (#1958)",
+          "[campaign][script][authors]") {
+    const std::filesystem::path docs = std::filesystem::path{OPENMOO2_SOURCE_DIR} / "docs";
+    for (const char* name : {"scripts.md", "scripts.de.md"}) {
+        INFO(name);
+        std::ifstream in(docs / "modding" / name, std::ios::binary);
+        std::string page{std::istreambuf_iterator<char>(in), {}};
+        std::erase(page, '\r');
+        const std::size_t from = page.find("```lua\n");
+        REQUIRE(from != std::string::npos);
+        const std::string script = page.substr(from + 7, page.find("\n```", from) - from - 7);
+        auto files = read_folder(docs / "design" / "campaign-format" / "two-roads");
+        REQUIRE(files);
+        for (auto& [file, text] : files->files) {
+            if (file == "campaign.json") {
+                text = test::with(text, "\"start\"", "\"script\": \"script/main.lua\",\n  \"start\"");
+            }
+        }
+        files->files.emplace_back("script/main.lua", script);
+        std::ranges::sort(files->files);
+        const ScriptReport report = try_script(*opened(*files));
+        const std::string all = sentences_of(report.problems);
+        INFO(all);
+        REQUIRE_FALSE(report.problems.empty());
+        for (const Problem& p : report.problems) {
+            CHECK(p.text.find("there is no text story.help") != std::string::npos);
+        }
+    }
 }

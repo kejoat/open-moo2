@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "checks.hpp"
 #include "openmoo2/campaign/script.hpp"
@@ -22,7 +23,38 @@ using scripting::Function;
 using scripting::Value;
 
 constexpr std::array<std::int64_t, 3> kTurns{1, 20, 100};
+constexpr std::size_t kMostTurns = 16;            // tried, with those that the script names
 constexpr std::uint64_t kMostWork = 200'000'000;  // instructions of the whole trial, a few seconds at most
+
+// The turns to try: the usual ones, and each whole number of the script with the one after it, for code behind
+// "event.turn == 5" or "event.turn > 5" runs in no other.
+std::vector<std::int64_t> turns_for(std::string_view script) {
+    constexpr std::int64_t kLast = 9999, kTen = 10;
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    std::vector<std::int64_t> out{kTurns.begin(), kTurns.end()};
+    if (!script.contains(".turn")) {
+        return out;  // neither "event.turn" nor "game.turn()": the number of the turn is not asked
+    }
+    const auto add = [&out](std::int64_t turn) {
+        if (turn >= 1 && turn <= kLast && out.size() < kMostTurns && std::ranges::find(out, turn) == out.end()) {
+            out.push_back(turn);
+        }
+    };
+    for (std::size_t i = 0; i < script.size() && out.size() < kMostTurns;) {
+        std::int64_t n = 0;
+        const std::size_t from = i;
+        for (; i < script.size() && digit(script[i]); ++i) {
+            n = std::min(n * kTen + (script[i] - '0'), kLast + 1);
+        }
+        if (i == from) {
+            ++i;
+        } else {
+            add(n);
+            add(n + 1);
+        }
+    }
+    return out;
+}
 
 // The first line of the script in which the word stands as a text of Lua, 0 = in none.
 std::uint32_t line_of(std::string_view script, std::string_view word) {
@@ -96,18 +128,32 @@ private:
     bool large_;
 };
 
-// The moment as a script would hear of it.
-scripting::EventInfo moment(Event event, std::int64_t turn, const Map& map) {
-    scripting::EventInfo out{.event = event, .turn = turn, .round = 1};
+// The moments as a script would hear of them. A battle is told without what the campaign has no name for (a star that
+// is no place, monsters, an empire the author did not name), and each goal can be the one reached.
+std::vector<scripting::EventInfo> moments(Event event, const Map& map) {
+    scripting::EventInfo full{.event = event, .turn = 1, .round = 1};
     if (!map.places.empty()) {
-        out.place = map.places.front().id;
+        full.place = map.places.front().id;
     }
     for (const Empire& e : map.empires) {
-        std::string& side = e.human ? out.attacker : out.defender;
+        std::string& side = e.human ? full.attacker : full.defender;
         side = is_id(e.id) ? e.id : std::string{};
     }
-    if (!map.goals.empty()) {
-        out.goal = map.goals.front().id;
+    std::vector<scripting::EventInfo> out{full};
+    if (event == Event::battle_start || event == Event::battle_round) {
+        scripting::EventInfo bare = full, open_space = full, monsters = full;
+        bare.place.clear();
+        bare.attacker.clear();
+        bare.defender.clear();
+        open_space.place.clear();
+        monsters.defender.clear();
+        out.insert(out.end(), {bare, open_space, monsters});
+    } else if (event == Event::goal_reached) {
+        out.clear();
+        for (const Goal& g : map.goals) {
+            full.goal = g.id;
+            out.push_back(full);
+        }
     }
     return out;
 }
@@ -124,16 +170,21 @@ public:
         std::map<std::string, std::size_t> faults;
         std::map<std::string, std::int64_t> first_turn;
         std::size_t trials = 0;
-        for (const std::int64_t turn : kTurns) {
-            for (const bool large : {false, true}) {
-                if (work_ > kMostWork || !room_for(out_.problems, false)) {
-                    out_.cut_short = true;  // what was found until here is told all the same
-                    continue;
-                }
-                ++trials;
-                if (const std::string fault = once(event, station, turn, large); !fault.empty()) {
-                    ++faults[fault];
-                    first_turn.try_emplace(fault, turn);
+        for (scripting::EventInfo moment : moments(event, station.map)) {
+            for (const std::int64_t turn : turns_) {
+                for (const bool large : {false, true}) {
+                    if (work_ > kMostWork || !room_for(out_.problems, false)) {
+                        out_.cut_short = true;  // what was found until here is told all the same
+                        continue;
+                    }
+                    ++trials;
+                    constexpr std::int64_t kMostRounds = 30;
+                    moment.turn = turn;
+                    moment.round = event == Event::battle_round ? std::min(turn, kMostRounds) : 1;
+                    if (const std::string fault = once(moment, station, large); !fault.empty()) {
+                        ++faults[fault];
+                        first_turn.try_emplace(fault, turn);
+                    }
                 }
             }
         }
@@ -153,11 +204,11 @@ public:
 
 private:
     // One event; the message of a fault that has nothing to do with a wrong name.
-    std::string once(Event event, const Station& station, std::int64_t turn, bool large) {
-        const Trial trial(package_, station, turn, large);
+    std::string once(const scripting::EventInfo& moment, const Station& station, bool large) {
+        const Trial trial(package_, station, moment.turn, large);
         scripting::ApiSession session(trial);
         const scripting::EngineResult result =
-            engine_->run(text_, moment(event, turn, station.map), session, scripting::Limits{});
+            engine_->run(text_, moment, session, scripting::Limits{});
         ++out_.trials;
         // The engine counts a large piece of work whole; the game counts the limit of a call, and so does this.
         const std::uint64_t used = std::min(result.instructions, scripting::Limits{}.instructions);
@@ -192,6 +243,7 @@ private:
     const std::string& text_;
     ScriptReport& out_;
     std::uint64_t work_;
+    std::vector<std::int64_t> turns_ = turns_for(text_);
     std::unique_ptr<scripting::ScriptEngine> engine_ = scripting::make_lua_engine();
 };
 

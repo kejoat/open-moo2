@@ -14,8 +14,8 @@ Du brauchst eine Kampagne, die läuft ([hier geht es los](../campaign-first.de.m
 
 ```lua
 on("turn_end", function(event)
-  if event.turn == 5 and game.treasury("player") < 100 then
-    act.give_money("player", 250)
+  if event.turn == 5 and game.treasury("you") < 100 then
+    act.give_money("you", 250)
     act.message("story.help")
   end
 end)
@@ -27,7 +27,8 @@ end)
 "script": "script/main.lua",
 ```
 
-Der Name ist immer dieser. Der Text `story.help` steht in `text/de.json`, wie jeder Text deiner Kampagne.
+Der Name ist immer dieser. Der Text `story.help` steht in `text/de.json`, wie jeder Text deiner Kampagne. `"you"` ist die `id`, die der Mensch in `empires`
+deiner Karte hat, wie in [der ersten Kampagne](../campaign-first.de.md); schreib die deiner Karte.
 
 **3. Prüfen.**
 
@@ -35,8 +36,9 @@ Der Name ist immer dieser. Der Text `story.help` steht in `text/de.json`, wie je
 openmoo2-tool campaign check meine-kampagne
 ```
 
-Das sagt dir, was nicht stimmt, mit Datei und Zeile. Es probiert dein Skript auch ohne Spiel aus: jede Funktion, auf jeder Karte, mit erfundenen Antworten. Ein
-falsch geschriebener Name fällt so gleich auf. Alles findet es nicht: Spiel die Kampagne auch.
+Das sagt dir, was nicht stimmt, mit Datei und Zeile. Es probiert dein Skript auch ohne Spiel aus: jede Funktion, auf jeder Karte, mit erfundenen Antworten, in
+einigen Spielzügen (1, 20, 100 und den Zahlen, mit denen dein Skript einen Spielzug vergleicht), eine Schlacht auch ohne Ort oder Seite. Die meisten falsch
+geschriebenen Namen fallen so gleich auf. Code hinter bestimmten Antworten bleibt vielleicht unprobiert: Spiel die Kampagne auch.
 
 **4. Spielen.**
 
@@ -121,7 +123,7 @@ Ein Befehl gibt `true` zurück, oder `false` und einen Grund, wenn das Spiel ihn
 | `act.end_goal(goal, state)` | beendet ein Ziel als `"reached"` (erreicht) oder `"failed"` (verfehlt); auch was bei dem Ziel in `then` steht, geschieht |
 | `act.set_flag(variable, value)` | stellt einen Schalter auf `true` oder `false` |
 | `act.add(variable, amount)` | zählt zu einem Zähler dazu oder davon ab; er bleibt in seinen Grenzen |
-| `act.end_map(outcome)` | beendet die Karte: `"won"` (gewonnen), `"lost"` (verloren) oder ein Ergebnis, für das die Karte einen Weg (link) hat. Der letzte Befehl einer Funktion, und nicht vor dem Ende des ersten Spielzugs |
+| `act.end_map(outcome)` | beendet die Karte: `"won"` (gewonnen), `"lost"` (verloren) oder ein Ergebnis, für das die Karte einen Weg (link) hat, der nach keinem Schalter (flag) und keinem Zähler (counter) fragt. Der letzte Befehl einer Funktion, und nicht vor dem Ende des ersten Spielzugs |
 | `act.give_money(who, amount)` | gibt Geld oder nimmt es, nie unter 0 |
 | `act.give_technology(who, number)` | schenkt eine Technologie |
 | `act.give_leader(who, number)` | ein Anführer, den niemand hat, tritt kostenlos in seinen Dienst. Es muss einen Platz für einen Anführer dieser Art geben |
