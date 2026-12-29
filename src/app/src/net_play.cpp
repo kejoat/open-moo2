@@ -386,7 +386,8 @@ std::pair<int, int> NetHost::ask(sim::PlayerId empire, const TurnQuestion& quest
     if (Line* line = line_of(empire)) {
         send(*line, NetKind::question, write_question(open_->question, line->copies), now_);
     }
-    const Millis until = now_ + patience_.question;
+    const bool council = question.question && question.question->kind == BattleQuestion::Kind::council;
+    const Millis until = now_ + (council ? patience_.council : patience_.question);
     while (!open_->reply && now_ < until && seats_.contains(empire)) {
         now_ = std::max(now_, wait_());
     }

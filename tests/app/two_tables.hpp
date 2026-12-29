@@ -49,6 +49,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/order_numbers.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -91,6 +92,46 @@ inline save::SaveFile game_of(std::size_t humans) {
         }
     }
     return std::move(*built);
+}
+
+// Thirteen empires, two of them humans; nobody has met anybody.
+inline save::SaveFile wide_game_of_two() {
+    constexpr std::array<sim::HumanSetup, 2> kSeats{{{5, 0}, {2, 3}}};
+    const sim::NewGameSettings settings{.difficulty = 3, .galaxy_size = 3, .players = 13, .tech_level = 1};
+    auto built =
+        save::build_new_game_save(test::make_input(settings, kSeed, test::plain_picks(), std::span{kSeats}), "wide");
+    REQUIRE(built.has_value());
+    return std::move(*built);
+}
+
+// The first person is out of the game, so that it goes on with the second one alone.
+inline save::SaveFile with_one_person(save::SaveFile game) {
+    constexpr std::size_t kEliminated = 0x24;
+    game.players[0].raw[kEliminated] = 1;
+    save::set_game_mode(game, save::GameMode::single);
+    return game;
+}
+
+// A meeting of the council in this game after the others have voted; `people` of each empire, person 1 has the vote.
+inline sim::CouncilState council_in(const save::SaveFile& game, const sim::CouncilRules& rules,
+                                    const std::vector<int>& people) {
+    const sim::TurnState state = [&game] {
+        auto read = save::to_turn_state(game, "council");
+        REQUIRE(read.has_value());
+        return std::move(*read);
+    }();
+    sim::CouncilState meeting = state.council;
+    meeting.players = state.players;
+    meeting.num_players = state.num_players;
+    REQUIRE(people.size() == static_cast<std::size_t>(meeting.num_players));
+    for (std::size_t e = 0; e < people.size(); ++e) {
+        meeting.players.w16(static_cast<int>(e), 0xA6, people[e]);
+    }
+    meeting.current = 1;
+    meeting.stardate = 35500;
+    meeting.rng.set_seed(0x5EC2E7);
+    sim::Council(meeting, rules).open();
+    return meeting;
 }
 
 inline const std::shared_ptr<const content::GameRules>& raw_tables() {
