@@ -32,6 +32,9 @@ public:
     }
     [[nodiscard]] bool opaque() const noexcept override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override {
+        return current_ ? current_->press_use(at, button) : PressUse::waits;
+    }
     void press_lost() override;
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
         return current_ ? current_->binding_question() : std::nullopt;

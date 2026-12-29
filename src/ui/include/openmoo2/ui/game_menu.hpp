@@ -188,6 +188,10 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
     [[nodiscard]] bool gives_place() const noexcept override { return !art_->main_menu; }  // to a page of settings
     Transition handle(const InputEvent& event) override;
+    // Classic: held buttons and volume bars are drawn and followed here.
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {
+        return button == MouseButton::left ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

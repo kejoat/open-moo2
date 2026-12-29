@@ -169,6 +169,12 @@ struct HeldButton {
     constexpr std::int32_t kFar = 10'000;
     return HeldButton{.field = {-kFar, -kFar, 2 * kFar, 2 * kFar}};
 }
+// What a press means to a screen in Classic (docs/re/input-fields.md "How a click works", #2437).
+enum class PressUse : std::uint8_t {
+    waits,    // a click: it counts when the button is let go, for what lies under the pointer then
+    own,      // the screen follows the button itself, from the press on
+    follows,  // a bar: it follows the held button, wherever that went down
+};
 // A list of the remake: a row counts where the button is let go. The row of drawn buttons and the bars' tracks (`own`)
 // see the press themselves.
 template <class Buttons, class... Scrollers>
@@ -375,6 +381,11 @@ public:
     // The press at `press` began a drag of the screen's own (a bar, colonists, the panned map): in the Remake a button
     // under the pointer at its end is not clicked. The original clicks it (docs/re/input-fields.md).
     [[nodiscard]] virtual bool drag_from(render::Point /*press*/) const { return false; }
+    // Classic only: what a press at a place that is no field of held_buttons() means. The Remake acts at the press
+    // there.
+    [[nodiscard]] virtual PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const {
+        return PressUse::waits;
+    }
     // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
     // fleet panel over the galaxy map; under every other box the original's map stands still).
     struct LiveBox {

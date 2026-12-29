@@ -86,6 +86,10 @@ public:
     // The original's field has no sound (docs/re/game-audio.md).
     [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     Transition handle(const InputEvent& event) override;
+    // Classic: it looks at the button once a picture (docs/re/turn-reports.md).
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {
+        return button == MouseButton::left ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override { press_ = Press::none; }
     Transition tick() override;
     // Enter turns the page without the wait of the mouse button; the original's pages have no other key.

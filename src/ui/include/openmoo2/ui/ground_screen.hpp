@@ -168,6 +168,10 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
+    // Classic: press and release both count while the fight runs (docs/re/ground-combat-screen.md).
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const override {
+        return PressUse::own;
+    }
     void press_lost() override { pressed_at_.reset(); }
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     // Any click and Escape count, letters do not; the function keys leave after the fight (during it nobody has tried).

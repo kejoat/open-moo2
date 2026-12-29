@@ -47,6 +47,10 @@ public:
     OptionsScreen(std::shared_ptr<const OptionsScreenArt> art, Open open, Explain explain = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "options"; }
     Transition handle(const InputEvent& event) override;
+    // Classic: a held button is drawn here.
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {
+        return button == MouseButton::left ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override {
         holding_ = false;
         pressed_.reset();
