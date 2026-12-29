@@ -6535,7 +6535,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // The picture that is seen, for the sign that a turn is being worked out (#2121, Remake). It is laid over the
     // finished picture: no screen is asked meanwhile, for the turn may be writing what they read.
     struct Seen {
-        enum class Kind : std::uint8_t { none, plain, whole, scene };  // none: no sign over it
+        enum class Kind : std::uint8_t { none, plain, whole, in_scene };  // none: no sign over it
         Kind kind = Kind::none;
         const render::Rgba32Image* picture = nullptr;  // null for `plain`: the canvas and the palette
         formats::Palette palette{};
@@ -6560,7 +6560,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             ui::access_look().large_boxes ? ui::larger_hint(boxes.factor > 1 ? boxes.picture : stands) : 1;
         // A scene has the window's own pixels.
         const std::int32_t dots =
-            kind == Seen::Kind::scene ? std::max(1, scene_place.place.h / std::max(1, stands.h)) : 1;
+            kind == Seen::Kind::in_scene ? std::max(1, scene_place.place.h / std::max(1, stands.h)) : 1;
         seen = {.kind = kind,
                 .picture = picture,
                 .palette = kind == Seen::Kind::plain ? surface.rgb_palette(stack.fade_level()) : formats::Palette{},
@@ -6585,7 +6585,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         (void)ui::lay_message(picture, *seen.fonts,
                               seen.german ? "Der Spielzug wird berechnet ..." : "Calculating the turn ...", seen.factor,
                               seen.top_taken);
-        if (seen.kind == Seen::Kind::scene) {
+        if (seen.kind == Seen::Kind::in_scene) {
             window.present_scene(picture, seen.place, true, seen.on);
             scene_stage.forget();  // its picture has to be handed over anew
         } else {
@@ -7002,7 +7002,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const SceneStage::Shown shown = compose_scene(original_pointer);
             window.present_scene(*shown.picture, scene_place.place, shown.fresh, p);
             note_picture_shown();
-            note_seen(Seen::Kind::scene, shown.picture);
+            note_seen(Seen::Kind::in_scene, shown.picture);
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
