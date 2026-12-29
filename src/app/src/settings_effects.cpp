@@ -390,7 +390,8 @@ ui::InfoScreen::Keep keep_info_screen(Session& session) {
                         clicked);
                 },
             .page =
-                [&session](ui::InfoPage page) {
+                [&session](ui::InfoPage shown) {
+                    const ui::InfoPage page = ui::kept_page(shown);  // a save knows the original's pages only
                     OPENMOO2_LOG_DEBUG("app", "info screen: page {}", static_cast<int>(page));
                     mark(session, {.kind = ScreenMark::Kind::info_page, .value = static_cast<std::uint8_t>(page)},
                          [page, viewer = session.viewer](save::SaveFile& game) {
