@@ -536,6 +536,7 @@ std::string left_behind(const save::RemakeSave& s) {
     name(!s.map_notes.empty(), "the notes on the map");
     name(!s.build_waits.empty(), "the build items that wait for a place");
     name(!s.scouts.empty(), "the orders to explore");
+    name(!s.statistics.empty(), "the curves and counters of the information screen");
     name(!s.windows.empty(), "the news nobody has read yet");
     name(!s.before_orders.empty(), "what the other people at this computer shall not see yet of this turn's orders");
     name(!s.replay.empty(), "the recording");

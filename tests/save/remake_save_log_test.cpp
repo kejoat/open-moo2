@@ -2,9 +2,12 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The message log in the Remake save (#293, docs/design/remake-save.md section `mlog`): written and read back, an older
 // file without it, damaged lines, and a game given back to the original starts without one.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../log_to_file.hpp"
@@ -158,6 +161,42 @@ TEST_CASE("remake save: the message log is not in the sidecar given to the origi
     auto back = parse_sidecar(*text, "x.openmoo2");
     REQUIRE(back.has_value());
     CHECK(back->message_log.empty());
+}
+
+TEST_CASE("remake save: the records of the empires come back, and an older program keeps them (#2416)",
+          "[save][remake][record]") {
+    const std::vector<std::string> lines{"@0", "since 0", "0 5 10 3 2 8 1 5", "1 6 11 3 2 8 1 5", "planets 4 9"};
+    RemakeSave r = game({});
+    CHECK(std::ranges::search(written(r), std::string_view{"stat"}).empty());  // without them no section
+    r.statistics = lines;
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->statistics == lines);
+    CHECK(back->unknown_sections.empty());
+    CHECK(remake_settings_sidecar(*back).statistics == lines);
+    // For a program from before it the section is one it does not know: the small letters say that it may go on, and it
+    // writes it back as it was. The same bytes under a name nobody knows stand for that here.
+    Bytes b = written(r);
+    const auto at = std::ranges::search(b, std::string_view{"stat"}).begin();
+    REQUIRE(at != b.end());
+    *at = 'x';
+    const Sha256Digest sum = [&b] {
+        Sha256 sha;
+        sha.update(std::span{b}.first(b.size() - 40));
+        return sha.finish();
+    }();
+    std::ranges::copy(sum, b.end() - 32);
+    const auto older = parse_remake_save(b, "r.omsave");
+    INFO((older ? std::string{} : older.error().message));
+    REQUIRE(older.has_value());
+    CHECK(older->statistics.empty());
+    REQUIRE(older->unknown_sections.size() == 1);
+    const auto again = parse_remake_save(written(*older), "r.omsave");
+    REQUIRE(again.has_value());
+    CHECK(again->unknown_sections == older->unknown_sections);
+    // What is no text is refused, on both ways.
+    r.statistics.push_back("line\nbreak");
+    CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
 }
 
 TEST_CASE("remake save: the exploring ships come back (#301)", "[save][remake][scouts]") {

@@ -62,6 +62,18 @@ constexpr render::Rect kReturnField{535, 434, 91, 30};
 // Names of the places for the mark: those of a page, and those of the traits on one page of the race statistics.
 constexpr std::int64_t kNamesPerPage = 1'000'000;
 constexpr std::size_t kTraitNames = 1000;
+constexpr std::int32_t kManyTurns = 10;  // Page Up and Page Down in the curves
+
+// The page whose button stands at a place of the menu: the shown one, else the first there.
+InfoPage button_page(const InfoState& state, std::size_t place) noexcept {
+    const InfoMenu menu = info_menu(state.own != nullptr);
+    return menu.at(place).has(state.page) ? state.page : menu.at(place).first;
+}
+// The page a click on the place turns to.
+InfoPage next_page(const InfoState& state, std::size_t place) noexcept {
+    const InfoMenuPlace here = info_menu(state.own != nullptr).at(place);
+    return state.page == here.first && here.second ? *here.second : here.first;
+}
 
 // The chart: seven colours per bar and eight per legend text.
 // The chart: seven colours per bar and eight per legend text.
@@ -359,6 +371,18 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         art->titles[p] = message(kMsgTitle + p);
     }
+    if (art->palette && art->page_buttons[1][0]) {
+        // The words of the menu are pictures, in English in every edition; so are the new ones.
+        Surface colours;
+        colours.apply(*art->palette);
+        for (const auto& [page, word] :
+             {std::pair{InfoPage::over_time, "Over Time"}, std::pair{InfoPage::game_wars, "This Game"}}) {
+            const auto own = static_cast<std::size_t>(page);
+            art->page_buttons.at(own) =
+                info::own_menu_button(art->page_buttons.at(info_place(page)), word, colours.palette());
+            art->titles.at(own) = info::own_page_title(page, art->german);
+        }
+    }
     art->income_label = message(kMsgIncome);
     art->maintenance_label = message(kMsgMaintenance);
     for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {
@@ -425,7 +449,7 @@ static void switch_graphs_on(InfoState& state) {
 // Opens on the page and graphs kept from last time.
 InfoState initial_info_state(const sim::InfoView& view) {
     InfoState state;
-    state.page = static_cast<InfoPage>(std::min(view.page, sim::kInfoPages - 1));
+    state.page = page_in_menu(info_menu(false), static_cast<InfoPage>(std::min(view.page, kAllInfoPages - 1)));
     state.graphs = view.graphs;
     switch_graphs_on(state);
     return state;
@@ -453,9 +477,13 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     draw_chart(surface, art, view, places.down(), state.income_in_column);
     const auto page = static_cast<std::size_t>(state.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
-        info::draw(surface, art.page_buttons[p][p == page ? 1 : 0], kPageButtonAt[p]);
+        const InfoPage there = button_page(state, p);
+        info::draw(surface, art.page_buttons.at(static_cast<std::size_t>(there))[there == state.page ? 1 : 0],
+                   kPageButtonAt[p]);
     }
-    info::print_centred(surface, fonts, info::style(5, info::kNormal), 416 + places.middle(), 31, art.titles[page]);
+    const std::size_t title = is_own_page(state.page) ? info::title_font(art, places, art.titles.at(page)) : 5;
+    info::print_centred(surface, fonts, info::style(title, info::kNormal), 416 + places.middle(), 31,
+                        art.titles.at(page));
     switch (state.page) {
         case InfoPage::history:
             for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
@@ -487,6 +515,12 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
         case InfoPage::reference:
             info::draw_reference_page(surface, art, state);
             break;
+        case InfoPage::over_time:
+            info::draw_over_time_page(surface, art, state);
+            break;
+        case InfoPage::game_wars:
+            info::draw_game_page(surface, art, state);
+            break;
     }
 }
 
@@ -504,9 +538,27 @@ void InfoScreen::set_keep(Keep keep) {
     }
 }
 
+void InfoScreen::set_own_pages(std::shared_ptr<const OwnPages> own) {
+    state_.own = std::move(own);
+    state_.page =
+        page_in_menu(info_menu(state_.own != nullptr), static_cast<InfoPage>(std::min(view_.page, kAllInfoPages - 1)));
+    state_.looked_turn.reset();
+}
+
+// The curves show another turn; at the last one they show now again.
+void InfoScreen::look_at_turn(std::int32_t steps) {
+    if (!state_.own || state_.own->turns.size() < 2) {
+        return;
+    }
+    const std::size_t last = state_.own->turns.size() - 1;
+    const std::size_t to = turn_beside(state_.own->turns, state_.looked_turn.value_or(last), steps);
+    state_.looked_turn = to < last ? std::optional{to} : std::nullopt;
+}
+
 // Turns to a page.
 void InfoScreen::turn_to(InfoPage page) {
     state_.page = page;
+    state_.looked_turn.reset();
     OPENMOO2_LOG_DEBUG("ui", "info screen: page {}", static_cast<int>(page));
     const auto before = state_.graphs;
     switch_graphs_on(state_);
@@ -558,8 +610,9 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
         art_->return_pressed, {kReturnField.x + state_.places.extra(), kReturnField.y + state_.places.down()})};
     const auto page = static_cast<std::size_t>(state_.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
-        out.push_back(
-            held_choice(art_->page_buttons[p][1], kPageButtonAt[p], art_->page_buttons[page][0], kPageButtonAt[page]));
+        out.push_back(held_choice(art_->page_buttons.at(static_cast<std::size_t>(next_page(state_, p)))[1],
+                                  kPageButtonAt[p], art_->page_buttons.at(page)[0],
+                                  kPageButtonAt[info_place(state_.page)]));
         out.back().stays = false;  // let go beside them the page stays (the original lights the first button then)
     }
     if (state_.page == InfoPage::history) {
@@ -609,7 +662,7 @@ Transition InfoScreen::click(render::Point at) {
     };
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         if (hits(art_->page_buttons[p][0], kPageButtonAt[p])) {
-            turn_to(static_cast<InfoPage>(p));
+            turn_to(next_page(state_, p));
             state_.category = -1;  // the reference starts with its lists again
             state_.topic = -1;
             return Transition::stay();
@@ -688,6 +741,14 @@ void InfoScreen::add_list(MarkFields& out) const {
         case InfoPage::reference:
             info::mark_reference(*art_, state_, out);
             break;
+        case InfoPage::over_time:
+            if (state_.own && state_.own->turns.size() > 1) {
+                out.begin_area();
+                out.add(info::turn_strip(state_.places), 0);
+            }
+            break;
+        case InfoPage::game_wars:
+            break;
     }
 }
 
@@ -698,7 +759,7 @@ MarkFields InfoScreen::mark_fields() const {
     const std::int32_t middle = state_.places.middle();
     out.begin_area();
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
-        if (p == static_cast<std::size_t>(state_.page)) {
+        if (p == info_place(state_.page)) {
             out.areas.back().first = out.places.size();
         }
         out.add_button(info::field_of(art_->page_buttons[p][0], kPageButtonAt[p]));
@@ -742,6 +803,10 @@ bool InfoScreen::walk_mark(MarkStep step) {
     const std::int64_t base = static_cast<std::int64_t>(state_.page) * kNamesPerPage;
     const std::int64_t name = marked_name().value_or(-1) - base;  // of a button: below 0
     std::optional<std::int64_t> next;
+    if (state_.page == InfoPage::over_time && name == 0 && (step == MarkStep::left || step == MarkStep::right)) {
+        look_at_turn(step == MarkStep::left ? -1 : 1);
+        return true;
+    }
     if (state_.page == InfoPage::technology) {
         next = next_technology_entry(art_->technology, state_.technology, name, step);
     } else if (state_.page == InfoPage::summary) {
@@ -785,7 +850,12 @@ void InfoScreen::scroll(bool up) {
 void InfoScreen::hover(render::Point at) {
     const bool names = state_.page == InfoPage::history && info::lights_curves(view_);
     state_.pointed = names ? info::name_at(view_, state_.places, at) : -1;
-    if (state_.page == InfoPage::technology) {
+    if (state_.page == InfoPage::over_time && state_.own) {
+        // On the strip the keys choose the turn; anywhere else beside the curves they show now.
+        if (!info::turn_strip(state_.places).contains(at)) {
+            state_.looked_turn = turn_at(state_.own->turns, state_.places, at);
+        }
+    } else if (state_.page == InfoPage::technology) {
         if (const int hit = entry_at(art_->technology, state_.technology, at); hit >= 0) {
             state_.technology.chosen[state_.technology.tab] = hit;
         }
@@ -800,6 +870,17 @@ void InfoScreen::hover(render::Point at) {
 Transition InfoScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return leave();
+    }
+    if (event.type == InputEvent::Type::key_down && state_.page == InfoPage::over_time) {
+        // The curves: a turn, ten turns, the first one and now.
+        if (event.key == Key::left || event.key == Key::right) {
+            look_at_turn(event.key == Key::left ? -1 : 1);
+        } else if (event.key == Key::page_up || event.key == Key::page_down) {
+            look_at_turn(event.key == Key::page_up ? -kManyTurns : kManyTurns);
+        } else if (event.key == Key::home || event.key == Key::end) {
+            look_at_turn(event.key == Key::home ? -sim::kHighestRecordNumber : sim::kHighestRecordNumber);
+        }
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
         const bool on = event.key == Key::page_down || event.key == Key::right || event.key == Key::down;
@@ -840,7 +921,7 @@ ScreenHelp InfoScreen::help() const {
     const auto lines =
         art_->fonts ? info::statistics_help(*art_->fonts, view_, state_) : std::vector<help::StatisticsHelp>{};
     ScreenHelp out = help::information(state_, lines);
-    if (!out.areas.empty()) {  // the last one is the page
+    if (!out.areas.empty() && !is_own_page(state_.page)) {  // the last one is the page
         out.areas.back().x2 = static_cast<std::int16_t>(out.areas.back().x2 + state_.places.extra());
     }
     for (HelpArea& a : out.areas) {  // it and the income reach down to the edge
