@@ -131,6 +131,7 @@ openmoo2_add_module(ui
         src/map_distance_screen.cpp
         src/map_zoom_screen.cpp
         src/info_pages.cpp
+        src/info_own_pages.cpp
         src/info_lists.cpp
         src/info_reference.cpp
         src/growing_box.cpp

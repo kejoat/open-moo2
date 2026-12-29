@@ -32,6 +32,7 @@ GAME_ASKED = {
     ("src/app.cpp", "issue_command"): (2, "which orders of a build screen the journal and the recording keep (#2137); a sale held back between the seats is stored so and recorded so (#2099)"),
     ("src/app.cpp", "end_turn"): (2, "the order in which several people are calculated; what the colonies list leaves for the turn of a Classic game (#2049)"),
     ("src/app.cpp", "open_colonies_list"): (1, "an order that notes the visit for the turn of a Classic game (#2049)"),
+    ("src/empire_records.cpp", "RecordedTurn"): (1, "what the save holds: a game of the Remake notes its records also while Classic plays it (#2416)"),
     ("src/crash_info.cpp", "note_running_game"): (1, "the line of the crash report says which rules the game has"),
     ("src/hotseat.cpp", "open_next_player"): (1, "who is still to be told that he fell stands in the save"),
     ("src/kept_games.cpp", "Keeping"): (1, "which states of a game are kept: a Remake game loses none"),

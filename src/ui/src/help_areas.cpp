@@ -483,10 +483,15 @@ ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> s
         case InfoPage::reference:
             page = state.category >= 0 ? 245 : (state.topic >= 0 ? 246 : 244);
             break;
+        case InfoPage::over_time:
+        case InfoPage::game_wars:  // the original has no text about them
+            break;
     }
     help.areas.push_back(area(242, 0, 40, 205, 197));
     help.areas.push_back(area(243, 0, 198, 205, 479));
-    help.areas.push_back(area(page, 206, 0, 639, 479));
+    if (page != 0) {
+        help.areas.push_back(area(page, 206, 0, 639, 479));
+    }
     return help;
 }
 

@@ -57,6 +57,7 @@
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/edge_scroll.hpp"
+#include "openmoo2/app/empire_records.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/find_notes.hpp"
@@ -902,6 +903,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
+    sc.statistics = empire_record_lines(session);
     sc.person_numbers = person_number_lines(session);
     sc.turn = turn_record_lines(session);
     if (written == nullptr) {
@@ -1359,6 +1361,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
                                   : MessageLog{message_limit(session, 0)};
     restore_build_waits(session);
     restore_scouts(session);
+    restore_empire_records(session);
     if (session.sidecar && !session.sidecar->windows.empty()) {
         session.loaded_windows = parse_waiting_windows(session.sidecar->windows);
     }
@@ -3751,6 +3754,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     const bool fresh_jobs = !given_jobs && !own_jobs(session);
     state->job_memory = jobs_before;
     state->counts_for_campaign = session.campaign && session.campaign->mission.counts;  // battles and losses (#1814)
+    RecordedTurn record{session, *state};  // the numbers and wars of the people's empires (#2416)
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
     if (session.turn && session.turn->replaying) {
         session.turn->missed = true;  // before anything of this turn reaches the session or a file
@@ -3850,6 +3854,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         state->draws.size(), state->effects.size(),
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - turn_started).count());
     session.save = std::move(next);
+    record.done(session, *state);
     remember_jobs(session, session.save, state->job_memory);
     // Also with the comforts off: what was lost in this turn keeps nothing of its plans (#2073).
     forget_lost_waits(session, before.get());
@@ -4149,12 +4154,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     }
     if (page >= 0) {
         view.page = static_cast<std::size_t>(page);
-        keep.page(static_cast<ui::InfoPage>(page));
+        keep.page(ui::kept_page(static_cast<ui::InfoPage>(page)));
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
     screen->set_all_traits(rule_option_on(session, "fix.ui.race_traits_all"));
     if (session.program_is_remake()) {
         screen->set_income_in_column();  // Classic keeps the original's line
+        screen->set_own_pages(own_info_pages(session, *turn));
     }
     screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).

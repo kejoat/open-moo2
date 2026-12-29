@@ -291,8 +291,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         } else if (a == "--info") {
             const std::string_view v = value();
             std::int64_t n = 0;
-            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > 4)) {
-                result.error = std::format("--info needs a page number 0..4, got '{}'", v);
+            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > 6)) {
+                result.error = std::format("--info needs a page number 0..6, got '{}'", v);
             } else if (result.error.empty()) {
                 o.info = static_cast<int>(n);
             }
@@ -551,8 +551,9 @@ std::string_view usage_text() noexcept {
            "  --leaders        open the leaders screen of the current player over the map (needs --load; in the game:\n"
            "                   the LEADERS button)\n"
            "  --info N         open the information screen over the map on page N: 0 history graph, 1 technologies,\n"
-           "                   2 race statistics, 3 turn summary, 4 reference (needs --load; in the game: the INFO "
-           "button)\n"
+           "                   2 race statistics, 3 turn summary, 4 reference; Remake: 5 your empire over time, 6 this "
+           "game\n"
+           "                   and your wars (needs --load; in the game: the INFO button)\n"
            "  --report N       open the race report of empire N (0..12) over the diplomacy screen (needs --load; in "
            "the\n"
            "                   game: the REPORT button, then the empire's portrait; read-only, no technology lists "

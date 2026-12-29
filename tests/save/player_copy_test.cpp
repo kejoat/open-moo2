@@ -1453,6 +1453,7 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     all.map_notes = {"@1", "4 attack here", "@0", "5 settle there"};
     all.build_waits = {"0 3 7", "1 4 8"};
     all.scouts = {"1 9 77", "0 8 66"};
+    all.statistics = {"@0", "since 1", "planets 3 4", "@1", "since 2", "2 1 1 1 1 1 1 1", "planets 5"};
     all.turn = {"secret"};
     all.windows = {"secret"};
     all.replay = {1, 2, 3};
@@ -1470,6 +1471,7 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     want.map_notes = {"@1", "4 attack here"};
     want.build_waits = {"1 4 8"};
     want.scouts = {"1 9 77"};
+    want.statistics = {"@1", "since 2", "2 1 1 1 1 1 1 1"};  // his own, without numbers of planets (#2416)
     CHECK(his == want);
 }
 

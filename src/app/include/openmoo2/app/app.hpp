@@ -46,6 +46,7 @@
 #include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/empire_record.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/last_race.hpp"
@@ -444,6 +445,7 @@ struct Session {
         last_destination.reset();
         build_waits.clear();
         scouts.clear();
+        records.reset();
         seats.reset();
         door.reset();
         far_people.clear();
@@ -583,6 +585,8 @@ struct Session {
     std::vector<BuildWait> build_waits{};
     // The ships that explore by themselves (#301), of every human.
     std::vector<Scout> scouts{};
+    // What the game notes about each person's empire at every turn end (#2416, empire_records.hpp); null = nothing yet.
+    std::shared_ptr<const sim::EmpireRecords> records{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

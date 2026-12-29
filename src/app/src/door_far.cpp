@@ -11,6 +11,7 @@
 #include "door_seat.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/door.hpp"
+#include "openmoo2/app/empire_records.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/scouts.hpp"
@@ -303,6 +304,7 @@ std::string sit_down_far(Session& session) {
     session.game_mode = save::SidecarMode::modern;
     session.sidecar = std::move(copy->beside);
     session.sidecar->mode = save::SidecarMode::modern;
+    restore_empire_records(session);  // the computer that decides notes them
     ++session.revision;
     if (!session.seats) {
         session.seats = std::make_shared<SeatMemory>();

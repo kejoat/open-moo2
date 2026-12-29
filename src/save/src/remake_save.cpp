@@ -549,6 +549,12 @@ private:
             }
             return person_numbers(s);
         }
+        if (tag == "stat") {
+            if (auto e = once(s, seen_stat_)) {
+                return e;
+            }
+            return campaign_lines(s, "records of the empires", out_.statistics, kRemakeMaxStatistics);
+        }
         if (tag == "wind") {
             if (auto e = once(s, seen_wind_)) {
                 return e;
@@ -1213,10 +1219,11 @@ private:
 
     // The run or the map of a campaign (#620): printable ASCII lines; what a line means is the reader's
     // (campaign/run.hpp).
-    std::optional<RemakeError> campaign_lines(const Section& s, std::string_view what, std::vector<std::string>& out) {
-        if (s.payload.size() > kRemakeMaxTextSection) {
+    std::optional<RemakeError> campaign_lines(const Section& s, std::string_view what, std::vector<std::string>& out,
+                                              std::size_t most = kRemakeMaxTextSection) {
+        if (s.payload.size() > most) {
             return err(RemakeErrorCode::too_large, s.at,
-                       std::format("{} of {} bytes, at most {}", what, s.payload.size(), kRemakeMaxTextSection));
+                       std::format("{} of {} bytes, at most {}", what, s.payload.size(), most));
         }
         const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
                                     s.payload.size());
@@ -1282,7 +1289,7 @@ private:
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
          seen_nums_ = false, seen_rule_ = false, seen_wind_ = false, seen_gone_ = false, seen_emps_ = false,
          seen_room_ = false, seen_size_ = false, seen_wide_ = false, seen_camp_ = false, seen_misn_ = false,
-         seen_cdef_ = false;
+         seen_cdef_ = false, seen_stat_ = false;
 };
 
 // ---- writing ----
@@ -1550,6 +1557,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const std::string& line : save.person_numbers) {
         e = e ? e : check(is_wait_line(line), name, "a line of the numbers of people is not printable ASCII");
     }
+    for (const std::string& line : save.statistics) {
+        e = e ? e : check(is_wait_line(line), name, "a line of the records of the empires is not printable ASCII");
+    }
     for (const std::string& line : save.windows) {
         e = e ? e : check(is_wait_line(line), name, "a line of the waiting windows is not printable ASCII");
     }
@@ -1772,6 +1782,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
           Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection},
           Lines{"note", "map notes", map_notes, kRemakeMaxLogSection},
           Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
+          Lines{"stat", "records of the empires", save.statistics, kRemakeMaxStatistics},
           Lines{"nums", "numbers of people", save.person_numbers, kRemakeMaxNumbersSection},
           Lines{"wind", "waiting windows", save.windows}, Lines{"gone", "orders of this turn", save.before_orders}}) {
         std::string text;
@@ -1799,7 +1810,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
             tag == "bwai" || tag == "note" || tag == "xplr" || tag == "nums" || tag == "wind" || tag == "gone" ||
-            tag == "rply") {
+            tag == "rply" || tag == "stat") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1911,6 +1922,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.map_notes = settings->map_notes;
         out.build_waits = settings->build_waits;
         out.scouts = settings->scouts;
+        out.statistics = settings->statistics;
         out.person_numbers = settings->person_numbers;
         out.windows = settings->windows;
         out.before_orders = settings->before_orders;
@@ -2197,6 +2209,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.map_notes = save.map_notes;
     sc.build_waits = save.build_waits;
     sc.scouts = save.scouts;
+    sc.statistics = save.statistics;
     sc.person_numbers = save.person_numbers;
     sc.windows = save.windows;
     sc.before_orders = save.before_orders;

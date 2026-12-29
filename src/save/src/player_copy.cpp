@@ -1048,9 +1048,9 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     // cannot judge.
     [[maybe_unused]] const auto& [format_version, remake_version, mode, ruleset, overlays, options, newer_options,
                                   moved_settings, rules_hash, rule_changes, mods, save_sha256, journal, message_log,
-                                  map_notes, build_waits, scouts, person_numbers, turn, windows, before_orders, replay,
-                                  campaign_run, campaign_map, campaign_files, invader_prices, own_rules,
-                                  turn_calculation, kept, unknown, from_newer] = sidecar;
+                                  map_notes, build_waits, scouts, statistics, person_numbers, turn, windows,
+                                  before_orders, replay, campaign_run, campaign_map, campaign_files, invader_prices,
+                                  own_rules, turn_calculation, kept, unknown, from_newer] = sidecar;
     Sidecar out;
     out.format_version = format_version;
     out.remake_version = remake_version;
@@ -1071,6 +1071,9 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     const bool only_human = seats.size() == 1 && seats.front().empire == person;
     out.message_log = lines_of(message_log, person, only_human);
     out.map_notes = lines_of(map_notes, person, only_human);
+    // His record alone, always marked; the planets in it have the numbers of the game, which he must not see.
+    out.statistics = lines_of(statistics, person, false);
+    std::erase_if(out.statistics, sim::is_planets_line);
     for (const std::string& line : build_waits) {
         if (const auto wait = parse_build_wait(line); wait && wait->empire == person) {
             out.build_waits.push_back(line);
