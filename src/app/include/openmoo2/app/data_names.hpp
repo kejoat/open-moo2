@@ -14,6 +14,10 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 
+namespace openmoo2::campaign {
+struct Run;
+}
+
 namespace openmoo2::app {
 
 struct Session;
@@ -30,8 +34,11 @@ struct Session;
 [[nodiscard]] std::optional<DataLanguage> names_written(const Session& session);
 // The language in whose signs the names of a loaded game are: what the save says, else the language of its recording
 // when that proves it: the game began in the Remake (`origin`), the recording begins with it, and all of it was made
-// with one language. Nothing = nobody knows, and then nothing is turned over.
-[[nodiscard]] std::optional<DataLanguage> names_in_save(const save::Sidecar& beside, std::string_view origin);
+// with one language. `run`: of its campaign, null = none; a map that is not the first one a run begins with has its
+// ruler and race from before, of which its recording knows nothing. Nothing = nobody knows, and then nothing is turned
+// over.
+[[nodiscard]] std::optional<DataLanguage> names_in_save(const save::Sidecar& beside, std::string_view origin,
+                                                        const campaign::Run* run = nullptr);
 // Every name of the game from the signs of `from` into those of `to`; no letter is lost (render::turned_name).
 void turn_names(save::SaveFile& game, DataLanguage from, DataLanguage to);
 // The marks of the exploring ships hold a number made of the ship's name. `game`: before its names are turned over.
