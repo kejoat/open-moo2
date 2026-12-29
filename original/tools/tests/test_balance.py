@@ -102,7 +102,8 @@ class Balance(unittest.TestCase):
         balance.begin(folder, program, ["O=none", "R=rec"], 300, range(games))
         for n in range(games):
             empire = "1 {} " + " ".join(["9"] * (len(balance.FIELDS) - 2))
-            text = [f"rules g{n} O ", f"rules g{n} R fix.ai.design_rival,opt.galaxy.half_more_stars,"]
+            # "-way.original" is the mark every new game has since batch 156: no switch
+            text = [f"rules g{n} O -way.original,", f"rules g{n} R -way.original,fix.ai.design_rival,opt.galaxy.half_more_stars,"]
             for arm, many, lost in (("O", 20, 8), ("R", people, taken)):
                 for t in turns:
                     text += [f"at g{n} {arm} {t} {p} {empire.format(many)}" for p in (0, 1)] + [f"so-far g{n} {arm} {t} 1 5 {lost} 0 6 7"]
