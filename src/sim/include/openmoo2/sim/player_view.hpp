@@ -6,6 +6,7 @@
 // (unexplored stars are drawn too; verified 2026-12-13). Star names and fleets follow the rules that decide who has
 // seen what (docs/re/galaxy-map.md).
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -122,6 +123,14 @@ void sort_icons(std::vector<FleetSight>& fleets);
 // ordered and moving fleets are not counted), in list order (docs/re/star-system-popup.md "Fleet strip").
 void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy);
 
+// Behind the windows of a turn the original's map still shows what it noted near the end of the turn's calculation: who
+// owns the stars and which fleets are in sight (docs/re/galaxy-map.md "Behind the windows of a turn").
+struct HeldMap {
+    std::vector<std::uint8_t> owners{};  // per star the empire whose colour the name has, 0xFF = none (star +0x14)
+    // Slots of the ships of others that were in sight, in ascending order; nullopt = not noted: who is in sight now.
+    std::optional<std::vector<std::uint16_t>> ships{};
+};
+
 // Rule options of the galaxy view (off = the 1.31 view). `cloaked_ships_stay_hidden` =
 // opt.view.cloaked_ships_stay_hidden: a ship whose stealth, cloaking or phasing special works gets its stealth value of
 // 500. 1.31 counts only a damaged one, so a working device hides nothing and a broken one does.
@@ -148,6 +157,8 @@ struct ViewOptions {
     // original names has not been looked at.
     bool guard_in_sight_only = false;
     int date_shift = 0;  // Remake: a map of a campaign shows another date than the rules count (#2101)
+    // Classic, while windows of a turn wait: owners and foreign fleets as they were noted (#1780); null = as they are.
+    std::shared_ptr<const HeldMap> held{};
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 

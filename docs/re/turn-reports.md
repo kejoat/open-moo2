@@ -62,9 +62,9 @@ summary in every turn of the second game). The remake ends each turn from the sa
 seed, the date and every player, colony, planet, star, ship and leader record are equal to the original's save (`tests/app/turn_draws_data_test.cpp`,
 `OPENMOO2_TURN_DRAW_CASES`). Windows 7, 8 and 13 were recorded later (table: none).
 
-**Before the first window** the original refreshes the owner marks of the stars (star +0x14) once more when the map comes back after the turn
-(0x8B7A5, and again when a game is loaded): step 41 may have changed whom the player has met, and a star shows only the colonies of empires
-that were met (*verified* in the same games by the saves after a turn with first contacts; the remake does it at the end of `run_turn`).
+**The owner marks of the stars** (star +0x14) are written once more when the free map comes back after the last window (0x8A84B, and when a game is loaded): step 41 may have changed whom the
+player has met, and a star shows only the colonies of empires that were met (*verified* in the same games by the saves after a turn with first contacts, and 2026-12-29 by the marks read at every window: until then the
+old ones stand, [`galaxy-map.md`](galaxy-map.md) "Behind the windows of a turn"). The remake writes them at the end of `run_turn`, so its saves are the same, and remembers the old ones for Classic's map.
 
 **After the last window** (the probe finds nothing more) the ships completed in the turn leave for their relocation star and the empire is calculated again with them (0xFE793, called by 0xFE86B; *verified* 2026-12-25,
 #968: [`fleets-screen.md`](fleets-screen.md) "Orders"). Until then the map behind the windows shows the command points without them.

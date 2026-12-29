@@ -326,6 +326,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                        .x = s.x,
                        .y = s.y,
                        .trip_turns_left = s.trip_turns_left};
+        ship.slot = static_cast<std::uint16_t>(slot);
         ship.gone = gone_ship(save, slot) != nullptr;
         ship.hull = s.raw[kShipHullOffset];
         ship.kind = s.raw[kShipKindOffset];

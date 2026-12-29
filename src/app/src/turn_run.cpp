@@ -1081,6 +1081,10 @@ private:
         }
         // The ground combat screen opens with the picture fading out and in; it closes without a fade.
         const bool fades = (*screen)->name() == "ground-combat";
+        // The original looks at stars and fleets anew after it, unless a window over the map follows in the battles.
+        if (q.kind != BattleQuestion::Kind::speech) {
+            session_.ground_combat_last = fades;
+        }
         // The leader's scene fades the picture before it out, like every statement of an empire.
         return ui::Transition::push(std::move(*screen)).fading(fades || q.kind == BattleQuestion::Kind::speech, fades);
     }

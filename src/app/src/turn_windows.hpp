@@ -81,6 +81,14 @@ void hold_new_ships(Session& session, const ShipsAndEmpires& before, const Ships
 [[nodiscard]] std::optional<std::uint16_t> ship_of_shown_fleet(const Session& session, const sim::FleetSight& fleet);
 // The new ships that have left show at their new place from now on; the map looks at the game again.
 void show_ships_leaving(Session& session);
+// Classic: what the map keeps showing behind the windows of the turn that `hooks` plays (Session::NewShipsCount::map).
+// The hooks fill it; its owners are those of TurnReport::marks_before_reports. Null where nothing is held: in the
+// Remake and with several people at one computer.
+[[nodiscard]] std::shared_ptr<sim::HeldMap> watch_held_map(const Session& session, sim::TurnHooks& hooks);
+// From here on the map shows owners and fleets as they are, also behind the windows still to come.
+void release_held_map(Session& session);
+// How the map looks at the game: session_view_options() and, behind the windows of a turn, what is held.
+[[nodiscard]] sim::ViewOptions map_view_options(const Session& session);
 // The game as the map shows it: under the windows of a turn the ships it completed are still in orbit (#1082).
 [[nodiscard]] Expected<sim::GameState, save::SaveError> map_game_state(const Session& session,
                                                                        const save::SaveFile& game,
