@@ -117,13 +117,7 @@ jobs:
             vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-
       - name: Build (Linux)
         if: runner.os == 'Linux'
-        run: |
-          nproc; free -m; df -h /; ld --version | head -1; command -v ld.gold ld.lld ld.mold || true
-          ( while sleep 10; do
-              echo "MEM $(free -m | awk '/^Mem/{print "used " $3 " avail " $7} /^Swap/{print "swap " $3}' | tr '\n' ' ') disk-free $(df -BG --output=avail / | tail -1) top $(ps -eo rss=,comm= --sort=-rss | head -4 | awk '{printf "%s=%dMB ", $2, $1/1024}')"
-            done ) &
-          code=0; ./build.sh configure "$PRESET" && ./build.sh build "$PRESET" || code=$?
-          kill $!; cat "local/build/$PRESET/link-memory.txt" || true; free -m; df -h /; exit $code
+        run: ./build.sh configure "$PRESET" && ./build.sh build "$PRESET"
         env:
           PRESET: ${{ matrix.preset }}
       - name: Build (Windows)
