@@ -5,6 +5,7 @@
 // loading in between, and what a galaxy without room says. Made-up names, no data of the player.
 #include <algorithm>
 #include <array>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <set>
@@ -164,8 +165,7 @@ TEST_CASE("many empires: homes far enough apart, food and guards with the codes 
     CHECK(guards > 60);
 }
 
-TEST_CASE("many empires: how many a galaxy holds, and those it holds are made (#585)", "[galaxy][wide]") {
-    const sim::GalaxyInputs inputs = synthetic_inputs();
+TEST_CASE("many empires: how many a galaxy holds (#585)", "[galaxy][wide]") {
     sim::GalaxyOptions plain;
     CHECK(sim::most_empires(0, plain) == 8);  // the smallest galaxy stays at eight (S59)
     CHECK(sim::most_empires(1, plain) == 13);
@@ -183,9 +183,19 @@ TEST_CASE("many empires: how many a galaxy holds, and those it holds are made (#
     CHECK(sim::most_empires(1, sim::galaxy_options_from({"opt.galaxy.half_stars"})) == 7);
     CHECK(sim::most_empires(3, sim::galaxy_options_from({"opt.galaxy.half_stars"})) == 13);
     CHECK(sim::most_empires(0, sim::galaxy_options_from({"opt.galaxy.half_stars", "opt.galaxy.shape_32_9"})) == 13);
+}
+
+// Ten cases share the sizes, star numbers and kinds (#2397).
+TEMPLATE_TEST_CASE_SIG("many empires: those a galaxy holds are made (#585)", "[galaxy][wide]", ((int Part), Part), 0, 1,
+                       2, 3, 4, 5, 6, 7, 8, 9) {
+    const sim::GalaxyInputs inputs = synthetic_inputs();
+    int cell = 0;
     for (std::uint8_t size = 0; size < sim::kGalaxySizes; ++size) {
         for (const int percent : sim::kStarPercents) {
             for (int kind = 0; kind < 16; ++kind) {
+                if (cell++ % 10 != Part) {
+                    continue;
+                }
                 sim::GalaxySettings s;
                 s.options.stars_percent = percent;
                 s.options.shape = static_cast<sim::GalaxyShape>(kind % 4);
