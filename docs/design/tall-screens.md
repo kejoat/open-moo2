@@ -187,7 +187,7 @@ again, multi-player set-up, human players, next player, hand-over. They take any
 | `FrameRows` | Screens | Rows |
 |---|---|---|
 | nothing set | options, race, name, banner, multi-player set-up, human players, hand-over | all in the middle |
-| `kNamePlateRows` | custom race, race picks chosen again, galaxy settings | 0-45 stay at the top, 440-479 at the bottom, the others in the middle |
+| `kNamePlateRows` | custom race, race picks chosen again | 0-45 stay at the top, 440-479 at the bottom, the others in the middle |
 | `all` | Rules, next player | the screen draws every row itself (Rules in the Remake also every column) |
 
 - **Rules:** one more line per 16 rows; at 480, 525, 540 and 600 rows Classic has 18, 20, 21 and 25 lines, the Remake 22, 25, 26 and 30. The bar, paging and End follow. Explanation and buttons stay at the bottom.

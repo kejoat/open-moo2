@@ -38,10 +38,10 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
-    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    // As the Rules window it draws on the whole canvas: the rows go from edge to edge of the frame (#2464).
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
-    // The name plate stays on the upper rail, the buttons on the lower one.
-    [[nodiscard]] FrameRows frame_rows() const noexcept override { return kNamePlateRows; }
+    [[nodiscard]] FrameRows frame_rows() const noexcept override { return {.all = true}; }
     [[nodiscard]] const std::vector<std::string>& enabled() const noexcept { return enabled_; }
     [[nodiscard]] std::size_t cursor() const noexcept { return cursor_; }
     void set_step(std::size_t setting, std::size_t step);  // nothing while the setting is idle
@@ -75,7 +75,11 @@ public:
     // The new game is one of several people at one computer, where no council meets.
     void no_council() { council_ = false; }
 
+protected:
+    void canvas_changed() override;
+
 private:
+    [[nodiscard]] render::Size place() const noexcept { return {canvas_width(), canvas_height()}; }
     struct Place {
         std::size_t setting = 0;
         int by = 0;  // one step on or back; 0 = the next one, after the last the first
@@ -123,12 +127,19 @@ private:
     std::function<void(const std::vector<std::string>&)> changed_{};
 };
 
-// Layout (screen pixels), shared by the screen and the tests.
-[[nodiscard]] render::Rect galaxy_row_rect(std::size_t setting) noexcept;
-[[nodiscard]] render::Rect galaxy_row_arrow_rect(std::size_t setting, std::size_t index) noexcept;  // 0 back, 1 on
-[[nodiscard]] render::Rect galaxy_value_rect(std::size_t setting) noexcept;                         // between them
-[[nodiscard]] render::Rect galaxy_button_rect(std::size_t index) noexcept;  // 0 left, 1 original, 2 accept, 3 rules
+// Layout (pixels of the canvas), shared by the screen and the tests. The rows take the whole width and stand in the
+// middle of the height, the buttons where the Rules window has them.
+[[nodiscard]] render::Rect galaxy_row_rect(std::size_t setting, render::Size canvas = kScreenSize) noexcept;
+// 0 back, 1 on
+[[nodiscard]] render::Rect galaxy_row_arrow_rect(std::size_t setting, std::size_t index,
+                                                 render::Size canvas = kScreenSize) noexcept;
+[[nodiscard]] render::Rect galaxy_value_rect(std::size_t setting,
+                                             render::Size canvas = kScreenSize) noexcept;  // between them
+// 0 left, 1 original, 2 accept, 3 rules
+[[nodiscard]] render::Rect galaxy_button_rect(std::size_t index, render::Size canvas = kScreenSize) noexcept;
 // The arrows of the number of empires: 0 fewer, 1 more. Its row is the one after the last setting.
-[[nodiscard]] render::Rect galaxy_arrow_rect(std::size_t index) noexcept;
+[[nodiscard]] render::Rect galaxy_arrow_rect(std::size_t index, render::Size canvas = kScreenSize) noexcept;
+// The text below the rows, from its heading on.
+[[nodiscard]] render::Rect galaxy_help_rect(render::Size canvas = kScreenSize) noexcept;
 
 }  // namespace openmoo2::ui

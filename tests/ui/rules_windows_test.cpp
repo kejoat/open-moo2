@@ -159,15 +159,10 @@ TEST_CASE("rules windows: both have the same buttons at the same places, also in
         Desk desk({}, {}, ui::RulesUse::settings, RuleMode::remake, canvas);
         const auto places = desk.rules().button_places();
         REQUIRE(places.size() == 4);
-        // The Galaxy window is 640 columns wide and stands in the middle, its buttons at the lower end.
-        const render::Point shift{(canvas.w - 640) / 2, canvas.h - 480};
         constexpr std::array<std::size_t, 4> kThere{0, 2, 3, 1};  // left, accept, the other window, original
         for (std::size_t i = 0; i < places.size(); ++i) {
             CAPTURE(i);
-            render::Rect galaxy = ui::galaxy_button_rect(kThere.at(i));
-            galaxy.x += shift.x;
-            galaxy.y += shift.y;
-            CHECK(places[i] == galaxy);
+            CHECK(places[i] == ui::galaxy_button_rect(kThere.at(i), canvas));
         }
         // Left, Original, Galaxy, Accept: none touches the next one.
         CHECK(places[0].x + places[0].w < places[3].x);

@@ -619,6 +619,7 @@ they are panels and lists of a fixed size.
 the right one with its scroll bar there, and from 942 columns on (`kRulesTwoColumns`) it has two columns of at least 320 pixels, so nearly every name fits. The reading order goes down the first column, then
 the second one. A heading that would end the first column stands on top of the second. Left and Right lead to the entry beside the marked one; from the first column Left goes on to the presets (#1687). All four buttons stand
 in the middle 640 columns, as in the Galaxy window (#1690). The box of a guide lies over the lower end of the list at the right; the scroll bar, the line at the bottom, the presets and the first column stay in sight. At 640 columns nothing changes, and Classic keeps its 640 in the middle.
+**The Galaxy window** (#2464) does the same: the names stand at the left edge, the values with their arrows at the right one, dots lead from one to the other, and the text below is as wide as the rows.
 
 ## The score screen and the hall of fame
 
