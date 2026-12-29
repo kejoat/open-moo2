@@ -812,7 +812,7 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
             break;
         case SlotKind::past: {
             // Everything of this map but the part that waits; of the scenes those it shows, with a script all of them.
-            const std::set<std::string> here_shown = scenes_shown(*file, *map);
+            const std::set<std::string> here_shown = scenes_shown(*map, list_in(*file, "scenes"));
             const bool script = file->find("script") != nullptr;
             for (const auto& [member, where, list] :
                  {std::tuple{std::string_view{"event"}, map, std::string_view{"triggers"}},
