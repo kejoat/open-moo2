@@ -30,8 +30,10 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "settings_effects.hpp"
+#include "turn_windows.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -99,6 +101,23 @@ std::array<int, 2> both_sides(const BattleQuestion& q) {
         default:
             return {-1, -1};
     }
+}
+
+// What the window of a question names, whatever else he knows: at one computer everybody reads it (#2292).
+save::ToldNow told_by(const BattleQuestion& q) {
+    using Kind = BattleQuestion::Kind;
+    save::ToldNow told;
+    const std::array<int, 2> sides = both_sides(q);
+    const int empires = sim::layout_of(q.tables->players).slots;
+    for (const int side : {sides[0], sides[1], q.kind == Kind::speech ? q.attacker : -1}) {
+        if (side >= 0 && side < empires) {
+            told.empires |= 1U << static_cast<unsigned>(side);
+        }
+    }
+    if (q.kind == Kind::speech && q.attacker >= 0 && q.attacker < empires) {
+        told.speaker = static_cast<std::size_t>(q.attacker);
+    }
+    return told;
 }
 
 // Whether the answer is one that his window offers: the turn itself takes every number.
@@ -472,12 +491,25 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
 }
 
 Answer HostTable::talk(sim::PlayerId empire, std::uint8_t other) {
-    // Nobody hears what an empire thinks that he has not met.
-    if (other >= session_.save->player_count || other == empire ||
-        sim::empire_u8(session_.save->players[empire].raw, save::kPlayerContactOffset, other) == 0) {
+    constexpr std::size_t kMessage = 0x657;
+    if (other >= session_.save->player_count || other == empire) {
         return {.code = Code::not_understood};
     }
     const auto rules = play_rules(session_);
+    std::vector<std::uint16_t> request_techs;  // of the exchange it asks him for by itself (#2292)
+    const bool asks = sim::empire_u8(session_.save->players[other].raw, kMessage, empire) == kExchangeRequest;
+    if (asks) {
+        auto state = save::to_turn_state(*session_.save, session_.save_name);
+        if (!state) {
+            return {.code = Code::not_understood};
+        }
+        request_techs = sim::empire_request_techs(*state, rules->diplomacy, rules->research, empire, other);
+    }
+    // Nobody hears what an empire thinks that he has not met: then only what he is asked.
+    if (sim::empire_u8(session_.save->players[empire].raw, save::kPlayerContactOffset, other) == 0) {
+        return asks ? Answer{.talk = TalkOffer{.request_techs = std::move(request_techs)}}
+                    : Answer{.code = Code::not_understood};
+    }
     auto view = save::to_audience_view(*session_.save, empire, other, *rules, session_.save_name,
                                        session_view_options(session_));
     if (!view ||
@@ -493,7 +525,8 @@ Answer HostTable::talk(sim::PlayerId empire, std::uint8_t other) {
                               .enabled = view->enabled,
                               .treaty_enabled = view->treaty_enabled,
                               .break_enabled = view->break_enabled,
-                              .offers = std::move(view->offers)}};
+                              .offers = std::move(view->offers),
+                              .request_techs = std::move(request_techs)}};
 }
 
 Answer HostTable::mark(sim::PlayerId empire, const ScreenMark& mark) {
@@ -633,8 +666,8 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
         return kNoBattleAnswer;
     }
     save::PersonNumbers& numbers = session_.person_numbers[person];
-    const auto copy =
-        save::numbered_copy_for(**game, person, session_view_options(session_), session_.journal, numbers);
+    const auto copy = save::numbered_copy_for(**game, person, session_view_options(session_), session_.journal, numbers,
+                                              "<copy>", told_by(q));
     if (!copy) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, copy.error().message);
         return kNoBattleAnswer;

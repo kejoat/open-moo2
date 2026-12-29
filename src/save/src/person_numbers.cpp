@@ -576,8 +576,8 @@ Expected<SaveFile, SaveError> with_his_numbers(const SaveFile& of_game, const Pe
 
 Expected<SaveFile, SaveError> numbered_copy_for(const SaveFile& game, sim::PlayerId person,
                                                 const sim::ViewOptions& view, std::span<const std::string> journal,
-                                                PersonNumbers& numbers, std::string_view name) {
-    const auto copy = copy_for(game, person, view, journal, name);
+                                                PersonNumbers& numbers, std::string_view name, const ToldNow& told) {
+    const auto copy = copy_for(game, person, view, journal, name, told);
     if (!copy) {
         return copy;
     }

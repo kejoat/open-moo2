@@ -19,6 +19,7 @@
 #include "battle_questions.hpp"
 #include "game_inputs.hpp"
 #include "leader_offers.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -84,7 +85,6 @@ constexpr std::size_t kScienceCaptionTheft = 2;  // BILLTEXT.LBX: "<technology> 
 constexpr std::size_t kEStringTreaty = 0x275;    // + treaty number
 // JIMTEXT2: the words for a trade and a research treaty, a system and a tribute as goods.
 constexpr std::size_t kWordTrade = 73, kWordResearch = 74, kGoodsSystem = 58, kGoodsTribute = 72;
-constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and offers a choice of others
 constexpr std::string_view kWords = "JIMTEXT2.LBX";
 
 // A window that cannot be shown: log why and go on.
@@ -496,6 +496,15 @@ void settle_shown_terms(Session& session, sim::TurnState& state) {
     }
 }
 
+std::optional<std::vector<std::uint16_t>> techs_to_choose(Session& session, sim::TurnState& state, int empire) {
+    if (session.door) {
+        auto offer = session.door->talk(static_cast<std::uint8_t>(empire));
+        return offer ? std::optional{std::move(offer->request_techs)} : std::nullopt;
+    }
+    const auto rules = play_rules(session);
+    return sim::empire_request_techs(state, rules->diplomacy, rules->research, session.viewer, empire);
+}
+
 // Check 11. A request needs its scene; without it the program refuses it so that the other windows follow.
 Window message_window(Session& session) {
     auto state = open_reports(session);
@@ -532,9 +541,19 @@ Window message_window(Session& session) {
             view->talks = true;
             view->request = {.message = message->message, .wording = rng.seed()};
             if (message->message == kExchangeRequest) {
-                view->request.techs =
-                    sim::empire_request_techs(*state, play_rules(session)->diplomacy, play_rules(session)->research,
-                                              session.viewer, message->empire);
+                auto techs = techs_to_choose(session, *state, message->empire);
+                if (!techs) {
+                    // Without the list he could only refuse: the request waits, and TURN asks again.
+                    OPENMOO2_LOG_WARN("app", "{} not shown: no answer about the exchange with empire {}", kWhat,
+                                      message->empire);
+                    session.data_notice = render::utf8_to_font_text(
+                        session.language == Language::german
+                            ? "Der Computer, auf dem das Spiel läuft, antwortet nicht. Die Frage eines Reichs wartet."
+                            : "The computer that runs the game does not answer. The question of an empire waits.");
+                    session.windows_held = true;
+                    return std::nullopt;
+                }
+                view->request.techs = std::move(*techs);
             }
         } else {
             make_statement(*view, rng, message->message, wordings);

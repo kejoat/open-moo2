@@ -41,6 +41,11 @@ struct ArrivalFind {
 [[nodiscard]] std::optional<ui::Transition> spy_window(Session& session);
 // Check 11: the ambassador of another empire says something.
 [[nodiscard]] std::optional<ui::Transition> message_window(Session& session);
+inline constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and offers a choice of others
+// That choice. A copy at another computer lacks what decides (the price the empire has in mind, what the others know),
+// so there the computer that decides is asked (#2292); nullopt = no answer came.
+[[nodiscard]] std::optional<std::vector<std::uint16_t>> techs_to_choose(Session& session, sim::TurnState& state,
+                                                                        int empire);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 

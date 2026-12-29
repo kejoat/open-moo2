@@ -307,6 +307,7 @@ void talk_fields(Wire& w, Ref<Wire, TalkOffer> t) {
     stars(o.demand_systems, "systems to demand");
     stars(o.gift_systems, "systems to give");
     tech_pairs(w, o.exchange, "exchange");
+    techs(w, t.request_techs, kMostOffers, "technologies to choose");
 }
 
 template <class Wire>

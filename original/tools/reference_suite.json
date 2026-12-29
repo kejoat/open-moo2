@@ -1884,7 +1884,8 @@
    "why": "a person at another computer goes through the same windows after a turn as at one computer, and the game stays the same byte for byte (#1722)",
    "tests": [
     "one door: the windows after a turn at another computer*",
-    "one door: a present of money is named*"
+    "one door: a present of money is named*",
+    "one door: an empire that asks for an exchange*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

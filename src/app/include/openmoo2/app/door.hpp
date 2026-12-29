@@ -108,6 +108,9 @@ struct TalkOffer {
     std::array<bool, sim::kAudienceEntries> enabled{};
     std::array<bool, 5> treaty_enabled{}, break_enabled{};
     sim::AudienceOffers offers{};
+    // The empire has asked him for a technology: what he may choose for it, best first. The list alone: the price it
+    // has in mind and what the others know stay here (#2292).
+    std::vector<std::uint16_t> request_techs{};
     friend bool operator==(const TalkOffer&, const TalkOffer&) = default;
 };
 
