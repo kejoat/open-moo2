@@ -278,6 +278,7 @@ public:
     // Remake (#2427): at the normal speed the listener is not told of half the steps that the fast animations leave
     // out. The rules never ask for it.
     void show_half_pace(bool on) noexcept { half_pace_ = on; }
+    [[nodiscard]] bool half_pace() const noexcept { return half_pace_; }
     // The volleys of a bombardment (0x42781): every record fires everything it has at the planet slot, ten times.
     void bombard_planet();
 
