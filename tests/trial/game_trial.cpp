@@ -45,8 +45,15 @@ trial::Weather weather() {
 std::uint16_t port() {
     return static_cast<std::uint16_t>(setting("TRIAL_PORT", 41630));
 }
-int turns() {
+// At most; the game is over before that when one of the two loses his empire.
+int most_turns() {
     return static_cast<int>(setting("TRIAL_TURNS", 12));
+}
+// The time from the connection to the seat (NetPatience::join).
+app::NetPatience patience_of_both() {
+    app::NetPatience out;
+    out.join = static_cast<Millis>(setting("TRIAL_JOIN", static_cast<double>(out.join)));
+    return out;
 }
 int cut_after() {
     return static_cast<int>(setting("TRIAL_CUT", 0));
@@ -103,7 +110,7 @@ Marks without_a_line() {
     Marks marks;
     TwoTables t(data_with_stories("openmoo2-trial-alone"), 2, {kFar});
     t.every_order = false;
-    for (int n = 0; n < turns() && !t.over(); ++n) {
+    for (int n = 0; n < most_turns() && !t.over(); ++n) {
         if (n % 2 == 1) {
             news_to_come(t, n / 2);
         }
@@ -123,7 +130,9 @@ Marks without_a_line() {
 
 TEST_CASE("the host", "[host]") {
     const Marks expected = without_a_line();
-    REQUIRE(expected.size() == static_cast<std::size_t>(turns()) * 3);
+    REQUIRE(expected.size() % 3 == 0);
+    const int turns = static_cast<int>(expected.size() / 3);
+    REQUIRE(turns > 0);
 
     const trial::Library library(weather());
     trial::LibraryConnector below(port(), cut_after());
@@ -158,7 +167,8 @@ TEST_CASE("the host", "[host]") {
         }
         return out;
     };
-    host = std::make_unique<app::NetHost>(t.table, app::make_game_list(*t.host, {}, true), step, secret);
+    host = std::make_unique<app::NetHost>(t.table, app::make_game_list(*t.host, {}, true), step, secret,
+                                          patience_of_both());
     host->give_away(static_cast<sim::PlayerId>(kFar));
     const auto tell = [&](bool running, std::vector<std::uint8_t> missing) {
         stands = app::TurnWord{.stardate = static_cast<std::uint32_t>(state_of(*t.host->save).stardate),
@@ -182,7 +192,7 @@ TEST_CASE("the host", "[host]") {
         INFO("turn " << turn << ", " << when);
         REQUIRE(marks.back() == expected[marks.size() - 1]);
     };
-    for (int n = 0; n < turns(); ++n) {
+    for (int n = 0; n < turns; ++n) {
         if (n % 2 == 1) {
             t.one->save = t.host->save;
             news_to_come(t, n / 2);
@@ -229,7 +239,7 @@ TEST_CASE("the host", "[host]") {
         CHECK(refused.why != Ended::broken_message);
         CHECK(refused.why != Ended::other_parts);
     }
-    WARN("host: " << turns() << " turns, " << marks.size() << " times the same bytes, " << lines << " lines, "
+    WARN("host: " << turns << " turns, " << marks.size() << " times the same bytes, " << lines << " lines, "
                   << host->refused().size() << " without a seat, " << (now() - start) / 1000 << " s, the last "
                   << marks.back().substr(0, 16));
 }
@@ -245,7 +255,8 @@ TEST_CASE("the guest", "[guest]") {
         ++lines;
         return door.connect(place);
     };
-    app::NetGuest guest(connect, app::make_game_list(*session, {}, false), [] { return tick(); });
+    app::NetGuest guest(
+        connect, app::make_game_list(*session, {}, false), [] { return tick(); }, {}, patience_of_both());
     // The host plays his game alone first.
     for (const Millis end = now() + 240'000; !guest.join() && now() < end;) {
         INFO(net::to_string(guest.ended()));
@@ -276,15 +287,13 @@ TEST_CASE("the guest", "[guest]") {
             ++questions;
             CHECK(guest.reply(answered, says));
         }
-        if (played == turns() && guest.ended() == Ended::left) {
+        if (played > 0 && guest.ended() == Ended::left) {
             break;  // the host has said goodbye
         }
         if (!guest.here()) {
             INFO(net::to_string(guest.ended()) << " after " << played << " turns");
             REQUIRE_FALSE(guest.final());
-            if (played == turns() && now() - heard > 60'000) {
-                break;  // the goodbye was lost with the line
-            }
+            REQUIRE(now() - heard < 120'000);
             (void)guest.join();
             continue;
         }
@@ -302,6 +311,5 @@ TEST_CASE("the guest", "[guest]") {
         }
         REQUIRE(now() - heard < 900'000);
     }
-    CHECK(played == turns());
     WARN("guest: " << played << " turns played, " << questions << " questions answered, " << lines << " lines");
 }
