@@ -142,8 +142,10 @@ bool listed_elsewhere(const EconomyState& st, int colony, int item) {
 
 // A design or automatic design the build screen could have offered for the colony (docs/re/build-screen.md "Ship
 // list"): a design slot needs the build check, the automatic designs their technology (the transport also the
-// colony's building), code -16 the largest-hull technology and the check of the sixth design slot.
-CommandResult check_new_ship(const EconomyState& st, const Ai& ai, int c, int q) {
+// colony's building), code -16 the largest-hull technology and the check of the sixth design slot. `simple_largest`:
+// the order writes the simple warship into that slot first (fix.design.largest_class_simple), whatever stands there
+// now.
+CommandResult check_new_ship(EconomyState& st, const Ai& ai, int c, int q, bool simple_largest) {
     const int owner = st.colonies.i8(c, cOwner);
     const auto tech = [&](int off) { return st.players.u8(owner, off) == 3; };
     if (q == -13) {
@@ -160,6 +162,9 @@ CommandResult check_new_ship(const EconomyState& st, const Ai& ai, int c, int q)
         ok = st.players.u8(owner, kPlayerDesignBase + kDesignRecordBytes * (-50 - q)) != 0 &&  // a design with a name
              ai.can_build(c, q) == 1;
     } else if (q == -16) {
+        DesignRecordBytes warship{};
+        warship[kShipHullByte] = 5;
+        const DesignLoan loan(st.players, owner, kDesignSlotLargest, simple_largest ? &warship : nullptr);
         ok = tech(kPlayerTechLargestHull) && ai.can_build(c, -50 - kDesignSlotLargest) == 1;
     } else if (q == -12) {
         ok = tech(kPlayerTechColonyShip);
@@ -229,13 +234,18 @@ CommandResult check_refit(const TurnState& ts, const EconomyState& st, const Tur
     return {};
 }
 
+// Item -16 is the simple warship of its hull class, made afresh by the order (Ai::load_largest_design).
+bool makes_simple_largest(const TurnState& ts, const TurnRules& rules) {
+    return ts.options.tactical_combat_off != 0 && rules.design.fix_largest_class_simple;
+}
+
 // The three built people (docs/re/build-queue.md).
 constexpr int kBuiltFarmer = -4, kBuiltScientist = -6;
 
 // Every item of the new queue must be one the build screen could have put there (docs/re/build-queue.md "Rules").
 // `kept`: beside each item the design a new ship was chosen with, when its slot holds another one now, else null.
-CommandResult check_items(EconomyState& st, const Ai& ai, int c, const std::vector<std::int16_t>& items,
-                          const std::vector<const DesignRecordBytes*>& kept,
+CommandResult check_items(EconomyState& st, const Ai& ai, int c, bool simple_largest,
+                          const std::vector<std::int16_t>& items, const std::vector<const DesignRecordBytes*>& kept,
                           const std::array<std::int16_t, kQueueSlots>& old_queue,
                           const std::vector<std::int16_t>& refit_codes, const TurnSmallRules& switches) {
     const auto was_queued = [&](int q) {
@@ -300,7 +310,7 @@ CommandResult check_items(EconomyState& st, const Ai& ai, int c, const std::vect
         } else if (is_new_ship(q)) {
             const int slot = q == -16 ? kDesignSlotLargest : kFirstDesignCode - q;
             const DesignLoan loan(st.players, st.colonies.i8(c, cOwner), slot, kept[k]);
-            if (CommandResult r = check_new_ship(st, ai, c, q); !r.ok()) {
+            if (CommandResult r = check_new_ship(st, ai, c, q, simple_largest); !r.ok()) {
                 return r;
             }
         } else {
@@ -441,6 +451,7 @@ CommandResult check_clicks(const TurnState& ts, EconomyState& st, const TurnRule
     if (!order.kept.empty()) {
         return bad(0, "the designs of the ships stand in the clicks");
     }
+    const bool simple_largest = makes_simple_largest(ts, rules);
     int free = free_ship_records(st, player);
     std::array<bool, kQueueSlots> placed{};
     std::vector<bool> there;  // by `made` click: in the list or lost, not taken out
@@ -469,7 +480,7 @@ CommandResult check_clicks(const TurnState& ts, EconomyState& st, const TurnRule
                 {
                     const int slot = click.item == -16 ? kDesignSlotLargest : kFirstDesignCode - click.item;
                     const DesignLoan loan(st.players, player, slot, click.design ? &*click.design : nullptr);
-                    if (CommandResult r = check_new_ship(st, ai, order.colony, click.item); !r.ok()) {
+                    if (CommandResult r = check_new_ship(st, ai, order.colony, click.item, simple_largest); !r.ok()) {
                         return r;
                     }
                 }
@@ -602,7 +613,9 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         refits.push_back(r);
         refit_codes.push_back(code);
     }
-    if (CommandResult r = check_items(st, ai, c, items, kept, old_queue, refit_codes, rules.small); !r.ok()) {
+    if (CommandResult r =
+            check_items(st, ai, c, makes_simple_largest(ts, rules), items, kept, old_queue, refit_codes, rules.small);
+        !r.ok()) {
         return r;
     }
     // The new ships need free records of the empire: the free ones plus the ones this order releases.
@@ -728,7 +741,12 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                     release(r.ship);
                 }
             }
-            std::ranges::for_each(released, release);
+            for (const int ship : released) {
+                // In a damaged save the list can name a record that was free: a new ship may have it by now.
+                if (std::ranges::find(made, ship) == made.end()) {
+                    release(ship);
+                }
+            }
         }
         for (std::size_t k = 0; k < items.size(); ++k) {
             if (is_new_ship(items[k])) {
