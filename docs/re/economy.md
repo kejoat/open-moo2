@@ -391,7 +391,8 @@ for the colony's planet, the colony is destroyed (effect).
     get milder and with 48 while the star has asteroids or a gas giant; 17 and 37 end after one, too. *Verified (oracle)* 2026-12-29 (#2282): whole
     turns with the real "add building" (0x13FD9) and the real 0xE11BC, four saves with 0, 1 and 2 free planets, 48 cases
     ([`repeat_queue_ref.py`](../../original/tools/oracle/repeat_queue_ref.py)); counter-check: with the byte taken away before the question the answer is 1 and
-    building 11 stays. Not watched in the running game.
+    building 11 stays. *Verified* in the running game with one free planet (a recorded game of #235, read again 2026-12-29): the base was finished
+    and given back, the planet was still free after the turn, and item and marker were gone. Two free planets: oracle only.
   - After building 44: when the colony cannot build it any more, every 44 leaves its queue. After 48: when no planet of the star
     has the kind 1 or 2, every 48 leaves the queues of all colonies of the star (0xE116F).
   - **A spy without room** (63 agents): 100 BC back, and every spy leaves the queue at once. The step then empties slot 0 as after

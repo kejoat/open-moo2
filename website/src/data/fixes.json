@@ -9923,14 +9923,15 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
+					"played",
 					"routine"
 				],
 				"date": "2026-12-29",
 				"doc": "docs/re/original-bugs.md",
 				"ref": "R231",
 				"note": {
-					"en": "Whole turns with the original's own routines, with none, one and two free planets; not played by hand.",
-					"de": "Ganze Spielzüge mit den Routinen des Originals, mit keinem, einem und zwei freien Planeten; nicht von Hand gespielt."
+					"en": "In a recorded game of the original with one free planet, and in whole turns with its own routines with none, one and two.",
+					"de": "In einer aufgezeichneten Partie des Originals mit einem freien Planeten und in ganzen Spielzügen mit seinen Routinen mit keinem, einem und zwei."
 				}
 			},
 			"issue": 2282,
