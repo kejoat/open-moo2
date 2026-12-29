@@ -599,3 +599,37 @@ TEST_CASE("turn small: a mod's divisor of the training skill keeps the trainer's
     crew_training(t, r.small, r.leaders);
     CHECK(t.ships.u16(0, 0x72) == 10 + 1 + 1);
 }
+
+// What the diplomacy page of the website says about the value of a treaty (#2329).
+TEST_CASE("rules pages: a trade treaty is even after three to five turns and full after eight to ten", "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    struct Row {
+        int government, even, full;
+    };
+    for (const auto& row : {Row{2, 5, 10}, Row{4, 4, 9}, Row{5, 3, 8}}) {
+        CAPTURE(row.government);
+        TurnState t = free_ships_state(2);
+        t.rng.set_seed(7);
+        for (int p = 0; p < 2; ++p) {
+            t.players.w8(p, 0x89F, row.government);
+            t.players.w8(p, 0x62F + (1 - p), 1);
+            t.players.w16(p, 0x5A4 + 2 * (1 - p), static_cast<std::uint16_t>(-20));
+        }
+        int even = 0;
+        int full = 0;
+        for (int turn = 1; turn <= 20 && full == 0; ++turn) {
+            t.players.w16(0, 0x5A2, 40);  // the step counts them anew at its end
+            t.players.w16(1, 0x5A2, 48);
+            treaty_values_step(t, r.small, [](int) { return 0; });
+            const int now = t.players.i16(0, 0x5A4 + 2);
+            even = even == 0 && now >= 0 ? turn : even;
+            full = now == t.players.i16(0, 0x5B4 + 2) ? turn : full;
+        }
+        CHECK(even == row.even);
+        CHECK(full == row.full);
+    }
+    TurnState t = free_ships_state(2);
+    t.players.w16(0, 0x5A2, 40);
+    t.players.w16(1, 0x5A2, 24);
+    CHECK(trade_treaty_base(t, 0, 1) == 12);  // half the smaller number of colonists
+}
