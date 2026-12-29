@@ -69,10 +69,11 @@ struct Program {
         REQUIRE(menu.has_value());
         stack.push(std::move(*menu));
     }
-    void press(ui::Key key) {
+    void press(ui::Key key, char letter = 0) {
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::key_down;
         e.key = key;
+        e.character = letter;
         stack.next_key_counts();  // no player: the test does not wait
         stack.handle(e);
     }
@@ -471,7 +472,7 @@ TEST_CASE("campaign script: after a script that stopped the next map asks and be
         REQUIRE(held.session.campaign);
         CHECK(app::campaign_map_ended(held.session));
         held.press(ui::Key::escape);
-        held.press(ui::Key::enter);  // leave all the same
+        held.press(ui::Key::character, 'y');  // leave all the same; ENTER alone would stay (#2341)
         CHECK(held.shown() == "main-menu");
         CHECK_FALSE(held.session.campaign);
         for (const char* name : {"SAVE10.omsave", "CLOSED.omsave"}) {
