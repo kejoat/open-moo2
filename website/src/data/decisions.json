@@ -48,44 +48,10 @@
 			],
 			"recommend": "A",
 			"why": "It is the nearest to what you asked for, and nothing is lost: both faults are the original's own and hardly anybody notices them, but everybody notices weaker opponents. The research choice can come back when somebody teaches it to choose rightly AND as strongly as in the original."
-		},
-		{
-			"id": "Q130",
-			"when": "now",
-			"issue": 1682,
-			"title": "How soft shall our letters on the painted buttons be?",
-			"asked": "2026-12-28",
-			"about": "You asked for letters between the hard ones of before and the soft ones of now. Here are both and two steps between them. This is about our own words: the German race buttons, and the words of the game menu and the options screen that the original does not have. In English the race buttons keep the original's painted words; the English words in the pictures are only there to compare. The race buttons and the menus were made soft separately, each measured on its own painted words, but one number can set the step for all. To be honest about the difference: at real size, A and B can hardly be told apart, and neither can C and D. Between B and C one sees a step on the race buttons, mostly because the letters then stand closer together. In the game menu one hardly sees any of it at real size.",
-			"points": [
-				{ "title": "How soft", "rows": [{"label": "A to D", "text": "The four steps below. One letter is enough as an answer."}] },
-				{ "title": "Where", "rows": [{"label": "All buttons", "text": "Race buttons, game menu and options screen get the same step and stay alike. This is meant if you only answer with a letter."}, {"label": "Race buttons only", "text": "The menus stay as they are now. Then add \"race buttons only\" to the letter."}] }
-			],
-			"pictures": [
-				{ "title": "Race buttons at real size", "note": "From top to bottom: the original's painted buttons, then A, B, C and D. In a large window the game shows them two to three times as large as here.", "images": [
-					{ "file": "q130-1.webp", "label": "Dark, as they stand", "alt": "Five rows of race buttons with dark letters: painted, A, B, C, D", "width": 634, "height": 249 },
-					{ "file": "q130-2.webp", "label": "Lit, under the pointer", "alt": "The same five rows with golden letters", "width": 634, "height": 249 }
-				] },
-				{ "title": "Race buttons, four times as large", "note": "Enlarged without blurring, dark at the left and lit at the right.", "images": [
-					{ "file": "q130-3.webp", "label": "English word, with the painted one on top", "alt": "One English race name in five rows: painted, A, B, C, D", "width": 1020, "height": 624 },
-					{ "file": "q130-4.webp", "label": "German word", "alt": "One German race name in four rows: A, B, C, D", "width": 1020, "height": 498 }
-				] },
-				{ "title": "Game menu, the same steps", "note": "The top row shows two words the original painted. At real size, then four times as large.", "images": [
-					{ "file": "q130-5.webp", "label": "As they stand", "alt": "Five rows of game menu buttons with dark words: painted, A, B, C, D", "width": 562, "height": 164 },
-					{ "file": "q130-6.webp", "label": "Held down", "alt": "The same five rows with orange words", "width": 562, "height": 164 },
-					{ "file": "q130-7.webp", "label": "Four times as large, as it stands and held", "alt": "One word of the game menu in five rows, enlarged", "width": 908, "height": 424 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "As now", "means": "Every stroke ends in a half-dark pixel, as the painted words do. Nothing changes." },
-				{ "key": "B", "name": "A bit harder than now", "means": "Two thirds of the way to soft: the same letters and distances, the edges a little clearer. You see it when you look closely." },
-				{ "key": "C", "name": "A bit softer than before", "means": "One third of the way: the letters stand closer together again, as before, with only a trace of softness. Lit race names look thinner than in every other step." },
-				{ "key": "D", "name": "Hard, as before", "means": "The letters as they were before both changes. You called the ones in the game menu too hard." }
-			],
-			"recommend": "A",
-			"why": "The painted words are the measure, and A is the nearest to them. On the race buttons the metal right beside a dark painted stroke keeps 59 percent of its light; with A it is 66, with B 68, with C 73 and with D 71. So the painted ones are even a little softer than ours. If A is still too soft for your eye, take B for all buttons: it stays close to the painted words, and the buttons stay alike."
 		}
 	],
 	"solved": [
+		{ "id": "S176", "issue": 1682, "date": "2026-12-29", "title": "Our letters on the painted buttons get a little harder", "decision": "Step B for all buttons: two thirds of the way to soft.", "effect": "Race buttons, game menu and options screen get the same step: the same letters and distances, the edges a little clearer. The letter A, whose hole in the middle runs together, is looked at on its own." },
 		{ "id": "S175", "issue": 2069, "date": "2026-12-29", "title": "On the two easiest levels the invaders go for the computer empires, as it was probably meant", "decision": "The repair 'Invaders choose who counts less more seldom' stays in the recommended rules.", "effect": "Late in long games the two easiest levels are kinder to a person than in the original (measured: 31 percent more people at turn 300). The page about the difficulty and the details of the switch say so. Classic is not concerned." },
 		{ "id": "S174", "issue": 2091, "date": "2026-12-28", "title": "OGG for mods comes now, with small repairs of our own", "decision": "a: OGG now, with small repairs of our own.", "effect": "The makers' newest state comes in with the few repairs proposed there, and a limit of our own refuses files that are made to do harm before anything is built from them. Tests with damaged files run over it, and the makers' list is looked at before every release." },
 		{ "id": "S173", "issue": 1897, "date": "2026-12-28", "title": "The website counts its visitors with GoatCounter and Google Analytics", "decision": "Both, GoatCounter and Google Analytics, and the figures come into the owner's Grafana.", "effect": "A box asks first, in English and German; nothing of either service loads before a yes, and visitors who send 'Do Not Track' or 'Global Privacy Control' are neither asked nor counted. The choice can be changed at any time from the foot of every page. The privacy text names both services. The figures are read by a Grafana of the owner's own." },
