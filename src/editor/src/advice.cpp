@@ -294,7 +294,9 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
     for (std::size_t i = 0; i < to.rivals.size(); ++i) {
         to.rivals[i].home = to.rivals[i].strength == Strength::strong ? home_of(now, static_cast<int>(i) + 1) : -1;
     }
-    const bool other = before.fingerprint != now.fingerprint;
+    // Other opponents have other homes, also where the stars are the same ones.
+    const bool other = before.fingerprint != now.fingerprint ||
+                       !std::ranges::equal(from.rivals, to.rivals, {}, &Rival::id, &Rival::id);
     // The places the events speak of go along, one after the other: no two at one star.
     std::vector<int> taken;
     for (const Task& t : to.tasks) {

@@ -522,12 +522,12 @@ TEST_CASE("rules: German sentences put the player into their case", "[editor][ru
 }
 
 TEST_CASE("rules: what a \"not\" turns round goes with its line, inside a group of one, too", "[editor][rules]") {
-    const auto work = new_work();
-    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
     const Path when{std::string{"triggers"}, std::size_t{0}, std::string{"when"}};
-    step(*work, [&](const RuleEdit& e) { return e.turn_round(when); });
-    const Path turned{when[0], when[1], when[2], std::string{"not"}};
-    step(*work, [&](const RuleEdit& e) { return e.group(turned); });
+    // A group of one stands only in a map written by hand: the page itself always puts a second one into a group.
+    const auto work = by_hand(
+        *base, {set_value(in_file(*base, when), json(R"({"not": {"any": [{"is": "turn_reached", "turn": 20}]}})"))});
     const Rule event = rules(*work).back();
     const auto line = std::ranges::find(event.lines, LineKind::condition, &RuleLine::kind);
     REQUIRE(line != event.lines.end());
