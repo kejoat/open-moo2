@@ -25,10 +25,10 @@ The first two with `--jobs 16`, the last with 8, on a busy PC. Since 2026-12-27 
 
 **Slow runs** (`"slow": true` in the table) are left out, with a line that says so, unless `--slow` is given: once a day, not before every merge. Today these are recorded games
 (`recorded-game-*`, #1827, #1934, #2102; seven games, two of them not slow, take 4 minutes together with two jobs, the four long ones of `parity-player` about 25; the two of `player-rest-G`, the prepared events, finds and orders come on top) and the three `same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen.
-Those three take 6 minutes with `windows-checked` and three jobs:
+**The daily run takes every one of them**, not a chosen part: until 2026-12-29 it took only `same-view-whole-*`, and a recorded game differed for a day before anybody saw it (#2349).
 
 ```
-py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-checked --slow --only same-view-whole --jobs 3
+py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-checked --slow-only --jobs 4
 ```
 
 Run it through the memory wrapper of the owner's PC (`local/tmp/heavy.py --`). It starts 4 test processes side by side
