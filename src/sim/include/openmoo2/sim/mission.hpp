@@ -184,8 +184,9 @@ struct Mission {
     bool usual_victory_wins = false;  // the game's own victories win the map; else they do not end it
     // They win it as well, but nobody loses it by them: a map whose script has ended (#159) can always be finished.
     bool usual_victory_too = false;
-    int groups = 0;  // ship groups the orders name
-    int scenes = 0;  // scenes of the campaign, which show_scene names
+    bool may_play_on = true;  // whether who has won may stay on the map (#2444)
+    int groups = 0;           // ship groups the orders name
+    int scenes = 0;           // scenes of the campaign, which show_scene names
     // One per scene, or none at all when no scene of this map asks something.
     std::vector<MissionTalk> talks{};
     int first_scene = -1;  // waits from the start on, to be told before the briefing
@@ -321,6 +322,8 @@ void note_briefed(const Mission& mission, MissionState& state);
 
 // Whether a goal that the player sees and need not reach is still open.
 [[nodiscard]] bool optional_goal_open(const Mission& mission, const MissionState& state) noexcept;
+// Whether he is asked now if he stays: the author allows it, and there is still something to reach.
+[[nodiscard]] bool asks_to_play_on(const Mission& mission, const MissionState& state) noexcept;
 // He plays on: the map has no result any more, but whatever ends it now, it is won. False = it was not offered.
 bool play_on(MissionState& state, std::int64_t turn);
 // He has played on and goes on with the story now. False = he did not play on.
