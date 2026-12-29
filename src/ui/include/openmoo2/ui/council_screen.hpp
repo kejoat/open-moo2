@@ -204,6 +204,9 @@ public:
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
     [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
     void set_animations(bool on) noexcept { state_.still = !on; }
+    // Called once, as soon as nothing he does can change his vote and answer any more: with his answer to the ruling,
+    // or with a vote that elects nobody. What follows is for show; `done` comes at its end as always (#2388).
+    void set_settled(std::function<void(int vote, int answer)> settled) { settled_ = std::move(settled); }
     // Remake: the menu rows answer where their text stands (the original's zones lie eight pixels lower) and to digits
     // and Enter, and any key goes on from a message (the original: Enter alone).
     void set_remake(bool on) noexcept { remake_ = on; }
@@ -219,10 +222,12 @@ private:
     Transition choose(std::size_t row);
     void open_menu(CouncilStage menu);
     Transition finish(int answer);
+    void settle(int answer);
     sim::CouncilView view_;
     std::shared_ptr<const CouncilArt> art_;
     Outcome outcome_;
     Done done_;
+    std::function<void(int vote, int answer)> settled_{};  // empty when it has been called
     CouncilState state_{};
     std::optional<CouncilState> last_{};  // the last picture, for the fade-out after the end
     bool remake_ = false;
