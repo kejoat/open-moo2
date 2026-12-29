@@ -266,6 +266,9 @@ std::string Comforts::tooltip(render::Point at) {
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
     }
+    if (const auto* replay = dynamic_cast<const ReplayScreen*>(top)) {
+        return replay->tooltip(at, settings_.keys);
+    }
     if (std::string menu = menu_tooltip(*top, at, session_.language); !menu.empty()) {
         return menu;
     }

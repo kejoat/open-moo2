@@ -10,6 +10,10 @@ The galaxy map plays the game from the first recorded turn, only to watch: nothi
 is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 turns, three speeds, the view and Leave
 (keys: Space, Left / Right, Page Up / Page Down, + or -, V, Escape).
 
+**V in the replay (#2428):** while the game runs, the key that opened the replay leaves it, as Escape does. After the end of a game it changes whose view is
+shown, and only Escape leaves. The player's own key (`key_replay`) does the same; V itself works there, too. A key that is held counts once, so it never opens and
+closes the replay in turns. The tooltips of the view and of Leave name the key.
+
 **The bar's look (#1894, `ui/replay_bar.hpp`):** it stands exactly in the place of the map's own bar of buttons, and its metal is that bar's: the ends and
 ribs of the player's frame picture, put together at run time as for a wide map. The status line has a recessed field, made from the one around the date at the top
 of the right panel; the buttons stand in sockets below it, in the middle where ZOOM is. Leave stands in the recess of TURN. So nothing else of the map is

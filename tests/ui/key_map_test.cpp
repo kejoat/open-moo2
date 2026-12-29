@@ -683,6 +683,12 @@ TEST_CASE("keys: the player's own key closes the window it opened (#1353)", "[ui
     const auto own = ui::apply_key_bindings("notes", f(7), keys);
     REQUIRE(own.has_value());
     CHECK(own->character == 'b');
+    keys.keys[action("replay")] = {key_of('y'), key_f(8)};  // the replay, too (#2428)
+    CHECK(seen("replay", 'y') == 'v');
+    const auto second = ui::apply_key_bindings("replay", f(8), keys);
+    REQUIRE(second.has_value());
+    CHECK(second->character == 'v');
+    CHECK(seen("replay", '+') == '+');
     CHECK(seen("message-log", '3') == '3');  // the window's own keys stay
     for (const char* screen : {"notes", "build-lists", "build-list-edit", "note-edit", "find"}) {
         CHECK(seen(screen, 'x') == 'x');  // another window, or a name being typed

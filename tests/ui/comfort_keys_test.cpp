@@ -49,6 +49,15 @@ TEST_CASE("comfort keys: E sends ships exploring on the fleet panel and the flee
     CHECK_FALSE(ComfortFeatures{}.battle_forecast);  // a matter of taste: off until wanted (#303)
 }
 
+TEST_CASE("comfort keys: V opens the replay from the map once for each press (#2428)", "[ui][comforts][classic]") {
+    ui::InputEvent v = letter('v');
+    CHECK(ui::comfort_action("galaxy-map", v, ComfortFeatures{}) == ComfortAction::replay);
+    CHECK_FALSE(ui::comfort_action("replay", v, ComfortFeatures{}));            // there it is the replay's own key
+    CHECK_FALSE(ui::comfort_action("galaxy-map", v, ComfortFeatures::none()));  // what Classic has
+    v.repeat = true;                                                            // still held after it closed the replay
+    CHECK_FALSE(ui::comfort_action("galaxy-map", v, ComfortFeatures{}));
+}
+
 TEST_CASE("comfort keys: F fills the ship on the design screen, Shift + D the free designs on the build screen (#1053)",
           "[ui][design_fill][classic]") {
     ComfortFeatures on;

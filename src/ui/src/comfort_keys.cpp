@@ -72,7 +72,7 @@ constexpr std::array<KeyHelp, 60> kHelp{{
     {"B", "B", "Your notes; in a star box, its note", "Notizen; im Sternfenster die des Sterns",
      &ComfortFeatures::map_notes},
     {"U", "U", "Take back the last order", "Letzten Befehl zurücknehmen", &ComfortFeatures::undo_orders},
-    {"V", "V", "Watch the game again", "Spiel noch einmal ansehen", &ComfortFeatures::replays},
+    {"V", "V", "Watch the game again and go back", "Spiel noch einmal ansehen und zurück", &ComfortFeatures::replays},
     {"H", "H", "Encyclopedia", "Enzyklopädie", &ComfortFeatures::encyclopedia},
     {"G", "G", "Save, load, settings, quit", "Speichern, laden, Einstellungen, Ende", nullptr},
     {"N", "N", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys,
@@ -269,7 +269,7 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         if (on.map_notes && !event.shift && event.character == 'b') {
             return ComfortAction::notes;
         }
-        if (on.replays && !event.shift && event.character == 'v') {
+        if (on.replays && !event.shift && !event.repeat && event.character == 'v') {  // held, it has just closed it
             return ComfortAction::replay;
         }
     }

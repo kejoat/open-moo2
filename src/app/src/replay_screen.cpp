@@ -12,6 +12,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -42,6 +43,33 @@ ui::ButtonRow row_of(const ui::ReplayBarPlaces& places) {
 }
 
 }  // namespace
+
+std::optional<ReplayButton> replay_key(const ui::InputEvent& event, bool game_over) noexcept {
+    switch (event.key) {
+        case ui::Key::escape:
+            return ReplayButton::leave;
+        case ui::Key::space:
+            return ReplayButton::play;
+        case ui::Key::right:
+            return ReplayButton::forward;
+        case ui::Key::left:
+            return ReplayButton::back;
+        case ui::Key::page_down:
+            return ReplayButton::forward_ten;
+        case ui::Key::page_up:
+            return ReplayButton::back_ten;
+        case ui::Key::character:
+            if (event.character == '+' || event.character == '-') {
+                return ReplayButton::speed;
+            }
+            if (event.character == 'v' && !event.repeat) {  // still held from the map it closes nothing
+                return game_over ? ReplayButton::view : ReplayButton::leave;
+            }
+            return std::nullopt;
+        default:
+            return std::nullopt;
+    }
+}
 
 // Opens the replay, or a box that says why not.
 ui::Transition open_replay(Session& session) {
@@ -244,6 +272,26 @@ std::string ReplayScreen::status() const {
     return out;
 }
 
+std::string ReplayScreen::tooltip(render::Point at, const KeyBindings& keys) const {
+    const Language language = player_->session().language;
+    const bool de = language == Language::german;
+    const bool over = player_->game_over();
+    const std::string key = key_of_action("replay", keys, language);  // empty: the player took it away
+    if (button(ReplayButton::leave).contains(at)) {
+        return std::format("{} ({})", de ? "Wiederholung verlassen" : "Leave the replay",
+                           over || key.empty() ? "Esc" : std::format("{} {} Esc", key, de ? "oder" : "or"));
+    }
+    if (button(ReplayButton::view).contains(at)) {
+        if (!over) {
+            return de ? "Was du damals sehen konntest\nNach dem Ende der Partie wählst du hier die Sicht"
+                      : "What you could see then\nAfter the end of the game you choose the view here";
+        }
+        const std::string shown = key.empty() ? std::string{} : std::format(" ({})", key);
+        return (de ? "Nächstes Reich oder die ganze Karte" : "Next empire or the whole map") + shown;
+    }
+    return {};
+}
+
 render::Rect ReplayScreen::button(ReplayButton b) const {
     return row_.rect(static_cast<std::size_t>(b));
 }
@@ -288,34 +336,8 @@ void ReplayScreen::press(ReplayButton b) {
 ui::Transition ReplayScreen::handle(const ui::InputEvent& event) {
     using Type = ui::InputEvent::Type;
     if (event.type == Type::key_down) {
-        switch (event.key) {
-            case ui::Key::escape:
-                press(ReplayButton::leave);
-                break;
-            case ui::Key::space:
-                press(ReplayButton::play);
-                break;
-            case ui::Key::right:
-                press(ReplayButton::forward);
-                break;
-            case ui::Key::left:
-                press(ReplayButton::back);
-                break;
-            case ui::Key::page_down:
-                press(ReplayButton::forward_ten);
-                break;
-            case ui::Key::page_up:
-                press(ReplayButton::back_ten);
-                break;
-            case ui::Key::character:
-                if (event.character == '+' || event.character == '-') {
-                    press(ReplayButton::speed);
-                } else if (event.character == 'v') {
-                    press(ReplayButton::view);
-                }
-                break;
-            default:
-                break;
+        if (const auto meant = replay_key(event, player_->game_over())) {
+            press(*meant);
         }
     } else if (const auto clicked = row_.handle(event)) {
         press(static_cast<ReplayButton>(*clicked));

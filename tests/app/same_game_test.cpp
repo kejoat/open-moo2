@@ -1182,6 +1182,57 @@ TEST_CASE("replay: another program goes on with a recorded game (#1102)", "[app]
     }
 }
 
+// Needs the player's pictures for the bar.
+TEST_CASE("replay: V goes back to a running game, after its end it changes the view (#2428, needs MOO2_LBX_DIR)",
+          "[app][replay][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto p = recorded(content::from_utf8(data));
+    play(*p, 2);
+    ui::InputEvent v;
+    v.key = ui::Key::character;
+    v.character = 'v';
+    ui::InputEvent held = v;
+    held.repeat = true;
+    KeyBindings keys;
+    const auto words = [&keys](const app::ReplayScreen& screen, app::ReplayButton b) {
+        const render::Rect r = screen.button(b);
+        return screen.tooltip({r.x + r.w / 2, r.y + r.h / 2}, keys);
+    };
+
+    auto running = app::ReplayScreen::open(p->s);
+    REQUIRE(running.has_value());
+    (*running)->player().session().language = Language::english;
+    CHECK(words(**running, app::ReplayButton::leave) == "Leave the replay (V or Esc)");
+    CHECK(words(**running, app::ReplayButton::play).empty());
+    CHECK((*running)->handle(held).kind == ui::Transition::Kind::stay);
+    CHECK((*running)->handle(v).kind == ui::Transition::Kind::pop);
+
+    // The same recording, as if its last turn had ended the game.
+    save_and_load(*p, [](app::ReplayRecord& record) {
+        const auto last = std::find_if(record.entries.rbegin(), record.entries.rend(), [](const app::ReplayEntry& e) {
+            return e.kind == app::ReplayEntry::Kind::turn || e.kind == app::ReplayEntry::Kind::taken;
+        });
+        REQUIRE(last != record.entries.rend());
+        last->over = true;
+    });
+    auto over = app::ReplayScreen::open(p->s);
+    REQUIRE(over.has_value());
+    (*over)->player().session().language = Language::english;
+    REQUIRE((*over)->player().game_over());
+    const int before = (*over)->view();
+    CHECK((*over)->handle(held).kind == ui::Transition::Kind::stay);
+    CHECK((*over)->view() == before);
+    CHECK((*over)->handle(v).kind == ui::Transition::Kind::stay);
+    CHECK((*over)->view() != before);
+    keys.keys[static_cast<std::size_t>(std::ranges::find(kKeyActions, "replay", &KeyAction::id) -
+                                       kKeyActions.begin())] = {key_of('y'), KeyChord{}};
+    CHECK(words(**over, app::ReplayButton::view) == "Next empire or the whole map (Y)");
+    CHECK(words(**over, app::ReplayButton::leave) == "Leave the replay (Esc)");
+}
+
 // Clicks while a long way is played count from its goal, with the mouse as with the keys. Needs the player's pictures
 // for the bar.
 TEST_CASE("replay: buttons pressed on the way count from the goal (needs MOO2_LBX_DIR)", "[app][replay][data]") {
