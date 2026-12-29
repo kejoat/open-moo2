@@ -18,21 +18,22 @@ namespace {
 constexpr std::array<LetterPiece, 3> kRun{
     {{{32, 9, 11, 8}, {15, 9}}, {{20, 9, 11, 8}, {27, 9}}, {{44, 9, 10, 8}, {39, 9}}}};
 
-// An F is an E without its foot, an I the upright stroke of an L or a letter of its own.
-constexpr std::array<LetterPiece, 6> kDesignFill{{{{28, 7, 7, 7}, {19, 7}},
+// An F is an E without its foot and the soft edge above it, an I the upright stroke of an L or a letter of its own.
+constexpr std::array<LetterPiece, 7> kDesignFill{{{{28, 7, 7, 6}, {19, 7}},
+                                                  {{28, 13, 4, 1}, {19, 13}},
                                                   {{28, 14, 3, 1}, {19, 14}},
                                                   {{21, 7, 3, 7}, {28, 7}},
                                                   {{21, 14, 2, 1}, {28, 14}},
                                                   {{20, 7, 7, 8}, {32, 7}},
                                                   {{20, 7, 7, 8}, {41, 7}}}};
 // The word of the build screen has no L: its upright stroke and its foot are those of the E.
-constexpr std::array<LetterPiece, 7> kBuildFill{{{{16, 5, 8, 7}, {13, 5}},
+constexpr std::array<LetterPiece, 7> kBuildFill{{{{16, 5, 7, 7}, {13, 5}},
                                                  {{16, 12, 3, 1}, {13, 12}},
                                                  {{33, 5, 4, 8}, {22, 5}},
                                                  {{16, 5, 3, 7}, {27, 5}},
-                                                 {{16, 12, 8, 1}, {27, 12}},
+                                                 {{16, 12, 7, 1}, {27, 12}},
                                                  {{16, 5, 3, 7}, {36, 5}},
-                                                 {{16, 12, 8, 1}, {36, 12}}}};
+                                                 {{16, 12, 7, 1}, {36, 12}}}};
 
 // The same pieces for the held picture.
 template <std::size_t N>
@@ -46,17 +47,22 @@ constexpr std::array<LetterPiece, N> moved_pieces(std::array<LetterPiece, N> pie
     return pieces;
 }
 constexpr auto kRunHeld = moved_pieces(kRun, {1, 1});
-constexpr auto kDesignFillHeld = moved_pieces(kDesignFill, {1, 3});
-// The held word of the build screen is a row higher than the one at rest: its lower edge.
+// The held strokes are full to their last column.
+constexpr std::array<LetterPiece, 5> kDesignFillHeld{{{{29, 10, 7, 6}, {20, 10}},
+                                                      {{29, 16, 4, 2}, {20, 16}},
+                                                      {{22, 10, 3, 8}, {29, 10}},
+                                                      {{21, 10, 7, 8}, {33, 10}},
+                                                      {{21, 10, 7, 8}, {42, 10}}}};
+// The held letters of the build screen have an edge around them: a row more below, a column more at the left. The edge
+// above the foot of the E stays with the foot, or the F would have a third arm.
 constexpr std::int32_t kBuildHeldRows = 9;
-constexpr auto kBuildFillHeld = [] {
-    auto out = moved_pieces(kBuildFill, {2, 2});
-    for (LetterPiece& p : out) {
-        const bool to_the_foot = p.from.y + p.from.h == 7 + kBuildHeldRows - 1;
-        p.from.h += to_the_foot ? 1 : 0;
-    }
-    return out;
-}();
+constexpr std::array<LetterPiece, 7> kBuildFillHeld{{{{17, 7, 8, 6}, {14, 7}},
+                                                     {{17, 13, 4, 3}, {14, 13}},
+                                                     {{35, 7, 4, 9}, {23, 7}},
+                                                     {{17, 7, 4, 6}, {28, 7}},
+                                                     {{17, 13, 8, 3}, {28, 13}},
+                                                     {{17, 7, 4, 6}, {37, 7}},
+                                                     {{17, 13, 8, 3}, {37, 13}}}};
 
 // The metal under the word: every column goes evenly from the row above to the row below, in colours the button has
 // elsewhere. Repeated rows would meet in the middle, a hard edge where the ends of the button shine (#2431).
