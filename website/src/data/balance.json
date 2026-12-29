@@ -209,7 +209,8 @@
 			"you": "harder",
 			"how": "test",
 			"issues": [
-				1759
+				1759,
+				2458
 			],
 			"does": {
 				"en": "Whoever breaks a treaty is trusted less, and peace with the empire that was left is hard to get.",
@@ -228,8 +229,8 @@
 				"de": "Alle. Die Stufen wurden nicht verglichen."
 			},
 			"basis": {
-				"en": "One made-up case, 400 draws. In 24 games of computer players alone treaties, wars and colonies stayed the same. Measured before it also counted for trade, research and tribute.",
-				"de": "Ein gestellter Fall, 400 Würfe. In 24 Partien nur mit Computergegnern blieben Verträge, Kriege und Kolonien gleich. Gemessen, bevor sie auch für Handel, Forschung und Tribut galt."
+				"en": "One made-up case, 400 draws. In 24 games of computer players alone treaties, wars and colonies stayed the same. Measured before it also counted for trade, research and tribute. That the others trust less after the end of a tribute, too, changed nothing in 1200 whole games of 300 turns.",
+				"de": "Ein gestellter Fall, 400 Würfe. In 24 Partien nur mit Computergegnern blieben Verträge, Kriege und Kolonien gleich. Gemessen, bevor sie auch für Handel, Forschung und Tribut galt. Dass auch nach dem Ende eines Tributs die anderen weniger trauen, änderte in 1200 ganzen Partien über 300 Spielzüge nichts."
 			}
 		},
 		{
