@@ -77,7 +77,7 @@ inline constexpr std::size_t kAllSortCount = 11;  // with the Remake's
 [[nodiscard]] render::Rect list_name_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
 [[nodiscard]] render::Rect list_queue_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
 // The visible row at a screen point, nullopt above the first one; it may lie behind the last colony. The fields of the
-// job columns begin one pixel higher than those of the names, the build items and BUY (#2424).
+// job columns begin one pixel higher than those of the names and the build items, BUY's at their pictures (#2424).
 [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at, const ColoniesListLayout& layout = {}) noexcept;
 [[nodiscard]] render::Rect list_job_field(std::size_t row, std::uint8_t job,
                                           const ColoniesListLayout& layout = {}) noexcept;
@@ -324,6 +324,10 @@ private:
     BarHold bar_hold_{};
     ColoniesListState state_{};
     bool away_ = false;  // another screen was opened from here
+    // The field of BUY has the size of the row's button, whether it is shown or not.
+    [[nodiscard]] render::Rect buy_field(std::size_t row) const;
+    // A field of the original's in this row lies there; between them nothing is pointed at.
+    [[nodiscard]] bool on_field(std::size_t row, render::Point at) const;
     bool original_ = false;
     std::optional<render::Point> pointer_back_{};  // where the mouse stood when that screen closed
     // While the box about the departure stands over the list (Classic): the list before it, for the empire's old
