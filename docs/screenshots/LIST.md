@@ -44,7 +44,3 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | decisions/q137-7.webp | Move, not possible, waiting, asking: Waiting, W01 to W10, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
 | decisions/q137-8.webp | Move, not possible, waiting, asking: Waiting, W11 to W20, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
 | decisions/q137-9.webp | Move, not possible, waiting, asking: Asking pointer, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q139-1.webp | Choice A: A, page 1: Your empire over time, for question Q139 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q139-2.webp | Choice A: A and C, page 2: This game and your wars, for question Q139 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q139-3.webp | Choices B and C, page 1: B, page 1: Your empire today, for question Q139 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q139-4.webp | Choices B and C, page 1: C, page 1: Chronicle, for question Q139 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
