@@ -118,7 +118,7 @@ using FieldText = ui::TextSigns;
 // Who gets a key press while a text field of the Remake is open on `screen` (#1459).
 enum class TypingKey : std::uint8_t {
     field,    // the screen with the field alone, whatever the player has bound the key to
-    program,  // the list of keys and the quick save, on a function key: what is typed stays in the field
+    program,  // the list of keys, the quick save and the campaign editor's F5 and F8: what is typed stays in the field
     nobody,   // every other function key
 };
 [[nodiscard]] TypingKey key_while_typing(std::string_view screen, const ui::InputEvent& key,
