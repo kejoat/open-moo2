@@ -276,7 +276,8 @@ std::string Comforts::tooltip(render::Point at) {
         return target->tooltip(at);
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
-        return ui::colony_tooltip(at, colony->view(), session_.language, unit_language(session_), colony->places());
+        return ui::colony_tooltip(at, colony->view(), session_.language, unit_language(session_), colony->places(),
+                                  colony->morale());
     }
     if (const auto* leaders = dynamic_cast<const ui::LeadersScreen*>(top)) {
         return leaders->tooltip(at);

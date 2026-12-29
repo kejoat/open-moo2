@@ -214,6 +214,10 @@ public:
     void draw_over_held(Surface& surface) override;
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }
+    // The morale the faces show, in steps of 5 %; nothing without the panel.
+    [[nodiscard]] std::optional<int> morale() const {
+        return art_ && art_->panel ? std::optional<int>{art_->panel->view.morale} : std::nullopt;
+    }
 
     // What the clicks do: the app sends the commands and answers with the box or screen to show
     // (docs/re/colony-jobs.md, docs/re/colony-screen.md "Orders on the screen"). An empty function = a click there does
