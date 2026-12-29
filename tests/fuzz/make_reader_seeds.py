@@ -28,7 +28,7 @@ LINKS = {
     "home.seed": patch((PLAYER + 0x29, 7), (PLAYER + 0x40, 3)),
     "name.seed": patch(*((STAR + 3 * STAR_SIZE + k, 0x78) for k in range(15))),  # a name without an end
 }
-TURN, WINDOWS, NOTES, LOG, ITEMS, SIDECAR, SMALL, RULES, NUMBERS, ORDERS = range(10)
+TURN, WINDOWS, NOTES, LOG, ITEMS, SIDECAR, SMALL, RULES, NUMBERS, ORDERS, RECORDS = range(11)
 
 
 def lines(reader, *text):
@@ -51,6 +51,8 @@ LINES = {
                           "1 ship 1 65535 35002 2 2 35000 0", "0 planets 0 1", "1 ship 9 1 0 0 0 0 0"),
     "orders.seed": lines(ORDERS, "0 people 1 9 0 1 2", "0 colony 2 3 5", "0 turns 0 1 9 1", "0 turns 0 1 5 0", "0 turns 0 1 9 1", "0 turns 2 0 4 0",
                          "0 ship 1 " + "00" * 0x81, "1 turns 0 1 9 1", "0 turns 9 0 1 0"),
+    "records.seed": lines(RECORDS, "@0", "since 3", "3 -5 40 30 -1 12 6 8", "4 6 41 30 0 12 6 8", "colonies 2 1 1", "ships 5 3", "war 1 2 3 0 5 6",
+                          "war 100 1 0 1 0 0", "planets 4 9 11", "@12", "since 0", "0 1 1 1 1 1 1 1", "7 1 1", "@13", "planets 70000"),
     "race.seed": lines(SMALL, "openmoo2-last-race 1", "picture 3", "picks" + " 0" * 31, "name Mine"),
     "hall.seed": bytes([SMALL, 0x82]) + bytes(451),
     "display.seed": lines(SMALL, "state = window", "maximized = false", "monitor = One", "monitor_place = 0 0 1920 1080", "window = 10 10 800 600", "resolution = auto"),
