@@ -292,10 +292,11 @@ void ScienceScreen::pass() {
     }
 }
 
-// A key or click goes on to the next application.
+// A key or click goes on to the next application, at the press, as in the original; there the right button does it, too
+// (docs/re/breakthrough-scene.md, #2406).
 Transition ScienceScreen::handle(const InputEvent& event) {
-    if (event.type == InputEvent::Type::key_down ||
-        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+    const bool button = event.button == MouseButton::left || (event.button == MouseButton::right && !remake_input());
+    if (event.type == InputEvent::Type::key_down || (event.type == InputEvent::Type::mouse_down && button)) {
         OPENMOO2_LOG_DEBUG("ui", "research scene: next asked for");
         next_ = stage_ == Stage::show;
     }
