@@ -300,6 +300,7 @@ sim::ViewOptions session_view_options(const Session& session) {
     out.orders_of_others_hidden = session.program_is_remake();
     out.unmet_hidden = out.orders_of_others_hidden;
     out.guard_in_sight_only = out.orders_of_others_hidden;
+    out.long_turns = session.program_is_remake();
     return out;
 }
 

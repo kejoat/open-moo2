@@ -134,6 +134,10 @@ struct ViewOptions {
     // fix.colony.bought_item_locked: production left over from a bought item that is gone counts for the first item of
     // the build list instead of showing it as bought (#1180).
     bool left_over_production = false;
+    // fix.ui.build_time: a colony at a production blackout gets nowhere, also with a bought item (#2204).
+    bool blackout_stops_turns = false;
+    // Remake, no option: turn counts of 10000 and more are told, and a stalled colony sorts after them (#2205).
+    bool long_turns = false;
     // Remake, no option: a ship of somebody else that has orders and leaves with the turn still stands in orbit. Only
     // with several humans at one computer there are such ships while somebody looks (#1185). One between two stars that
     // still takes orders shows no goal (#1265), and one that was scrapped or unloaded is still there (#1617).

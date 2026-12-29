@@ -264,6 +264,9 @@ std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Langua
 // The tooltip at a point of the colonies list.
 std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state, const sim::ColoniesListView& view,
                                   Language language, unsigned data_language, const ColoniesListLayout& layout) {
+    if (state.summary) {
+        return {};  // the planet's box lies over the rows (#2206)
+    }
     render::Rect icons = kListIcons;
     icons.w += layout.extra();
     icons.y += layout.boxes_down();

@@ -52,6 +52,7 @@ struct ColoniesListRow {
     std::int16_t item_sort_type = 0;  // sort key of the item kind (the producing sort)
     bool autobuild = false;           // colony byte +0x129
     std::int16_t turns = kNoTurns;    // turns until the item is done; kNoTurns = not shown
+    bool long_turns = false;          // ViewOptions::long_turns: counts of 10000 and more are shown, too (#2205)
     bool buyable = false;             // the BUY button is active (affordable, not bought yet, not blockaded)
     bool bought = false;              // BC were paid this turn (colony u16 +0x12C): the button shows its locked frame
     // Sort keys (colony fields).
@@ -65,6 +66,11 @@ struct ColoniesListRow {
     std::int16_t event = -1;    // the event running at the colony or its star, -1 none (shown with the name)
     std::int32_t distance = 0;  // parsecs from the capital's star, 0 without a capital (the Remake's sort, #436)
     PlanetNote summary{};
+
+    // The row tells a turn count: the original 1 to 9999, with `long_turns` every count.
+    [[nodiscard]] bool shows_turns() const noexcept {
+        return turns > 0 && turns < (long_turns ? kStalledTurns : kNoTurns);
+    }
 };
 
 // A star of the small map in the bottom bar (docs/re/colonies-list.md "Star map box").

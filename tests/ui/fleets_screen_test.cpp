@@ -686,6 +686,52 @@ TEST_CASE("fleets screen: after a move the place in the list of fleets is kept",
     CHECK(screen.selected_slots().empty());
 }
 
+TEST_CASE("fleets screen: after scrapping with a filter a fleet with ships that pass it is shown (#2207)",
+          "[ui][fleets]") {
+    const bool original = GENERATE(false, true);
+    INFO("original " << original);
+    // Fleets: an outpost ship, a warship, a warship.
+    const auto before = [] {
+        sim::FleetsView v = order_view();
+        v.icons[2].owner = 1;
+        v.ships = {{ship(4, 0, 1)}, {ship(0, 0, 1)}, {ship(0, 0, 1)}};
+        v.ships[0][0].slot = 1;
+        v.ships[1][0].slot = 2;
+        v.ships[2][0].slot = 3;
+        return v;
+    };
+    ui::FleetsHooks hooks;
+    hooks.original_fields = original;
+    std::uint64_t revision = 1;
+    std::function<ui::Transition(bool)> answer;
+    hooks.revision = [&] { return revision; };
+    hooks.scrap_facts = [](const std::vector<std::uint16_t>&) { return sim::ScrapFacts{}; };
+    hooks.ask = [&](const std::string&, std::function<ui::Transition(bool)> a) {
+        answer = std::move(a);
+        return ui::Transition::stay();
+    };
+    hooks.order = [&](const sim::Command&) {
+        ++revision;
+        return sim::CommandResult{};
+    };
+    hooks.load = [&]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
+        sim::FleetsView v = before();
+        v.icons.erase(v.icons.begin() + 1);
+        v.ships.erase(v.ships.begin() + 1);
+        return std::pair{v, screen_art()};
+    };
+    ui::FleetsScreen screen(before(), screen_art(), hooks);
+    screen.set_filters(false, true);
+    screen.handle(press_at(ui::kFleetsNextAt));
+    REQUIRE(screen.state().icon == 1);
+    screen.handle(press_at(ui::kFleetsAllAt));
+    screen.handle(press_at(ui::kFleetsScrapAt));
+    REQUIRE(answer);
+    answer(true);
+    screen.tick();
+    CHECK(screen.state().icon == (original ? 0 : 1));  // the remaining warship is icon 1 now
+}
+
 TEST_CASE("fleets: the blinking icon and the lines step once a timer tick, 18.2 a second (#277)", "[ui][fleets]") {
     ui::FleetsScreen screen(order_view(), screen_art());
     for (int t = 0; t < 600; ++t) {  // ten seconds of the screen clock

@@ -1015,10 +1015,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ui.build_time", F, false, true, "Build time without the extra turn", "Bauzeit ohne Spielzug zu viel",
      "1.31: the build screen counts one turn too many for an item whose cost divides evenly by the industry, and "
      "forgets the industry that some colonists use up. Fix: the turns the item really takes from nothing, counted as "
-     "on the colony screen and in the colonies list. Only the display.",
+     "on the colony screen and in the colonies list. And a project bought at a production blackout no longer reads "
+     "1 turn: no turns, as for every other project there. Only the display.",
      "1.31: Der Baubildschirm zählt einen Spielzug zu viel, wenn die Kosten glatt durch die Industrie teilbar sind, "
      "und vergisst die Industrie, die manche Kolonisten verbrauchen. Behoben: die Spielzüge, die der Auftrag von null "
-     "an wirklich braucht, gezählt wie auf dem Koloniebildschirm und in der Kolonieliste. Nur die Anzeige."},
+     "an wirklich braucht, gezählt wie auf dem Koloniebildschirm und in der Kolonieliste. Und ein gekaufter Auftrag "
+     "liest sich bei einem Produktionsausfall nicht mehr als 1 Spielzug: keine Spielzüge, wie bei jedem anderen "
+     "Auftrag dort. Nur die Anzeige."},
     {"fix.ui.captured_label", F, true, true, "The word captured in the ship window",
      "Das Wort gekapert im Schiffsfenster",
      "1.31: after a captured ship was looked at in a battle, the ship window on the map calls every ship captured."

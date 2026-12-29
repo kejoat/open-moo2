@@ -6277,20 +6277,20 @@
 				"de": "Bauzeit ohne Spielzug zu viel"
 			},
 			"sees": {
-				"en": "The build screen says 3 turns for an item of 100 at 50 industry a turn. It is done in 2.",
-				"de": "Der Baubildschirm nennt 3 Spielzüge für einen Auftrag von 100 bei 50 Industrie je Spielzug. Er ist in 2 fertig."
+				"en": "The build screen says 3 turns for an item of 100 at 50 industry a turn. It is done in 2. A project bought during a production blackout reads 1 turn and is not built.",
+				"de": "Der Baubildschirm nennt 3 Spielzüge für einen Auftrag von 100 bei 50 Industrie je Spielzug. Er ist in 2 fertig. Ein bei einem Produktionsausfall gekaufter Auftrag liest sich als 1 Spielzug und wird nicht gebaut."
 			},
 			"when": {
-				"en": "Whenever the cost divides evenly by the industry. With colonists who use up industry the time can also be too short.",
-				"de": "Immer, wenn die Kosten glatt durch die Industrie teilbar sind. Verbrauchen Kolonisten Industrie, kann die Zeit auch zu kurz sein."
+				"en": "Whenever the cost divides evenly by the industry. With colonists who use up industry the time can also be too short. The blackout case: only with that random event.",
+				"de": "Immer, wenn die Kosten glatt durch die Industrie teilbar sind. Verbrauchen Kolonisten Industrie, kann die Zeit auch zu kurz sein. Der Fall beim Ausfall: nur mit diesem Zufallsereignis."
 			},
 			"right": {
-				"en": "The turns the item takes from nothing, counted as on the colony screen and in the colonies list, which are right in the original.",
-				"de": "Die Spielzüge, die der Auftrag von null an braucht, gezählt wie auf dem Koloniebildschirm und in der Kolonieliste, die im Original stimmen."
+				"en": "The turns the item takes from nothing, counted as on the colony screen and in the colonies list, which are right there but for one case: at a blackout no turns are told, also for a bought project.",
+				"de": "Die Spielzüge, die der Auftrag von null an braucht, gezählt wie auf dem Koloniebildschirm und in der Kolonieliste, die dort bis auf einen Fall stimmen: Bei einem Produktionsausfall werden keine Spielzüge genannt, auch nicht für einen gekauften Auftrag."
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Takes the industry upkeep off and rounds up only when something is left over.",
+				"en": "Takes the industry upkeep off and rounds up only when something is left over. At a blackout a bought project counts like any other there.",
 				"de": "Zieht den Industrieverbrauch ab und rundet nur auf, wenn ein Rest bleibt."
 			},
 			"play": "no",
@@ -6321,6 +6321,12 @@
 					"event": "built",
 					"issue": 1706,
 					"commit": null
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2204,
+					"note": { "en": "Also: no turns for a bought project at a production blackout.", "de": "Jetzt auch: keine Spielzüge für einen gekauften Auftrag bei einem Produktionsausfall." }
 				}
 			]
 		},

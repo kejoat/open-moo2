@@ -83,6 +83,23 @@ TEST_CASE("build lists window: a list is chosen, used, and given to new colonies
     CHECK(f.screen.handle(key(ui::Key::character, 'q')).kind == Kind::pop);
 }
 
+TEST_CASE("build lists window: a double click on a list is USE (#2203)", "[ui][build-lists]") {
+    Lists f({{"one", {}, {1}}, {"two", {}, {2}}, {"none", {}, {}}});
+    const auto twice = [&](render::Rect r) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.pos = {r.x + 2, r.y + 2};
+        e.clicks = 2;
+        return f.screen.handle(e);
+    };
+    CHECK(twice(ui::build_lists_row_rect(1)).kind == Kind::pop);
+    CHECK(f.used == std::vector<std::string>{"two"});
+    CHECK(twice(ui::build_lists_row_rect(2)).kind == Kind::stay);    // the empty list
+    CHECK(twice(ui::build_lists_start_rect(0)).kind == Kind::stay);  // the column for new colonies cycles as ever
+    CHECK(f.used.size() == 1);
+    CHECK(f.stored.size() == 1);
+}
+
 TEST_CASE("build lists window: deleting needs a second press", "[ui][build-lists]") {
     Lists f({{"one", {}, {1}}, {"two", {}, {2}}});
     click(f.screen, ui::build_lists_button_rect(3));

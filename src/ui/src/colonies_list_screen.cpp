@@ -254,7 +254,7 @@ std::string ColoniesListTexts::item_name(const sim::ColoniesListRow& row) const 
 
 std::string colonies_list_queue_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row) {
     const std::string name = texts.item_name(row);
-    const bool has_turns = row.turns > 0 && row.turns < sim::kNoTurns;
+    const bool has_turns = row.shows_turns();
     const auto turns = static_cast<std::int32_t>(row.turns);
     if (row.item == sim::kNoQueueItem && !row.autobuild) {
         return {};
@@ -1278,6 +1278,9 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_wheel) {
+        if (state_.summary) {
+            return Transition::stay();  // the box keeps its colony (#2206)
+        }
         scroll(-event.wheel);
         hover(event.pos);  // another colony is under the pointer now
         return Transition::stay();
