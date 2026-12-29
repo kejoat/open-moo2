@@ -3,7 +3,8 @@
 # Builds one branch on GitHub's own machines, many branches side by side (docs/ci-runners.md, "Building a branch on GitHub").
 # - By hand or by a script (gh workflow run build-branch.yml -f branch=NAME): builds and tests that branch. It is no part of
 #   CI (ci.yml): it holds nothing up, and a green run here does not replace the run of an integration batch.
-# - After a push to main that changes code: builds main without tests, only to fill the compiler cache that all others read.
+# - After a push to main that changes code: builds main without tests, only to fill the caches that all others read: the results of
+#   the compiler and the finished libraries of vcpkg.
 # Costs: `ubuntu-24.04` and `windows-latest` are standard runners, free of charge in public repositories. Never take a larger
 # runner here (labels with more cores): those are billed for public repositories, too. The programs are kept for one day.
 name: Build a branch
@@ -106,15 +107,22 @@ jobs:
         # Short and outside the sources: builds of libraries do not find their files below a very long path.
         shell: bash
         run: echo "OPENMOO2_LOCAL_DIR=${{ runner.temp }}/l" >> "$GITHUB_ENV"
+      - name: Image of the machine
+        # Another compiler or CMake in the image makes vcpkg build its libraries anew, so the name of the cache has the image in it.
+        id: image
+        shell: bash
+        run: echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
       - name: Restore vcpkg caches
+        # One cache for each system: its presets use the same libraries. ci.yml reads it, too (same folder, same name).
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ runner.temp }}/l/cache
-          key: vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+          key: vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-${{ steps.image.outputs.version }}
           restore-keys: |
-            vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-
+            vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-
+            vcpkg-branch-${{ runner.os }}-
       - name: Build (Linux)
         if: runner.os == 'Linux'
         run: ./build.sh configure "$PRESET" && ./build.sh build "$PRESET"
@@ -133,12 +141,13 @@ jobs:
         if: always()
         run: sccache --show-stats
       - name: Save vcpkg caches
-        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        # Only from main: everybody reads what main saved. One preset of each system does it for all.
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true' && contains(fromJSON('["linux-gcc-debug", "windows-debug"]'), matrix.preset)
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ runner.temp }}/l/cache
-          key: vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+          key: vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-${{ steps.image.outputs.version }}
       - name: Test (Linux)
         if: runner.os == 'Linux' && inputs.run_tests
         run: ./build.sh test "$PRESET"

@@ -189,30 +189,30 @@ jobs:
         # cache volume ($OPENA4_LOCAL_DIR, a4 ci/runner); without it every run built all ports from source.
         if: runner.environment == 'self-hosted'
         run: mkdir -p "$OPENA4_LOCAL_DIR/cache" local && ln -sfn "$OPENA4_LOCAL_DIR/cache" local/cache
-      - name: Restore vcpkg caches
+      - name: Folder for vcpkg and its caches, and the image of the machine
+        # The same folder and the same name as in build-branch.yml, which fills this cache from main. Here it is only read: what the
+        # run of a batch saves, no other branch can see (#2384).
         if: runner.environment == 'github-hosted' # self-hosted: the vcpkg caches stay on the runner's disk
-        id: cache
+        id: image
+        shell: bash
+        run: |
+          echo "OPENMOO2_LOCAL_DIR=${{ runner.temp }}/l" >> "$GITHUB_ENV"
+          echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+      - name: Restore vcpkg caches
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            local/cache/vcpkg-binary-linux
-            local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+            ${{ runner.temp }}/l/cache
+          key: vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-${{ steps.image.outputs.version }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-${{ matrix.preset }}-
+            vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-
+            vcpkg-branch-${{ runner.os }}-
       - name: Build and test
         run: ./build.sh all ${{ matrix.preset }}
       - name: sccache statistics
         if: always()
         run: sccache --show-stats
-      - name: Save vcpkg caches
-        if: always() && runner.environment == 'github-hosted' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            local/cache/vcpkg-binary-linux
-            local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
 
   # Windows: the self-hosted VM (labels self-hosted,windows,x64,openmoo2; Build Tools, sccache and vcpkg set up) while the
   # repository variable USE_SELF_HOSTED_WINDOWS is true, else windows-latest. Self-hosted: sccache keeps its local disk
@@ -245,17 +245,25 @@ jobs:
         if: runner.environment == 'self-hosted'
         shell: pwsh
         run: Add-Content $env:GITHUB_ENV "OPENMOO2_LOCAL_DIR=$env:OPENA4_LOCAL_DIR"
-      - name: Restore vcpkg caches
+      - name: Folder for vcpkg and its caches, and the image of the machine
+        # The same folder and the same name as in build-branch.yml, which fills this cache from main. Here it is only read: what the
+        # run of a batch saves, no other branch can see (#2384).
         if: runner.environment == 'github-hosted' # self-hosted: the vcpkg caches stay on the runner's disk
-        id: cache
+        id: image
+        shell: bash
+        run: |
+          echo "OPENMOO2_LOCAL_DIR=${{ runner.temp }}/l" >> "$GITHUB_ENV"
+          echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+      - name: Restore vcpkg caches
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            local/cache/vcpkg-binary
-            local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-windows-debug-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+            ${{ runner.temp }}/l/cache
+          key: vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-${{ steps.image.outputs.version }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-windows-debug-
+            vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-
+            vcpkg-branch-${{ runner.os }}-
       - name: Build and test
         shell: pwsh
         run: ./build.ps1 -Preset windows-debug
@@ -274,14 +282,6 @@ jobs:
       - name: sccache statistics
         if: always()
         run: sccache --show-stats
-      - name: Save vcpkg caches
-        if: always() && runner.environment == 'github-hosted' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            local/cache/vcpkg-binary
-            local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-windows-debug-${{ hashFiles('vcpkg.json', 'cmake/**') }}
 
   gate:
     name: gate (required jobs)
