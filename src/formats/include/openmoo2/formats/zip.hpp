@@ -27,6 +27,8 @@ inline constexpr std::size_t kMaxZipEntries = 20000;
 struct ZipLimits {
     std::size_t entries = kMaxZipEntries;
     std::uint64_t directory_bytes = std::uint64_t{16} << 20;
+    // A '\\' in a name is read as '/': Compress-Archive of Windows PowerShell 5.1 writes folders so (#2441).
+    bool backslashes_are_slashes = false;
 };
 
 // One entry of the central directory.
@@ -96,8 +98,9 @@ private:
     explicit ZipArchive(std::shared_ptr<const ByteSource> source) : source_(std::move(source)) {}
     std::shared_ptr<const ByteSource> source_;
     std::vector<ZipEntry> entries_{};
-    std::uint64_t directory_at_ = 0;  // the central directory
-    std::uint64_t end_ = 0;           // the first byte behind the end record
+    std::uint64_t directory_at_ = 0;        // the central directory
+    std::uint64_t end_ = 0;                 // the first byte behind the end record
+    bool backslashes_are_slashes_ = false;  // of the limits: the local headers hold the names as written
 };
 
 // An archive with stored entries only, in the order given (openmoo2-tool mod pack). No time in it: the same files give
