@@ -4,6 +4,7 @@
 // (colony_panel_fixture.hpp). The comparison with the original's pictures: colony_screen_data_test.cpp.
 #include "openmoo2/ui/colony_panel.hpp"
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <functional>
@@ -765,46 +766,47 @@ TEST_CASE("wide colony: the box with the colonies stands in the middle, the colo
     }
 }
 
-TEST_CASE("tall colony: every point answers as at 480 rows, below the panel moved down", "[ui][colony][tall]") {
-    for (const std::int32_t w : {640, 960}) {
-        for (const std::int32_t rows : test::kMoreRows) {
-            CAPTURE(w, rows);
-            Clicked low("openmoo2-colony-tall-low");
-            Clicked high("openmoo2-colony-tall-high");
-            low.screen->set_canvas({w, 480});
-            high.screen->set_canvas({w, 480 + rows});
-            REQUIRE(high.screen->canvas_height() == 480 + rows);
-            const auto same_at = [&](render::Point at) {
-                const render::Point there{at.x, at.y < 160 ? at.y : at.y + rows};
-                bool same = low.screen->help().record_at(at) == high.screen->help().record_at(there);
-                for (const ui::MouseButton button : {ui::MouseButton::left, ui::MouseButton::right}) {
-                    (void)low.screen->handle(press(at, button));
-                    (void)high.screen->handle(press(there, button));
-                    same = same && low.logged() == high.logged();
-                    if (low.screen->carrying()) {  // put down again
-                        (void)low.click({kScientistRow.x + low.screen->places().colonists_x(), kScientistRow.y});
-                        (void)high.click({kScientistRow.x + high.screen->places().colonists_x(), kScientistRow.y});
-                        same = same && !high.screen->carrying() && low.logged() == high.logged();
-                    }
-                }
-                return same;
-            };
-            int wrong = 0;
-            for (std::int32_t y = 0; y < 480; y += 9) {
-                for (std::int32_t x = 1; x < w; x += 13) {
-                    wrong += same_at({x, y}) ? 0 : 1;
-                }
+// A case for each width and number of rows (#2337): `Part` 0 to 5 are the rows of test::kMoreRows at 640 wide, 6 to 11
+// those at 960.
+TEMPLATE_TEST_CASE_SIG("tall colony: every point answers as at 480 rows, below the panel moved down",
+                       "[ui][colony][tall]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) {
+    static_assert(test::kMoreRows.size() == 6);  // another number of rows needs another list of parts above
+    const std::int32_t w = Part < 6 ? 640 : 960;
+    const std::int32_t rows = test::kMoreRows[static_cast<std::size_t>(Part % 6)];
+    CAPTURE(w, rows);
+    Clicked low("openmoo2-colony-tall-low");
+    Clicked high("openmoo2-colony-tall-high");
+    low.screen->set_canvas({w, 480});
+    high.screen->set_canvas({w, 480 + rows});
+    REQUIRE(high.screen->canvas_height() == 480 + rows);
+    const auto same_at = [&](render::Point at) {
+        const render::Point there{at.x, at.y < 160 ? at.y : at.y + rows};
+        bool same = low.screen->help().record_at(at) == high.screen->help().record_at(there);
+        for (const ui::MouseButton button : {ui::MouseButton::left, ui::MouseButton::right}) {
+            (void)low.screen->handle(press(at, button));
+            (void)high.screen->handle(press(there, button));
+            same = same && low.logged() == high.logged();
+            if (low.screen->carrying()) {  // put down again
+                (void)low.click({kScientistRow.x + low.screen->places().colonists_x(), kScientistRow.y});
+                (void)high.click({kScientistRow.x + high.screen->places().colonists_x(), kScientistRow.y});
+                same = same && !high.screen->carrying() && low.logged() == high.logged();
             }
-            CHECK(wrong == 0);
-            // The corners of the buttons at the bottom.
-            const std::int32_t right = high.screen->places().right_x();
-            CHECK(high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y + rows}).kind ==
-                  ui::Transition::Kind::pop);
-            (void)high.logged();
-            (void)high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y});
-            CHECK(high.logged() != "leave ");
+        }
+        return same;
+    };
+    int wrong = 0;
+    for (std::int32_t y = 0; y < 480; y += 9) {
+        for (std::int32_t x = 1; x < w; x += 13) {
+            wrong += same_at({x, y}) ? 0 : 1;
         }
     }
+    CHECK(wrong == 0);
+    // The corners of the buttons at the bottom.
+    const std::int32_t right = high.screen->places().right_x();
+    CHECK(high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y + rows}).kind == ui::Transition::Kind::pop);
+    (void)high.logged();
+    (void)high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y});
+    CHECK(high.logged() != "leave ");
 }
 
 TEST_CASE("tall colony: panel at the top, landscape at the bottom, sky between them", "[ui][colony][tall]") {
