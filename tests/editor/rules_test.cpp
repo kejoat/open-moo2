@@ -632,10 +632,15 @@ TEST_CASE("rules: a way goes when the map no longer shows the scene that would g
     const auto results = choices_for(base->document(), kMap, ends, outcome, {}, false);
     step(*base, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
     const auto work = with_answer(*base, part_at(*base, ends));
-    const std::size_t links = parts(*work, "links");
-    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{1}}); });  // the showing
-    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
-    CHECK(parts(*work, "links") == links - 1);
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    // A condition that asks whether the scene was shown does not show it.
+    const auto asked =
+        by_hand(*work, {set_value(in_file(*work, {std::string{"triggers"}, std::size_t{2}, std::string{"when"}}),
+                                  json(R"({"is": "after", "scene": "talk", "turns": 1})"))});
+    const std::size_t links = parts(*asked, "links");
+    step(*asked, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{1}}); });  // the showing
+    step(*asked, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    CHECK(parts(*asked, "links") == links - 1);
 }
 
 TEST_CASE("rules: the guide keeps the place and the settlers that an answer of a scene names", "[editor][rules]") {
