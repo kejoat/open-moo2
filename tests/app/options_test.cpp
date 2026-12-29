@@ -487,6 +487,10 @@ TEST_CASE("keys while somebody types: the field's, but for the list of keys and 
     bind("quick_save", kTabKey);
     CHECK(whose(platform::keys::tab) == TypingKey::field);
     CHECK(whose(f(5)) == TypingKey::nobody);
+    // The editor's keys stay its own when the quick save has moved; the list of keys opens where the player has put it.
+    CHECK(on(ui::kEditorName, f(5)) == TypingKey::program);
+    CHECK(on(ui::kEditorName, f(2)) == TypingKey::program);
+    CHECK(on(ui::kEditorName, f(1)) == TypingKey::nobody);
 }
 
 TEST_CASE("options: mods belong to the Remake (#158)", "[app][options][mods]") {
