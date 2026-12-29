@@ -25,6 +25,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <thread>
 #endif
 
@@ -61,6 +62,7 @@ FolderLock::FolderLock(const std::filesystem::path& folder, std::chrono::millise
     }
     const DWORD answer = ::WaitForSingleObject(handle_, static_cast<DWORD>(patience.count()));
     held_ = answer == WAIT_OBJECT_0 || answer == WAIT_ABANDONED;  // abandoned: a program ended while it held it
+    busy_ = answer == WAIT_TIMEOUT;
     if (!held_) {
         OPENMOO2_LOG_INFO("core", "another program is still busy in '{}' after {} ms", log::path_str(folder),
                           patience.count());
@@ -91,6 +93,7 @@ FolderLock::FolderLock(const std::filesystem::path& folder, std::chrono::millise
         std::this_thread::sleep_for(kPause);
         held_ = ::flock(handle_, LOCK_EX | LOCK_NB) == 0;
     }
+    busy_ = !held_ && errno == EWOULDBLOCK;
     if (!held_) {
         OPENMOO2_LOG_INFO("core", "another program is still busy in '{}' after {} ms", log::path_str(folder),
                           patience.count());

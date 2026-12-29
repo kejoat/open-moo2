@@ -167,6 +167,22 @@ TEST_CASE("older files: the player's comments and unknown lines stay with their 
     CHECK_FALSE(parse_config(now).config.program.vsync);
 }
 
+// #2223: pasted text can bring the line end of an old Mac into a file that has other ones.
+TEST_CASE("config file: a carriage return alone ends a line in a file with other line ends (#2223)", "[core][config]") {
+    const std::string pasted = "[sound]\r\n# mine\nmusic_volume = 20\rmy_line = 5\reffects_volume = 30\n";
+    const auto text = config_text(pasted);
+    REQUIRE(text);
+    CHECK(*text == "[sound]\r\n# mine\nmusic_volume = 20\nmy_line = 5\neffects_volume = 30\n");
+    const PlayerConfig read = parse_config(*text).config;
+    CHECK(read.comfort.music_volume == 20);
+    CHECK(read.comfort.effects_volume == 30);
+    // A run of them before a line feed is one end, as before; a last one ends the last line.
+    CHECK(config_text("a = 1\r\r\nb = 2\r") == std::optional<std::string>{"a = 1\r\r\nb = 2\n"});
+    // The lines are counted the same way.
+    CHECK(first_line_not_utf8("a\rb\r\n\xE4\n") == 3);
+    CHECK(first_line_not_utf8("a\r\r\n\xE4\n") == 2);
+}
+
 TEST_CASE("older files: line ends, a byte order mark and files made by hand", "[core][config][older]") {
     const std::string windows = text_of(lines_of(old_file("2026-12-24.txt")), "\r\n");
     CHECK(put_in_order(windows) == text_of(lines_of(format_config(silent_file_config())), "\r\n"));

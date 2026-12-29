@@ -1447,8 +1447,15 @@ std::optional<std::string> config_text(std::string_view bytes) {
         OPENMOO2_LOG_DEBUG("core", "configuration: {} bytes are no text", bytes.size());
         return std::nullopt;
     }
-    if (text->find('\n') == std::string::npos) {
-        std::ranges::replace(*text, '\r', '\n');
+    // A carriage return ends a line by itself, too: an old Mac wrote so, and pasted text may bring it along. A run of
+    // them before a line feed is one end.
+    for (std::size_t at = text->find('\r'); at != std::string::npos;) {
+        const std::size_t end = std::min(text->find_first_not_of('\r', at), text->size());
+        if (end == text->size() || (*text)[end] != '\n') {
+            std::fill(text->begin() + static_cast<std::ptrdiff_t>(at), text->begin() + static_cast<std::ptrdiff_t>(end),
+                      '\n');
+        }
+        at = text->find('\r', end);
     }
     // Where names are bytes, a folder in such a line has these very bytes for its name.
     return !kNamesAreText || is_utf8(*text) ? text : std::optional{lines_as_utf8(*text)};
@@ -1458,13 +1465,14 @@ std::size_t first_line_not_utf8(std::string_view bytes) {
     if (bytes.starts_with("\xFF\xFE") || bytes.starts_with("\xFE\xFF")) {
         return 0;  // UTF-16, which config_text turns as a whole
     }
-    const bool old_ends = bytes.find('\n') == std::string_view::npos;
-    for (std::size_t line = 1; !bytes.empty(); ++line) {
-        const std::size_t end = std::min(bytes.find(old_ends ? '\r' : '\n'), bytes.size());
+    for (std::size_t line = 1; !bytes.empty(); ++line) {  // lines as config_text ends them
+        const std::size_t end = std::min(bytes.find_first_of("\r\n"), bytes.size());
         if (!is_utf8(bytes.substr(0, end))) {
             return line;
         }
-        bytes.remove_prefix(std::min(end + 1, bytes.size()));
+        const std::size_t feed = std::min(bytes.find_first_not_of('\r', end), bytes.size());
+        const bool run = feed < bytes.size() && bytes[feed] == '\n';
+        bytes.remove_prefix(std::min((run ? feed : end) + 1, bytes.size()));
     }
     return 0;
 }

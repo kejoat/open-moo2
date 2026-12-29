@@ -25,6 +25,9 @@ namespace openmoo2::app {
 // How many messages a log with `has` of them may hold: the player's number. With the log switched off (always in
 // Classic) nobody has chosen one, so nothing that the save brought is lost (#989).
 [[nodiscard]] std::size_t message_limit(const Session& session, std::size_t has) noexcept;
+// What the window of the log shows, newest first. A limit counts from the moment it is chosen, while the log itself is
+// cut with the next turn (a larger limit chosen before then still has everything).
+[[nodiscard]] std::vector<TurnEvent> logged_messages(const Session& session);
 
 // The galaxy the viewer sees (the map's data); nullopt when the save cannot be read.
 [[nodiscard]] std::optional<sim::GalaxyView> session_galaxy_view(const Session& session);

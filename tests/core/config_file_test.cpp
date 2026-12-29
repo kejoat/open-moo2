@@ -230,6 +230,15 @@ TEST_CASE("configuration file: every key the key page can bind reads back", "[co
     }
 }
 
+// #2223: what stands after the second key must not go without a word.
+TEST_CASE("configuration file: a line with three keys is not understood, and says so (#2223)", "[core][config]") {
+    CHECK(parse_config("key_colonies = ,, Shift+,,\n").warnings.empty());
+    const ConfigParse three = parse_config("key_colonies = c, F2\nkey_colonies = z, F3, x\n");
+    REQUIRE(three.mistakes.size() == 1);
+    CHECK(three.mistakes.front().line == 2);
+    CHECK(three.config.comfort.keys == parse_config("key_colonies = c, F2\n").config.comfort.keys);
+}
+
 TEST_CASE("config file: only what the program has changed goes into a file others may have changed (#1113)",
           "[core][config]") {
     PlayerConfig known;

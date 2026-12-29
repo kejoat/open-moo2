@@ -55,6 +55,17 @@ TEST_CASE("folder lock: a folder that is not there stops nothing (#1122)", "[cor
     CHECK_FALSE(fs::exists(dir / "not"));
 }
 
+TEST_CASE("folder lock: it tells a folder that another has from one it cannot lock (#2223)", "[core]") {
+    const fs::path dir = test::unique_root("openmoo2-folder-lock-busy");
+    fs::create_directories(dir);
+    const FolderLock first(dir);
+    CHECK_FALSE(first.busy());
+    bool busy = false;
+    std::thread([&] { busy = FolderLock(dir, milliseconds{0}).busy(); }).join();
+    CHECK(busy);
+    CHECK_FALSE(FolderLock(dir / "not" / "there", milliseconds{0}).busy());
+}
+
 TEST_CASE("folder lock: many at once, never two inside (#1122)", "[core]") {
     const fs::path dir = test::unique_root("openmoo2-folder-lock-many");
     fs::create_directories(dir);
