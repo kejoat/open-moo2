@@ -79,6 +79,9 @@ constexpr std::uint8_t kShadow = 0;
 constexpr std::size_t kTitleFormat = 0xD2;  // "Build List for %s"
 constexpr std::size_t kCostFormat = 0xF2;
 constexpr std::size_t kUpkeepFormat = 0x16F;
+constexpr std::size_t kSpecialCostFormat = 0x54;  // the cost line of a repeat marker, made of these two texts:
+constexpr std::size_t kCostToBuild = 0xF3;
+constexpr std::size_t kSpecialCost = 0x1EA;
 constexpr std::size_t kBuildTimeFormat = 0xD3;
 constexpr std::size_t kTurnsLeftFormat = 0x220;
 constexpr std::size_t kRefitDeleteQuestion = 0x213;  // taking a refit out of the queue deletes the ship
@@ -361,6 +364,17 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, std::
     return name;
 }
 
+std::string BuildScreenTexts::record_name(const sim::QueueShip& ship) const {
+    if (const std::size_t text = support_ship_name(ship.code); text != 0) {
+        return tech && text < tech->size() ? (*tech)[text] : std::string{};
+    }
+    std::string name;
+    for (std::size_t i = 0; i < kShipNameBytes && ship.design[i] != 0; ++i) {
+        name.push_back(static_cast<char>(ship.design[i]));
+    }
+    return name;
+}
+
 // A new ship item reads as the ship record it becomes.
 std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue,
                                          std::size_t slot,
@@ -370,15 +384,7 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const
     if (ship == nullptr) {
         return queue_name(view, code);
     }
-    std::string name;
-    const std::size_t text = support_ship_name(code);
-    if (text != 0) {
-        name = tech && text < tech->size() ? (*tech)[text] : std::string{};
-    } else {
-        for (std::size_t i = 0; i < kShipNameBytes && ship->design[i] != 0; ++i) {
-            name.push_back(static_cast<char>(ship->design[i]));
-        }
-    }
+    std::string name = record_name(*ship);
     if (!view.numbered_ships) {
         return name;
     }
@@ -554,6 +560,11 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     for (const sim::QueueShip& s : view.queue_ships) {
         icon(s.colour, s.picture);
     }
+    if (std::ranges::find(view.ships, sim::kQueueLargestHull, &sim::BuildListEntry::code) != view.ships.end()) {
+        if (const sim::QueueShip* largest = find_ship(view.new_ships, sim::kQueueLargestHull)) {
+            icon(view.viewer_colour, largest->picture);
+        }
+    }
     for (const std::uint8_t n : {kPictureColonyShip, kPictureOutpostShip, kPictureTransport, kPictureFreighter}) {
         icon(view.viewer_colour, n);
     }
@@ -728,6 +739,21 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
     }
 }
 
+// The panel of a repeat marker below its title: no price, and its name stands in the place of the picture (0xB3466).
+void draw_marker_panel(Surface& surface, const BuildScreenArt& art, const std::string& name, std::int32_t dx) {
+    const render::FontSet& fonts = *art.fonts;
+    const render::TextStyle ts = make_style(fonts, 3, kBright);
+    const std::string cost = art.texts.e_string(kCostToBuild);
+    const std::string special = art.texts.e_string(kSpecialCost);
+    render::draw_text(surface.pixels(), fonts, ts, {kBuildPanelX + dx, kBuildPanelTop + 2 * kPanelLinePitch},
+                      format_game_text(art.texts.e_string(kSpecialCostFormat),
+                                       std::array<FormatArg, 2>{std::string_view{cost}, std::string_view{special}}),
+                      nullptr);
+    render::draw_text(surface.pixels(), fonts, ts,
+                      {kBuildSpyCentre.x + dx - render::text_width(fonts, ts, name) / 2, kBuildSpyCentre.y}, name,
+                      nullptr);
+}
+
 // The selection panel: title, cost lines, picture and description of the item under the pointer (else slot 0).
 void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                     const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout) {
@@ -741,6 +767,10 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     const bool in_queue = state.queue_slot >= 0 || state.hover_code == BuildScreenState::kNoHover;
     const std::size_t slot = state.queue_slot >= 0 ? static_cast<std::size_t>(state.queue_slot) : 0;
     const sim::QueueShip* fresh = in_queue ? find_ship(view.new_ships, code) : nullptr;
+    // The line of the largest hull class tells about the design it would build.
+    const sim::QueueShip* in_slot = code == sim::kQueueLargestHull && fresh == nullptr
+                                        ? find_ship(view.new_ships, state.slot_holds != 0 ? state.slot_holds : code)
+                                        : nullptr;
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t dx = layout.panel_x();
     const std::int32_t panel_x = kBuildPanelX + dx;
@@ -754,17 +784,26 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
                   : art.texts.item_name(view, code),
               title_width);
     line += 2;
+    if (code == sim::kQueueRepeat) {
+        draw_marker_panel(surface, art, art.texts.item_name(view, code), dx);
+        return;
+    }
+    if (in_slot != nullptr && view.largest_from_slot) {
+        // 1.31 prints the name of the design over the name of the class: with a colony ship in the slot both are seen.
+        render::draw_text(surface.pixels(), fonts, make_style(fonts, 4, kBright), {panel_x, kBuildPanelTop},
+                          art.texts.record_name(*in_slot), nullptr);
+    }
     // The cost lines: trade goods, housing and the spy use the large font; design slots and ships in the queue the
     // small one with a one-pixel gap and the wrapped-text printer; every other item the small one with its normal gap
     // (seen on the captures).
     const bool big_lines = code == sim::kQueueTradeGoods || code == sim::kQueueHousing || code == sim::kQueueSpy;
-    const bool ship_item =
-        (code <= kDesignSlotFirst && code > kDesignSlotFirst - 5) || code <= -100 || fresh != nullptr;
+    const bool ship_item = (code <= kDesignSlotFirst && code > kDesignSlotFirst - 5) || code <= -100 ||
+                           fresh != nullptr || in_slot != nullptr;
     render::TextStyle ts = make_style(fonts, big_lines ? 4 : 3, kBright);
     if (ship_item) {
         ts.hspace = 1;
     }
-    const sim::BuildItemFacts* facts = view.find_facts(code);
+    const sim::BuildItemFacts* facts = view.find_facts(in_slot != nullptr ? in_slot->code : code);
     const std::int32_t cost = facts != nullptr ? facts->cost : 0;
     const auto put = [&](std::size_t format, std::int32_t value) {
         const std::string text = format_game_text(art.texts.e_string(format), std::array<FormatArg, 1>{value});
@@ -836,6 +875,8 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
         std::uint8_t colour = view.viewer_colour;
         if (fresh != nullptr) {
             record = &fresh->design;
+        } else if (in_slot != nullptr) {
+            record = &in_slot->design;
         } else if (code <= kDesignSlotFirst && code > kDesignSlotFirst - 5) {
             const sim::RefitDesign& d = view.refit_designs[static_cast<std::size_t>(kDesignSlotFirst - code)];
             record = d.named ? &d.record : nullptr;
@@ -1170,6 +1211,7 @@ Transition BuildScreen::open_refit() {
         return Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: REFIT popup opens", view_.colony);
+    pointer_stays_ = false;
     state_.design_mode = false;
     editor_.stop_repeat();
     popup_view_ = std::make_shared<const sim::BuildScreenView>(view_);
@@ -1328,7 +1370,7 @@ void BuildScreen::add_kept(std::int16_t code, std::int16_t item, const sim::Desi
 
 // See the header.
 void BuildScreen::support_in_slot(std::int16_t code) {
-    if (slot_holds_ == 0) {
+    if (state_.slot_holds == 0) {
         const auto largest = std::ranges::find(view_.new_ships, sim::kQueueLargestHull, &sim::QueueShip::code);
         if (largest != view_.new_ships.end()) {
             const sim::DesignRecordBytes design = largest->design;
@@ -1337,12 +1379,16 @@ void BuildScreen::support_in_slot(std::int16_t code) {
             }
         }
     }
-    slot_holds_ = code;
-    // The support ship needs no yard, so the line of the largest class can be clicked now (0xB1715, #2128).
-    for (sim::BuildListEntry& entry : view_.ships) {
-        entry.dim = entry.dim && entry.code != sim::kQueueLargestHull;
-    }
+    state_.slot_holds = code;
+    brighten_largest(view_);
     editor_.set_ships(view_.ships);
+}
+
+// The support ship needs no yard, so the line of the largest class can be clicked now (0xB1715, #2128).
+void BuildScreen::brighten_largest(sim::BuildScreenView& view) const {
+    for (sim::BuildListEntry& entry : view.ships) {
+        entry.dim = entry.dim && (state_.slot_holds == 0 || entry.code != sim::kQueueLargestHull);
+    }
 }
 
 namespace {
@@ -1377,6 +1423,7 @@ void BuildScreen::bought(sim::BuildScreenView view, std::shared_ptr<const BuildS
                            view_.colony);
         return;
     }
+    brighten_largest(view);
     editor_.after_buy(view);
     if (view.refit_kept) {  // else BUY has ordered every refit
         const auto ordered = [&](int ship) { return !editor_.refit_waits(static_cast<std::int16_t>(-(ship + 100))); };
@@ -1495,6 +1542,7 @@ Transition BuildScreen::release_button(BuildButton button) {
                 break;
             }
             state_.design_mode = true;
+            pointer_stays_ = false;
             editor_.stop_repeat();
             break;
         case BuildButton::autobuild:
@@ -1502,6 +1550,7 @@ Transition BuildScreen::release_button(BuildButton button) {
             break;
         case BuildButton::repeat:
             state_.design_mode = false;
+            pointer_stays_ = false;
             editor_.start_repeat();
             break;
         case BuildButton::none:
@@ -1565,7 +1614,7 @@ int BuildScreen::pointer_cursor(render::Point /*at*/) const noexcept {
     if (state_.design_mode) {
         return kPointerPickDesign;
     }
-    return editor_.repeat_mode() ? kPointerPickItem : kPointerNormal;
+    return editor_.repeat_mode() || pointer_stays_ ? kPointerPickItem : kPointerNormal;
 }
 
 // The notice of a ship item the colony cannot build: the original names what is missing.
@@ -1621,9 +1670,10 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
         }
     }
     // In the original the largest warship copies the design slot at the click, whatever stands in it.
-    const bool copies = view_.largest_from_slot && slot_holds_ != 0 && code == sim::kQueueLargestHull;
+    const bool copies = view_.largest_from_slot && state_.slot_holds != 0 && code == sim::kQueueLargestHull;
     const int had = editor_.count_of(code);
-    const BuildNotice n = editor_.click_ship(copies ? slot_holds_ : code);
+    const bool asked = editor_.repeat_mode() && editor_.picked() < 0;
+    const BuildNotice n = editor_.click_ship(copies ? state_.slot_holds : code);
     // It counts by the list, not by the notice: a ship without room for its repeat marker stays with "queue full".
     if (view_.largest_from_slot && editor_.count_of(code) > had &&
         (code == sim::kQueueColonyShip || code == sim::kQueueOutpostShip || code == sim::kQueueTransport)) {
@@ -1633,6 +1683,7 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
                        view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1],
                        editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],
                        editor_.queue()[6]);
+    pointer_stays_ = pointer_stays_ || (view_.ships_at_click && asked && n == BuildNotice::no_free_ship);
     // The notice about the largest hull class leaves the pick and REPEAT BUILD alone (0xB1715).
     let_go_ = view_.ships_at_click &&
               (n == BuildNotice::no_free_ship || (n == BuildNotice::not_buildable && code != sim::kQueueLargestHull));
@@ -1650,7 +1701,9 @@ bool BuildScreen::refit_item(std::int16_t code) const noexcept {
 
 // The click itself. DESIGN ends with it and no line stays picked (#2042); the notice of a bought item ends nothing.
 BuildNotice BuildScreen::slot_clicked(int slot) {
+    const bool picked = editor_.picked() >= 0;
     const BuildNotice answer = editor_.click_slot(slot);
+    pointer_stays_ = pointer_stays_ && answer != BuildNotice::none && !picked;
     if (state_.design_mode && answer == BuildNotice::none) {
         state_.design_mode = false;
         editor_.drop_pick();
@@ -1797,8 +1850,21 @@ ClickSound BuildScreen::key_sound(const InputEvent& event) const {
     return (key == 'r' || key == 'd') && !view_.design_buttons ? ClickSound::none : Screen::key_sound(event);
 }
 
-// Keys ('<' '>' 'e' 'b' 'r' 'd', Escape) and clicks.
+// The original forgets the line under the pointer at the start of every pass and looks for it only behind the keys
+// (0xB2542): under a box that a key opened (BUY, Escape, REFIT) the panel tells about the first item of the list
+// (#2348). look_back() finds the line again.
 Transition BuildScreen::handle(const InputEvent& event) {
+    Transition t = react(event);
+    const bool clicked = event.type == InputEvent::Type::mouse_down && event.button != MouseButton::right;
+    if (t.kind == Transition::Kind::push && !clicked) {
+        state_.hover_code = BuildScreenState::kNoHover;
+        state_.queue_slot = -1;
+    }
+    return t;
+}
+
+// Keys ('<' '>' 'e' 'b' 'r' 'd', Escape) and clicks.
+Transition BuildScreen::react(const InputEvent& event) {
     if (leaving_) {
         return Transition::stay();  // OK or CANCEL is answered already, the screen closes with its next tick
     }
@@ -1866,6 +1932,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
                        event.pos.y, static_cast<int>(spot.field), spot.row);
     if (spot.field == BuildField::buildings && spot.row < buildings.size() && !state_.design_mode) {
         const BuildNotice answer = editor_.click_building(buildings[spot.row]);
+        pointer_stays_ = pointer_stays_ && answer != BuildNotice::bought_locked;
         give_back_refits();
         return notice(answer);
     }

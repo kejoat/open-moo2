@@ -212,6 +212,8 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         ai.set_design_env(&tables);
         ai.load_largest_design(owner);
         keep(kQueueLargestHull, kLargestDesignSlot);
+        // Its price is the one of the design in the slot: the item itself has none (0xB3328, #2346).
+        v.facts.push_back({.code = kQueueLargestHull, .cost = economy.item_cost(c, -50 - kLargestDesignSlot)});
         for (BuildListEntry& entry : v.ships) {
             entry.dim =
                 entry.dim || (entry.code == kQueueLargestHull && ai.can_build(c, -50 - kLargestDesignSlot) != 1);
