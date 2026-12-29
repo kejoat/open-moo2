@@ -441,6 +441,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--game", type=Path, default=MAIN / "original" / "install" / "1.31-en", help="installed game data")
     ap.add_argument("--only", help="only the runs whose id contains this text")
     ap.add_argument("--slow", action="store_true", help="also the runs marked as slow in the table (once a day, not before every merge)")
+    ap.add_argument("--slow-only", action="store_true", help="only the runs marked as slow, every one of them: the second part of the daily run")
     ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help=f"processes side by side (1 to {MAX_JOBS}, default {DEFAULT_JOBS})")
     ap.add_argument("--timeout", type=int, default=1500, help="seconds per run before it counts as hung (default 1500)")
     ap.add_argument("--json", action="store_true", help="print the report as JSON on stdout (the text goes to stderr)")
@@ -479,12 +480,14 @@ def main(argv: list[str] | None = None) -> int:
         runs = [r for r in table["runs"] if not args.only or args.only in r["id"]]
         if not runs:
             raise SetupError(f"--only '{args.only}' matches no run id; --list shows them")
-        left_out = [r["id"] for r in runs if r.get("slow") and not args.slow]
-        runs = [r for r in runs if args.slow or not r.get("slow")]
+        slow = args.slow or args.slow_only
+        left_out = [r["id"] for r in runs if r.get("slow") and not slow]
+        runs = [r for r in runs if (slow or not r.get("slow")) and (r.get("slow") or not args.slow_only)]
         if left_out:
             print(f"slow runs left out (--slow takes them): {', '.join(left_out)}", file=sys.stderr)
         if not runs:
-            raise SetupError("only slow runs match; give --slow")
+            raise SetupError("no slow run matches" if args.slow_only else "only slow runs match; give --slow")
+        part = bool(args.only) or args.slow_only  # tests of the other runs are not expected to have run
         temp = MAIN / "local" / "tmp"  # everything of the project stays in its folder
         temp.mkdir(parents=True, exist_ok=True)
         scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
@@ -503,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
                 r.problem = "; ".join(t for t in (wrong.get(r.run_id, ""), r.problem) if t)
             rep_table = table if not args.only else {**table, "allowed_skips": table["allowed_skips"]}
             combined = combine(results, rep_table)
-            if args.only:  # a part of the runs: tests of other runs are not expected to have run
+            if part:
                 combined["unexpected"] = []
             report = build_report(results, combined, table, time.monotonic() - started)
         finally:
@@ -519,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
         print_report(report, sys.stderr)
     else:
         print_report(report)
-    bad = report["failed"] or report["problems"] or (report["unexpected_skips"] and not args.only)
+    bad = report["failed"] or report["problems"] or (report["unexpected_skips"] and not part)
     return EXIT_FAIL if bad else EXIT_OK
 
 

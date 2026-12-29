@@ -145,13 +145,14 @@ class Counts(unittest.TestCase):
         with mock.patch.multiple(S, load_table=lambda: table, run_one=passed, MAIN=self.refs.parent, find_test_program=lambda d: d,
                                  load_counts=dict):
             for more, want, code in (([], ["one"], S.EXIT_OK), (["--slow"], ["one", "two"], S.EXIT_OK), (["--only", "two"], [], S.EXIT_SETUP),
-                                     (["--slow", "--only", "two"], ["two"], S.EXIT_OK)):
+                                     (["--slow", "--only", "two"], ["two"], S.EXIT_OK), (["--slow-only"], ["two"], S.EXIT_OK),
+                                     (["--slow-only", "--only", "one"], [], S.EXIT_SETUP)):
                 ran.clear()
                 said = io.StringIO()
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
                     self.assertEqual(S.main(call + more), code, said.getvalue())
                 self.assertEqual(sorted(ran), want)
-                self.assertEqual("two" in said.getvalue(), "--slow" not in more)
+                self.assertEqual("two" in said.getvalue(), not {"--slow", "--slow-only"} & set(more))
 
     def test_a_run_stopped_for_its_time_shows_what_it_said(self):
         late = S.subprocess.TimeoutExpired("x", 7, stderr=b"place: report, secret: spies\n")
