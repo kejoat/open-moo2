@@ -131,14 +131,16 @@ void TechTreeScreen::measure() {
     scroll_.set_total(most);
 }
 
-// Another language since the last look: the same lines in it.
+// Another language or another choice of what is hidden since the last look: the lines again.
 void TechTreeScreen::look_at_language() {
-    if (shown_language_ == language_) {
+    const BookHide hide = hides_ ? hides_() : BookHide::nothing;
+    if (shown_language_ == language_ && hide_ == hide) {
         return;
     }
     shown_language_ = language_;
+    hide_ = hide;
     if (auto again = source_ ? source_() : std::vector<TreeBranch>{}; again.size() == branches_.size()) {
-        OPENMOO2_LOG_DEBUG("ui", "technology tree: the lines again in another language");
+        OPENMOO2_LOG_DEBUG("ui", "technology tree: the lines again, hides {}", static_cast<int>(hide_));
         branches_ = std::move(again);
         measure();
     }

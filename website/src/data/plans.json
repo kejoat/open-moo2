@@ -137,6 +137,7 @@
 {"theme": "screen", "issues": [1846, 1847, 1848, 1885], "en": "A calmer look of the menus: no line between the painting and the space beside it, softer letters on the buttons, whole letters in the credits", "de": "Ruhigere Menüs: keine Kante zwischen dem Gemälde und dem Weltraum daneben, weichere Schrift auf den Knöpfen, ganze Buchstaben im Abspann"},
 {"theme": "comfort", "issues": [1872], "en": "A right click on a skill of a leader tells what it does", "de": "Ein Rechtsklick auf eine Fähigkeit eines Anführers erklärt, was sie tut"},
 {"theme": "comfort", "issues": [2411, 2412, 2413], "en": "Encyclopedia for wide windows: larger pictures, links beside the text, and a technology tree that turns whole pages", "de": "Enzyklopädie für breite Fenster: größere Bilder, Verweise neben dem Text und ein Forschungsbaum, der ganze Seiten blättert"},
-{"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"}
+{"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"},
+{"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"}
 ]
 }

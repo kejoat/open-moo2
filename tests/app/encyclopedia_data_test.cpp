@@ -4,6 +4,7 @@
 // lead somewhere, and every page can be drawn at 640 columns and wider. Runs when MOO2_LBX_DIR names the data folder;
 // with OPENMOO2_BOOK_DUMP set, chosen pages are written there as pictures (git-ignored folders only).
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -617,6 +618,8 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         }
     }
     REQUIRE(loaded);
+    session.comforts.encyclopedia = true;  // else no help box has the button
+    session.comforts.book_hide = BookHide::nothing;
     const auto book = app::make_book(session);
     REQUIRE(book.has_value());
     const auto count = [](const std::vector<ui::TreeBranch>& tree, ui::TreeLineKind kind) {
@@ -626,6 +629,46 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         }
         return n;
     };
+    // What each choice leaves of the book and the tree (#2418): the general pages always stay, and no name of a hidden
+    // technology stands anywhere.
+    std::array<std::size_t, 3> technologies{};
+    for (const BookHide hide : {BookHide::nothing, BookHide::future, BookHide::unknown}) {
+        CAPTURE(static_cast<int>(hide));
+        session.comforts.book_hide = hide;
+        for (const ui::BookArea area : {ui::BookArea::planets, ui::BookArea::races, ui::BookArea::abilities,
+                                        ui::BookArea::how_to, ui::BookArea::rules}) {
+            CHECK((*book)->in_area(area, hide).size() == (*book)->in_area(area).size());
+        }
+        const std::size_t shown = (*book)->in_area(ui::BookArea::technologies, hide).size();
+        technologies.at(static_cast<std::size_t>(hide)) = shown;
+        CHECK(shown > 0);
+        const auto lines = app::tree_branches(session, **book);
+        CHECK(lines.size() == 8);
+        for (const ui::TreeBranch& b : lines) {
+            for (const ui::TreeLine& l : b.lines) {
+                if (l.page) {
+                    INFO(l.text);
+                    CHECK_FALSE(ui::book_hidden((*book)->pages[*l.page].state, hide));
+                    CHECK((hide != BookHide::unknown || l.kind == ui::TreeLineKind::known));
+                }
+            }
+        }
+        // The button under a help box leads only to a page one may see.
+        for (std::uint16_t record = 1; record < sim::kResearchApps; record += 7) {
+            const auto page = (*book)->page_of_record(record);
+            const auto box = ui::open_help_window(*session.assets, record, ui::HelpLook::plain, true);
+            if (page && box) {
+                app::add_book_button(session, box.get(), record);
+                const bool button = dynamic_cast<const ui::HelpWindow&>(*box).record() == record;
+                CHECK(button == !ui::book_hidden((*book)->pages[*page].state, hide));
+            }
+        }
+    }
+    CHECK(technologies[static_cast<std::size_t>(BookHide::nothing)] >
+          technologies[static_cast<std::size_t>(BookHide::future)]);
+    CHECK(technologies[static_cast<std::size_t>(BookHide::future)] >
+          technologies[static_cast<std::size_t>(BookHide::unknown)]);
+    session.comforts.book_hide = BookHide::nothing;
     const auto tree = app::tree_branches(session, **book);
     CHECK(count(tree, ui::TreeLineKind::never) >= 3);  // the other forms of government at least
     CHECK(count(tree, ui::TreeLineKind::open) > 20);

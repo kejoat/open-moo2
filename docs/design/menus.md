@@ -275,7 +275,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Recording | 33 | record the game | `replays` | F |
 |  | 34 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
 
-34 rows, 7 headings.
+35 rows, 7 headings: these 34 and `encyclopedia_hides` (after "take back orders", #2418).
 
 ### Controls
 

@@ -821,6 +821,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #undo_orders = true
 
+## What the encyclopedia and its technology tree leave out: nothing, every technology your empire does not
+## have, or only those you cannot research yet. General pages always stay.
+## Values: nothing, unknown or future. Default: future. Example: encyclopedia_hides = nothing
+## Only in the Remake.
+#encyclopedia_hides = future
+
 ## Trade goods and housing that stand before something else leave a build list when you accept it; false = you
 ## are asked.
 ## Values: true or false. Default: false. Example: game_drop_endless_items = true
