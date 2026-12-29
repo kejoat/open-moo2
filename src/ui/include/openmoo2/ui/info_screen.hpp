@@ -42,14 +42,19 @@ struct InfoMenuPlace {
     [[nodiscard]] constexpr bool has(InfoPage page) const noexcept { return page == first || page == second; }
 };
 using InfoMenu = std::array<InfoMenuPlace, sim::kInfoPages>;
-// `own`: with the pages of the Remake (#2416). This is the only list of what the menu has.
-[[nodiscard]] constexpr InfoMenu info_menu(bool own) noexcept {
+// `own`: with the pages of the Remake (#2416). `book`: the encyclopedia holds the technologies and the reference, so
+// they are not here a second time (#2415); a player who has switched it off keeps them. This is the only list of what
+// the menu has.
+[[nodiscard]] constexpr InfoMenu info_menu(bool own, bool book = true) noexcept {
     InfoMenu menu{{{InfoPage::history, {}},
                    {InfoPage::technology, {}},
                    {InfoPage::races, {}},
                    {InfoPage::summary, {}},
                    {InfoPage::reference, {}}}};
-    if (own) {
+    if (own && book) {
+        menu[1] = {InfoPage::over_time, {}};
+        menu[4] = {InfoPage::game_wars, {}};
+    } else if (own) {
         menu[1] = {InfoPage::technology, InfoPage::over_time};
         menu[4] = {InfoPage::reference, InfoPage::game_wars};
     }
