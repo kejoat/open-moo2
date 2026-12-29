@@ -352,7 +352,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> generate_map(const Options& o
                                .ruler_name = seat.ruler,
                                .banner = static_cast<std::uint8_t>(seat.banner),
                                .custom_picks = c.own_picks,
-                               .custom_name = seat.race_name};
+                               .custom_name = seat.race_name,
+                               .names_unknown = seat.names_unknown};
     return start_new_game(own, session, campaign_map_settings(session, package, station.map, run.level, seat.banner),
                           std::span{&human, 1}, prepare);
 }
@@ -1446,7 +1447,10 @@ void install_campaigns(const Options& options, Session& session) {
         if (session.save && !session.save->players.empty()) {
             constexpr std::size_t kBanner = 0x26;
             const save::Player& player = session.save->players.front();
-            seat = {.ruler = player.leader, .banner = static_cast<int>(player.raw[kBanner]), .race_name = player.race};
+            seat = {.ruler = player.leader,
+                    .banner = static_cast<int>(player.raw[kBanner]),
+                    .race_name = player.race,
+                    .names_unknown = session.names_unknown};
         }
         return enter_campaign_station(options, session, package, run, seat);
     };

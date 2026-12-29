@@ -14,6 +14,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 
 using namespace openmoo2;
@@ -79,6 +80,26 @@ TEST_CASE("tool: the export has no letter in its names that the original does no
         REQUIRE(given.has_value());
         CHECK(given->stars[0].name == wanted);
     }
+}
+
+// A save of the original that nobody has turned over comes back byte for byte, whatever stands in its names.
+TEST_CASE("tool: a save of the original comes back with every byte of its names (#2149)", "[cli][save]") {
+    auto game = save::build_new_game_save(test::make_input(2, 0, 1, 7), "bytes");
+    REQUIRE(game.has_value());
+    game->stars[0].name = "M\xFCll \x80\xA6\xCC";
+    game->players[0].leader = "\xE9\xFF";
+    const fs::path dir = test::unique_root("openmoo2-export-bytes");
+    fs::create_directories(dir);
+    REQUIRE(save::write_original_save_file(dir / "SAVE1.GAM", *game).has_value());
+    const std::string in = (dir / "SAVE1.GAM").string(), between = (dir / "GAME.omsave").string(),
+                      out = (dir / "SAVE2.GAM").string();
+    for (const std::vector<std::string_view>& args : {std::vector<std::string_view>{"save", "convert", in, between},
+                                                      std::vector<std::string_view>{"save", "convert", between, out}}) {
+        std::ostringstream said;
+        std::ostringstream err;
+        REQUIRE(cli::Tool{}.run(args, said, err) == 0);
+    }
+    CHECK(save::read_save_bytes(dir / "SAVE1.GAM").value() == save::read_save_bytes(dir / "SAVE2.GAM").value());
 }
 
 // The tool takes a game of the original over as the program does: it goes on the original's way, and what the Remake

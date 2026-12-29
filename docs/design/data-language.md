@@ -62,17 +62,22 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
   search and in the lists of saves. Only shown there, a save is not changed; it says the new language when the game is saved the next time.
 - **No letter is lost.** One byte stays one byte (`render::turned_name`). A letter the fonts lack stands on its Latin-1 code, and every font set of ours draws the plain letter there
   (`with_plain_letters`: `é` is drawn as e with English data); copying and searching still give the letter, and back with the first data the name is byte for byte the old one. A sign that
-  shows a letter in the new fonts goes to a free code (`with_own_signs`): a `#` typed with English data stays a `#` on the map with German data. In a list or box of our own it is drawn
+  shows a letter in the new fonts goes to a free code (`with_own_signs`): a `#` typed with English data stays a `#` on the map with German data. Six of these codes were others until 2026-12-29 (`kOlderSigns`); they are still read and drawn. In a list or box of our own it is drawn
   as the umlaut there, as every such sign in a German text of ours.
-- **A save without that line** (older versions, or one of them has played on since: then the date beside it is another one) is asked by its recording: when all its parts were made with one
-  language, that one counts. Parts in several languages, or no recording: nobody knows, and nothing is turned over.
+- **A save without that line** (older versions, or one of them has played on since: then the date beside it is another one) is asked by its recording. It proves the language when the game
+  began in the Remake, the recording begins with it on the first day, and all its parts were made with one language.
+- **Nobody knows:** a save of the original, a game taken over from one, an older game with parts in several languages, without a recording or with one that was switched on later, and the next
+  map of such a campaign game. Nothing is ever turned over there. The next save says `names unknown <stardate>`, which holds for good and for every date: with a language of its own it would
+  turn the names over wrongly for ever. So such a game shows the wrong letters with other data and the right ones again with the first. A person at another computer gets it as unknown, too.
+- **The lists of saves** ask only the line, never the recording (reading it for every file would be slow): an older save without the line shows its names there in the signs of the open data,
+  although loading turns them over.
 - **Beside the game** the marks of the exploring ships (made of the ship's name), the windows that wait and the recording follow: it begins a new part, whose picture of the game has the
-  turned names. Two saves are the same game whatever languages they are in: the comparison takes every sign that is a letter somewhere for the same one (`kept_games.cpp`).
+  turned names (in Classic the old ones, as the game); the replay turns the names over there, too, before it compares. Two saves are the same game whatever languages they are in: the comparison takes every sign that is a letter somewhere for the same one (`kept_games.cpp`).
 - **A person at another computer** gets the copy with the language of the host's names, turns it over, and sends his orders, his star's name and the marks of his ships back in the host's signs
   (`door_far.cpp`). The journal is ASCII: a star's name with another letter is the order `name-star-signs` ([`commands.md`](commands.md)).
 - **The last own race** (`last-race.txt`) has a fifth line `letters <language>`, which older versions do not read.
 - **Classic** and every save in the original's format keep each byte; a Remake game that Classic opens keeps its signs and says so in its next save. `save convert` gives the original no code
-  above 0x7E: the sign of the letter in the language of the names, else the plain letter. A save of the original does not say its language, so nothing is turned over when the Remake takes it over.
+  above 0x7E: the sign of the letter in the language of the names, else the plain letter. Without a known language it gives back every byte as it is.
 - **Not turned over:** the hall of fame, whose file is the original's; the message log and the notes are UTF-8 already.
 
 ## Letters
