@@ -69,6 +69,25 @@ TEST_CASE("battle pace: a third word of battle_fast, normal in Classic (#2427)",
     CHECK(pack_game_options(half.settings.game) == pack_game_options(GameOptions{}));
 }
 
+TEST_CASE("battle pace: after a loaded battle one of its two places counts (#2427)", "[core][settings]") {
+    const BattleSwitches off{}, half{.half_fast = true}, fast{.fast = true};
+    // An ordinary turn: what the battle left.
+    for (const BattleSwitches& before : {off, half, fast}) {
+        for (const BattleSwitches& after : {off, half, fast}) {
+            CHECK(switches_after(before, before, after) == after);
+        }
+    }
+    // The player has "half", the save was made after a click to "fast": the record begins without it.
+    CHECK(switches_after(half, half, {.fast = true, .half_fast = true}) == fast);
+    // The player has "fast" now, the save began with "off", and a click in the battle led to "half".
+    CHECK(switches_after(fast, off, half) == half);
+    // Nothing was clicked: the player's own stays, whatever the save began with.
+    CHECK(switches_after(fast, off, off) == fast);
+    CHECK(switches_after(half, {.fast = true, .half_fast = true}, {.fast = true, .half_fast = true}) == half);
+    // The others go as before.
+    CHECK(switches_after({.grid = true}, off, {.moves = true}) == BattleSwitches{.moves = true, .grid = true});
+}
+
 TEST_CASE("comfort settings: the formatted file parses back to the same values", "[core][settings]") {
     ComfortSettings s;
     s.music_volume = 30;

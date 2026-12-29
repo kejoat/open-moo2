@@ -1628,6 +1628,10 @@ void TacticalScreen::flip_pace() {
     update();
 }
 
+TacticalScreen::HalfPace TacticalScreen::half_pace_told() const {
+    return {.steps = battle_ && battle_->half_pace(), .pictures = player_ && player_->half_pace()};
+}
+
 void TacticalScreen::show_pace() {
     const bool fast = run_->state.super_fast == 1;
     const bool half = run_->three_paces && run_->half_pace && !fast;

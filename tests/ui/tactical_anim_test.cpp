@@ -500,8 +500,9 @@ Played play(std::string_view battle, bool animations, bool skip, std::int32_t ca
     return out;
 }
 
-// The same battle at the three paces of the Remake (#2427): one end, and a length between the two of the original.
-void same_end_at_every_pace(std::string_view battle) {
+// The same battle at the three paces of the Remake (#2427): one end, and a length between the two of the original. The
+// ticks at normal, half and fast.
+std::array<std::int64_t, 3> same_end_at_every_pace(std::string_view battle) {
     const Played normal = play(battle, true, false, 640, Pace::normal, true);
     const Played half = play(battle, true, false, 640, Pace::half);
     const Played fast = play(battle, true, false, 640, Pace::fast);
@@ -514,6 +515,7 @@ void same_end_at_every_pace(std::string_view battle) {
     CHECK(half.rounds == fast.rounds);
     CHECK(half.ticks >= fast.ticks);
     CHECK(half.ticks <= normal.ticks);
+    return {normal.ticks, half.ticks, fast.ticks};
 }
 
 // Plays a battle three times; as it is with the animations on.
@@ -542,10 +544,17 @@ Played same_end(std::string_view battle) {
 }  // namespace
 
 TEST_CASE("tactical screen: a battle ends the same way with its animations on, off and skipped", "[ui][tactical]") {
+    std::array<std::int64_t, 3> all{};
     for (const auto& battle : sim::tactical_cases::kBattles) {
         CHECK(same_end(battle.state).animated);
-        same_end_at_every_pace(battle.state);
+        const auto ticks = same_end_at_every_pace(battle.state);
+        for (std::size_t k = 0; k < all.size(); ++k) {
+            all.at(k) += ticks.at(k);
+        }
     }
+    INFO("ticks: normal " << all[0] << ", half " << all[1] << ", fast " << all[2]);
+    CHECK(all[1] < all[0]);  // one of the short battles alone may be equal
+    CHECK(all[2] < all[1]);
 }
 
 // The same for battles of the original, in which the ships do fight: some of those of tactical_played_test.cpp.
@@ -1050,6 +1059,7 @@ TEST_CASE("tactical screen: shown missiles and explosions do the same as others"
     namespace sf = sim::sf;
     using Kind = sim::TacticalEvent::Kind;
     std::map<Kind, int> seen;
+    std::array<std::map<Kind, int>, 3> told;  // at the normal pace, at the one between (#2427), and fast
     std::size_t frames = 0;
     for (const auto& battle : sim::tactical_cases::kBattles) {
         const auto file = sim::parse_tactical_state(battle.state);
@@ -1115,8 +1125,30 @@ TEST_CASE("tactical screen: shown missiles and explosions do the same as others"
                 CHECK(sim::compare_tactical_states(a_state, b_state).empty());
                 CHECK(a_state.combat.rng.seed() == b_state.combat.rng.seed());
                 frames += player.size();
+                // The three paces: the same battle, fewer steps are told.
+                std::array<std::string, 3> ends;
+                for (std::size_t pace = 0; pace < told.size(); ++pace) {
+                    sim::TacticalState state = plain;
+                    state.super_fast = pace == 2 ? 1 : 0;
+                    sim::TacticalBattle one(state, classic().combat, classic().tactical, file->pictures,
+                                            {.explosion_draws = draws, .screen_independent_rules = true});
+                    one.show_half_pace(pace == 1);
+                    one.on_event(
+                        [&](const sim::TacticalEvent& e, const sim::TacticalState&) { ++told.at(pace)[e.kind]; });
+                    sim::TacticalTestAccess::fire_ship(one, ship, target);
+                    sim::TacticalTestAccess::move_stacks(one, side);
+                    state.super_fast = 0;
+                    ends.at(pace) = sim::format_tactical_state(state, file->pictures);
+                }
+                CHECK(ends[1] == ends[0]);
+                CHECK(ends[2] == ends[0]);
             }
         }
+    }
+    for (const Kind k : {Kind::stacks_step, Kind::blast_step}) {
+        INFO("kind " << static_cast<int>(k) << ": " << told[0][k] << ", " << told[1][k] << ", " << told[2][k]);
+        CHECK(told[1][k] < told[0][k]);
+        CHECK(told[2][k] < told[1][k]);
     }
     CHECK(frames > 100);
     for (const Kind k : {Kind::launch, Kind::stacks_step, Kind::stack_hit, Kind::break_up}) {
