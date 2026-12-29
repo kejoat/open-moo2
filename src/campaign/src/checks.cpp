@@ -230,8 +230,7 @@ private:
         } else if (c.kind == ConditionKind::goal || c.kind == ConditionKind::since_goal) {
             goal(m, c.ref, c.line);
         } else if (c.kind == ConditionKind::since_event && index_of(m.triggers, c.ref) < 0) {
-            both(c.line, std::format("there is no event \"{}\" on this map (the ids in \"triggers\")", c.ref),
-                 std::format("auf dieser Karte gibt es kein Ereignis \"{}\" (die ids in \"triggers\")", c.ref));
+            problem(c.line, Fault::no_such_event, {c.ref});
         } else if (c.kind == ConditionKind::since_scene && c_.scene(c.ref) == nullptr) {
             problem(c.line, Fault::no_such_scene, {c.ref});
         } else if (c.kind == ConditionKind::asked_for && index_of(m.empires, c.who) >= 0 &&
