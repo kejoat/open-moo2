@@ -4,6 +4,7 @@
 // that goes on count once (#2334, docs/design/turn-moments.md). Classic keeps every click. Without game data.
 // A new window with such a question fails the last test here until it has its own line in windows().
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
@@ -15,6 +16,8 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -51,7 +54,7 @@ using Log = std::shared_ptr<std::vector<std::string>>;
 
 // One window, fresh, at a moment at which it asks.
 struct Made {
-    std::unique_ptr<ui::Screen> screen;
+    std::unique_ptr<ui::Screen> screen{};
     std::function<std::string()> more{};     // beside the log: what it has done for good
     std::function<std::string()> touched{};  // and anything else a click has changed in it
     std::vector<render::Point> points{};     // its buttons, where it names none itself
