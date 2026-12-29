@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Hidden measurement of fix.combat.keep_target (#2299): battles between two equal fleets that the design routine of the
-// computer players makes, the computer plays both sides. Each battle is fought three times from the same beginning:
-// with the switch for nobody, for the first side only and for the second side only. No game data.
+// Hidden measurement of fix.combat.keep_target (#2299): battles between two equal fleets, of the computer players'
+// design routine or full of one weapon as a person would build them; the computer plays both sides. Each battle is
+// fought three times from the same beginning: with the switch for nobody, for the first side only and for the second
+// side only. No game data.
 //   openmoo2_tests "[.keep-target-battles]"     OPENMOO2_KEEP_TARGET_BATTLES="BATTLES [FROM [ROW]]", else "20"
 // A row of the output is a stage of technology, a hull and a number of ships: how many battles went another way, and
 // how much more often the side with the switch won, lost fewer ships and destroyed more, each with one standard error.
@@ -56,8 +57,9 @@ Rules rules_with(bool recommended) {
     return r;
 }
 
-// Who designs the ships: the computer players' routine, or a person who fills them with one weapon and nothing else.
-enum class Designer : std::uint8_t { computer, missiles, beams };
+// Who designs the ships of both sides: the computer players' routine, or a person who fills them with one weapon and
+// nothing else. The last one: the computer's ships against a person's full of missiles.
+enum class Designer : std::uint8_t { computer, missiles, beams, against_missiles };
 
 // One line of the table: the technologies up to a tier (`each`: all of them, else one of every field, as an empire
 // gets them that is not creative), `repeats` levels of each repeatable field, the hull class and the ships of a side.
@@ -95,7 +97,13 @@ constexpr std::array kStages{Stage{5, 0, 2, 6},
                              Stage{18, 0, 5, 6, true, Designer::beams},
                              Stage{18, 5, 5, 3, true, Designer::beams},
                              Stage{18, 5, 5, 6, true, Designer::beams},
-                             Stage{18, 5, 5, 12, true, Designer::beams}};
+                             Stage{18, 5, 5, 12, true, Designer::beams},
+                             Stage{18, 0, 5, 6, false, Designer::against_missiles},
+                             Stage{18, 5, 5, 3, false, Designer::against_missiles},
+                             Stage{18, 5, 5, 12, false, Designer::against_missiles},
+                             Stage{18, 5, 4, 12, true, Designer::against_missiles},
+                             Stage{18, 5, 5, 3, true, Designer::against_missiles},
+                             Stage{18, 5, 5, 12, true, Designer::against_missiles}};
 
 // Two equal computer empires at this stage.
 DesignState empires(const DesignRules& r, const Stage& stage, Rng dice) {
@@ -136,7 +144,7 @@ DesignState empires(const DesignRules& r, const Stage& stage, Rng dice) {
 void fill(const DesignRules& r, DesignState& known, RecordTable& d, const Stage& stage) {
     constexpr int kWeapons = 0x1C, kSpecials = 0x17, kAllRound = 15, kMissile = 0x11, kFourfold = 0x200, kLoads = 5,
                   kBeam = 0x0B, kLargerHull = 25, kKnown = 3, kApps = 0x117;
-    const bool missiles = stage.by == Designer::missiles;
+    const bool missiles = stage.by != Designer::beams;
     const int weapon = missiles ? kMissile : kBeam, mods = missiles ? kFourfold : 0, loads = missiles ? kLoads : 0;
     std::int64_t space = r.hull.at(static_cast<std::size_t>(stage.hull)).at(1);
     if (known.players.u8(0, kApps + kLargerHull) == kKnown) {
@@ -161,19 +169,23 @@ void fill(const DesignRules& r, DesignState& known, RecordTable& d, const Stage&
     }
 }
 
-// The tables of a battle: both sides have the same ships, of a few designs of one empire's taste.
+// The tables of a battle: both sides have the same ships, of a few designs of one empire's taste. Against a person's
+// missiles the second side has the same hulls with other weapons.
 EconomyState tables(const DesignRules& r, const Stage& stage, std::uint32_t seed) {
     constexpr int kTheme = 0x205, kOwner = 0x63, kWhere = 0x64, kAtStar = 0x65, kCrew = 0x71, kLeader = 0x74;
     DesignState known = empires(r, stage, Rng{seed ^ 0x5A5A});
     known.rng = Rng{seed};
     known.players.w8(0, kTheme, static_cast<int>(seed % kThemes));
-    std::array<RecordTable, kDesigns> designs{RecordTable(kDesignRecord, 1), RecordTable(kDesignRecord, 1),
-                                              RecordTable(kDesignRecord, 1)};
-    for (RecordTable& d : designs) {
+    std::array<std::vector<RecordTable>, 2> designs;
+    for (int k = 0; k < kDesigns; ++k) {
+        RecordTable d(kDesignRecord, 1);
         ShipDesign(r, known).ai_design_ship(0, d, stage.hull, 0, 2, {});
+        RecordTable full = d;
         if (stage.by != Designer::computer) {
-            fill(r, known, d, stage);
+            fill(r, known, full, stage);
         }
+        designs[0].push_back(stage.by == Designer::against_missiles ? d : full);
+        designs[1].push_back(full);
     }
     EconomyState s;
     s.num_players = 2;
@@ -191,10 +203,12 @@ EconomyState tables(const DesignRules& r, const Stage& stage, std::uint32_t seed
         s.colonies.w8(c, 0, 0xFF);
     }
     for (int i = 0; i < 2 * stage.ships; ++i) {
+        const int side = i < stage.ships ? 0 : 1;
+        const auto design = static_cast<std::size_t>(i % stage.ships % kDesigns);
         for (int k = 0; k < kDesignRecord; ++k) {
-            s.ships.w8(i, k, designs.at(static_cast<std::size_t>(i % stage.ships % kDesigns)).u8(0, k));
+            s.ships.w8(i, k, designs.at(static_cast<std::size_t>(side)).at(design).u8(0, k));
         }
-        s.ships.w8(i, kOwner, i < stage.ships ? 0 : 1);
+        s.ships.w8(i, kOwner, side);
         s.ships.w8(i, kWhere, 0);
         s.ships.w16(i, kAtStar, kStar);
         s.ships.w8(i, kCrew, 2);
@@ -293,42 +307,47 @@ double score(const End& end, int side) {
     return end.result == side ? 1.0 : end.result == kNobody ? 0.5 : 0.0;
 }
 
+// Plays the battles of one row and prints it.
 void measure(const Rules& rules, std::string_view name, const Stage& stage, int from, int battles) {
     int another_way = 0, undecided = 0;
-    Mean won, lost, beaten, volley, volley_there;
-    for (int n = from; n < from + battles; ++n) {
-        // Each fleet fights twice, with the sides of attacker and defender swapped.
-        const auto seed = static_cast<std::uint32_t>(100000 * stage.tier + 10000 * stage.hull + n / 2);
+    Mean plain_won, won, lost, beaten, volley;
+    // Equal fleets: each side has the switch once. Against a person only the computer's side has it.
+    const int sides = stage.by == Designer::against_missiles ? 1 : 2;
+    for (int n = from; n < from + battles; n += 2) {
+        // The same fleets fight twice, with the sides of attacker and defender swapped: one number for the mean.
+        const auto seed =
+            static_cast<std::uint32_t>(1000000 * stage.tier + 100000 * stage.hull + 10000 * stage.ships + n / 2);
         const EconomyState s = tables(rules.turn.design, stage, seed);
-        const auto run = [&](int with) { return fight(s, rules, n % 2 == 0, stage.ships, with); };
-        const End plain = run(kNobody);
-        double more = 0, own = 0, foes = 0;
-        bool other = false;
-        for (int side = 0; side < 2; ++side) {
-            const End now = run(side);
-            const auto at = static_cast<std::size_t>(side);
-            other = other || now.course != plain.course;
-            more += (score(now, side) - score(plain, side)) / 2;
-            own += (now.destroyed.at(at) - plain.destroyed.at(at)) / 2.0 / stage.ships;
-            foes += (now.destroyed.at(1 - at) - plain.destroyed.at(1 - at)) / 2.0 / stage.ships;
+        double before = 0, more = 0, own = 0, foes = 0;
+        for (const bool first_attacks : {true, false}) {
+            const End plain = fight(s, rules, first_attacks, stage.ships, kNobody);
+            bool other = false;
+            for (int side = 0; side < sides; ++side) {
+                const End now = fight(s, rules, first_attacks, stage.ships, side);
+                const auto at = static_cast<std::size_t>(side);
+                const double part = 1.0 / (2 * sides);
+                other = other || now.course != plain.course;
+                before += score(plain, side) * part;
+                more += (score(now, side) - score(plain, side)) * part;
+                own += (now.destroyed.at(at) - plain.destroyed.at(at)) * part / stage.ships;
+                foes += (now.destroyed.at(1 - at) - plain.destroyed.at(1 - at)) * part / stage.ships;
+            }
+            another_way += other ? 1 : 0;
+            undecided += plain.result == kNobody ? 1 : 0;
+            volley.add(plain.volley);
         }
-        another_way += other ? 1 : 0;
-        undecided += plain.result == kNobody ? 1 : 0;
+        plain_won.add(before);
         won.add(more);
         lost.add(own);
         beaten.add(foes);
-        volley.add(plain.volley);
-        if (other) {
-            volley_there.add(plain.volley);
-        }
     }
-    constexpr std::array<std::string_view, 3> kBy{"computer's", "missiles", "beams"};
+    constexpr std::array<std::string_view, 4> kBy{"computer's", "missiles", "beams", "computer's against missiles"};
     std::cout << name << " | " << kBy.at(static_cast<std::size_t>(stage.by)) << (stage.each ? ", all" : ", one of each")
               << ", tier " << stage.tier << '+' << stage.repeats << ", hull " << stage.hull << ", " << stage.ships
               << " ships | battles " << battles << " from " << from << " | another way " << another_way
-              << " | undecided " << undecided << " | won more " << won.text() << " | own ships lost more "
-              << lost.text() << " | enemy ships destroyed more " << beaten.text() << " | strongest volley "
-              << volley.text() << ", where it went another way " << volley_there.text() << std::endl;
+              << " | undecided " << undecided << " | won without " << plain_won.text() << " | won more " << won.text()
+              << " | own ships lost more " << lost.text() << " | enemy ships destroyed more " << beaten.text()
+              << " | strongest volley " << volley.text() << std::endl;
 }
 
 }  // namespace
