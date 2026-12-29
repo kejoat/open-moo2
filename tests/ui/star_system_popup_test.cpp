@@ -760,7 +760,7 @@ TEST_CASE("planet choice: a double click that closes what lies over it picks no 
         ui::InputEvent enter;
         enter.type = ui::InputEvent::Type::key_down;
         enter.key = ui::Key::enter;
-        for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+        for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {  // what lies over it has come without a press
             stack.tick();
         }
         stack.handle(enter);
