@@ -32,8 +32,11 @@ inline constexpr std::size_t kLogRowsVisible = kLogLinesVisible - kLogSwitchRows
 [[nodiscard]] render::Rect log_chip_rect(std::size_t kind) noexcept;
 [[nodiscard]] render::Rect log_button_rect(std::size_t index) noexcept;  // 0 all kinds, 1 close
 [[nodiscard]] render::Rect log_scroll_rect() noexcept;
-// What stands below the list for a message that is pointed at: all of it, and what a click does.
-[[nodiscard]] std::string log_message_help(const TurnEvent& event, Language language);
+// What stands below the list for a message that is pointed at: all of it, and what a click does. `goes_on`: the next
+// row has the rest of it.
+[[nodiscard]] std::string log_message_help(const TurnEvent& event, Language language, bool goes_on = false);
+// Whether the row below `row` of the shown messages has the rest of it (#2224).
+[[nodiscard]] bool log_part_goes_on(std::span<const TurnEvent> shown, std::size_t row) noexcept;
 
 // The explanation below the list as it is drawn (#1843): all of `text` if any way holds it. Three lines; four lines
 // closer together for a long one; else the small letters; else without `message`'s click hint; else it ends in "...".
