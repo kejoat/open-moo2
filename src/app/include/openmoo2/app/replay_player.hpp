@@ -74,6 +74,7 @@ private:
         bool has_start = false;   // the whole game stands in its entry (the first part: in the head)
         std::uint32_t stardate = 0;
         ReplayProgram by{};
+        std::uint32_t language = 0;  // of the game data
         Foreign foreign = Foreign::no;
         std::vector<std::string> options{};  // the rules it was played with (#1094)
         ReplayTables tables{};               // and the tables of the game in it (#1789)
