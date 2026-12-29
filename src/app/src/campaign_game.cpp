@@ -702,8 +702,9 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::Ga
             }
         });
         if (session.campaign->state.play_on != before) {  // he stays, also when the program ends before the next turn
-            note_played_turn(session);
-            (void)save_ended_map(session);
+            if (save_ended_map(session)) {                // without a save the victory in the run is worth more
+                note_played_turn(session);
+            }
         }
         if (map != nullptr) {
             arm_research_prompt(session, *map);  // the windows of the turn that brought the victory
@@ -717,6 +718,8 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::Ga
         change_campaign(session, [&session](CampaignGame& now) {
             if (sim::go_on(now.state)) {
                 note_campaign(session, "campaign_go_on");
+            } else if (now.state.play_on == sim::PlayOn::offered) {
+                now.state.play_on = sim::PlayOn::none;  // answered: a decision, also right after a load
             }
         });
         ask_again(session);  // a question that was put off comes before the map is left
