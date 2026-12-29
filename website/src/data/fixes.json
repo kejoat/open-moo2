@@ -1403,7 +1403,7 @@
 				],
 				"date": "2026-12-29",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "R221"
+				"ref": "R241"
 			},
 			"issue": 2266,
 			"commit": null,
@@ -2779,7 +2779,7 @@
 				],
 				"date": "2026-12-29",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "R220",
+				"ref": "R240",
 				"note": {
 					"en": "The sending was run with the original's own routine. That a captured ship keeps its mark was only read.",
 					"de": "Das Losschicken lief mit der eigenen Routine des Originals. Dass ein gekapertes Schiff seine Markierung behält, wurde nur gelesen."
