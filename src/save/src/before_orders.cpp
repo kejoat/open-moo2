@@ -176,6 +176,12 @@ bool read_turns(SaveFile& save, std::string_view rest) {
     if (!others || !rest.empty() || *slot >= save.ships.size() || *empire >= save.player_count) {
         return false;
     }
+    // Of two lines about one ship and one empire the first counts, as for ships and colonies.
+    if (std::ranges::any_of(save.before_orders.turns, [&](const HeldTurns& h) {
+            return h.slot == *slot && h.empire == *empire && h.others == (*others != 0);
+        })) {
+        return false;
+    }
     save.before_orders.turns.push_back({.slot = static_cast<std::uint16_t>(*slot),
                                         .empire = static_cast<std::uint8_t>(*empire),
                                         .turns = static_cast<std::uint8_t>(*turns),

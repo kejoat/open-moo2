@@ -756,6 +756,22 @@ TEST_CASE("orders seen: the export to the original's file lets a held sale take 
     CHECK((exported->stars[static_cast<std::size_t>(games.held.own)].raw[0x39] & 2) == 0);
 }
 
+// A recording brings the notes of a change and those of the running game together (#1993, #2099).
+TEST_CASE("orders seen: of two lines about the turns of one ship the first counts", "[app][hotseat]") {
+    Game g;
+    const auto ship = static_cast<std::size_t>(g.ships[1]);
+    const save::HeldTurns held{.slot = static_cast<std::uint16_t>(ship), .empire = 1, .turns = 3, .others = true};
+    save::SaveFile game = *g.s.save;
+    game.before_orders.turns = {held};
+    std::vector<std::string> lines = save::before_orders_lines(game);
+    REQUIRE(lines.size() == 1);
+    game.before_orders.turns.front().turns = 4;
+    lines.push_back(save::before_orders_lines(game).front());
+    save::read_before_orders(game, lines);
+    REQUIRE(game.before_orders.turns.size() == 1);
+    CHECK(int{save::shown_turns(game, ship, 0)} == 3);
+}
+
 TEST_CASE("orders seen: a recording plays a turn in which a held sale took effect", "[app][hotseat][replay]") {
     Game g;
     g.s.comforts.replays = true;

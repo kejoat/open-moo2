@@ -11,6 +11,7 @@
 #include <string>
 
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
 
@@ -30,9 +31,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (!app::apply_replay_patch(image, record.start)) {
         return 0;
     }
-    (void)save::parse_save(image, "fuzz", record.tables.layout());
+    auto game = save::parse_save(image, "fuzz", record.tables.layout());
     (void)app::last_tables(record);
     for (const app::ReplayEntry& entry : record.entries) {
+        if (const auto lines = app::hidden_lines(entry); game.has_value() && !lines.empty()) {
+            save::read_before_orders(*game, lines);
+        }
         if (entry.kind == app::ReplayEntry::Kind::order) {
             const auto order = sim::parse_command(std::string(entry.data.begin(), entry.data.end()));
             if (order.has_value() && !sim::parse_command(sim::to_text(*order)).has_value()) {
