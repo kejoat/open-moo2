@@ -28,8 +28,8 @@ the same way when the window is closed there or F5 is pressed (#1133): the game 
 
 **A bombing** opens halted (#2188), whether the bombs were falling or not when it was saved: the bombs that have fallen count, and the next one
 falls only after BOMBARD (or DROP ALL). So the save need not say whether the player had pressed HALT, saves of older programs open the same way, and
-older programs read ours. It is the only window of a turn in which something happens by the clock alone; the others wait for an answer or only show what
-is decided.
+older programs read ours. Of all these windows it is the only one in which the clock alone changes the game; the others wait for an answer or show what
+is decided already. A space battle is as it was: with AUTO on it plays on, as it did before it was saved.
 
 **A ground battle** is a film of a fight that is decided already. F5 works there; the loaded game shows it from its
 beginning, with the same end. Nothing more is worth the effort for a scene of a few seconds.
