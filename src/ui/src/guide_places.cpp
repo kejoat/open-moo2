@@ -547,8 +547,7 @@ void AudienceScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         return;
     }
     // Only when the menu is there: before that a click ends the entrance.
-    const std::vector<HeldButton> entries = held_buttons();
-    if (state_.level == AudienceLevel::main && !entries.empty() && entry_count() > 0) {
+    if (state_.level == AudienceLevel::main && lines_act() && !held_buttons().empty() && entry_count() > 0) {
         // Round the words, as far on every side (#1806): the fields reach much farther to the right.
         constexpr std::int32_t kRound = 5;
         const std::size_t last = entry_count() - 1;

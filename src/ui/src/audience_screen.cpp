@@ -1844,7 +1844,8 @@ void AudienceScreen::skip_entrance() {
 // Keys and clicks: skip the entrance, leave, back out of a submenu, or choose an entry.
 Transition AudienceScreen::react(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
-    // The original's field over everything knows the left button alone (#2406).
+    // The right button does nothing in the original's field over everything (docs/re/input-fields.md, #2406); the
+    // middle one was not tried.
     if (!remake_input() && !lines_act() && event.type == InputEvent::Type::mouse_down &&
         event.button != MouseButton::left) {
         return Transition::stay();
@@ -1961,7 +1962,8 @@ std::optional<std::int64_t> AudienceScreen::binding_question() const {
 }
 
 // The lines of the menus and the small map wait for the release, as every field of the original. Without lines Classic
-// has one field over everything, as there (the entrance, a greeting, a statement, last words; #2406).
+// has one field over everything, as there (the entrance, a greeting, a statement, a refusal, a reply; for the last
+// words of an audience it is assumed; docs/re/input-fields.md, #2406).
 std::vector<HeldButton> AudienceScreen::held_buttons() const {
     std::vector<HeldButton> out;
     if (!lines_act()) {
