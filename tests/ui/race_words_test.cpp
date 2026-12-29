@@ -26,9 +26,9 @@ constexpr render::Size kButton{123, 45};
 constexpr std::uint8_t kInk = 40, kGold = 41, kGrey = 42;
 constexpr std::uint8_t kPortrait = 35;  // no button uses it; the letters' colour, and found before kInk
 
-// The plate: every row has its own shade, 1 to 30.
+// The plate: 1 to 30, a shade more in every row where words stand.
 std::uint8_t plate(std::int32_t y) {
-    return static_cast<std::uint8_t>(1 + y * 29 / 44);
+    return static_cast<std::uint8_t>(std::clamp(y - 8, 1, 30));
 }
 
 std::shared_ptr<const render::Sprite> sprite(std::vector<std::uint8_t> bytes, render::Size size = kButton) {
