@@ -204,13 +204,16 @@ CommandResult run_campaign_stars(const CommandContext& ctx) {
     if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
         return usage_error(std::move(error));
     }
-    const auto language = args.has("--language") ? data_language_of(args.value("--language")) : DataLanguage::english;
+    auto language = args.has("--language") ? data_language_of(args.value("--language")) : DataLanguage::english;
     if (args.positional.size() != 1 || !language) {
         return usage_error("expected one saved game: campaign stars SAVE [--find NAME] [--language en|de|fr|es|it]");
     }
     const auto loaded = save::load_save_with_sidecar(content::from_utf8(args.positional[0]));
     if (!loaded) {
         return failure("bad-save", loaded.error().message);
+    }
+    if (!args.has("--language") && loaded->sidecar && loaded->sidecar->names_language) {
+        language = loaded->sidecar->names_language;  // the save says it itself (#2149)
     }
     const std::string search = small(std::string{args.value("--find")});
     CommandResult out;
