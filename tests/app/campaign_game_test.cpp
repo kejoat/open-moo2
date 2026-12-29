@@ -1264,8 +1264,8 @@ TEST_CASE("campaign runs: the names of a run keep their letters with other data 
           "[app][campaign][runs][names]") {
     Game g = running_game("campaign-run-letters", save::SidecarMode::modern);
     const fs::path data = g.options.data_dir;
-    fs::copy_file(data / "ESTRINGS.LBX", data / "ESTRGERM.LBX");
-    fs::copy_file(data / "HESTRNGS.LBX", data / "HGSTRNGS.LBX");
+    fs::copy_file(data / "ESTRINGS.LBX", data / "ESTRGERM.LBX", fs::copy_options::overwrite_existing);
+    fs::copy_file(data / "HESTRNGS.LBX", data / "HGSTRNGS.LBX", fs::copy_options::overwrite_existing);
     const auto speaks = [&](DataLanguage language) {
         g.session.assets.reset();
         g.session.files = std::make_unique<content::DataFiles>(data);
