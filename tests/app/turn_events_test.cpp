@@ -450,3 +450,29 @@ TEST_CASE("turn events: the cut line of an older save stands for the long messag
     CHECK(known.empty());
     CHECK_FALSE(openmoo2::app::take_known_line(known, event));
 }
+
+TEST_CASE("turn events: fleets that stay while the log is off are not new later (#2224)", "[app][log]") {
+    for (const bool seat : {false, true}) {
+        INFO("seat " << seat);
+        app::Session s = game();
+        s.comforts.message_log = false;
+        const auto turn = [&] { seat ? app::record_seat_events(s) : app::record_turn_events(s); };
+        place(s, 0, kHome);
+        turn();
+        CHECK(fleet_lines(s).empty());  // neither a line later nor a stop of a run
+        CHECK(s.log.size() == 0);
+        place(s, save::kShipFreeMode, kHome);  // it leaves
+        turn();
+        place(s, 0, kHome);
+        CHECK(fleet_lines(s).size() == 1);  // and coming back it is news
+    }
+    // The end of a turn of several humans is for all of them: each hears of the fleet when they sit down.
+    app::Session s = game();
+    s.comforts.message_log = false;
+    auto seats = std::make_shared<save::SaveFile>(*s.save);
+    save::set_game_mode(*seats, save::GameMode::hotseat);
+    s.save = std::move(seats);
+    place(s, 0, kHome);
+    app::record_turn_events(s);
+    CHECK(s.log.seen_fleets.empty());
+}
