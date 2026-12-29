@@ -164,9 +164,10 @@ struct BuildScreenState {
     // A window was open over the screen since it opened: the original then drew the landscape again with the blend
     // tables of this screen's palette, not the colony's, so a few translucent pixels look different from then on.
     bool redrawn = false;
-    std::uint32_t frame = 0;  // screen ticks (60 Hz): the design under the pointer blinks in DESIGN mode
-    bool fill = false;        // DESIGN shows FILL and fills the free designs (#1053, Remake)
-    std::string fill_line{};  // the quiet line below the ship list while the pointer is on DESIGN; empty = none
+    bool after_design = false;  // it came back from the design screen: the blend tables are the colony's (#2127)
+    std::uint32_t frame = 0;    // screen ticks (60 Hz): the design under the pointer blinks in DESIGN mode
+    bool fill = false;          // DESIGN shows FILL and fills the free designs (#1053, Remake)
+    std::string fill_line{};    // the quiet line below the ship list while the pointer is on DESIGN; empty = none
 };
 
 // The sorted building list of the screen: trade goods, housing, then the ids sorted by name.

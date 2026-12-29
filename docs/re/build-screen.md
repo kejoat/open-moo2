@@ -209,8 +209,8 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
   shows what a click does now: the text E 0x101 and the outline in colour 0xEF.
 - **After a click in the queue** the panel tells about the item that stands under the pointer now, also when two items changed places (*verified* 2026-12-27, #1756).
 - **The panel shows what lies under the pointer in every pass**, moved or not (*verified* 2026-12-28, #2127): when the screen opens, after the design screen
-  (which opens this one anew and keeps only the list and the AUTO BUILD flag) and when an item is taken out under it. After the design screen, and when a ship leaves the
-  list, the landscape is drawn again with this screen's blend tables, as after a box.
+  (which opens this one anew and keeps only the list and the AUTO BUILD flag) and when an item is taken out under it. When a ship leaves the list, the landscape is drawn
+  again with this screen's blend tables, as after a box.
 - **DESIGN mode:** the design under the pointer blinks, 30 ticks of the 18.2 Hz timer bright and 30 dim.
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
@@ -303,6 +303,8 @@ original does not make new tables when it opens this screen. The landscape is dr
 
 - opened from the colony screen: the tables of the colony palette;
 - opened from the colonies list: the tables of that list's palette (`COLSUM.LBX` 0);
+- back from the design screen: the tables of the colony palette, whoever opened this screen first: coming from there the original fades out, loads the colony's colours and makes new tables (0xC5C85, 0xBF55A;
+  @@SEEN@@, #2127);
 - after any window stood over the screen (question, notice, REFIT popup) the landscape is drawn again, now with the tables of the **build
   frame's own palette** (`COLBLDG.LBX` 0). Behind the REFIT popups this is seen already while they are open.
 

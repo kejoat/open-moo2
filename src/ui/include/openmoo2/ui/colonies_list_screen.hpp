@@ -178,8 +178,8 @@ struct ColoniesListState {
     Box box = Box::none;
     render::Point pointer{};  // where the carried colonists are drawn
     std::uint32_t pass = 0;   // drawing passes: the scanned star and the line to it move with them
-    // Classic under the box about a departure: the list in which `carried` are still in hand. They hang where they were
-    // put down, with the arrow, and the lines are drawn over them. Null = nobody hangs.
+    // Classic under a question or the box about a departure: the list in which `carried` are still in hand. They hang
+    // where they were put down, with the arrow, and the lines are drawn over them. Null = nobody hangs.
     const sim::ColoniesListView* hanging = nullptr;
     // Classic, after a drop on a job without a question: the list of before stays and the new lines, icons and growth
     // are drawn over it without a clean background (#1755). Null = a clean background.
