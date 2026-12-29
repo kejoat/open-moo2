@@ -516,3 +516,17 @@ TEST_CASE("comfort settings: Classic has the original's music whatever the Remak
     CHECK(effective_comfort_settings(all, false).music_choice == MusicChoice::all);
     CHECK(effective_comfort_settings(all, true).music_choice == MusicChoice::original);
 }
+
+TEST_CASE("pointer size: kept in the file, 100 in Classic (#2425)", "[core][settings][classic]") {
+    CHECK(default_comfort_settings().pointer_size == 100);
+    ComfortSettings s;
+    s.pointer_size = 200;
+    CHECK(parse_comfort_settings(format_comfort_settings(s)).settings.pointer_size == 200);
+    CHECK(effective_comfort_settings(s, false).pointer_size == 200);
+    CHECK(effective_comfort_settings(s, true).pointer_size == 100);
+    for (const char* wrong : {"49", "401", "large"}) {
+        const ComfortParse p = parse_comfort_settings(std::string{"pointer_size = "} + wrong);
+        CHECK(p.settings.pointer_size == 100);
+        CHECK(p.warnings.size() == 1);
+    }
+}

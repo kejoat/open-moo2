@@ -241,6 +241,8 @@ public:
     // The pointer cursor number (ui/pointer.hpp: 1..20, kPointerNone = none) at a screen pixel. The original's screens
     // register regions with a cursor number each (the last matching region wins); the default is the normal pointer.
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
+    // Which point of the original's picture with this number clicks here, right and down from its corner.
+    [[nodiscard]] virtual std::int32_t pointer_hot(int /*number*/) const noexcept { return 0; }
     // By the screen stack: the system draws the pointer (the Remake's default) and not one of the original's pictures.
     void set_system_pointer(bool on) {
         if (on != system_pointer_) {

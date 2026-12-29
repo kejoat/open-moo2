@@ -40,6 +40,10 @@ inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
 // the target are cut). Returns false and draws nothing for a number outside 1..kPointerCount.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,
                   render::Point at) noexcept;
+// The same in another size (Remake, #2425): `percent` of the picture, with whole pixels. The point `hot` right and down
+// from `at` is the one that clicks (Screen::pointer_hot); it shows the same dot of the picture at every size.
+bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number, render::Point at,
+                  int percent, std::int32_t hot) noexcept;
 
 // The pointer of a screen (docs/re/mouse-pointer.md "The pictures of each screen"). Most take the images of one of the
 // palettes of the font archive; others have a small picture of their own, which stands here for every number. nullptr

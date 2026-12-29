@@ -22,6 +22,13 @@ constexpr std::array<SettingChoice, 4> kAnimationChoices{{{50, {"Slow", "Langsam
                                                           {100, {"Normal", "Normal"}},
                                                           {150, {"Fast", "Schnell"}},
                                                           {200, {"Faster", "Sehr schnell"}}}};
+constexpr std::array<SettingChoice, 7> kPointerSizes{{{75, {"75%", "75 %"}},
+                                                      {100, {"100%", "100 %"}},
+                                                      {125, {"125%", "125 %"}},
+                                                      {150, {"150%", "150 %"}},
+                                                      {200, {"200%", "200 %"}},
+                                                      {300, {"300%", "300 %"}},
+                                                      {400, {"400%", "400 %"}}}};
 constexpr std::array<SettingChoice, kAutosaveSlotsMax> kSlotChoices{{{1, {"1", "1"}},
                                                                      {2, {"2", "2"}},
                                                                      {3, {"3", "3"}},
@@ -349,6 +356,10 @@ std::vector<SettingRow> make_rows() {
          "Das Tempo von allem, was sich bewegt oder blinkt. Normal = wie im Original. Filme behalten ihr eigenes "
          "Tempo."},
         kAnimationChoices, &ComfortSettings::animation_speed));
+    rows.push_back(choice_row("pointer_size", {"Size of the pointer", "Größe des Mauszeigers"},
+        {"How large the mouse pointer is. 100% = as your system or the original game shows it.",
+         "Wie groß der Mauszeiger ist. 100 % = so, wie dein System oder das Originalspiel ihn zeigt."},
+        kPointerSizes, &ComfortSettings::pointer_size));
     rows.push_back(switch_row("video_letterbox", {"Enlarge the films", "Filme vergrößern"},
         {"The intro and the endings are as large as the window allows. Off = the size of the original.",
          "Intro und Endfilme sind so groß, wie das Fenster es zulässt. Aus = Größe wie im Original."},

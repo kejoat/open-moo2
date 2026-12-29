@@ -21,6 +21,7 @@
 #include "openmoo2/platform/session_end.hpp"
 #include "openmoo2/render/monitor_look.hpp"
 #include "sdl_error.hpp"
+#include "system_pointer.hpp"
 
 namespace openmoo2::platform {
 namespace {
@@ -34,6 +35,9 @@ struct RendererDeleter {
 };
 struct TextureDeleter {
     void operator()(SDL_Texture* t) const noexcept { SDL_DestroyTexture(t); }
+};
+struct CursorDeleter {
+    void operator()(SDL_Cursor* c) const noexcept { SDL_DestroyCursor(c); }
 };
 
 // A resolution in pixels (some systems count modes in larger points).
@@ -228,10 +232,11 @@ struct Window::Impl {
     bool key_repeat = false;
     TextKeys text;
     bool pointer_visible = true;
-    bool ctrl = false;              // Ctrl is down, as far as the events have been read
-    bool minimised_unseen = false;  // a test run says that the window is minimised
-    bool never_seen = false;        // WindowOptions::unseen
-    std::int32_t wheel_rest = 0;    // 120ths of a row that make no whole row yet
+    std::unique_ptr<SDL_Cursor, CursorDeleter> pointer;  // a picture of ours; null = the system's arrow
+    bool ctrl = false;                                   // Ctrl is down, as far as the events have been read
+    bool minimised_unseen = false;                       // a test run says that the window is minimised
+    bool never_seen = false;                             // WindowOptions::unseen
+    std::int32_t wheel_rest = 0;                         // 120ths of a row that make no whole row yet
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
     detail::MonitorPasses passes;
@@ -1114,6 +1119,34 @@ void Window::set_system_pointer_visible(bool visible) {
     } else {
         detail::warn_sdl_error(visible ? "SDL_ShowCursor" : "SDL_HideCursor", "");
     }
+}
+
+void Window::set_pointer_picture(const render::Rgba32Image& picture, render::Point hot) {
+    std::unique_ptr<SDL_Cursor, CursorDeleter> next;
+    if (picture.size.w > 0 && picture.size.h > 0) {
+        // SDL only reads the pixels and copies them.
+        const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> pixels{
+            SDL_CreateSurfaceFrom(picture.size.w, picture.size.h, SDL_PIXELFORMAT_RGBA32,
+                                  const_cast<std::uint8_t*>(picture.bytes.data()), static_cast<int>(picture.pitch())),
+            SDL_DestroySurface};
+        next.reset(pixels ? SDL_CreateColorCursor(pixels.get(), hot.x, hot.y) : nullptr);
+        if (!next) {  // the arrow of the system stays, the game goes on
+            detail::warn_sdl_error("SDL_CreateColorCursor", std::format("{}x{}", picture.size.w, picture.size.h));
+        }
+    }
+    if (!SDL_SetCursor(next ? next.get() : SDL_GetDefaultCursor())) {
+        detail::warn_sdl_error("SDL_SetCursor", std::format("{}x{}", picture.size.w, picture.size.h));
+    }
+    OPENMOO2_LOG_DEBUG("platform", "pointer picture {}x{}, clicks at {},{}", picture.size.w, picture.size.h, hot.x,
+                       hot.y);
+    impl_->pointer = std::move(next);  // the one before goes only now, when it is not shown any more
+}
+
+std::int32_t Window::system_pointer_side() const {
+    const float scale = SDL_GetWindowDisplayScale(impl_->window.get());
+    const float density = SDL_GetWindowPixelDensity(impl_->window.get());
+    const float times = scale > 0.0F && density > 0.0F ? scale / density : 1.0F;
+    return static_cast<std::int32_t>(std::lround(static_cast<float>(detail::chosen_pointer_side()) * times));
 }
 
 DisplayControl& Window::display() noexcept {
