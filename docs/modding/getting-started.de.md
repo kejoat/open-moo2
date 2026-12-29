@@ -86,11 +86,13 @@ liegt. Welche Zahlen es gibt:
 openmoo2-tool mod rules council
 ```
 
-**4. Ausprobieren.** Starte das Spiel damit, ohne etwas zu installieren:
+**4. Ausprobieren.** Starte das Remake mit deinem Mod, ohne ihn zu installieren:
 
 ```
-openmoo2 --mod often-council
+openmoo2 --modern --mod often-council
 ```
+
+`--modern` steht da für den Fall, dass in deinen Einstellungen Classic gewählt ist, das Mods ablehnt.
 
 Beginne ein neues Spiel. Das Fenster mit den Regeln nennt den Mod links. (Im Fenster Mods stehen die Schalter in so einem Lauf fest.)
 
@@ -100,14 +102,18 @@ Beginne ein neues Spiel. Das Fenster mit den Regeln nennt den Mod links. (Im Fen
 openmoo2-tool mod pack often-council often-council.ommod
 ```
 
-Jedes Zip-Programm kann es auch: Packe den **Inhalt** des Ordners (`mod.json` muss ganz oben liegen, nicht in einem Ordner) und ändere die Endung von
-`.zip` in `.ommod`.
+Ein Zip-Programm kann es auch: Packe den **Inhalt** des Ordners (`mod.json` muss ganz oben liegen, nicht in einem Ordner), nur die Dateien des Mods (keine
+`desktop.ini`, `Thumbs.db` oder Dateien deines Editors), ändere die Endung von `.zip` in `.ommod` und prüfe diese Datei mit `mod check`. `mod pack` ist der sicherere Weg.
 
 Wer die Datei bekommt, legt sie in den Ordner `mods` und schaltet sie im Hauptmenü im Fenster Mods ein. Das ist unter Windows
 `%APPDATA%\OpenMOO2\mods`, unter Linux `~/.local/share/OpenMOO2/mods` und bei einer portablen Kopie `userdata\mods` daneben; das Fenster legt den Ordner an,
-wenn es zum ersten Mal geöffnet wird. Auch dein Ordner `often-council` darf dort liegen, solange du daran arbeitest.
+wenn es zum ersten Mal geöffnet wird. Ein eigener Ordner für deine Spielstände verschiebt ihn nicht. Auch dein Ordner `often-council` darf dort liegen, solange du daran arbeitest.
 
-**6. Eine neue Version:** Erhöhe `version` und packe noch einmal. Laufende Spiele behalten die Zahlen, mit denen sie begonnen haben.
+**6. Eine neue Version:** Erhöhe `version` und packe noch einmal, mit `--force`, das die alte Datei ersetzt. Laufende Spiele behalten die Zahlen, mit denen sie begonnen haben.
+
+```
+openmoo2-tool mod pack often-council often-council.ommod --force
+```
 
 **Ein zweiter Mod:** Kopiere den Ordner und gib der Kopie eine eigene `id`.
 
