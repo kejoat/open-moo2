@@ -75,6 +75,9 @@ The **screen title** is a paragraph (0x1031C6: x 235, y 309, 194 x 17, centred):
 line. A line may end where its last letter fits, without the space behind that letter, so a long title is a little wider than a queue line may be (*verified*
 2026-12-27, #1757).
 
+The **panel title** is squeezed only for buildings, trade goods, housing, androids, colony ship, outpost ship, the largest hull class and a repeat marker; the names of the transport, the freighters,
+the spy, designs and ships are printed as they are and may run into the frame (0xB3328; *verified* with the Spanish transport, 2026-12-29, #2423). Classic does the same, the Remake squeezes all.
+
 A **single text** that is too long (panel title, queue line) is squeezed instead: first its blanks get narrower, then the space
 between the letters, then the next smaller font is taken (`render::squeezed_style`).
 

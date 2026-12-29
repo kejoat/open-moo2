@@ -790,11 +790,18 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     const render::Point picture_centre = moved(kBuildSpyCentre, dx);
     std::int32_t line = 0;
     const auto line_y = [&]() { return kBuildPanelTop + kPanelLinePitch * line; };
-    draw_left(surface, fonts, make_style(fonts, 4, kBright), {panel_x, line_y()},
-              fresh != nullptr
-                  ? art.texts.queue_name(view, editor.queue(), slot, editor.made_before(static_cast<int>(slot)))
-                  : art.texts.item_name(view, code),
-              title_width);
+    const std::string title =
+        fresh != nullptr ? art.texts.queue_name(view, editor.queue(), slot, editor.made_before(static_cast<int>(slot)))
+                         : art.texts.item_name(view, code);
+    // 1.31 squeezes only some titles: a long name of these runs into the frame (0xB3328, #2423). Classic does the same.
+    const bool runs_on =
+        view.ships_at_click && (fresh != nullptr || code <= kDesignSlotFirst || code == sim::kQueueTransport ||
+                                code == sim::kQueueFreighters || code == sim::kQueueSpy);
+    if (runs_on) {
+        render::draw_text(surface.pixels(), fonts, make_style(fonts, 4, kBright), {panel_x, line_y()}, title, nullptr);
+    } else {
+        draw_left(surface, fonts, make_style(fonts, 4, kBright), {panel_x, line_y()}, title, title_width);
+    }
     line += 2;
     if (code == sim::kQueueRepeat) {
         draw_marker_panel(surface, art, art.texts.item_name(view, code), dx);
