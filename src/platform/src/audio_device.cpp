@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "openmoo2/core/log.hpp"
+#include "sound_share.hpp"
 
 namespace openmoo2::platform {
 namespace {
@@ -24,13 +25,13 @@ public:
     ~SdlAudioDevice() override {
         close_stream();
         if (inited_) {
-            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+            detail::give_back_sound();
         }
     }
 
     // False with the SDL error when the audio subsystem cannot start.
     bool init(std::string& error) {
-        if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        if (!detail::take_sound()) {
             error = std::format("SDL_InitSubSystem(SDL_INIT_AUDIO) failed: {}", SDL_GetError());
             return false;
         }

@@ -20,6 +20,7 @@
 #include "openmoo2/audio/rear_music.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/platform/spatial_mixer.hpp"
+#include "sound_share.hpp"
 
 namespace openmoo2::platform {
 namespace {
@@ -33,7 +34,7 @@ constexpr float kHeadroom = 64.0F;
 
 // Starts SDL's sound; every caller that got true gives its share back.
 bool start_sound() {
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+    if (detail::take_sound()) {
         return true;
     }
     OPENMOO2_LOG_WARN("platform", "SDL_InitSubSystem(audio) failed: {}; playing without sound", SDL_GetError());
@@ -277,7 +278,7 @@ struct SoundOutput::Device {
             id = 0;
         }
         if (std::exchange(subsystem, false)) {
-            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+            detail::give_back_sound();
         }
     }
     static std::vector<Device*>& all() {
@@ -432,7 +433,7 @@ struct AudioStream::Impl {
         close_stream();
         if (subsystem) {
             OPENMOO2_LOG_DEBUG("platform", "audio stream: the audio subsystem stops");
-            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+            detail::give_back_sound();
             subsystem = false;
         }
     }
