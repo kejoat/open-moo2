@@ -10,6 +10,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "sharp_layer.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -213,7 +214,11 @@ const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render
         }
     }
     if (pointer && pointer->images != nullptr) {
-        draw_pointer_rgba(picture_, *pointer, palette);
+        if (pointer->percent == 100) {
+            draw_pointer_rgba(picture_, *pointer, palette);
+        } else {
+            lay_pointer(picture_, *pointer, palette, 0, 0, 1);
+        }
     }
     return picture_;
 }
