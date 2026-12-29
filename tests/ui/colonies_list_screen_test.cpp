@@ -809,6 +809,46 @@ TEST_CASE("colonies list screen: no refusal of a journey shows the colonists in 
     CHECK(screen.state().box == Box::none);
 }
 
+TEST_CASE("colonies list screen: under a question Classic's lines lie over the colonists in hand (#2126)",
+          "[ui][colonies][classic]") {
+    struct Question final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::pop(); }
+        void draw(ui::Surface&) override {}
+    };
+    const auto art = test_art();
+    sim::ColoniesListView all = colonies_with_people();
+    for (sim::ColoniesListRow& line : all.rows) {
+        if (line.colony != 104) {
+            line.view.pops = {{.race = 0, .job = 1}};
+        }
+    }
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ColoniesListScreen screen(all, art, nullptr);
+        screen.set_original(classic);
+        screen.set_colonist_handlers(
+            {.pick_up = [&](ui::CarriedColonists c) -> std::optional<ui::ColoniesListScreen::Update> {
+                 sim::ColoniesListView view = all;
+                 view.rows[4].view.pops[c.pop].employed = false;
+                 return ui::ColoniesListScreen::Update{.view = std::move(view), .art = art};
+             },
+             .drop = [](ui::CarriedColonists, std::uint16_t, std::int8_t, const auto&,
+                        const auto&) { return ui::Transition::push(std::make_unique<Question>()); }});
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
+        REQUIRE(screen.state().carried);
+        screen.handle(mouse(ui::InputEvent::Type::mouse_move, 240, 50));
+        ui::Surface surface;
+        screen.draw(surface);
+        CHECK(surface.pixels().at({255, 50}) == 40);  // in hand he is over the worker of the line
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 240, 50));
+        REQUIRE(screen.state().box == ui::ColoniesListState::Box::question);
+        screen.draw(surface);
+        CHECK(surface.pixels().at({255, 50}) == (classic ? 41 : 40));
+        CHECK(surface.pixels().at({270, 50}) == 40);  // beside the worker he stays visible
+    }
+}
+
 TEST_CASE("colonies list screen: the help of every place; the Remake keeps the names for the planet (#251, #258)",
           "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
