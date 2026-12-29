@@ -141,6 +141,7 @@ struct RemakeSave {
     std::string invader_prices{};        // the invaders' tables (is_invader_prices), empty = the rule values (#223)
     std::uint32_t turn_calculation = 0;  // `turns`: Sidecar::turn_calculation
     std::optional<DataLanguage> names_language{};  // `names`: Sidecar::names_language
+    bool names_unknown = false;                    // the same with the word `unknown`
     std::vector<std::pair<std::string, std::string>> game_unknown{};
     // RAND
     std::string generator{std::string{kRemakeGenerator}};

@@ -353,6 +353,15 @@ TEST_CASE("remake save: the language of the names holds for the date beside it (
         CHECK(remake_settings_sidecar(*read).names_language == said);
         CHECK(to_game_save(*read).value() == to_game_save(saved).value());
     }
+    // That nobody knows it holds for every date, and is written again.
+    for (const std::uint32_t at : {date, date + 10}) {
+        const auto read = parse_remake_save(with_turns_line(bytes, std::format("unknown {}", at), "names"), "s.omsave");
+        REQUIRE(read.has_value());
+        CHECK_FALSE(read->names_language.has_value());
+        CHECK(read->names_unknown);
+        CHECK(remake_settings_sidecar(*read).names_unknown);
+        CHECK(serialized(*read) == with_turns_line(bytes, std::format("unknown {}", date), "names"));
+    }
     for (const char* bad : {"", "fr", "fr x", "fr "}) {
         INFO("names [" << bad << "]");
         CHECK_FALSE(parse_remake_save(with_turns_line(bytes, bad, "names"), "s.omsave").has_value());
