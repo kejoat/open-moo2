@@ -664,6 +664,115 @@ TEST_CASE("rules: the guide keeps the place and the settlers that an answer of a
     playable(work->document());
 }
 
+namespace {
+
+// A map whose event ends it with a result of its own, and a second event that shows a scene giving the same one.
+std::unique_ptr<Work> two_givers() {
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(*effect_form("end_map")); });
+    const Path ends{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
+    const Slot& outcome = *effect_form("end_map")->slot("outcome");
+    const auto results = choices_for(base->document(), kMap, ends, outcome, {}, false);
+    step(*base, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
+    return with_answer(*base, part_at(*base, ends));
+}
+void take_out(Work& work, std::size_t trigger) {
+    step(work, [&](const RuleEdit& e) { return e.remove({std::string{"triggers"}, trigger}); });
+}
+
+}  // namespace
+
+TEST_CASE("rules: a way goes with the last one that can give its result, in either order", "[editor][rules]") {
+    for (const std::size_t first : {std::size_t{0}, std::size_t{1}}) {
+        INFO("first " << first);
+        const auto work = two_givers();
+        const std::size_t links = parts(*work, "links");
+        take_out(*work, first);
+        CHECK(parts(*work, "links") == (first == 0 ? links : links - 1));
+        take_out(*work, 0);
+        CHECK(parts(*work, "links") == links - 1);
+    }
+}
+
+TEST_CASE("rules: a scene that is shown again gets the way of its result back", "[editor][rules]") {
+    const auto work = two_givers();
+    const std::size_t links = parts(*work, "links");
+    take_out(*work, 1);  // the showing
+    take_out(*work, 0);  // the ending
+    REQUIRE(parts(*work, "links") == links - 1);
+    step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); });
+    CHECK(parts(*work, "links") == links);
+    playable(work->document());
+}
+
+// Each way the game's check counts a scene as shown, on its own: the map then keeps the way of the answer's result.
+TEST_CASE("rules: a scene counts as shown in each of five ways", "[editor][rules]") {
+    enum class Shown { briefing, start, goal, answer_to, answer_effect };
+    const std::string shows = R"({"do": "scene", "scene": "talk"})";
+    for (const Shown way : {Shown::briefing, Shown::start, Shown::goal, Shown::answer_to, Shown::answer_effect}) {
+        INFO("way " << static_cast<int>(way));
+        const auto base = new_work();
+        const bool led_on = way == Shown::answer_to || way == Shown::answer_effect;
+        // Only "talk" gives the result; "first" leads on to it.
+        std::string scenes = R"([{"id": "talk", "room": {"scene": "council"}, "talk": [{"text": "talk.one"}],
+            "answers": [{"id": "yes", "text": "talk.one", "then": [{"do": "end_map", "outcome": "another_end"}]}]})";
+        if (led_on) {
+            const std::string answer =
+                way == Shown::answer_to ? std::string{R"("to": "talk")"} : "\"then\": [" + shows + "]";
+            scenes += R"(, {"id": "first", "room": {"scene": "council"}, "talk": [{"text": "talk.one"}],
+                "answers": [{"id": "on", "text": "talk.one", )" +
+                      answer + "}]}";
+        }
+        std::vector<Command> commands{
+            insert_value({std::string{"campaign.json"}, std::string{"scenes"}}, json(scenes + "]")),
+            insert_value({std::string{"text/en.json"}, std::string{"talk.one"}}, text_value("Listen!"))};
+        if (way == Shown::briefing) {
+            commands.push_back(
+                set_value(in_file(*base, {std::string{"briefing"}, std::string{"scene"}}), text_value("talk")));
+        } else if (way == Shown::goal) {
+            commands.push_back(set_value(in_file(*base, {std::string{"goals"}, std::size_t{0}, std::string{"then"}}),
+                                         json("[" + shows + "]")));
+        } else {
+            const std::string first = led_on ? R"({"do": "scene", "scene": "first"})" : shows;
+            commands.push_back(set_value(in_file(*base, {std::string{"at_start"}}), json("[" + first + "]")));
+        }
+        const auto work = by_hand(*base, std::move(commands));
+        step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("end_map")); });
+        const Path ends{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
+        const Slot& outcome = *effect_form("end_map")->slot("outcome");
+        const auto results = choices_for(work->document(), kMap, ends, outcome, {}, false);
+        step(*work, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
+        const std::size_t links = parts(*work, "links");
+        take_out(*work, 0);
+        CHECK(parts(*work, "links") == links);
+    }
+}
+
+TEST_CASE("rules: a scene of another map does not hold the places of this one", "[editor][rules]") {
+    const auto base = new_work();
+    const Work::Did added = base->add_station("add", StationKind::map, "map");
+    REQUIRE(added.fault.en.empty());
+    const std::string second = added.station;
+    const Form& holds = *condition_form("owns_star");
+    const auto goal = [&](const RuleEdit& e) { return e.add_goal(holds); };
+    step(*base, goal);
+    REQUIRE(base->change_rules("s", second, goal).fault.en.empty());
+    const Path when{std::string{"goals"}, std::size_t{1}, std::string{"when"}};
+    const std::string id = part_at(*base, when).find("place")->string;
+    REQUIRE(base->type_place("n", kMap, id, "Lantern").empty());
+    base->finish_typing();
+    // The second map shows the scene that names a place of this id.
+    const auto talking = with_answer(*base, json(R"({"do": "reveal_star", "place": ")" + id + R"("})"));
+    take_out(*talking, 0);
+    REQUIRE(talking->change_rules("s", second, [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); })
+                .fault.en.empty());
+    const std::size_t places = parts(*talking, "places");
+    const int old = static_cast<int>(part_at(*talking, {std::string{"places"}}).items.front().find("star")->integer);
+    step(*talking, [&](const RuleEdit& e) { return e.set_star(when, *holds.slot("place"), old == 11 ? 12 : 11); });
+    CHECK(part_at(*talking, when).find("place")->string == id);  // the same place moved, with its name
+    CHECK(parts(*talking, "places") == places);
+}
+
 TEST_CASE("rules: an event that wins the map is enough for a victory, a goal there must be", "[editor][rules]") {
     const auto work = new_work();
     Plan to = work->plan();

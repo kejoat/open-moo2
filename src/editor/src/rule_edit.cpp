@@ -478,43 +478,23 @@ public:
         return number_value(0);
     }
 
-    // What the scenes of the campaign name: an answer of a talk keeps what it speaks of, too.
+    // What the scenes that hold this map's parts name: an answer of a talk keeps what it speaks of, too.
     [[nodiscard]] std::set<std::string> talked_of(std::initializer_list<std::string_view> members) const {
-        const JsonValue* scenes = document_.find({std::string{kMain}, std::string{"scenes"}});
-        return scenes != nullptr ? named_by(*scenes, members) : std::set<std::string>{};
+        std::set<std::string> out;
+        for (const JsonValue* s : scenes_holding(*document_.find({std::string{kMain}}), node_, map)) {
+            out.merge(named_by(*s, members));
+        }
+        return out;
     }
 
-    // The results the answers can give in the scenes this map still shows: a way of the map waits for no other one.
-    // A map shows the scene of its briefing and those of its effects, and a talk leads on to others (scenes_on() of the
-    // game's check); a scene a condition asks about ("after") is not shown by that.
-    [[nodiscard]] std::set<std::string> results_heard() const {
-        std::set<std::string> shown, out;
-        const auto effects = [&](const JsonValue& part, std::string_view list) {
-            for (const JsonValue& e : list_in(part, list)) {
-                if (text_in(e, "do") == "scene") {
-                    shown.insert(text_in(e, "scene"));
-                }
-            }
-        };
-        if (const JsonValue* briefing = map.find("briefing")) {
-            shown.insert(text_in(*briefing, "scene"));
-        }
-        effects(map, "at_start");
-        for (const std::string_view list : {"goals", "triggers"}) {
-            for (const JsonValue& v : list_in(map, list)) {
-                effects(v, "then");
-            }
-        }
-        const JsonValue* scenes = document_.find({std::string{kMain}, std::string{"scenes"}});
-        for (std::size_t seen = 0; scenes != nullptr && seen != shown.size();) {
-            seen = shown.size();
-            for (const JsonValue& s : scenes->items) {
-                if (!shown.contains(text_in(s, "id"))) {
-                    continue;
-                }
+    // The results the answers can give in the scenes a map shows: a way of the map waits for no other one.
+    [[nodiscard]] std::set<std::string> results_heard(const JsonValue& of) const {
+        const std::vector<JsonValue>& scenes = list_in(*document_.find({std::string{kMain}}), "scenes");
+        const std::set<std::string> shown = scenes_shown(of, scenes);
+        std::set<std::string> out;
+        for (const JsonValue& s : scenes) {
+            if (shown.contains(text_in(s, "id"))) {
                 for (const JsonValue& answer : list_in(s, "answers")) {
-                    shown.insert(text_in(answer, "to"));
-                    effects(answer, "then");
                     out.merge(named_by(answer, {"outcome"}));
                 }
             }
@@ -597,15 +577,25 @@ private:
             for (const std::string& id : named_by(map, members)) {
                 was.erase(id);
             }
-            const bool results = *members.begin() == std::string_view{"outcome"};
-            for (const std::string& id : results ? results_heard() : talked_of(members)) {
+            for (const std::string& id : talked_of(members)) {
                 was.erase(id);
             }
             return was;
         };
-        for (const std::string& id : gone_from({"outcome"})) {
+        // The ways follow the results the map can give, itself or by an answer of a scene it shows: a result that
+        // comes gets its way, one that goes takes it along.
+        const std::set<std::string> heard = results_heard(before), hears = results_heard(map);
+        std::set<std::string> had = named_by(before, {"outcome"}), has = named_by(map, {"outcome"});
+        had.insert(heard.begin(), heard.end());
+        has.insert(hears.begin(), hears.end());
+        for (const std::string& id : has) {
+            if (!had.contains(id) && !list_in(map, "links").empty()) {
+                lead_result(id);
+            }
+        }
+        for (const std::string& id : had) {
             if (JsonValue* links = member_of(map, "links");
-                links != nullptr && id != "won" && id != "lost" && !script_) {
+                links != nullptr && !has.contains(id) && id != "won" && id != "lost" && !script_) {
                 std::erase_if(links->items,
                               [&](const JsonValue& l) { return text_in(l, "on") == id && only(l, {"on", "to"}); });
             }
