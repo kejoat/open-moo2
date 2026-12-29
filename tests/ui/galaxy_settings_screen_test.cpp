@@ -490,6 +490,63 @@ TEST_CASE("rules screen: a game with a wide galaxy of before shows its ratio and
     CHECK(screen.state().enabled == std::vector<std::string>{"opt.galaxy.wide_32_9"});
 }
 
+TEST_CASE("galaxy settings screen: the rows go from edge to edge of a wide window (#2464)", "[ui][rules][wide]") {
+    const std::size_t rows = sim::galaxy_settings().size() + 1;
+    CHECK(ui::galaxy_row_rect(0) == render::Rect{56, 56, 540, 18});  // as before at 640 x 480
+    for (const render::Size canvas : {render::Size{640, 480},
+                                      {640, 600},
+                                      {800, 600},
+                                      {854, 480},
+                                      {960, 540},
+                                      {1280, 540},
+                                      {1280, 720},
+                                      {1280, 960}}) {
+        CAPTURE(canvas.w, canvas.h);
+        Fixture f;
+        f.screen.set_canvas(canvas);
+        CHECK(f.screen.canvas_width() == canvas.w);
+        f.screen.offer_empires({.wanted = 5}, 1, {});
+        const render::Rect first = ui::galaxy_row_rect(0, canvas), help = ui::galaxy_help_rect(canvas);
+        // As far from both edges as the Rules window, and the text as wide as the names and values.
+        CHECK(first.x == 56 - std::clamp((canvas.w - 640) / 2, 0, 10));
+        CHECK(first.x + first.w == canvas.w - 44);
+        CHECK(help.x == first.x + 2);
+        CHECK(help.x + help.w == canvas.w - 54);
+        for (std::size_t row = 0; row < rows; ++row) {
+            const render::Rect at = ui::galaxy_row_rect(row, canvas), value = ui::galaxy_value_rect(row, canvas);
+            const render::Rect left = ui::galaxy_row_arrow_rect(row, 0, canvas);
+            const render::Rect right = ui::galaxy_row_arrow_rect(row, 1, canvas);
+            CHECK(right.x + right.w == at.x + at.w);
+            CHECK(left.x + left.w <= value.x);
+            CHECK(value.x + value.w <= right.x);
+            CHECK(at.y + at.h < (row + 1 < rows ? ui::galaxy_row_rect(row + 1, canvas).y : help.y));
+        }
+        CHECK(help.y + help.h <= ui::galaxy_button_rect(0, canvas).y);
+        // Every part is where it is drawn: arrows, value, the free middle of a row, the empires, the light, Accept.
+        f.screen.handle(click(ui::galaxy_row_arrow_rect(row_of(kPlanets), 1, canvas)));
+        f.screen.handle(click(ui::galaxy_value_rect(row_of(kStars), canvas)));
+        CHECK(f.screen.enabled().size() == 2);
+        f.screen.handle(click(ui::galaxy_row_rect(row_of(kShape), canvas)));
+        CHECK(f.screen.enabled().size() == 3);
+        CHECK(f.screen.mark_fields().chosen == ui::galaxy_row_rect(row_of(kShape), canvas));
+        const auto press = [&](render::Rect at) {
+            f.screen.handle(click(at));
+            f.screen.handle(click(at, ui::InputEvent::Type::mouse_up));
+        };
+        const auto players = f.screen.empires()->players();
+        press(ui::galaxy_arrow_rect(0, canvas));
+        CHECK(f.screen.empires()->players() == players - 1);
+        press(ui::galaxy_button_rect(2, canvas));
+        CHECK(f.done);
+    }
+    // A window that changes its size takes its buttons along.
+    Fixture f;
+    f.screen.set_canvas({1280, 720});
+    f.screen.set_canvas({640, 480});
+    f.press(2);
+    CHECK(f.done);
+}
+
 TEST_CASE("lost press: settings of the galaxy (#1507)", "[ui][lost-press]") {
     int acts = 0;
     lost_press::check<ui::GalaxySettingsScreen>(
