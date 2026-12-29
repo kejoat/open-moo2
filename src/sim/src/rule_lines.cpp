@@ -115,7 +115,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"fix.combat.jump_reach", "A jump reaches 20 squares for every ship, also for a fast one.",
      "Ein Sprung reicht bei jedem Schiff 20 Felder weit, auch bei einem schnellen."},
     {"fix.combat.keep_target", "Strong computer ships finish one enemy before they shoot at the next.",
-     "Starke Computerschiffe schießen auf einen Gegner, bis er zerstört ist, dann erst auf den nächsten."},
+     "Starke Computerschiffe zerstören erst einen Gegner, dann beschießen sie den nächsten."},
     {"fix.combat.last_ship_ends_turn", "With ship initiative the key T works for the last ship, too.",
      "Mit Schiffsinitiative wirkt die Taste T auch beim letzten Schiff."},
     {"fix.combat.lost_colony_retreat", "Ships that lose the colony they guard withdraw from its star.",
