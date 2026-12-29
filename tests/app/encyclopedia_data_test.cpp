@@ -6,8 +6,12 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -33,6 +37,7 @@
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/text_input.hpp"
+#include "openmoo2/ui/turning_picture.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -461,8 +466,11 @@ TEST_CASE("encyclopedia: technologies the running game leaves out", "[app][book]
                     std::ranges::find(whole->research.field_apps[static_cast<std::size_t>(field)],
                                       std::int32_t{p.record}) !=
                         whole->research.field_apps[static_cast<std::size_t>(field)].end()) {
-                    REQUIRE_FALSE(p.facts.empty());
-                    out.push_back(p.facts.back().value);
+                    const auto line = std::ranges::find_if(p.facts, [](const ui::BookFact& f) {
+                        return f.label == "Research:" || f.label == "Forschung:";
+                    });  // below it may stand what the technology gives (#2470)
+                    REQUIRE(line != p.facts.end());
+                    out.push_back(line->value);
                 }
             }
             return out;
@@ -514,10 +522,38 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                                 app::play_rules(session)->research.app_field[p.record] == sim::kUnreachableField;
             if (unused) {
                 ++out_of_reach;
-                CHECK(p.facts.size() == 1);
+                // What it gives may stand below, with what a part of a ship costs (#2470), but no field.
+                CHECK(std::ranges::none_of(p.facts, [](const ui::BookFact& f) {
+                    return f.label.starts_with("Field") || f.label.starts_with("Gebiet");
+                }));
             }
         }
         CHECK(out_of_reach == 8);
+        // The page of a technology says what it gives (#2470): the building with cost and upkeep, the part of a ship
+        // with its numbers, and the data's own short line where there is one.
+        const auto facts_named = [&b](ui::BookArea area, std::string_view one, std::string_view two) {
+            std::size_t n = 0;
+            for (const ui::BookPage& p : b.pages) {
+                n += p.area == area
+                         ? static_cast<std::size_t>(std::ranges::count_if(
+                               p.facts, [&](const ui::BookFact& f) { return f.label == one || f.label == two; }))
+                         : std::size_t{0};
+            }
+            return n;
+        };
+        CHECK(facts_named(ui::BookArea::technologies, "Building:", render::utf8_to_font_text("Gebäude:")) > 30);
+        const std::size_t parts = facts_named(ui::BookArea::technologies, "Ship part:", "Schiffsteil:");
+        CHECK(parts > 60);
+        CHECK(facts_named(ui::BookArea::ship_parts, "In short:", "Kurz:") > 60);
+        CHECK(facts_named(ui::BookArea::technologies, "In short:", "Kurz:") ==
+              facts_named(ui::BookArea::ship_parts, "In short:", "Kurz:"));
+        // Every technology, building and part stands in a category with a name (#2469).
+        for (const ui::BookPage& p : b.pages) {
+            INFO(p.name);
+            const bool sorted = ui::book_area_sorted(p.area);
+            CHECK(sorted == (p.group >= 0));
+            CHECK((!sorted || !b.groups.at(static_cast<std::size_t>(p.group)).empty()));
+        }
         std::size_t costs = 0;  // the tree writes the same unit (#876)
         for (const ui::TreeBranch& branch : app::tree_branches(session, b)) {
             for (const ui::TreeLine& line : branch.lines) {
@@ -794,4 +830,66 @@ TEST_CASE("encyclopedia: the names of its list have no blanks at an end and a cu
         dots = drawn(whole) == cut && drawn(whole.substr(0, whole.size() - 1)) != cut;
     }
     CHECK(dots);
+}
+
+// Every picture the book lets turn can be read, and what one of its passes costs in the largest window (#2471).
+TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_DIR)", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    const auto book = app::make_book(session);
+    REQUIRE(book.has_value());
+    const auto art = ui::load_metal_art(*session.assets);
+    REQUIRE(art.has_value());
+    std::set<int> apps;
+    std::chrono::steady_clock::duration loading{};
+    std::chrono::steady_clock::duration drawing{};
+    ui::EncyclopediaScreen screen(*art, *book, Language::english);
+    screen.set_canvas(ui::kBookLargest);
+    ui::Surface surface;
+    surface.set_size(ui::kBookLargest);
+    screen.set_turning(
+        [&](int app) {
+            const auto start = std::chrono::steady_clock::now();
+            auto picture = ui::load_turning_picture(*session.assets, app);
+            loading += std::chrono::steady_clock::now() - start;
+            INFO("technology " << app << ": " << (picture ? std::string{} : picture.error()));
+            REQUIRE(picture);
+            CHECK((*picture)->frames.size() == 30);
+            apps.insert(app);
+            return std::move(*picture);
+        },
+        nullptr);
+    for (std::size_t i = 0; i < (*book)->pages.size(); ++i) {
+        CHECK(((*book)->pages[i].turns > 0) == ((*book)->pages[i].picture != nullptr));
+        screen.open(i);
+        const auto start = std::chrono::steady_clock::now();
+        screen.draw(surface);
+        drawing += std::chrono::steady_clock::now() - start;
+        CHECK(screen.turning_frame().has_value() == ((*book)->pages[i].turns > 0));
+    }
+    CHECK(apps.size() > 190);
+    // The same page again and again, as while its picture turns: nothing is laid out anew.
+    screen.open((*book)->in_area(ui::BookArea::technologies).front());
+    screen.draw(surface);
+    constexpr std::size_t kAgain = 100;
+    const auto again = std::chrono::steady_clock::now();
+    for (std::size_t n = 0; n < kAgain; ++n) {
+        screen.tick();
+        screen.draw(surface);
+    }
+    const std::chrono::steady_clock::duration turning = std::chrono::steady_clock::now() - again;
+    const auto micros = [](std::chrono::steady_clock::duration d, std::size_t n) {
+        return std::chrono::duration_cast<std::chrono::microseconds>(d).count() / static_cast<std::int64_t>(n);
+    };
+    WARN("microseconds: reading a picture " << micros(loading, apps.size()) << " (some twice), drawing the window "
+                                            << micros(drawing, (*book)->pages.size()) << ", again while it turns "
+                                            << micros(turning, kAgain));
 }
