@@ -33,10 +33,10 @@ void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::i
 
 // The entry of this page under a point, -1 if none.
 int list_entry_at(const std::vector<InfoListEntry>& entries, std::size_t page, std::int32_t x, std::int32_t width,
-                  render::Point at) {
+                  render::Point at, std::int32_t below) {
     for (std::size_t k = 0; k < entries.size(); ++k) {
         const InfoListEntry& entry = entries[k];
-        if (entry.page == page && render::Rect{x, entry.y, width + 1, entry.height}.contains(at)) {
+        if (entry.page == page && render::Rect{x, entry.y, width + 1, entry.height + below}.contains(at)) {
             return static_cast<int>(k);
         }
     }
