@@ -6291,6 +6291,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     menu_host.keep_volumes = [&] { store_settings(); };
     // A key that presses a marked place sounds as the click it stands for.
     stack.on_mark_press([&](render::Point at) { play_click(stack.click_sound(at)); });
+    stack.on_kept_key([&](const ui::InputEvent& event) { play_click(stack.key_sound(event)); });
     Comforts comforts(options, session, stack, comfort);
     comforts.on_next_track([&game_audio] { game_audio.next_track(); });
     // A tip was told (#1053): it does not come again, nor in the next run.
