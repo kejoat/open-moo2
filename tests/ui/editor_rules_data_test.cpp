@@ -179,6 +179,15 @@ TEST_CASE("editor, goals and events: every word has room (needs MOO2_LBX_DIR)", 
                     press(Key::down);
                     screen.draw(surface);
                 }
+                // Every mistake and warning in the line at the bottom.
+                REQUIRE(desk->work->points().size() > 1);
+                for (std::size_t n = 0; n < desk->work->points().size(); ++n) {
+                    InputEvent next;
+                    next.key = Key::function;
+                    next.number = 8;
+                    (void)screen.handle(next);
+                    screen.draw(surface);
+                }
             }
         }
     }
