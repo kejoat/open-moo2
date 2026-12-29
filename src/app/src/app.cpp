@@ -5058,6 +5058,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     screen->set_designs_reader(read_designs);
     screen->set_buy_with([&session](const sim::SetBuildQueue& queue) { return buy_flow(session, queue); });
     screen->set_drop_endless(session.options.drop_endless_items);
+    screen->set_remake(session.program_is_remake());
     screen->set_refresh([&session, colony, from_colonies_list](ui::BuildScreen& shown) {
         auto next = load_build_screen(session, colony, from_colonies_list);
         if (!next) {

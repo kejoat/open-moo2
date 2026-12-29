@@ -1571,7 +1571,8 @@ int BuildScreen::pointer_cursor(render::Point /*at*/) const noexcept {
 // The notice of a ship item the colony cannot build: the original names what is missing.
 std::size_t BuildScreen::unbuildable_notice(std::int16_t code) const noexcept {
     if (code == sim::kQueueLargestHull) {
-        return kNoLargestHull;
+        // The list has the line only with the technology, so what is missing is the yard. 1.31 names the technology.
+        return remake_ ? kNoYard : kNoLargestHull;
     }
     const int slot = kDesignSlotFirst - code;
     if (slot >= 0 && slot < static_cast<int>(view_.refit_designs.size())) {
@@ -1798,6 +1799,9 @@ ClickSound BuildScreen::key_sound(const InputEvent& event) const {
 
 // Keys ('<' '>' 'e' 'b' 'r' 'd', Escape) and clicks.
 Transition BuildScreen::handle(const InputEvent& event) {
+    if (leaving_) {
+        return Transition::stay();  // OK or CANCEL is answered already, the screen closes with its next tick
+    }
     uncover();
     if (!art_) {
         return Transition::stay();

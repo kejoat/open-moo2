@@ -4,6 +4,7 @@
 // handler, verified there against the running game (appending, toggling buildings, moving, deleting, the bought slot).
 #include "openmoo2/ui/build_queue_editor.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace openmoo2;
@@ -682,6 +683,58 @@ TEST_CASE("build queue editor: in Classic the order tells when each new ship was
         CHECK(clicks[2] == made(kArk, 7));
         CHECK(clicks[3] == out(2));
         CHECK(clicks.back().kind == Kind::out);
+    }
+    SECTION("another design in the slot after many clicks: the order still fits") {
+        v.free_ship_records = 200;
+        ui::BuildQueueEditor many(v);
+        REQUIRE(many.click_ship(kArk) == ui::BuildNotice::none);
+        for (int i = 0; i < 100; ++i) {
+            REQUIRE(many.click_ship(-50) == ui::BuildNotice::none);
+            twice(many, 3);
+        }
+        REQUIRE(many.click_ship(-50) == ui::BuildNotice::none);
+        sim::DesignRecordBytes old{};
+        old[0] = 'Q';
+        REQUIRE(many.keep_design(0, old).has_value());
+        const sim::Command order{.player = 0, .order = many.command()};
+        const std::string text = sim::to_text(order);
+        CHECK(text.size() <= sim::kMostOrderText);
+        const auto back = sim::parse_command(text);
+        REQUIRE(back.has_value());
+        CHECK(*back == order);
+        const auto& sent = std::get<sim::SetBuildQueue>(order.order);
+        CHECK(sent.clicks.front() == made(kArk, 2));
+        CHECK(sent.clicks.back().place == 3);
+        CHECK(sent.clicks.back().design == old);
+    }
+    SECTION("hundreds of clicks where no ship is taken out right after its own click") {
+        v.free_ship_records = 200;
+        ui::BuildQueueEditor many(v);
+        REQUIRE(many.click_ship(-50) == ui::BuildNotice::none);
+        for (int i = 0; i < 1000; ++i) {
+            REQUIRE(many.click_ship(i % 2 == 0 ? kArk : std::int16_t{-50}) == ui::BuildNotice::none);
+            twice(many, 2);  // the one before it
+        }
+        const sim::Command order{.player = 0, .order = many.command()};
+        const std::string text = sim::to_text(order);
+        CHECK(text.size() <= sim::kMostOrderText);
+        const auto back = sim::parse_command(text);
+        REQUIRE(back.has_value());
+        CHECK(*back == order);
+        // Every `out` still names a ship that was made before it, once, and the list holds the last one.
+        std::vector<int> out_of;
+        int count = 0;
+        for (const sim::ShipClick& c : std::get<sim::SetBuildQueue>(order.order).clicks) {
+            if (c.kind == Kind::made) {
+                ++count;
+                CHECK((c.place == 2) == (c.place != sim::kQueueSlots));
+            } else {
+                CHECK(c.number < count);
+                CHECK(std::ranges::find(out_of, static_cast<int>(c.number)) == out_of.end());
+                out_of.push_back(c.number);
+            }
+        }
+        CHECK(static_cast<int>(out_of.size()) == count - 1);
     }
     SECTION("the Remake tells nothing: its ships get their numbers at OK, by the list") {
         v.ships_at_click = false;

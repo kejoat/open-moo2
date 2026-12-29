@@ -63,7 +63,9 @@
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
 //  16 2026-12-29, orders of a Classic game: a build list tells its clicks, and new ships get their numbers in that
-//     order (#2128). An order without them, from the Remake or from before, does what it did.
+//     order (#2128). An order without them, from the Remake or from before, does what it did. Under a switch which
+//     older recordings may hold (fix.design.largest_class_simple): the largest hull class needs a yard whatever stands
+//     in the sixth design slot, and only that.
 #include <cstdint>
 
 namespace openmoo2::sim {
