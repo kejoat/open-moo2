@@ -3,6 +3,8 @@
 #include "openmoo2/ui/race_words.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -185,6 +187,84 @@ std::size_t race_name_tier(std::string_view utf8, std::int32_t softness) {
     return kLetterTiers - 1;
 }
 
+namespace {
+
+// The plate without what is only the soft edge of a letter: darker than the clean metal above and below it. The ends of
+// a button shine, so the metal at the left and right says nothing about the middle (#2431).
+template <class Light>
+PixelImage without_soft_edges(const PixelImage& plate, const std::vector<bool>& clean, const Light& light) {
+    PixelImage out = plate;
+    const auto index = [&](std::int32_t x, std::int32_t y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(plate.size.w) + static_cast<std::size_t>(x);
+    };
+    // The light of the next clean metal in the column; nothing up to the rim: none.
+    const auto next = [&](std::int32_t x, std::int32_t y, std::int32_t step) -> std::optional<std::int32_t> {
+        for (y += step; y >= 0 && y < plate.size.h; y += step) {
+            if (clean[index(x, y)]) {
+                return light(plate.at(x, y));
+            }
+        }
+        return std::nullopt;
+    };
+    for (std::int32_t y = 0; y < plate.size.h; ++y) {
+        for (std::int32_t x = 0; x < plate.size.w; ++x) {
+            if (plate.at(x, y) < 0 || clean[index(x, y)]) {
+                continue;
+            }
+            const auto above = next(x, y, -1);
+            const auto below = next(x, y, 1);
+            if (above && below && light(plate.at(x, y)) < std::min(*above, *below)) {
+                out.set(x, y, PixelImage::kClear);
+            }
+        }
+    }
+    return out;
+}
+
+// The plate with its unknown places filled: from the row or from the column, whichever changes less from the known
+// pixel before the place to the one behind it, and is shorter; of the two the nearer one.
+template <class Light>
+PixelImage filled_up(const PixelImage& plate, const Light& light) {
+    struct Known {
+        std::int16_t colour = PixelImage::kClear;
+        std::int32_t far = 0;
+    };
+    const auto next = [&](render::Point p, render::Point step) {
+        Known out;
+        while (p.x >= 0 && p.y >= 0 && p.x < plate.size.w && p.y < plate.size.h && plate.at(p.x, p.y) < 0) {
+            p = {p.x + step.x, p.y + step.y};
+            ++out.far;
+        }
+        out.colour =
+            p.x >= 0 && p.y >= 0 && p.x < plate.size.w && p.y < plate.size.h ? plate.at(p.x, p.y) : PixelImage::kClear;
+        return out;
+    };
+    PixelImage out = plate;
+    for (std::int32_t y = 0; y < plate.size.h; ++y) {
+        for (std::int32_t x = 0; x < plate.size.w; ++x) {
+            if (plate.at(x, y) >= 0) {
+                continue;
+            }
+            std::int32_t least = 0;
+            for (const render::Point step : {render::Point{1, 0}, render::Point{0, 1}}) {
+                const Known a = next({x, y}, {-step.x, -step.y});
+                const Known b = next({x, y}, step);
+                if (a.colour < 0 || b.colour < 0) {
+                    continue;
+                }
+                const std::int32_t cost = std::abs(light(a.colour) - light(b.colour)) + a.far + b.far;
+                if (out.at(x, y) < 0 || cost < least) {
+                    least = cost;
+                    out.set(x, y, a.far <= b.far ? a.colour : b.colour);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 std::array<PixelImage, kRaceButtons> bare_race_buttons(const RaceSelectArt& art) {
     std::array<PixelImage, kRaceButtons> normal;
     std::array<std::vector<bool>, kRaceButtons> word;  // the pixels that belong to the word
@@ -228,8 +308,8 @@ std::array<PixelImage, kRaceButtons> bare_race_buttons(const RaceSelectArt& art)
     for (std::size_t from = 0; from < kRaceButtons; from += kColumn) {
         // The plate of the column: the brightest colour a button without a word at this place shows.
         PixelImage plate(size);
+        std::vector<bool> clean(word[from].size(), false);  // seen away from every word
         for (std::int32_t y = 0; y < size.h; ++y) {
-            std::vector<bool> clean(static_cast<std::size_t>(size.w), false);  // seen away from every word
             for (std::int32_t x = 0; x < size.w; ++x) {
                 for (std::size_t b = from; b < from + kColumn; ++b) {
                     const std::int16_t v = normal[b].at(x, y);
@@ -237,38 +317,15 @@ std::array<PixelImage, kRaceButtons> bare_race_buttons(const RaceSelectArt& art)
                         continue;
                     }
                     if (!near_word(b, x, y)) {
-                        clean[static_cast<std::size_t>(x)] = true;
+                        clean[index(x, y)] = true;
                     }
                     if (plate.at(x, y) < 0 || light(v) > light(plate.at(x, y))) {
                         plate.set(x, y, v);
                     }
                 }
             }
-            // Darker than the clean metal at both sides: the soft edge of a letter, no plate.
-            const auto clean_light = [&](std::int32_t x, std::int32_t step) {
-                while (x >= 0 && x < size.w && !clean[static_cast<std::size_t>(x)]) {
-                    x += step;
-                }
-                return x >= 0 && x < size.w ? light(plate.at(x, y)) : 0;
-            };
-            for (std::int32_t x = 0; x < size.w; ++x) {
-                if (plate.at(x, y) >= 0 && light(plate.at(x, y)) < std::min(clean_light(x, -1), clean_light(x, 1))) {
-                    plate.set(x, y, PixelImage::kClear);
-                }
-            }
-            // Under every word of the column: the nearest bare pixel of the row.
-            const PixelImage known = plate;
-            for (std::int32_t x = 0; x < size.w; ++x) {
-                for (std::int32_t d = 1; d < size.w && plate.at(x, y) < 0; ++d) {
-                    for (const std::int32_t u : {x - d, x + d}) {
-                        if (u >= 0 && u < size.w && known.at(u, y) >= 0) {
-                            plate.set(x, y, known.at(u, y));
-                            break;
-                        }
-                    }
-                }
-            }
         }
+        plate = filled_up(without_soft_edges(plate, clean, light), light);
         for (std::size_t b = from; b < from + kColumn; ++b) {
             for (std::int32_t y = 0; y < size.h; ++y) {
                 for (std::int32_t x = 0; x < size.w; ++x) {
