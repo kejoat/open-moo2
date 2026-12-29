@@ -10,6 +10,7 @@
 #include <set>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "field_stack.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
@@ -2111,4 +2112,25 @@ TEST_CASE("main menu: the keys of grey lines are silent (#2066)", "[ui][newgame]
         CHECK(menu.key_sound(key(ui::Key::character, letter)) == ui::ClickSound::field);
     }
     CHECK(menu.key_sound(key(ui::Key::character, 'n')) == ui::ClickSound::field);
+}
+
+// The Remake's right button never closed the introduction; Classic's does, when it is let go (#2437).
+TEST_CASE("picks again: the introduction closes with Classic's right button only", "[ui][newgame][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    using Type = ui::InputEvent::Type;
+    auto art = std::make_shared<ui::PicksAgainArt>();
+    art->sheet = custom_art();
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        auto made = std::make_unique<ui::PicksAgainScreen>(art, sim::CustomRace{}, ui::PicksAgainScreen::Accept{});
+        const ui::PicksAgainScreen& screen = *made;
+        stack.push(std::move(made));
+        mouse_part(stack, Type::mouse_down, {300, 200}, ui::MouseButton::right);
+        CHECK(screen.help().areas.empty());  // the introduction is open
+        mouse_part(stack, Type::mouse_up, {300, 200}, ui::MouseButton::right);
+        CHECK(screen.help().areas.empty() == !classic);
+    }
 }
