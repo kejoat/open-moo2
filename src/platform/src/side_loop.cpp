@@ -173,7 +173,9 @@ void SideLoop::rounds(const Window& window) {
         }
         const std::scoped_lock lock(mutex_);
         failed_ = failed;
-        full_ = full_ && !taken;
+        if (full && taken) {  // one that has come meanwhile was not looked at yet
+            full_ = false;
+        }
         ++shown_;
         to_loop_.notify_all();
     }
