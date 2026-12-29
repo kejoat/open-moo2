@@ -443,6 +443,67 @@ TEST_CASE("turn links: a refused ruling hands the other empires over and starts 
     }
 }
 
+TEST_CASE("turn links: a council left without an answer keeps the election and the game, as in the original (#2310)",
+          "[sim][turn][council][classic]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kTotalWar = 6, kAlliance = 2, kWorstAttitude = -100;
+    constexpr int kNoAnswer = 2;
+    for (const bool human_elected : {false, true}) {
+        CAPTURE(human_elected);
+        TurnState t = council_game(4);
+        if (human_elected) {
+            t.players.w16(0, kPopulation, 300);
+            t.players.w16(1, kPopulation, 60);
+        }
+        for (const auto& [a, b] : {std::array{0, 1}, std::array{1, 0}, std::array{2, 3}, std::array{3, 2}}) {
+            t.players.w8(a, kTreaty + b, kAlliance);
+        }
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 0, .answer = kNoAnswer})).ok);
+        // The election is noted, but nobody has won, joined the ruler or lost a treaty.
+        const int session = human_elected ? council_human_elected : council_other_elected;
+        CHECK(t.council.session == session);
+        CHECK(t.diplomacy.mode == session);
+        CHECK(t.council.winner == -1);
+        CHECK(t.council.next_turn == 30 + 25);
+        for (int p = 0; p < 4; ++p) {
+            CHECK(t.players.u8(p, kElim) == 0);
+            CHECK(t.players.u8(p, kMaster) == kNone8);
+        }
+        CHECK(t.players.u8(0, kTreaty + 1) == kAlliance);
+        CHECK(t.players.u8(2, kTreaty + 3) == kAlliance);
+        // The next turn: total war between all when somebody else was elected, nothing when it was the human.
+        t.stardate += 1;
+        REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
+        for (int a = 0; a < 4; ++a) {
+            for (int b = 0; b < 4; ++b) {
+                if (a != b) {
+                    CAPTURE(a, b);
+                    CHECK((t.players.u8(a, kTreaty + b) == kTotalWar) == !human_elected);
+                    CHECK((t.players.i8(a, kAttitude + b) == kWorstAttitude) == !human_elected);
+                }
+            }
+        }
+        // Nothing is asked again before the next meeting is due; that one starts anew and ends the total war's rule.
+        int asked = 0;
+        TurnHooks hooks;
+        hooks.council_vote = [&asked](const CouncilState& meeting, const CouncilRules&) {
+            ++asked;
+            CHECK(meeting.session == council_in_session);
+            return CouncilPlan{.vote = 2, .answer = kNoAnswer};
+        };
+        t.stardate = 35030 + 24;
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger, hooks).ok);
+        CHECK(asked == 0);
+        CHECK(t.council.session == session);
+        t.stardate = 35030 + 25;
+        for (int p = 0; p < 4; ++p) {
+            t.players.w16(p, kPopulation, 60);  // nobody reaches two thirds
+        }
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger, hooks).ok);
+        CHECK(asked == 1);
+    }
+}
+
 TEST_CASE("turn links: a treaty the campaign keeps survives the turns after a refused ruling (#2308)",
           "[sim][turn][council][campaign]") {
     const TurnRules rules = classic_rules();

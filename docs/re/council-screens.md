@@ -133,7 +133,7 @@ figure (`tests/ui/council_screen_data_test.cpp`: text pixels equal; the figure i
 **Keys of the meeting** (*live* 2026-12-23): a message goes on with Enter or the left button; Escape, the space bar, letters and the right button
 do nothing. In the two menus Enter takes the row the pointer stands on
 (beside the rows it does nothing), and a function key abstains or leaves the council (*verified* 2026-12-27, 1.31 English, headless; until then this said that they take no key: it was tried
-with the pointer beside the rows; [`input-fields.md`](input-fields.md) "Keys pressed one by one"). The Remake goes on with any key and takes the
+with the pointer beside the rows; [`input-fields.md`](input-fields.md) "Keys pressed one by one"; what follows then: section 6). The Remake goes on with any key and takes the
 digits and Enter in the menus (`CouncilScreen::set_remake`).
 
 ## 5. Animation (*verified* 2026-12-20, every pixel)
@@ -157,3 +157,22 @@ A meeting of three empires (one voter, no majority) and one of five that convene
 on 2026-12-23 the same way. 454 earlier pictures with every stage, chamber frame and head, banner and figure frame: **0 of 307,200 pixels differ** outside the mouse pointer. 59
 more pictures were caught in the middle of the switch to the next one (upper part new, lower part old). The older captures fit at exactly one frame
 of the chamber, too. `ui::CouncilScreen::tick` runs the steps from the 60 Hz screen clock.
+
+## 6. A function key at the question about the ruling (*verified* 2026-12-29, 1.31 English, headless, #2310)
+
+The way out is no answer, and the original leaves it at that. Seen in two games, one where another empire was elected (F1 and F10, the same
+result to the last draw) and one where the human was (F1). The start saves were recorded games in which only treaties had been changed, so that the vote was
+sure; the program itself was not touched.
+
+* **At once:** the chamber closes without another message and the turn goes on. `session` stays at 3 (somebody else) or 2 (the human), `winner` at -1. Nobody joins
+  the ruler, no treaty changes and the human gets no war with the elected empire; the game is not over. The next meeting is due 25 turns later, as after every one.
+* **It is not asked again,** not in the next turn and not later. The save holds `session` and `next_turn` (0x32840, 0x32842); that a question was left open stands nowhere in it.
+* **Another empire elected:** in the next turn's diplomacy step **every pair of empires is at total war** (treaty 6, attitude -100), also allies, the elected empire
+  and those who voted for it, and it stays so every turn. So the key saves the human nothing: all others fight each other as well, but nobody has been absorbed.
+* **The human elected:** nothing more happens. Treaties and alliances stay and allies still come with their questions; the title has no effect. That a call of the
+  human's own is refused with this value is in [`council.md`](council.md) section 7; it was not tried again here.
+* **The next meeting** opens after 25 turns with a new vote and sets `session` to 1. The treaties of the total war stay as they are (seen three turns on), but no
+  rule renews them any more. Seen in the first game: turn 62 after a meeting at turn 37; all at war with each other, so nobody voted for anybody else and there was no result.
+
+**Classic does the same,** compared with the saves of the original: the whole turn with the meeting (first game: every byte; second game: all but marks of the
+screens) and 27 turns after it in the first game, each from the original's save, the later meeting among them (all but marks of the screens). The Remake has no such exit. Test without data: `turn_links_test.cpp` (#2310).
