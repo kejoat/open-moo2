@@ -31,13 +31,17 @@ TEST_CASE("version: the number of the build is the number of its sources (#943)"
     std::vector<std::string> files;
     const auto collect = [&](const fs::path& folder, const std::vector<std::string>& kinds) {
         for (const fs::directory_entry& entry : fs::recursive_directory_iterator(folder)) {
-            if (entry.is_regular_file() && std::ranges::find(kinds, entry.path().extension().string()) != kinds.end()) {
+            const bool wanted =
+                kinds.empty() || std::ranges::find(kinds, entry.path().extension().string()) != kinds.end();
+            if (entry.is_regular_file() && wanted) {
                 files.push_back(entry.path().lexically_relative(root).generic_string());
             }
         }
     };
-    collect(root / "src", {".cpp", ".hpp", ".inc", ".in"});
+    collect(root / "src", {".cpp", ".hpp", ".inc", ".in", ".c"});
     collect(root / "data" / "rules", {".rules"});
+    collect(root / "cmake" / "vcpkg-ports", {});  // every file of our own libraries' recipes
+    files.push_back("vcpkg.json");
     std::ranges::sort(files);
     REQUIRE(files.size() > 300);
     std::string all;

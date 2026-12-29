@@ -19,7 +19,7 @@ struct Version {
 // "OpenMOO2 1.0.0" style string for logs, crash reports and --version.
 [[nodiscard]] std::string_view version_string() noexcept;
 
-// The number of this build (#943): ten digits made of the program's sources and rule tables (cmake/BuildNumber.cmake).
+// The number of this build (#943): ten digits made of its sources, rule tables and libraries (cmake/BuildNumber.cmake).
 // Two builds of the same sources have the same one on every system, builds between two releases have different ones.
 [[nodiscard]] std::string_view build_number() noexcept;
 // "1.0.0 build 3f2a91c04d": which program it was, exactly. Saves hold the version alone.
