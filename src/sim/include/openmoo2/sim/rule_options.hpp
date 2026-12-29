@@ -89,8 +89,8 @@ void set_rule_choice(std::vector<std::string>& enabled, const RuleChoice& choice
 // Offered in the mode and implemented: what a preset may switch on and the player may enable.
 [[nodiscard]] bool selectable_in(const RuleOptionDef& def, RuleMode mode) noexcept;
 
-// Classic: none / all / recommended. Remake: none / recommended / custom (all = recommended until the owner removes
-// something). `custom` is any other set.
+// Classic: none / all / recommended. Remake: none / recommended / custom ("all" is not offered there). `custom` is any
+// other set.
 enum class RulePreset : std::uint8_t { none, all, recommended, custom };
 [[nodiscard]] std::string_view to_string(RulePreset preset) noexcept;
 [[nodiscard]] constexpr RulePreset default_preset(RuleMode) noexcept {

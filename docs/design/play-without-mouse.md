@@ -40,12 +40,13 @@ A window has **places**: what a click may choose or press now. A **mark** stands
     does Page Up, Page Down, Home and End in a long list.
   - **Steps** count as fast as they are pressed: arrows that turn pages or go from fleet to fleet, the values of a new game, a line of the
     settings under Space. A window names them; everything it does not name rests.
-  - Letters, Escape, the arrows and the mouse never rest. Classic has none of this.
+  - Letters, Escape, the arrows and the mouse never rest, but in the first window after a turn or a loaded game everything pressed too early does nothing,
+    keys and mouse alike. Classic has none of this.
 - **A window that goes on with a click anywhere** (`MarkFields::anywhere`, so far the landing on a new colony) has no mark; Enter, Space and
   Escape are that click.
 - **An answer that binds** (war, the end of a treaty, a trade, a vote in the council, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
   alone never agrees, somebody has to go to the YES. The question before an attack that breaks a treaty and the one about too few freighters do the
-  same (`ConfirmBoxScreen::set_weighs`); in every other question Enter is YES and Escape NO, as before.
+  same (`ConfirmBoxScreen::set_weighs`), and in a battle those about self-destruct and about releasing a stasis; in every other question Enter is YES and Escape NO, as before.
   While a mouse button is held the mark presses nothing, and Enter and Space do not reach such a window either (#2272): Enter alone agrees there at
   no time.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of

@@ -382,7 +382,7 @@ This replaces the estimate of section 3, which looked at single maps and stopped
 | Races | the draw repeats until a free race comes, which still ends with 13 of 13 | keep it; a custom race marks its picture's race as taken, as in hot seat |
 | Banners | 8 colours for 13 empires | 13 colours (section 4) |
 | Council | from turn 25 every 25 turns; votes by population; two thirds elect; two candidates | same rules; up to 11 voters instead of 6, in two rounds in the chamber (question 2, decided: S60) |
-| Meeting others | contact by range; each contact opens an audience | same rule. More than two new contacts in one turn: one report with a list, the audiences on request |
+| Meeting others | contact by range; each contact opens an audience | same rule. the list planned for more than two new contacts in one turn is not built: each contact is an event of its own |
 | Treaties, spies | every empire deals with every other: 156 instead of 56 directions | same rules; the list of spy reports (50) and the message shares (100 for all) grow in proportion |
 | Difficulty | bonuses per computer player, no dependence on their number | unchanged; more neighbours are harder early and leave more victims later: say so in the help text |
 | Colonies, ships | 250 and 500 slots for all: 19 colonies per empire instead of 31 | a game with more than eight empires has 2000 ship slots and a colony slot per planet (step 3 of `large-galaxies.md`, #1382) |
@@ -554,15 +554,15 @@ while a galaxy is too small and comes back with a larger one, because the size g
 | Window | What |
 |---|---|
 | Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence says so at the head of the tooltip and of the help box; when it went down by itself, the tooltip of the size, where the click was, says it too (S95: until 2026-12-24 a dark field between the two buttons did, which the original's window does not have). Right click: a help box of our own in the place of the original's record, which says nothing about room. Tooltip: number and room, and what a click does |
-| Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. The Rules window takes the number along (#1690); BACK in either leaves it as it was. The rows stand 26 instead of 28 pixels apart |
+| Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. The Rules window takes the number along (#1690); BACK in either leaves it as it was. The rows stand 23 instead of 28 pixels apart |
 | Rules | presets and the single switches (stars, dense cluster) move the number too; the last line of the explanation says when it went down |
 
-- **Without a change** the number is the original's 5 and the options window is the original's, pixel for pixel.
+- **Without a change** the first game has the original's 5 and the options window is the original's, pixel for pixel; later the window opens with the choices accepted last.
 - **Classic** gets no `EmpireRoom`: 2 to 8 in every galaxy, no sentence, no wheel, the original's help. `start_new_game` refuses more as before.
 - **Several people at one computer** go through the same windows; the box of humans gets the final number.
-- **Remembered:** the galaxy settings, with the rules (`last_rules_remake`). Size and number of players are not remembered, in no mode, as before.
+- **Remembered:** the galaxy settings, with the rules (`last_rules_remake`). Size, number of empires and the other options are remembered in both modes (#952, `new_game_*` in the configuration file).
 - **`--empires N` stays, for tests only** (needs `--headless`): it goes past the windows, also into a galaxy without room.
-- **Campaign files (#620) stay at eight empires:** their reader has its own limit, and nothing in their design asks for more.
+- **Campaign files** may have up to 13 empires as well ([`campaign-start.md`](campaign-start.md)); no map gets more than its galaxy holds.
 
 **Long games (2026-12-24, hidden test `[.long-game]`):** 13 computer players, 400 turns each, straight through and with saving and loading after every
 25th turn: equal after every turn, no error. The same galaxy with 8 empires for the time. Optimised build with checks, other programs were running
@@ -634,4 +634,4 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | galaxy sizes in steps (#435) | generator dimensions, the option list, rules window, `large_galaxy_test.cpp`, `large-galaxies.md` | #435 before step 8: the allowed number of empires depends on the size |
 | more colony and ship slots (`large-galaxies.md` step 3) | `SaveLayout`, AI tables per colony and ship | before step 11; either side of steps 5 and 7, not at the same time |
 
-Steps 1 to 6 hardly touch those files and can start now. They touch most files of `src/sim` in small places, so other simulation work should be merged before each of them.
+All steps are built; the order was planned like this: steps 1 to 6 hardly touch those files. They touch most files of `src/sim` in small places, so other simulation work should be merged before each of them.

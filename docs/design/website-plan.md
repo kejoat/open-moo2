@@ -3,7 +3,7 @@
 Status: **decided** (owner decisions in section 9). Model: the a4 project's site (`website/` of `kejoat/open-atrain4`,
 its ADR 0016). **Skeleton built 2026-12-16** in [`website/`](../../website/README.md): theme from the chosen mockup,
 EN/DE, home with the star map and project status, install, supported versions, remake status, legal and imprint
-pages; deploy workflow `.github/workflows/pages.yml` (deploys once Pages is switched on in the repository settings).
+pages; deploy workflow `.github/workflows/pages.yml`. The site is live.
 
 **First part of the player wiki 2026-12-23** (issue #64): 15 pages per language in the sections "Get started" (first game), "Player wiki"
 (screens and keys, comforts, saving, galaxy), "Game mechanics" (nine pages of rules) and "Remake" (the two modes). A wiki page ends
@@ -70,8 +70,8 @@ The list below is the original proposal.
 - Rule: **a page is merged only with both languages** (a4 rule, enforced by `check-i18n`). English is written first;
   the German version is a translation by an agent, same structure, game terms taken from the game's own German
   terminology only where known from the player's own data, otherwise a neutral description. Do not quote game text.
-- Drift: front matter field `translated_from: <commit>` in the German page; the check reports German pages older
-  than their English source as warnings (not errors), so a fix to the English page triggers a task for the German one.
+- Drift: planned was a front matter field `translated_from: <commit>` with a warning for German pages older than their
+  English source. It was never built; a change of a page changes both languages in one go.
 - Agents write both; the owner (German native) reviews the German pages of the first batch, later spot checks.
 
 ## 5. From gameplay notes to wiki pages

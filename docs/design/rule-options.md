@@ -23,7 +23,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   - `remake_always` (#1030): the Remake did what the switch does before the switch existed; it was made because Classic got the
     original's way. See "Running games" below.
 - **Presets:** Classic None / All / Recommended (default Recommended); Remake None / Recommended (default) / Custom
-  ("All" is not offered: it differs from Recommended only by the fixes held back, which can be switched on by itself). Custom = any other set.
+  ("All" is not offered: beside the fixes held back it would switch on every option, and many options exclude each other). Custom = any other set.
   `detect_preset` names the preset a set equals.
 - **Chosen before a game starts** (open-decisions A5): the Rules window is a step of the new-game flow; in a running game of the
   Remake the harmless ones can be changed (S130, "Rules of a running game" below)
@@ -56,8 +56,8 @@ Still offered without an effect: the structural ids of 1.40b23 in the last row o
   `fix.research.*`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`, `fix.newgame.advanced_start_lists`,
   `fix.popup.colony_numbers`, `fix.popup.colony_ship_count`, `fix.popup.freighter_box`, `fix.ui.*`,
   `fix.specials.claimed_system_keeps_planets`, `fix.fleets.*`, `fix.colony.repeat_cancel_after_purchase`,
-  `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (the last two not recommended: they change
-  results of play). `fix.economy.wide_counters` (Remake only in that list) is not registered.
+  `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum`. Which fix is in Classic's "Recommended" says its row, and in
+  the code the flag `recommended`; in the Remake every fix is in "Recommended" but the six held back. `fix.economy.wide_counters` (Remake only in that list) is not registered.
 - **Remake rule changes** (owner, open-decisions 0.1 items 1-3 and 9, so not `fix.*` as the bug list proposes for
   B6-B8): `opt.view.cloaked_ships_stay_hidden`, `opt.tech.cloak_expires_for_all_players`,
   `opt.combat.special_destroys_with_initiative`; the former `opt.newgame.extra_tech_age_and_cluster_size` is now two
@@ -92,8 +92,8 @@ the same seed without it: that is intended and not a parity matter.
 
 The six `opt.galaxy.no_*` switches are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
 monster switch of the community map generator list) re-derived from our own generator model; the last two are
-modelled on its "stronger neighbour planets" and "home planets 2-5" switches in a simplified form (one option each;
-values other than "4 planets" and the four separate strength switches are not offered). The star steps are
+modelled on its "stronger neighbour planets" and "home planets 2-5" switches in a simplified form (one option each, for four and
+five home planets; other values and the four separate strength switches are not offered). The star steps are
 step 1 of larger galaxies (#163, [`large-galaxies.md`](large-galaxies.md)); its sizes are code constants next to the
 option, so the vanilla rule set stays unchanged. The number of empires is not a boolean option:
 it is a new-game setting ([`more-empires.md`](more-empires.md), section 4.6).
@@ -123,7 +123,7 @@ running game. Why only in these games: [`large-galaxies.md`](large-galaxies.md).
 **Implemented:** every entry. The battle fixes act through
 `sim::TacticalOptions` (`fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`,
 `fix.combat.immobile_ship_end`, `fix.combat.fast_ships_without_drive` and most of "Repairs of movement, boarding and display" below; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10, Q21; only
-`fix.combat.immobile_ship_end` is in Classic "Recommended"). With `fix.popup.colony_ship_count` off (Classic "None", Remake all off) the star system
+`fix.combat.immobile_ship_end` and `fix.combat.battle_signs` are in Classic "Recommended"). With `fix.popup.colony_ship_count` off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). A stub (none today)
 would be greyed in the window and in no preset. The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
@@ -133,7 +133,7 @@ would be greyed in the window and in no preset. The other optional 1.40b23 start
 What 1.31 does and how it was checked: [`../re/original-bugs.md`](../re/original-bugs.md) 2.6. Code: `sim::DamageFixes` (`damage_fixes.hpp`), one flag for each switch, in
 `CombatRules::fixes`; the work is done in `combat_damage_fixes.cpp` (records) and `tactical_damage_fixes.cpp` (map). Tests: `tests/sim/damage_fixes_test.cpp`, each without and with
 the switch. All but `opt.combat.one_shot_each` are on in the Remake's "Recommended" (that one is an option and off there: in 100 battles of one large ship with four trap weapons against two others the side with two won 26 without and 0 with it): for six of them the help, the manual or the original's own code for the same thing elsewhere
-states the rule, for the other five it is our judgement (`basis` in the register says which). None is in Classic's, because
+states the rule, for the other four it is our judgement (`basis` in the register says which). None is in Classic's, because
 all change what happens in a battle. Only `fix.combat.missile_field_share` changes how many random numbers a step takes, and `fix.combat.hidden_ship_untouchable` takes none for a ship it
 leaves out; after a repaired result a battle goes on differently, of course.
 
@@ -372,8 +372,8 @@ What a screen shows before the turn must be what the turn does, with every switc
 | a file that is not the running game: a save that is just being opened, a battle (`--tactical`) | `rules_of_file(session, ids)` |
 | a view of the map or a list | `session_view_options(session)`: the switches, and that the Remake hides the orders of others; the views have no default for it |
 | a question about one switch | `rule_option_on(session, id)` |
-| saves and recordings | `session.rules.identity()`: rule set, hash, own tables |
-| the costs of race picks, which no switch reaches | `session.rules.race()` |
+| saves and recordings | `rules_identity(session)`: rule set, hash, own tables |
+| the costs of race picks, which no switch reaches | `race_rules(session)`, `new_game_race_rules(session)` |
 
 One set is made for each list of ids and stays as long as the tables (about 30 KB each, a handful in a run), so nothing old is answered after a load and a reference into a
 set never points to nothing; the turn's thread may ask, too. Whoever keeps a part of a set longer than one statement keeps the pointer: then everybody sees which moment his
@@ -556,7 +556,8 @@ In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. T
 
 **When:** on the galaxy map with nothing else open below the settings (`SettingsHost::over_map`, `only_map_open`: the map is the lowest screen of the game; what began the game, the main menu and the page
 of a new game, may still lie under it), no turn that runs, no window that waits (`rules_fixed_now`). Screens take some rules when they open, so
-none may be open. Otherwise the window can only be read and says why. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
+none may be open. Otherwise the window can only be read and says why. In a network game only the person at the computer that runs it can
+change them, a guest cannot. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
 question is enough; votes over several turns would leave a game with rules nobody can see.
 
 **The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, their box still tells whether they are on, and the line at the bottom says why. A preset changes the open ones and says how many locked ones are
@@ -605,6 +606,8 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 
 | Id | 1.31 behaviour (Classic None) | With the fix | Mark of the 1.31 behaviour |
 |---|---|---|---|
+| `fix.popup.colony_numbers` | the box that explains a colony's research can show too high a total on a planet with a special find, and small parts lose their zero (0.05 reads .5) | the right total and the right parts; the game itself counts right | verified (U9, R103) |
+| `fix.popup.freighter_box` | every freighter in use: a click on the freighters shows a notice about something else; in the box the plus key takes a freighter away and the minus key adds one | the right notice, and the keys do what stands on them | verified (U14) |
 | `fix.research.chain_self_loop` | the chain walk through the self-linked field never ends; the port's loop guard reports an error (`advance_chain` false) | the walk ends where it stands (true) | static (original-bugs L1) |
 | `fix.research.ai_pick_nothing_finishable` | the AI target pick widens its limit for ever when no candidate has a weight; the guard gives `nullopt` | the AI picks nothing (the result of "no weights", -1): it has no target field and looks again next turn (#1267) | static (L2) |
 | `fix.design.miniaturization_loop` | a field chain that comes back to itself is walked until the guard stops it (1000 steps, `faults` + 1) | the chain ends at the first repeated field, each field counts once, no fault | static (L4) |
@@ -667,7 +670,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | `fix.diplomacy.counter_overflow` | the protection, the opinion of others and the refusal counter are added in one byte with a sign, and 130 turns read as -126 | every place that adds to them stops at -128 and 127 (`Diplomacy::count8`), and the reputation after broken agreements too (#1832); `turn_begin` takes a protection below 0 for 127, which heals running games. Not recommended in Classic: it changes play | original-bugs R170 |
 | `fix.diplomacy.demand_dear_tech` | the answer to a demand (0x539D9) cuts its score to 16 bits: the price of a technology, 100 x value / own best finished field, passes 32768 early in a game or far behind in research, and the score turns positive (on the harder levels 100 x value does not even fit 32 bits) | the product is not cut and the score stops at the limits of 16 bits (`Diplomacy::demand_answer`); the draws stay. Harmless in a running game: asked only in the moment of the demand. Not recommended in Classic: it changes play | original-bugs Q24 |
 | `fix.diplomacy.exchange_demanded_tech` | the lists of the exchange (0x26D19) are not built again after an accepted demand, and the exchange (0x1CB4D) does not ask whether the player has the technology by now: he gives his and gets nothing | the demand names what it brought, also a second technology that came with it (`CommandResult::exchange_lines_gone`), and the audience takes those lines out; an order for them is refused. A line whose technology is only worth less to the player by now stays in both modes and can be agreed to, as in 1.31. The Remake refused it before there was a switch, so a running game has it on; Classic refused it without a word until 2026-12-26 and does as 1.31 now. Not recommended in Classic: it changes play | original-bugs Q25 |
-| `fix.diplomacy.spy_truce_pair` | the call of the demand (kind 5) always names empire 0, whose truce counter (+0x806) starts | it names the empire that asks (`DemandAudience`). Recommended | original-bugs 162 |
+| `fix.diplomacy.spy_truce_pair` | the call of the demand (kind 5) always names empire 0, whose truce counter (+0x806) starts | it names the empire that asks (`demand` in `commands_diplomacy.cpp`). Recommended | original-bugs 162 |
 | `fix.diplomacy.human_exchange_list` | the list leaves out everything the computer players' value routine rates 0 | between two humans a technology of value 0 that may be learned is listed last (`Diplomacy::tech_offer_list`). Not recommended: it changes play | original-bugs P94 |
 | `fix.diplomacy.joint_war_price` | with eight empires the level of the offer for a joint war is worked out with the word behind the last empire: the first one of the next field (+0x6FF, empire 0) | with the values of the third empire (`Diplomacy::ai_wish`). With fewer or with 13 empires the original finds a zero and nobody asks; that stays. Not recommended in Classic: it changes play | original-bugs R138 |
 | `fix.diplomacy.treaty_end_penalty` | the penalty for the end of a pact, an alliance or a peace (0x5138E) is a negative number that is taken away, so it is a reward, and it goes into the record of whoever is named as the breaker: the breaker likes the one he left better. Whose opinion each value is: [`../re/diplomacy.md`](../re/diplomacy.md) section 4 "Whose opinion" | the empire that was **left** thinks less of whoever broke the treaty (+0x6D7 of its record): 20 for a pact, 40 for an alliance or a peace, three times that when the one who was left has character 4, never below -100. The value the attitude drifts to (+0x61F) is one for both sides, so it falls (40 or 120) only when a **person** breaks an alliance with a computer empire; after an alliance between two computer empires, or one that a computer empire breaks with a person, it stays, else the one who was left would be disliked too. "Who breaks" is who really ends it (`Diplomacy::EndedBy`): the original names the person also when a computer empire ends the treaty because of something he did (an answer to a bad deed, a refused demand or request, a statement he hears). **It never recovers:** nothing in the game raises +0x6D7 (gifts, new treaties and time do not), a third broken treaty reaches the limit; gifts raise only the mood and the value it drifts to. An offer of peace counts it twice, in the hardness and in the score, so after a broken peace the next peace is 80 points harder against a draw of 1 to 100; an offer of alliance does not feel it at all (it stands on both sides of the sum). No other random numbers in the routine. On in the Remake for new games by the owner's decision (S162). Not recommended in Classic: it changes play. **The other agreements (#1759, S165):** the ends of trade and research (0x519AC, 0x5175B) and of a tribute (0x51C02) lower the same value in the record of whoever is named, about the partner and, for trade and research, about all others. With the switch the one who was left thinks less of whoever ended it (5, a tribute 10; 15 and 20 when he has character 4), and with trade and research every living empire that knows one of the two does so by 5. The attitude and the value it drifts to fall only when a person leaves a computer empire, by the rule above; the numbers are drawn in any case. The opinion of others (+0x7EE, with +0x7F6 and +0x7FE) is lowered about whoever really broke a pact, an alliance or a peace. A tribute counts whichever of the two has paid it. **Nothing stays against whoever was left:** an empire that ends the agreement itself does not set its grudge (+0x727), its refusal counter (+0x71F) and the reason it names in a refusal (+0x6DF); the last one it still writes down for the statement that names the ended treaty (0x30 to 0x38) and forgets it when that has been heard or the next turn begins. After a refused ruling of the council the person counts as the one who ended everything. Measured: "Three rules of 2026-12-27" below | original-bugs R150 |
@@ -994,18 +997,17 @@ costs 10,000 points more, the number the original's window shows and does not as
 in one turn, in falling initiative. Off by default as in the original, in no preset, Remake only; Classic reads the player's setting. How
 older games and players take it over: [`settings.md`](settings.md) "A setting becomes a rule of the game".
 
-Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
-`fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the
-results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. The same holds for the
-eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_generator_test.cpp`) except
-`fix.combat.out_of_range_reads`, and for the three galaxy fixes of #880 to #882, which change new galaxies.
+Which fix is in Classic's "Recommended" says its row, and in the code the flag `recommended` (no gameplay change in a game
+played without the bug). `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8)
+change the results of every game, so in Classic they are only in "All". In the Remake every fix is in "Recommended" but the
+six held back.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` removes the Orion score entry. A galaxy made with the option has no such star, so only the second case shows it: an original
 game taken over, whose player switches the option on, has the star, but it gives neither the bonus nor the points (#1176).
 
 ## Repairs of movement, boarding and display (#720 to #740)
 
-What 1.31 does and how it was checked: [`../re/original-bugs.md`](../re/original-bugs.md) 2.5. Code: `src/sim/src/tactical_fixes.cpp` (options of `TacticalOptions`), four flags of
+What 1.31 does and how it was checked: [`../re/original-bugs.md`](../re/original-bugs.md) 2.5. Code: `src/sim/src/tactical_fixes.cpp` (options of `TacticalOptions`), six flags of
 `CombatRules`, one of `TurnSmallRules`; `apply_rule_fixes`, `tactical_options_from`. Tests: `tests/sim/tactical_fixes_test.cpp`, each without and with the switch. All are on in the Remake's
 "Recommended"; in Classic only `fix.combat.battle_signs` is in "Recommended", because the others change what happens in a battle or how a turn goes on. None changes the order or the
 number of random draws by itself; after a repaired result a battle goes on differently, of course.

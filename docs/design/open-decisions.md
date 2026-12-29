@@ -36,7 +36,7 @@ recommended" works for any point. Section 1 lists them all on one page.
 | A5 | **rules are chosen only before the game starts; no changes in a running game** (option a); changed for the Remake by S130 (2026-12-25): what does no harm can be changed | decided | #156, #1094 |
 | A6 | Classic works with the original's saves; **Modern gets its own save format** and should load original and community-patch saves; mixing 1.31 and 1.40 saves between players to be checked | decided in principle (amends ADR 0007) | #157 |
 | A7 | as recommended; in addition an own **central server** that can host games, developed in a separate non-public repository | decided | #23 |
-| B1 | as recommended (a4's answers), plus: research **mod.io** as an optional online index, keep mods installable by **Vortex / Nexus Mods**, same mods by hash in network play | decided + research | #158 |
+| B1 | as recommended (a4's answers), plus: research **mod.io** as an optional online index (decided against since, S63), keep mods installable by **Vortex / Nexus Mods**, same mods by hash in network play | decided + research | #158 |
 | B2 | b (0.3 explains "Lua AI") | decided | #159 |
 | B3 | b; plus **server-side checks** of rule-relevant actions in network play | decided | #159, #23 |
 | B4 | a (0.4 on best practices) | decided | #159 |
@@ -54,7 +54,7 @@ recommended" works for any point. Section 1 lists them all on one page.
 | D1 | deferred; widescreen may need some UI adaptions anyway (0.10) | deferred | #164 |
 | D2 | the projects stay separate: **no dependency** on a4 (no shared library, submodule or package); copying a4 code is fine (it is the owner's) | decided | - |
 | D3 | **larger galaxies and more players as Modern options already in 1.0** | decided | #163 |
-| D4 | as recommended (a) | decided | - |
+| D4 | as recommended (a); the seed field is not built, there is only `--seed` | decided | - |
 | - | **Classic with "None" = the original, bugs included**; unintended bugs get fixes in the Classic bug-fix menu and in Remake | decided | #166, #165 |
 | - | Credit the community project and its site as the source of its documentation | decided | - |
 
@@ -213,7 +213,7 @@ section 10; a4 `docs/roadmap/parity-1.0.md`).
 ## Terms in short
 
 - **Rule option:** a named switch that changes one rule of the original, only in Modern mode. `fix.<area>.<name>`
-  repairs a bug, `opt.<area>.<name>` changes a rule on purpose (ADR 0006). Classic mode has none.
+  repairs a bug, `opt.<area>.<name>` changes a rule on purpose (ADR 0006). Classic mode has only the `fix.` ones, its bug-fix menu.
 - **Preset:** a named set of options chosen with one click, e.g. "All fixes".
 - **Sidecar:** a small extra file next to an original save file for what the original format cannot hold (remake
   version, options, mods, random generator state). ADR 0007.

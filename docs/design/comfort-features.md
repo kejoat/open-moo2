@@ -1,7 +1,7 @@
 # Comforts of a modern remake (issue #234)
 
 Status 2026-12-19. What players expect from a remake of a classic strategy game besides the rules: keys, jumps, quick
-saves, warnings, explanations. Every comfort is a **switch in the settings**, exists in the **Remake only** and is
+saves, warnings, explanations. A comfort is a **switch in the settings** (K15 and K25 have none: nothing changes until they are used), exists in the **Remake only** and is
 **forced off in Classic** (`effective_comfort_settings`). No comfort changes a rule, a random draw or what a save
 holds. Information drawn on the screens is the subject of [`overlays.md`](overlays.md).
 
@@ -41,7 +41,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K10 | **Build lists**: own named lists put on one or several colonies and on new ones | high | L | on | **built** (`build_lists`, #295, [`build-lists.md`](build-lists.md)) |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked: the name of a star the player knows (#1475), and his colony opened last there (#1478) | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | **built**, #299 ([`key-bindings.md`](key-bindings.md)) |
-| K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
+| K12 | Load and save screen of the Remake with all files and their turn | high | M | - | **built**: the page LOAD ([`load-page.md`](load-page.md)); a screen, not a switch |
 | K15 | **Colonies list sorted by morale, growth, distance and people** as well (#436, #466, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
 | K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
 | K21 | **Seamless zoom of the galaxy map**: no steps, nearly three times as close, stars, ships and nebulae grow with it, the map looks deep (#600, #905, #1005, [`widescreen.md`](widescreen.md) "Seamless zoom") | medium, high in large galaxies | M | off | **built** (`seamless_zoom`) |
@@ -77,7 +77,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Own notes on the map | #304 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
 | Encyclopedia with a technology tree | #305 (**built**, [`encyclopedia.md`](encyclopedia.md)) | 1.0 |
 | Tutorial for new players | #306 (**built**, [`tutorial.md`](tutorial.md)) | 1.0 |
-| Look of an old monitor (scanlines, glow, curve) | #307 | 1.0 |
+| Look of an old monitor (scanlines, glow, curve) | #307 (**built**, [`monitor-look.md`](monitor-look.md)) | 1.0 |
 | Gamepad, Steam Deck and touch | #308 | X.X |
 | Achievements and challenges | #309 | X.X |
 | More languages | #310 | X.X |
@@ -318,12 +318,12 @@ empty, and change nothing else. Off = the original's picture, pixel for pixel.
 - **Question before the turn**: it uses the original's question box and names what was forgotten. YES ends the turn, NO
   stays on the map. For research it names the microscope to click (#1525). Colonies that were reported can be reached with N.
 - **Mouse wheel**: one notch moves one row (planets, colonies: the selection as the arrow keys do). In the fleets
-  screen the wheel scrolls the ships of a fleet with more than 20 ships; the original's arrows there are not made yet.
+  screen the wheel scrolls the ships of a fleet with more than 20 ships, as the original's arrows there do.
   In the ship design screen it scrolls the weapon and the special systems box, in the race report the list of allies and
   enemies when it is longer than its box (only with more than eight empires).
 - **Tooltips** appear after half a second of rest and go away with the next move, click or key, and when the picture gets another place in the window (#1554). They are drawn over the
   finished picture with the game's small font in the closest colours of the screen's palette.
-- Messages ("Game saved") stay for two and a half seconds at the upper edge.
+- Messages ("Game saved") stay at least two and a half seconds at the upper edge, longer ones 4 ticks a letter.
 
 ## Code
 
