@@ -193,7 +193,7 @@ do the same, only the first one is a place. A count button stays a place when it
 to another button. An open box has areas of its own (list, filters, arcs or racks, modifications, ACCEPT and CANCEL); when it closes, the light is back
 where the box was opened. The mouse and the mark ask the same list of fields (`ShipDesignScreen::fields`, `DesignWeaponBox::fields` and the others).
 **Refit:** the ships are a grid that scrolls by rows; the choice of the design begins on the first one that fits the ship, else on the line to the design screen.
-**Information and race report:** the five pages (not in the report), what the page lists, the buttons with RETURN. In a list of several pages up and down go
+**Information and race report:** the pages (not in the report), what the page lists, the buttons with RETURN. Under the curves of the own empire (#2416) the line below them is the list: left and right go through the turns. In a list of several pages up and down go
 through all of it and turn the pages. The traits of the races are places although a click does nothing there: Shift + Enter explains them. BACK in
 the reference leads to the row that was opened. With more than 8 empires the names beside the curves are places, and Page Up and Page Down still go from curve to curve.
 **Encyclopedia:** letters search at any time, so it keeps its keys and has four parts of its own (`EncyclopediaScreen::BookPart`): list, links of the page,

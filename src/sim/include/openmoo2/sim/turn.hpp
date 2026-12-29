@@ -294,7 +294,8 @@ struct TurnState {
     InvaderState invaders{};
     std::array<std::string, kInvaderDesigns> invader_names{};
     std::string prize_ship_name{};  // the ship the empire that beats the guardian gets (the player's data too)
-    // Set by the program before a turn on the map of a campaign (map_counts.hpp): the turn then reports battles, lost
+    // Set by the program before a turn on the map of a campaign (map_counts.hpp), and in every game of the Remake for
+    // the records of the empires (empire_record.hpp): the turn then reports battles, lost
     // ships and lost colonies in effects of the source kMapCountEffect, too. Not in a save, no effect on the game.
     bool counts_for_campaign = false;
     int step = 0;  // the step that runs (set by run_turn; hooks may read it)

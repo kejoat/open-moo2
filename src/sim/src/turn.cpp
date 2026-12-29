@@ -176,7 +176,7 @@ struct Ctx {
         OPENMOO2_LOG_TRACE("sim", "turn {} step {}: effect {} [{}]", turn_text(ts.stardate), step, source, joined(v));
         ts.effects.push_back({step, source, std::move(v)});
     }
-    // Something the map of a campaign counts; without one nothing is reported (map_counts.hpp).
+    // Something the map of a campaign or the record of an empire counts (map_counts.hpp, empire_record.hpp).
     void count(MapCountKind kind, int who, int whom = -1, int detail = -1) {
         // Battles and events run while the economy shell has the tables.
         const EmpireLayout& lay = layout_of(ts.players.count() > 0 ? ts.players : ts.economy_shell.players);

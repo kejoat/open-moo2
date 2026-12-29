@@ -55,6 +55,7 @@ exploring ships then come from its save, because the game may be an older one, i
 - **The answers to questions of a turn:** only a target that is at that star, only a choice the window offers; anything else counts as "nothing".
 - **A question of a turn has only what its window shows.** It is put together field by field, so a new field stays at home until somebody adds it here. The defender does not hear which technologies the attacker has captured, and nobody how many hits a bombing fleet had.
 - **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.
+- **The record of his empire** (#2416) is noted by the deciding computer. He gets his own with every copy, without the numbers of the planets; his program never sends it back.
 - **No answer has the state of the luck in it.** Where the original's scenes pick a wording with it, a number for show stands instead.
 
 **Limits**, so that a program that was changed cannot fill the memory or make the game unsavable:
