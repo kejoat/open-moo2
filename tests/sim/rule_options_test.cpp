@@ -176,6 +176,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.design.refit_value",
                                                      "fix.design.research_prices",
                                                      "fix.design.tech_of_player_zero",
+                                                     "fix.diplomacy.council_memory",
                                                      "fix.diplomacy.counter_overflow",
                                                      "fix.diplomacy.demand_dear_tech",
                                                      "fix.diplomacy.exchange_demanded_tech",
@@ -314,9 +315,13 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.invaders.home_fighters"));
     CHECK_FALSE(find_rule_option(reg, "fix.invaders.home_fighters")->recommended);
     CHECK(validate_rule_options(reg, RuleMode::classic, {"fix.invaders.home_fighters"}));
-    std::erase(remake_recommended, "fix.invaders.waves_go_on");  // very long games get harder (#2116)
-    CHECK(held_back("fix.invaders.waves_go_on"));
-    CHECK_FALSE(find_rule_option(reg, "fix.invaders.waves_go_on")->recommended);
+    // The owner wants these two on in new games of the Remake, and Classic as the original (S177, S178).
+    for (const char* id : {"fix.diplomacy.council_memory", "fix.invaders.waves_go_on"}) {
+        CAPTURE(id);
+        CHECK_FALSE(held_back(id));
+        CHECK_FALSE(find_rule_option(reg, id)->recommended);
+        CHECK(std::ranges::find(remake_recommended, id) != remake_recommended.end());
+    }
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));
     // A repair of what only Classic does (#1233): the Remake neither offers nor takes it.
     constexpr const char* kZoom = "fix.events.arrival_without_zoom";
