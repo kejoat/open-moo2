@@ -532,6 +532,15 @@ std::string left_spies_text(const Session& session, std::string_view number) {
                : std::format("The money has run out: {} of your spies have left you.", number));
 }
 
+// Whether a waiting text is the number of spies who left, for a person at another computer.
+bool is_left_spies_box(std::string_view report) noexcept {
+    // "<mark>3|<number>"
+    constexpr std::size_t kNumber = 3, kMostDigits = 5;
+    return report.size() > kNumber && report.size() <= kNumber + kMostDigits && report[0] == kLostPlanetMark &&
+           report[1] == kLeftSpies && report[2] == '|' &&
+           std::ranges::all_of(report.substr(kNumber), [](char c) { return c >= '0' && c <= '9'; });
+}
+
 // Whether an empire is a person who still plays: only such a one gets a box.
 bool plays_on(const sim::TurnState& state, int empire) {
     constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
@@ -606,14 +615,6 @@ void tell_mind_control(Session& session, const sim::TurnState& state) {
 
 void tell_lost_leaders(Session& session, const sim::TurnState& state) {
     tell_lost_planets(session, state, sim::kLeaderLost, Loss::leader);
-}
-
-bool is_left_spies_box(std::string_view report) noexcept {
-    // "<mark>3|<number>": 0 to 2 are those of Loss
-    constexpr std::size_t kNumber = 3, kMostDigits = 5;
-    return report.size() > kNumber && report.size() <= kNumber + kMostDigits && report[0] == kLostPlanetMark &&
-           report[1] == kLeftSpies && report[2] == '|' &&
-           std::ranges::all_of(report.substr(kNumber), [](char c) { return c >= '0' && c <= '9'; });
 }
 
 void tell_left_spies(Session& session, const sim::TurnState& state) {
