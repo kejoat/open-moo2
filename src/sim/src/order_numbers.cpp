@@ -33,6 +33,11 @@ public:
             for (RefitOrder& refit : o.refits) {
                 one(map_.ship, refit.ship);
             }
+            for (ShipClick& click : o.clicks) {
+                if (click.kind == ShipClick::Kind::refit_out) {
+                    one(map_.ship, click.number);
+                }
+            }
         } else if constexpr (kOneOf<T, BuyProduction, MoveColonists, SellBuilding, TreatConquered>) {
             one(map_.colony, o.colony);
         } else if constexpr (std::is_same_v<T, SendColonists>) {
