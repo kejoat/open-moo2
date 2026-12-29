@@ -665,7 +665,7 @@
 					"issue": 654,
 					"note": {
 						"en": "Games do reach it. The running original froze in the second of two ordinary turns after such a colony had risen, and its own turn routines did the same from 8 of 600 starting points.",
-						"de": "Partien erreichen sie doch. Das laufende Original blieb im zweiten von zwei gewöhnlichen Spielzügen hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Routinen für den Spielzug taten dasselbe bei 8 von 600 Ausgangslagen."
+						"de": "Partien erreichen sie doch. Das laufende Original blieb in der zweiten von zwei gewöhnlichen Spielzügen hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Routinen für den Spielzug taten dasselbe bei 8 von 600 Ausgangslagen."
 					}
 				},
 				{
@@ -1138,7 +1138,7 @@
 					"issue": 777,
 					"note": {
 						"en": "Looked at again: the money is more than the production was worth, 101 BC for 100 production.",
-						"de": "Noch einmal angesehen: Das Geld ist mehr, als die Produktion wert war, 101 MC für 100 Produktion."
+						"de": "Noch einmal angesehen: Das Geld ist mehr, als die Produktion wert war, 101 BC für 100 Produktion."
 					}
 				},
 				{
@@ -1162,7 +1162,7 @@
 					"issue": 1149,
 					"note": {
 						"en": "An empire whose race gets 1 BC for every point of trade goods gets as much for such a spy, no longer half of it.",
-						"de": "Ein Reich, dessen Volk für jeden Punkt Handelswaren 1 MC bekommt, erhält für einen solchen Spion ebenso viel, nicht mehr nur die Hälfte."
+						"de": "Ein Reich, dessen Volk für jeden Punkt Handelswaren 1 BC bekommt, erhält für einen solchen Spion ebenso viel, nicht mehr nur die Hälfte."
 					}
 				},
 				{
@@ -1596,7 +1596,7 @@
 					"event": "default",
 					"issue": 1062,
 					"note": {
-						"en": "A switch of its own and off in both modes, because it changes the game. Games already running lose the rule, unless the player had ticked the old switch himself.",
+						"en": "A switch of its own and off in both modes: the owner decided so, because it changes the game. Games already running lose the rule, unless the player had ticked the old switch himself.",
 						"de": "Ein eigener Schalter und in beiden Modi aus: Der Besitzer hat es so entschieden, weil es das Spiel ändert. Laufende Spiele verlieren die Regel, außer der Spieler hatte den alten Schalter selbst angehakt."
 					}
 				}
@@ -1728,7 +1728,7 @@
 					"issue": 1147,
 					"note": {
 						"en": "Colonists who farm already are checked, too, when you put them onto the farmers of another colony, and refused when there is no field for them. Before, they went to a world without fields and became scientists.",
-						"de": "Auch Kolonisten, die schon Farmer sind, werden geprüft, wenn du sie zu den Farmern einer anderen Kolonie setzt, und abgelehnt, wenn es dort kein Feld für sie gibt. Bisher flogen sie auf eine Welt ohne Felder und wurden dort Wissenschaftler."
+						"de": "Auch Kolonisten, die schon Bauern sind, werden geprüft, wenn du sie zu den Bauern einer anderen Kolonie setzt, und abgelehnt, wenn es dort kein Feld für sie gibt. Bisher flogen sie auf eine Welt ohne Felder und wurden dort Wissenschaftler."
 					}
 				}
 			]
@@ -4073,7 +4073,7 @@
 					"issue": 1835,
 					"note": {
 						"en": "Text corrected: the computer player of a battle by hand reads a ship for a group of missiles as before.",
-						"de": "Text berichtigt: In einem selbst geführten Kampf bewertet der Computergegner eine Raketengruppe weiter nach den Daten eines Schiffs."
+						"de": "Text berichtigt: Der Computergegner im selbst geführten Kampf liest für eine Raketengruppe wie zuvor ein Schiff."
 					}
 				}
 			]
@@ -6507,7 +6507,7 @@
 					"commit": "fdd4a855",
 					"note": {
 						"en": "OpenMOO2 did not have these boxes yet, so the switch did nothing. The food part turned out to be wrong.",
-						"de": "OpenMOO2 hatte diese Fenster noch nicht, der Schalter bewirkte also nichts. Der Teil über die Nahrung stellte sich als falsch heraus."
+						"de": "OpenMOO2 hatte diese Boxen noch nicht, der Schalter bewirkte also nichts. Der Teil über die Nahrung stellte sich als falsch heraus."
 					}
 				}
 			]
@@ -7452,7 +7452,7 @@
 					"commit": null,
 					"note": {
 						"en": "On in the Remake, which always did it so; Classic keeps the original's way, its bug-fix menu offers it.",
-						"de": "Im Remake an, dort war es immer so; Classic behält die Art des Originals, sein Fenster der Regeln bietet es an."
+						"de": "Im Remake an, dort war es immer so; Classic behält die Art des Originals, sein Menü der Fehlerkorrekturen bietet es an."
 					}
 				}
 			]
@@ -7512,7 +7512,7 @@
 					"commit": null,
 					"note": {
 						"en": "On in the Remake; Classic stays silent like the original, its bug-fix menu offers it.",
-						"de": "Im Remake an; Classic schweigt wie das Original, sein Fenster der Regeln bietet es an."
+						"de": "Im Remake an; Classic schweigt wie das Original, sein Menü der Fehlerkorrekturen bietet es an."
 					}
 				}
 			]
@@ -9242,7 +9242,7 @@
 					"issue": 1511,
 					"note": {
 						"en": "The question before new ships are relocated follows the switch, too. Without it the guard is no longer named there, as in the original.",
-						"de": "Auch die Frage beim Verlegen neuer Schiffe richtet sich nach dem Schalter. Ohne ihn nennt sie den Wächter nicht mehr, wie im Original."
+						"de": "Auch die Frage beim Umleiten neuer Schiffe richtet sich nach dem Schalter. Ohne ihn nennt sie den Wächter nicht mehr, wie im Original."
 					}
 				},
 				{
@@ -15802,7 +15802,7 @@
 					"commit": null,
 					"note": {
 						"en": "Ordered ships above 32767 lower the wish for warships without the switch for very strong ships, too. Before, each order raised it.",
-						"de": "Bestellte Schiffe über 32.767 senken den Wunsch nach Kriegsschiffen auch ohne den Schalter für sehr starke Schiffe. Vorher hob jede Bestellung ihn an."
+						"de": "Bestellte Schiffe über 32767 senken den Wunsch nach Kriegsschiffen auch ohne den Schalter für sehr starke Schiffe. Vorher hob jede Bestellung ihn an."
 					}
 				}
 			]
@@ -16105,7 +16105,7 @@
 					"issue": 1032,
 					"note": {
 						"en": "Measured: 512 of 3,200 battles won with the repair. In 20 test games of 150 turns no such ship was designed, in the same games over 300 turns 58 of 14,476 designs.",
-						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Korrektur gewonnen. In 20 Testpartien von 150 Spielzügen wurde kein solches Schiff entworfen, in denselben Partien über 300 Spielzüge 58 von 14.476 Entwürfen."
+						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Reparatur gewonnen. In 20 Testpartien von 150 Spielzügen wurde kein solches Schiff entworfen, in denselben Partien über 300 Spielzüge 58 von 14.476 Entwürfen."
 					}
 				},
 				{
@@ -16176,7 +16176,7 @@
 					"issue": 1105,
 					"note": {
 						"en": "Measured with one person: 25 of 26 pairs of games were the same with and without the repair.",
-						"de": "Gemessen mit einem Spieler: 25 von 26 Spielpaaren waren mit und ohne Korrektur gleich."
+						"de": "Gemessen mit einem Spieler: 25 von 26 Spielpaaren waren mit und ohne Reparatur gleich."
 					}
 				},
 				{
