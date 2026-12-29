@@ -60,5 +60,18 @@ without a mark, and a switch with a row that Classic recommends. It cannot know 
 | `opt.council.as_early_as_usual`, `opt.combat.computer_destroys_planets` | choices, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
 | `opt.galaxy.*`, the picks for an own race and the other choices that are off at first | the player sets them to get another game |
 
-**Open:** why the right numbers of the research choice make a slower game (#2092); why a person's empire still had 13 ±10 percent more people on the two easiest levels without the three; a rule that brings the
+## Why the research choice makes the computer empires weaker
+
+Looked into on 2026-12-29 with a trial program (#2069, #2092). A computer empire leaves out what takes longer than 15 turns, and the dearest technology within that limit wins nearly always, because the weight of a level
+grows faster (about 1.6 times) than its price (about 1.3). The original works out the turns with empire 0's research. Most late choices are made by empires that research more than empire 0, so the
+fault keeps the big technologies from them, and they take several small ones that are worth more over a long game.
+
+- **Which part:** the limit of 15 turns costs nearly all of it (people at turn 300 -7.3 ±2.0 percent of -7.9 ±1.9, without the money repair); the comparison of levels next to nothing (-0.6 ±0.5).
+- **Proof:** 600 games each with the empire's own research counted as half: people +0.8 ±2.8; as double: -22.0 ±2.5.
+- **It hangs on the person:** seems the person's research double to the others, the original's computer empires have 10.8 ±2.5 percent fewer people, four times 18.8 ±2.4; the repair costs 11.5 ±2.8 in the same games. So the loss holds
+  for a person who researches about as much as a computer empire. Against a far better one the repair would make the game harder: a conclusion, not measured.
+- **The money repair** takes exactly the pay for a list that has just run empty. A person played like a computer empire loses 7 to 10 percent of the booked money, the computer empires up to 23 at turn 300. A person with several
+  items in the list loses nothing: read in the code, not measured.
+
+**Open:** why a person's empire still had 13 ±10 percent more people on the two easiest levels without the three; a rule that brings the
 difficulty back to the original's before 1.0 (#2404).

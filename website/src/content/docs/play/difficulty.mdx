@@ -8,7 +8,7 @@ sidebar:
 import Balance from '../../../components/Balance.astro';
 import PageNotes from '../../../components/PageNotes.astro';
 
-**With the recommended rules the Remake is about as hard as the original up to turn 150. In longer games it gets a little easier: at turn 300 the
+**With the recommended rules the Remake is about as hard as the original up to turn 150. In longer games it gets a little easier for a player of middling research: at turn 300 the
 computer empires have about 11 % fewer people and 17 % less production. Classic is the original and has none of this at first.**
 
 Some faults of the original helped the computer players or worked against you. Whoever repairs them shifts the difficulty. This page lists every repair
@@ -48,6 +48,15 @@ By level, at turn 300:
 not explained: on the two easiest levels your own empire still had 13 % more people (±10). Why it was smaller on the fourth level is not known either; with
 such a wide range it may be chance.
 
+### Why a repair makes them weaker
+
+The computer players of the original overrate big technologies. The fault hid that: they judged the time by the research of the first player, who mostly had less than the strong
+empires, so big technologies seemed to take too long. They took several small ones instead, for growth, better planets and money, and those are worth more over a long game. With the right
+numbers they go for the big ones.
+
+So with the original's rules their strength hangs on you: when we let your research look twice as large to them, they had 11 % fewer people at turn 300 (±3), about as many fewer as with the repair. The losses on this page therefore hold for a player who
+researches about as much as a computer empire.
+
 ## How it was measured
 
 A program plays the same game twice, once with a repair and once without it, and compares the results. The numbers for all rules together come from batch 156 of
@@ -55,8 +64,8 @@ our work (2026-12-29): 2 to 13 empires, all levels, four sizes of galaxy, 300 tu
 empire, not like a good player.
 
 **What we cannot tell:** whether you are attacked 1 or 2 % more or less often, because that swings too much from game to game. Battles played by hand and good
-players were not measured. The three changes of the table that come with one of the next versions are not in the numbers for all rules together. By their own tests they move the computer
-empires in 300 turns by less than half a percent.
+players were not measured. The three changes of the table that come with one of the next versions are not in the numbers for all rules together. By their own tests they do not
+change the size of the computer empires in 300 turns.
 
 Whoever adds or changes a rule that shifts the difficulty has to add it here; a check of our project asks for it. Before version 1.0 it is
 decided whether a rule of its own brings the balance back to the original's.
