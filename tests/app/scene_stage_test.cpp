@@ -110,3 +110,28 @@ TEST_CASE("true scene: texts cover it, a box that darkens lets it through, the r
     CHECK(about(pixel(*shown.picture, 150, 155), {227, 181, 100}, 3));
     CHECK(about(pixel(*shown.picture, 151, 155), {255, 162, 0}, 1));
 }
+
+TEST_CASE("true scene: another size of the pointer makes the picture anew (#2425)", "[app][own][pointer]") {
+    render::Rgba32Image painted{{1280, 960}, std::vector<std::uint8_t>(std::size_t{1280} * 960 * 4, 200)};
+    const ui::TrueScene scene{.picture = &painted, .number = 1, .holes = {kDark, kLight}};
+    const ui::SceneFrame frame{{1280, 960}, 0, 0, 2};
+    formats::PaletteEntry images{};
+    images.cursors[0].fill(kText);
+    app::SceneStage stage;
+    stage.first_drawing(screen(kDark));
+    const ui::Surface second = screen(kLight);
+    app::WideStage::Pointer pointer{&images, 1, {300, 200}, 1, 100, 0};
+    const auto shown = [&] { return stage.compose(scene, frame, second, 10, pointer, {0, 0}); };
+    // Two pixels a dot: 48 pixels at 100, 96 at 200, from the same corner.
+    CHECK(about(pixel(*shown().picture, 600, 400), {255, 162, 0}, 1));
+    CHECK(about(pixel(*shown().picture, 647, 447), {255, 162, 0}, 1));
+    CHECK(about(pixel(*shown().picture, 648, 400), {200, 200, 200}, 0));
+    CHECK_FALSE(shown().fresh);
+    pointer.percent = 200;
+    const auto larger = shown();
+    CHECK(larger.fresh);
+    CHECK(about(pixel(*larger.picture, 600, 400), {255, 162, 0}, 1));
+    CHECK(about(pixel(*larger.picture, 695, 495), {255, 162, 0}, 1));
+    CHECK(about(pixel(*larger.picture, 696, 400), {200, 200, 200}, 0));
+    CHECK(about(pixel(*larger.picture, 599, 400), {200, 200, 200}, 0));
+}
