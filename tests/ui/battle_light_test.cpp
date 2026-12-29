@@ -1274,7 +1274,7 @@ TEST_CASE("battle light: the words name the stored energy (#2156)", "[ui][tactic
     f.press(Key::home);
     f.press(Key::page_down);
     REQUIRE(f.screen->light_aim().index == foe);
-    CHECK(f.screen->light_words() == "no weapon reaches");
+    CHECK(f.screen->light_words() == "weapon switched off");  // no energy that far, one weapon would reach
     ships.w8(foe, sf::grid_x, x);
     f.screen->order({Order::look, x, ships.u8(foe, sf::grid_y)});
     f.press(Key::home);
@@ -1284,5 +1284,5 @@ TEST_CASE("battle light: the words name the stored energy (#2156)", "[ui][tactic
     f.until_waiting();
     CHECK(ships.i16(ship, sf::absorbed_energy) == 0);
     f.press(Key::page_down);
-    CHECK(f.screen->light_words() == "no weapon reaches");
+    CHECK(f.screen->light_words() == "weapons switched off");
 }
