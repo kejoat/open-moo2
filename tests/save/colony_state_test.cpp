@@ -306,6 +306,7 @@ TEST_CASE("colony panel view: an outpost on a built planet keeps its old picture
             CAPTURE(outpost, fixed);
             save::Bytes b = colony_save();
             put16(b, 0x25B, 4);  // colony slots in use
+            b[0x102] = 2;        // difficulty
             b[c + kOutpostByte] = outpost ? 1 : 0;
             const auto before = parsed(b);
             const std::uint8_t own = before.planets[before.colonies[kColony].planet].type;
