@@ -9,6 +9,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <set>
 #include <string>
@@ -45,6 +46,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
@@ -1214,6 +1216,47 @@ TEST_CASE("campaign runs: a run has its file from the first turn on, an ended ma
     CHECK(runs.front().file.entrances.size() == 2);
     CHECK_FALSE(runs.front().file.entrances.back().behind.empires.empty());
     CHECK(app::run_is_kept(g.session, runs.front().file.last()));
+}
+
+// An older save says nothing, and its recording begins with the map: it proves nothing about names from before.
+TEST_CASE("campaign game: whose names come from before, their language is not proven by the recording (#2149)",
+          "[app][campaign][saves][names]") {
+    for (const std::uint32_t tries : {1U, 2U}) {
+        CAPTURE(tries);
+        Game g = running_game(std::format("campaign-names-before-{}", tries), save::SidecarMode::modern);
+        put_campaign(g.session, two_maps());
+        auto tried = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        tried->run.attempts = static_cast<decltype(tried->run.attempts)>(tries);
+        g.session.campaign = tried;
+        g.session.comforts.replays = true;
+        g.session.replay.reset();
+        g.session.replay.load(g.session, {});
+        g.session.origin = save::kOriginNewGame;
+        g.session.names_unknown = false;
+        const fs::path file = g.session.save_dir / "OLD.omsave";
+        fs::create_directories(g.session.save_dir);
+        REQUIRE(app::write_game_save(g.session, *g.session.save, file).empty());
+        auto read = save::read_remake_save_file(file);
+        REQUIRE(read.has_value());
+        REQUIRE_FALSE(read->replay.empty());
+        CHECK(read->names_language == DataLanguage::english);
+        read->names_language.reset();
+        REQUIRE(save::write_remake_save_file(file, *read).has_value());
+        const auto map = app::load_into_session(g.options, g.session, file);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        CHECK(g.session.names_unknown == (tries > 1));
+        // The run says it in three ways: another map before, another try before, a run begun again from a station.
+        const save::Sidecar beside = save::remake_settings_sidecar(*read);
+        campaign::Run run = tried->run;
+        run.attempts = 1;
+        CHECK(app::names_in_save(beside, save::kOriginNewGame, &run) == DataLanguage::english);
+        campaign::Run again = run;
+        again.again = 1;
+        CHECK_FALSE(app::names_in_save(beside, save::kOriginNewGame, &again).has_value());
+        run.results.push_back({.station = "first", .result = "won", .turns = 2});
+        CHECK_FALSE(app::names_in_save(beside, save::kOriginNewGame, &run).has_value());
+    }
 }
 
 // A run that goes on with data of another language, or in the hands of somebody who has them.

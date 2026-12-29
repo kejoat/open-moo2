@@ -733,6 +733,8 @@ void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
     }
     player_fresh_ = true;  // whoever plays it takes this image
     own_tables_ = false;   // and these tables
+    // What follows goes on from this image: with the old names a part with longer tables (lengthen) would have them.
+    anchor_ = std::make_shared<const save::SaveFile>(std::move(game));
 }
 
 void ReplayRecorder::add_part(const Session& session, const ReplayPart& here) {
@@ -740,7 +742,7 @@ void ReplayRecorder::add_part(const Session& session, const ReplayPart& here) {
                                 .stardate = save::full_stardate(*session.save),
                                 .rng = session.save->header.rng_seed,
                                 .data = encode_replay_part(here)});
-    if (auto hidden = here.start.empty() ? std::nullopt : hidden_at(*session.save)) {
+    if (auto hidden = here.start.empty() ? std::nullopt : hidden_at(*anchor_)) {
         record_->entries.push_back(std::move(*hidden));
     }
 }
