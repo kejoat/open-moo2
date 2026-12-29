@@ -917,6 +917,7 @@ Transition EditorScreen::press(int id) {
             return change_screen(EditorPage::chart);
         case kNext:
             if (place_->page == EditorPage::words) {
+                desk.keep();  // DONE: also the program's own proposal, unchanged (#2296)
                 return place_->from_chart ? change_screen(EditorPage::chart) : leave();
             }
             go(static_cast<EditorPage>(static_cast<int>(place_->page) + 1));

@@ -125,3 +125,25 @@ TEST_CASE("editor: DONE on the last page stays there while nothing can be saved,
     CHECK(d.desk->place.page == EditorPage::name);
     CHECK(d.desk->place.focus == kTitle);
 }
+
+TEST_CASE("editor: DONE keeps a campaign that nobody has changed, leaving on the first page writes none (#2296)",
+          "[ui][editor][review]") {
+    for (const bool by_mouse : {true, false}) {
+        INFO("with the mouse: " << by_mouse);
+        Desk d;
+        for (int n = 0; n < 4; ++n) {
+            d.fields.key(Key::page_down);
+        }
+        REQUIRE(d.screen->page() == EditorPage::words);
+        REQUIRE(d.desk->work->lamp() == editor::Work::Lamp::untouched);
+        by_mouse ? d.click(kNext) : d.press(kNext);
+        CHECK(d.left == 1);
+        CHECK(d.desk->work->lamp() == editor::Work::Lamp::saved);
+        CHECK(std::filesystem::exists(d.desk->work->folder() / "campaign.json"));
+    }
+    Desk d;
+    d.fields.key(Key::escape);
+    CHECK(d.left == 1);
+    CHECK(d.desk->work->lamp() == editor::Work::Lamp::untouched);
+    CHECK(d.desk->work->folder().empty());
+}

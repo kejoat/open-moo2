@@ -49,7 +49,7 @@ public:
     enum class Text : std::uint8_t { title, begin, end, place };
 
     // A new campaign that can be played at once; `campaigns` = the player's folder, `seed` where the search for a fair
-    // galaxy begins. Nothing is written before the first change.
+    // galaxy begins. Nothing is written before the first change or keep().
     [[nodiscard]] static Expected<std::unique_ptr<Work>, std::string> begin(std::string_view language,
                                                                             std::filesystem::path campaigns,
                                                                             std::uint32_t seed, Look look);
@@ -146,6 +146,8 @@ public:
     [[nodiscard]] const Words& why() const noexcept { return why_; }
     // So many milliseconds have passed: writes what has changed a second ago.
     void tick(int milliseconds);
+    // The author is done with it: a new campaign that nobody has changed is worth writing, too (#2296).
+    void keep() noexcept { lamp_ = lamp_ == Lamp::untouched ? Lamp::saving : lamp_; }
     // At once, before the campaign is played or left; false = it could not be written, or is changed outside.
     bool save_now();
     // The program ends, or nobody will come back to this campaign: written now, or, when another program has changed
