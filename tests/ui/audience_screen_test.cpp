@@ -194,7 +194,10 @@ TEST_CASE("audience scene: the entries send commands through the handlers", "[ui
     };
     h.refresh = [] { return std::optional<sim::AudienceView>{talking_view()}; };
     screen.set_handlers(h);
-    CHECK(screen.held_buttons().empty());  // a click during the entrance skips it at once
+    CHECK(screen.held_buttons().size() == 1);  // Classic: a click during the entrance skips it at the release
+    screen.set_remake_input(true);
+    CHECK(screen.held_buttons().empty());  // the Remake: at once
+    screen.set_remake_input(false);
     skip_entrance(screen);
     // only the lines that can be used are fields; they act when the button is let go (ScreenStack)
     const auto fields = screen.held_buttons();
