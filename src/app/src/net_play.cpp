@@ -411,7 +411,7 @@ void NetHost::tell_stand(Millis now) {
         word.playing = stand.playing;
     }
     word.running = running_ || open_ != nullptr;
-    word.asked = open_ ? std::optional{open_->empire} : std::nullopt;
+    word.asked = open_ && open_->question.number != 0 ? std::optional{open_->empire} : std::nullopt;
     if (word == word_) {
         return;
     }
@@ -436,23 +436,23 @@ void NetHost::send_waiting(Line& line, Millis now) {
         }
         while (!row->second.empty()) {
             line.last_sent = row->second.front().number;
-            if (NetBytes bytes = write_question(row->second.front(), line.copies)) {
+            NetBytes bytes = write_question(row->second.front(), line.copies);
+            if (bytes) {
                 return send(line, NetKind::question, std::move(bytes), now);
-            } else {
-                OPENMOO2_LOG_ERROR("app", "a window for empire {} is left out: {}", *line.empire, bytes.error());
-                row->second.pop_front();  // it would end every line anew
             }
+            OPENMOO2_LOG_ERROR("app", "a window for empire {} is left out: {}", *line.empire, bytes.error());
+            row->second.pop_front();  // it would end every line anew
         }
         windows_.erase(row);
     }
     if (open_ && open_->empire == *line.empire && !open_->reply && open_->question.number > line.last_sent) {
         line.last_sent = open_->question.number;
-        if (NetBytes bytes = write_question(open_->question, line.copies)) {
-            send(line, NetKind::question, std::move(bytes), now);
-        } else {
-            OPENMOO2_LOG_ERROR("app", "empire {} cannot be asked: {}", *line.empire, bytes.error());
-            open_->reply = kNoBattleAnswer;
+        NetBytes bytes = write_question(open_->question, line.copies);
+        if (bytes) {
+            return send(line, NetKind::question, std::move(bytes), now);
         }
+        OPENMOO2_LOG_ERROR("app", "empire {} cannot be asked: {}", *line.empire, bytes.error());
+        open_->reply = kNoBattleAnswer;
     }
 }
 
