@@ -394,6 +394,9 @@ struct TurnReport {
     // of the turn, so until then its map shows these numbers (docs/re/turn-reports.md section 1).
     RecordTable players_before_reports{};
     RecordTable ships_before_reports{};  // the ships at that moment: the new ones are still in orbit
+    // Per star the owner mark (+0x14) as the steps left it: written last in step 29 (or by an absorption), so before
+    // the contacts of step 41. The original's map shows these behind the windows of the turn (#1780).
+    std::vector<std::uint8_t> marks_before_reports{};
 };
 
 // Where the program and the tests step in: the player's decisions, what to show, stand-ins for a step. Empty hooks play
