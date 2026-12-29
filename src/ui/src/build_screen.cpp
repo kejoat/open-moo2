@@ -1055,6 +1055,9 @@ Transition BuildScreen::placed(Transition t) const {
 void BuildScreen::uncover() {
     state_.redrawn = state_.redrawn || covered_;
     covered_ = false;
+    if (std::exchange(let_go_, false)) {
+        editor_.decline_add();
+    }
     if (std::exchange(refresh_due_, false) && refresh_) {
         refresh_(*this);
     }
@@ -1105,7 +1108,10 @@ Transition BuildScreen::buy() {
 bool BuildScreen::finish(bool commit) {
     const std::optional<sim::SetBuildQueue> order = commit ? editor_.command() : editor_.cancel_command();
     if (order && !send(*order)) {
-        return false;
+        if (commit) {
+            return false;
+        }
+        pending_notice_.reset();  // CANCEL always leaves
     }
     leaving_ = true;
     OPENMOO2_LOG_DEBUG("ui", "build screen closes: colony {}, commit {}, order sent {}", view_.colony, commit,
@@ -1624,6 +1630,7 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
                        view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1],
                        editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],
                        editor_.queue()[6]);
+    let_go_ = view_.ships_at_click && (n == BuildNotice::not_buildable || n == BuildNotice::no_free_ship);
     if (n == BuildNotice::not_buildable && art_->notice) {
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts,
                                                            art_->texts.e_string(unbuildable_notice(code))));
