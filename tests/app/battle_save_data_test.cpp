@@ -40,6 +40,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -414,4 +415,86 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
         fs::remove_all(folder);
     }
     CHECK(battles > 0);
+}
+
+// A person whose battle was saved sits at another computer when the game is loaded (#2455): that battle is calculated,
+// and the next one of the turn, which opens here, must have nothing of it.
+TEST_CASE("battle save: a loaded battle that no screen takes leaves nothing to the next one (#2455)",
+          "[app][turn][battle-save][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    int second_battles = 0;
+    for (const Case& c : read_cases(content::from_utf8(file))) {
+        INFO(content::to_utf8(c.save));
+        const fs::path folder = test::unique_root("openmoo2-battle-left");
+        fs::create_directories(folder);
+        auto g = open(c.save, data, save::SidecarMode::modern, rules, folder);
+        const int next_turn = g->session.save->header.stardate_x10 + 1;
+        g->until = next_turn;
+        g->end_turn(c);
+        std::size_t next = 0;
+        // To the next battle; false: the turn has none any more.
+        const auto to_battle = [&] {
+            for (int n = 0; n < 4000 && g->shown() != "tactical"; ++n) {
+                g->run(10);
+                if (g->session.save->header.stardate_x10 == next_turn) {
+                    return false;
+                }
+                if (g->shown() == "hand-over") {
+                    g->run(ui::kCallDeafTicks);
+                    g->click({320, 300});
+                } else if (g->shown() == "confirm-box") {
+                    g->key(ui::Key::character, 'y');
+                } else if (g->shown() != "tactical" && g->shown() != "turn-battles") {
+                    g->answer(c, next);
+                }
+            }
+            return g->shown() == "tactical";
+        };
+        const auto battle = [&g] {
+            return sim::format_tactical_state(dynamic_cast<const ui::TacticalScreen&>(*g->stack.top()).run()->state);
+        };
+        if (!to_battle()) {
+            fs::remove_all(folder);
+            continue;
+        }
+        for (int n = 0, given = 0; n < 3000 && given < 6 && g->shown() == "tactical"; ++n) {
+            auto& screen = dynamic_cast<ui::TacticalScreen&>(*g->stack.top());
+            if (screen.waiting()) {
+                ++given;
+                g->stack.request(screen.order({sim::TacticalOrder::Kind::done}));
+            } else if (screen.box_waiting()) {
+                g->click({320, 300});
+            }
+            g->run(1);
+        }
+        if (g->shown() != "tactical") {
+            fs::remove_all(folder);
+            continue;
+        }
+        const std::string old = battle();
+        const fs::path held = folder / "LEFT.omsave";
+        REQUIRE(app::write_quick_save(g->session, held).empty());
+        g = open(held, data, save::SidecarMode::modern, rules, folder);
+        g->until = next_turn;
+        REQUIRE(g->shown() == "turn-battles");
+        for (const save::Seat& seat : save::living_seats(*g->session.save)) {
+            g->session.far_people.insert(seat.empire);
+        }
+        g->run(1);  // the turn comes to that battle, and nobody here fights it
+        CHECK(g->shown() == "turn-battles");
+        g->session.far_people.clear();
+        if (to_battle()) {
+            ++second_battles;
+            CHECK(battle() != old);
+        }
+        fs::remove_all(folder);
+    }
+    CHECK(second_battles > 0);
 }

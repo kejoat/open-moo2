@@ -39,10 +39,14 @@ public:
     Net& operator=(const Net&) = delete;
 
     // The host's end; `list` = nothing: that of his game.
-    void open(TwoTables& t, app::NetPatience patience = {}) {
-        list = app::make_game_list(*t.host, {}, true);
+    void open(TwoTables& t, app::NetPatience patience = {}) { open(t.table, *t.host, patience); }
+    void open(app::HostTable& table, const app::Session& session, app::NetPatience patience = {}) {
+        list = app::make_game_list(session, {}, true);
+        if (list.options.empty()) {
+            list.options = recommended_rules();  // a save of the original has no list of its own
+        }
         host = std::make_shared<app::NetHost>(
-            t.table, list,
+            table, list,
             [this] {
                 step();
                 return now;
@@ -50,7 +54,7 @@ public:
             [this] { return now; },
             [this] {
                 app::SeatSecret out{};
-                out[0] = ++secrets;
+                out[0] = out[4] = ++secrets;
                 out[15] = 7;
                 return out;
             },

@@ -745,7 +745,10 @@ BattleQuestion all_bombs_fall(const BattleQuestion& q) {
 HostTable::Goes HostTable::goes_to(const BattleQuestion& q) const {
     using Kind = BattleQuestion::Kind;
     const auto one = [this](int empire) {
-        return far(empire) ? Goes{.to = {static_cast<sim::PlayerId>(empire)}, .here = false} : Goes{};
+        if (far(empire)) {
+            return Goes{.to = {static_cast<sim::PlayerId>(empire)}, .here = false};
+        }
+        return Goes{.person = empire >= 0 ? std::optional{static_cast<sim::PlayerId>(empire)} : std::nullopt};
     };
     switch (q.kind) {
         case Kind::target:
@@ -772,28 +775,31 @@ HostTable::Goes HostTable::goes_to(const BattleQuestion& q) const {
     const auto sides = both_sides(q);
     const auto seats = session_.save ? save::living_seats(*session_.save) : std::vector<save::Seat>{};
     Goes out;
-    bool sits_here = false;
     for (std::size_t s = 0; s < sides.size(); ++s) {
         if (far(sides[s])) {
             if (s == 0 || sides[0] != sides[s]) {
                 out.to.push_back(static_cast<sim::PlayerId>(sides[s]));
             }
-        } else {
-            sits_here = sits_here || std::ranges::any_of(seats, [side = sides[s]](const save::Seat& seat) {
-                            return int{seat.empire} == side;
-                        });
+        } else if (!out.person && std::ranges::any_of(seats, [side = sides[s]](const save::Seat& seat) {
+                       return int{seat.empire} == side;
+                   })) {
+            out.person = static_cast<sim::PlayerId>(sides[s]);
         }
     }
-    out.here = out.to.empty() || sits_here;
+    out.here = out.to.empty() || out.person.has_value();
     return out;
 }
 
-std::pair<int, int> HostTable::after_telling(const BattleQuestion& q) const {
+Expected<std::pair<int, int>, std::string> HostTable::after_telling(const BattleQuestion& q) const {
     if (q.kind != BattleQuestion::Kind::speech || !session_.assets) {
         return kNoBattleAnswer;
     }
     // How many wordings there are is drawn from: the number of this computer's data counts, never a guest's.
-    return {int{ui::audience_wordings(*session_.assets, static_cast<std::size_t>(q.message))}, -1};
+    const auto text = ui::load_diplomacy_message(*session_.assets, q.message);
+    if (!text) {
+        return Unexpected<std::string>{text.error()};
+    }
+    return std::pair{int{text->used_slots}, -1};
 }
 
 HostTable::Stand HostTable::stand() {
@@ -1043,7 +1049,8 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
                                .defender = defender,
                                .message = message};
         (void)tell(q);
-        return std::max(0, after_telling(q).first);
+        const auto then = after_telling(q);
+        return then ? std::max(0, then->first) : 0;
     };
     out.noncombat_lost = [this, inner = here.noncombat_lost](sim::TurnState& ts, sim::EconomyState& st, int defender) {
         if (far(defender)) {

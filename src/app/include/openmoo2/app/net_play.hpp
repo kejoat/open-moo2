@@ -56,6 +56,10 @@ public:
     static constexpr int kMostMessagesAtOnce = 8;  // of one guest in one pump()
     // What waits for one person of the windows that only tell something; beyond it the oldest go.
     static constexpr std::size_t kMostWindows = 64, kMostWindowBytes = std::size_t{32} << 20U;
+    // What is sent to one person of windows and questions: so many at once, then one for each time. Less than a guest
+    // takes (NetGuest::kMostQuestions), so that an honest host never breaks a line.
+    static constexpr int kMostAtOnce = 100;
+    static constexpr net::Millis kWindowEvery = 600;
 
     // `table` has to live as long as something is called here. `clock` gives the time and does nothing else. `secret`:
     // 16 bytes nobody can guess, new ones every time. `wait`: for the questions of a turn that runs without windows
@@ -69,6 +73,10 @@ public:
     // This seat waits for a guest from now on; and it is no longer one for a guest.
     void give_away(sim::PlayerId empire);
     void take_back(sim::PlayerId empire);
+    // Somebody here plays for a person who is gone (S186). The seat stays theirs: they come back with their secret, get
+    // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. False:
+    // they are not gone, or it is no seat of a guest.
+    bool play_here(sim::PlayerId empire);
 
     // Who has come is asked for in every pump(), so also while a turn is calculated (net::Connector::accept).
     void listen(std::function<std::unique_ptr<net::Connection>()> next) { next_ = std::move(next); }
@@ -77,10 +85,12 @@ public:
     void pump(net::Millis now);
 
     // A turn with windows. Requests wait until it is over.
-    void turn_begins() override;
-    void turn_over() override;
+    [[nodiscard]] int turn_begins() override;
+    void turn_over(int turn) override;
     void look_after() noexcept override;
     [[nodiscard]] bool takes(const BattleQuestion& q) override;
+    [[nodiscard]] const std::string& fault() const override { return fault_; }
+    void waits_here(std::optional<sim::PlayerId> person) override;
     [[nodiscard]] std::optional<std::pair<int, int>> said() override;
     [[nodiscard]] bool waits() const override;
     // Who is asked now and since when, for the console; and the end of that wait: he counts as gone for this turn.
@@ -90,11 +100,12 @@ public:
     };
     [[nodiscard]] std::optional<Asked> asked() const;
     void do_not_wait();
-    // The host stops: every guest hears it.
+    // The host stops: every guest hears it, nobody new is let in, and no question waits any more.
     void close();
 
     struct Guest {
         bool here = false;                  // a line stands, and he sits on his seat
+        bool stand_in = false;              // somebody at this computer plays for him
         net::Ended ended = net::Ended::no;  // why his last line ended
     };
     [[nodiscard]] std::map<sim::PlayerId, Guest> guests() const;
@@ -115,9 +126,13 @@ private:
         // The guest has said something since he got the secret. Before that nobody knows whether it has reached him,
         // and once his line is gone the seat is free again.
         bool taken = false;
-        net::Ended ended = net::Ended::no;  // why his last line ended
+        net::Ended ended = net::Ended::no;    // why his last line ended
+        bool stand_in = false;                // play_here()
+        std::vector<std::uint32_t> played{};  // the turns in which somebody played for him, until he has heard of them
     };
     void look_after(Line& line, net::Millis now);
+    void give_to_line(sim::PlayerId empire);
+    static void note_stand_in(Seat& seat, std::uint32_t stardate);
     void take(Line& line, const net::Message& message, net::Millis now);
     void take_seat(Line& line, const SeatWord& word, net::Millis now);
     void answer_held(Line& line, net::Millis now);
@@ -151,10 +166,20 @@ private:
         bool silent = false;  // he let a question run out: not asked again before he has come back
     };
     std::map<sim::PlayerId, InTurn> in_turn_{};
+    // What may be sent to one person now.
+    struct Room {
+        int left = kMostAtOnce;
+        net::Millis since = 0;
+    };
+    std::map<sim::PlayerId, Room> rooms_{};
     bool running_ = false;                       // a turn with windows
+    int turns_ = 0;                              // their number
+    std::optional<sim::PlayerId> waits_here_{};  // the turn waits for this person at this computer
+    std::string fault_{};
     std::optional<std::pair<int, int>> told_{};  // the turn goes on: what it asked only told something
     TurnWord word_{};                            // what everybody has been told last
     int games_ = 0;                              // HostTable::games()
+    std::uint32_t first_game_ = 0;               // where the numbers of the games begin
     std::vector<Refused> refused_{};
     net::Millis now_ = 0;
     std::shared_ptr<NetHost*> self_ = std::make_shared<NetHost*>(this);  // for the table's questions
@@ -198,11 +223,16 @@ public:
     [[nodiscard]] const std::optional<Hello>& host() const noexcept { return host_; }  // the program at the other end
     [[nodiscard]] const std::vector<ListDifference>& differences() const noexcept { return differences_; }
     [[nodiscard]] const std::optional<TurnWord>& turn() const noexcept { return turn_; }
+    // The turns (stardate x 10) in which somebody at the host played for him while he was gone, until he has read them.
+    [[nodiscard]] const std::vector<std::uint32_t>& played() const noexcept { return played_; }
+    void forget_played() noexcept { played_.clear(); }
 
 private:
     [[nodiscard]] std::optional<Answer> ask_host(const Request& request);
     void take(const net::Message& message, net::Millis now);
     void take_question(NetQuestion question, net::Millis now);
+    void take_turn(TurnWord turn);
+    void note_played(std::uint32_t stardate);
     [[nodiscard]] bool asked() const noexcept;  // the turn waits for the person here
     void forget_question();
     void send(NetKind kind, NetBytes bytes, net::Millis now);
@@ -232,6 +262,7 @@ private:
     std::optional<sim::PlayerId> empire_{};
     std::optional<Hello> host_{};
     std::optional<TurnWord> turn_{};
+    std::vector<std::uint32_t> played_{};
     std::vector<ListDifference> differences_{};
     net::Ended ended_ = net::Ended::no;
     net::Millis now_ = 0;

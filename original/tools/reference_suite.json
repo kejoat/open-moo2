@@ -293,6 +293,7 @@
    "why": "a turn saved, left and loaded in the middle of its battles (#439), and at every window after a turn (#554)",
    "tests": [
     "battle save: a turn left*",
+    "battle save: a loaded battle*",
     "open windows: a window open*",
     "open windows: the landing*",
     "open windows: settlers without*",
@@ -2019,6 +2020,18 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
+   "id": "network-turn",
+   "why": "the turn of a network game with the real windows of the computer that decides: a battle of both people opens at both, once, also after saving while the turn waits for somebody, and the council meets where the last person sits (#2455)",
+   "tests": [
+    "network turn with windows:*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM",
+    "OPENMOO2_COUNCIL_TURN_CASES": "refs:council-turn/cases.txt"
    }
   },
   {

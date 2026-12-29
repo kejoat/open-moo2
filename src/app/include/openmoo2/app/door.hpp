@@ -230,6 +230,7 @@ public:
     struct Goes {
         std::vector<sim::PlayerId> to{};  // one at most when the turn waits for the answer
         bool here = true;
+        std::optional<sim::PlayerId> person{};  // who of it sits here
     };
     [[nodiscard]] Goes goes_to(const BattleQuestion& q) const;
     // The question as he gets it: his numbers, his copy of this moment. Nothing = it cannot be made; nobody is asked.
@@ -237,8 +238,9 @@ public:
     // What his answer means in the game: "nothing" when his window does not offer it.
     [[nodiscard]] std::pair<int, int> answer_in_game(sim::PlayerId empire, const BattleQuestion& q,
                                                      std::pair<int, int> answer) const;
-    // What the turn goes on with after a window that only tells something.
-    [[nodiscard]] std::pair<int, int> after_telling(const BattleQuestion& q) const;
+    // What the turn goes on with after a window that only tells something. The error: a text is missing whose wordings
+    // the turn draws from.
+    [[nodiscard]] Expected<std::pair<int, int>, std::string> after_telling(const BattleQuestion& q) const;
 
     // Where the game stands between two turns. Also notices that the session holds another game than before.
     struct Stand {
@@ -299,12 +301,18 @@ public:
     TurnGuests& operator=(const TurnGuests&) = delete;
     virtual ~TurnGuests() = default;
 
-    virtual void turn_begins() = 0;
-    virtual void turn_over() = 0;  // also when it was dropped; harmless when none runs
+    // Gives the number of the turn. Its end is told with it, also when the turn was dropped: that of a turn that is
+    // over already ends no other one.
+    [[nodiscard]] virtual int turn_begins() = 0;
+    virtual void turn_over(int turn) = 0;
     // Again and again while the turn's thread works: the lines stay alive. No error may leave it.
     virtual void look_after() noexcept = 0;
     // Sends a question to whoever it is for. False: its window opens here (as well).
     [[nodiscard]] virtual bool takes(const BattleQuestion& q) = 0;
+    // Why the question taken last cannot be put as it should: a file of the data is missing. "" = it was put.
+    [[nodiscard]] virtual const std::string& fault() const = 0;
+    // The turn waits for a person at this computer; the others are told for whom. Until it goes on.
+    virtual void waits_here(std::optional<sim::PlayerId> person) = 0;
     // The answer to the question taken last, as the turn goes on with it; nothing = the turn still waits.
     [[nodiscard]] virtual std::optional<std::pair<int, int>> said() = 0;
     // False: nobody is asked any more, because his seat was taken back. The question is to be put anew.
