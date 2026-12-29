@@ -294,7 +294,7 @@ Transition NewsScreen::tick() {
         if (animated_ && art_ && !art_->frames.empty()) {
             ++state_.frame;
             if (state_.frame >= art_->frames.size()) {
-                state_.frame = art_->loop < art_->frames.size() ? art_->loop : 0;
+                state_.frame = round_start(art_->loop, art_->frames.size());
             }
             if (state_.frame == 0 && art_->frames.size() > 1) {
                 state_.frame = 1;  // the first picture is shown only once
@@ -307,7 +307,8 @@ Transition NewsScreen::tick() {
 
 // The studio at rest is its first picture; whatever moves in it covers what lies behind.
 static ScenePainting news_painting(const NewsArt& art) {
-    ScenePainting out = painting_of(art.palette, art.frames, 0, art.frames.size(), art.loop);
+    ScenePainting out =
+        painting_of(art.palette, art.frames, 0, art.frames.size(), round_start(art.loop, art.frames.size()));
     out.holes = hole_colours(out.colours, kFirstStoryColour);
     return out;
 }

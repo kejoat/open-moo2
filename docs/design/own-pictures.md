@@ -49,7 +49,7 @@ The other scenes have folders beside it, need no text file, and are switched off
 
 | Question | Rule | Code |
 |---|---|---|
-| Which picture? | the narrowest one that covers the window; one up to 5 % too narrow counts as covering (a 21:9 screen is 2.39 wide, a 21:9 picture 2.33); if none covers it, the widest | `ui::choose_hall` |
+| Which picture? | the narrowest one that covers the window; one up to 5 % too narrow counts as covering (a 21:9 screen is 2.39 wide, a 21:9 picture 2.33); make a picture for such screens 2.4 times as wide as high (they have 2.37 to 2.39, and 2.33 leaves a mirrored strip at both sides); if none covers it, the widest | `ui::choose_hall` |
 | How large? | its own proportions, as large as needed to cover the window, cut evenly at both sides (in the 5 % a hair above and below) | `ui::place_hall` |
 | A window much wider than every picture | full height, at the sides its mirror image, which gets dark | `HallPainter` |
 | Which windows are seats? | those of which at least four fifths are seen; so the outermost pair of a 16:9 picture is used on a 16:10 screen, a little cut | `ui::seen_windows` |
