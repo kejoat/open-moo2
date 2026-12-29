@@ -127,7 +127,9 @@ int Council::leaning_score(int cand, int voter, int other) const {
     }
     int s = pl.i8_of(voter, oAttitude, cand) + pl.i8_of(voter, oReputation, cand) +
             r_.opinion_weight * pl.i8_of(voter, oOpinion, cand);
-    s -= pl.i16_of(voter, oWordTable, cand) * r_.word_weight;
+    // The memory of answers and gifts: against the candidate in 1.31, for it with fix.diplomacy.council_memory (#2281).
+    const int memory = pl.i16_of(voter, oWordTable, cand) * r_.word_weight;
+    s += r_.fix_memory_counts_for ? memory : -memory;
     if (s8(u8(voter, oTreaty, other)) >= 4) {
         s += r_.war_with_other_bonus;
     }

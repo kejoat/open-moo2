@@ -351,3 +351,49 @@ TEST_CASE("council: what a voter thinks keeps its sign with large numbers of a m
     rules.whole_numbers = false;
     CHECK(Council(s, rules).leaning_score(1, 3, 2) < 0);
 }
+
+TEST_CASE("council: the memory of answers and gifts counts against a candidate, with the repair for it (#2281)",
+          "[sim][council][fixes]") {
+    constexpr int kVoter = 3, kPerson = 0, kRival = 1, kMood = 0x617, kTreaty = 0x627, kMemory = 0x827;
+    constexpr int kNoTreaty = 0, kAlly = 2, kWar = 4;
+    const CouncilRules off = classic_rules();
+    REQUIRE_FALSE(off.fix_memory_counts_for);  // 1.31
+    CouncilRules on = off;
+    on.fix_memory_counts_for = true;
+    const auto score = [](const CouncilRules& rules, int memory, int treaty, int level) {
+        CouncilState s = world();
+        s.difficulty = level;
+        s.players.w8_of(kVoter, kMood, kPerson, 30);
+        s.players.w8_of(kVoter, kTreaty, kPerson, treaty);
+        s.players.w16_of(kVoter, kMemory, kPerson, memory);
+        return Council(s, rules).leaning_score(kPerson, kVoter, kRival);
+    };
+    for (const int memory : {-6, -1, 0, 1, 2, 10}) {
+        CAPTURE(memory);
+        CHECK(score(off, memory, kNoTreaty, 0) == 30 - 20 * memory);
+        CHECK(score(on, memory, kNoTreaty, 0) == 30 + 20 * memory);
+        CHECK(score(on, memory, kNoTreaty, 3) == (30 + 20 * memory) * 6 / 9);  // the hard levels cut a person's score
+        for (const CouncilRules& rules : {off, on}) {                          // an enemy or an ally asks no memory
+            CHECK(score(rules, memory, kWar, 0) == off.war_score);
+            CHECK(score(rules, memory, kAlly, 0) == off.ally_score);
+        }
+    }
+    // Whole meetings: empire 3 remembers ten steps for candidate 1 and does not lean to candidate 2 at all.
+    const auto votes_for = [](const CouncilRules& rules) {
+        int votes = 0;
+        for (std::uint32_t seed = 1; seed <= 50; ++seed) {
+            CouncilState s = world();
+            s.rng.set_seed(seed * 7919U);
+            s.players.w16_of(kVoter, kMemory, kRival, 10);
+            Council c(s, rules);
+            c.setup();
+            s.session = council_in_session;
+            s.tally = {0, 0};
+            c.ai_votes();
+            votes += s.players.u8(kVoter, 0xE71) == kRival ? 1 : 0;
+        }
+        return votes;
+    };
+    CHECK(votes_for(off) == 0);
+    CHECK(votes_for(on) == 50);
+}
