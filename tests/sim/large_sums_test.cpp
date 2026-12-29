@@ -415,6 +415,7 @@ TEST_CASE("mod numbers: a colony's morale stops at the ends of its byte (#2260)"
         REQUIRE((value < 0 ? total < -128 : total > 127));
         econ.colony_pass(0);
         CHECK(s.colonies.i8(0, kMorale) == (value < 0 ? -128 : 127));
+        CHECK(econ.morale_breakdown(0).counted() == s.colonies.i8(0, kMorale));  // what the box shows
     }
 }
 

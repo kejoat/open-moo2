@@ -997,9 +997,9 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "small parts lose their zero (0.05 reads .5); a surplus of 129 to 256 food or BC is drawn twice in the colony's "
      "icon rows. Fix: the right total, the right parts and the surplus once. The game itself counts right.",
      "1.31: Das Fenster, das die Forschung einer Kolonie erklärt, kann auf einem Planeten mit besonderem Fund eine zu "
-     "hohe Summe zeigen, und kleine Anteile verlieren ihre Null (aus 0,05 wird .5). Behoben: richtige Summe und "
-     "richtige Anteile. Ein Überschuss von 129 bis 256 Nahrung oder BC steht in den Symbolzeilen der Kolonie "
-     "doppelt. Behoben: Er steht einmal da."},
+     "hohe Summe zeigen, und kleine Anteile verlieren ihre Null (aus 0,05 wird .5); ein Überschuss von 129 bis 256 "
+     "Nahrung oder BC steht in den Symbolzeilen der Kolonie doppelt. Behoben: richtige Summe, richtige Anteile und "
+     "der Überschuss einmal. Das Spiel selbst rechnet richtig."},
     {"fix.popup.colony_ship_count", F, true, true, "Colony ship count in the fleet tooltip",
      "Zahl der Kolonieschiffe einer Flotte",
      "1.31: when a fleet has two or more colony ships, its tooltip shows an absurdly high number of them. Fix: the "

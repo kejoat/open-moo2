@@ -144,7 +144,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
                                                                std::uint16_t colony, sim::PlayerId viewer,
                                                                std::string_view name, const sim::ViewOptions& options) {
     // The same checks of the record (owner, planet, population) as for the rest of the screen.
-    if (auto base = to_colony_view(save, colony, viewer, name); !base) {
+    if (auto base = to_colony_view(save, colony, viewer, options, name); !base) {
         return Unexpected{base.error()};
     }
     if (viewer >= save.player_count || viewer >= save.players.size()) {

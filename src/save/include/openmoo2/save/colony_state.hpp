@@ -34,9 +34,9 @@ inline constexpr std::size_t kStarOfficerOffset = 0x42;     // u8 per player; 0x
 
 // The colony screen's data for colony slot `colony`, seen by `viewer`. Fails (count_out_of_range, with the offset)
 // for a free or missing colony slot, a planet or owner outside their tables, a planet type above 9, scenery above 2, a
-// race above 12 or more pops than the record holds.
+// race above 12 or more pops than the record holds. `options`: whether the icon rows split by the whole net value.
 [[nodiscard]] Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::uint16_t colony,
-                                                                  sim::PlayerId viewer,
+                                                                  sim::PlayerId viewer, const sim::ViewOptions& options,
                                                                   std::string_view name = "<save>");
 
 // The orbit slots of star `star` for the star system popup. Slots whose planet or colony link is damaged are listed as

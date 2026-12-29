@@ -98,7 +98,7 @@ TEST_CASE("colony screen: the picture equals DOSBox captures of the original (ne
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
         const auto slot = static_cast<std::uint16_t>(colony);
-        auto view = save::to_colony_view(*save, slot, block->current_player, save_path);
+        auto view = save::to_colony_view(*save, slot, block->current_player, {}, save_path);
         REQUIRE(view);
         auto panel = save::to_colony_panel_view(*save, rules->economy, slot, block->current_player, save_path, {});
         REQUIRE(panel);
