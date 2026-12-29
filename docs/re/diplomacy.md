@@ -219,9 +219,9 @@ tribute owed, strength ratio of `i` over `j` below 100, `i`'s gross income below
 kind 2 to `j` (one unused draw `rnd(4)` first) and a positive event `3 + rnd(3)` of kind 14 follows. Whether or not any of that
 happened, every chosen pair then runs the alliance cascade (`ally_attacked`, 0x25AD2: allies of `i`'s ally `b` that are at war with a third
 empire `k` which `i` knows and is not at war with: `i` declares war on `k`, a human `k` first gets a message record (event kind 19),
-`+0x787[b]` records `k`) and **three** `refusal_penalty` (-30 on every component), a likely oversight of the original. At the end
+`+0x787[b]` records `k`, not `+0x787[k]`, so the statement 0x46 to a person names whatever stands there: *verified* 2026-12-29 in the running original, R250, `fix.diplomacy.right_names`) and **three** `refusal_penalty` (-30 on every component), a likely oversight of the original. At the end
 `ally_conflict` (0x25BC6) cancels both alliances of an AI that is allied with `j` and with `i + 1` while `j` is at war with `i + 1` (the
-original's loop never advances the second partner, which stays `i + 1`). **verified (run)** (2026-12-15, start save, forced contact and
+original's loop never advances the second partner, which stays `i + 1`). That third empire may be a person when a computer empire has a lower number (*static*, R252, `fix.diplomacy.person_after_computer`). **verified (run)** (2026-12-15, start save, forced contact and
 treaties): an AI allied with two AIs that were at war with each other lost both alliances in the next turn end (treaty 0 on both sides,
 components -190 after the +10 recovery, refusal counter +1 on the partners' side).
 
