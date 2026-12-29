@@ -128,7 +128,8 @@ private:
     [[nodiscard]] sim::SetBuildQueue with_kept_designs(sim::SetBuildQueue order, const Made& made) const;
     void note_made(int slot, std::int16_t code);  // the new ship of the slot took its record
     void note_out(int slot);                      // the ship of the slot, chosen on this visit, gave it back
-    void drop_oldest_pair();
+    void fit_order();                             // forgets old clicks until the order's text is short enough
+    bool forget_click();                          // the oldest one that matters least; false when each one is needed
     void forget_refits();   // gives back the ships whose refit is not in the queue any more, if the rule says so
     void squish(int slot);  // removes the slot, later ones move up
     void defragment();
