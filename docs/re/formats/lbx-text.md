@@ -293,7 +293,7 @@ slots of the entry at random, replaces the codes and writes the result into a ca
 | 0x82 | race name of the speaker |
 | 0x83 | leader name of the speaker (verified) |
 | 0x84, 0x85 | the article "a" / "an" chosen by the first letter of a text (English only; other languages a fixed text) |
-| 0x86, 0x93 | name of the star stored in relation slot 0x67f (the star the message is about) |
+| 0x86, 0x93 | name of the star stored in relation slot 0x67f (the star the message is about); used by the messages 0x17, 0x20, 0x2B, 0x34, 0x3D, 0x50, 0x92 and 0x97 only, the same in the five languages of 1.31 (*static*) |
 | 0x87, 0x88, 0x91 | race name of the third party (relation slot 0x787: war target, alliance partner, ...) |
 | 0x89 | tech application name of the tech stored by the caller |
 | 0x8a | treaty name taken from the relation slots 0x627 (values 1 and 2), 0x62f or 0x637 |

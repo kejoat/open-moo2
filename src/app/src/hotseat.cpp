@@ -710,6 +710,24 @@ bool finish_seat(Session& session) {
 }
 
 // The TURN button in a hot seat.
+ui::Transition sit_down_again(Session& session, const std::string& name) {
+    session.data_notice.clear();
+    auto map = take_far_seat(session, name);
+    if (map) {
+        return ui::Transition::replace(std::move(*map));
+    }
+    OPENMOO2_LOG_WARN("app", "he cannot sit down again: {}", map.error());
+    if (session.door->away()) {
+        session.windows_held = false;
+        leave_seat(session);
+        return ui::Transition::replace(hand_over_screen(session, -1)).fading(true, false);
+    }
+    if (session.data_notice.empty()) {  // a file that is missing has been named
+        tell_no_answer(session);
+    }
+    return ui::Transition::stay();
+}
+
 ui::Transition end_seat(Session& session, const std::string& name) {
     if (session.door) {  // the turn runs at the other computer: here the console stands until he sits down again
         (void)finish_seat(session);

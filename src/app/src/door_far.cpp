@@ -243,6 +243,7 @@ Expected<Answer, std::string> Door::sit() {
     if (!answer) {
         return Unexpected<std::string>{"the computer that decides did not answer"};
     }
+    away_ = answer->code == Code::not_now;
     if (answer->code != Code::ok || answer->copy.empty()) {
         return Unexpected<std::string>{"it is not your turn"};
     }

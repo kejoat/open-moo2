@@ -167,6 +167,24 @@ void look_at_empires(Knows& k, const SaveFile& g, const ToldNow& told) {
     }
 }
 
+// The messages whose text names the star the empire speaks of (codes 0x86 and 0x93, the same in all languages). In the
+// others that number can be old or mean a planet, so the name of a star he does not know would be told for nothing.
+constexpr std::array<int, 8> kNamesStar{0x17, 0x20, 0x2B, 0x34, 0x3D, 0x50, 0x92, 0x97};  // not an empire
+
+// The stars that are named in what an empire says to him.
+void look_at_words(Knows& k, const SaveFile& g, const ToldNow& told) {
+    constexpr std::size_t kStarOfIt = 0x67F;
+    for (std::size_t e = 0; e < g.player_count && e < g.players.size(); ++e) {
+        const auto& raw = g.players[e].raw;
+        const auto names = [](int message) { return std::ranges::find(kNamesStar, message) != kNamesStar.end(); };
+        const std::size_t star = sim::empire_u16(raw, kStarOfIt, k.me);
+        if (e != k.me && (names(sim::empire_u8(raw, kMessage, k.me)) || (told.speaker == e && names(told.message))) &&
+            star < g.star_count && star < k.named.size()) {
+            k.named[star] = true;
+        }
+    }
+}
+
 // The stars he has explored, and the planets and colonies there; elsewhere the colonies his map shows.
 void look_at_stars(Knows& k, const SaveFile& g) {
     k.stars.assign(g.stars.size(), Sight::nothing);
@@ -947,6 +965,7 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
     k.empires = static_cast<std::size_t>(sim::layout_for_slots(players.size()).slots);
     look_at_empires(k, game, told);
     look_at_stars(k, game);
+    look_at_words(k, game, told);
     if (auto error = look_at_ships(k, game, view, name)) {
         return Unexpected{std::move(*error)};
     }

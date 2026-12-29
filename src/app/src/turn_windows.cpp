@@ -496,6 +496,14 @@ void settle_shown_terms(Session& session, sim::TurnState& state) {
     }
 }
 
+void tell_no_answer(Session& session) {
+    session.data_notice = render::utf8_to_font_text(
+        session.language == Language::german
+            ? "Der Computer, auf dem das Spiel läuft, antwortet nicht. Die Frage eines Reichs wartet."
+            : "The computer that runs the game does not answer. The question of an empire waits.");
+    session.windows_held = true;
+}
+
 std::optional<std::vector<std::uint16_t>> techs_to_choose(Session& session, sim::TurnState& state, int empire) {
     if (session.door) {
         auto offer = session.door->talk(static_cast<std::uint8_t>(empire));
@@ -543,14 +551,10 @@ Window message_window(Session& session) {
             if (message->message == kExchangeRequest) {
                 auto techs = techs_to_choose(session, *state, message->empire);
                 if (!techs) {
-                    // Without the list he could only refuse: the request waits, and TURN asks again.
+                    // Without the list he could only refuse: the request waits until TURN (sit_down_again).
                     OPENMOO2_LOG_WARN("app", "{} not shown: no answer about the exchange with empire {}", kWhat,
                                       message->empire);
-                    session.data_notice = render::utf8_to_font_text(
-                        session.language == Language::german
-                            ? "Der Computer, auf dem das Spiel läuft, antwortet nicht. Die Frage eines Reichs wartet."
-                            : "The computer that runs the game does not answer. The question of an empire waits.");
-                    session.windows_held = true;
+                    tell_no_answer(session);
                     return std::nullopt;
                 }
                 view->request.techs = std::move(*techs);

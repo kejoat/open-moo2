@@ -50,10 +50,10 @@ exploring ships then come from its save, because the game may be an older one, i
 - **The agreement of another person** is never taken from an order. Until letters exist (step 8) such an order is refused.
 - **Beforehand** he only hears the counter-offer to a treaty he would propose. Whether a plain proposal would be accepted he hears when he makes it, and what any other order would bring tells the luck.
 - **What an empire offers in a talk** he hears only of one he has met.
-- **An empire that asks for an exchange** has a price in mind, and the list weighs what the others know. Neither is in his copy, so the list comes from here (`techs_to_choose`), and nothing but the list. When no answer comes, the window is not shown and the request waits: with an empty list he could only refuse.
+- **An empire that asks for an exchange** has a price in mind, and the list weighs what the others know. Neither is in his copy, so the list comes from here (`techs_to_choose`), and nothing but the list. When no answer comes, the window is not shown and the request waits: with an empty list he could only refuse. TURN then sits him down anew and the windows come again; is it somebody else's turn by now, he gets the console.
 - **The answers to questions of a turn:** only a target that is at that star, only a choice the window offers; anything else counts as "nothing".
 - **A question of a turn has only what its window shows.** It is put together field by field, so a new field stays at home until somebody adds it here. The defender does not hear which technologies the attacker has captured, and nobody how many hits a bombing fleet had.
-- **The names in such a window** come with its copy (`save::ToldNow`, #2292), also of an empire he has not met: name, race and colour of the sides it names, and what the words of a leader who speaks before an attack can name. Only what he reads; that they have met is not in it, nor what the empire wants.
+- **The names in such a window** come with its copy (`save::ToldNow`, #2292), also of an empire he has not met: name, race and colour of the sides it names, and what the words of a leader who speaks before an attack can name; the name of a star only with the eight messages that say it. Only what he reads; that they have met is not in it, nor what the empire wants.
 - **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.
 - **No answer has the state of the luck in it.** Where the original's scenes pick a wording with it, a number for show stands instead.
 

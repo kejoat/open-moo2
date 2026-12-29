@@ -116,6 +116,7 @@ save::ToldNow told_by(const BattleQuestion& q) {
     }
     if (q.kind == Kind::speech && q.attacker >= 0 && q.attacker < empires) {
         told.speaker = static_cast<std::size_t>(q.attacker);
+        told.message = q.message;
     }
     return told;
 }

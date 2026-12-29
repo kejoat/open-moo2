@@ -46,6 +46,8 @@ inline constexpr int kExchangeRequest = 0x65;  // the empire wants a technology 
 // so there the computer that decides is asked (#2292); nullopt = no answer came.
 [[nodiscard]] std::optional<std::vector<std::uint16_t>> techs_to_choose(Session& session, sim::TurnState& state,
                                                                         int empire);
+// The computer that decides did not say it: the player reads so, and the windows wait for TURN.
+void tell_no_answer(Session& session);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 
