@@ -866,6 +866,7 @@ public:
         out.counts = counts_;
         out.turns_kept = turns_kept_;
         out.asks_kept = asks_kept_;
+        out.may_play_on = m_.play_on.value_or(c_.play_on);
         out.first_scene = m_.first_scene.empty() ? -1 : index_of(c_.scenes, m_.first_scene);
         for (const std::size_t scene : scenes_on(c_, m_)) {
             if (!c_.scenes[scene].answers.empty()) {
