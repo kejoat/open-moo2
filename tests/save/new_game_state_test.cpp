@@ -224,6 +224,22 @@ TEST_CASE("new game state: a post-warp start knows more technologies, only at an
             INFO("level " << int{tech} << " player " << p << ": " << known(*plain, p) << " -> " << known(*post, p));
             CHECK((known(*post, p) > known(*plain, p) + 10) == (tech == 1));
             CHECK((known(*post, p) == known(*plain, p)) == (tech != 1));
+            if (tech != 1) {
+                continue;
+            }
+            // What the help and the website say: all technologies up to 250 research points but one.
+            std::vector<std::size_t> missing;
+            for (std::size_t a = 0; a < 204; ++a) {
+                const auto field = in.research->app_field[a];
+                if (field <= 0) {
+                    continue;
+                }
+                const auto cost = in.research->field_cost[static_cast<std::size_t>(field)];
+                if (cost > 0 && cost <= 250 && post->players[p].raw[0x117 + a] != 3) {
+                    missing.push_back(a);
+                }
+            }
+            CHECK(missing == std::vector<std::size_t>{66});
         }
     }
 }
