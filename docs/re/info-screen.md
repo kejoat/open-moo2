@@ -142,7 +142,7 @@ y 98 + 20 k .. 118 + 20 k: neighbours share a line of pixels, and the upper one 
 - The categories are the E strings 660 .. 675 (one whose name starts with a digit or a lower character is skipped); category k lists the entries that entry k of the
   `HELP` archive names (records of 84 bytes). The topics are entry 15 of the archive.
 - **A topic** opens its text: title centred at y 67, text justified in 381 pixels from (224, 99).
-- **A category** opens a sorted list at the left (x 223, 17 pixels per line, 175 wide, with pages; the fields y 96 + 17 k .. 113 + 17 k share their lines in the same way) and the chosen entry at the right: title (font 4, a centred
+- **A category** opens a sorted list at the left (x 223, 17 pixels per line, 175 wide, with pages; the fields y 96 + 17 k .. 113 + 17 k share their lines in the same way; it opens with the entry under the pointer, else the first one) and the chosen entry at the right: title (font 4, a centred
   block around y 128), text justified in 186 pixels from (422, 160).
 - The back button (386, 427) leads to the main page.
 
