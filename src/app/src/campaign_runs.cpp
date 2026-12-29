@@ -311,7 +311,7 @@ ui::Transition enter_stored(const Options& options, Session& session, campaign::
     // A run whose letters nobody knows gives the next map names whose letters nobody knows, never a wrong language.
     const CampaignSeat seat{
         .ruler = file.ruler, .banner = file.banner, .race_name = file.race_name, .names_unknown = !file.letters};
-    session.story_names = names_as_game(here.behind, seat.ruler, date_behind(**package, here.run));
+    session.story_names = names_as_game(**package, file, here.run);
     session.campaign_way = std::make_shared<const CampaignWay>(CampaignWay{std::move(file), on_disk});
     OPENMOO2_LOG_INFO("app", "campaign {}: the run goes on at {}", here.run.campaign, here.run.station);
     const auto enter = [&options, &session, package = *package, run = here.run, seat] {
@@ -453,10 +453,11 @@ std::uint32_t date_behind(const campaign::Package& package, const campaign::Run&
                                       (behind ? std::clamp<std::int64_t>(run.results.back().turns, 0, kMostTurns) : 0));
 }
 
-std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names, const std::string& ruler,
-                                                    std::uint32_t stardate_x10) {
+std::shared_ptr<const save::SaveFile> names_as_game(const campaign::Package& package, const campaign::RunFile& file,
+                                                    const campaign::Run& run) {
+    const campaign::NamesBehind names = campaign::names_behind(file, run);
     auto out = std::make_shared<save::SaveFile>();
-    save::set_full_stardate(*out, stardate_x10);
+    save::set_full_stardate(*out, date_behind(package, run));
     for (const campaign::NamesBehind::Empire& m : names.empires) {
         save::Player& player = out->players.emplace_back();
         player.leader = m.ruler;
@@ -464,7 +465,10 @@ std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind&
         player.raw[kRaceByte] = m.race_number;
     }
     if (out->players.empty()) {
-        out->players.emplace_back().leader = ruler;
+        save::Player& player = out->players.emplace_back();
+        player.leader = file.ruler;
+        player.race = file.race_name;
+        player.raw[kRaceByte] = static_cast<std::uint8_t>(std::max(package.campaign.race, 0));
     }
     for (const campaign::NamesBehind::Star& s : names.stars) {
         out->stars.resize(std::max<std::size_t>(out->stars.size(), std::size_t{s.number} + 1));
@@ -910,6 +914,12 @@ std::string run_question(const Session& session, const StoredRun& run) {
 
 // ---- the window ----
 
+std::string ruler_before(const Session& session, const std::vector<StoredRun>& runs, const campaign::RunFile& run) {
+    const bool several =
+        std::ranges::any_of(runs, [&](const StoredRun& other) { return other.file.ruler != run.ruler; });
+    return several && !run.ruler.empty() ? data_name(session, run.ruler) + ", " : std::string{};
+}
+
 ui::Transition open_stations(const Options& options, Session& session, const std::vector<StoredRun>& runs) {
     auto art = session.assets ? ui::load_metal_art(*session.assets)
                               : Expected<std::shared_ptr<const ui::MetalArt>, std::string>{
@@ -943,7 +953,7 @@ ui::Transition open_stations(const Options& options, Session& session, const std
                                        "Auf einem anderen Weg als dem, den du jetzt spielst.\n") +
                         about;
             }
-            rows.push_back({.title = station_words(session, **package, file, at),
+            rows.push_back({.title = ruler_before(session, *all, file) + station_words(session, **package, file, at),
                             .date = go_on ? when : std::string{},
                             .about = std::move(about),
                             .go_on = go_on});
