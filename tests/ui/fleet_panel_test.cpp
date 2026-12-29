@@ -15,9 +15,11 @@
 #include <utility>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -903,4 +905,22 @@ TEST_CASE("fleet panel: the Remake's line does not tell the name of an unknown s
     sight.name_tone = sim::NameTone::hidden;
     sight.explored = true;
     CHECK(line(true) == "at Bb");
+}
+
+// By the kind of its field; not looked at (#2437).
+TEST_CASE("fleet panel: Classic's bar takes a held button", "[ui][fleet-panel][classic][clicks]") {
+    const auto art = test_art();
+    const ui::FleetPanelLayout layout = ui::FleetPanel(view_with(83), art, {256, 95}, {}).layout();
+    const render::Rect field = layout.scroll_field();
+    openmoo2::test::bar_takes_hold(
+        "bar",
+        [&art](ui::ScreenStack& stack) {
+            stack.push(std::make_unique<openmoo2::test::Ground>());
+            auto made =
+                std::make_unique<ui::FleetPanel>(view_with(83), art, render::Point{256, 95}, ui::FleetPanelHooks{});
+            const ui::FleetPanel& s = *made;
+            stack.push(std::move(made));
+            return [&s] { return std::to_string(s.state().first_row) + "/" + std::to_string(s.marked_slots().size()); };
+        },
+        {layout.title().x + 40, layout.title().y + 5}, {field.x + 4, field.y + 58});
 }
