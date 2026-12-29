@@ -22,6 +22,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -785,4 +786,30 @@ TEST_CASE("window chain: any file of the data missing, every window still comes 
     CHECK(held.size() >= 2);
     CHECK(told.size() >= 3);
     fs::remove_all(folder);
+}
+
+TEST_CASE("window chain: stories collected as boxes stay boxes when events as news comes on (#2249)",
+          "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-late-news");
+    fs::create_directories(folder);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    auto g = first_game(cases, content::from_utf8(dir), rules, folder, save::SidecarMode::modern);
+    for (const bool announced : {false, true}) {
+        CAPTURE(announced);
+        const std::string intro = announced ? "Good evening" : "";
+        g->session.options.event_news = true;  // switched on after the stories were collected
+        g->session.pending_news = {{.kind = 1, .intro = intro, .text = "One"},
+                                   {.kind = 1, .intro = intro, .text = "Two"}};
+        const ui::Transition first = app::next_turn_report(g->session);
+        REQUIRE(first.next != nullptr);
+        CHECK((first.next->name() == "news") == announced);
+        CHECK(g->session.pending_news.size() == (announced ? 0U : 1U));
+    }
 }
