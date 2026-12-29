@@ -285,6 +285,32 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test", {}));
 }
 
+TEST_CASE("colony panel view: an outpost on a built planet keeps its old picture without the switch (#2256)",
+          "[save][colony]") {
+    const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules);
+    constexpr std::size_t kOutpostByte = 6, kClimate = 0xE2;
+    const std::size_t c = save::kColonyOffset + kColony * save::kColonySize;
+    for (const bool outpost : {false, true}) {
+        for (const bool fixed : {false, true}) {
+            CAPTURE(outpost, fixed);
+            save::Bytes b = colony_save();
+            put16(b, 0x25B, 4);  // colony slots in use
+            b[c + kOutpostByte] = outpost ? 1 : 0;
+            const auto before = parsed(b);
+            const std::uint8_t own = before.planets[before.colonies[kColony].planet].type;
+            const std::uint8_t kept = own == 5 ? 6 : 5;  // the record's byte, not the planet's
+            b[c + kClimate] = kept;
+            sim::ViewOptions options;
+            options.owners_at_brown_stars = fixed;
+            const auto v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test", options);
+            REQUIRE(v);
+            REQUIRE(v->planets[1].present);
+            CHECK(v->planets[1].planet_type == (outpost && fixed ? own : kept));
+        }
+    }
+}
+
 TEST_CASE("colony panel view: a ship in work has the banner colour of its builder (#931)", "[save][colony]") {
     save::Bytes b = colony_save();
     constexpr std::size_t kShip = 4, kColour = 0x26, kPicture = 0x5C, kBuilder = 0x5D;

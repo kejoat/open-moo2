@@ -150,6 +150,7 @@ bool load_visit(Visit& v, std::string& error) {
         error = view.error().message;
         return false;
     }
+    view->whole_net = session_view_options(s).whole_net;
     const auto rules = play_rules(s);
     auto panel =
         save::to_colony_panel_view(v.game(), rules->economy, v.colony, s.viewer, s.save_name, session_view_options(s));

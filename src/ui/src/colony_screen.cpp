@@ -116,8 +116,10 @@ ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind) 
     const int net = row.net;
     const int upkeep_industry = view.production[1].spent;
     const bool industry = kind == 1;
-    // The original tests the low byte of the net value (signed): negative = a left-over part is recorded.
-    const bool low_negative = static_cast<std::int8_t>(static_cast<std::uint8_t>(net & 0xFF)) < 0;
+    // The original tests the low byte of the net value (signed): negative = a left-over part is recorded. A surplus of
+    // 129 to 256 then shows twice; with view.whole_net the whole value counts.
+    const bool low_negative =
+        view.whole_net ? net < 0 : static_cast<std::int8_t>(static_cast<std::uint8_t>(net & 0xFF)) < 0;
     int spent = 0;
     if (!low_negative && (upkeep_industry == 0 || !industry)) {
         spent = gross;  // nothing to split: the whole output as spent icons

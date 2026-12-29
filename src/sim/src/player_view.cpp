@@ -568,6 +568,7 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
     o.planet_numbers = on("fix.ui.planet_numbers");
     o.left_over_production = on("fix.colony.bought_item_locked");
     o.blackout_stops_turns = on("fix.ui.build_time");
+    o.whole_net = on("fix.popup.colony_numbers");
     return o;
 }
 
