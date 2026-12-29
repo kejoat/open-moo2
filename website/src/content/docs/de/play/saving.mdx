@@ -87,6 +87,8 @@ Eine kurze Meldung sagt es in beiden Fällen.
 `save_dir` in `openmoo2.ini` nennt einen anderen Ordner; schreib den ganzen Pfad, ein kurzer wie `saves` zählt vom
 Ordner aus, in dem das Programm gestartet wurde. In den Ordner des Originalspiels wird nie geschrieben.
 
+Unter Linux kann es einen Spielstand zweimal geben, als `SAVE1.GAM` und `save1.gam`. Der zuletzt geschriebene steht auf dem Platz, der andere hat eine eigene Zeile.
+
 ## Wenn etwas schiefgeht
 
 - Wird das Fenster während einer Partie geschlossen, speichert das Spiel auf Platz 10, wie beim Beenden über das Menü.
@@ -119,7 +121,7 @@ Ordner aus, in dem das Programm gestartet wurde. In den Ordner des Originalspiel
   eingeschaltet sind, und das sind sie zuerst nicht. Sind sie aus, sagt LADEN im Remake, dass der Pfad zu lang ist, oder wie viele Spielstände es deshalb nicht zeigen kann. Nimm dann einen kürzeren Ordner.
 - Über eine Datei, die ein anderes Programm gerade benutzt, schreibt OpenMOO2 nie.
 - **Lassen sich deine Einstellungen, die Ruhmeshalle oder ein ganzer Ordner nicht lesen,** sagt das Remake auch das, etwa nach
-  einem Stromausfall. Eine beschädigte Datei hebt es mit dem Zusatz `-old` auf, wenn es eine neue schreibt.
+  einem Stromausfall. Die Ladeseite nennt einen solchen Ordner nie leer und sagt, wenn nicht alle Spielstände da sind. Eine beschädigte Datei hebt das Remake mit dem Zusatz `-old` auf, wenn es eine neue schreibt.
 - **Ein Spielstand des Originals, der nicht die übliche Größe hat,** wird in keinem Modus geladen, und das Fenster sagt, warum:
   Diese Partie ließe sich nie mehr speichern. Neuere Spielstände des Community-Patches 1.50 können so sein.
 - Im Original behält ein Spielstand, der über einen beschädigten Platz gespeichert wird, die Kennzeichnung als
