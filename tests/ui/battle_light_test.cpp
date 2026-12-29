@@ -520,17 +520,33 @@ TEST_CASE("battle light: weapons that are switched off are named, one and many",
 TEST_CASE("battle light: BOARD counts one marine as one", "[ui][tactical][mark]") {
     Fight f;
     sim::RecordTable& ships = f.state->combat.ships;
+    const int ship = f.ship();
+    const int foe = f.foe();
+    // A transporter reaches the enemy two cells away, which has no shields.
+    constexpr int kTransporter = 0x23;
+    for (int k = 0; k < 5; ++k) {
+        ships.w8(ship, sf::specials + k, 0);
+        ships.w8(foe, sf::specials + k, 0);
+    }
+    ships.w8(ship, sf::specials + kTransporter / 8, 1 << (kTransporter % 8));
+    for (int k = 0; k < 4; ++k) {
+        ships.w16(foe, sf::shield_facing + 2 * k, 0);
+    }
+    const int x = ships.u8(ship, sf::grid_x);
+    ships.w8(foe, sf::grid_x, x < sim::kTacticalGridW / 2 ? x + 2 : x - 2);
+    ships.w8(foe, sf::grid_y, ships.u8(ship, sf::grid_y));
+    ships.w8(ship, sf::marines, 1);
     f.press(Key::right);
-    f.press(Key::page_down);
     f.screen->order({Order::board_mode});
     REQUIRE(f.state->boarding == 1);
     f.press(Key::home);
     f.press(Key::page_down);
     REQUIRE(f.screen->light_aim().what == What::ship);
+    REQUIRE(f.screen->light_aim().index == foe);
     // Half of the marines, rounded up.
     for (const auto& [marines, words] :
          {std::pair{1, "board: 1 marine"}, std::pair{2, "board: 1 marine"}, std::pair{3, "board: up to 2 marines"}}) {
-        ships.w8(f.ship(), sf::marines, marines);
+        ships.w8(ship, sf::marines, marines);
         CHECK(f.screen->light_words() == words);
     }
 }

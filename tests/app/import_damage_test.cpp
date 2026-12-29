@@ -257,7 +257,7 @@ TEST_CASE("damage: the flow shows the copy as broken, takes the good file from t
     CHECK(s.repair[0].from[0] == c::to_utf8(root / "good"));
     CHECK(s.ready(0));
     CHECK(app::entry_tone(s.entries[0], s.repair[0]) == app::Tone::caution);
-    CHECK(app::describe_entry(s.entries[0], Language::english, s.repair[0]).find("takes them from there") !=
+    CHECK(app::describe_entry(s.entries[0], Language::english, s.repair[0]).find("takes it from there") !=
           std::string::npos);
     flow.select(0);
     REQUIRE(flow.can_import());
