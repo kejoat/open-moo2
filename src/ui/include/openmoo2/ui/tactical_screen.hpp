@@ -375,7 +375,10 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     bool walk_mark(MarkStep step) override;
     bool jump_mark(Key to) override;
+    std::int32_t scroll_list(std::int32_t lines) override;
     [[nodiscard]] bool walks_on() const override;
+    // Where the light is and what a press at it does: light(), and light_aim() of it. The picture, the words, the order
+    // and what keeps a press from acting ask these two and nothing else.
     // The ways of the light, without any key: a cell on, to the next or the previous enemy, back to the ship whose turn
     // it is. False when it stays. A press at it is a click there (handle()).
     bool light_step(render::Point by);
@@ -468,6 +471,7 @@ private:
     void aim_at_ships();        // SCAN or BOARD was lit by a key
     [[nodiscard]] bool pressed_too_soon(const InputEvent& event);
     Transition ask_retreat();
+    [[nodiscard]] std::size_t systems_listed() const;
     void add_weapon_places(MarkFields& out) const;
     void add_button_places(MarkFields& out) const;
     void add_option_places(MarkFields& out) const;
@@ -502,11 +506,12 @@ private:
     std::vector<int> to_pass_{};  // ships that get WAIT when they come up in this round (let_all_wait)
     std::string wait_line_{};
     int single_waits_ = 0;
-    std::optional<BattleLight> light_{};  // none: on the ship whose turn it is
+    std::optional<BattleLight> light_{};  // where it was put; none: on the ship whose turn it is. Ask light()
+    BattleAim aim_seen_{};                // what the light was for when the player saw it last
     bool by_light_ = false;               // the player goes by keys: the light counts, not the pointer
     bool by_key_ = false;                 // what is handled now comes from a key
     bool look_at_light_ = false;          // it has moved by itself: the view goes there when it has to
-    std::int64_t seen_from_ = 0;          // the tick from which a press may count after the view went there
+    std::int64_t seen_from_ = 0;          // the tick from which a press may count: it stands for something else now
     int light_turn_ = -1;                 // the ship for whose turn it was put home
     int chosen_ship_ = -1;                // the ship an order of the player has just chosen
     PressRest turn_rest_{};               // a letter meant for the ship before does nothing to the next one

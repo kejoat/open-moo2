@@ -64,6 +64,32 @@ bool TacticalBattle::slot_reaches(int ship, int k, int target, bool is_stack) co
            target_legal(weapon, S.u16(ship, sf::weapon(k, sf::w_mods)), target, flag) != 0;
 }
 
+bool TacticalBattle::slot_would_fire(int k, int target, bool is_stack) const {
+    const int cur = s_.current;
+    if (k < 0 || k >= 8 || cur < 0 || cur >= count() || target < 0 ||
+        target >= (is_stack ? kTacticalStacks : count())) {
+        return false;
+    }
+    const RecordTable& S = ships();
+    const int weapon = S.i16(cur, sf::weapon(k, sf::w_id));
+    if (weapon == 0 || S.i8(cur, sf::weapon(k, sf::w_state)) != 1) {
+        return false;
+    }
+    const int ammo = S.i16(cur, sf::weapon(k, sf::w_ammo));
+    const bool loaded = w_kind(weapon) == 2 ? ammo == 0 : ammo != 0;
+    const bool shots = S.u8(cur, sf::weapon(k, sf::w_shots)) != 0 ||
+                       (S.u8(cur, sf::weapon(k, sf::w_fired)) == 1 && S.u8(cur, sf::weapon(k, sf::w_count)) != 0);
+    if (!loaded || !shots) {
+        return false;
+    }
+    const int flag = is_stack ? 1 : 0;
+    const int b =
+        is_stack ? bearing_xy(cur, stacks().i16(target, mf::x), stacks().i16(target, mf::y)) : bearing(cur, target);
+    const int arc = arc_mask_effects() == 0 ? 0xF : arc_of_bearing(b);  // Q9
+    return (S.u8(cur, sf::weapon(k, sf::w_arc)) & arc) != 0 && weapon_in_range(k, cur, target, flag, 0) != 0 &&
+           target_legal(weapon, S.u16(cur, sf::weapon(k, sf::w_mods)), target, flag) != 0;
+}
+
 // Damage and chance by the weapon's kind.
 ShotForecast TacticalBattle::shot_forecast(int ship, int weapon, int mods, int target, bool is_stack) const {
     if (ship < 0 || ship >= count() || target >= (is_stack ? kTacticalStacks : count())) {
