@@ -24,6 +24,7 @@
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/news_screen.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -515,4 +516,36 @@ TEST_CASE("a window below 640x480 shows the whole picture in Classic and with wi
             CHECK_FALSE(p.sharp);
         }
     }
+}
+
+TEST_CASE("pointer size: over the stage the point that clicks stays (#2425)", "[app][wide][pointer]") {
+    ui::Surface surface;
+    surface.set_size({960, 540});
+    formats::Vga6Palette colours{};
+    colours[1] = {63, 63, 63};
+    surface.set_palette(colours);
+    app::WideStage stage;
+    const auto red = [](const render::Rgba32Image& p, std::int32_t x, std::int32_t y) {
+        return p.bytes[static_cast<std::size_t>(y) * p.pitch() + static_cast<std::size_t>(x) * 4];
+    };
+    formats::PaletteEntry full{}, middle{};
+    full.cursors[0].fill(1);
+    middle.cursors[0][12 * formats::kCursorSize + 12] = 1;
+    for (const int percent : {75, 100, 125, 150, 200, 400}) {
+        INFO(percent);
+        const std::int32_t side = 24 * percent / 100;
+        app::WideStage::Pointer pointer{&full, 1, {200, 100}, 1, percent, 0};
+        const render::Rgba32Image& a = stage.compose(surface, {960, 540}, nullptr, 10, pointer);
+        CHECK(red(a, 200, 100) == 255);
+        CHECK(red(a, 199, 100) == 0);
+        CHECK(red(a, 200 + side - 1, 100 + side - 1) == 255);
+        CHECK(red(a, 200 + side, 100) == 0);
+        pointer = {&middle, 1, {200, 100}, 1, percent, ui::kBattlePointerHot};
+        CHECK(red(stage.compose(surface, {960, 540}, nullptr, 10, pointer), 212, 112) > 120);
+    }
+    // Cut at the edges of the stage.
+    CHECK_NOTHROW(
+        stage.compose(surface, {960, 540}, nullptr, 10, app::WideStage::Pointer{&full, 1, {950, 530}, 2, 400, 0}));
+    CHECK_NOTHROW(
+        stage.compose(surface, {960, 540}, nullptr, 10, app::WideStage::Pointer{&full, 1, {0, 0}, 1, 400, 12}));
 }

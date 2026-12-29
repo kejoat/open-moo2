@@ -281,6 +281,8 @@ TEST_CASE("tactical screen: under a refused boarding the list is lit for what th
         auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
         ui::TacticalScreen screen(std::move(setup), std::move(art), std::move(run));
         screen.set_system_pointer(system);
+        CHECK(screen.pointer_hot(ui::kPointerNormal) == 0);  // the original's pictures (#2425)
+        CHECK(screen.pointer_hot(12) == ui::kBattlePointerHot);
         ticks_to_wait(screen);
         REQUIRE(screen.waiting());
         key(screen, 'b');
