@@ -552,6 +552,7 @@ struct ColonyOutlook {
 
 // The most freighters the empire can scrap now: all but the five of every colonist on its way (0xFF477).
 [[nodiscard]] int freighters_to_scrap(const TurnState& state, PlayerId player);
+[[nodiscard]] int freighters_to_scrap(const RecordTable& players, PlayerId player);  // of an empire that plays
 
 // Does the audience of `player` with `other` build the lists of the exchange of technologies when it opens (one draw)?
 // Only a computer player who talks and offers the full menu does (#458).
