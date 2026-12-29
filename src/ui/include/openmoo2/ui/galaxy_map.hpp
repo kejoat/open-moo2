@@ -626,6 +626,7 @@ private:
     std::array<render::Sprite, kBarButtons.size()> bar_pressed_{};
     BarButtons bar_buttons_{};
     std::shared_ptr<const BarParts> bar_parts_{};
+    void mend_frame();   // a whole Z in ZOOM (#2421, Remake)
     void look_at_bar();  // whether it is the long one now
     void make_frame();   // the pictures for a canvas larger than the original's
     IconHit icon_hit_{};
