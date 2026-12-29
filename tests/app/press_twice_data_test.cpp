@@ -823,6 +823,7 @@ std::vector<Listed> windows_with_lists() {
         {.name = "battle-panel-page", .start = Start::menu, .way = "oi", .deep = true},
         {.name = "next-player"},
         {.name = "custom-race", .start = Start::menu, .way = "n===#=", .open_ground = true},
+        {.name = "refit-designs", .way = "c=((=r=", .open_ground = true},
         {.name = "picks-again", .start = Start::report, .keys = {Key::escape, Key::down}, .open_ground = true},
     };
 }
@@ -994,6 +995,11 @@ TEST_CASE("mark light: in every window with a list the whole line lights up, and
     // Beside that list: a game with hungry colonies, whose summary has more than one page.
     files.battles.push_back(
         {.save = content::from_utf8(reports).parent_path() / "scr" / "en-summary-list.GAM", .start = {}, .clicks = {}});
+    // A game with ships that can be refitted.
+    files.battles.push_back(
+        {.save = content::from_utf8(reports).parent_path().parent_path() / "ui-build" / "files" / "e6b0c267-tac.GAM",
+         .start = {},
+         .clicks = {}});
     constexpr std::size_t kMostLines = 80;  // of a page of the settings
     // Once at the original's size, once in a wide and higher window, where the lists are longer and broader.
     for (const render::Size canvas : {render::Size{}, render::Size{1280, 720}}) {
@@ -1127,7 +1133,6 @@ TEST_CASE("press twice: Shift + Enter explains and never closes or does anything
     std::vector<Listed> windows = windows_with_lists();
     for (const Listed& more :
          std::initializer_list<Listed>{{.name = "refit-ships", .way = "c=((=r"},
-                                       {.name = "refit-designs", .way = "c=((=r="},
                                        {.name = "galaxy-map"},
                                        {.name = "fleets", .way = "f"},
                                        {.name = "colony", .way = "c=="},
@@ -1353,9 +1358,8 @@ TEST_CASE(
     }
     open.push_back({.start = Start::map, .number = refits, .steps = steps_of("c=((=r")});
     open.push_back({.start = Start::map, .number = refits, .steps = steps_of("c=((=r=")});
-    constexpr std::size_t kInfoPages = 5;
-    for (std::size_t page = 0; page < kInfoPages; ++page) {
-        open.push_back({.start = Start::map, .number = 1, .steps = {{.letter = 'i'}, {.place = page}}});
+    for (const std::string_view page : {"i|>=", "i|>>=", "i|>>>=", "i|>>>>="}) {  // the pages of the information
+        open.push_back({.start = Start::map, .number = 1, .steps = steps_of(page)});
     }
     std::set<std::string> known;
     std::set<std::string> queued;
@@ -1401,10 +1405,11 @@ TEST_CASE(
             if (w.stack.finished()) {
                 break;
             }
-            const ui::Screen& top = *w.stack.top();
-            const ui::MarkFields fields = top.mark_fields();
+            // Drawn first: a box finds the places of its buttons with its words.
             formats::Vga6Palette colours{};
             const render::Framebuffer8 plain = picture_of(w, false, &colours);
+            const ui::Screen& top = *w.stack.top();
+            const ui::MarkFields fields = top.mark_fields();
             std::ostringstream lines;
             lines << here << "\n";
             for (std::size_t i = 0; i < fields.places.size(); ++i) {
@@ -1419,7 +1424,9 @@ TEST_CASE(
                                  : " place ")
                       << words(lit) << " click " << words(top.in_picture(p)) << " button " << words(button) << "\n";
                 // The choice of the race lights its words itself, a switch of a new game lights up with its words.
-                if (button.empty() || row || fields.own_light || (name == "new-game-options" && part)) {
+                constexpr std::int32_t kWithWords = 140;
+                const bool words_too = name == "new-game-options" && lit.w > kWithWords;
+                if (button.empty() || row || fields.own_light || words_too) {
                     continue;
                 }
                 measured.insert(name);
