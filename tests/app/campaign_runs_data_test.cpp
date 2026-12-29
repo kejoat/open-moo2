@@ -20,9 +20,13 @@
 #endif
 
 #include "../../src/app/src/campaign_runs.hpp"
+#include "../../src/app/src/campaign_start.hpp"
+#include "../campaign/campaign_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/campaign/run_file.hpp"
+#include "openmoo2/campaign/start.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -968,5 +972,65 @@ TEST_CASE("campaign runs: another answer in the story behind an old save leads t
         CHECK(lamp_stays(p) == (answer == 0));
         p.read();
         CHECK(app::stored_runs(p.session).front().file.finished);
+    }
+}
+
+namespace {
+// A campaign with two sequences without a word that lead to each other and that no way from the start reaches.
+std::shared_ptr<const campaign::Package> with_ring() {
+    const auto silent = [](const std::string& id, const std::string& to) {
+        return R"({ "id": ")" + id + R"(", "kind": "sequence", "title": "first.title",
+"steps": [{ "show": "text", "when": { "is": "flag", "variable": "met" }, "text": "title" }], "links": [{ "to": ")" +
+               to + "\" }] },\n";
+    };
+    const auto package = campaign::open_package(
+        test::small_files(test::with(test::small_campaign(), "{ \"id\": \"good\"",
+                                     silent("one", "two") + silent("two", "one") + "{ \"id\": \"good\"")));
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    return *package;
+}
+}  // namespace
+
+TEST_CASE("campaign runs: a run beside the story is refused with a reason, not an empty window (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto package = with_ring();
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        INFO((german ? "de" : "en"));
+        const std::string reason = german ? "kann die Kampagne dieses Laufs nicht mehr" : "cannot play the campaign";
+        const Folder folder("campaign-runs-beside");
+        campaign::Run run = campaign::start_run(*package, campaign::Level::normal, 7);
+        run.station = "one";
+        const campaign::RunFile file{
+            .ruler = "Somebody", .entrances = {{.run = run}}, .files = campaign::pack_files(package->files)};
+        const auto bytes = campaign::write_run_file(file);
+        fs::create_directories(folder.saves());
+        std::ofstream(folder.saves() / "RUN-0000000000000001.omrun", std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(*-reinterpret-cast)
+                   static_cast<std::streamsize>(bytes.size()));
+
+        StoryProgram p{dir, folder.saves(), language};
+        REQUIRE(list_of(p).rows().size() == 1);
+        const std::string list = p.top();
+        p.press(ui::Key::character, 's');
+        INFO(p.box());
+        REQUIRE(p.top() == "titled-box");
+        CHECK(p.box().find(reason) != std::string::npos);
+        p.press(ui::Key::enter);
+        CHECK(p.top() == list);            // the list stays below
+        p.press(ui::Key::character, 'w');  // Go on
+        CHECK(p.box().find(reason) != std::string::npos);
+
+        // Past the checks: the guard against a story that goes round.
+        StoryProgram q{dir, folder.root / "other", language};
+        q.stack.request(app::enter_campaign_station(q.options, q.session, package, run, {}));
+        INFO(q.box());
+        CHECK(q.top() == "titled-box");
+        CHECK(q.box().find(german ? "im Kreis" : "goes round in a circle") != std::string::npos);
     }
 }
