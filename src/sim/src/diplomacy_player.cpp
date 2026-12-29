@@ -5,7 +5,9 @@
 // counter-offer. The rules of the proposals themselves (answer, treaty changes, penalties) are in diplomacy.cpp and
 // diplomacy_talk.cpp; the command layer (commands_diplomacy.cpp) wires them in the original's order.
 #include <algorithm>
+#include <cstddef>
 #include <utility>
+#include <vector>
 
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
@@ -298,19 +300,28 @@ void Diplomacy::start_leave_timer(int ai, int human) {
     set8(ai, kV80E, human, t + rnd(50));
 }
 
-// Whether a technology counts less for a computer empire: measured by what it could begin to research now.
+// Whether a technology counts less for a computer empire: measured by the middle one it could begin to research now.
+// The best one would be too strict: an empire rates its favourite many times above all others.
 bool Diplomacy::small_technology(int taker, I value) const {
     if (!r_.small_technologies_less || human(taker)) {
         return false;
     }
     const auto rival = tech_.rival_tiers(taker);
-    I best = 0;
+    std::vector<I> wanted;
     for (const int app : tech_.selectable_apps(taker)) {
-        best = std::max<I>(best, tech_.tech_value(taker, app, rival));
+        if (const I worth = tech_.tech_value(taker, app, rival); worth > 0) {
+            wanted.push_back(worth);
+        }
     }
-    const bool small = value * kSmallTechnologyShare < best;
-    OPENMOO2_LOG_DEBUG("sim", "diplomacy: a technology worth {} to empire {}, the best it could research {}: small={}",
-                       value, taker, best, small);
+    if (wanted.empty()) {
+        return false;
+    }
+    const auto middle = wanted.begin() + static_cast<std::ptrdiff_t>(wanted.size() / 2);
+    std::ranges::nth_element(wanted, middle);
+    const bool small = value * kSmallTechnologyShare < *middle;
+    OPENMOO2_LOG_DEBUG("sim",
+                       "diplomacy: a technology worth {} to empire {}, the middle one it could research {}: small={}",
+                       value, taker, *middle, small);
     return small;
 }
 
