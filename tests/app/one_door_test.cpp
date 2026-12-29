@@ -23,6 +23,7 @@
 
 #include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/door_seat.hpp"
+#include "../../src/app/src/settings_effects.hpp"
 #include "../new_game_input.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
@@ -40,6 +41,7 @@
 #include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/core/scouts.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -1264,4 +1266,66 @@ TEST_CASE("one door: a note of a new colony is used once, and a lost plan is for
     t.one->build_waits = t.host->build_waits;
     REQUIRE(app::take_seat(*t.host, 0, "one door").has_value());
     CHECK(notes(*t.host) == 0);
+}
+
+// ---- looks and undo ----
+
+TEST_CASE("one door: an undo asks for every look only once more (#2268)", "[app][one-door][undo]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-looks"), 2, {1});
+    const std::uint16_t colony = sits_with_colony(t);
+    app::Session& guest = t.player(1);
+    const auto look = [&] {
+        app::note_colony_opened(guest, colony);
+        app::clear_colony_notice(guest, colony);
+    };
+    look();
+    const auto looked = bytes_of(*t.host->save);
+    for (const std::uint8_t percent : {std::uint8_t{30}, std::uint8_t{40}}) {
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok());
+        guest.undo.observe(guest);
+        for (int n = 0; n < 100; ++n) {
+            look();
+        }
+    }
+    REQUIRE(guest.undo.size() == 2);
+    for (int n = 0; n < 2; ++n) {
+        const std::uint32_t before = guest.door->number();
+        CHECK(guest.undo.take_back(guest) == app::UndoWhat::tax);
+        const std::uint32_t asked = guest.door->number() - before;
+        INFO("requests of one U: " << asked);
+        CHECK(asked <= 3);  // back, the colony opened and its notice read
+    }
+    CHECK(bytes_of(*t.host->save) == looked);
+}
+
+TEST_CASE("one door: the colonists left in hand are found again after an undo (#2259)", "[app][one-door][undo]") {
+    constexpr int kPeople = 0x0A, kPeopleList = 0x0C;
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-hand"), 2, {1});
+    auto next = std::make_shared<save::SaveFile>(*t.host->save);
+    sim::TurnState state = state_of(*next);
+    int colony = 0;
+    while (state.colonies.i8(colony, 0) != 1) {
+        ++colony;
+    }
+    const std::uint32_t kind = state.colonies.u32(colony, kPeopleList) & 0x7FU;
+    state.colonies.w8(colony, kPeople, 3);
+    for (int k = 0; k < 3; ++k) {  // two farmers and a worker
+        state.colonies.w32(colony, kPeopleList + 4 * k, kind | 0x200U | (k == 2 ? 1U << 7 : 0U));
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*next, state, "one door").has_value());
+    t.host->save = std::move(next);
+    const auto place = static_cast<std::uint16_t>(colony);
+    app::calculate_colony(*t.host, place);
+    const std::uint16_t his = sits_with_colony(t);
+    app::Session& guest = t.player(1);
+    const auto left = save::with_colonists_put_back(*t.host->save, *app::play_rules(*t.host), 1, place, 2, "one door");
+    REQUIRE(left.has_value());
+    REQUIRE(
+        app::issue_command(guest, {.player = 1, .order = sim::MoveColonists{.colony = his, .pop = 0, .job = 1}}).ok());
+    guest.undo.observe(guest);
+    app::leave_colonists_in_hand(guest, his, 0);  // the workers
+    guest.undo.observe(guest);
+    REQUIRE(guest.undo.take_back(guest) == app::UndoWhat::colonists);
+    CHECK(t.host->save->colonies[place].raw == left->colonies[place].raw);
+    CHECK(t.host->save->players[1].raw == left->players[1].raw);
 }

@@ -19,6 +19,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -43,20 +44,32 @@ UndoHistory::Again mark_again(Change change) {
     };
 }
 
+// Many looks at the same place in a turn are one to repeat, not hundreds (#2268).
+UndoHistory::Same same_mark(const ScreenMark& what) {
+    return {.own = UndoHistory::Own::mark,
+            .number = static_cast<std::uint64_t>(what.kind) << 32U | static_cast<std::uint64_t>(what.value) << 16U |
+                      what.number};
+}
+
 // Changes the running game outside a command: a mark of the screens, nothing a rule reads and no playing (note_look).
 // `change` is kept for later: it must own what it uses. `what`: the same for the computer that decides, when that is
-// another one (door.hpp). `by_player`: he has set something himself, so it is kept like an order.
+// another one (door.hpp). `by_player`: he has set something himself, so it is kept like an order. `again`: how it is
+// made once more after an order before it was taken back, when that is not simply the same.
 template <typename Change>
-auto mark(Session& session, const ScreenMark& what, Change change, bool by_player = false) {
+auto mark(Session& session, const ScreenMark& what, Change change, bool by_player = false,
+          UndoHistory::Again again = {}) {
     session.undo.observe(session);
     if (session.door) {
-        const auto far = [&session, &what] {
+        const auto far = [&session, &what, &again] {
             session.door->mark(session, what);
-            session.undo.absorb(session, [what](Session& s) {
-                if (s.door) {
-                    s.door->mark(s, what);
-                }
-            });
+            session.undo.absorb(session,
+                                again ? again
+                                      : [what](Session& s) {
+                                            if (s.door) {
+                                                s.door->mark(s, what);
+                                            }
+                                        },
+                                same_mark(what));
         };
         if constexpr (std::is_void_v<decltype(change(std::declval<save::SaveFile&>()))>) {
             far();
@@ -74,7 +87,7 @@ auto mark(Session& session, const ScreenMark& what, Change change, bool by_playe
     const auto store = [&] {
         session.save = std::move(next);
         keep_jobs(session, before);
-        session.undo.absorb(session, mark_again(change));
+        session.undo.absorb(session, again ? again : mark_again(change), same_mark(what));
         if (look) {
             note_look(session);
         }
@@ -285,14 +298,39 @@ void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_
         return;
     }
     OPENMOO2_LOG_DEBUG("app", "colony {}: colonists in hand put back, pop {}", colony, pop);
-    mark(session, {.kind = ScreenMark::Kind::colonists_back, .number = colony, .value = pop},
-         [rules, colony, pop, viewer = session.viewer](save::SaveFile& game) {
-             if (auto left = save::with_colonists_put_back(game, *rules, viewer, colony, pop)) {
-                 game = std::move(*left);
-             } else {
-                 OPENMOO2_LOG_WARN("app", "colonists of colony {} put back: {}", colony, left.error().message);
-             }
-         });
+    const auto put_back = [rules, colony, viewer = session.viewer](save::SaveFile& game, std::uint8_t from) {
+        if (auto left = save::with_colonists_put_back(game, *rules, viewer, colony, from)) {
+            game = std::move(*left);
+        } else {
+            OPENMOO2_LOG_WARN("app", "colonists of colony {} put back: {}", colony, left.error().message);
+        }
+    };
+    // Who they are: an order that is taken back later can have changed the list, and others stand at that place then
+    // (#2259). The place comes from another computer, too, so it may be none.
+    std::uint32_t word = 0;
+    std::size_t count = 0;
+    const std::size_t at = save::kColonyPopOffset + 4 * std::size_t{pop};
+    if (colony < session.save->colonies.size() && at + 1 < session.save->colonies[colony].raw.size()) {
+        const auto& raw = session.save->colonies[colony].raw;
+        word = raw[at] | static_cast<std::uint32_t>(raw[at + 1]) << 8U;
+        count = save::colonists_like(*session.save, colony, pop, word);
+    }
+    mark(
+        session, {.kind = ScreenMark::Kind::colonists_back, .number = colony, .value = pop},
+        [put_back, pop](save::SaveFile& game) { put_back(game, pop); }, false,
+        [put_back, colony, word, count](Session& s) {
+            const auto now = save::last_colonists_like(*s.save, colony, word, count);
+            if (!now) {
+                return;
+            }
+            if (s.door) {
+                s.door->mark(s, {.kind = ScreenMark::Kind::colonists_back, .number = colony, .value = *now});
+                return;
+            }
+            auto next = std::make_shared<save::SaveFile>(*s.save);
+            put_back(*next, *now);
+            s.save = std::move(next);
+        });
 }
 
 // Recalculates one colony after a change on its screen.

@@ -111,11 +111,17 @@ std::optional<ui::Bilingual> rules_fixed_now(const Session& session, bool from_m
         return ui::Bilingual{"In a campaign its author sets the rules.",
                              "In einer Kampagne legt ihr Autor die Regeln fest."};
     }
-    // The choice after a finished field was taken back (#1229): nothing is open, and yet the game waits for it.
-    if (from_map && !session.turn && !session.game_end && !waiting_windows(session) && session.undo.research_back() &&
-        research_choice_waits(session)) {
-        return ui::Bilingual{"First choose your research again: TURN asks you for it.",
-                             "Wähle zuerst deine Forschung neu: Beende den Spielzug, dann wirst du gefragt."};
+    // An answer given after the last turn was taken back (#1229): nothing is open, and yet the game waits for it.
+    if (from_map && !session.turn && !session.game_end && !waiting_windows(session)) {
+        if (session.undo.research_back() && research_choice_waits(session)) {
+            return ui::Bilingual{"First choose your research again: TURN asks you for it.",
+                                 "Wähle zuerst deine Forschung neu: Beende den Spielzug, dann wirst du gefragt."};
+        }
+        if (conquered_answer_taken_back(session)) {
+            return ui::Bilingual{
+                "First decide about the conquered people again: TURN asks you.",
+                "Entscheide zuerst neu über die Besiegten: Beende den Spielzug, dann wirst du gefragt."};
+        }
     }
     if (!from_map || session.turn || session.game_end || waiting_windows(session) || turn_windows_wait(session) ||
         unread_window(session) != nullptr || session.windows_held) {
