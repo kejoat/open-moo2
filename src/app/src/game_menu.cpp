@@ -79,9 +79,11 @@ ui::Transition notice(Session& session, std::string text) {
 }
 
 // Null when its pictures are missing.
-// `no`: what happens then, unset = the box closes. `enter`: whether ENTER is a YES.
+// `no`: what happens then, unset = the box closes. `enter`: whether ENTER is a YES. `weighs`: the YES throws away the
+// running game, so ENTER alone says no in the Remake (ConfirmBoxScreen::set_weighs).
 std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std::function<ui::Transition()> yes,
-                                         std::function<ui::Transition()> no = {}, bool enter = true) {
+                                         std::function<ui::Transition()> no = {}, bool enter = true,
+                                         bool weighs = false) {
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
@@ -92,6 +94,9 @@ std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
     box->set_beside_game();
     box->set_enter_counts(enter);
+    if (weighs) {
+        box->set_weighs();
+    }
     box->set_follow_up([yes = std::move(yes), no = std::move(no)](bool ok) {
         return ok ? yes() : no ? no() : ui::Transition::pop();
     });
@@ -102,6 +107,13 @@ ui::Transition question(Session& session, std::string text, const std::function<
                         const std::function<ui::Transition()>& no = {}) {
     auto box = question_box(session, std::move(text), yes, no);
     return box ? ui::Transition::push(std::move(box)) : yes();  // without the box the player gets what was asked for
+}
+
+// question() after a save that failed: YES loses what was played since the last one (#2341).
+ui::Transition losing_question(Session& session, std::string text, const std::function<ui::Transition()>& yes,
+                               const std::function<ui::Transition()>& no = {}) {
+    auto box = question_box(session, std::move(text), yes, no, true, true);
+    return box ? ui::Transition::push(std::move(box)) : yes();
 }
 
 // "The game could not be saved. ... Leave anyway?" (#1084)
@@ -352,7 +364,7 @@ ui::Transition load_chosen(const Options& options, Session& session, const SaveS
     }
     // From the menu of a running game: that one is saved first (#1605).
     if (session.in_game && !save_the_game_left(options, session, slot.file).empty()) {
-        return question(session, load_words(session, slot.file), load);
+        return losing_question(session, load_words(session, slot.file), load);
     }
     return load();
 }
@@ -424,7 +436,7 @@ ui::Transition leave_saved(const Options& options, Session& session, const std::
                            const std::function<ui::Transition()>& stay) {
     return save_the_game_left(options, session).empty() || !session.assets
                ? then()
-               : question(session, leave_words(session), then, stay);
+               : losing_question(session, leave_words(session), then, stay);
 }
 
 namespace {
@@ -449,8 +461,9 @@ std::unique_ptr<ui::Screen> close_running_game(const Options& options, Session& 
     const bool asks = may_ask && !run_by_machine(options) && session.assets != nullptr;
     OPENMOO2_LOG_ERROR("app", "the game could not be saved while the window was closed: {}; the player is asked: {}",
                        err, asks);
-    return asks ? question_box(session, leave_words(session),
-                               [standing = std::move(standing)] { return ui::Transition::quit(); })
+    return asks ? question_box(
+                      session, leave_words(session),
+                      [standing = std::move(standing)] { return ui::Transition::quit(); }, {}, true, true)
                 : nullptr;
 }
 
@@ -512,8 +525,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
             [&options, &session, for_good] {
                 if (!for_good && !as_the_original(session) && !save_the_game_left(options, session).empty()) {
                     // The Remake saves as QUIT does; the original loses the game here (#1522).
-                    return question(session, new_game_words(session),
-                                    [&options, &session] { return start_again(options, session); });
+                    return losing_question(session, new_game_words(session),
+                                           [&options, &session] { return start_again(options, session); });
                 }
                 ui::Transition next = start_again(options, session);
                 if (for_good && !session.in_game) {  // not when the menu could not be shown

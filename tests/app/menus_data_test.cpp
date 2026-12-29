@@ -100,6 +100,20 @@ struct Program {
     std::string top() { return std::string{stack.top()->name()}; }
 };
 
+// ENTER, a while after the question came. After the mouse the first one only lights the mark, the second presses it.
+void enter_alone(ui::ScreenStack& stack) {
+    const std::string question{stack.top()->name()};
+    for (int press_number = 0; press_number < 2 && stack.top()->name() == question; ++press_number) {
+        for (int n = 0; n < 60; ++n) {
+            stack.tick();
+        }
+        stack.handle(press(ui::Key::enter));
+        for (int n = 0; n < 60 && !stack.finished(); ++n) {
+            stack.tick();
+        }
+    }
+}
+
 // The line of the page LOAD with this tag ("Slot 3").
 std::size_t load_line(const ui::Screen* top, const std::string& tag) {
     const auto* page = dynamic_cast<const ui::LoadScreen*>(top);
@@ -386,9 +400,46 @@ TEST_CASE("menus: NEW GAME saves the game that is left in the Remake alone (#152
             ui::Surface picture;
             p.stack.draw(picture);
             dump(picture, language == Language::german ? "new-game-not-saved-de" : "new-game-not-saved-en");
-            p.key('n');
+            enter_alone(p.stack);  // no YES (#2341)
+            CHECK(p.session.in_game);
             CHECK(p.top() == "game-menu");
         }
+        // Closing the window and leaving by the menu lose the game, too: ENTER alone stays (#2341).
+        p.session.language = Language::english;
+        const bool headless = p.options.headless;
+        p.options.headless = false;  // a run by a machine is not asked
+        for (const bool by_window : {true, false}) {
+            INFO("closing the window: " << by_window);
+            wait();
+            if (by_window) {
+                auto question = app::close_program(p.options, p.session, true);
+                REQUIRE(question != nullptr);
+                p.stack.request(ui::Transition::push(std::move(question)));
+            } else {
+                p.stack.request(app::leave_program(p.options, p.session));
+            }
+            wait();
+            const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+            REQUIRE(box != nullptr);
+            CHECK(box->text().ends_with("Leave anyway?"));
+            enter_alone(p.stack);
+            CHECK_FALSE(p.stack.finished());
+            CHECK(p.top() == "game-menu");
+        }
+        // Another copy of the game begins the program anew: the same.
+        platform::Window window({.title = "test", .hidden = true});
+        wait();
+        p.stack.request(app::ask_reimport(p.session, p.options, window, [] {}));
+        wait();
+        REQUIRE(p.top() == "confirm-box");
+        p.key('y');
+        wait();
+        const auto* again = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+        REQUIRE(again != nullptr);
+        CHECK(again->text().ends_with("Go on anyway?"));
+        enter_alone(p.stack);
+        CHECK(p.top() == "game-menu");
+        p.options.headless = headless;
         new_game();
         p.key('y');
         wait();
@@ -583,7 +634,7 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
             p.stack.draw(picture);
             dump(picture, language == Language::german ? "load-not-saved-de" : "load-not-saved-en");
             CHECK(running() == "35001 the last order");
-            p.key('n');
+            enter_alone(p.stack);  // no YES (#2341)
             CHECK(p.top() == "load-list");
             CHECK(running() == "35001 the last order");
         }
