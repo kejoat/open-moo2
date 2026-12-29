@@ -70,7 +70,9 @@ bool draw_broad_capital(Pen& p, char c, const Measures& m) {
             const std::int32_t top = w / 2 - m.t / 2;
             p.slant(top, 0, m.t, 0, h);
             p.slant(top + m.t / 2 - 1, w - s, s, 0, h);
-            const std::int32_t y = (h * 16 / 25 + kQ / 2) / kQ * kQ;
+            // Lower on the buttons than in the titles, or the hole would be small (#2344).
+            constexpr std::int32_t kTitleHeight = 20 * kQ;
+            const std::int32_t y = (h * (h > kTitleHeight ? 16 : 18) / 25 + kQ / 2) / kQ * kQ;
             p.rect(top - top * y / h, y, w - s, y + m.b);
             return true;
         }
