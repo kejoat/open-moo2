@@ -87,6 +87,8 @@ Name: "portable"; Description: "{cm:PortableTask}"; Flags: unchecked
 ; The program reads every *.rules file of this folder, and a table that stands in two files stops it: an update takes the
 ; files of the older version away first. The licences belong to the libraries of this version only.
 Type: files; Name: "{app}\data\rules\classic-1.31\*.rules"
+; A campaign is read whole, too: a text or a script that this version no longer has would still count.
+Type: filesandordirs; Name: "{app}\data\campaigns\tutorial"
 Type: files; Name: "{app}\docs\licenses\*.txt"
 
 [Files]
