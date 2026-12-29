@@ -713,7 +713,8 @@ bool finish_seat(Session& session) {
     return std::ranges::all_of(seats, &save::Seat::done);
 }
 
-// The TURN button in a hot seat.
+// TURN at another computer after the line broke or his chair was taken back: a new map, or the console when it is
+// somebody else's turn.
 ui::Transition sit_down_again(Session& session, const std::string& name) {
     session.data_notice.clear();
     auto map = take_far_seat(session, name);
@@ -732,6 +733,7 @@ ui::Transition sit_down_again(Session& session, const std::string& name) {
     return ui::Transition::stay();
 }
 
+// The TURN button in a hot seat.
 ui::Transition end_seat(Session& session, const std::string& name) {
     if (session.door) {  // the turn runs at the other computer: here the console stands until he sits down again
         (void)finish_seat(session);
