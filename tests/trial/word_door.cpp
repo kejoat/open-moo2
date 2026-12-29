@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "word_door.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace trial {
+
+using openmoo2::net::Connection;
+
+// ---- the host ----
+
+struct WordHost::Visitor {
+    std::string address{};
+    std::unique_ptr<ProvenConnection> line{};
+};
+
+namespace {
+
+// A proven line with the number of its seat.
+class Seated final : public Connection {
+public:
+    Seated(std::unique_ptr<ProvenConnection> line, int seat) : line_(std::move(line)), seat_(seat) {}
+    void send(std::span<const std::uint8_t> packet) override { line_->send(packet); }
+    std::optional<std::vector<std::uint8_t>> receive() override { return line_->receive(); }
+    std::size_t largest_packet() const noexcept override { return line_->largest_packet(); }
+    bool open() const noexcept override { return line_->open(); }
+    void close() override { line_->close(); }
+    [[nodiscard]] int seat() const noexcept { return seat_; }
+
+private:
+    std::unique_ptr<ProvenConnection> line_;
+    int seat_;
+};
+
+}  // namespace
+
+WordHost::WordHost(openmoo2::net::Connector& below, ProvenConnection::Clock clock, Address address,
+                   ProvenConnection::Grow grow)
+    : below_(below), clock_(std::move(clock)), address_(std::move(address)), grow_(std::move(grow)) {}
+WordHost::~WordHost() = default;
+
+std::optional<Known> WordHost::new_word() const {
+    std::string taken;
+    for (const auto& [number, seat] : seats_) {
+        if (seat.word) {
+            taken.push_back(static_cast<char>(seat.word->name[0]));
+        }
+    }
+    std::string word = make_word(taken);
+    auto out = known_from_word(word);
+    sodium_memzero(word.data(), word.size());
+    return out;
+}
+
+std::string WordHost::offer(int seat) {
+    if (sodium_init() < 0) {
+        return {};
+    }
+    seats_[seat] = {};
+    seats_[seat].word = new_word();
+    return word(seat).value_or("");
+}
+void WordHost::keep(int seat, const Known& secret) {
+    seats_[seat] = {};
+    seats_[seat].secret = secret;
+}
+void WordHost::take_back(int seat) {
+    seats_.erase(seat);
+}
+std::optional<std::string> WordHost::word(int seat) const {
+    const auto found = seats_.find(seat);
+    if (found == seats_.end() || !found->second.word) {
+        return std::nullopt;
+    }
+    const Data letters = found->second.word->data();
+    return std::string(letters.begin(), letters.end());
+}
+std::optional<Known> WordHost::secret(int seat) const {
+    const auto found = seats_.find(seat);
+    return found == seats_.end() ? std::nullopt : found->second.secret;
+}
+std::optional<int> WordHost::seat_of(const Connection& line) {
+    const auto* seated = dynamic_cast<const Seated*>(&line);
+    return seated != nullptr ? std::optional{seated->seat()} : std::nullopt;
+}
+
+std::optional<Known> WordHost::find(const Name& name) const {
+    for (const auto& [number, seat] : seats_) {
+        if (seat.word && seat.word->name == name) {
+            return seat.word;
+        }
+        if (seat.secret && seat.secret->name == name) {
+            return seat.secret;
+        }
+    }
+    return std::nullopt;
+}
+std::optional<int> WordHost::seat_with(const Known& known) const {
+    for (const auto& [number, seat] : seats_) {
+        if ((seat.word && seat.word->same(known)) || (seat.secret && seat.secret->same(known))) {
+            return number;
+        }
+    }
+    return std::nullopt;
+}
+
+void WordHost::count_wrong(const std::string& address, const Known& used) {
+    if (!wrong_.contains(address) && wrong_.size() >= kMostAddresses) {
+        wrong_.erase(std::ranges::min_element(wrong_, {}, [](const auto& w) { return w.second.last; }));
+    }
+    Wrong& his = wrong_[address];
+    ++his.times;
+    his.last = clock_();
+    // Nobody can guess the secret of a seat; only a word is worth less with every try.
+    if (const auto number = used.word() ? seat_with(used) : std::nullopt) {
+        Seat& seat = seats_[*number];
+        if (++seat.wrong >= kWrongOfWord) {
+            seat.word = new_word();
+            seat.wrong = 0;
+        }
+    }
+}
+bool WordHost::shut_out(const std::string& address) {
+    const auto found = wrong_.find(address);
+    if (found == wrong_.end()) {
+        return false;
+    }
+    if (clock_() - found->second.last >= kWrongTime) {
+        wrong_.erase(found);
+        return false;
+    }
+    return found->second.times >= kWrongOfAddress;
+}
+
+// Whoever has come gets a place among those without a proof, or hears why not.
+void WordHost::let_visitors_in() {
+    while (auto line = below_.accept()) {
+        auto visitor = std::make_unique<Visitor>();
+        visitor->address = address_(*line);
+        const auto same = [&visitor](const auto& v) { return v->address == visitor->address; };
+        const auto of_address = static_cast<std::size_t>(std::ranges::count_if(visitors_, same));
+        const auto finds = [this](const Name& name) { return find(name); };
+        visitor->line = std::make_unique<ProvenConnection>(std::move(line), finds, clock_, grow_);
+        if (shut_out(visitor->address) || of_address >= kMostUnprovenOfAddress) {
+            visitor->line->refuse(End::busy);
+            continue;
+        }
+        if (visitors_.size() >= kMostUnproven) {
+            visitors_.front()->line->refuse(End::busy);
+            visitors_.erase(visitors_.begin());
+        }
+        visitors_.push_back(std::move(visitor));
+    }
+}
+
+// He has proved it to the end: his line with his seat. Null when the seat was taken back, or somebody else has used
+// the word just before.
+std::unique_ptr<Connection> WordHost::give_on(Visitor& visitor) {
+    const auto number = seat_with(visitor.line->used());
+    if (!number) {
+        visitor.line->close();
+        return nullptr;
+    }
+    Seat& seat = seats_[*number];
+    if (visitor.line->used().word()) {
+        seat.secret = visitor.line->follows();
+    }
+    seat.word.reset();  // it has done its work
+    seat.wrong = 0;
+    wrong_.erase(visitor.address);
+    return std::make_unique<Seated>(std::move(visitor.line), *number);
+}
+
+std::unique_ptr<Connection> WordHost::accept() {
+    let_visitors_in();
+    for (std::size_t n = 0; n < visitors_.size();) {
+        ProvenConnection& line = *visitors_[n]->line;
+        const bool agreed_before = line.agreed();
+        line.work();
+        if (line.agreed() && !agreed_before && line.used().word()) {
+            if (const auto number = seat_with(line.used())) {
+                seats_[*number].secret = line.follows();  // he may have it already when his line breaks now
+            }
+        }
+        if (line.why() == End::no && !line.proven()) {
+            ++n;
+            continue;
+        }
+        const auto visitor = std::move(visitors_[n]);
+        visitors_.erase(visitors_.begin() + static_cast<std::ptrdiff_t>(n));
+        if (line.why() == End::wrong_word) {
+            count_wrong(visitor->address, line.used());
+        }
+        if (line.proven()) {
+            if (auto out = give_on(*visitor)) {
+                return out;
+            }
+        }
+    }
+    return nullptr;
+}
+
+openmoo2::Expected<std::string, std::string> WordHost::listen() {
+    if (!can_take_part()) {
+        return openmoo2::Unexpected{std::string{"the processor lacks AES, PCLMUL or AVX, or libsodium does not start"}};
+    }
+    return below_.listen();
+}
+void WordHost::stop_listening() {
+    visitors_.clear();
+    below_.stop_listening();
+}
+std::unique_ptr<Connection> WordHost::connect(const std::string&) {
+    return nullptr;
+}
+
+// ---- the guest ----
+
+class WordGuest::Watched final : public Connection {
+public:
+    Watched(std::unique_ptr<ProvenConnection> line, std::shared_ptr<Told> told)
+        : line_(std::move(line)), told_(std::move(told)) {}
+    ~Watched() override { look(); }
+    void send(std::span<const std::uint8_t> packet) override { line_->send(packet); }
+    std::optional<std::vector<std::uint8_t>> receive() override {
+        auto out = line_->receive();
+        look();
+        return out;
+    }
+    std::size_t largest_packet() const noexcept override { return line_->largest_packet(); }
+    bool open() const noexcept override { return line_->open(); }
+    void close() override {
+        look();
+        line_->close();
+    }
+
+private:
+    void look() {
+        told_->why = line_->why();
+        if (line_->proven() && line_->used().word() && told_->known && told_->known->same(line_->used())) {
+            told_->known = line_->follows();
+        }
+    }
+    std::unique_ptr<ProvenConnection> line_;
+    std::shared_ptr<Told> told_;
+};
+
+WordGuest::WordGuest(openmoo2::net::Connector& below, ProvenConnection::Clock clock, ProvenConnection::Grow grow)
+    : below_(below), clock_(std::move(clock)), grow_(std::move(grow)) {}
+
+bool WordGuest::use(std::string_view typed) {
+    const auto known = known_from_word(typed);
+    if (known) {
+        use(*known);
+    }
+    return known.has_value();
+}
+void WordGuest::use(const Known& secret) {
+    told_ = std::make_shared<Told>();  // an older line has no say any more
+    told_->known = secret;
+}
+std::optional<Known> WordGuest::secret() const {
+    return told_->known && !told_->known->word() ? told_->known : std::nullopt;
+}
+
+std::unique_ptr<Connection> WordGuest::connect(const std::string& place) {
+    if (!told_->known || told_->why == End::wrong_word || told_->why == End::other_version || !can_take_part()) {
+        return nullptr;
+    }
+    auto line = below_.connect(place);
+    if (!line) {
+        return nullptr;
+    }
+    told_->why = End::no;
+    auto proven = std::make_unique<ProvenConnection>(std::move(line), *told_->known, clock_, grow_);
+    return std::make_unique<Watched>(std::move(proven), told_);
+}
+openmoo2::Expected<std::string, std::string> WordGuest::listen() {
+    return openmoo2::Unexpected{std::string{"a guest does not listen"}};
+}
+
+}  // namespace trial

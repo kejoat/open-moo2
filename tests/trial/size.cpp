@@ -8,7 +8,18 @@
 #include <steam/steamnetworkingsockets.h>
 #endif
 #ifdef TRIAL_WITH_WORD
-#include "code_word.hpp"
+#include "word_door.hpp"
+
+namespace {
+// A Connector that leads nowhere.
+class NoLine final : public openmoo2::net::Connector {
+public:
+    openmoo2::Expected<std::string, std::string> listen() override { return std::string{}; }
+    void stop_listening() override {}
+    std::unique_ptr<openmoo2::net::Connection> accept() override { return nullptr; }
+    std::unique_ptr<openmoo2::net::Connection> connect(const std::string&) override { return nullptr; }
+};
+}  // namespace
 #endif
 
 int main() {
@@ -23,8 +34,12 @@ int main() {
     GameNetworkingSockets_Kill();
 #endif
 #ifdef TRIAL_WITH_WORD
-    trial::ProvenConnection line(nullptr, "ABCDEFGH", trial::Side::calls);
-    std::printf("open: %d\n", line.open() ? 1 : 0);
+    NoLine none;
+    trial::WordHost host(
+        none, [] { return trial::Millis{}; }, [](const openmoo2::net::Connection&) { return std::string{}; });
+    trial::WordGuest guest(none, [] { return trial::Millis{}; });
+    std::printf("a word: %d, a line: %d\n", guest.use(host.offer(1)) ? 1 : 0,
+                guest.connect("") || host.accept() ? 1 : 0);
 #endif
     std::puts("done");
     return 0;

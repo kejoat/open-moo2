@@ -9,7 +9,7 @@ tried out first (S66); always encrypted, the encryption library is asked about b
 - **Its open version cannot prove who is at the other end** (section 4). It encrypts, but somebody in the middle could read along. A second, small layer of ours has to close that, with the standard functions of the
   encryption library.
 - Tried: two programs played whole games over it, on good and bad lines, and the game stayed the same byte for byte. Somebody in the middle read everything with the library alone and nothing with our layer.
-- For that layer we need functions that libsodium has and OpenSSL and Windows' own BCrypt lack. That decides the choice: **libsodium**.
+- For a short code word that layer needs functions that libsodium has and OpenSSL and Windows' own BCrypt lack. That decides the choice: **libsodium**.
 - Without its part for routers (`ice` off) it sends nothing by itself.
 
 ## 2. The version that was looked at
@@ -54,7 +54,7 @@ So the code word cannot be proved "with means of the library", as [`network-step
 
 **What closes the gap:** both sides turn the short code word into a strong common key, without sending the word or anything it could be guessed from, and encrypt every packet with that key once more. The method has a name and a public
 description: a password-authenticated key exchange, here [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/) (draft 21 of the research group of the internet's standards body, waiting to be published as an RFC; it comes with test numbers).
-Whoever is in the middle has one guess for each connection, and nothing to try out at home later. With eight letters of 24 that is one in 110 billion, and five wrong tries end it for ten minutes.
+Whoever is in the middle has one guess at each end for each connection, and nothing to try out at home later. A word of eight letters out of 24, **made at random by the program**, is one of 110 billion; a word that a person thinks up is far weaker. The number of tries has to be limited as well: section 11 says what of this is built.
 Only standard functions are put together: libsodium's ristretto255, SHA-512 and XChaCha20-Poly1305. It is still our own code in a delicate place: small, tested with the published numbers, and to be checked by somebody who has not written it.
 
 ## 5. Which encryption library
@@ -71,7 +71,7 @@ Only standard functions are put together: libsodium's ristretto255, SHA-512 and 
 | Needs | a processor with AES, PCLMUL and AVX (read in both sources), else no connection is possible: nearly all since 2011, but some Pentium and Celeron until about 2020 have no AVX (general knowledge, not looked up) | any | any |
 | Looked after by | one person, very well known | a foundation | Microsoft |
 
-**Recommendation: libsodium.** With OpenSSL we would need libsodium as well, or cryptography of our own. The sizes are those of a program of a few lines, stripped, with everything linked into it.
+**Recommendation: libsodium.** A short word needs libsodium, also beside OpenSSL. With a long code that is copied and pasted (16 random bytes) OpenSSL alone would do, with TLS 1.3 and a shared key (general knowledge, not tried). The sizes are those of a program of a few lines, stripped, with everything linked into it.
 
 ## 6. Licences
 
@@ -110,13 +110,13 @@ Looked up on 2026-12-29.
 
 | | Good | Missing |
 |---|---|---|
-| **Our own UDP line and libsodium** | the smallest: no protobuf, no abseil. `Channel` already repeats, sorts and joins packets, and the layer of section 4 already encrypts | the way through routers (then libjuice: MPL-2.0, C, needs nothing else, 1.7.6 of 2026-11-29) |
+| **Our own UDP line and libsodium** | the smallest: no protobuf, no abseil, any processor. `Channel` already repeats, sorts and joins packets | not built. The layer of section 4 needs a line that brings each packet once and in order: on UDP it would have to repeat its proof and allow for lost, doubled and late packets. The way through routers (then libjuice: MPL-2.0, C, needs nothing else, 1.7.6 of 2026-11-29) |
 | libdatachannel 0.25.0, MPL-2.0 | compares fingerprints of both ends, so the gap is smaller; goes through routers | the largest of all, with OpenSSL or GnuTLS |
 | yojimbo 1.17.1, BSD-3 | made for games, uses libsodium | wants a server that hands out tickets; no way through routers; one security notice |
 | ENet, MIT | tiny, old | no encryption at all |
 | msquic 2.6.5, MIT | encryption as in browsers | large, 16 security notices, no way through routers |
 
-The first row is a real choice, not only a way out: section 4 makes the library's own encryption the second one, and `Channel` does half of the rest. The library has no brake for a full line either: it sends at a fixed rate that we name (256 KiB in a second if we name none; its header says that measuring the line may come one day). What is
+The first row is a real choice, not only a way out: section 4 makes the library's own encryption the second one, and `Channel` does a part of the rest. The library has no brake for a full line either: it sends at a fixed rate that we name (256 KiB in a second if we name none; its header says that measuring the line may come one day). What is
 left for the library is the way through routers (step 10), sending again what was lost, and years of use in many games.
 
 ## 10. The trial
@@ -152,7 +152,7 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 ## 11. What step 5 gets from it, and what it has to know
 
 - `library_line.*` and `code_word.*` can become part of `net` after the owner's yes, with a review by somebody who has not written them, random data for the reader of the proof, and an entry in `THIRD_PARTY_NOTICES.md`.
-- The code word goes under the hello, not behind it: `ProvenConnection` is itself a `net::Connection`, so `Channel`, `NetHost` and `NetGuest` do not change. The host sees each wrong try (`wrong()`), which the rule of five tries needs.
+- The code word goes under the hello, not behind it: `ProvenConnection` is itself a `net::Connection`. **Not built yet** (a second reader, 2026-12-29): nothing counts wrong words, a wrong word looks like a cut line above it, and the word is used again at every new connection.
 - The rate has to be named. 1 MiB in a second was used here.
 - With static libraries on Windows the build needs `Protobuf_USE_STATIC_LIBS`; vcpkg's own recipe does not set it.
 - Whether Windows asks about the network when a guest connects (his socket is open on all addresses) was not seen: GitHub's machines show no windows. To be looked at in step 5 on a machine for tests.

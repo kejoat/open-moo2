@@ -2,63 +2,84 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "code_word.hpp"
 
-#include <sodium.h>
-
 #include <algorithm>
-#include <cstdlib>
+#include <utility>
 
 namespace trial {
 namespace {
 
 using Bytes = std::vector<std::uint8_t>;
 
-constexpr std::string_view kName = "CPaceRistretto255";  // the draft's name for this set of functions
+constexpr std::string_view kSuite = "CPaceRistretto255";  // the draft's name for this set of functions
+constexpr std::string_view kSuiteKey = "CPaceRistretto255_ISK";
 constexpr std::string_view kCaller = "openmoo2 guest", kCalled = "openmoo2 host";
+constexpr std::string_view kChannel = "openmoo2 code word";
 constexpr std::size_t kHashBlock = 128;  // of SHA-512
 constexpr std::size_t kMostWaiting = 64;
-constexpr std::size_t kSealed = 1 + 8 + crypto_aead_xchacha20poly1305_ietf_ABYTES;  // kind, count, mark
+constexpr std::size_t kHalfSession = 16;
+constexpr std::size_t kStreamHead = crypto_secretstream_xchacha20poly1305_HEADERBYTES;
+constexpr std::size_t kSealed = 1 + crypto_secretstream_xchacha20poly1305_ABYTES;  // more than the packet itself
 
-// The packets in their order: the caller begins, and he proves himself first, so the host sees every wrong try.
-enum Kind : std::uint8_t { kFirst = 1, kSecond, kCallerProof, kCalledProof, kData };
+// The packets in their order. The first bytes of kNo, kGreeting and kFirst (kind, then reason and version, or version)
+// never change, so programs of all versions can tell each other what is wrong. The caller proves himself first, so the
+// one who is called sees every wrong try.
+enum Kind : std::uint8_t {
+    kNo,           // reason, version
+    kGreeting,     // version, half of the session's name
+    kFirst,        // version, name of what he knows, the other half, point
+    kSecond,       // point
+    kCallerProof,  // proof
+    kCalledProof,  // proof, head of the stream
+    kGot,          // head of the stream, nothing sealed
+    kData,         // a sealed packet
+};
 
-// Starts libsodium; without it nothing here may run.
-void ready() {
-    if (sodium_init() < 0) {
-        std::abort();
+// A text that holds something secret. It never grows: a vector that moves leaves its old bytes behind.
+class SecretText {
+public:
+    SecretText() { bytes_.reserve(kMost); }
+    ~SecretText() { sodium_memzero(bytes_.data(), bytes_.size()); }
+    SecretText(const SecretText&) = delete;
+    SecretText& operator=(const SecretText&) = delete;
+    void add(Data data) { bytes_.insert(bytes_.end(), data.begin(), data.end()); }
+    // The length in front, seven bits in a byte.
+    void add_with_length(Data data) {
+        std::size_t size = data.size();
+        for (; size >= 128; size /= 128) {
+            bytes_.push_back(static_cast<std::uint8_t>(size % 128 + 128));
+        }
+        bytes_.push_back(static_cast<std::uint8_t>(size));
+        add(data);
     }
-}
+    [[nodiscard]] Data data() const noexcept { return bytes_; }
 
-void add(Bytes& out, Data data) {
-    out.insert(out.end(), data.begin(), data.end());
-}
-// The length in front, seven bits in a byte.
-void add_with_length(Bytes& out, Data data) {
-    std::size_t size = data.size();
-    while (size >= 128) {
-        out.push_back(static_cast<std::uint8_t>(size % 128 + 128));
-        size /= 128;
-    }
-    out.push_back(static_cast<std::uint8_t>(size));
-    add(out, data);
-}
-Hash hash_of(const Bytes& data) {
-    Hash out{};
+private:
+    static constexpr std::size_t kMost = 1024;  // all texts here are far below it
+    Bytes bytes_{};
+};
+
+void hash_of(Hash& out, Data data) {
     crypto_hash_sha512(out.data(), data.data(), data.size());
-    return out;
 }
-Hash mark_of(Data key, const Bytes& data) {
-    Hash out{};
-    crypto_auth_hmacsha512_state state;
-    crypto_auth_hmacsha512_init(&state, key.data(), key.size());
-    crypto_auth_hmacsha512_update(&state, data.data(), data.size());
-    crypto_auth_hmacsha512_final(&state, out.data());
-    return out;
+void mark_of(Hash& out, Data key, Data data) {
+    Secret<crypto_auth_hmacsha512_state> state;
+    crypto_auth_hmacsha512_init(&state.value, key.data(), key.size());
+    crypto_auth_hmacsha512_update(&state.value, data.data(), data.size());
+    crypto_auth_hmacsha512_final(&state.value, out.data());
 }
-std::array<std::uint8_t, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES> nonce_of(std::uint64_t count) {
-    std::array<std::uint8_t, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES> out{};
-    for (std::size_t n = 0; n < 8; ++n) {
-        out[n] = static_cast<std::uint8_t>(count >> (8 * n));
-    }
+// The first bytes of the mark of a name: a value of its own for each purpose.
+template <std::size_t N>
+void derive(std::array<std::uint8_t, N>& out, Data key, std::string_view purpose) {
+    Secret<Hash> whole;
+    mark_of(whole.value, key, data_of(purpose));
+    std::copy_n(whole.value.begin(), N, out.begin());
+}
+// Takes N bytes from the front; they are there.
+template <std::size_t N>
+std::array<std::uint8_t, N> cut_off(Data& data) {
+    std::array<std::uint8_t, N> out{};
+    std::copy_n(data.begin(), N, out.begin());
+    data = data.subspan(N);
     return out;
 }
 
@@ -68,244 +89,417 @@ Data data_of(std::string_view text) noexcept {
     return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
 }
 
-std::string word_of(std::string_view typed) {
+bool can_take_part() {
+    return sodium_init() >= 0 && crypto_aead_aes256gcm_is_available() == 1;
+}
+
+// ---- CPace, sections 7 and 8.3 of the draft ----
+
+void cpace_generator(Point& out, Data word, Data channel, Data session) {
+    SecretText text;
+    text.add_with_length(data_of(kSuite));
+    text.add_with_length(word);
+    const std::size_t used = text.data().size() + 1;
+    const Bytes zeros(used < kHashBlock ? kHashBlock - used : 0, 0);  // fills the first block of the hash
+    text.add_with_length(zeros);
+    text.add_with_length(channel);
+    text.add_with_length(session);
+    Secret<Hash> hash;
+    hash_of(hash.value, text.data());
+    crypto_core_ristretto255_from_hash(out.data(), hash.value.data());
+}
+
+bool cpace_multiply(Point& out, const Scalar& secret, const Point& point) {
+    return crypto_scalarmult_ristretto255(out.data(), secret.data(), point.data()) == 0;
+}
+
+void cpace_key(Hash& out, Data session, const Point& common, const Share& caller, const Share& called) {
+    SecretText text;
+    text.add_with_length(data_of(kSuiteKey));
+    text.add_with_length(session);
+    text.add_with_length(common);
+    text.add_with_length(caller.point);
+    text.add_with_length(data_of(caller.who));
+    text.add_with_length(called.point);
+    text.add_with_length(data_of(called.who));
+    hash_of(out, text.data());
+}
+
+// ---- words ----
+
+bool Known::same(const Known& other) const noexcept {
+    return size == other.size && size > 0 && name == other.name &&
+           sodium_memcmp(secret.value.data(), other.secret.value.data(), size) == 0;
+}
+
+std::string make_word(std::string_view taken) {
     std::string out;
-    for (const char c : typed) {
-        if (c >= 'a' && c <= 'z') {
-            out.push_back(static_cast<char>(c - 'a' + 'A'));
-        } else if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
-            out.push_back(c);
+    while (out.size() < kWordLetters) {
+        const char next = kLetters[randombytes_uniform(static_cast<std::uint32_t>(kLetters.size()))];
+        if (!out.empty() || taken.find(next) == std::string_view::npos) {
+            out.push_back(next);
         }
     }
     return out;
 }
 
-// ---- CPace, sections 7 and 8.3 of the draft ----
-
-Point cpace_generator(Data word, Data channel, Data session) {
-    ready();
-    Bytes text;
-    add_with_length(text, data_of(kName));
-    add_with_length(text, word);
-    const std::size_t used = text.size() + 1;
-    const Bytes zeros(used < kHashBlock ? kHashBlock - used : 0, 0);  // fills the first block of the hash
-    add_with_length(text, zeros);
-    add_with_length(text, channel);
-    add_with_length(text, session);
-    const Hash hash = hash_of(text);
-    Point out{};
-    crypto_core_ristretto255_from_hash(out.data(), hash.data());
+std::optional<Known> known_from_word(std::string_view typed) {
+    Known out;
+    for (char c : typed) {
+        if (c == ' ' || c == '-') {
+            continue;
+        }
+        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        if (kLetters.find(c) == std::string_view::npos || out.size == kWordLetters) {
+            return std::nullopt;
+        }
+        out.secret.value[out.size] = static_cast<std::uint8_t>(c);
+        ++out.size;
+    }
+    if (out.size != kWordLetters) {
+        return std::nullopt;
+    }
+    out.name[0] = out.secret.value[0];
     return out;
 }
 
-std::optional<Point> cpace_multiply(const Scalar& secret, const Point& point) {
-    ready();
-    Point out{};
-    if (crypto_scalarmult_ristretto255(out.data(), secret.data(), point.data()) != 0) {
+// ---- the connection: both sides ----
+
+ProvenConnection::ProvenConnection(Line line, const Known& known, Clock clock, Grow grow)
+    : line_(std::move(line)), clock_(std::move(clock)), grow_(std::move(grow)), calls_(true), known_(known) {
+    begun_ = clock_();
+    begin_step(kGreeting);
+    if (sodium_init() < 0 || known_.size == 0) {
+        end(End::broken);
+    }
+}
+
+ProvenConnection::ProvenConnection(Line line, Find find, Clock clock, Grow grow)
+    : line_(std::move(line)), clock_(std::move(clock)), find_(std::move(find)), grow_(std::move(grow)), calls_(false) {
+    begun_ = clock_();
+    begin_step(kFirst);
+    if (sodium_init() < 0) {
+        end(End::broken);
+        return;
+    }
+    randombytes_buf(session_.data(), kHalfSession);
+    const std::array<std::uint8_t, 1> version{kWordVersion};
+    say(kGreeting, {version, Data{session_}.first(kHalfSession)});
+}
+
+void ProvenConnection::begin_step(std::uint8_t kind) {
+    due_ = kind;
+    step_begun_ = clock_();
+}
+
+void ProvenConnection::end(End why) {
+    if (end_ == End::no) {
+        end_ = why;
+        waiting_.clear();
+        line_->close();
+    }
+}
+
+void ProvenConnection::refuse(End why) {
+    if (end_ == End::no) {
+        const std::array<std::uint8_t, 2> reason{static_cast<std::uint8_t>(why), kWordVersion};
+        say(kNo, {reason});
+        end(why);
+    }
+}
+
+void ProvenConnection::say(std::uint8_t kind, std::initializer_list<Data> parts) {
+    Packet out{kind};
+    for (const Data part : parts) {
+        out.insert(out.end(), part.begin(), part.end());
+    }
+    line_->send(out);
+}
+
+// The own point. The name of the session is whole by then.
+bool ProvenConnection::make_own() {
+    crypto_core_ristretto255_scalar_random(own_secret_.value.data());
+    Bytes channel(kChannel.begin(), kChannel.end());
+    channel.push_back(kWordVersion);
+    channel.insert(channel.end(), known_.name.begin(), known_.name.end());
+    Secret<Point> generator;
+    cpace_generator(generator.value, known_.data(), channel, session_);
+    return cpace_multiply(own_, own_secret_.value, generator.value);
+}
+
+// The common key, and from it: what each side has to show, a key for each direction, the secret of the seat.
+bool ProvenConnection::agree(const Point& his) {
+    Secret<Point> common;
+    if (!cpace_multiply(common.value, own_secret_.value, his)) {
+        return false;
+    }
+    sodium_memzero(own_secret_.value.data(), own_secret_.value.size());
+    const Share caller{.point = calls_ ? own_ : his, .who = kCaller};
+    const Share called{.point = calls_ ? his : own_, .who = kCalled};
+    Secret<Hash> key;
+    cpace_key(key.value, session_, common.value, caller, called);
+    SecretText for_marks;
+    for_marks.add(data_of("CPaceMac"));
+    for_marks.add(session_);
+    for_marks.add(key.value);
+    Secret<Hash> mark_key;
+    hash_of(mark_key.value, for_marks.data());
+    const auto proof = [&mark_key](Hash& out, const Share& share) {
+        SecretText said;
+        said.add_with_length(share.point);
+        said.add_with_length(data_of(share.who));
+        mark_of(out, mark_key.value, said.data());
+    };
+    proof(calls_ ? own_proof_ : his_proof_, caller);
+    proof(calls_ ? his_proof_ : own_proof_, called);
+    derive(calls_ ? key_out_.value : key_in_.value, key.value, "openmoo2 guest to host");
+    derive(calls_ ? key_in_.value : key_out_.value, key.value, "openmoo2 host to guest");
+    if (known_.word()) {
+        derive(follows_.name, key.value, "openmoo2 name of the seat");
+        derive(follows_.secret.value, key.value, "openmoo2 secret of the seat");
+        follows_.size = follows_.secret.value.size();
+    }
+    return true;
+}
+
+// ---- the proof ----
+
+void ProvenConnection::work() {
+    while (end_ == End::no && !proven_) {
+        const auto packet = line_->receive();
+        if (!packet) {
+            break;
+        }
+        take(*packet);
+    }
+    if (end_ != End::no || proven_) {
+        return;
+    }
+    const Millis now = clock_();
+    const bool late = now - step_begun_ > kProofTime || now - begun_ > kWholeProofTime;
+    if (late || !line_->open()) {
+        // The other one has seen the caller's proof of the word and says nothing: his word is another one, or he only
+        // wanted to know whether his guess was right. The person decides about another try, no program.
+        const bool wrong = calls_ && due_ == kCalledProof && known_.word();
+        end(wrong ? End::wrong_word : late ? End::silent : End::cut);
+    }
+}
+
+void ProvenConnection::take(Data packet) {
+    if (packet.empty() || packet.size() > kLargestProof) {
+        end(End::broken);
+        return;
+    }
+    const Data body = packet.subspan(1);
+    if (packet[0] == kNo && calls_ && body.size() >= 2) {
+        const bool a_reason = body[0] > 0 && body[0] <= static_cast<std::uint8_t>(kLastEnd);
+        end(a_reason ? static_cast<End>(body[0]) : End::cut);
+        return;
+    }
+    if (packet[0] != due_) {
+        end(End::broken);
+        return;
+    }
+    switch (due_) {
+        case kGreeting:
+            take_greeting(body);
+            break;
+        case kFirst:
+            take_first(body);
+            break;
+        case kSecond:
+            take_second(body);
+            break;
+        case kCallerProof:
+            take_caller_proof(body);
+            break;
+        case kCalledProof:
+            take_called_proof(body);
+            break;
+        default:
+            take_got(body);
+            break;
+    }
+}
+
+void ProvenConnection::take_greeting(Data body) {
+    if (body.empty() || body[0] != kWordVersion) {
+        end(body.empty() ? End::broken : End::other_version);
+        return;
+    }
+    if (body.size() != 1 + kHalfSession) {
+        end(End::broken);
+        return;
+    }
+    std::copy_n(body.begin() + 1, kHalfSession, session_.begin());
+    randombytes_buf(session_.data() + kHalfSession, kHalfSession);
+    if (!make_own()) {
+        end(End::broken);
+        return;
+    }
+    const std::array<std::uint8_t, 1> version{kWordVersion};
+    say(kFirst, {version, known_.name, Data{session_}.subspan(kHalfSession), own_});
+    begin_step(kSecond);
+}
+
+void ProvenConnection::take_first(Data body) {
+    if (body.empty()) {
+        end(End::broken);
+        return;
+    }
+    if (body[0] != kWordVersion) {
+        refuse(End::other_version);
+        return;
+    }
+    if (body.size() != 1 + sizeof(Name) + kHalfSession + sizeof(Point)) {
+        end(End::broken);
+        return;
+    }
+    body = body.subspan(1);
+    const Name name = cut_off<sizeof(Name)>(body);
+    const auto half = cut_off<kHalfSession>(body);
+    std::ranges::copy(half, session_.begin() + kHalfSession);
+    const Point his = cut_off<sizeof(Point)>(body);
+    if (const auto known = find_(name)) {
+        known_ = *known;
+    } else {  // nobody learns that there is none: it goes on with a random one and comes to a wrong word
+        found_ = false;
+        known_.name = name;
+        known_.size = known_.secret.value.size();
+        randombytes_buf(known_.secret.value.data(), known_.size);
+    }
+    if (!make_own() || !agree(his)) {
+        end(End::broken);
+        return;
+    }
+    say(kSecond, {own_});
+    begin_step(kCallerProof);
+}
+
+void ProvenConnection::take_second(Data body) {
+    if (body.size() != sizeof(Point) || !agree(cut_off<sizeof(Point)>(body))) {
+        end(End::broken);
+        return;
+    }
+    say(kCallerProof, {own_proof_});
+    begin_step(kCalledProof);
+}
+
+void ProvenConnection::take_caller_proof(Data body) {
+    // It may be gone meanwhile: used by somebody else, taken back, or guessed at too often.
+    const auto still = find_(known_.name);
+    if (body.size() != his_proof_.size() || !found_ || !still || !still->same(known_) ||
+        sodium_memcmp(body.data(), his_proof_.data(), his_proof_.size()) != 0) {
+        refuse(End::wrong_word);
+        return;
+    }
+    agreed_ = true;
+    if (grow_) {
+        grow_(*line_);
+    }
+    std::array<std::uint8_t, kStreamHead> head{};
+    crypto_secretstream_xchacha20poly1305_init_push(&out_.value, head.data(), key_out_.value.data());
+    say(kCalledProof, {own_proof_, head});
+    begin_step(kGot);
+}
+
+void ProvenConnection::take_called_proof(Data body) {
+    if (body.size() != his_proof_.size() + kStreamHead ||
+        sodium_memcmp(body.data(), his_proof_.data(), his_proof_.size()) != 0 ||
+        crypto_secretstream_xchacha20poly1305_init_pull(&in_.value, body.data() + his_proof_.size(),
+                                                        key_in_.value.data()) != 0) {
+        end(End::wrong_word);
+        return;
+    }
+    if (grow_) {
+        grow_(*line_);
+    }
+    agreed_ = true;
+    proven_ = true;
+    std::array<std::uint8_t, kStreamHead> head{};
+    crypto_secretstream_xchacha20poly1305_init_push(&out_.value, head.data(), key_out_.value.data());
+    const Packet nothing = sealed(kGot, {});
+    say(kGot, {head, Data{nothing}.subspan(1)});
+    for (const Packet& packet : std::exchange(waiting_, {})) {
+        line_->send(sealed(kData, packet));
+    }
+}
+
+void ProvenConnection::take_got(Data body) {
+    if (body.size() != kStreamHead + kSealed - 1 ||
+        crypto_secretstream_xchacha20poly1305_init_pull(&in_.value, body.data(), key_in_.value.data()) != 0 ||
+        !opened(body.subspan(kStreamHead))) {
+        end(End::broken);
+        return;
+    }
+    proven_ = true;
+}
+
+// ---- packets after it ----
+
+// The stream counts by itself: a packet that comes twice, late or out of its order cannot be opened.
+ProvenConnection::Packet ProvenConnection::sealed(std::uint8_t kind, Data packet) {
+    Packet out(packet.size() + kSealed);
+    out[0] = kind;
+    crypto_secretstream_xchacha20poly1305_push(&out_.value, out.data() + 1, nullptr, packet.data(), packet.size(),
+                                               nullptr, 0, crypto_secretstream_xchacha20poly1305_TAG_MESSAGE);
+    return out;
+}
+
+std::optional<ProvenConnection::Packet> ProvenConnection::opened(Data packet) {
+    if (packet.size() < kSealed - 1) {
+        return std::nullopt;
+    }
+    Packet out(packet.size() - (kSealed - 1));
+    unsigned char tag = 0;
+    if (crypto_secretstream_xchacha20poly1305_pull(&in_.value, out.data(), nullptr, &tag, packet.data(), packet.size(),
+                                                   nullptr, 0) != 0) {
         return std::nullopt;
     }
     return out;
 }
 
-Hash cpace_key(Data session, const Point& common, const Share& caller, const Share& called) {
-    Bytes text;
-    add_with_length(text, data_of(std::string{kName} + "_ISK"));
-    add_with_length(text, session);
-    add_with_length(text, common);
-    for (const Share* share : {&caller, &called}) {
-        add_with_length(text, share->point);
-        add_with_length(text, data_of(share->who));
-    }
-    return hash_of(text);
-}
-
-// ---- the connection ----
-
-ProvenConnection::ProvenConnection(std::unique_ptr<openmoo2::net::Connection> line, std::string_view word, Side side)
-    : line_(std::move(line)), word_(word_of(word)), side_(side) {
-    ready();
-    if (!line_ || word_.empty()) {
-        wrong_ = true;
-        return;
-    }
-    crypto_core_ristretto255_scalar_random(secret_.data());
-    if (side_ == Side::is_called) {
-        next_step_ = kFirst;
-        return;
-    }
-    randombytes_buf(session_.data(), session_.size());
-    const auto own = cpace_multiply(secret_, cpace_generator(data_of(word_), {}, session_));
-    if (!own) {
-        fail();
-        return;
-    }
-    own_ = *own;
-    Packet out{kFirst};
-    add(out, session_);
-    add(out, own_);
-    line_->send(out);
-    next_step_ = kSecond;
-}
-
-void ProvenConnection::fail() {
-    wrong_ = true;
-    waiting_.clear();
-    line_->close();
-}
-
-// Both have the common point: the keys for each direction, and what each side has to show.
-void ProvenConnection::agree(const Point& caller, const Point& called, const Point& common) {
-    const Share a{.point = caller, .who = std::string{kCaller}}, b{.point = called, .who = std::string{kCalled}};
-    const Hash key = cpace_key(session_, common, a, b);
-    Bytes for_marks;
-    add(for_marks, data_of("CPaceMac"));
-    add(for_marks, session_);
-    add(for_marks, key);
-    const Hash mark_key = hash_of(for_marks);
-    const auto proof = [&mark_key](const Share& share) {
-        Bytes said;
-        add_with_length(said, share.point);
-        add_with_length(said, data_of(share.who));
-        return mark_of(mark_key, said);
-    };
-    const auto direction = [&key](std::string_view name) {
-        const Hash whole = mark_of(key, Bytes(data_of(name).begin(), data_of(name).end()));
-        std::array<std::uint8_t, 32> out{};
-        std::copy_n(whole.begin(), out.size(), out.begin());
-        return out;
-    };
-    const bool calls = side_ == Side::calls;
-    own_proof_ = proof(calls ? a : b);
-    his_proof_ = proof(calls ? b : a);
-    key_out_ = direction(calls ? "openmoo2 guest to host" : "openmoo2 host to guest");
-    key_in_ = direction(calls ? "openmoo2 host to guest" : "openmoo2 guest to host");
-    sodium_memzero(secret_.data(), secret_.size());
-}
-
-bool ProvenConnection::take(const Packet& packet) {
-    if (packet.empty() || packet[0] != next_step_) {
-        return false;
-    }
-    const Data body = Data{packet}.subspan(1);
-    const auto say = [this](Kind kind, Data data) {
-        Packet out{kind};
-        add(out, data);
-        line_->send(out);
-    };
-    Point his{};
-    switch (next_step_) {
-        case kFirst: {
-            if (body.size() != session_.size() + his.size()) {
-                return false;
-            }
-            std::copy_n(body.begin(), session_.size(), session_.begin());
-            std::copy_n(body.begin() + static_cast<std::ptrdiff_t>(session_.size()), his.size(), his.begin());
-            const auto own = cpace_multiply(secret_, cpace_generator(data_of(word_), {}, session_));
-            const auto common = cpace_multiply(secret_, his);
-            if (!own || !common) {
-                return false;
-            }
-            own_ = *own;
-            agree(his, own_, *common);
-            say(kSecond, own_);
-            next_step_ = kCallerProof;
-            return true;
-        }
-        case kSecond: {
-            if (body.size() != his.size()) {
-                return false;
-            }
-            std::copy_n(body.begin(), his.size(), his.begin());
-            const auto common = cpace_multiply(secret_, his);
-            if (!common) {
-                return false;
-            }
-            agree(own_, his, *common);
-            say(kCallerProof, own_proof_);
-            next_step_ = kCalledProof;
-            return true;
-        }
-        default:  // the proof of the other one
-            if (body.size() != his_proof_.size() ||
-                sodium_memcmp(body.data(), his_proof_.data(), his_proof_.size()) != 0) {
-                return false;
-            }
-            if (side_ == Side::is_called) {
-                say(kCalledProof, own_proof_);
-            }
-            proven_ = true;
-            for (const Packet& packet_before : std::exchange(waiting_, {})) {
-                seal(packet_before);
-            }
-            return true;
-    }
-}
-
-void ProvenConnection::seal(std::span<const std::uint8_t> packet) {
-    const std::uint64_t count = ++sent_;
-    const auto nonce = nonce_of(count);
-    Packet out(packet.size() + kSealed);
-    out[0] = kData;
-    std::copy_n(nonce.begin(), 8, out.begin() + 1);
-    crypto_aead_xchacha20poly1305_ietf_encrypt(out.data() + 9, nullptr, packet.data(), packet.size(), out.data(), 9,
-                                               nullptr, nonce.data(), key_out_.data());
-    line_->send(out);
-}
-
 void ProvenConnection::send(std::span<const std::uint8_t> packet) {
-    if (wrong_ || packet.size() > largest_packet()) {
+    if (end_ != End::no || packet.size() > largest_packet()) {
         return;
     }
     if (proven_) {
-        seal(packet);
+        line_->send(sealed(kData, packet));
     } else if (waiting_.size() < kMostWaiting) {
         waiting_.emplace_back(packet.begin(), packet.end());
     } else {
-        fail();
+        end(End::broken);
     }
 }
 
 std::optional<std::vector<std::uint8_t>> ProvenConnection::receive() {
-    while (!wrong_) {
-        const auto packet = line_->receive();
-        if (!packet) {
-            return std::nullopt;
-        }
-        if (!proven_) {
-            if (!take(*packet)) {
-                fail();
-            }
-            continue;
-        }
-        const auto nonce = nonce_of(received_ + 1);
-        if (packet->size() < kSealed || (*packet)[0] != kData ||
-            !std::equal(nonce.begin(), nonce.begin() + 8, packet->begin() + 1)) {
-            fail();
-            break;
-        }
-        std::vector<std::uint8_t> out(packet->size() - kSealed);
-        if (crypto_aead_xchacha20poly1305_ietf_decrypt(out.data(), nullptr, nullptr, packet->data() + 9,
-                                                       packet->size() - 9, packet->data(), 9, nonce.data(),
-                                                       key_in_.data()) != 0) {
-            fail();
-            break;
-        }
-        ++received_;
-        return out;
+    work();
+    if (end_ != End::no || !proven_) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    const auto packet = line_->receive();
+    if (!packet) {
+        return std::nullopt;
+    }
+    std::optional<Packet> out;
+    if (!packet->empty() && packet->front() == kData) {
+        out = opened(Data{*packet}.subspan(1));
+    }
+    if (!out) {
+        end(End::broken);
+    }
+    return out;
 }
 
 std::size_t ProvenConnection::largest_packet() const noexcept {
-    return line_ ? line_->largest_packet() - kSealed : 0;
+    const std::size_t below = line_->largest_packet();
+    return below > kSealed ? below - kSealed : 0;
 }
 bool ProvenConnection::open() const noexcept {
-    return !wrong_ && line_->open();
+    return end_ == End::no && line_->open();
 }
 void ProvenConnection::close() {
-    if (line_) {
-        line_->close();
-    }
+    end(End::cut);
 }
 
 }  // namespace trial
