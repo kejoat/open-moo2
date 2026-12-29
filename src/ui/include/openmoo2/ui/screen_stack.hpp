@@ -109,6 +109,8 @@ public:
     }
     // Which pointer the player sees: the system's (true) or the original's pictures. May change at any time.
     void set_system_pointer(bool on);
+    // Its size in percent (Remake, #2425).
+    void set_pointer_size(int percent);
     // How many dots of the picture a pixel of the original's pointer takes: as large as in a box (box_scale()).
     [[nodiscard]] std::int32_t pointer_factor() const noexcept {
         return screens_.empty() || screens_.back()->pointer_in_own_dots() ? 1 : box_scale().factor;
@@ -371,6 +373,7 @@ private:
     HelpOpener help_{};
     render::Size canvas_ = kScreenSize;
     bool system_pointer_ = false;
+    int pointer_size_ = 100;
     Chosen chosen_{};
     Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;
