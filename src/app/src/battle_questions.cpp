@@ -32,8 +32,14 @@
 #include "openmoo2/ui/science_screen.hpp"
 #include "settings_effects.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
+
+bool battle_report_names_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.battle_report_names");
+}
+
 namespace {
 
 // E strings of the dialogs.
@@ -304,7 +310,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         const int p = player[static_cast<std::size_t>(side)];
         return sim::layout_of(st.players).empire(p) ? st.players.u8(p, static_cast<int>(offset)) : 0;
     };
-    const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
+    const bool whole = troop_numbers_whole(session);
     ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony),
                           .race = shown_race(session, game, q.attacker)};
     facts.whole_strength = whole;
@@ -468,7 +474,7 @@ Expected<std::function<std::string(int)>, std::string> side_namer(Session& sessi
     // The original names monsters and invaders with English words in every language; the fix takes the data's language.
     bool english = session.assets->language() == 0;
     auto side_texts = *e;
-    if (!english && !rule_option_on(session, "fix.ui.battle_report_names")) {
+    if (!english && !battle_report_names_fixed(session)) {
         if (auto words = session.assets->english_e_strings()) {
             side_texts = *words;
             english = true;
