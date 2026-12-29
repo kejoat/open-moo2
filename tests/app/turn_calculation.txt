@@ -62,6 +62,7 @@ recommended fix.combat.screen_independent_rules
 recommended fix.combat.ship_without_shots
 recommended fix.combat.ships_on_the_map
 recommended fix.combat.sphere_reach
+recommended fix.combat.strong_volleys
 recommended fix.combat.system_exact_damage
 recommended fix.combat.turn_missile_warning
 recommended fix.design.largest_class_simple
@@ -241,6 +242,7 @@ none -fix.combat.screen_independent_rules
 none -fix.combat.ship_without_shots
 none -fix.combat.ships_on_the_map
 none -fix.combat.sphere_reach
+none -fix.combat.strong_volleys
 none -fix.combat.system_exact_damage
 none -fix.combat.turn_missile_warning
 none -fix.design.largest_class_simple

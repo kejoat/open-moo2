@@ -297,6 +297,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
 }
 
 // Expected damage of `units` missiles, torpedoes or fighters of weapon w on ship t.
+// Sums of damage run in 16 bits with a sign in 1.31: from 32,768 on they are below zero (fix.combat.strong_volleys).
 int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int owner) {
     const RecordTable& S = ships();
     t = s16(t);
@@ -329,7 +330,7 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
         const bool strikes = r_.officers_help_fighters && w != 0x1C;  // shuttles carry troops
         const int percent = strikes ? c_.fighter_percent(owner) : ordnance(owner);
         const std::int64_t v = (tdiv64(static_cast<std::int64_t>(s16(d)) * percent, 100) - s) * s16(units);
-        return s16(v + v) > 0 ? s16(v + v) : 0;
+        return std::max(volley(v + v), 0);
     }
     // Missiles and torpedoes: modifications, the target's missile defence and cloak.
     std::int64_t d = w_dmax(w);
@@ -365,8 +366,8 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
     if (w == 0x14 || (w == 0x28 && (mods & 0x20) == 0)) {
         d = tdiv64(s16(d), 2);
     }
-    d = s16((d - s) * s16(units));
-    d = s16(tdiv64((100 - md) * d, 100));
+    d = volley((d - s) * s16(units));
+    d = volley(tdiv64((100 - md) * d, 100));
     if (S.u8(t, sf::cloak_state) == 1) {
         d = tdiv64(d, 2);
     }
@@ -443,7 +444,8 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
         }
         if (s16(units) > 0) {
             if (kind == 1 || kind == 4 || kind == 2) {
-                total = static_cast<std::uint32_t>(s16(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner))));
+                total =
+                    static_cast<std::uint32_t>(volley(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner))));
             } else if (kind == 0 || kind == 3) {
                 total = static_cast<std::uint32_t>(expected_beam_damage(a, k, t, units, r, is_stack));
             } else if (kind == 5) {
@@ -480,7 +482,7 @@ int TacticalBattle::overkill(int t) {
             total += expected_stack_damage(t, K.i16(k, mf::weapon), K.i16(k, mf::count), K.i16(k, mf::mods), owner);
         }
     }
-    const int tot = s16(total);
+    const int tot = volley(total);
     const int h = s16(total_hits(t));
     if (t != 0) {
         return tot > h ? 1 : 0;
@@ -517,19 +519,21 @@ int TacticalBattle::target_value(int a, int t, int with_range) {
             return 0;
         }
     }
-    const int sv = s16(s_sum);
-    const int tv = s16(t_sum);
+    const int sv = volley(s_sum);
+    const int tv = volley(t_sum);
     const int hv = s16(h);
     if (sv == 0) {
         return -10000;
     }
     std::int64_t v = 0;
-    const auto num = static_cast<std::uint32_t>(static_cast<std::int64_t>(tv) * sv * 3);
+    const std::int64_t product = static_cast<std::int64_t>(tv) * sv * 3;
     const auto den = static_cast<std::uint32_t>(hv);
     if (den == 0) {
         ++faults_;  // the original faults with a divide error
+    } else if (r_.fixes.strong_volleys) {
+        v = product / den;
     } else {
-        v = s32(num / den);
+        v = s32(static_cast<std::uint32_t>(product) / den);
     }
     if (s16(with_range) != 0 && t != 0 && S.i16(t, sf::shield_hp) > 0) {
         const int f = Combat::facing_shield(bearing(t, a));
@@ -562,7 +566,7 @@ int TacticalBattle::target_value(int a, int t, int with_range) {
     if (being_captured(t) != 0) {
         v -= 5000;
     }
-    return s32(v);
+    return s32(r_.fixes.strong_volleys ? std::min<std::int64_t>(v, 0x7FFFFFFF) : v);
 }
 
 // The enemy ship with the best worth for a (above -5000), -1 if none.
@@ -762,7 +766,7 @@ std::pair<int, int> TacticalBattle::stack_strength(int side) {
                     }
                 }
                 if (w_kind(w) == 0) {
-                    out = s16(out + s16(left) * w_dmax(w));
+                    out = volley(out + static_cast<std::int64_t>(s16(left)) * w_dmax(w));
                 }
             }
         }
@@ -771,7 +775,7 @@ std::pair<int, int> TacticalBattle::stack_strength(int side) {
     for (std::size_t o = 0; o < kStackOrder.size(); ++o) {
         const int dmax = s16(w_dmax(kStackOrder[o]));
         const std::int64_t d = shield == 100 ? tdiv64(dmax, 4) : std::max(dmax - shield, 0);
-        v = s32(s16(v) + d * units[o]);
+        v = s32(volley(v) + d * units[o]);
     }
     return {s32(v), out};
 }
@@ -888,7 +892,8 @@ int TacticalBattle::retreat_check(int side) {
             for (int k = 0; k < 8; ++k) {
                 d += expected_slot_damage(i, k, j, 0, 0);
             }
-            if (s16(d) > h[static_cast<std::size_t>(j)]) {
+            d = volley(d);
+            if (d > h[static_cast<std::size_t>(j)]) {
                 d = h[static_cast<std::size_t>(j)];
             }
             if (s16(d) > s16(best)) {
@@ -930,11 +935,11 @@ int TacticalBattle::side_mode(int side) {
     const int prev = mode_of(side);
     OPENMOO2_LOG_DEBUG("sim", "side mode: side {}: stacks {}/{}, long beams {}/{}, beams {}/{}, mode before {}", side,
                        ms_own, ms_enemy, lr_own, lr_enemy, beam_own, beam_enemy, prev);
-    if (s16(lr_enemy) + s16(ms_enemy) < s16(ms_own) + s16(lr_own) && prev != 0 && prev != 1) {
-        if (s16(other) <= s16(beam_enemy) * 3 / 4) {
+    if (s16(lr_enemy) + volley(ms_enemy) < volley(ms_own) + s16(lr_own) && prev != 0 && prev != 1) {
+        if (volley(other) <= s16(beam_enemy) * 3 / 4) {
             return 3;
         }
-        if (side == s_.combat.attacker_player && s16(other) > 50) {
+        if (side == s_.combat.attacker_player && volley(other) > 50) {
             return 0;
         }
         return 2;
@@ -959,9 +964,9 @@ int TacticalBattle::role(int a, int t) {
         }
         const int kind = w_kind(w);
         if (kind == 0) {
-            const int r1 = s16(esd(k, 1));
-            const int r5 = s16(esd(k, 5));
-            const int r12 = s16(esd(k, 12));
+            const int r1 = volley(esd(k, 1));
+            const int r5 = volley(esd(k, 5));
+            const int r12 = volley(esd(k, 12));
             if (r12 > r5 / 2) {
                 far += r12;
             } else if (r1 / 2 < r5) {
@@ -1004,11 +1009,11 @@ int TacticalBattle::role(int a, int t) {
     if (mode == 0 || mode == 1) {
         close = close << 1;
     }
-    const int x = s16(close) * 3 / 2;
-    if (s16(far) < x) {
-        return s16(mid) >= x ? 1 : 0;
+    const int x = volley(close) * 3 / 2;
+    if (volley(far) < x) {
+        return volley(mid) >= x ? 1 : 0;
     }
-    return s16(far) >= s16(mid) * 3 / 2 ? 2 : 1;
+    return volley(far) >= volley(mid) * 3 / 2 ? 2 : 1;
 }
 
 // The enemy ship a shoots at now: the best worth among those in arc and range, preferring the last and the fleet's
@@ -1153,7 +1158,7 @@ int TacticalBattle::stack_target_value(int a, int k, int with_range) {
         unsupported("the hit points of a stack the original leaves undefined");
         return -10000;
     }
-    int units = s16(tdiv64(s16(total), s16(*hits)));
+    int units = volley(tdiv64(volley(total), s16(*hits)));
     units = std::min(units, static_cast<int>(K.i16(k, mf::count)));
     const int w = K.i16(k, mf::weapon);
     // 1.31 asks for the fighters' weapon of the ship's own side; the officer is the stack's
@@ -1162,7 +1167,7 @@ int TacticalBattle::stack_target_value(int a, int k, int with_range) {
     if (c_.has_special(a, 7) != 0) {
         units = static_cast<int>(tdiv64(s16(units), 4));
     }
-    std::int64_t v = s16(static_cast<std::int64_t>(units) * d);
+    std::int64_t v = volley(static_cast<std::int64_t>(units) * d);
     if (w_kind(w) != 4) {
         v = tdiv64(v, 2);
     }

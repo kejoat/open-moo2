@@ -428,6 +428,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.combat.ship_without_shots: Unarmed ships are not passed over
 ##    fix.combat.ships_on_the_map: All ships stand on the battlefield
 ##    fix.combat.sphere_reach: Aim and blast of sphere weapons
+##    fix.combat.strong_volleys: Very heavy volleys count in full
 ##    fix.combat.system_exact_damage: Devices break at their last point
 ##    fix.combat.turn_missile_warning: Missile warning when turning
 ##    fix.design.largest_class_simple: Without tactical battles: the largest ships too
