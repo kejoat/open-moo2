@@ -56,33 +56,75 @@ Rules rules_with(bool recommended) {
     return r;
 }
 
-// One line of the table: every technology up to a tier, `repeats` levels of each repeatable field, the hull class and
-// the ships of a side.
+// Who designs the ships: the computer players' routine, or a person who fills them with one weapon and nothing else.
+enum class Designer : std::uint8_t { computer, missiles, beams };
+
+// One line of the table: the technologies up to a tier (`each`: all of them, else one of every field, as an empire
+// gets them that is not creative), `repeats` levels of each repeatable field, the hull class and the ships of a side.
 struct Stage {
     int tier, repeats, hull, ships;
+    bool each = false;
+    Designer by = Designer::computer;
 };
-constexpr std::array kStages{Stage{5, 0, 2, 6},   Stage{8, 0, 3, 6},   Stage{11, 0, 3, 6},  Stage{11, 0, 4, 6},
-                             Stage{14, 0, 4, 6},  Stage{14, 0, 4, 12}, Stage{18, 0, 4, 6},  Stage{18, 0, 4, 12},
-                             Stage{18, 0, 5, 3},  Stage{18, 0, 5, 6},  Stage{18, 0, 5, 12}, Stage{18, 5, 4, 12},
-                             Stage{18, 5, 5, 3},  Stage{18, 5, 5, 6},  Stage{18, 5, 5, 12}, Stage{18, 20, 5, 6},
-                             Stage{18, 20, 5, 12}};
+constexpr std::array kStages{Stage{5, 0, 2, 6},
+                             Stage{8, 0, 3, 6},
+                             Stage{11, 0, 3, 6},
+                             Stage{11, 0, 4, 6},
+                             Stage{14, 0, 4, 6},
+                             Stage{14, 0, 4, 12},
+                             Stage{18, 0, 4, 6},
+                             Stage{18, 0, 4, 12},
+                             Stage{18, 0, 5, 3},
+                             Stage{18, 0, 5, 6},
+                             Stage{18, 0, 5, 12},
+                             Stage{18, 5, 4, 12},
+                             Stage{18, 5, 5, 3},
+                             Stage{18, 5, 5, 6},
+                             Stage{18, 5, 5, 12},
+                             Stage{18, 20, 5, 12},
+                             Stage{18, 0, 4, 12, true},
+                             Stage{18, 0, 5, 6, true},
+                             Stage{18, 5, 5, 6, true},
+                             Stage{14, 0, 4, 6, true, Designer::missiles},
+                             Stage{18, 0, 4, 6, true, Designer::missiles},
+                             Stage{18, 0, 5, 6, true, Designer::missiles},
+                             Stage{18, 5, 4, 6, true, Designer::missiles},
+                             Stage{18, 5, 5, 3, true, Designer::missiles},
+                             Stage{18, 5, 5, 6, true, Designer::missiles},
+                             Stage{18, 5, 5, 12, true, Designer::missiles},
+                             Stage{18, 0, 5, 6, true, Designer::beams},
+                             Stage{18, 5, 5, 3, true, Designer::beams},
+                             Stage{18, 5, 5, 6, true, Designer::beams},
+                             Stage{18, 5, 5, 12, true, Designer::beams}};
 
 // Two equal computer empires at this stage.
-DesignState empires(const DesignRules& r, const Stage& stage) {
-    constexpr int kControl = 0x28, kFields = 0xC4, kApps = 0x117, kRepeats = 0x21C, kRepeatable = 8;
+DesignState empires(const DesignRules& r, const Stage& stage, Rng dice) {
+    constexpr int kControl = 0x28, kFields = 0xC4, kApps = 0x117, kRepeats = 0x21C, kRepeatable = 8, kNormal = 0x4B;
     DesignState s;
     s.num_players = 2;
     s.players = RecordTable(kDesignPlayerRecord, 8);
     s.ships = RecordTable(kDesignShipRecord, 1);
-    for (int p = 0; p < 2; ++p) {
-        s.players.w8(p, kControl, 1);
-        for (std::size_t app = 1; app < r.app_field.size(); ++app) {
-            const int field = r.app_field[app];
-            if (field >= 0 && field < 0x4B && r.field_tier[static_cast<std::size_t>(field)] <= stage.tier) {
-                s.players.w8(p, kApps + static_cast<int>(app), 3);
+    std::vector<std::vector<int>> fields(kNormal);
+    for (std::size_t app = 1; app < r.app_field.size(); ++app) {
+        const int field = r.app_field[app];
+        if (field >= 0 && field < kNormal && r.field_tier[static_cast<std::size_t>(field)] <= stage.tier) {
+            fields[static_cast<std::size_t>(field)].push_back(static_cast<int>(app));
+        }
+    }
+    for (int field = 0; field < kNormal; ++field) {
+        const std::vector<int>& apps = fields[static_cast<std::size_t>(field)];
+        const int chosen = apps.empty() ? 0 : static_cast<int>(dice.rnd(static_cast<std::uint32_t>(apps.size())));
+        for (std::size_t k = 0; k < apps.size(); ++k) {
+            for (int p = 0; p < 2; ++p) {
                 s.players.w8(p, kFields + field, 3);
+                if (stage.each || static_cast<int>(k) + 1 == chosen) {
+                    s.players.w8(p, kApps + apps[k], 3);
+                }
             }
         }
+    }
+    for (int p = 0; p < 2; ++p) {
+        s.players.w8(p, kControl, 1);
         for (int k = 0; k < kRepeatable; ++k) {
             s.players.w8(p, kRepeats + k, stage.repeats);
         }
@@ -90,16 +132,48 @@ DesignState empires(const DesignRules& r, const Stage& stage) {
     return s;
 }
 
+// Takes the weapons out of a design and fills three quarters of its hull with one weapon.
+void fill(const DesignRules& r, DesignState& known, RecordTable& d, const Stage& stage) {
+    constexpr int kWeapons = 0x1C, kSpecials = 0x17, kAllRound = 15, kMissile = 0x11, kFourfold = 0x200, kLoads = 5,
+                  kBeam = 0x0B, kLargerHull = 25, kKnown = 3, kApps = 0x117;
+    const bool missiles = stage.by == Designer::missiles;
+    const int weapon = missiles ? kMissile : kBeam, mods = missiles ? kFourfold : 0, loads = missiles ? kLoads : 0;
+    std::int64_t space = r.hull.at(static_cast<std::size_t>(stage.hull)).at(1);
+    if (known.players.u8(0, kApps + kLargerHull) == kKnown) {
+        space += space / 2;
+    }
+    const std::int64_t each = ShipDesign(r, known).weapon_space(0, weapon, 1, kAllRound, loads, mods);
+    REQUIRE(each > 0);
+    std::int64_t left = space * 3 / 4 / each;
+    REQUIRE(left > 0);
+    for (int k = 0; k < 8; ++k) {
+        const int here = static_cast<int>(std::min<std::int64_t>(left, 99)), at = kWeapons + 8 * k;
+        left -= here;
+        d.w16(0, at, here > 0 ? weapon : 0);
+        d.w8(0, at + 2, here);
+        d.w8(0, at + 3, here);
+        d.w8(0, at + 4, kAllRound);
+        d.w16(0, at + 5, mods);
+        d.w8(0, at + 7, loads);
+    }
+    for (int k = 0; k < 5; ++k) {
+        d.w8(0, kSpecials + k, 0);
+    }
+}
+
 // The tables of a battle: both sides have the same ships, of a few designs of one empire's taste.
 EconomyState tables(const DesignRules& r, const Stage& stage, std::uint32_t seed) {
     constexpr int kTheme = 0x205, kOwner = 0x63, kWhere = 0x64, kAtStar = 0x65, kCrew = 0x71, kLeader = 0x74;
-    DesignState known = empires(r, stage);
+    DesignState known = empires(r, stage, Rng{seed ^ 0x5A5A});
     known.rng = Rng{seed};
     known.players.w8(0, kTheme, static_cast<int>(seed % kThemes));
     std::array<RecordTable, kDesigns> designs{RecordTable(kDesignRecord, 1), RecordTable(kDesignRecord, 1),
                                               RecordTable(kDesignRecord, 1)};
     for (RecordTable& d : designs) {
         ShipDesign(r, known).ai_design_ship(0, d, stage.hull, 0, 2, {});
+        if (stage.by != Designer::computer) {
+            fill(r, known, d, stage);
+        }
     }
     EconomyState s;
     s.num_players = 2;
@@ -248,8 +322,10 @@ void measure(const Rules& rules, std::string_view name, const Stage& stage, int 
             volley_there.add(plain.volley);
         }
     }
-    std::cout << name << " | tier " << stage.tier << '+' << stage.repeats << ", hull " << stage.hull << ", "
-              << stage.ships << " ships | battles " << battles << " from " << from << " | another way " << another_way
+    constexpr std::array<std::string_view, 3> kBy{"computer's", "missiles", "beams"};
+    std::cout << name << " | " << kBy.at(static_cast<std::size_t>(stage.by)) << (stage.each ? ", all" : ", one of each")
+              << ", tier " << stage.tier << '+' << stage.repeats << ", hull " << stage.hull << ", " << stage.ships
+              << " ships | battles " << battles << " from " << from << " | another way " << another_way
               << " | undecided " << undecided << " | won more " << won.text() << " | own ships lost more "
               << lost.text() << " | enemy ships destroyed more " << beaten.text() << " | strongest volley "
               << volley.text() << ", where it went another way " << volley_there.text() << std::endl;
