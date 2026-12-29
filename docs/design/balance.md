@@ -1,0 +1,64 @@
+# What shifts the difficulty (#2405)
+
+**Fixed rule (owner, 2026-12-29, S179):** every repair and change that affects the difficulty of the game is documented with its measured effect and has its row in
+the section of the website for it. **Whoever adds or changes a switch that shifts the difficulty adds or renews its row in the same change.** Classic
+is the original: no such switch is recommended there.
+
+| Where | What |
+|---|---|
+| [`balance.json`](../../website/src/data/balance.json) | the rows, for players, in English and German |
+| page `play/difficulty` of the website | built from it (`website/src/components/Balance.astro`), name and default of a switch from the register; around it, by hand, the sum of all rules |
+| `difficulty` in [`fixes.json`](fix-register.md) | the mark of a switch: `shifts`, `same` or `unknown` |
+| `docs/tools/balance.md` | the tool that plays the games, with the way to read its numbers |
+
+This document holds the rule, the way of measuring and what was looked at without getting a row. The effects themselves stand only in `balance.json`.
+
+## Add a row
+
+1. **Measure** (next section): the switch alone, and with all other recommended ones, against the original's rules. More than 1 to 2 percent: the owner is told before it lands.
+2. **Mark** the entry in the register: `"difficulty": "shifts"`. No effect found or possible: `same`. Not measured: `unknown`; the check then names it. Every switch built from 2026-12-31 on needs a mark.
+3. **Row** in `balance.json`; copy a similar one:
+
+| Field | Meaning |
+|---|---|
+| `id` | the switch |
+| `you` | for a person against computer players: `easier`, `harder`, `both` |
+| `how` | where the numbers come from: `games` (pairs of whole games), `battles`, `test` (one made-up case), `model` (calculated), `reading` (only read in the rules) |
+| `does` | what it does, one or two sentences |
+| `effect` | how much, with the spread (±, 19 of 20 cases) where there is one; what is not measured says so |
+| `from`, `levels` | from which turn on, and on which levels |
+| `basis` | how many games or battles, and which |
+| `issues` | the issues that hold the measurement |
+| `coming`, `title` | only for a decided switch that is not in the program yet; both go when it is there |
+
+4. **Details of the switch** (`rule_options.cpp`, English and German): one sentence that says it, where the effect is felt by players. Six lines are the most; look at a picture.
+5. `py -3 -I scripts/ci/check_balance.py` must end with `0 fault(s)`.
+6. Does it change the sum of all recommended rules, renew "All of them together" on both pages from the newest batch.
+
+**The check** (both server workflows, and the Python tests of `scripts/ci`) refuses a mark without a row, a row without a mark or switch, a text missing in one language, a new switch
+without a mark, and a switch with a row that Classic recommends. It cannot know whether a switch marked `same` really changes nothing: that is what the measurement of each batch is for.
+
+## How it is measured
+
+- **Pairs of whole games** (#2069): the same seed under two sets of rules, 300 turns, 2 to 13 empires, all levels, four sizes, simple and tactical battles, half of the games with a person
+  whom a simple plan plays. The difference is the ratio of the sums over all games; the spread comes from the residuals (19 of 20 cases).
+- **A switch is measured both ways:** alone on top of the original's rules, and added to the full recommended set. The two can differ much: the research choice costs 9 percent of the
+  people alone and 6 beside the others.
+- **How many games:** 1 to 2 percent of the people needs about 1000 pairs. A single level has a fifth of them, so its spread is about twice as wide: "no clear difference" there is no proof that there is none.
+- **Out of reach:** 1 to 2 percent for fleet strength, wars, attacks and lost colonies; they swing too much from game to game. Battles by hand and good players are not measured.
+- **Rare things** (a kind of ship, a very late turn) do not show in whole games; they are measured in battles or worked out with a model, and the row says which.
+
+**Where the numbers of the first three rows come from:** the 1200 games of the batches 154 to 156, compared step by step: original, then all recommended rules but the three (people at turn 300 +0.4 ±2.3 percent), then with
+`fix.invaders.counts_less` (-1.6 ±0.6), `fix.turn.economy_step_first` (-4.7 ±1.8) and `fix.research.ai_quirks` (-5.6 ±2.1). The values by level were worked out from the same games on 2026-12-29.
+
+## Looked at, no row
+
+| Switch | Why |
+|---|---|
+| the other seven repairs of the computer players' plans (`fix.ai.better_shield`, `design_rival`, `strong_ships` and others, #1725) | together no difference beyond chance in 144 pairs. `better_shield` alone was at its edge (5 percent fewer people, chance 2) and that was gone beside the others. Table in [`rule-options.md`](rule-options.md) |
+| `opt.colony.repeat_settlement_base` (#2282) | computer empires never repeat an order, so their strength does not change; read in the code, not measured |
+| `opt.council.as_early_as_usual`, `opt.combat.computer_destroys_planets` | choices, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
+| `opt.galaxy.*`, the picks for an own race and the other choices that are off at first | the player sets them to get another game |
+
+**Open:** why the right numbers of the research choice make a slower game (#2092); why a person's empire still had 13 ±10 percent more people on the two easiest levels without the three; a rule that brings the
+difficulty back to the original's before 1.0 (#2404).

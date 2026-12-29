@@ -1759,6 +1759,7 @@
 				"de": "Löst Einheiten nur auf, wenn auch die Bevölkerung sie nicht erlaubt. Vorerst in beiden Modi aus: Die Computergegner hatten am Ende weniger Kolonien."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "off",
 				"classic": "off"
@@ -2109,10 +2110,11 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Does exactly that. Computer players research differently, so games run differently.",
-				"de": "Macht genau das. Computergegner forschen anders, Partien verlaufen daher anders."
+				"en": "Does exactly that. Computer players research differently, and late in long games they get weaker by it.",
+				"de": "Macht genau das. Computergegner forschen anders und werden dadurch spät in langen Partien schwächer."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -2145,6 +2147,15 @@
 					"event": "built",
 					"issue": 239,
 					"commit": "fdd4a855"
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2405,
+					"note": {
+						"en": "It stays recommended in the Remake although it makes the computer players weaker late in long games. The details of the switch and the page about the difficulty say how much.",
+						"de": "Sie bleibt im Remake empfohlen, obwohl sie die Computergegner spät in langen Partien schwächer macht. Die Erklärung des Schalters und die Seite über die Schwierigkeit sagen, wie sehr."
+					}
 				}
 			]
 		},
@@ -5984,6 +5995,7 @@
 				"de": "Bucht das Geld zuerst. Neue Gebäude, Spione und Frachter kosten und bringen in ihrem ersten Spielzug nichts. Forschung wird dadurch vor den Kämpfen eines Spielzugs fertig."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -6101,6 +6113,15 @@
 					"note": {
 						"en": "The warnings of an empty treasury and of missing food or freighters go by the end of the turn again. Before, they came a turn late.",
 						"de": "Die Warnungen vor einer leeren Kasse und vor fehlender Nahrung oder fehlenden Frachtern richten sich wieder nach dem Ende des Spielzugs. Vorher kamen sie einen Spielzug zu spät."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2405,
+					"note": {
+						"en": "It stays recommended in the Remake although it makes the computer players weaker late in long games. The details of the switch and the page about the difficulty say how much.",
+						"de": "Sie bleibt im Remake empfohlen, obwohl sie die Computergegner spät in langen Partien schwächer macht. Die Erklärung des Schalters und die Seite über die Schwierigkeit sagen, wie sehr."
 					}
 				}
 			]
@@ -11960,6 +11981,7 @@
 				"de": "Wer weniger zählt als das kleinste Reich, wird wie dieses verschont, solange ein anderer mehr zählt. Die anderen trifft es dann öfter."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -12480,6 +12502,7 @@
 				"de": "Die Verteidiger tragen die Jäger, die dieselbe Klasse beim Angriff hat: drei Hangars auf jedem mittleren Schiff, zusätzlich zu seinen Bomben. Die anderen Klassen haben auch beim Angriff keine und bekommen keine. Berechnete Kämpfe kennen keine Jäger."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "off",
 				"classic": "off"
@@ -14230,6 +14253,7 @@
 				"de": "Lässt das Monster einmal würfeln, nach den Kämpfen. Eine Art Monster zieht weiter immer ab, eine andere nie."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "off",
 				"classic": "off"
@@ -14864,6 +14888,7 @@
 				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Bei Handel und Forschung sind es 5 Punkte bei allen, die davon hören, bei einem Tribut 10 beim Partner. Niemand wird dafür bestraft, dass er verlassen wurde: Ein Reich, das die Abmachung selbst beendet, trägt es nicht nach und nennt es später nicht als Grund."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -15551,6 +15576,7 @@
 				"de": "Nimmt eine Ladung nur, wenn die Waffe feuert. Die Vorschau folgt."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "off",
 				"classic": "off"
@@ -15948,6 +15974,7 @@
 				"de": "Jedes bestellte Schiff zählt mit der Stärke seines Entwurfs, aber nur im Plan seines Besitzers. Niemand sonst erfährt davon, und es verteidigt nichts, bevor es fertig ist."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "off",
 				"classic": "off"
@@ -16262,6 +16289,7 @@
 				"de": "Die Jäger nehmen den Platz der gewählten Art, daher passen weniger andere Waffen hinein. Diese Schiffe werden schwächer: Bei gleichem Preis gewannen sie etwa einen von sechs Kämpfen gegen dieselben Schiffe ohne die Korrektur."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -16332,6 +16360,7 @@
 				"de": "Wer einen Plan macht, merkt sich, gegen welchen Spieler er geht. Ein Computergegner hat weiter nur einen Plan zur Zeit: Ein neuer ersetzt den alten, auch wenn dessen Flotte schon unterwegs ist. Ein Plan gegen niemanden bricht auch keinen Vertrag des Computergegners mit einem Dritten mehr. Bei mehreren Spielern an einem Computer wird das Spiel für alle außer dem ersten schwerer: Jeder von ihnen wird nun etwa so oft angegriffen wie der erste."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
