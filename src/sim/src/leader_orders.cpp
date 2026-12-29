@@ -31,8 +31,8 @@ LeaderOrderResult refuse(LeaderRefusal why, std::string message, std::int32_t bc
 }
 
 // What the popup of an offer draws when it opens (0xC5FB0), after a turn and on the leaders screen: it stands for the
-// colony with the capitol; an empire without one gets a colony by lot, one draw for each it owns. The colony itself is
-// never seen.
+// colony with the capitol; an empire without one gets a colony by lot, one draw for each it owns. After a turn the
+// zoomed map shows which one: `star_of_leader_offer` makes the same draws on a copy (#2277), keep the two alike.
 void draw_offer_colony(TurnState& ts, int player) {
     std::uint32_t own = 0;
     for (int c = 0; c < ts.num_colonies; ++c) {

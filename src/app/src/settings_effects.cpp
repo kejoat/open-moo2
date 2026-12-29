@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "settings_effects.hpp"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
@@ -252,7 +253,8 @@ int star_of_leader_offer(const Session& session) {
     // generator tells which, for the same draws are made in the game when the offer is answered (#1399).
     sim::Rng rng(game.header.rng_seed);
     std::uint32_t own = 0;
-    for (std::size_t c = 0; c < game.colonies.size(); ++c) {
+    const std::size_t count = std::min<std::size_t>(game.header.colony_slot_high_water, game.colonies.size());
+    for (std::size_t c = 0; c < count; ++c) {
         if (game.colonies[c].owner != session.viewer) {
             continue;
         }
