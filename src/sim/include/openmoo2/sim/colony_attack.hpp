@@ -98,7 +98,7 @@ struct ColonyAttackEnv {
     std::function<void(int planet, int cause, int leader, int outpost, int owner)> message = [](int, int, int, int,
                                                                                                 int) {};
     // A colony goes to another empire by force (invasion, mind control, rising); for the counts of a campaign.
-    std::function<void(int before, int after)> taken = [](int, int) {};
+    std::function<void(int before, int after, int planet)> taken = [](int, int, int) {};
     // a rising of conquered pops was fought (messages to the owner and to the rebels' empire)
     // `owner` held the colony before the fight, `lost` = rebels that fell
     std::function<void(int colony, int rebels, int fighters, bool won, int owner, int lost)> rising =
