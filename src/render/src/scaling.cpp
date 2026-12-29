@@ -72,11 +72,20 @@ Presentation native_or_ratio(Size output, const ScalingSettings& s, bool ratio) 
     return {.logical = canvas, .dest = centre(output, scaled(canvas, k)), .scale = k, .smooth = false};
 }
 
-// A canvas of fixed size at the largest whole factor that fits.
+Presentation fit(Size output, const ScalingSettings& s) noexcept;
+
+// A canvas of fixed size at the largest whole factor that fits; in a smaller window the whole of it, made smaller
+// (#2270).
 Presentation fixed(Size output, const ScalingSettings& s) noexcept {
     const Size canvas = valid_fixed(s.fixed_size);
-    const std::int32_t fit = std::max(1, std::min(output.w / canvas.w, output.h / canvas.h));
-    const std::int32_t k = s.zoom > 0 ? std::min(s.zoom, fit) : fit;
+    const std::int32_t largest = std::min(output.w / canvas.w, output.h / canvas.h);
+    if (largest < 1) {
+        Presentation small = fit(output, s);
+        small.smooth = false;
+        small.sharp = true;  // as mode wide in such a window
+        return small;
+    }
+    const std::int32_t k = s.zoom > 0 ? std::min(s.zoom, largest) : largest;
     return {.logical = canvas, .dest = centre(output, scaled(canvas, k)), .scale = k, .smooth = false};
 }
 

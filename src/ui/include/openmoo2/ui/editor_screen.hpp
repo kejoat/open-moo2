@@ -196,6 +196,10 @@ public:
     [[nodiscard]] bool takes_text() const noexcept override;
     [[nodiscard]] bool takes_umlauts() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    // "Once more" leaves or starts though nothing is saved: a double click is not that (#2272).
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return leave_anyway_ || play_anyway_ ? std::optional<std::int64_t>{0} : std::nullopt;
+    }
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] bool drag_from(render::Point press) const override;

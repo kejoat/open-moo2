@@ -105,7 +105,6 @@ TEST_CASE("fixed mode: Classic 640x480 at the largest whole factor, centred", "[
     CHECK(compute_presentation({3840, 2160}, s) ==
           Presentation{.logical = {640, 480}, .dest = {640, 120, 2560, 1920}, .scale = 4, .smooth = false});
     CHECK(compute_presentation({640, 480}, s).dest == Rect{0, 0, 640, 480});
-    CHECK(compute_presentation({600, 400}, s).dest == Rect{-20, -40, 640, 480});
     s.zoom = 1;
     CHECK(compute_presentation({1920, 1080}, s).dest == Rect{640, 300, 640, 480});
     s.zoom = 5;  // more than fits: capped
@@ -113,6 +112,23 @@ TEST_CASE("fixed mode: Classic 640x480 at the largest whole factor, centred", "[
     s.zoom = 0;
     s.fixed_size = {0, 10};  // invalid: Classic
     CHECK(compute_presentation({1920, 1080}, s).logical == Size{640, 480});
+}
+
+TEST_CASE("fixed mode: a window smaller than the canvas shows the whole of it (#2270)", "[render][scaling]") {
+    using openmoo2::render::window_to_logical;
+    const Size output = GENERATE(Size{320, 240}, Size{600, 400}, Size{640, 400}, Size{500, 900}, Size{639, 479});
+    const std::int32_t zoom = GENERATE(0, 3);
+    CAPTURE(output.w, output.h, zoom);
+    const Presentation p = compute_presentation(output, {.mode = AspectMode::fixed, .zoom = zoom});
+    CHECK(p.logical == Size{640, 480});
+    CHECK(p.sharp);
+    CHECK_FALSE(p.smooth);
+    CHECK(p.scale == 0);
+    CHECK((p.dest.x >= 0 && p.dest.y >= 0 && p.dest.x + p.dest.w <= output.w && p.dest.y + p.dest.h <= output.h));
+    CHECK((p.dest.w == output.w || p.dest.h == output.h));
+    // Every corner of the canvas can be clicked.
+    CHECK(window_to_logical(p, {p.dest.x, p.dest.y}) == Point{0, 0});
+    CHECK(window_to_logical(p, {p.dest.x + p.dest.w - 1, p.dest.y + p.dest.h - 1}) == Point{639, 479});
 }
 
 TEST_CASE("fit mode: aspect-preserving stretch with smooth filtering", "[render][scaling]") {
