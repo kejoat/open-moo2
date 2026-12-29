@@ -231,6 +231,14 @@ render::Rect list_job_field(std::size_t row, std::uint8_t job, const ColoniesLis
 
 // See the header.
 std::optional<std::size_t> list_row_at(render::Point at, const ColoniesListLayout& layout) noexcept {
+    const std::int32_t end = kListFieldTop + kListRowPitch * static_cast<std::int32_t>(layout.rows());
+    if (at.x >= kListBuyX + layout.extra() && at.y < end) {
+        std::optional<std::size_t> row;
+        for (std::size_t r = 0; r < layout.rows() && at.y >= layout.buy_y(r); ++r) {
+            row = r;
+        }
+        return row;
+    }
     std::int32_t top = kListFieldTop;
     for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
         const render::Rect cell = list_job_field(0, job, layout);
@@ -956,6 +964,22 @@ const sim::ColoniesListRow* ColoniesListScreen::row_at(std::size_t row) const {
     return row < layout_.rows() && at < state_.order.size() ? &view_.rows[state_.order[at]] : nullptr;
 }
 
+// See the header.
+render::Rect ColoniesListScreen::buy_field(std::size_t row) const {
+    const auto& button = art_->buy[layout_.buy_picture(row)];
+    const render::Size size = button ? button->size : render::Size{};
+    return {kListBuyX + layout_.extra(), layout_.buy_y(row), size.w, size.h};
+}
+
+bool ColoniesListScreen::on_field(std::size_t row, render::Point at) const {
+    bool on = list_name_field(row, layout_).contains(at) || list_queue_field(row, layout_).contains(at) ||
+              buy_field(row).contains(at);
+    for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
+        on = on || list_job_field(row, job, layout_).contains(at);
+    }
+    return on;
+}
+
 // The colonist under x in a job column.
 std::optional<std::uint8_t> ColoniesListScreen::pop_at(std::size_t row, std::uint8_t job, std::int32_t x) const {
     const sim::ColoniesListRow* r = row_at(row);
@@ -985,7 +1009,7 @@ void ColoniesListScreen::hover(render::Point at) {
     }
     const std::size_t row = *under;
     const sim::ColoniesListRow* r = row_at(row);
-    if (r == nullptr) {
+    if (r == nullptr || (original_ && !on_field(row, at))) {
         return;
     }
     state_.selected = r->colony;
@@ -1044,9 +1068,7 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
         return open_colony_ ? open_colony_(colony) : Transition::stay();
     }
     // BUY: every row's button is a mouse field, also a dimmed one (the original then explains the refusal).
-    if (const auto& button = art_->buy[layout_.buy_picture(row)];
-        buy_ && button &&
-        render::Rect{kListBuyX + layout_.extra(), layout_.buy_y(row), button->size.w, button->size.h}.contains(at)) {
+    if (buy_ && buy_field(row).contains(at)) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list: BUY of colony {}", colony);
         Transition next = buy_(colony);
         refresh();
@@ -1112,8 +1134,8 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
     for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
         out.push_back({.field = list_name_field(row, layout_)});
         out.push_back({.field = list_queue_field(row, layout_)});
-        if (const auto& buy = art_->buy[layout_.buy_picture(row)]; buy) {
-            out.push_back({.field = {kListBuyX + layout_.extra(), layout_.buy_y(row), buy->size.w, buy->size.h}});
+        if (art_->buy[layout_.buy_picture(row)]) {
+            out.push_back({.field = buy_field(row)});
         }
     }
     return out;
