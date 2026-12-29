@@ -291,8 +291,13 @@ void UndoHistory::observe(const Session& session) {
     ended_ = false;
 }
 
-// One of which only the last counts takes the place of the one before it.
+// One of which only the last counts takes the place of the one before it. Filling an empty build list stays where it
+// was: the reports of the turn, read behind it, count as read only when no colony is without a project.
 void UndoHistory::Step::add(After next) {
+    if (next.same.own == Own::empty_list &&
+        std::ranges::any_of(after, [&next](const After& a) { return a.same == next.same; })) {
+        return;
+    }
     if (next.same.own != Own::each) {
         std::erase_if(after, [&next](const After& a) { return a.same == next.same; });
     }

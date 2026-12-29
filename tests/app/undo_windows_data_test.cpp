@@ -36,9 +36,10 @@ struct Player {
     app::Options options{};
     app::Session session{};
     ui::ScreenStack stack{};
-    int builds = 0;      // orders to colonies without a project
-    int choices = 0;     // of a research field, in the windows
-    bool heard = false;  // another empire spoke: that ends the chain
+    int builds = 0;           // orders to colonies without a project
+    std::uint16_t built = 0;  // the last of them
+    int choices = 0;          // of a research field, in the windows
+    bool heard = false;       // another empire spoke: that ends the chain
 
     bool open(const std::string& dir, const fs::path& save, const std::shared_ptr<const content::GameRules>& rules) {
         options.load = content::to_utf8(save);
@@ -105,6 +106,21 @@ struct Player {
         session.undo.observe(session);
         return true;
     }
+    // Opens the screen of a colony from the map and leaves it.
+    void look_at(std::uint16_t colony) {
+        auto screen = app::open_colony_screen(session, colony);
+        REQUIRE(screen.has_value());
+        stack.push(std::move(*screen));
+        for (int n = 0; n < 100 && map() == nullptr; ++n) {
+            ui::InputEvent leave;
+            leave.type = ui::InputEvent::Type::key_down;
+            leave.key = ui::Key::escape;
+            stack.tick();
+            stack.handle(leave);
+            session.undo.observe(session);
+        }
+        REQUIRE(map() != nullptr);
+    }
     // How often the journal says what becomes of conquered people.
     [[nodiscard]] std::ptrdiff_t fates() const {
         return std::ranges::count_if(
@@ -136,6 +152,7 @@ struct Player {
                 sim::SetBuildQueue list{.colony = *session.idle_colony_shown};
                 list.items[0] = sim::kQueueHousing;
                 builds += order(list) ? 1 : 0;
+                built = list.colony;
                 build = false;
             }
             ui::InputEvent leave;
@@ -213,10 +230,13 @@ TEST_CASE("undo: orders in the windows after a turn come back on the map (#1229,
         if (s.undo.size() == 0) {
             continue;  // an offer was answered or something was drawn
         }
+        given.look_at(given.built);  // once more, later in the turn (#2268)
+        left.look_at(given.built);
         CHECK(s.undo.take_back(s) == app::UndoWhat::build_list);
         CHECK(app::replay_image(*s.save) == app::replay_image(*left.session.save));
         CHECK(s.journal == left.session.journal);
         CHECK_FALSE(s.undo.research_back());
+        CHECK_FALSE(app::rules_fixed_now(s, true).has_value());  // the reports of the turn stay read
         check_recording(s);
         ++lists;
         if (given.choices == 0 || s.undo.size() == 0) {

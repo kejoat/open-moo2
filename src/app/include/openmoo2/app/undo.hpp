@@ -95,7 +95,7 @@ public:
         each,            // everything of this kind is made once more
         largest_design,  // only the last one counts: it takes the place of the one before (#2137)
         mark,            // of the same mark of a screen (`number`) only the last one counts (#2268)
-        empty_list,      // of filling the empty build list of the same colony (`number`), too
+        empty_list,      // of filling the empty build list of the same colony (`number`) the first one, at its place
     };
     struct Same {
         Own own = Own::each;
