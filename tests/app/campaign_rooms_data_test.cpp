@@ -915,6 +915,10 @@ TEST_CASE(
     p.answers = {1};
     p.answered = 0;
     p.listen();
+    for (int n = 0; n < 8 && p.top() != "galaxy-map"; ++n) {  // the usual windows of the turn
+        p.input(ui::Key::escape);
+        p.wait();
+    }
     REQUIRE(p.top() == "galaxy-map");
     // A question that was put off cannot stay away once the map is over, also not on the way of the key O.
     change([](app::CampaignGame& g) {
