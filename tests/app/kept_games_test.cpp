@@ -1429,7 +1429,12 @@ TEST_CASE("continue: runs and games have places of their own in the answers (#23
     }
     CHECK(marks.size() <= 30000);
     CHECK(std::ranges::count(marks, ' ') == 10 + 41 - 1);
+    CHECK(marks.find(name('a', 9) + ":133795812000000099-35000") != std::string::npos);  // the newest time stays
     CHECK(parse_comfort_settings("game_declined_states = " + marks + "\n").warnings.empty());
+    // A damaged value ends nothing: an entry without a time is left out, a too long one with one time goes whole.
+    CHECK(app::with_declined("a:1 : b:2", "c:3") == "a:1 b:2 c:3");
+    CHECK(app::with_declined(std::string(29999, 'a'), "c:3") == "c:3");
+    CHECK(app::with_declined(std::string(29995, 'a') + ":1", "c:3-5") == "c:3-5");
 }
 
 TEST_CASE("kept games: a backup that cannot be made leaves the oldest one whole (#1532)", "[app][saves][kept]") {
