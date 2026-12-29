@@ -220,7 +220,7 @@ Key number_key(std::string_view name, std::string_view meaning, int lo, int hi, 
 
 // battle_fast knows a third word beside true and false (#2427).
 void add_half_pace(Key& entry) {
-    constexpr std::string_view kHalf = "half";
+    static constexpr std::string_view kHalf = "half";  // static: the lambdas use it without a capture
     entry.values = "true, half or false";
     entry.read = [flag = std::move(entry.read)](PlayerConfig& c, std::string_view text) {
         const bool half = lower(text) == kHalf;
