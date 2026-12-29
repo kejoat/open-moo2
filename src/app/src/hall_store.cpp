@@ -189,10 +189,12 @@ void HallAtTheEnd::enter_waiting(bool write) {
         for (; shown_ < waiting_.size(); ++shown_) {
             last_ = hall_.insert(waiting_[shown_].entry, waiting_[shown_].cheated);
         }
+        hall_.normalise();
     };
     const auto all_done = [this] {
         waiting_.clear();
         shown_ = 0;
+        made_here_ = false;  // the next score meets a loaded table and drops its lowest entry
     };
     if (file_.empty()) {
         show_waiting();
@@ -221,6 +223,7 @@ void HallAtTheEnd::enter_waiting(bool write) {
         last_ = hall_.insert(score.entry, score.cheated);
         changed = changed || last_.inserted;
     }
+    hall_.normalise();  // the page shows it in order, also when nothing was entered
     shown_ = waiting_.size();
     if (!write) {
         return;

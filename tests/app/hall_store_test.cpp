@@ -198,6 +198,22 @@ TEST_CASE("hall of fame: the end of a game reaches the file with the score, not 
         CHECK(has(classic, "Made 0") == there);
         CHECK(has(classic, "Made 9") != there);
     }
+    // Nothing entered (seen in the original 2026-12-29): the page shows the made-up table in order all the same, and
+    // the next winner's score drops the lowest entry, not the best one.
+    for (const bool cheated : {false, true}) {
+        INFO("cheated: " << cheated);
+        fs::remove(classic);
+        app::HallAtTheEnd low(classic, made_up);
+        low.page_opens();
+        const app::HallScore none{.entry = score("None", cheated ? 700 : 10).entry, .cheated = cheated};
+        CHECK_FALSE(low.place(none).inserted);
+        CHECK_FALSE(low.save().inserted);
+        CHECK(low.hall().entries.back().leader == "Made 0");  // the last one stands on top
+        CHECK(low.hall().entries.front().leader == "Made 9");
+        CHECK(low.enter(score("Next", 700)).inserted);
+        CHECK(has(classic, "Made 0"));
+        CHECK_FALSE(has(classic, "Made 9"));
+    }
     // Without a file the table lives as long as the end of the game.
     app::HallAtTheEnd memory({});
     CHECK(memory.enter(score("First", 300)).message == sim::HallMessage::best);
