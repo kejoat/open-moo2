@@ -224,6 +224,7 @@ public:
         std::function<sim::ColonyPopupView()> view{};  // the tables as they are now
         std::function<int()> drop{};        // the next hit: hits left, -1 = nothing to hit; empty = first popup
         std::function<void(int)> answer{};  // -1 leave, 1 destroy, 2 bomb, 3 invade, 4 mind control
+        bool halted = false;                // the bombing opens as after HALT
     };
     ColonyPopup(std::shared_ptr<const ColonyPopupArt> art, Model model);
 
@@ -255,7 +256,7 @@ private:
     std::shared_ptr<const ColonyPopupArt> art_;
     Model model_;
     sim::ColonyPopupView view_;
-    sim::BombingState bombing_ = sim::BombingState::falling;
+    sim::BombingState bombing_;
     std::vector<PopupFlash> flashes_{};
     PassClock passes_{};
     std::uint32_t pass_count_ = 0;

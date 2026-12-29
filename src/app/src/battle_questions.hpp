@@ -58,7 +58,8 @@ struct BattleQuestion {
     bool after_notice = false;     // report: the window "attacked" came before (the title's outline colour, #272)
     // monster: the one in orbit at `star` asks `human` for money. The style the galaxy map's panel was written in last.
     std::function<render::TextStyle()> panel_style{};
-    bool told = false;  // its line stands in the message log already (a loaded game)
+    bool told = false;    // its line stands in the message log already (a loaded game)
+    bool halted = false;  // bombing: no bomb falls until the player says so (a loaded game, #2188)
     // Invasion: the blocks and the generator state before the fight (the screen replays it).
     sim::InvasionResult replay{};
     sim::BattleFilm film{};    // film: which one, and what the box after it says

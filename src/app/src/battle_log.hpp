@@ -14,7 +14,8 @@ namespace openmoo2::app {
 void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
 
 // A human's own bombing, when its popup (kind `bombing`) is answered: the hits have fallen by then, and the record says
-// whether the colony is gone. The same line as for a bombing by anybody else, for the attacker and a bombed human.
+// whether the colony is gone. The same line as for a bombing by anybody else, for the attacker and a bombed human; none
+// when the popup was left before the first hit.
 void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
 
 // The turn that has left its lines does not count after all (a saved battle that cannot go on, a missing file): its

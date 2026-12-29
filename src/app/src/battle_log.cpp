@@ -32,6 +32,7 @@ using Kind = BattleQuestion::Kind;
 constexpr int kColonyPlanet = 0x02;
 constexpr int kPlanetStar = 0x02;
 constexpr int kFirstStardate = 35000;
+constexpr std::size_t kBombHit = 0x41;        // bombing record: at least one hit has fallen on the colony
 constexpr std::size_t kBombDestroyed = 0x42;  // bombing record: the colony is gone after it
 
 // The owner of the colony in the tables of the battle step, -1 = none.
@@ -170,6 +171,16 @@ void set_place(const BattleQuestion& q, int reader, TurnEvent& event) {
     }
 }
 
+// The star a line of this turn is about, wherever its click leads; -1 = none.
+int star_of_line(const BattleQuestion& q, const TurnEvent& event) {
+    if (event.place == EventPlace::colony) {
+        return event.anchor >= 0 && event.anchor < q.tables->planets.count()
+                   ? q.tables->planets.u8(event.anchor, kPlanetStar)
+                   : -1;
+    }
+    return event.place == EventPlace::star ? event.number : -1;
+}
+
 // The log of one human of a hot seat: the session's while he sits at the computer, else the one in his drawer.
 MessageLog& log_of(Session& session, int empire) {
     SeatMemory& seats = *session.seats;
@@ -215,9 +226,11 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
                         .text = sentence(session, q, game, data_name(session, place), reader)};
         std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
         set_place(q, reader, event);
-        // A colony bombed again in the same turn is told once.
-        const auto told = [&event, first = message_parts(event.text).front()](const TurnEvent& e) {
-            return e.turn == event.turn && e.text == first;
+        // A colony bombed again in the same turn is told once. Two stars may have one name, so the words alone do not
+        // say that it is the same colony (#2190); at one star they do.
+        const auto told = [&q, &event, star = star_of_line(q, event),
+                           first = message_parts(event.text).front()](const TurnEvent& e) {
+            return e.turn == event.turn && e.text == first && star_of_line(q, e) == star;
         };
         if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {
             return;
@@ -267,16 +280,17 @@ void forget_battle_lines(Session& session) {
     }
 }
 
-// A bombing a human ordered, as a line like the computer's.
+// A bombing a human ordered, as a line like the computer's. Left before the first hit, nobody was bombed (#2189).
 void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game,
                        const std::string& place) {
+    if (q.bombing.record == nullptr || q.bombing.record->at(kBombHit) == 0) {
+        return;
+    }
     BattleQuestion bombed = q;
     bombed.kind = Kind::bombed;
     bombed.colony = q.choice.colony;
     bombed.attacker = q.choice.attacker;
-    if (q.bombing.record != nullptr) {
-        bombed.record = *q.bombing.record;
-    }
+    bombed.record = *q.bombing.record;
     log_battle(session, bombed, game, place);
 }
 
