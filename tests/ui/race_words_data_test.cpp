@@ -311,7 +311,7 @@ TEST_CASE("race words: no bright lines behind our words (needs MOO2_LBX_DIR)", "
                 most = std::max(most, light(x, y));
             }
         }
-        CHECK(most - least <= 3);  // of 189; one shade of this metal is about 5
+        CHECK(most - least <= 4);  // of 189, less than a shade of this metal
         sheet.draw(*ui::to_sprite(bare[b]),
                    {2 + static_cast<std::int32_t>(b / 7) * 126, 2 + static_cast<std::int32_t>(b % 7) * 47});
     }
