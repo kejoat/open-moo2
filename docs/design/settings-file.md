@@ -55,6 +55,8 @@ of the code:
 They are the only ones in the decisions. S37 (`turn_warning`, `tooltips`) and #520 (`video_letterbox`) also changed a default from off to on. Their
 decisions do not leave older files out, so S126 holds: who never changed them gets the new default.
 
+A file of this form that has no line of `data_language_told` at all, not even one behind a `#`, was written before that setting came (#1588): its player has not been told yet, so it counts as `false`.
+
 ## What happens to everything else in the file
 
 - **Notes and lines nobody knows** stay with the setting they stand at, sections of the player at the end, as before (#601). A note that begins with `##`
