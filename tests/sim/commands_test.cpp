@@ -526,6 +526,32 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         CHECK(queue_of(other)[0] == -100 - kOld);
         CHECK(other.ships.u8(kOld, 0x64) == 6);
         CHECK(ship_is(other, kOld, first));
+        // An officer who stayed aboard: taken out by a click the original forgets him, CANCEL frees him (2026-12-29).
+        constexpr int kLeader = 5, kPost = 0x35, kState = 0x39, kAboard = 0x74;
+        for (const bool fixed : {false, true}) {
+            for (const bool cancel : {false, true}) {
+                CAPTURE(fixed, cancel);
+                TurnState with = other;
+                with.ships.w8(kOld, 0x64, 0);  // in orbit again, with him
+                with.ships.w8(kOld, 0x10, 1);
+                with.ships.w16(kOld, kAboard, kLeader);
+                with.leaders.w8(kLeader, 0x23, 0);
+                with.leaders.w16(kLeader, kPost, kOld);
+                with.leaders.w8(kLeader, kState, 1);
+                with.colonies.w16(kColony, 0x115, static_cast<std::uint16_t>(kQueueSpy));
+                TurnRules own = rules;
+                own.economy.fix_lost_refit_officer = fixed;
+                SetBuildQueue lost{.colony = kColony, .items = {kQueueSpy, -1, -1, -1, -1, -1, -1}};
+                lost.refits = {{.ship = kOld, .design_slot = 0, .kept = first}};
+                if (!cancel) {
+                    lost.clicks = {{.kind = Kind::refit_out, .number = kOld}};
+                }
+                REQUIRE(apply_command(with, own, {.player = kPlayer, .order = lost}).ok());
+                CHECK(with.ships.u8(kOld, 0x64) == 5);
+                CHECK(with.leaders.u8(kLeader, kState) == (fixed || cancel ? 0 : 1));
+                CHECK(with.leaders.i16(kLeader, kPost) == (fixed || cancel ? -1 : kOld));
+            }
+        }
         visit.clicks[1].design->at(0) = 0;
         CHECK(apply_command(other, rules, {.player = kPlayer, .order = visit}).refusal != CommandRefusal::none);
     }

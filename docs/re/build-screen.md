@@ -288,7 +288,7 @@ the same whole-table records as the original right after the orders (ship, playe
 click ("Another design in the slot" below).
 
 **Taking a refit back (*verified* 2026-12-19, #253, byte-equal saves):** removing it from the queue asks E 0x213; after YES the ship record
-is free at once (mode 5, star 0xFFFF), after NO nothing changes. CANCEL asks E 0x1DC once when a refit was ordered on this screen: NO stays,
+is free at once (mode 5, star 0xFFFF; an officer who stayed aboard is forgotten: he keeps his post on the lost ship, *verified* 2026-12-29, R136), after NO nothing changes. CANCEL asks E 0x1DC once when a refit was ordered on this screen: NO stays,
 YES leaves and **the ships are lost** as well. The order names these ships (`RefitOrder` without a queue item: the ship is refitted and
 freed), so the records are equal. A design made on the design screen goes with the refit
 order (`RefitOrder::design`, #246).
@@ -341,6 +341,8 @@ a ship that stood in the list when the screen opened only at OK (*verified* 2026
 (*verified* 2026-12-29, a prepared save) the original refuses a new ship with the notice E 0x21A also after a listed one was taken out on the same visit.
 Every ship made also raises the number in the names (Tactical Combat off) and, when its record lies behind them, the count of ships; taking it out or CANCEL takes neither back.
 **A ship behind a moved pair** (item and repeat marker, "Editing"): 1.31 loses the item and forgets its record, which stays "under construction" (mode 6) in no list, also after CANCEL.
+**After the notice** about a ship that was not added (no record, no yard) the original goes on as if it had been: the picked line is put down, and behind "no yard" REPEAT BUILD leaves its marker alone at the end
+of the list, as after the NO about a person (*verified* 2026-12-29, pictures and saves). Classic does the same.
 **Classic does all of this** (#2128): its order tells the clicks ([`../design/commands.md`](../design/commands.md) "The clicks of Classic"). The Remake keeps its own way: numbers in the order of the list at OK, and a
 listed ship that was taken out makes room for a new one at once, because the original's refusal helps no player.
 

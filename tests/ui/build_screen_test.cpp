@@ -1600,3 +1600,63 @@ TEST_CASE("build screen: in Classic the number in a new ship's name counts the c
         CHECK(name(1) == (classic ? "A 6" : "A 5"));
     }
 }
+
+// Seen in the original (2026-12-29): under the notice the picked line stays, behind it 1.31 goes on as if the ship had
+// been added.
+TEST_CASE("build screen: a ship that is refused ends the pick in Classic and leaves the marker of REPEAT BUILD (#2128)",
+          "[ui][build]") {
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    constexpr std::int16_t kEnd = sim::kQueueEmpty;
+    for (const bool classic : {true, false}) {
+        for (const bool full : {true, false}) {  // no free record, or a design the colony cannot build
+            CAPTURE(classic, full);
+            sim::BuildScreenView v = view();
+            v.queue = {sim::kQueueSpy, 7, kEnd, kEnd, kEnd, kEnd, kEnd};
+            v.free_ship_records = full ? 0 : 5;
+            // The largest hull class is drawn bright without a yard, and refused all the same.
+            v.ships = {{.code = sim::kQueueLargestHull, .dim = false, .refused = !full}};
+            v.ships_at_click = classic;
+            v.lone_repeat = classic;
+            ui::BuildScreen screen(v, art, nullptr);
+            const render::Point entry = screen.layout().ships(1).at(0);
+            (void)screen.handle(click(300, 360));
+            REQUIRE(screen.editor().picked() == 1);
+            const ui::Transition notice = screen.handle(click(entry.x + 5, entry.y + 5));
+            REQUIRE(notice.kind == ui::Transition::Kind::push);
+            CHECK(notice.next->name() == "notice-box");
+            CHECK(screen.editor().picked() == 1);
+            (void)screen.tick();  // the box is gone
+            CHECK(screen.editor().picked() == (classic ? -1 : 1));
+            CHECK(screen.editor().queue() == v.queue);
+
+            ui::BuildScreen again(v, art, nullptr);
+            (void)press(again, 510, 420);  // REPEAT BUILD
+            REQUIRE(again.editor().repeat_mode());
+            REQUIRE(again.handle(click(entry.x + 5, entry.y + 5)).kind == ui::Transition::Kind::push);
+            (void)again.tick();
+            CHECK_FALSE(again.editor().repeat_mode());
+            CHECK(again.editor().queue()[2] == (classic && !full ? sim::kQueueRepeat : kEnd));
+        }
+    }
+}
+
+TEST_CASE("build screen: CANCEL leaves the screen also when its order is refused (#2128)", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.free_ship_records = 5;
+    v.ships = {{sim::kQueueColonyShip, false}};
+    v.ships_at_click = true;
+    int sent = 0;
+    ui::BuildScreen screen(v, synthetic_art(), [&](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
+        ++sent;
+        CHECK(order.items == v.queue);
+        CHECK(order.clicks.size() == 2);
+        return 0x1B0;
+    });
+    (void)screen.handle(click(490, 21));
+    REQUIRE(screen.editor().in_queue(sim::kQueueColonyShip));
+    (void)press(screen, 500, 455);  // CANCEL
+    CHECK(sent == 1);
+    CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+}

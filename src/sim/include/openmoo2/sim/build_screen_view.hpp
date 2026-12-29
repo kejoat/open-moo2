@@ -37,6 +37,8 @@ struct BuildItemFacts {
 struct BuildListEntry {
     std::int16_t code = 0;
     bool dim = false;  // drawn in the second colour set: the colony cannot build it now
+    // The largest hull class without a yard: drawn bright, but a click gets the same notice (0xB1715, #2128).
+    bool refused = false;
     friend bool operator==(const BuildListEntry&, const BuildListEntry&) = default;
 };
 
