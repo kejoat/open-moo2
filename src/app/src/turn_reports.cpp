@@ -763,7 +763,11 @@ ui::Transition next_turn_summary(Session& session) {
 // The next box of the turn: the news studio (or one box per story), then the program's own reports.
 ui::Transition next_turn_report(Session& session) {
     if (!session.pending_news.empty() && session.assets) {
-        if (session.options.event_news) {
+        // Stories collected while "events as news" was off have no opening line: they stay boxes, or the studio would
+        // begin each with an empty page.
+        const bool announced =
+            std::ranges::none_of(session.pending_news, [](const ui::NewsStory& s) { return s.intro.empty(); });
+        if (session.options.event_news && announced) {
             std::vector<ui::NewsStory> stories = session.pending_news;  // a save keeps them with the names of the data
             for (ui::NewsStory& told : stories) {
                 told.text = shown_text(session, told.text, false);
