@@ -90,6 +90,7 @@ What tells how many there are and stays: his numbers count what he has learned o
 
 The turn's news were finished sentences. Now they are made in two steps: numbers and names of the game first (`gather_turn_news`, which also draws), then the sentences (`tell_turn_news`) in the language of whoever reads them. For a person at another computer everything goes that the
 story does not say (`only_what_is_told`): which values a story uses stands in its text. The box about a lost planet travels as numbers and names, too.
+A save that holds such a box about a dead leader (#2192) for a person at another computer reads wrongly in a program from before that box: it tells that the planet was destroyed.
 
 ## What is not there yet
 
