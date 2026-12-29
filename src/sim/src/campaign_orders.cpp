@@ -26,7 +26,9 @@ namespace {
 constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100, kTechState = 0x117, kKnown = 3, kTechnologies = 212;
 constexpr int kDesigns = 0x326, kScratchSlot = 5;
 constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67, kShipY = 0x69, kShipOfficer = 0x74;
-constexpr int kModeFree = 5, kModeQueued = 6, kModeScrapped = 7, kModeLost = 8;
+constexpr int kModeRefit = 4, kModeFree = 5, kModeQueued = 6, kModeScrapped = 7, kModeLost = 8;
+constexpr int kPlanetStar = 2, kColonyPlanet = 2, kQueuePlaces = 7;
+constexpr int kFirstShipCode = -100;  // the build list's item of ship 0, the next ships below it
 constexpr int kStarX = 0x0F, kStarY = 0x11, kStarExplored = 0x33, kStarOrbits = 0x4A, kOrbits = 5;
 constexpr int kPlanetColony = 0, kPlanetKind = 4, kKindPlanet = 3;
 constexpr int kColonyOwner = 0, kColonyReserved = 1, kColonyOutpost = 6, kColonyPeople = 0x0A, kColonyPops = 0x0C,
@@ -261,11 +263,14 @@ private:
         return ships.empty() ? std::string{} : remove(ships);
     }
 
-    // Takes ships out of the game.
+    // Takes ships out of the game, one in refit out of the build list of its yard as well.
     std::string remove(const std::vector<int>& ships) {
         std::vector<int> owners;
         for (const int slot : ships) {
             owners.push_back(g_.ships.i8(slot, kShipOwner));
+            for (int c = 0; c < g_.num_colonies; ++c) {
+                queue_delete_item(g_.colonies, c, kFirstShipCode - slot);
+            }
         }
         const std::string error = run_movement_routine(g_, r_, [&](Movement& movement) {
             for (const int slot : ships) {
@@ -530,6 +535,41 @@ void tidy_ship_marks(TurnState& state) {
     if (marks != ships.marks()) {
         ships.set_marks(std::move(marks));
     }
+}
+
+// See the header.
+bool ship_in_yard(const RecordTable& ships, int num_ships, const RecordTable& colonies, const RecordTable& planets,
+                  int colony, int ship) noexcept {
+    if (ship < 0 || ship >= num_ships || ship >= ships.count()) {
+        return false;
+    }
+    const int mode = ships.u8(ship, kShipMode), planet = colonies.i16(colony, kColonyPlanet);
+    return (mode == kModeRefit || mode == kModeQueued) && planet >= 0 && planet < planets.count() &&
+           ships.i8(ship, kShipOwner) == colonies.i8(colony, kColonyOwner) &&
+           ships.i16(ship, kShipStar) == planets.u8(planet, kPlanetStar);
+}
+
+// See the header.
+int tidy_ship_orders(TurnState& state) {
+    int dropped = 0;
+    for (int c = 0; c < state.num_colonies; ++c) {
+        if (state.colonies.i8(c, kColonyOwner) < 0) {
+            continue;
+        }
+        for (int k = 0; k < kQueuePlaces;) {
+            const int item = state.colonies.i16(c, kColonyQueue + 2 * k);
+            if (item > kFirstShipCode ||
+                ship_in_yard(state.ships, state.num_ships, state.colonies, state.planets, c, kFirstShipCode - item)) {
+                ++k;
+                continue;
+            }
+            OPENMOO2_LOG_INFO("sim", "colony {}: the order of ship {}, which is not in its yard, leaves the build list",
+                              c, kFirstShipCode - item);
+            queue_delete_item(state.colonies, c, item);  // the next item stands in this place now
+            ++dropped;
+        }
+    }
+    return dropped;
 }
 
 bool building_stays(int number) noexcept {
