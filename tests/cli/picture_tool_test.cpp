@@ -98,6 +98,14 @@ TEST_CASE("tool: picture windows writes the file the game reads", "[cli][own]") 
     REQUIRE(from_bmp.out.find("# The round") != std::string::npos);  // before it stands the name of the file
     CHECK(from_bmp.out.substr(from_bmp.out.find("# The round")) == shown.out.substr(shown.out.find("# The round")));
 
+    // Fewer windows than a hall of the game needs: the file is made, and the tool says that it is not enough.
+    CHECK(shown.out.find("warnings") == std::string::npos);
+    write_png(dir / "few.png", test::painted_hall(size, test::hall_windows(size, 2)));
+    const Run few = run({"picture", "windows", (dir / "few.png").string(), "--out", (dir / "few.txt").string()});
+    CHECK(few.code == 0);
+    CHECK(few.out.find("warnings: the game needs at least 6 windows") != std::string::npos);
+    CHECK(fs::exists(dir / "few.txt"));
+
     // Errors.
     CHECK(run({"picture", "windows"}).code == 2);
     CHECK(run({"picture", "windows", picture, "--dark", "300"}).code == 2);
