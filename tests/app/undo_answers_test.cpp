@@ -304,8 +304,88 @@ TEST_CASE("undo: the colonists left in hand are found again after an order befor
     CHECK(sums(*s->save, colony) == left(2));  // the worker, not the farmers who stand at that place now
 }
 
-// In a game of 13 empires, with everything a look at a colony leaves.
-TEST_CASE("undo: a hundred orders with many looks between them go back quickly (#2268)", "[app][undo]") {
+TEST_CASE("undo: many looks at the same screens are one to repeat (#2268)", "[app][undo]") {
+    using Own = app::UndoHistory::Own;
+    auto s = program(test::make_galaxy_data("openmoo2-undo-repeats"), game_of(1));
+    s->viewer = 0;
+    s->undo.observe(*s);
+    std::string made;
+    for (const std::uint8_t percent : {std::uint8_t{30}, std::uint8_t{40}}) {
+        REQUIRE(app::issue_command(*s, {.player = 0, .order = sim::SetTaxRate{.percent = percent}}).ok());
+        s->undo.observe(*s);
+        for (int n = 0; n < 50; ++n) {
+            s->undo.absorb(*s, [&made](app::Session&) { made += 'f'; }, {.own = Own::empty_list, .number = 1});
+            s->undo.absorb(*s, [&made](app::Session&) { made += 'a'; }, {.own = Own::mark, .number = 1});
+            s->undo.absorb(*s, [&made](app::Session&) { made += 'b'; }, {.own = Own::mark, .number = 2});
+        }
+    }
+    for (int n = 0; n < 2; ++n) {
+        made.clear();
+        REQUIRE(s->undo.take_back(*s) == app::UndoWhat::tax);
+        CHECK(made == "fab");
+    }
+}
+
+TEST_CASE("undo: a second look at a colony does not leave the reports of the turn open after U (#2268)",
+          "[app][undo]") {
+    Asked g("openmoo2-undo-second-look", 0);
+    app::Session& s = *g.s;
+    const std::uint16_t colony = own_colonies(s).front();
+    const auto list = [colony](std::int16_t item) {
+        sim::SetBuildQueue out{.colony = colony};
+        out.items.fill(sim::kQueueEmpty);
+        out.items[0] = item;
+        return out;
+    };
+    rework(s, [&](sim::TurnState& state) { state.colonies.w16(colony, 0x115, sim::kQueueEmpty); });
+    s.undo.end_chain(app::UndoEnd::turn);
+    s.undo.observe(s);
+    // As the colony's screen does when it closes: an empty list gets trade goods.
+    const auto leave_colony = [&] {
+        const auto fill = [colony, list](app::Session& on) {
+            const auto& raw = on.save->colonies[colony].raw;
+            if (static_cast<std::int16_t>(raw[0x115] | (raw[0x116] << 8)) == sim::kQueueEmpty) {
+                (void)app::issue_command(on, {.player = 0, .order = list(sim::kQueueTradeGoods)});
+            }
+        };
+        s.undo.observe(s);
+        fill(s);
+        s.undo.absorb(s, fill, {.own = app::UndoHistory::Own::empty_list, .number = colony});
+    };
+    g.order(list(sim::kQueueHousing));
+    leave_colony();
+    g.windows_through();
+    leave_colony();  // a second look, later in the turn
+    REQUIRE(s.undo.take_back(s) == app::UndoWhat::build_list);
+    CHECK_FALSE(app::turn_windows_wait(s));
+    CHECK_FALSE(app::rules_fixed_now(s, true).has_value());
+}
+
+TEST_CASE("undo: a conquered colony whose screen cannot be shown keeps no other from asking (#2255)", "[app][undo]") {
+    constexpr int kPlanetType = 0xE2;
+    Asked g("openmoo2-undo-broken-colony", 2);
+    g.answer(0, false);
+    g.answer(1, false);
+    g.windows_through();
+    REQUIRE(g.s->undo.take_back(*g.s) == app::UndoWhat::conquered);
+    REQUIRE(g.s->undo.take_back(*g.s) == app::UndoWhat::conquered);
+    const auto damage = [&](std::uint16_t colony) {
+        rework(*g.s, [&](sim::TurnState& state) { state.colonies.w8(colony, kPlanetType, 200); });
+    };
+    damage(std::max(g.colonies[0], g.colonies[1]));  // the one that is asked first
+    CHECK_FALSE(app::conquered_window(*g.s).has_value());
+    CHECK(g.s->windows_held);  // the other one was tried: these data lack its pictures
+    CHECK(app::answer_taken_back(*g.s));
+    // Nobody is left who could be asked: TURN does not wait for ever.
+    g.s->windows_held = false;
+    damage(std::min(g.colonies[0], g.colonies[1]));
+    CHECK_FALSE(app::conquered_window(*g.s).has_value());
+    CHECK_FALSE(g.s->windows_held);
+    CHECK_FALSE(app::answer_taken_back(*g.s));
+}
+
+// Only a measurement, which it prints: a game of 13 empires, with everything a look at a colony leaves.
+TEST_CASE("undo: measurement of a hundred orders with many looks between them (#2268)", "[app][undo]") {
     auto s = program(test::make_galaxy_data("openmoo2-undo-looks"), test::many_empires(game_of(2)));
     s->viewer = 0;
     const auto colonies = own_colonies(*s);
