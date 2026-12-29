@@ -34,6 +34,7 @@
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -569,7 +570,7 @@ private:
     void own_rules() {
         const sim::EconomyRules& e = rules_.economy;
         // What a breakthrough takes depends on the rules of the game (#706).
-        const bool kept = rule_option_on(session_, "opt.research.keep_surplus");
+        const bool kept = surplus_kept(session_);
         rule("Research breakthrough", "Durchbruch in der Forschung",
              std::format(
                  "When the collected points reach the cost of a field, it is not finished yet. From then on every turn "
@@ -767,6 +768,10 @@ void add_book_button(Session& session, ui::Screen* box, std::size_t record) {
         }
         return ui::Transition::replace(std::move(*screen));
     });
+}
+
+bool surplus_kept(const Session& session) {
+    return rule_option_on(session, "opt.research.keep_surplus");
 }
 
 Expected<std::shared_ptr<const ui::Book>, std::string> make_book(Session& session) {
