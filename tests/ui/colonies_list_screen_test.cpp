@@ -615,6 +615,24 @@ sim::ColoniesListView colonies_with_people() {
 
 }  // namespace
 
+// Seen in the original (2026-12-29): a click on the line between two rows takes the colonist of the lower one.
+TEST_CASE("colonies list screen: a click on the line between two rows picks up the colonist below (#2424)",
+          "[ui][colonies]") {
+    constexpr std::size_t kRow = 2;  // colony 104, the one with people
+    for (const std::uint8_t job : {std::uint8_t{0}, std::uint8_t{1}}) {
+        CAPTURE(job);
+        const auto art = test_art();
+        ui::ColoniesListScreen screen(colonies_with_people(), art, nullptr);
+        screen.set_colonist_handlers({.pick_up = [&](ui::CarriedColonists) {
+            return std::optional{ui::ColoniesListScreen::Update{.view = colonies_with_people(), .art = art}};
+        }});
+        const std::int32_t line = ui::kListFieldTop - 1 + ui::kListRowPitch * static_cast<std::int32_t>(kRow);
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, screen.layout().pop_x[job] + 5, line));
+        REQUIRE(screen.state().carried.has_value());
+        CHECK(screen.state().carried->colony == 104);
+    }
+}
+
 TEST_CASE("colonies list screen: every visible row reacts, also after scrolling and sorting (#251)", "[ui][colonies]") {
     std::vector<std::uint16_t> opened;
     std::vector<std::uint16_t> built;
