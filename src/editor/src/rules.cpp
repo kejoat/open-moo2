@@ -8,6 +8,7 @@
 #include <iterator>
 #include <optional>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -108,7 +109,8 @@ public:
 
     // What a field shows; `missing` = nothing fits.
     [[nodiscard]] std::string field_text(const JsonValue& part, const Slot& slot, bool& missing) const {
-        const JsonValue* v = part.find(slot.member);
+        const std::string_view member = member_in(part, slot);
+        const JsonValue* v = part.find(member);
         missing = true;
         switch (slot.kind) {
             case SlotKind::amount:
@@ -132,6 +134,9 @@ public:
             return "?";
         }
         const std::string& id = v->string;
+        if (slot.kind == SlotKind::past) {
+            return past(member, id, missing);
+        }
         missing = !there(slot.kind, id);
         switch (slot.kind) {
             case SlotKind::empire:
@@ -212,6 +217,38 @@ private:
         }
         const std::string said = sentence(r.lines);
         return said.empty() ? shown_id(id) : std::format("\"{}\"", beginning_of(said));
+    }
+
+    // An event by the author's note, else by when it comes and what it does.
+    [[nodiscard]] std::string event(const std::string& id) const {
+        const std::vector<JsonValue>& all = list_in(map_, "triggers");
+        const std::size_t at = index_of(all, id);
+        if (at == kNoIndex) {
+            return shown_id(id);
+        }
+        if (const std::string note = text_in(all[at], "note"); !note.empty()) {
+            return std::format("\"{}\"", beginning_of(note));
+        }
+        if (in_event_) {  // two events can wait for each other: the inner one is told by its id
+            return shown_id(id);
+        }
+        in_event_ = true;
+        const std::string said = rule({RuleKind::event, at}, all[at]).short_words;
+        in_event_ = false;
+        return std::format("\"{}\"", beginning_of(said));
+    }
+    // Something that came before; `member` says what it is.
+    [[nodiscard]] std::string past(std::string_view member, const std::string& id, bool& missing) const {
+        if (member == "goal") {
+            missing = !there(SlotKind::goal, id);
+            return pick(german_, {"the goal was reached: ", "Ziel erreicht: "}) + goal(id);
+        }
+        if (member == "scene") {
+            missing = !there(SlotKind::scene, id);
+            return pick(german_, {"the scene ", "Szene "}) + shown_id(id);
+        }
+        missing = index_of(list_in(map_, "triggers"), id) == kNoIndex;
+        return pick(german_, {"the event ", "Ereignis "}) + event(id);
     }
 
     [[nodiscard]] bool there(SlotKind kind, const std::string& id) const {
@@ -617,7 +654,7 @@ private:
     bool german_;
     const JsonValue* words_;
     std::set<std::string> flags_{}, counters_{}, scenes_{}, results_{}, groups_{};
-    mutable bool in_goal_ = false;
+    mutable bool in_goal_ = false, in_event_ = false;
 };
 
 }  // namespace
@@ -692,6 +729,17 @@ std::string place_words(const Document& document, std::string_view station, std:
     return own.empty() ? shown_id(place) : own;
 }
 
+std::string_view member_in(const JsonValue& part, const Slot& slot) noexcept {
+    if (slot.kind == SlotKind::past) {
+        for (const std::string_view other : {"goal", "scene"}) {
+            if (part.find(other) != nullptr) {
+                return other;
+            }
+        }
+    }
+    return slot.member;
+}
+
 RuleNumber number_in(const JsonValue& part, const Slot& slot) {
     RuleNumber out;
     // What counts when the file says nothing: once, one turn; else what a new field begins with.
@@ -755,7 +803,34 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
             }
             break;
         case SlotKind::empire:
-            ids_in(*map, "empires");
+            for (const JsonValue& e : list_in(*map, "empires")) {
+                const About side = text_in(e, "control") == "human" ? About::player : About::rival;
+                if (const std::string id = text_in(e, "id"); !id.empty() && slot.only.value_or(side) == side) {
+                    add(text_value(id));
+                }
+            }
+            break;
+        case SlotKind::past:
+            // Everything of this map but the part that waits, and the scenes of the campaign.
+            for (const auto& [member, where, list] :
+                 {std::tuple{std::string_view{"event"}, map, std::string_view{"triggers"}},
+                  std::tuple{std::string_view{"goal"}, map, std::string_view{"goals"}},
+                  std::tuple{std::string_view{"scene"}, file, std::string_view{"scenes"}}}) {
+                const std::vector<JsonValue>& all = list_in(*where, list);
+                for (std::size_t i = 0; i < all.size(); ++i) {
+                    const JsonValue value = text_value(text_in(all[i], "id"));
+                    const JsonValue* own = here->find(member);
+                    const bool on = own != nullptr && same_json(*own, value);
+                    if (value.string.empty() || (!on && waits_in(part, list, i))) {
+                        continue;
+                    }
+                    bool missing = false;
+                    out.push_back({.value = value,
+                                   .words = read.field_text(object_of({{member, value}}), slot, missing),
+                                   .on = on,
+                                   .member = member});
+                }
+            }
             break;
         case SlotKind::place:
             ids_in(*map, "places");
