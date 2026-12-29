@@ -484,6 +484,23 @@ public:
         return scenes != nullptr ? named_by(*scenes, members) : std::set<std::string>{};
     }
 
+    // The results the answers can give in the scenes this map still shows: a way of the map waits for no other one.
+    [[nodiscard]] std::set<std::string> results_heard() const {
+        std::set<std::string> shown = named_by(map, {"scene"}), out;
+        const JsonValue* scenes = document_.find({std::string{kMain}, std::string{"scenes"}});
+        for (std::size_t seen = 0; scenes != nullptr && seen != shown.size();) {
+            seen = shown.size();
+            for (const JsonValue& s : scenes->items) {
+                const JsonValue* answers = shown.contains(text_in(s, "id")) ? s.find("answers") : nullptr;
+                if (answers != nullptr) {
+                    shown.merge(named_by(*answers, {"to", "scene"}));
+                    out.merge(named_by(*answers, {"outcome"}));
+                }
+            }
+        }
+        return out;
+    }
+
     // The step as commands. What nobody names any more goes, too.
     RuleResult done(Path chosen, std::string member = {}) {
         const JsonValue* before = document_.find({std::string{kMain}, std::string{kStations}, node_});
@@ -559,7 +576,8 @@ private:
             for (const std::string& id : named_by(map, members)) {
                 was.erase(id);
             }
-            for (const std::string& id : talked_of(members)) {
+            const bool results = *members.begin() == std::string_view{"outcome"};
+            for (const std::string& id : results ? results_heard() : talked_of(members)) {
                 was.erase(id);
             }
             return was;

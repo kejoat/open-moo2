@@ -560,8 +560,11 @@ std::unique_ptr<Work> with_answer(const Work& work, const JsonValue& effect) {
     const std::string scenes = R"([{"id": "talk", "room": {"scene": "council"}, "talk": [{"text": "talk.one"}],
         "answers": [{"id": "yes", "text": "talk.one", "then": [)" +
                                write_json(effect) + "]}]}]";
-    return by_hand(work, {insert_value({std::string{"campaign.json"}, std::string{"scenes"}}, json(scenes)),
-                          insert_value({std::string{"text/en.json"}, std::string{"talk.one"}}, text_value("Listen!"))});
+    auto out =
+        by_hand(work, {insert_value({std::string{"campaign.json"}, std::string{"scenes"}}, json(scenes)),
+                       insert_value({std::string{"text/en.json"}, std::string{"talk.one"}}, text_value("Listen!"))});
+    step(*out, [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); });  // the map shows it
+    return out;
 }
 std::size_t parts(const Work& work, const std::string& list) {
     const JsonValue* v = work.document().find(in_file(work, {list}));
@@ -619,6 +622,20 @@ TEST_CASE("rules: the way of an ending that only an answer of a scene still give
     step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
     CHECK(parts(*work, "links") == links);
     playable(work->document());
+}
+
+TEST_CASE("rules: a way goes when the map no longer shows the scene that would give its ending", "[editor][rules]") {
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(*effect_form("end_map")); });
+    const Path ends{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
+    const Slot& outcome = *effect_form("end_map")->slot("outcome");
+    const auto results = choices_for(base->document(), kMap, ends, outcome, {}, false);
+    step(*base, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
+    const auto work = with_answer(*base, part_at(*base, ends));
+    const std::size_t links = parts(*work, "links");
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{1}}); });  // the showing
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    CHECK(parts(*work, "links") == links - 1);
 }
 
 TEST_CASE("rules: the guide keeps the place and the settlers that an answer of a scene names", "[editor][rules]") {
