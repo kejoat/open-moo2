@@ -1216,7 +1216,17 @@ TEST_CASE("one door: a note of a new colony is used once, and a lost plan is for
     t.end_seat(0);
     t.sit(1);
     CHECK(notes(guest) == 0);
-    const auto& queue = guest.save->colonies[own(guest)].queue;
+    // His computer numbers the colonies its own way: the one of the note is looked for by the game's number.
+    std::size_t at_his = 0;
+    for (; at_his < guest.save->colonies.size(); ++at_his) {
+        const auto game =
+            save::colony_of_game(t.host->person_numbers.at(1), *t.host->save, static_cast<std::uint16_t>(at_his));
+        if (guest.save->colonies[at_his].owner == 1 && game && *game == of_game) {
+            break;
+        }
+    }
+    REQUIRE(at_his < guest.save->colonies.size());
+    const auto& queue = guest.save->colonies[at_his].queue;
     CHECK(std::ranges::find(queue, kListHousing) != queue.end());
 
     // An order taken back brings the note back to the computer that decides; he sits down again in the same turn.
