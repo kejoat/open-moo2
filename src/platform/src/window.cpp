@@ -28,6 +28,7 @@
 #include "openmoo2/platform/side_loop.hpp"
 #include "openmoo2/render/monitor_look.hpp"
 #include "sdl_error.hpp"
+#include "sound_share.hpp"
 
 namespace openmoo2::platform {
 namespace {
@@ -328,6 +329,7 @@ struct Window::Impl {
     EvenPace even;
     FramePace pace;
     int rounds_to_refresh = 0;  // until the monitor is asked again
+    std::unique_lock<std::mutex>* pumping = nullptr;  // held while the events of the system come in
     mutable std::mutex noted_mutex;
     Noted noted{};
     std::unique_ptr<SdlDisplay> device;
@@ -748,7 +750,16 @@ void Window::on_session_end(std::function<void()> ended) {
     impl_->session_end.reset();
     impl_->session_end = std::make_unique<SessionEndWatch>(native, [this, ended = std::move(ended)] {
         if (ended) {
-            static_cast<void>(impl_->side.ask_loop(ended));  // the loop works on what it saves
+            // The loop works on what it saves, and may start or stop the sound meanwhile.
+            std::unique_lock<std::mutex>* const pumping = std::exchange(impl_->pumping, nullptr);
+            if (pumping != nullptr) {
+                pumping->unlock();
+            }
+            static_cast<void>(impl_->side.ask_loop(ended));
+            if (pumping != nullptr) {
+                pumping->lock();
+                impl_->pumping = pumping;
+            }
         }
     });
 }
@@ -1607,7 +1618,12 @@ void Window::run_beside(const std::function<void()>& loop) {
         if (std::exchange(first, false) && !SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH)) {
             OPENMOO2_LOG_DEBUG("platform", "the window's thread keeps its priority: {}", SDL_GetError());
         }
-        SDL_PumpEvents();
+        // Not while the loop starts or stops the sound (sound_share.hpp); the next round comes at once.
+        if (std::unique_lock free(detail::sound_change(), std::try_to_lock); free) {
+            impl_->pumping = &free;
+            SDL_PumpEvents();
+            impl_->pumping = nullptr;
+        }
         if (--impl_->rounds_to_refresh < 0) {  // the window may have moved to another monitor
             impl_->rounds_to_refresh = 100;
             impl_->even.set(refresh_of(impl_->window.get()), impl_->vsync);
