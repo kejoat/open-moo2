@@ -117,7 +117,7 @@ private:
 // --- The windows -----------------------------------------------------------------------------------------------------
 
 // An audience: its menu of demands, a page of the list of technologies, or a request of the other empire.
-enum class Talk : std::uint8_t { menu, demand, first_page, second_page, request };
+enum class Talk : std::uint8_t { menu, demand, first_page, second_page, request, exchange };
 
 Made audience(const Log& log, bool classic, Talk moment) {
     sim::AudienceView v;
@@ -130,12 +130,17 @@ Made audience(const Log& log, bool classic, Talk moment) {
         v.offers.demand_techs.push_back(static_cast<std::uint16_t>(k + 1));
     }
     if (moment == Talk::request) {
-        v.request = {.message = 0x2A, .techs = {1, 2, 3, 4, 5, 6, 7, 8, 9}};
+        v.request = {.message = 0x61};
+    } else if (moment == Talk::exchange) {
+        v.request = {.message = 0x65, .techs = {1, 2, 3, 4, 5, 6, 7, 8, 9}};
     }
     auto art = std::make_shared<ui::AudienceArt>();
     art->message = "hello";
     art->request_text = "give me";
     art->request_menu = {"well?", {"yes", "no"}};
+    if (moment == Talk::exchange) {
+        art->request_menu.entries.assign(9, "tech");
+    }
     art->demand_menu = {"what?", {"0", "1", "2", "3", "4", "5", "tech", "system", "8", "cancel"}};
     art->cancel = "cancel";
     art->next_page = "next";
@@ -159,6 +164,10 @@ Made audience(const Log& log, bool classic, Talk moment) {
     ticks(screen, 1);
     direct(screen, {320, 240});  // the entrance
     ticks(screen, ui::AudienceScreen::kTicksPerFrame + 60);
+    if (moment == Talk::request || moment == Talk::exchange) {
+        direct(screen, {60, 143});  // behind the greeting comes the question
+        ticks(screen, 60);
+    }
     if (moment == Talk::demand || moment == Talk::first_page || moment == Talk::second_page) {
         line(1);  // demand
     }
@@ -344,7 +353,7 @@ Made monster(const Log& log, bool classic, bool star) {
     const ui::MonsterDemandScreen& screen = *made;
     ticks(*made, 1);
     if (star) {
-        direct(*made, middle(ui::kMonsterDemandButtons[0]));  // ACCEPT
+        direct(*made, middle(ui::kMonsterDemandButtons[1]));  // ACCEPT
         ticks(*made, 60);
         REQUIRE(screen.state() == ui::MonsterDemandScreen::State::choose_star);
     }
@@ -539,6 +548,7 @@ const std::vector<Window>& windows() {
         WINDOW(AudienceScreen, "a list", 0, audience(log, classic, Talk::first_page)),
         WINDOW(AudienceScreen, "the second page of a list", 0, audience(log, classic, Talk::second_page)),
         WINDOW(AudienceScreen, "a request", 0, audience(log, classic, Talk::request)),
+        WINDOW(AudienceScreen, "a request for one of nine", 0, audience(log, classic, Talk::exchange)),
         WINDOW(TargetDialog, "the target of an attack", 0, target(log, classic)),
         WINDOW(PlanetChoiceScreen, "the planet to settle", 0, planet_choice(log, classic)),
         WINDOW(ColonyPopup, "while the bombs fall", 0, colony(log, classic, 1000)),
@@ -653,8 +663,10 @@ std::vector<render::Point> buttons_of(const Window& window) {
     for (const render::Rect& field : play.screen->mark_fields().places) {
         add(field);
     }
-    for (const ui::HeldButton& button : play.screen->held_buttons()) {
-        add(button.field);
+    if (out.empty()) {
+        for (const ui::HeldButton& button : play.screen->held_buttons()) {
+            add(button.field);
+        }
     }
     return out;
 }
@@ -816,9 +828,8 @@ TEST_CASE("binding windows: every window with a binding question is tried here (
         std::string line;
         std::string type;
         while (std::getline(file, line)) {
-            const std::size_t start = line.find_first_not_of(' ');
-            const std::string_view text =
-                start == std::string::npos ? std::string_view{} : std::string_view{line}.substr(start);
+            const std::string_view text{line};
+            // A class at the left edge: the structs inside one name no window.
             if ((text.starts_with("class ") || text.starts_with("struct ")) && !text.ends_with(';')) {
                 const std::string_view rest = text.substr(text.find(' ') + 1);
                 type = std::string{rest.substr(0, rest.find_first_of(" :{<"))};
