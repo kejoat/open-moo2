@@ -414,7 +414,12 @@ std::vector<AskSnap> play_questions(const std::string& dir, const fs::path& root
         p.read();
         REQUIRE(p.top() == "choice-box");
         given += name;
+        const sim::MissionState before = p.session.campaign->state;
         p.choose(option);
+        for (int n = 0; n < 20 && p.session.campaign && p.session.campaign->state == before; ++n) {
+            p.stack.tick();
+        }
+        CHECK_FALSE(p.session.campaign->state == before);
         const fs::path to = root / "snaps" / std::to_string(out.size());
         copy_folder(saves, to);
         out.push_back({to, "nothing more", p.session.campaign->state, given});
@@ -496,7 +501,19 @@ TEST_CASE(
                         p.stack.tick();
                     }
                     p.read();
-                    CHECK(p.top() == "choice-box");
+                    REQUIRE(p.top() == "choice-box");
+                    if (snap.answers == "why out " && snap.state.scenes.empty()) {  // only the offer is open
+                        p.choose(0);
+                        p.read();
+                        CHECK(app::stored_runs(p.session).front().file.last().station == "morning");
+                        // He reads to the end, and the run is over: nothing is asked again.
+                        for (int n = 0; n < 5 && p.top() == "choice-box"; ++n) {
+                            p.choose(0);
+                            p.read();
+                        }
+                        CHECK(p.top() == "main-menu");
+                        CHECK(app::stored_runs(p.session).front().file.finished);
+                    }
                 }
             }
             CHECK(seen == std::set<std::string>{"", "why ", "why out ", stays ? "why out stays" : "why out goes"});
@@ -512,34 +529,51 @@ TEST_CASE(
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    const fs::path root = test::unique_root("campaign-crash-asks-full");
-    fs::remove_all(root);
-    const fs::path saves = root / "saves";
-    {
+    // A question behind the end, or only the offer to stay, which he takes.
+    for (const bool stays : {false, true}) {
+        CAPTURE(stays);
+        const fs::path root = test::unique_root("campaign-crash-asks-full");
+        fs::remove_all(root);
+        const fs::path saves = root / "saves";
+        {
+            test::StoryProgram p{dir, saves};
+            p.start(test::sample_campaign("the-visitors"));
+            p.read();
+            p.choose(1);
+            p.read();
+            const std::string error = app::end_turn(p.session);
+            INFO(error);
+            REQUIRE(error.empty());
+            p.session.pending_reports.clear();
+            p.session.pending_news.clear();
+            REQUIRE(app::write_auto_save(p.session).empty());
+            test::make_older(saves / "SAVE10.omsave", std::chrono::minutes{5});
+            // Neither slot 10 nor the second place can be written, the file of the run can.
+            fs::create_directories(saves / "CLOSED.omsave");
+            const DiskFullAfter disk(1000, "SAVE10.omsave");
+            p.end_map_as([stays](sim::MissionState& state) {
+                state.result = "won";
+                state.goals[0].state = sim::GoalState::reached;
+                state.play_on = stays ? sim::PlayOn::offered : sim::PlayOn::none;
+                if (!stays) {
+                    state.scenes = {{.scene = 1, .turn = 1}};
+                }
+            });
+            p.read();
+            REQUIRE(p.top() == "choice-box");  // it is asked all the same
+            if (stays) {
+                p.choose(1);
+                p.read();
+                REQUIRE(p.session.campaign);
+                CHECK(p.session.campaign->state.play_on == sim::PlayOn::chosen);
+            }
+        }
+        fs::remove_all(saves / "CLOSED.omsave");
         test::StoryProgram p{dir, saves};
-        p.start(test::sample_campaign("the-visitors"));
-        p.read();
-        p.choose(1);
-        p.read();
-        const std::string error = app::end_turn(p.session);
-        INFO(error);
-        REQUIRE(error.empty());
-        p.session.pending_reports.clear();
-        p.session.pending_news.clear();
-        REQUIRE(app::write_auto_save(p.session).empty());
-        test::make_older(saves / "SAVE10.omsave", std::chrono::minutes{5});
-        const DiskFullAfter disk(100'000);  // room for the file of the run, not for a save
-        p.end_map_as([](sim::MissionState& state) {
-            state.result = "won";
-            state.scenes = {{.scene = 1, .turn = 1}};
-        });
-        p.read();
-        CHECK(p.top() == "choice-box");  // it is asked all the same
+        p.go_on();
+        CHECK_FALSE(p.session.campaign);
+        REQUIRE(p.session.campaign_way);
+        CHECK(p.session.campaign_way->file.last().station == "morning");
+        fs::remove_all(root);
     }
-    test::StoryProgram p{dir, saves};
-    p.go_on();
-    CHECK_FALSE(p.session.campaign);
-    REQUIRE(p.session.campaign_way);
-    CHECK(p.session.campaign_way->file.last().station == "morning");
-    fs::remove_all(root);
 }

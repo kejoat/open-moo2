@@ -864,7 +864,7 @@ choices and variables (`same_visit`); a later attempt takes the place of an earl
 |---|---|
 | the first turn of a map ends | the map; before that a look into a campaign leaves no file |
 | a map has ended, and behind its end something is still asked: a question, a reply he has not read, the offer to stay | nothing here; the whole game is saved in slot 10, for only that brings the question back (`keep_end_of_map`), and again after every answer. The run stands at this map until everything is answered. When the save cannot be written, the next line holds: the victory is worth more than the question |
-| the player stays on the map he has won | this map; the game is saved at once, too |
+| the player stays on the map he has won | the game is saved at once, then this map. Without a save the run stays at the next station until a turn has ended |
 | a map has ended and nothing is asked (any more), before the news of its last turn | the next station, with "result not read" (`note_ended_map`). A defeat that means "try again" notes nothing: the start of the new attempt is saved |
 | a sequence, a choice, an ending or a map is entered | this station; before the first map only when a choice is behind him |
 | the ending was read, by somebody who really stands there | "finished" |
