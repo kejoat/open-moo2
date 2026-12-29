@@ -459,7 +459,10 @@ bool ChartEdit::stays_open(const WayRef& way, const ChartStation& gone) const {
         }
     }
     const Sides from = comes_from(way);
-    return (from.good && left.only_bad()) || (from.bad && left.only_good());
+    // Where the author has led it there already, nothing is lost with the way: each side for itself, for the story can
+    // come here from both.
+    const Sides was = goes_to(gone.id);
+    return (from.good && left.only_bad() && !was.only_bad()) || (from.bad && left.only_good() && !was.only_good());
 }
 
 ChartResult ChartEdit::add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target, Cell cell,
