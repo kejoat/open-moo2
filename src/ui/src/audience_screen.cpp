@@ -2000,8 +2000,9 @@ MarkFields AudienceScreen::mark_fields() const {
         line.h = std::min(line.h, pitch);  // the last row is the next line's, too
         line.w = std::min(line.w, width);
         const std::int64_t name = name_of(i);
-        out.add(line, name);
-        out.lit_rows.push_back(line);
+        // The letters stand at the head of the field: the light has them in its middle (#2432).
+        constexpr std::int32_t kCapitals = 12;
+        out.add_line(line, name, (line.h - kCapitals) / 2 - (entry_top(state_, i) - line.y));
         if (list && (name == kFirstName - 1 || name == kFirstName - 2)) {
             out.steps.push_back(line);
             (name == kFirstName - 1 ? out.page_up : out.page_down) = line;

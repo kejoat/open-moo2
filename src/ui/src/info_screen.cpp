@@ -728,7 +728,10 @@ MarkFields InfoScreen::mark_fields() const {
     constexpr double kRing = 3;
     const render::Rect back{kReturnField.x + state_.places.extra(), kReturnField.y + down, kReturnField.w,
                             kReturnField.h};
-    out.parts.push_back({.place = out.places.size(), .area = back, .strong = kRing});
+    constexpr std::int32_t kBefore = 1, kBehind = 3;  // of the field, so that the ring is as wide at both sides
+    out.parts.push_back({.place = out.places.size(),
+                         .area = {back.x + kBefore, back.y, back.w - kBefore - kBehind, back.h},
+                         .strong = kRing});
     out.add_button(back);
     out.first = out.areas.front().first;
     return out;
