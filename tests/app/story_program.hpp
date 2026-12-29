@@ -145,7 +145,11 @@ struct StoryProgram {
     }
     void choose(std::size_t option) {
         REQUIRE(top() == "choice-box");
+        const ui::Screen* const question = stack.top();
         press(ui::Key::character, static_cast<char>('1' + option));
+        for (int n = 0; n < 20 && stack.top() == question; ++n) {
+            stack.tick();  // the answer counts with the next picture
+        }
     }
     // The running map ends so, and its end is shown as after the last turn.
     void end_map(const std::string& result, bool chest = false) {
