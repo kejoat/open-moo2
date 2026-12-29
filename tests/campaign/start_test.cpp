@@ -564,7 +564,7 @@ TEST_CASE("campaign start: what begins can be saved and loaded, for every kind o
                 bool loads = false;
                 const bool starts = begins(*package, one, loads);
                 CHECK((!starts || loads));
-                CHECK((!starts || free));
+                CHECK(starts == free);
             }
         }
     }

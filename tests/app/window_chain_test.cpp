@@ -527,8 +527,13 @@ TEST_CASE("window chain: the research figures are named only where their box can
                                            true));
                 const bool named = mode == save::SidecarMode::classic && std::string_view{file} != "TECHSEL.LBX";
                 CHECK((g.session.data_notice.find(figures) != std::string::npos) == named);
-                CHECK(g.session.data_notice.find("key S") == std::string::npos);
-                CHECK(g.session.data_notice.find("Taste S") == std::string::npos);
+                // Nothing is advised after that: a key that does not help stood there once.
+                const bool german = language == Language::german;
+                const char* end = named ? (german ? "Forschungsanzeige der Karte und w\xC3\xA4hle dort."
+                                                  : "research figures on the map and choose there.")
+                                        : (german ? "und beende dann den Spielzug." : "then press TURN.");
+                INFO(g.session.data_notice);
+                CHECK(g.session.data_notice.ends_with(render::utf8_to_font_text(end)));
             }
         }
     }

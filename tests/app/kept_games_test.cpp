@@ -843,6 +843,7 @@ TEST_CASE("kept games: a full disk at any point, a held or protected kept file, 
         {
             const test::HeldFile held(app::kept_files(g.root).front());
             if (!held.holds()) {
+                WARN("this user may read everything: the save over a held file was not tried");
                 continue;
             }
             REQUIRE(app::write_auto_save(g.session).empty());
