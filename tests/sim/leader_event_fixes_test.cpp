@@ -1862,7 +1862,7 @@ TEST_CASE("event fixes: the lucky research event keeps what is told to stay (#18
 // What the events page of the website says (#2329).
 TEST_CASE("rules pages: an exploding star comes from turn 200 and takes no notice of the gift of luck",
           "[sim][events]") {
-    constexpr int kPlague = 4, kExploding = 0x18, kLuck = 0x8B9;
+    constexpr int kIncident = 4, kExploding = 0x18, kLuck = 0x8B9;
     const auto rules = with({});
     const auto drawn = [&rules](int turn, int kind) {
         int n = 0;
@@ -1879,5 +1879,5 @@ TEST_CASE("rules pages: an exploding star comes from turn 200 and takes no notic
     };
     CHECK(drawn(199, kExploding) == 0);
     CHECK(drawn(200, kExploding) > 0);  // although every empire is lucky
-    CHECK(drawn(200, kPlague) == 0);
+    CHECK(drawn(200, kIncident) == 0);
 }
