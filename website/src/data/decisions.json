@@ -2,6 +2,35 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q143",
+			"when": "later",
+			"issue": 2455,
+			"title": "Network play: may the person who opened the game play for somebody who is gone?",
+			"asked": "2026-12-29",
+			"about": "Somebody's computer is switched off and they do not come back. The game waits for their turn. Later the computer can take over by itself after three missed turns (you decided that already, it comes with a later step). Until then the person who opened the game needs a way to go on. Playing for somebody means seeing their whole empire.",
+			"options": [
+				{ "key": "A", "name": "Yes, after a question", "means": "A button appears only when somebody is gone. The program asks first and says that the other empire will be seen. When the other one comes back, they get their seat again and read in which turns somebody played for them." },
+				{ "key": "B", "name": "Only if all agreed before the game", "means": "A switch in the room before the game starts, off at first. Without it the others can only wait, or save and stop." },
+				{ "key": "C", "name": "No", "means": "The game can only wait, or be saved and stopped, until the other one is back." }
+			],
+			"recommend": "A",
+			"why": "Friends in one home should not be stuck because of one computer. Whoever opened the game could look into its save anyway, so nothing is given away that was safe before, and the others are told openly. B can still be added later."
+		},
+		{
+			"id": "Q142",
+			"when": "later",
+			"issue": 2455,
+			"title": "Network play: which battles of the others does the computer that opened the game show?",
+			"asked": "2026-12-29",
+			"about": "In a network game one computer calculates for everybody. After a turn it could also show the battles, bombings and landings in which only the others took part. The others never see such battles of strangers. This is only about windows that open by themselves; whoever opened the game can always look into its save.",
+			"options": [
+				{ "key": "A", "name": "Only its own battles", "means": "A window opens there only when a person who sits at this computer takes part. All computers are treated alike, nobody learns by accident what a rival has lost, and there are fewer windows to click away. As far as we have read its code, the original's network game does the same." },
+				{ "key": "B", "name": "All battles of people", "means": "Whoever opened the game also sees the battles between the others, with ships and losses, as in a game at one computer. More to watch, but unfair to the others." }
+			],
+			"recommend": "A",
+			"why": "It is fair, saves waiting, and is what the original does as far as we have read it (we have not watched a running network game of the original). It is built this way for now and can be changed later in one place."
+		},
+		{
 			"id": "Q141",
 			"when": "now",
 			"issue": 2426,
