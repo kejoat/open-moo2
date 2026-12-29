@@ -380,6 +380,12 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlanetChoice, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void set_remake_input(bool on) noexcept override {
+        Screen::set_remake_input(on);
+        if (first_) {
+            first_->set_remake_input(on);
+        }
+    }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void press_lost() override {
         if (first_) {

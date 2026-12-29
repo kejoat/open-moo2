@@ -29,6 +29,7 @@ Transition ScreenChain::advance() {
     if (current_) {
         OPENMOO2_LOG_DEBUG("ui", "screen chain: stage {} of {}", next_, stages_.size());
         share_canvas(*current_);
+        current_->set_remake_input(remake_input());
         return Transition::stay();
     }
 

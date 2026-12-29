@@ -228,7 +228,8 @@ public:
     void set_text_tools(const TextTools* tools) noexcept { text_tools_ = tools; }
     // By the screen stack before each input: whether the Remake's rules for the mouse hold (off in Classic, and for a
     // screen that is asked directly).
-    void set_remake_input(bool on) noexcept { remake_input_ = on; }
+    // A screen that holds another one gives it on.
+    virtual void set_remake_input(bool on) noexcept { remake_input_ = on; }
     [[nodiscard]] bool remake_input() const noexcept { return remake_input_; }
     // It wants every small step of a touch pad (InputEvent::wheel_part), also those that make no whole row (`wheel` 0).
     [[nodiscard]] virtual bool takes_wheel_parts() const noexcept { return false; }
