@@ -874,8 +874,9 @@ MarkFields LeadersScreen::mark_fields() const {
         for (std::int32_t r = 0; r < list.visible; ++r) {
             if (const auto at = static_cast<std::size_t>(state_.first_post + r); at < posts.size()) {
                 out.add(list.row(r), kStars + posts[at]);
-                const render::Rect line = list.row(r);  // the box begins a column further left
-                out.lit_rows.push_back({line.x - 1, line.y, line.w + 1, line.h});
+                const render::Rect line = list.row(r);           // the box begins a column further left
+                const std::int32_t up = list.two_lines ? 0 : 2;  // one row of letters stands high in its field
+                out.lit_rows.push_back({line.x - 1, line.y - up, line.w + 1, line.h});
             }
         }
         out.list = list.rows;
