@@ -82,9 +82,11 @@ struct BuildScreenTexts {
     // The text of a queue slot: like item_name, a ship being refitted reads "refit ship <name>".
     [[nodiscard]] std::string queue_name(const sim::BuildScreenView& view, std::int16_t code) const;
     // The same for slot `slot` of an edited queue: a new ship item reads as the ship record it becomes (the support
-    // ships' short names, a number behind the name when the combat is strategic).
-    [[nodiscard]] std::string queue_name(const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue,
-                                         std::size_t slot) const;
+    // ships' short names, a number behind the name when the combat is strategic: it counts the new ships before this
+    // one in the list, or those in `made_before`, the clicks of a visit in Classic).
+    [[nodiscard]] std::string queue_name(
+        const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue, std::size_t slot,
+        const std::optional<std::vector<std::int16_t>>& made_before = std::nullopt) const;
     // The planet name of the title: the star's name and the numeral, "I" shown as the word of H string 160.
     [[nodiscard]] std::string planet_name(const sim::BuildScreenView& view) const;
 };

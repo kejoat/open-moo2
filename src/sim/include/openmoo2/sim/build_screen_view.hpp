@@ -154,6 +154,9 @@ struct BuildScreenView {
     // The largest warship of simple battles is a copy of the sixth design slot at the click, as in the original: a
     // colony, outpost or transport ship clicked before it stands there (fix.design.largest_class_simple off, #2071).
     bool largest_from_slot = false;
+    // Classic (#2128): a new ship takes its record at the click and gives it back when it is taken out again on the
+    // same visit, a ship of the list only at OK. False (Remake) = all of it at OK, in the order of the list.
+    bool ships_at_click = false;
 
     // The facts of a code, nullptr when the view holds none.
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
