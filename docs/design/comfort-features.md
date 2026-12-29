@@ -322,7 +322,8 @@ empty, and change nothing else. Off = the original's picture, pixel for pixel.
   In the ship design screen it scrolls the weapon and the special systems box, in the race report the list of allies and
   enemies when it is longer than its box (only with more than eight empires).
 - **Tooltips** appear after half a second of rest and go away with the next move, click or key, and when the picture gets another place in the window (#1554). They are drawn over the
-  finished picture with the game's small font in the closest colours of the screen's palette.
+  finished picture with the game's small font in the closest colours of the screen's palette. Where a click opens something, the last line names it (#2382): the map's boxes
+  for money, command points, freighters (only while some can be scrapped and none are missing) and research, on the colony screen the morale and the four rows of production.
 - Messages ("Game saved") stay for two and a half seconds at the upper edge.
 
 ## Code

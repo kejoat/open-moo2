@@ -4030,15 +4030,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     // DECLARE WAR asks first (BILLTEX2 message 0x1A, the leader's name for the code 0x80); the war starts at the next
     // turn change. IGNORE flips the mark at once. The spy mode buttons set the mode of the panel.
     screen->set_war_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        // Treaty 4 or more: already at war, no question. The original says nothing either, the Remake does (#2383).
+        if (row.treaty >= 4) {
+            if (session.program_is_classic()) {
+                return ui::Transition::stay();
+            }
+            const bool de = session.language == Language::german;
+            return note_box(session, render::utf8_to_font_text(de ? "Mit diesem Reich bist du schon im Krieg."
+                                                                  : "You are already at war with this empire."));
+        }
         auto confirm_art = ui::load_confirm_box_art(*session.assets);
         auto fonts = session.assets->fonts();
         auto text = session.assets->language_message("BILLTEX2.LBX", 0x1A);
-        // Treaty 4 or more: already at war, no question.
         if (!confirm_art || !fonts || !text) {
             return cannot_open(session, !confirm_art ? confirm_art.error() : !fonts ? fonts.error() : text.error());
-        }
-        if (row.treaty >= 4) {
-            return ui::Transition::stay();
         }
         std::string question;
         for (const char c : *text) {

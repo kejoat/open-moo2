@@ -6,6 +6,7 @@
 // tests need no window; ComfortLayer draws them. English and German are the remake's own words; the units are those of
 // `data_language` (Assets::language, units.hpp), as in the box the text is about (#885).
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "openmoo2/core/comfort_settings.hpp"
@@ -36,9 +37,11 @@ struct BarButtonHelp {
 [[nodiscard]] BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language);
 // A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
-// The icon rows of the colony screen: money, food, industry and research at the left, the three jobs in the middle.
+// The icon rows of the colony screen: money, food, industry and research at the left, the morale (in steps of 5 %, when
+// it is known) and the three jobs in the middle. What a click opens is named (#2382).
 [[nodiscard]] std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language,
-                                         unsigned data_language, const ColonyPlaces& places = {});
+                                         unsigned data_language, const ColonyPlaces& places = {},
+                                         std::optional<int> morale = std::nullopt);
 // The colonies list: the colonists of a row by job with what they make, the columns of a wide canvas and the icon rows
 // of the selected colony.
 [[nodiscard]] std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state,

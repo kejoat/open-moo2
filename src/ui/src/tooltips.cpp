@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/ui/colonies_list_screen.hpp"
@@ -33,10 +34,17 @@ std::string job_line(const sim::ColonyView& view, std::size_t job, Language lang
     return std::format("{}: {}", kJobs[language == Language::german ? 1 : 0][job], count);
 }
 
+// The morale in percent; `steps` of 5 %.
+std::string morale_line(int steps, std::uint8_t government, bool de) {
+    constexpr std::uint8_t kFirstWithoutMorale = 6;
+    return government >= kFirstWithoutMorale ? std::string{de ? "Moral: -" : "Morale: -"}
+           : de                              ? std::format("Moral: {:+} %", steps * 5)
+                                             : std::format("Morale: {:+}%", steps * 5);
+}
+
 // The tooltip of one column of the colonies list; `government` is the viewer's.
 std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, std::uint8_t government, Language language,
                         unsigned data_language) {
-    constexpr std::uint8_t kFirstWithoutMorale = 6;
     const bool de = language == Language::german;
     switch (what) {
         case ColonyColumn::population:
@@ -45,9 +53,7 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, std:
                       : std::format("Population: {} of at most {}\nGrowth: {:+}k a turn", row.population,
                                     row.max_population, row.growth);
         case ColonyColumn::morale:
-            return government >= kFirstWithoutMorale ? std::string{de ? "Moral: -" : "Morale: -"}
-                   : de                              ? std::format("Moral: {:+} %", row.morale * 5)
-                                                     : std::format("Morale: {:+}%", row.morale * 5);
+            return morale_line(row.morale, government, de);
         case ColonyColumn::food:
             return production_line(row.view, 0, language, data_language);
         case ColonyColumn::industry:
@@ -157,24 +163,29 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
                                   : std::format("Treasury: {0} {2}\n{1} {2} a turn", number(v.treasury),
                                                 with_sign(v.income), money_unit(data_language));
             if (v.show_tax_rate) {
-                text += de ? std::format("\nSteuersatz: {} %\nKlick: Steuersatz ändern", v.tax_rate)
-                           : std::format("\nTax rate: {}%\nClick: change the tax rate", v.tax_rate);
+                text += de ? std::format("\nSteuersatz: {} %", v.tax_rate) : std::format("\nTax rate: {}%", v.tax_rate);
             }
-            return text;
+            return text + (de ? "\nKlick: Steuersatz ändern" : "\nClick: change the tax rate");
         }
         case ValueBox::command:
-            return de ? std::format("Kommandopunkte: {} von {} belegt", v.command_used, v.command_points)
-                      : std::format("Command points: {} of {} used", v.command_used, v.command_points);
+            return de ? std::format("Kommandopunkte: {} von {} belegt\nKlick: Übersicht", v.command_used,
+                                    v.command_points)
+                      : std::format("Command points: {} of {} used\nClick: overview", v.command_used, v.command_points);
         case ValueBox::food:
             return de ? std::format("Nahrung: {} pro Spielzug", with_sign(v.food))
                       : std::format("Food: {} a turn", with_sign(v.food));
-        case ValueBox::freighters:
+        case ValueBox::freighters: {
             if (const int missing = -v.freighters_free; missing > 0) {  // below nothing: food that found no freighter
                 return de ? std::format("Frachter: {} {}", missing, missing == 1 ? "fehlt" : "fehlen")
                           : std::format("Freighters: {} missing", missing);
             }
-            return de ? std::format("Frachter: {} von {} frei", v.freighters_free, v.freighters)
-                      : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
+            std::string text = de ? std::format("Frachter: {} von {} frei", v.freighters_free, v.freighters)
+                                  : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
+            if (v.freighters_to_scrap > 0) {  // else the click only refuses
+                text += de ? "\nKlick: einige verschrotten" : "\nClick: scrap some";
+            }
+            return text;
+        }
         case ValueBox::research:
             return de ? std::format("Forschung: {} {} pro Spielzug\nKlick: Projekt wählen", number(v.research),
                                     v.research == 1 ? "Punkt" : "Punkte")
@@ -241,9 +252,17 @@ std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, La
     return text;
 }
 
-// The tooltip at a point of the colony screen.
+// The tooltip at a point of the colony screen. A click on the morale or on a row of production opens a box.
 std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language, unsigned data_language,
-                           const ColonyPlaces& places) {
+                           const ColonyPlaces& places, std::optional<int> morale) {
+    const bool de = language == Language::german;
+    const std::string_view click = de ? "\nKlick: wie es zustande kommt" : "\nClick: how it adds up";
+    render::Rect faces = kColonyNumberFields[static_cast<std::size_t>(ColonyNumber::morale)];
+    faces.x += places.colonists_x();
+    faces.w += places.colonists;
+    if (morale && faces.contains(at)) {
+        return morale_line(*morale, view.government, de).append(click);
+    }
     if (render::Rect{kColonyJobs.x + places.colonists_x(), kColonyJobs.y, kColonyJobs.w + places.colonists,
                      kColonyJobs.h}
             .contains(at)) {
@@ -255,7 +274,7 @@ std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Langua
     }
     for (std::size_t row = 0; row < sim::kProductionKinds; ++row) {
         if (at.y >= kProductionRowY[row] && at.y < kProductionRowY[row] + kColonyRowHeight - 2) {
-            return production_line(view, kProductionRowKind[row], language, data_language);
+            return production_line(view, kProductionRowKind[row], language, data_language).append(click);
         }
     }
     return {};

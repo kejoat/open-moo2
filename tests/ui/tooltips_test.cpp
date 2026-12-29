@@ -39,16 +39,19 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
     e.food = 3;
     e.freighters = 13;
     e.freighters_free = 10;
+    e.freighters_to_scrap = 13;
     e.research = 44;
     e.command_points = 7;
     e.command_used = 5;
     for (const std::int32_t width : {640, 854}) {
         const std::int32_t x = width - 60;
         CHECK(ui::map_panel_tooltip({x, 80}, {width, 480}, e, Language::english, 0) ==
-              "Treasury: 200 BC\n-4 BC a turn");
-        CHECK(ui::map_panel_tooltip({x, 150}, {width, 480}, e, Language::english, 0) == "Command points: 5 of 7 used");
+              "Treasury: 200 BC\n-4 BC a turn\nClick: change the tax rate");
+        CHECK(ui::map_panel_tooltip({x, 150}, {width, 480}, e, Language::english, 0) ==
+              "Command points: 5 of 7 used\nClick: overview");
         CHECK(ui::map_panel_tooltip({x, 230}, {width, 480}, e, Language::german, 1) == "Nahrung: +3 pro Spielzug");
-        CHECK(ui::map_panel_tooltip({x, 300}, {width, 480}, e, Language::german, 1) == "Frachter: 10 von 13 frei");
+        CHECK(ui::map_panel_tooltip({x, 300}, {width, 480}, e, Language::german, 1) ==
+              "Frachter: 10 von 13 frei\nKlick: einige verschrotten");
         CHECK(
             ui::map_panel_tooltip({x, 380}, {width, 480}, e, Language::english, 0).starts_with("Research: 44 points"));
         CHECK(ui::map_panel_tooltip({x, 30}, {width, 480}, e, Language::english, 0).empty());   // the stardate
@@ -71,12 +74,12 @@ TEST_CASE("tooltips: large numbers of the map's boxes have their thousands set a
     const auto tip = [&e](std::int32_t y, unsigned data) {
         return ui::map_panel_tooltip({580, y}, {640, 480}, e, Language::english, data);
     };
-    CHECK(tip(80, 0) == "Treasury: 1,234,567 BC\n-1,234 BC a turn");
-    CHECK(tip(80, 1) == "Treasury: 1 234 567 MC\n-1 234 MC a turn");
+    CHECK(tip(80, 0).starts_with("Treasury: 1,234,567 BC\n-1,234 BC a turn\n"));
+    CHECK(tip(80, 1).starts_with("Treasury: 1 234 567 MC\n-1 234 MC a turn\n"));
     CHECK(tip(230, 0) == "Food: +2,500 a turn");
     CHECK(tip(380, 0).starts_with("Research: 12,000 points"));
     e.income = 0;
-    CHECK(tip(80, 0).ends_with("\n+0 BC a turn"));
+    CHECK(tip(80, 0).find("\n+0 BC a turn\n") != std::string::npos);
 }
 
 TEST_CASE("tooltips: money has the unit of the box, whatever the program's language (#885)", "[ui][comforts]") {
@@ -97,12 +100,12 @@ TEST_CASE("tooltips: money has the unit of the box, whatever the program's langu
         for (const Language language : {Language::english, Language::german}) {
             const bool de = language == Language::german;
             INFO("data " << data << ", program " << (de ? "German" : "English"));
-            CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, language, data) ==
-                  (de ? "Staatskasse: 200 " + unit + "\n-4 " + unit + " pro Spielzug"
-                      : "Treasury: 200 " + unit + "\n-4 " + unit + " a turn"));
+            CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, language, data)
+                      .starts_with(de ? "Staatskasse: 200 " + unit + "\n-4 " + unit + " pro Spielzug\n"
+                                      : "Treasury: 200 " + unit + "\n-4 " + unit + " a turn\n"));
             const std::string money = de ? "Geld: 12 " + unit + " eingenommen, 3 " + unit + " Unterhalt"
                                          : "Money: 12 " + unit + " earned, 3 " + unit + " upkeep";
-            CHECK(ui::colony_tooltip({150, 40}, v, language, data) == money);
+            CHECK(ui::colony_tooltip({150, 40}, v, language, data).starts_with(money + "\n"));
             CHECK(ui::colonies_list_tooltip({150, 405}, state, list, language, data) == money);
         }
     }
@@ -140,20 +143,57 @@ TEST_CASE("tooltips: one research point is one point", "[ui][comforts]") {
 
 TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     const sim::ColonyView v = colony();
-    CHECK(ui::colony_tooltip({150, 40}, v, Language::english, 0) == "Money: 12 BC earned, 3 BC upkeep");
-    CHECK(ui::colony_tooltip({150, 70}, v, Language::english, 0) == "Food: 16 made, 15 eaten");
+    CHECK(ui::colony_tooltip({150, 40}, v, Language::english, 0) ==
+          "Money: 12 BC earned, 3 BC upkeep\nClick: how it adds up");
+    CHECK(ui::colony_tooltip({150, 70}, v, Language::english, 0) == "Food: 16 made, 15 eaten\nClick: how it adds up");
     // 9 are left of 11: the colony's number comes after the pollution (#1701).
     CHECK(ui::colony_tooltip({150, 100}, v, Language::english, 0) ==
-          "Industry: 11 made\n2 lost to pollution\n9 left to build with");
-    CHECK(ui::colony_tooltip({150, 130}, v, Language::german, 1) == "Forschung: 5 Punkte");
+          "Industry: 11 made\n2 lost to pollution\n9 left to build with\nClick: how it adds up");
+    CHECK(ui::colony_tooltip({150, 130}, v, Language::german, 1) ==
+          "Forschung: 5 Punkte\nKlick: wie es zustande kommt");
     const auto wide = ui::ColonyPlaces::for_width(1066);
-    CHECK(ui::colony_tooltip({290 + wide.colonists_x(), 70}, v, Language::english, 0, wide) ==
-          "Food: 16 made, 15 eaten");
+    CHECK(ui::colony_tooltip({290 + wide.colonists_x(), 70}, v, Language::english, 0, wide)
+              .starts_with("Food: 16 made, 15 eaten"));
     CHECK(ui::colony_tooltip({320 + wide.colonists_x(), 70}, v, Language::english, 0, wide) ==
           ui::colony_tooltip({320, 70}, v, Language::english, 0));
     CHECK(ui::colony_tooltip({320, 70}, v, Language::english, 0) == "Farmers: 2");  // the unemployed one does not count
     CHECK(ui::colony_tooltip({320, 130}, v, Language::english, 0) == "Scientists: 1");
     CHECK(ui::colony_tooltip({320, 300}, v, Language::english, 0).empty());
+}
+
+// The click is named where it opens the box: with every freighter carrying food, too, but not when settlers have them
+// all, when there are none, or when some are missing.
+TEST_CASE("tooltips: the freighters name their click only when it scraps some (#2382)", "[ui][comforts]") {
+    struct Case {
+        std::int16_t owned, free;
+        std::int32_t to_scrap;
+        bool named;
+    };
+    for (const Case& c : {Case{5, 2, 5, true}, Case{5, 0, 5, true}, Case{5, 0, 0, false}, Case{0, 0, 0, false},
+                          Case{5, -3, 5, false}}) {
+        CAPTURE(c.owned, c.free, c.to_scrap);
+        sim::MapValues v;
+        v.freighters = c.owned;
+        v.freighters_free = c.free;
+        v.freighters_to_scrap = c.to_scrap;
+        CHECK(ui::map_panel_tooltip({580, 300}, {640, 480}, v, Language::english, 0).ends_with("\nClick: scrap some") ==
+              c.named);
+        CHECK(ui::map_panel_tooltip({580, 300}, {640, 480}, v, Language::german, 1)
+                  .ends_with("\nKlick: einige verschrotten") == c.named);
+    }
+}
+
+TEST_CASE("tooltips: the morale faces of the colony screen have a number and name their click (#2382)",
+          "[ui][comforts]") {
+    sim::ColonyView v = colony();
+    CHECK(ui::colony_tooltip({320, 40}, v, Language::english, 0, {}, 3) == "Morale: +15%\nClick: how it adds up");
+    CHECK(ui::colony_tooltip({320, 40}, v, Language::german, 1, {}, -2) ==
+          "Moral: -10 %\nKlick: wie es zustande kommt");
+    CHECK(ui::colony_tooltip({320, 40}, v, Language::english, 0).empty());  // not known
+    const auto wide = ui::ColonyPlaces::for_width(1066);
+    CHECK(ui::colony_tooltip({320 + wide.colonists_x(), 40}, v, Language::english, 0, wide, 3).starts_with("Morale: "));
+    v.government = 6;  // knows no morale
+    CHECK(ui::colony_tooltip({320, 40}, v, Language::english, 0, {}, 0).starts_with("Morale: -\n"));
 }
 
 TEST_CASE("tooltips: food and freighters that are missing are called missing (#1764)", "[ui][comforts]") {
