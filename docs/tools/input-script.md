@@ -27,6 +27,8 @@ openmoo2 --headless --mute --skip-intro --load SAVE1.GAM --data DIR \
   `--window WxH` and the widescreen setting (e.g. 960x540 for 1920x1080) instead; a run without a visible window takes any size, however
   small its (invisible) screen is (#625). Without the option everything stays at
   640x480, whatever the setting says.
+- `--real-time` (#2408): the ticks come from the real clock and the pictures go through the graphics card, in a window that is never shown. Not reproducible, only for
+  measuring ([`../design/even-pictures.md`](../design/even-pictures.md)); it takes no `--snap-at` and no `--window-shot`. A tick of the script is then a tick of the clock.
 - A tick is the number of the main-loop frame (0 = the first). A headless run takes exactly one screen-clock tick per
   frame, so a run is reproducible (no real time involved). Within a tick the events run in file order, before the
   tick and the drawing of that frame.
