@@ -380,6 +380,43 @@ TEST_CASE("build screen: a deleted item gives way to what stands under the resti
     CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
 }
 
+TEST_CASE("build screen: when a ship leaves the list the landscape is drawn anew (#2127)", "[ui][build]") {
+    // A building, a ship under construction, a ship chosen on this visit.
+    for (const std::int16_t code : {std::int16_t{5}, std::int16_t{-105}, std::int16_t{-51}}) {
+        CAPTURE(code);
+        sim::BuildScreenView v = view();
+        v.queue.fill(sim::kQueueEmpty);
+        v.queue[0] = code;
+        v.queue_ships = {{.code = -105}};
+        ui::BuildScreen screen(v, synthetic_art(), nullptr);
+        screen.handle(click(300, 340));
+        CHECK_FALSE(screen.state().redrawn);
+        screen.handle(click(300, 340));
+        REQUIRE(screen.editor().queue()[0] == sim::kQueueEmpty);
+        CHECK(screen.state().redrawn == (code != 5));
+    }
+}
+
+TEST_CASE("build screen: a refit deleted with YES gives way to what stands under the resting pointer (#2127)",
+          "[ui][build][refit]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = -107;
+    v.queue[1] = sim::kQueueHousing;
+    v.queue_ships = {{.code = -107, .refit = true}};
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    ui::BuildScreen screen(v, art, nullptr);
+    screen.handle(click(300, 340));
+    const ui::Transition question = screen.handle(click(300, 340));
+    REQUIRE(question.kind == ui::Transition::Kind::push);
+    CHECK(screen.state().hover_code == -107);
+    question.next->handle(click(250, 310));  // YES
+    REQUIRE(screen.editor().queue()[0] == sim::kQueueHousing);
+    screen.look_back({300, 340});  // the box is gone, the mouse has not moved on the line
+    CHECK(screen.state().hover_code == sim::kQueueHousing);
+}
+
 TEST_CASE("build screen: the largest warship is what stood in its slot at the click (#2071)", "[ui][build]") {
     sim::BuildScreenView v = view();
     v.queue.fill(sim::kQueueEmpty);

@@ -338,7 +338,8 @@ ship entry that needs one; a command refused at OK keeps the screen open (the ed
 0x1B0).
 The record is taken **at the click**: the lowest free one of the empire. A ship chosen on the same visit gives it back when its item is taken out,
 a ship that stood in the list when the screen opened only at OK (*verified* 2026-12-28, English 1.31, #2102: eight orders of clicks, the saves compared). The remake takes the records in queue order
-when OK sends the command, so the numbers differ after an item was moved or taken out, never the contents: #2128.
+when OK sends the command, so the numbers differ after an item was moved or taken out: #2128. **With no free record left** (*verified* 2026-12-29, a prepared save) the original refuses a new ship
+with the notice E 0x21A also after a listed one was taken out on the same visit; the remake counts that one's record as free already and takes the new ship (#2128).
 
 **Another design in the slot (*verified* 2026-12-26 in the running original, #1258):** the ship is made at the click, so what is done to the design slot
 afterwards (DESIGN, BUILD) does not reach it. A design queued, its slot given other weapons, and queued again: the panel shows the old

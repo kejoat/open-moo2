@@ -804,6 +804,8 @@ TEST_CASE("colonies list screen: no refusal of a journey shows the colonists in 
     opens = "notice-box";
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 50));
     CHECK(screen.state().box == Box::message);
+    screen.tick();  // the notice is closed: they are in hand again
+    CHECK(screen.state().box == Box::none);
     // The notice about a job of their own colony is no journey.
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, 300, 110));
     CHECK(screen.state().box == Box::none);
@@ -816,7 +818,8 @@ TEST_CASE("colonies list screen: under a question Classic's lines lie over the c
         ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::pop(); }
         void draw(ui::Surface&) override {}
     };
-    const auto art = test_art();
+    auto art = std::make_shared<ui::ColoniesListArt>(*test_art());
+    art->carry_cursor = block(5, 5, 50);  // the arrow of the hand
     sim::ColoniesListView all = colonies_with_people();
     for (sim::ColoniesListRow& line : all.rows) {
         if (line.colony != 104) {
@@ -846,6 +849,15 @@ TEST_CASE("colonies list screen: under a question Classic's lines lie over the c
         screen.draw(surface);
         CHECK(surface.pixels().at({255, 50}) == (classic ? 41 : 40));
         CHECK(surface.pixels().at({270, 50}) == 40);  // beside the worker he stays visible
+        // Put down on a free place of the cell: Classic shows him with the arrow, the Remake without.
+        screen.look_back({300, 50});
+        screen.tick();
+        screen.handle(mouse(ui::InputEvent::Type::mouse_move, 300, 50));
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 300, 50));
+        REQUIRE(screen.state().box == ui::ColoniesListState::Box::question);
+        screen.draw(surface);
+        CHECK(surface.pixels().at({310, 50}) == 40);
+        CHECK((surface.pixels().at({302, 52}) == 50) == classic);
     }
 }
 

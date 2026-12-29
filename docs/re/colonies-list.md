@@ -137,7 +137,7 @@ planet, buildings and technologies, but no race; the Remake counts the viewer's 
   (two bytes of the stack); the remake repeats the six.
 - **Under a box** the icons in hand stay drawn when it is a question and the colonists were put on a job cell; not when they were put on a name, and under no refusal, with or without a title,
   also one that follows a question (*verified* 2026-12-28, prepared saves, #2126). Under a question the lines are drawn once more over them: where they were put down on people of the line, these cover
-  them (*verified* 2026-12-28, three questions; a fourth had none, the mouse had not been drawn there yet). Classic does the same, in the Remake they lie on top.
+  them; the arrow of the hand stays there with them (*verified* 2026-12-28, five questions; a sixth had none, the mouse had not been drawn there yet). Classic does the same, in the Remake they lie on top.
 - **Under the box about the departure** (*verified* 2026-12-27, four cases, #1755): the rows are new already, but the empire's six figures are the old ones until the box is
   closed (0xB9E94 adds the empire up only then), and colonists put on a job cell still hang where they were let go. On a job cell the original does not clear the screen: it draws the new lines over the
   old ones, so a line whose icons moved together shows both, and so do the production icons and the growth (*verified* in a recorded game; Classic does the same, the Remake draws the new ones alone). After a question (a journey, no room) the screen
