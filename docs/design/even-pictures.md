@@ -18,9 +18,12 @@ They meet in three places only (`platform/side_loop.hpp`):
 - **A call.** What only the window's thread may do (events, clipboard, full screen, file dialogs) the game asks for and waits. `Window` does that by itself, so the rest of the program notices nothing.
 - **The picture.** There is one place for it. It belongs to the game while it is empty and to the window while it is full; so no picture is ever half old and half new.
   The game waits for an empty place, so it never runs faster than the monitor.
-- **The end of the Windows session**, which the system tells the window: the game's thread saves, at its next wait for events or for the picture.
+- **The end of the Windows session**, which the system tells the window: the game's thread saves, at its next wait for events or for the picture. After half a second any call of
+  the game will do, also one the window's thread is just serving, for else both could wait for ever. A game that does not come by within 8 seconds is not waited for any longer; it still
+  saves when it does.
 
-Size, focus, Shift and the like are noted by the window's thread in every round and read without a call. An error of the graphics card ends the
+Focus, Shift and the like are noted by the window's thread in every round and read without a call; the window's size the game takes over with its events, so a whole
+round works with one size. The sound starts and stops on the game's thread, and never while the window's thread takes the events in (`sound_share.hpp`). An error of the graphics card ends the
 showing and comes out of the game's next picture, as if it had drawn itself; the last whole game is saved as before.
 
 Runs without a window (`--headless`) have one thread and one picture for every tick, as before. So has the import screen of the first start.
@@ -39,14 +42,25 @@ shown again. Where nothing makes the program wait (`vsync = false`, or a system 
 ## What goes to the graphics card
 
 The picture of a film or of a scene in the player's own picture has the window's own pixels, 44 MB at 5120x2160. `platform/changed_parts.hpp` finds what differs from the last one, and only
-that is sent, at most 6 MB between two pictures. It goes to the one of two textures that is not shown; when it is whole they change places.
+that is sent, at most 6 MB between two pictures, and a megabyte for each millisecond where the monitor's turn is longer (16 MB at 60 Hz). It goes to the one of two textures that is not shown; when it is whole they change places. A fade
+sends nothing at all: the graphics card shows less of the picture's light, so every step is seen in any window.
+
+## No dark picture in between
+
+- **Another size of the window:** until the game has laid out its picture for it, the last one is stretched over the whole window. While the player drags the edge, Windows keeps the program
+  inside its own loop; the window then draws from there (`SDL_EVENT_WINDOW_EXPOSED`).
+- **A graphics driver that was reset or lost:** the window's thread hears of it at once and takes the last picture again from its place, also during a long turn.
+- **A turn between two windows** has nothing to show for a moment (`ui::Screen::shows_nothing`): the picture before stays. Classic is black there, and so are several people at one computer.
 
 ## Measuring it
 
 `openmoo2 --headless --real-time --log platform=debug ...` runs with the real clock and the graphics card, in a window that is never shown; the log says for each screen how long
-the times between two pictures were, how many missed a turn, and what the longest one was made of. A normal run logs the same lines at the level `debug`.
+the times between two pictures were, how many missed a turn, and what the longest one was made of. `--refresh N` makes it a monitor with N pictures a second. A normal run logs the same
+lines at the level `debug`.
 
 ## Flashes
 
-`tests/flash_check.hpp` looks at a row of pictures after the guideline WCAG 2.3.1 (more than three flashes a second over a quarter of a view), and more strictly for a single picture that is
-lighter or darker than both its neighbours. `tests/app/flash_data_test.cpp` first finds made-up flashes, then runs the menu, the map, an audience, a turn, a battle, the news and the invaders.
+`tests/flash_check.hpp` looks at a row of pictures after the guideline WCAG 2.3.1 (more than three flashes a second over a quarter of a view), and more strictly for a whole picture that is
+lighter or darker for a tenth of a second or less than before and after. `tests/app/flash_data_test.cpp` first finds made-up flashes, then runs the menu, the map, an audience, a turn, a battle, the news and the invaders.
+`tests/app/beside_run_test.cpp` runs the whole program beside its window, without a screen, and looks at every picture of the window: a turn that takes long, two other sizes, a council in the
+player's own picture.
