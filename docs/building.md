@@ -88,6 +88,9 @@ rule. A new layer goes into both tables.
 `scripts/ci/check_empire_codes.py` (CI) refuses raw empire numbers and plain offsets of the fields per empire in `src/sim`,
 `src/save`, `src/app`, `src/ui` and `src/render`, and arrays (not in the last two), masks and loops for eight empires
 ([`design/more-empires.md`](design/more-empires.md), sections 2.1 to 2.6).
+`scripts/ci/check_website_numbers.py` (`ci.yml` and `pages.yml`) compares the numbers in the tables of seven rules pages of the
+website, English and German, with `data/rules/classic-1.31`, and wants the repairs that "Recommended" leaves out to come
+from the register. It does not compare most labels of the rows, worked examples or other pages; its head names what is left out.
 `scripts/ci/check_game_rules.py` (CI) refuses ways to the rule tables without the switches of the running game
 ([`design/rule-options.md`](design/rule-options.md) "One way to the rules").
 

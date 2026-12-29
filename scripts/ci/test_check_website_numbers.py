@@ -50,7 +50,28 @@ class WebsiteNumbers(unittest.TestCase):
         faults = self.change(self.copy(), "rules/leaders.mdx", "| Rank | Points needed |", "| Step | Points needed |")
         self.assertTrue(any("no table 'Rank'" in f for f in faults), faults)
 
-    def test_a_number_by_hand(self):
+    def test_a_wrong_distance(self):
+        faults = self.change(self.copy(), "rules/space-battle.mdx", "| 4 to 6 |", "| 4 to 9 |")
+        self.assertEqual(len(faults), 1)
+        self.assertIn("distance, cells", faults[0])
+
+    def test_a_row_that_is_gone(self):
+        faults = self.change(self.copy(), "rules/ships.mdx", "| Shield |", "| Screen |")
+        self.assertTrue(any("no row 'Shield'" in f for f in faults), faults)
+
+    def test_a_row_with_too_few_cells(self):
+        faults = self.change(self.copy(), "rules/ships.mdx", "| 3 | 250 | 120 | 30 |", "| 3 | 250 |")
+        self.assertTrue(any("hull space" in f for f in faults), faults)
+
+    def test_one_number_by_hand(self):
+        for page, old in (("remake/modes.mdx", '<HeldBack what="count" />'),
+                          ("de/remake/bug-fixes.mdx", '<HeldBack what="list" />')):
+            faults = self.change(self.copy(), page, old, "five")
+            # The count stands twice on the page of the modes, so one of them written by hand leaves one use.
+            self.assertEqual(len(faults), 1, faults)
+            self.assertIn("HeldBack", faults[0])
+
+    def test_no_import(self):
         faults = self.change(self.copy(), "remake/modes.mdx", "import HeldBack ", "import Held ")
         self.assertEqual(len(faults), 1)
         self.assertIn("HeldBack", faults[0])
