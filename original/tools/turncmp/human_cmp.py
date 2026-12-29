@@ -51,7 +51,7 @@ ADVANCE = ('c', 320, 300, 'l')                  # goes past a council message; o
 ROW_X, ROW_Y, ROW_PITCH, REFUSE = 253, 428, 21, 1
 OPENING = 10                                    # clicks up to the vote menu: opening, speech and up to seven other voters
 NO_TURN = 'no turn recorded'
-SAME = ('EQUAL', 'marks', NO_TURN)
+SAME = ('EQUAL', 'marks')
 BATTLE = ('battle', 'tact')       # what the recordings call the battle's screen
 AUTO = (300, 373)                 # its button
 
@@ -264,13 +264,16 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     return out
 
 
-def unexplained(results: list[dict], known: set[tuple[int, str]]) -> list[tuple[int, str]]:
-    """The differences --known does not name, and every turn without a save of ours, named or not (but where a click had ended it)."""
+def unexplained(results: list[dict], known: set[tuple[int, str]], orders_only: bool = False) -> list[tuple[int, str]]:
+    """The differences --known does not name, and every turn without a save of ours, named or not (but where a click had ended it).
+    A record without the save after its turn is one, too, unless `orders_only` says that the series has such records."""
     out = []
     for r in results:
         attempts = [r[k] for k in ('turn', 'replay', 'whole') if k in r]
         for kind, good, told in (('orders', r['orders'] in SAME, r['orders']),
                                  ('turn', any(x in SAME for x in attempts), attempts[-1])):
+            if told == NO_TURN and orders_only:
+                continue
             if not good and ((r['t'], kind) not in known or (told == NO_SAVE and not r.get('turned'))):
                 out.append((r['t'], kind))
     return out
@@ -296,6 +299,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument('--rules', type=lambda s: Path(s).resolve())
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--known', type=explained, default=set(), help='explained differences, e.g. 6:orders,11:turn')
+    ap.add_argument('--orders-only', action='store_true', help='records without a save after the turn are meant so: only their orders are compared')
     ap.add_argument('--json', action='store_true', help='one JSON object per turn instead of text')
     a = ap.parse_args(argv[1:])
     a.crashes = []                                  # (turn, what happened), from all threads
@@ -305,7 +309,8 @@ def main(argv: list[str]) -> int:
     with ThreadPoolExecutor(a.jobs) as pool:
         results = list(pool.map(partial(one, a), recs))
     good_orders = good_turns = 0
-    new = unexplained(results, a.known)
+    new = unexplained(results, a.known, a.orders_only)
+    untold = sum(r['turn'] == NO_TURN for r in results)         # counted apart: nothing was compared
     for r in results:
         turn = any(r.get(k) in SAME for k in ('turn', 'replay', 'whole'))
         good_orders, good_turns = good_orders + (r['orders'] in SAME), good_turns + turn
@@ -314,10 +319,11 @@ def main(argv: list[str]) -> int:
             continue
         if r['orders'] not in SAME:
             print(f'{r["t"]:4} orders {r["kinds"]}{" (a click ended the turn)" if r["turned"] else ""}: {r["orders"][:300]}')
-        if not turn:
+        if not turn and not (a.orders_only and r['turn'] == NO_TURN):
             print(f'{r["t"]:4} turn: {r.get("whole", r.get("replay", r["turn"]))[:300]}')
     if not a.json:
         print(f'{a.series.name}: {len(results)} turns, equal after the orders {good_orders}, after the turn {good_turns}'
+              + (f' of {len(results) - untold}, {untold} without a recorded turn' if untold else '')
               + (f'; not explained: {", ".join(f"{t}:{kind}" for t, kind in new)}' if new else ''))
     for turn, what in sorted(a.crashes):
         print(f'{turn} FAILED {what}', file=sys.stderr if a.json else sys.stdout)
