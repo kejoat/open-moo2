@@ -342,6 +342,7 @@ a ship that stood in the list when the screen opened only at OK (*verified* 2026
 (*verified* 2026-12-29, a prepared save) the original refuses a new ship with the notice E 0x21A also after a listed one was taken out on the same visit.
 Every ship made also raises the number in the names (Tactical Combat off) and, when its record lies behind them, the count of ships; taking it out or CANCEL takes neither back.
 **A ship behind a moved pair** (item and repeat marker, "Editing"): 1.31 loses the item and forgets its record, which stays "under construction" (mode 6) in no list, also after CANCEL.
+A refit lost there stays "under refit" (mode 4) in the same way (*verified* 2026-12-29, saves).
 **After the notice** about a ship that was not added (no record, no yard) the original goes on as if it had been: the picked line is put down, and behind "no yard" REPEAT BUILD leaves its marker alone at the end
 of the list, as after the NO about a person (*verified* 2026-12-29, pictures and saves). Only the notice about the largest hull class (-16) leaves the pick and
 REPEAT BUILD as they were (*verified* 2026-12-29). Its line is dim without a yard and gets bright when a colony, outpost or transport ship clicked before stands in the slot (*verified* 2026-12-29). The notice speaks of the technology, although the line is only there with it; the Remake says that the yard is missing (0x237). Classic does the same.
