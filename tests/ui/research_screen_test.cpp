@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "click_parts.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -593,4 +594,45 @@ TEST_CASE("research: Enter on the arrow of a list goes on to its last page, and 
     CHECK(page() == -1);
     CHECK(play.screen->marked() == head);
     CHECK(play.field == -1);
+}
+
+// Seen in the original on 2026-12-29 (#2437): what lies under the pointer at the release counts, whatever was pressed.
+TEST_CASE("research box: Classic's click is one of the place it ends on", "[ui][research][classic][clicks]") {
+    Box box("research-parts");
+    box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}});
+    box.load();
+    constexpr render::Point kBeside{20, 200}, kLine{200, 60}, kHeader{103, 31};
+    const render::Point cancel{ui::kResearchCancelRect.x + 5, ui::kResearchCancelRect.y + 5};
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        const auto slid = [&](render::Point from, render::Point to) {
+            std::string out;
+            ui::ScreenStack stack;
+            stack.set_original_keys([classic] { return classic; });
+            auto made = std::make_unique<ui::ResearchBoxScreen>(box.art, box.view);
+            made->set_pick_handler([&out](std::uint8_t, std::uint16_t) {
+                out += "picked ";
+                return ui::Transition::stay();
+            });
+            const ui::ResearchBoxScreen& s = *made;
+            stack.push(std::move(made));
+            test::mouse_part(stack, test::MouseType::mouse_down, from);
+            test::mouse_part(stack, test::MouseType::mouse_move, to);
+            test::mouse_part(stack, test::MouseType::mouse_up, to);
+            for (int n = 0; n < 200 && !stack.finished(); ++n) {
+                stack.tick();
+            }
+            if (stack.finished()) {
+                return out + "closed";
+            }
+            return out + (s.state().list ? "list" : "");
+        };
+        CHECK(slid(kBeside, cancel) == (classic ? "closed" : ""));
+        CHECK(slid(kLine, cancel) == (classic ? "closed" : ""));
+        CHECK(slid(cancel, kHeader) == (classic ? "list" : ""));
+        CHECK(slid(cancel, kLine) == (classic ? "picked " : ""));
+        CHECK(slid(kLine, kBeside).empty());
+        CHECK(slid(cancel, cancel) == "closed");
+        CHECK(slid(kLine, kLine) == "picked ");
+    }
 }

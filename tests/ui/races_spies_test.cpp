@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -480,4 +481,24 @@ TEST_CASE("races screen: the question at the pointer has the size of the pointer
     stack.set_pointer_size(300);
     races.draw_over_held(drawn);
     CHECK(races.state().pointer_size == 300);
+}
+
+// Seen in the original on 2026-12-29 (#2437): an empire with a lit button and the spies count at the release.
+TEST_CASE("races screen: Classic's empires and spies count when the button is let go", "[ui][races][classic][clicks]") {
+    const auto with_mode = [](bool report) {
+        return [report](ui::ScreenStack& stack) {
+            const auto asked = std::make_shared<Asked>();
+            auto made = open(with_spies(), *asked);
+            const ui::RacesScreen& s = *made;
+            stack.push(std::move(made));
+            if (report) {
+                const render::Point at{kReport.x + 5, kReport.y + 5};
+                openmoo2::test::mouse_part(stack, openmoo2::test::MouseType::mouse_down, at);
+                openmoo2::test::mouse_part(stack, openmoo2::test::MouseType::mouse_up, at);
+            }
+            return [asked, &s] { return std::to_string(asked->all.size()) + (s.state().carried ? " carried" : ""); };
+        };
+    };
+    openmoo2::test::counts_at_release("empire", with_mode(true), {60, 80}, {620, 460});
+    openmoo2::test::counts_at_release("spies", with_mode(false), {177, 108}, {620, 460});
 }
