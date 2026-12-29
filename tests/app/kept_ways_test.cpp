@@ -3,6 +3,8 @@
 // When a state lies on the way to another one (docs/design/kept-games.md "On the way"): branches and attempts of a
 // campaign (#1575), and players who save, load, branch and change games at random. Synthetic games only.
 #include <algorithm>
+#include <array>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdint>
@@ -465,10 +467,12 @@ TEST_CASE("kept games: the end of a map that was won is no lost attempt (#1575)"
     }
 }
 
-TEST_CASE("kept games: whatever a player does, no end of a way is lost beyond the limit (#1575)",
-          "[app][saves][kept][campaign]") {
+// A case for each of the five players (#2397): `Seed` also gives the random numbers.
+TEMPLATE_TEST_CASE_SIG("kept games: whatever a player does, no end of a way is lost beyond the limit (#1575)",
+                       "[app][saves][kept][campaign]", ((unsigned Seed), Seed), 1, 2, 3, 4, 5) {
     std::size_t at_the_limit = 0, kept_in_all = 0;
-    for (unsigned seed = 1; seed <= 5; ++seed) {
+    {
+        const unsigned seed = Seed;
         std::mt19937 random(seed);
         const auto draw = [&random](unsigned below) { return static_cast<int>(random() % below); };
         Player p("openmoo2-kept-random");
@@ -615,9 +619,11 @@ TEST_CASE("kept games: whatever a player does, no end of a way is lost beyond th
             kept_in_all += app::kept_files(p.g.root).size();
         }
     }
-    // The players did what is asked about.
-    CHECK(at_the_limit > 8);
-    CHECK(kept_in_all > 200);
+    // The player did what is asked about. Each has his share: together more than 8 times at the limit and 200 kept
+    // states, as the one case of all five asked before. The fourth one, never comes to the limit.
+    constexpr std::array<std::size_t, 5> kAtTheLimit{3, 1, 3, 0, 2};
+    CHECK(at_the_limit >= kAtTheLimit[Seed - 1]);
+    CHECK(kept_in_all > 40);
 }
 
 TEST_CASE("kept games: the page names the map of a campaign (#1688)", "[app][saves][kept][campaign]") {
