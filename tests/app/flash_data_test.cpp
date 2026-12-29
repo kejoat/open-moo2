@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// No screen that moves may flash (#2408): people with photosensitive epilepsy play, too. The program runs each of them
-// for some seconds, and flash_check.hpp looks at every picture. The check itself is tested with made-up flashes first.
-// Data-gated part: MOO2_LBX_DIR names the data folder, OPENMOO2_SPEECH_SAVE a save, OPENMOO2_TACTICAL_BATTLES the
-// folder of recorded battles.
+// No screen that moves shows a single dark or light picture that does not belong to it (#2408). The program runs each
+// of them for some seconds, and flash_check.hpp looks at every picture. The check itself is tested with made-up flashes
+// first. Data-gated part: MOO2_LBX_DIR names the data folder, OPENMOO2_SPEECH_SAVE a save, OPENMOO2_TACTICAL_BATTLES
+// the folder of recorded battles.
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -32,7 +32,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr int kTicks = 60;  // a second
-constexpr double kHarmful = 0.25;
+constexpr double kMostOfView = 0.25;
 constexpr double kBlink = 0.02;  // of the whole picture's light, by one picture alone
 
 // Two seconds of a dark picture in which the part `width` x `height` has the shade `shade(picture)`.
@@ -94,7 +94,7 @@ void judge(const std::string& name, const test::FlashCheck& check, int count) {
                              check.pictures(), check.moved(), check.worst(), check.blink());
     CHECK(check.moved() > 2);  // or nothing was looked at
     CHECK(check.pictures() == count);
-    CHECK(check.worst() < kHarmful);
+    CHECK(check.worst() < kMostOfView);
     CHECK(check.blink() < kBlink);
 }
 
@@ -122,8 +122,8 @@ TEST_CASE("flashes: made-up ones are found, and what is none is not", "[app][fla
     // A small lamp may blink; a larger one in the corner of the eye not.
     const auto lamp = made_up(60, 60, [](int n) { return n % 12 < 6 ? 160 : 40; });
     CHECK(lamp.worst() > 0);
-    CHECK(lamp.worst() < kHarmful);
-    CHECK(made_up(200, 100, [](int n) { return n % 12 < 6 ? 160 : 40; }).worst() > kHarmful);
+    CHECK(lamp.worst() < kMostOfView);
+    CHECK(made_up(200, 100, [](int n) { return n % 12 < 6 ? 160 : 40; }).worst() > kMostOfView);
     // A fade and a flicker below a tenth are no flashes.
     const auto fade = made_up(640, 480, [](int n) { return 40 + n; });
     CHECK(fade.worst() == 0);

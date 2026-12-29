@@ -1,10 +1,15 @@
-# Pictures at an even pace, and no flashes (#2408)
+# Pictures at an even pace (#2408)
 
 A monitor with a variable refresh rate (G-SYNC, FreeSync) shows a picture when the program hands one over. When the time between two of them
 jumps, its rate jumps too, and many screens, OLED most of all, change their brightness a little with it: the whole picture flickers faintly.
-Confirmed on such a monitor on 2026-12-29: without the variable rate the flicker was gone. For people with photosensitive epilepsy that is
-more than a nuisance. The program solves it by itself, in both modes: it asks nobody to change a setting and changes none of the computer's.
-What is seen, how fast it moves and what the rules do stay as they were.
+Confirmed on such a monitor on 2026-12-29: without the variable rate the flicker was gone. The program solves it by itself,
+in both modes: it asks nobody to change a setting and changes none of the computer's.
+
+Animations, films and fades keep their pictures and their pace: the game's clock works as before. What a player can see besides the even pace:
+
+- a fade of a scene in the player's own picture shows all its steps; the graphics card dims it, and a colour can differ by 1 of 255 from the picture the program would have dimmed itself;
+- after another size of the window the last picture is stretched for a moment;
+- the Remake has no black picture any more where a turn has nothing to show between two windows (#2472).
 
 ## Two threads
 
@@ -58,9 +63,9 @@ sends nothing at all: the graphics card shows less of the picture's light, so ev
 the times between two pictures were, how many missed a turn, and what the longest one was made of. `--refresh N` makes it a monitor with N pictures a second. A normal run logs the same
 lines at the level `debug`.
 
-## Flashes
+## Single dark or light pictures
 
-`tests/flash_check.hpp` looks at a row of pictures after the guideline WCAG 2.3.1 (more than three flashes a second over a quarter of a view), and more strictly for a whole picture that is
+`tests/flash_check.hpp` looks at a row of pictures for places that go light and dark more than three times a second (counted as in WCAG 2.3.1, over a quarter of a view), and for a whole picture that is
 lighter or darker for a tenth of a second or less than before and after. `tests/app/flash_data_test.cpp` first finds made-up flashes, then runs the menu, the map, an audience, a turn, a battle, the news and the invaders.
 `tests/app/beside_run_test.cpp` runs the whole program beside its window, without a screen, and looks at every picture of the window: a turn that takes long, two other sizes, a council in the
 player's own picture.
