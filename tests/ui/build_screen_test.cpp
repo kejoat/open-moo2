@@ -781,6 +781,13 @@ TEST_CASE("build screen: REFIT without a design of the hull class goes to the de
     CHECK(ask.next->handle(click(360, 310)).kind == ui::Transition::Kind::pop);
     CHECK(screen.editor().in_queue(-107));
     CHECK(sent.empty());
+    // Escape asks, too; the panel tells about the first item then, not about the line under the pointer (#2348).
+    screen.look_back({300, 365});
+    REQUIRE(screen.state().queue_slot == 1);
+    const ui::InputEvent escape{.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape};
+    REQUIRE(screen.handle(escape).kind == ui::Transition::Kind::push);
+    CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
+    CHECK(screen.state().queue_slot == -1);
     art->confirm = nullptr;         // OK would ask about the trade goods at the head
     (void)press(screen, 590, 455);  // OK
     REQUIRE(sent.size() == 1);
@@ -1891,12 +1898,11 @@ TEST_CASE("build screen: under a box opened by a key the panel tells about the f
                     : ui::Transition::stay();
     });
     constexpr render::Point kSecond{300, 365};
-    const ui::InputEvent escape{.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape};
-    for (const ui::InputEvent& pressed : {key('b'), key('r'), escape}) {  // BUY, REFIT unknown, CANCEL with a refit
-        CAPTURE(static_cast<int>(pressed.character));
+    for (const char pressed : {'b', 'r'}) {  // BUY; REFIT without its technologies
+        CAPTURE(pressed);
         screen.look_back(kSecond);
         REQUIRE(screen.state().queue_slot == 1);
-        REQUIRE(screen.handle(pressed).kind == ui::Transition::Kind::push);
+        REQUIRE(screen.handle(key(pressed)).kind == ui::Transition::Kind::push);
         CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
         CHECK(screen.state().queue_slot == -1);
         screen.look_back(kSecond);  // the box is gone
