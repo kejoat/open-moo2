@@ -205,6 +205,7 @@ void ScreenStack::forget_press() {
     holding_ = false;
     kept_.reset();
     slide_.reset();
+    scene_press_.reset();
     for (const auto& screen : screens_) {
         screen->press_lost();
     }
@@ -585,6 +586,12 @@ void ScreenStack::pass_on(const InputEvent& event) {
                std::exchange(swallow_release_, false)) {
         return;
     }
+    // Classic: a click that has ended a film or a scene does nothing in the window that follows (take_scene_press).
+    if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && std::exchange(scene_press_, {}) &&
+        original() && waits_everywhere()) {
+        slide_.reset();
+        return;
+    }
     // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
     if (e.type == InputEvent::Type::mouse_down) {
         const auto pressed = e.button == MouseButton::left ? button_at(pointer_) : std::nullopt;
@@ -593,6 +600,8 @@ void ScreenStack::pass_on(const InputEvent& event) {
         if (e.button == MouseButton::left) {
             slide_ = holding_ ? std::nullopt : std::optional{e.pos};
             fields_at_press_ = button_fields();
+            message_at_press_ = message_open();
+            scene_press_ = original() && !waits_everywhere() ? std::optional{ticks_} : std::nullopt;
             held_from_ = pointer_;
             slide_screen_ = screens_.back().get();
             on_bar_ = original() && !holding_ && screens_.back()->press_use(e.pos, e.button) == PressUse::follows;
@@ -622,13 +631,11 @@ void ScreenStack::pass_on(const InputEvent& event) {
             const auto under = button_at(pointer_);
             // Nor one that the press itself has brought: a question under the finger, the window behind a warning. One
             // click is one step, as in the original.
-            // Classic only where the press met no field at all (a message, a greeting) and for a message the press has
-            // opened (the red box of the planets list stays, #2054): the rest was not measured.
-            const auto everywhere = [](const render::Rect& field) { return field.contains(kFarOff); };
+            // Classic only where the press met no field at all and for a message this click has opened: the red boxes
+            // of the planets list (#2054) and of the ship design (#2437) stay, seen in the original.
             const bool appeared =
                 under &&
-                (original() ? fields_at_press_.empty() || (everywhere(under->button.field) &&
-                                                           std::ranges::none_of(fields_at_press_, everywhere))
+                (original() ? fields_at_press_.empty() || (message_open() && !message_at_press_)
                             : std::ranges::find(fields_at_press_, under->button.field) == fields_at_press_.end());
             if (under && !appeared && !(under->button.own && under->button.field.contains(press))) {
                 click_at_pointer(e);
@@ -1104,10 +1111,38 @@ std::vector<render::Rect> ScreenStack::button_fields() const {
     if (top.live_box() && screens_.size() > 1) {
         add(*screens_[screens_.size() - 2]);
     }
-    if (original() || (access_look().large_boxes && top.inner_box())) {
+    const bool waits = original() && waits_everywhere();
+    if (waits || (access_look().large_boxes && top.inner_box())) {
         out.push_back(held_everywhere().field);
     }
     return out;
+}
+
+bool ScreenStack::waits_everywhere() const {
+    return screens_.back()->press_use(kFarOff, MouseButton::left) == PressUse::waits;
+}
+
+bool ScreenStack::message_open() const {
+    return std::ranges::any_of(screens_.back()->held_buttons(),
+                               [](const HeldButton& b) { return b.field.contains(kFarOff); });
+}
+
+void ScreenStack::take_scene_press() {
+    if (!down_[static_cast<std::size_t>(MouseButton::left)]) {
+        scene_press_.reset();  // let go during a fade
+    }
+    if (!scene_press_ || !original() || ticks_ - *scene_press_ < kSceneEndTicks || !waits_everywhere()) {
+        return;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "screen '{}': the button held since the scene before counts here",
+                       screens_.back()->name());
+    scene_press_.reset();
+    slide_ = screens_.back()->in_frame(pointer_);
+    slide_screen_ = screens_.back().get();
+    held_from_ = pointer_;
+    fields_at_press_ = button_fields();
+    message_at_press_ = message_open();
+    on_bar_ = false;
 }
 
 // Whether a click there ends the turn: on the top screen, or beside a live box, which passes the click on.
@@ -1328,6 +1363,7 @@ void ScreenStack::tick() {
     if (finished() || phase_ != Phase::none) {
         return;
     }
+    take_scene_press();
     tell_fresh();
     if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
         tick_under_box();
@@ -1499,6 +1535,9 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     const render::Point p = unzoomed(at);
     if (!clicking_ && ignores_click(p)) {
         return ClickSound::none;
+    }
+    if (scene_press_ && original() && waits_everywhere()) {
+        return ClickSound::none;  // its release does nothing
     }
     // Beside a live box the screen below gets the click (button_at).
     if (const auto live = top.live_box();

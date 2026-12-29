@@ -11,8 +11,10 @@
 #include <vector>
 
 #include "../formats/smk_builder.hpp"
+#include "click_parts.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/ui/event_clip_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -781,4 +783,106 @@ TEST_CASE("video options: skip-intro, mute and the letterbox of the Remake", "[a
     const auto bad = parse({"--classic", "--video-letterbox"});
     CHECK(bad.error.find("Remake") != std::string::npos);
     CHECK(parse({"--video-letterbox", "--classic"}).error.find("Remake") != std::string::npos);
+}
+
+// Seen in the original on 2026-12-29 (#2437): a film ends at the press, whichever button it is.
+TEST_CASE("films: a press ends them in Classic, too, not the release", "[ui][video][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    using Type = ui::InputEvent::Type;
+    for (const auto button : {ui::MouseButton::left, ui::MouseButton::right}) {
+        CAPTURE(static_cast<int>(button));
+        audio::NullSink sink;
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        stack.push(std::make_unique<openmoo2::test::Ground>());
+        auto made = std::make_unique<ui::VideoSequenceScreen>(
+            std::vector<ui::VideoStep>{{.clip = "B"}, {.clip = "C"}},
+            loader_for({{"B", make_clip(30)}, {"C", make_clip(30)}}, sink), ui::VideoFit::native);
+        const ui::VideoSequenceScreen& films = *made;
+        stack.push(std::move(made));
+        REQUIRE(films.current()->name() == "B");
+        mouse_part(stack, Type::mouse_down, {300, 200}, button);
+        CHECK(films.current()->name() == "C");
+        mouse_part(stack, Type::mouse_up, {300, 200}, button);
+        CHECK(films.current()->name() == "C");
+        stack.push(std::make_unique<ui::EventClipScreen>(nullptr, open_clip(make_clip(30), sink)));
+        REQUIRE(stack.size() == 3);
+        mouse_part(stack, Type::mouse_down, {300, 200}, button);
+        CHECK(stack.size() == 2);
+        mouse_part(stack, Type::mouse_up, {300, 200}, button);
+        CHECK(films.current()->name() == "C");
+    }
+}
+
+// Seen in the original on 2026-12-29 (#2437): the box after a film opens 0.3 s after the press. A click over the film
+// is none of the box; a button still held then clicks it when it is let go.
+TEST_CASE("film and box: the click that ends the film leaves the box open", "[ui][video][chain][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    using Type = ui::InputEvent::Type;
+    const auto left_open = [](bool classic, bool chain, int held) {
+        audio::NullSink sink;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<openmoo2::test::Ground>());
+        const auto film = [&sink]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::EventClipScreen>(nullptr, open_clip(make_clip(300), sink));
+        };
+        const auto box = []() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::NoticeBoxScreen>(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+        };
+        if (chain) {
+            stack.push(std::make_unique<ui::ScreenChain>(std::vector<ui::ScreenChain::Stage>{film, box}));
+        } else {
+            stack.push(box());
+            stack.push(film());
+        }
+        mouse_part(stack, Type::mouse_down, {300, 200});
+        for (int t = 0; t < held; ++t) {
+            stack.tick();
+        }
+        mouse_part(stack, Type::mouse_up, {300, 200});
+        const bool open = stack.size() == 2;
+        if (open) {  // the next click is the box's own
+            mouse_part(stack, Type::mouse_down, {300, 200});
+            CHECK((stack.size() == 2) == (classic || !chain));  // the Remake's chain hears the press
+            mouse_part(stack, Type::mouse_up, {300, 200});
+            CHECK(stack.size() == 1);
+        }
+        return open;
+    };
+    for (const bool chain : {true, false}) {
+        CAPTURE(chain);
+        CHECK(left_open(true, chain, 0));
+        CHECK(left_open(true, chain, 6));
+        CHECK_FALSE(left_open(true, chain, 40));
+        CHECK(left_open(false, chain, 6));
+        CHECK(left_open(false, chain, 40));
+    }
+}
+
+// The Remake's right button never closed it; Classic's does, when it is let go (#2437).
+TEST_CASE("film and box: the right button closes the box in Classic only", "[ui][video][chain][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    using Type = ui::InputEvent::Type;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        audio::NullSink sink;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<openmoo2::test::Ground>());
+        stack.push(std::make_unique<ui::ScreenChain>(std::vector<ui::ScreenChain::Stage>{
+            [&sink]() -> std::unique_ptr<ui::Screen> {
+                return std::make_unique<ui::EventClipScreen>(nullptr, open_clip(make_clip(30), sink));
+            },
+            []() -> std::unique_ptr<ui::Screen> {
+                return std::make_unique<ui::NoticeBoxScreen>(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+            }}));
+        mouse_part(stack, Type::mouse_down, {300, 200});
+        mouse_part(stack, Type::mouse_up, {300, 200});
+        REQUIRE(stack.size() == 2);
+        mouse_part(stack, Type::mouse_down, {300, 200}, ui::MouseButton::right);
+        CHECK(stack.size() == 2);
+        mouse_part(stack, Type::mouse_up, {300, 200}, ui::MouseButton::right);
+        CHECK(stack.size() == (classic ? 1U : 2U));
+    }
 }
