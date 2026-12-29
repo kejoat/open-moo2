@@ -71,6 +71,7 @@ A ± on the page is always the range of 19 of 20 cases, about two standard error
 |---|---|
 | the other seven repairs of the computer players' plans (`fix.ai.better_shield`, `design_rival`, `strong_ships` and others, #1725) | together no difference beyond chance in 144 pairs. `better_shield` alone was at its edge (5 ±4 percent fewer people) and that was gone beside the others. Table in [`rule-options.md`](rule-options.md) |
 | `opt.colony.repeat_settlement_base` (#2282) | computer empires never repeat an order, so their strength does not change; read in the code, not measured |
+| `fix.diplomacy.person_after_computer` (#2400) | marked `unknown`. It counts only in a game that goes on after somebody has left, whose empire the computer plays: that empire comes to like a person through treaties, which is easier for the person. Not measured |
 | `fix.colony.garrison_limit` (#773) | marked `unknown`. 3.1 fewer colonies in 24 pairs, one standard error 1.7: no clear difference, and nearly all of it from one of three starts |
 | `opt.combat.computer_destroys_planets` | a choice, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
 | `opt.newgame.room_for_ships` | on at first, for games with many stars or empires; what it does to the difficulty was not measured |
