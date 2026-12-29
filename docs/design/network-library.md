@@ -1,13 +1,14 @@
 # The library for the connection: check and trial (issue #2457, network play step 4)
 
-Status 2026-12-29: **part A, read; part B, the trial, is running.** The library is no part of the game, and `vcpkg.json` does not name it. What was decided: GameNetworkingSockets behind an interface of our own,
-tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial.
+Status 2026-12-29: **read and tried out; whether it becomes part of the game is a question to the owner.** The library is no part of the game, and `vcpkg.json` does not name it. What was decided: GameNetworkingSockets behind an interface of our own,
+tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial (section 10).
 
 ## 1. In short
 
 - The library is alive, small enough and freely licensed. It has no known open hole.
 - **Its open version cannot prove who is at the other end** (section 4). It encrypts, but somebody in the middle could read along. A second, small layer of ours has to close that, with the standard functions of the
   encryption library.
+- Tried: two programs played whole games over it, on good and bad lines, and the game stayed the same byte for byte. Somebody in the middle read everything with the library alone and nothing with our layer.
 - For that layer we need functions that libsodium has and OpenSSL and Windows' own BCrypt lack. That decides the choice: **libsodium**.
 - Without its part for routers (`ice` off) it sends nothing by itself.
 
@@ -47,6 +48,8 @@ nothing he understands, so he waits for his own time limit (`99d725bf6`). Our 15
 - So by default it accepts everybody (`IP_AllowWithoutAuth` = 2), and refusing the others means that nobody can connect.
 - Its header names "a shared secret" as a way out. There is **no** function that takes one, and none that gives a number of the connection that both sides could compare.
 
+Tried: a small program between two ends, an ordinary user of the library, read a message in plain bytes. Both ends saw an encrypted, healthy connection.
+
 So the code word cannot be proved "with means of the library", as [`network-steps.md`](network-steps.md) had hoped. Sending the word through the connection does not help: whoever is in the middle passes it on.
 
 **What closes the gap:** both sides turn the short code word into a strong common key, without sending the word or anything it could be guessed from, and encrypt every packet with that key once more. The method has a name and a public
@@ -63,10 +66,12 @@ Only standard functions are put together: libsodium's ristretto255, SHA-512 and 
 | Published holes in 2026 | 0 | 76 | repaired by Windows itself; the curves would come from old code inside the network library |
 | Versions in 2026 | 3 | 6 of the 3.5 row | none for us |
 | Support by the network library | yes, tested in every run; not in vcpkg's recipe, so we need one of our own (we have six) | the preset one | yes, newer and less used |
-| Needs | a processor with AES, PCLMUL and AVX (Intel since 2011, AMD since 2011); else no connection is possible | any | any |
+| Size with the network library, Windows (packed) | 2.2 MB (1.0 MB) | 6.2 MB (2.4 MB) | not built |
+| The same, Linux | 4.1 MB (1.8 MB) | 9.6 MB (3.7 MB) | - |
+| Needs | a processor with AES, PCLMUL and AVX (read in both sources), else no connection is possible: nearly all since 2011, but some Pentium and Celeron until about 2020 have no AVX (general knowledge, not looked up) | any | any |
 | Looked after by | one person, very well known | a foundation | Microsoft |
 
-**Recommendation: libsodium.** With OpenSSL we would need libsodium as well, or cryptography of our own.
+**Recommendation: libsodium.** With OpenSSL we would need libsodium as well, or cryptography of our own. The sizes are those of a program of a few lines, stripped, with everything linked into it.
 
 ## 6. Licences
 
@@ -86,6 +91,9 @@ texts, no legal advice.
 Read in the source of 1.6.1, without `ice`: it opens no port before somebody listens or connects, asks no name server, knows no address of Steam or Valve, writes no file and sends no statistics but to the other end of the connection (how good
 the line is). On Windows it offers its events to the system's own event log for developers, which stays on the computer.
 
+Tried on Linux: every network call of both programs was written down during a game of four turns. There was one UDP socket each and no other address than 127.0.0.1; the same game ran in a room of the system that has no network but the computer
+itself. The guest's socket is open on all addresses of his computer (`0.0.0.0`, a free port), because the library gives no choice there; the host's was on 127.0.0.1 alone. On Windows the calls were not written down.
+
 With `ice` (the way through routers, step 10) it asks the servers for addresses **we** name; its own list is empty. That part stays off until step 10.
 
 ## 8. What an update costs us
@@ -102,10 +110,52 @@ Looked up on 2026-12-29.
 
 | | Good | Missing |
 |---|---|---|
-| **Our own UDP line and libsodium** | the smallest: no protobuf, no abseil. `Channel` already repeats, sorts and joins packets, and the layer of section 4 already encrypts | the brake for a full line; the way through routers (then libjuice: MPL-2.0, C, needs nothing else, 1.7.6 of 2026-11-29) |
+| **Our own UDP line and libsodium** | the smallest: no protobuf, no abseil. `Channel` already repeats, sorts and joins packets, and the layer of section 4 already encrypts | the way through routers (then libjuice: MPL-2.0, C, needs nothing else, 1.7.6 of 2026-11-29) |
 | libdatachannel 0.25.0, MPL-2.0 | compares fingerprints of both ends, so the gap is smaller; goes through routers | the largest of all, with OpenSSL or GnuTLS |
 | yojimbo 1.17.1, BSD-3 | made for games, uses libsodium | wants a server that hands out tickets; no way through routers; one security notice |
 | ENet, MIT | tiny, old | no encryption at all |
 | msquic 2.6.5, MIT | encryption as in browsers | large, 16 security notices, no way through routers |
 
-The first row is a real choice, not only a way out: section 4 makes the library's own encryption the second one, and `Channel` does half of the rest. What is left for the library is the brake, the way through routers and years of use.
+The first row is a real choice, not only a way out: section 4 makes the library's own encryption the second one, and `Channel` does half of the rest. The library has no brake for a full line either: it sends at a fixed rate that we name (256 KiB in a second if we name none; its header says that measuring the line may come one day). What is
+left for the library is the way through routers (step 10), sending again what was lost, and years of use in many games.
+
+## 10. The trial
+
+It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connector` over the library (`library_line`), the layer of the code word (`code_word`), somebody in the middle, and two programs that play. It ran on GitHub's machines (Ubuntu 24.04 with gcc,
+`windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
+
+| What | Line | Result |
+|---|---|---|
+| The code word's numbers | - | equal to those of the draft (section B.3); the neutral point and one that is none are refused |
+| 24 messages of up to 200 KB, both ways | good | 1 s on both systems |
+| the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 6 to 7 s |
+| 24 messages of up to 60 KB | 20 of 100 lost, 1000 ms | 67 to 69 s |
+| Somebody in the middle | library alone | he reads everything, both ends see an encrypted line |
+| Somebody in the middle | with the code word | he sees neither the message nor the word; one changed bit ends the line |
+| Another code word | - | the host sees the wrong try, nothing passes |
+| Nonsense at the host's port, about 150,000 packets in 20 s | good | ten guests one after the other get all their messages; on Linux also with AddressSanitizer in all libraries: no finding |
+
+A whole game: the host plays it alone first; then the two programs play it, and the SHA-256 of the game is compared after every seat and every turn. **They were equal each time.** One percent means one of a hundred packets that each program sends, the delay is for each way.
+
+| Line | Turns | Time | |
+|---|---|---|---|
+| good | 33 (then one of the two has lost his empire) | 51 s | 11 questions of battles answered |
+| 5 % lost, 5 % twice, 10 % late, 50 ms | 12 | 3 min | |
+| 2 % lost, 10 ms, cut after every 300 packets | 12 | 35 s | he came back five times |
+| 20 % lost, 500 ms | 1 | 3 min 20 s | |
+| 1 % lost, 1000 ms | 1 | 2 min 45 s | |
+| 1 % lost, 2000 ms | - | - | **nobody gets in:** the library, the code word and our own first messages need about seven ways there and back, and our 15 seconds end before that |
+| nonsense at the port meanwhile | 8 | 17 s | |
+
+The guest gives more than a hundred orders in a turn and waits for each answer; that is why a slow line takes minutes. A line with 4 seconds there and back is none that people have, so the 15 seconds can stay.
+
+## 11. What step 5 gets from it, and what it has to know
+
+- `library_line.*` and `code_word.*` can become part of `net` after the owner's yes, with a review by somebody who has not written them, random data for the reader of the proof, and an entry in `THIRD_PARTY_NOTICES.md`.
+- The code word goes under the hello, not behind it: `ProvenConnection` is itself a `net::Connection`, so `Channel`, `NetHost` and `NetGuest` do not change. The host sees each wrong try (`wrong()`), which the rule of five tries needs.
+- The rate has to be named. 1 MiB in a second was used here.
+- With static libraries on Windows the build needs `Protobuf_USE_STATIC_LIBS`; vcpkg's own recipe does not set it.
+- Whether Windows asks about the network when a guest connects (his socket is open on all addresses) was not seen: GitHub's machines show no windows. To be looked at in step 5 on a machine for tests.
+
+**Not checked:** a real network, routers and two computers; macOS; processors without AVX; the time a whole build takes longer on our own machines; the library's `ice`; the code word by an outside expert. The library's own code was read in the places named
+here, not as a whole (36,000 lines).
