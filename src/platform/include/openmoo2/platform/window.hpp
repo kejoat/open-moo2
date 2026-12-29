@@ -3,7 +3,8 @@
 #pragma once
 // The game window: SDL window + SDL_Renderer + one streaming RGBA texture for the indexed canvas. Presentation as
 // computed by render::compute_presentation() (ADR 0004): Classic = whole-number factor, nearest neighbour, centred
-// with black bars; Modern = canvas follows the window at a whole-number zoom.
+// with black bars; Modern = canvas follows the window
+// (docs/design/widescreen.md: fill or whole pixel sizes).
 #include <chrono>
 #include <cstdint>
 #include <functional>

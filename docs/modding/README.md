@@ -21,7 +21,7 @@ is the original game and never opens their folder.
 - **Numbers of the rules:** 341 tables with nearly 10,000 numbers: cost and space of parts, damage, buildings, research, growth, chances of
   events, the galaxy, the council, the computer players.
 - **Music and sounds:** WAV, FLAC and OGG files in place of 28 pieces and 51 sounds.
-- Not yet: names, pictures (such files may be in a mod already; they are left out with a note) and scripts (such a mod is refused).
+- Not yet: names, pictures (such files may be in a mod already, pictures in a folder of their own below `pictures/`; they are left out with a note) and scripts (such a mod is refused).
 - Not planned for 1.0: new races, technologies, buildings or ship sizes beside those of the original.
 
 ## What a player can count on

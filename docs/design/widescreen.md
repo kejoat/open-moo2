@@ -548,7 +548,7 @@ frame are continued between their clamps (`make_wide_info_background`).
 - **Technology lists**: the groups keep the pages of the original's layout; a page of the screen shows two or three of them side by side, as many as the
   longest tab needs. With a single page the description gets two thirds of the new columns instead. The picture keeps its size and
   stands in the middle of its box.
-- **Race statistics**: more cards in a row, so from 1032 columns on all eight are seen and MORE is gone. The order is the original's, row by row.
+- **Race statistics**: more cards in a row, so from 1032 columns on all eight are seen and MORE is gone (with more than eight empires it stays). The order is the original's, row by row.
 - **Turn summary**: the messages are broken into lines for the width, so more of them fit on a page.
 - **Reference**: lines of a text get at most 640 pixels, longer ones are hard to read; such a text stands in the middle. A category with more than
   one page of entries shows them in two columns from 1060 on; else the list gets up to 60 pixels, so that no entry is squeezed.
@@ -695,8 +695,8 @@ Nothing is open here (2026-12-26). Where the reason matters:
 - `fill` is the default for new players (Q86, #1055). No strips and no uneven dots: the screens fill the height at whole pixels (S49, [`tall-screens.md`](tall-screens.md)).
 - **Kept as they are (S65):** the added columns of the colonies and the planets list, those of ship design, the building list in two columns, and the armies at the edges of
   ground combat. The added columns follow the widescreen setting and have no switch of their own.
-- **Changed after the same decision:** the leaders screen has a wider star map with names and a card (S70, #469); the bottom panel of the battle has windows with more information, each with
-  its own switch (S68, #468).
+- **Changed after the same decision:** the leaders screen has a wider star map with names and a card (S70, #469); the bottom panel of the battle has windows with more information, the tiles,
+  with one switch, `battle_tiles` (S68, #468).
 - The map scrolls when the pointer touches the window's edge: a setting, off at first (#437).
 - The colonies list can also be sorted by morale, growth, distance and people (S64, #436).
 - Council, audience, news and the invaders' room fill the height and stand in a frame, or in a picture of the player's own ("The painted scenes"; S74, S115; #617, #618, #904).

@@ -77,7 +77,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 [ADR 0005](decisions/0005-architecture-and-determinism.md); the namespace is `openmoo2::<layer>`, headers are
 `openmoo2/<layer>/...`:
 
-`core` (0) < `formats` (1) < `sim`, `package` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `audio` (4) <
+`core` (0) < `formats` (1) < `sim`, `package`, `scripting` (2) < `content`, `save`, `campaign`, `mods` (3) < `editor`, `render`, `audio` (4) <
 `ui`, `platform`, `net` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
 `platform` (#61; the screen structure: [`design/ui-screens.md`](design/ui-screens.md)). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
@@ -101,7 +101,7 @@ from the register. It does not compare most labels of the rows, worked examples 
 - `openmoo2`: the game program. It starts in the main menu; without game data a person first gets the import screen
   ([`installation.md`](installation.md)), and a headless or scripted run shows a test picture. `--load SAVEn.GAM` opens
   a save and plays on from it (pictures from `--data DIR` or the importer's default folder). `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
-  the default, Remake = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
+  the default, Remake = the picture fills the window (`widescreen` in [`configuration.md`](configuration.md): `fill` enlarges 480 rows by any factor, `crisp` uses whole pixel sizes, `off` is 640x480 with bars).
   `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
   the 640x480 screen as PNG at the end (game data: never commit it); `--input-script FILE` and `--snap-at TICK PATH`
   (headless only) feed scripted keys/clicks at ticks and take screenshots at ticks for navigation tests, see
@@ -127,8 +127,9 @@ from the register. It does not compare most labels of the rows, worked examples 
 
 ## Tests
 
-Catch2 3 (`tests/<module>/*_test.cpp`, picked up automatically, one executable `openmoo2_tests`), plus ctest entries
-`layer_check` and `smoke_openmoo2_*` (the real programs, headless, a few frames). Tests never play sound or open a
+Catch2 3 (`tests/<module>/*_test.cpp`, picked up automatically, one executable `openmoo2_tests`; `openmoo2_script_refusal_tests` and
+`openmoo2_sound_thread_tests` replace the memory functions and are programs of their own), plus ctest entries such as
+`layer_check`, `mode_check`, `save_field_tables` and `smoke_openmoo2_*` (the real programs, headless, a few frames). Tests never play sound or open a
 visible window: `SDL_VIDEO_DRIVER=offscreen`, `SDL_AUDIO_DRIVER=dummy` are set per test.
 
 Data-gated tests skip without the player's data: `MOO2_LBX_DIR` (LBX round trip), `MOO2_SAVE_DIR` (save round trip; set it before configuring to also register the
@@ -196,11 +197,11 @@ Nothing is published, no tag, no release: releases happen only on the owner's wo
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified locally with the
-commands above). Jobs: `changes`, `guard` (no game data), `tests (python)` (incl. the layer check), `format` (clang-format 21), `linux`
+commands above). Jobs: `changes`, `guard` (no game data, licence headers), `tests (python)` (incl. the checks of layers, modes, empire numbers, rules and the fix register), `format` (clang-format 21), `linux`
 (`linux-clang-sanitize`, `linux-gcc-release`, `linux-gcc-debug`), `windows` (`windows-debug`, and the small program
 `openmoo2_reader_tests` from `windows-checked`), and the required `gate`. `macos.yml` tries once a week whether it
-compiles on macOS. Linux jobs run on the
-shared self-hosted runners when the repository variable `USE_SELF_HOSTED` is `true`, else on `ubuntu-24.04`
+compiles on macOS. `linux-clang-sanitize` runs on the
+shared self-hosted runners when the repository variable `USE_SELF_HOSTED` is `true`, else on `ubuntu-24.04` as the two gcc jobs always do
 ([`ci-runners.md`](ci-runners.md)); Windows on the self-hosted
-one while `USE_SELF_HOSTED_WINDOWS` is `true`, else on `windows-latest`. sccache and the vcpkg binary cache are used on
-hosted runners. Docs-only pushes skip the build jobs.
+one while `USE_SELF_HOSTED_WINDOWS` is `true`, else on `windows-latest`. sccache and the vcpkg caches are used
+everywhere (on our machines on their own disk). A push that changes only `**/*.md`, `docs/**` or `website/**` starts no run.
