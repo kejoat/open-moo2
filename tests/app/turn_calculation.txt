@@ -72,6 +72,7 @@ recommended fix.design.refit_condition
 recommended fix.design.refit_value
 recommended fix.design.research_prices
 recommended fix.design.tech_of_player_zero
+recommended fix.diplomacy.council_memory
 recommended fix.diplomacy.counter_overflow
 recommended fix.diplomacy.demand_dear_tech
 recommended fix.diplomacy.exchange_demanded_tech
@@ -112,6 +113,7 @@ recommended fix.galaxy.neighbour_promise
 recommended fix.invaders.bomb_arc
 recommended fix.invaders.counts_less
 recommended fix.invaders.tables_in_save
+recommended fix.invaders.waves_go_on
 recommended fix.leaders.captured_on_the_way
 recommended fix.leaders.discovery_first
 recommended fix.leaders.gone_stays_gone
@@ -258,6 +260,7 @@ none -fix.design.refit_condition
 none -fix.design.refit_value
 none -fix.design.research_prices
 none -fix.design.tech_of_player_zero
+none -fix.diplomacy.council_memory
 none -fix.diplomacy.counter_overflow
 none -fix.diplomacy.demand_dear_tech
 none -fix.diplomacy.exchange_demanded_tech
@@ -298,6 +301,7 @@ none -fix.galaxy.neighbour_promise
 none -fix.invaders.bomb_arc
 none -fix.invaders.counts_less
 none -fix.invaders.tables_in_save
+none -fix.invaders.waves_go_on
 none -fix.leaders.captured_on_the_way
 none -fix.leaders.discovery_first
 none -fix.leaders.gone_stays_gone
