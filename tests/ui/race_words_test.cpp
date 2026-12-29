@@ -143,6 +143,25 @@ TEST_CASE("race words: the metal behind the word is as even as beside it", "[ui]
     }
 }
 
+// Changed pictures whose words all cover a corner of the button: known metal lies on one side only.
+TEST_CASE("race words: a word that reaches the button's edge goes too", "[ui][race_words]") {
+    const auto painted = art();
+    for (auto& button : painted->buttons) {
+        std::vector<std::uint8_t> normal, lit;
+        for (std::int32_t y = 0; y < kButton.h; ++y) {
+            for (std::int32_t x = 0; x < kButton.w; ++x) {
+                const bool word = x < 40 && y < 25;
+                normal.push_back(word ? kInk : plate(y));
+                lit.push_back(word ? kGold : 0);
+            }
+        }
+        button = {sprite(std::move(normal)), sprite(std::move(lit))};
+    }
+    for (const ui::PixelImage& bare : ui::bare_race_buttons(*painted)) {
+        CHECK(count(bare, kInk) == 0);
+    }
+}
+
 TEST_CASE("race words: our letters stand dark and lit in the word's place", "[ui][race_words]") {
     const auto painted = art();
     const auto out = ui::with_race_words(painted, words());
