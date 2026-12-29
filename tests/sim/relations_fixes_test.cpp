@@ -872,23 +872,33 @@ TEST_CASE("relations: a small technology is one below a quarter of the middle on
     CHECK_FALSE(dip.small_technology(1, (best + 3) / 4));
     CHECK_FALSE(dip.small_technology(1, best));
     CHECK_FALSE(without.small_technology(1, 0));  // without the option
-    // With three to choose from the middle one is the measure, however far the best stands above it.
-    constexpr std::array<int, 3> kChoice{20, kApp, 50};
-    std::vector<std::int64_t> worth;
-    for (const int app : kChoice) {
-        s->core.players.w8(1, dip::kAppState + app, 1);
-        s->core.players.w8(1, kFieldState + on->research.app_field[static_cast<std::size_t>(app)], 2);
+    // With more to choose from the middle one is the measure, of two in the middle the lower one, however far the best
+    // stands above it.
+    for (const std::vector<int>& choice :
+         {std::vector<int>{kApp, 50}, std::vector<int>{20, kApp, 50}, std::vector<int>{20, kApp, 44, 50}}) {
+        CAPTURE(choice.size());
+        auto more = talks(3, {0});
+        for (const int app : choice) {
+            more->core.players.w8(1, dip::kAppState + app, 1);
+            more->core.players.w8(1, kFieldState + on->research.app_field[static_cast<std::size_t>(app)], 2);
+        }
+        const Diplomacy talk(*more, on->diplomacy, on->research);
+        const Research its(more->core, on->research);
+        REQUIRE(its.selectable_apps(1).size() == choice.size());
+        std::vector<std::int64_t> worth;
+        for (const int app : choice) {
+            worth.push_back(static_cast<std::int64_t>(its.tech_value(1, app, its.rival_tiers(1))));
+        }
+        std::ranges::sort(worth);
+        const std::size_t middle = (choice.size() - 1) / 2;
+        REQUIRE(worth.front() > 0);
+        REQUIRE(worth[middle] >= 8);
+        REQUIRE(worth[middle + 1] >
+                4 * worth[middle]);  // so the next one as the measure would call the middle one small
+        CHECK(talk.small_technology(1, (worth[middle] - 1) / 4));
+        CHECK_FALSE(talk.small_technology(1, (worth[middle] + 3) / 4));
+        CHECK_FALSE(talk.small_technology(1, worth[middle]));
     }
-    REQUIRE(research.selectable_apps(1).size() == kChoice.size());
-    for (const int app : kChoice) {
-        worth.push_back(static_cast<std::int64_t>(research.tech_value(1, app, research.rival_tiers(1))));
-    }
-    std::ranges::sort(worth);
-    REQUIRE(worth[0] > 0);
-    REQUIRE(worth[1] >= 8);
-    REQUIRE(worth[2] > worth[1]);
-    CHECK(dip.small_technology(1, (worth[1] - 1) / 4));
-    CHECK_FALSE(dip.small_technology(1, (worth[1] + 3) / 4));  // also when that is little beside the best
     s->core.players.w8(0, dip::kAppState + kApp, 1);
     s->core.players.w8(0, kFieldState + on->research.app_field[kApp], 2);
     CHECK_FALSE(dip.small_technology(0, 0));  // a person judges for themselves

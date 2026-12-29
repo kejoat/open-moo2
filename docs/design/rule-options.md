@@ -832,12 +832,12 @@ Without it ten worthless ones, given right before a council, make a sure vote (`
 - **Where diplomacy counts a technology:** (1) a gift: one step of the memory of answers and gifts whatever it is worth, and a mood that rises by its tier against the giver's best tier; (2) the council, through both;
   (3) an exchange a person proposes: the mood always rises the same; its list is made by worth and through the memory; (4) a yes to a request: one step; (5) a demand: its worth is taken off already.
 - **The empire's own rating** is the one its research uses to choose (`Research::tech_value`: kind, tier, what it has of that kind, what its rivals have, its character).
-- **A small technology** is worth less than a quarter of the middle one of those the empire could begin to research now, by that rating (`Diplomacy::small_technology`), so the measure grows with the empire. When
+- **A small technology** is worth less than a quarter of the middle one of those the empire could begin to research now, by that rating (`Diplomacy::small_technology`; of two in the middle the lower one), so the measure grows with the empire. When
   nothing is left to research there is none and everything counts whole. The first version compared with the best one; that was wrong: an empire rates its favourite about ten times above the middle one, so three in four of
   the most valuable gifts counted as small, too.
 - **What it does:** as a gift it makes up for refusals but lifts the memory to 1 at most, so any number of them is worth one gift, 20 points of 200 in the council. The mood gets a quarter of its worth (gift: whole
   numbers, so mostly nothing; exchange: 3 instead of 12). What an empire asks for itself is a whole yes, and demands stay as they are. No draw changes; between computer empires nothing changes.
-- **Which gifts are small,** measured 2026-12-29 (10,689 gifts of the most valuable technology a person could give, 10,643 of the least valuable one, one every ten turns to every empire):
+- **Which gifts are small,** measured 2026-12-29, before the lower one of two in the middle became the measure (until then the upper one, so with an even number to choose from a few more were small than now) (10,689 gifts of the most valuable technology a person could give, 10,643 of the least valuable one, one every ten turns to every empire):
 
   | The person has so many to give | most valuable: small | least valuable: small |
   |---|---|---|
