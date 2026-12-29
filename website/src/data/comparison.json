@@ -1090,10 +1090,10 @@
 					"when": "Raid or capture with elite crews",
 					"want": "Both count",
 					"de": {
-						"see": "Überfälle zerstören nie das letzte System eines Schiffs; die Erfahrung der Mannschaft wirkt beim Erobern nicht",
-						"when": "Überfall oder Eroberung mit den besten Mannschaften",
+						"see": "Überfälle zerstören nie das letzte System eines Schiffs; die Erfahrung der Besatzung wirkt beim Erobern nicht",
+						"when": "Überfall oder Eroberung mit den besten Besatzungen",
 						"want": "Beides zählt",
-						"note": "Überfälle treffen nie das letzte heile System; die Mannschaft zählt bei Überfällen, beim Erobern nicht"
+						"note": "Überfälle treffen nie das letzte heile System; die Besatzung zählt bei Überfällen, beim Erobern nicht"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
