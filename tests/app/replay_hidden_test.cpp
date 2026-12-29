@@ -16,7 +16,9 @@
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -183,6 +185,57 @@ TEST_CASE("replay: orders stay hidden behind a change and where the recording be
     CHECK(player->problem().empty());
     CHECK(fleets(player->session(), 0) == before);
     CHECK(player->go_to(3));
+
+    // The beginning is left out (other rule tables): the replay begins at the part.
+    app::ReplayRecord foreign = g.record();
+    foreign.rules_hash = std::string(64, 'a');
+    const auto late = watch(g.s, foreign);
+    CHECK_FALSE(late->notice().empty());
+    CHECK(late->turns() == 3);
+    CHECK(fleets(late->session(), 0) == before);
+}
+
+TEST_CASE("replay: a recording that begins with a loaded save says what is hidden (#1993)",
+          "[app][replay][hotseat][saves]") {
+    Recorded g("openmoo2-replay-hidden-load");
+    const std::string before = fleets(g.s, 0);
+    g.s.comforts.replays = false;  // the save has no recording
+    g.scrap(0);
+    REQUIRE_FALSE(g.s.replay.recording());
+    const std::filesystem::path file = g.s.files->dir() / "HIDDEN.omsave";
+    const std::string error = app::write_game_save(g.s, *g.s.save, file);
+    INFO(error);
+    REQUIRE(error.empty());
+    g.s.comforts.replays = true;
+    app::Options options;
+    options.data_dir = g.s.files->dir().string();
+    const auto map = app::load_into_session(options, g.s, file);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    REQUIRE(g.s.replay.recording());
+    REQUIRE(g.record().entries.size() == 1);
+    CHECK(g.record().entries.front().kind == Kind::hidden);
+    CHECK(fleets(watch(g.s, g.record())->session(), 0) == before);
+}
+
+TEST_CASE("replay: a picture from before an order of the running turn is no reason for a warning (#2220)",
+          "[app][replay][hotseat]") {
+    Recorded g("openmoo2-replay-hidden-log");
+    g.s.replay.load(g.s, {});
+    g.scrap(0);
+    log::Config config;
+    config.read_env = false;
+    config.recent_capacity = 4096;
+    REQUIRE(log::init(config));
+    const auto player = watch(g.s, g.record());
+    while (player->step()) {
+    }
+    CHECK(player->at_end());
+    bool warned = false;
+    for (const std::string& line : log::recent_lines()) {
+        warned = warned || line.find("does not fit the game") != std::string::npos;
+    }
+    CHECK_FALSE(warned);
 }
 
 // In a map of a campaign an order stands in the recording only as what it left: the replay cannot hide it by itself.
