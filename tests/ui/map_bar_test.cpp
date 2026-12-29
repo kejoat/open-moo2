@@ -13,6 +13,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -258,6 +259,71 @@ TEST_CASE("long bar: the help of the original's buttons follows them", "[ui][gal
             REQUIRE_FALSE(help.record_at({x, r.y + r.h / 2}));
         }
     }
+}
+
+TEST_CASE("map bar: the light covers each slanted button up to its joints, at every size (#2432)",
+          "[ui][galaxy][map_bar][mark]") {
+    const auto [canvas, switched] = GENERATE(table<render::Size, bool>({{{640, 480}, true},
+                                                                        {{800, 600}, true},
+                                                                        {{854, 480}, true},
+                                                                        {{1280, 540}, true},
+                                                                        {{1280, 540}, false},
+                                                                        {{1708, 720}, true}}));
+    CAPTURE(canvas.w, canvas.h, switched);
+    Map m(canvas);
+    m.on = switched;
+    ui::Surface surface;
+    surface.set_size(canvas);
+    m.screen.draw(surface);
+    const ui::MarkFields marks = m.screen.mark_fields();
+    MapLayout l = MapLayout::for_canvas(canvas);
+    l.long_bar = m.screen.long_bar();
+    const std::size_t count = l.long_bar ? ui::kLongBar : ui::kPaintedBar;
+    std::vector<MapLayout::BarShape> shapes;
+    for (std::size_t k = 0; k < count; ++k) {
+        shapes.push_back(l.bar_shape(k));
+        const MapLayout::BarShape& s = shapes.back();
+        REQUIRE(s.plate);
+        CHECK(s.area.y == ui::kBarButtonTop + l.extra_rows());
+        CHECK(s.plate->size.w == s.area.w);
+        // From joint to joint in every row, and the dark line of a joint alone between two buttons. Behind the last
+        // one of the left side ZOOM stands.
+        for (std::int32_t y = 0; y < s.area.h; ++y) {
+            const auto inside = [&](const MapLayout::BarShape& b, std::int32_t x) {
+                return x >= b.area.x && x < b.area.x + b.area.w &&
+                       b.plate->bytes.at(static_cast<std::size_t>(y * b.area.w + x - b.area.x)) != 0;
+            };
+            std::int32_t last = s.area.x + s.area.w - 1;
+            while (last > s.area.x && !inside(s, last)) {
+                --last;
+            }
+            std::int32_t first = s.area.x;
+            while (first < last && !inside(s, first)) {
+                ++first;
+            }
+            CHECK(last - first + 1 >= 68);
+            if (k > 0 && k != count / 2) {
+                CAPTURE(k, y, first);
+                CHECK_FALSE(inside(shapes[k - 1], first - 1));
+                CHECK(inside(shapes[k - 1], first - 2));
+            }
+        }
+    }
+    CHECK_FALSE(l.bar_shape(count).plate);
+    // The place that is lit is the shape round the field a click counts in.
+    std::size_t lit = 0;
+    for (const ui::LitPart& part : marks.parts) {
+        if (!part.keeps) {
+            continue;
+        }
+        ++lit;
+        CHECK(part.only);
+        const render::Rect& field = marks.places.at(part.place);
+        CHECK(std::ranges::any_of(shapes, [&](const MapLayout::BarShape& s) { return s.area == part.area; }));
+        CHECK(render::intersect(field, part.area) == field);
+        CHECK(field.w < part.area.w);
+    }
+    CHECK(lit == (l.long_bar ? 4 : 2));  // FLEETS and INFO, DESIGN and CODEX: what this map has
 }
 
 TEST_CASE("long bar: the words about the new buttons", "[ui][galaxy][map_bar]") {
