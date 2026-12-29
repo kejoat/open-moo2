@@ -133,6 +133,8 @@ struct BattleQuestion {
 // for `speech` the number of wordings the scene drew with; for `council` (vote, answer to a ruling) as in
 // sim::CouncilPlan; otherwise the first number is the choice.
 using BattleAnswer = std::pair<int, int>;
+// Does this window only tell something? The others wait for a decision of the player.
+[[nodiscard]] bool only_tells(BattleQuestion::Kind kind) noexcept;
 inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
 
 // The player pairs whose treaties the human has already agreed to break in this turn (the original asks once).

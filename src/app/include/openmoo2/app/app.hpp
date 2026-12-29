@@ -163,6 +163,7 @@ struct CampaignStart;  // the campaign of the running game (app/campaign_game.hp
 struct TurnRecord;     // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
 struct SeatMemory;     // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 class Door;            // the computer that decides, for a person at another one (app/door.hpp)
+class TurnGuests;      // the people at other computers, for a turn that runs here (app/door.hpp)
 
 // How the turn's thread stands when somebody has waited for it (Session::while_turn_runs).
 enum class TurnStands : std::uint8_t {
@@ -416,6 +417,8 @@ struct Session {
     // empty in every game at one computer.
     std::set<std::uint16_t> far_people{};
     std::map<std::uint16_t, save::PersonNumbers> person_numbers{};
+    // There, too: who asks them during a turn (Remake). It stays when another game is loaded, as the people do.
+    std::shared_ptr<TurnGuests> guests{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
     std::shared_ptr<const CampaignGame> campaign{};
     // The one that is being started on the screens of a new game; null = none.

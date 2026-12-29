@@ -4,8 +4,10 @@
 #include "openmoo2/app/net_play.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <format>
 #include <utility>
+#include <variant>
 
 #include "battle_questions.hpp"
 #include "openmoo2/core/log.hpp"
@@ -91,6 +93,7 @@ struct NetHost::Line {
     Hello hello{};
     std::vector<ListDifference> differences{};
     CopyMemory copies{};
+    std::uint32_t last_sent = 0;    // the number of the window or question sent last
     std::optional<Request> held{};  // it waits for its answer; his program asks one after the other
     Millis second = 0;              // the second that is counted, and the requests answered in it
     int in_second = 0;
@@ -114,12 +117,22 @@ struct NetHost::Line {
 struct NetHost::Open {
     sim::PlayerId empire = 0;
     NetQuestion question{};
+    Millis since = 0, until = 0;
+    std::optional<Millis> gone{};  // since when he has no line
+    bool council = false;
     std::optional<std::pair<int, int>> reply{};
+    BattleQuestion of{};  // as the turn has it (takes)
 };
 
-NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<SeatSecret()> secret,
-                 NetPatience patience)
-    : table_(table), list_(std::move(list)), wait_(std::move(wait)), secret_(std::move(secret)), patience_(patience) {
+NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<Millis()> clock,
+                 std::function<SeatSecret()> secret, NetPatience patience)
+    : table_(table),
+      list_(std::move(list)),
+      wait_(std::move(wait)),
+      clock_(std::move(clock)),
+      secret_(std::move(secret)),
+      patience_(patience),
+      games_(table.games()) {
     // Questions count from another number at every start of the program: a guest whose program stayed open would take
     // a question for the one he has answered to the program before, and say the same again unasked (#2377).
     const SeatSecret start = secret_();
@@ -127,7 +140,6 @@ NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<Se
         questions_ = questions_ << 8U | start[n];
     }
     questions_ &= 0x7FFFFFFFU;  // room to count
-    before_questions_ = questions_;
 }
 
 NetHost::~NetHost() {
@@ -148,6 +160,11 @@ void NetHost::take_back(sim::PlayerId empire) {
         line->channel->end(Ended::no_seat);
     }
     seats_.erase(empire);
+    windows_.erase(empire);
+    in_turn_.erase(empire);
+    if (open_ && open_->empire == empire) {
+        open_.reset();  // the turn puts the question anew, here
+    }
     table_.take_back(empire);
 }
 
@@ -187,9 +204,17 @@ void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
     line->channel = std::make_unique<net::Channel>(
         std::move(connection), [self = line.get()](std::uint8_t kind) { return self->room(kind); }, now_);
     if (at_the_door >= kMostAtTheDoor) {
-        OPENMOO2_LOG_WARN("app", "{} connections wait already: one more is refused", at_the_door);
-        line->channel->end(Ended::full);
-        return;
+        // The one who has waited longest without a right first word goes, so there is always a way in for a guest who
+        // comes back.
+        const auto oldest = std::ranges::find_if(lines_, [](const auto& other) {
+            return other->stage == Line::Stage::hello && other->channel->ended() == Ended::no;
+        });
+        OPENMOO2_LOG_WARN("app", "{} connections wait already: one goes", at_the_door);
+        if (oldest == lines_.end()) {
+            line->channel->end(Ended::full);
+            return;
+        }
+        (*oldest)->channel->end(Ended::full);
     }
     send(*line, NetKind::hello, write_hello(own_hello(list_)), now_);
     lines_.push_back(std::move(line));
@@ -197,10 +222,17 @@ void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
 
 void NetHost::pump(Millis now) {
     now_ = std::max(now_, now);
+    while (auto line = next_ ? next_() : nullptr) {
+        arrived(std::move(line), now_);
+    }
     for (std::size_t n = 0; n < lines_.size(); ++n) {
         look_after(*lines_[n], now_);
     }
     forget_ended();
+    tell_stand(now_);
+    for (const auto& line : lines_) {
+        send_waiting(*line, now_);
+    }
 }
 
 // Lines that have ended go; what is known of their end stays with the seat or the list of those who got none.
@@ -237,7 +269,9 @@ void NetHost::look_after(Line& line, Millis now) {
         }
         take(line, *message, now);
     }
-    if (line.stage != Line::Stage::playing && now - line.since >= patience_.join) {
+    if (line.stage == Line::Stage::hello && now - line.since >= patience_.hello) {
+        line.channel->end(Ended::silent, "no first word within the time");
+    } else if (line.stage != Line::Stage::playing && now - line.since >= patience_.join) {
         line.channel->end(Ended::silent, "no seat within the time");
     }
     answer_held(line, now);
@@ -295,11 +329,8 @@ void NetHost::take(Line& line, const net::Message& message, Millis now) {
             if (!reply) {
                 return broken(reply.error());
             }
-            if (reply->number <= before_questions_ || reply->number > questions_) {
-                return broken(std::format("an answer to question {}, there were {}", reply->number,
-                                          questions_ - before_questions_));
-            }
-            if (open_ && open_->empire == line.empire && open_->question.number == reply->number) {
+            // Any other number: the turn has gone on, or this computer was started anew meanwhile.
+            if (open_ && open_->empire == line.empire && open_->question.number == reply->number && !open_->reply) {
                 open_->reply = reply->answer;
             }
             break;
@@ -333,16 +364,16 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     seat.ended = Ended::no;
     line.empire = empire;
     line.stage = Line::Stage::playing;
+    in_turn_[empire].silent = false;  // he is back
     OPENMOO2_LOG_INFO("app", "a guest sits down as empire {}{}", empire, is_new ? "" : " again");
     send(line, NetKind::seat, write_seat({.empire = empire, .secret = seat.secret}), now);
-    if (open_ && open_->empire == empire) {
-        send(line, NetKind::question, write_question(open_->question, line.copies), now);
-    }
+    send(line, NetKind::turn, write_turn(word_), now);
 }
 
 // The answer to what he has asked, unless a turn waits for somebody's answer or he asks too often.
 void NetHost::answer_held(Line& line, Millis now) {
-    if (!line.held || !line.empire || open_ || line.channel->ended() != Ended::no || line.channel->finishing()) {
+    if (!line.held || !line.empire || running_ || open_ || line.channel->ended() != Ended::no ||
+        line.channel->finishing()) {
         return;
     }
     if (now - line.second >= 1000) {
@@ -352,19 +383,75 @@ void NetHost::answer_held(Line& line, Millis now) {
     if (line.in_second >= kMostRequestsPerSecond) {
         return;  // it waits for the next second
     }
-    // The lines of his own are up to 2 MiB, and an honest program sends them twice in a turn.
-    constexpr int kCostOfLines = 10;
-    line.in_second += kind_of(*line.held) == NetKind::own_lines ? kCostOfLines : 1;
+    // What a request costs this computer, measured against an order. An honest program sends its lines twice in a turn.
+    constexpr int kCostOfLines = 25, kCostOfSitting = 10;
+    line.in_second += kind_of(*line.held) == NetKind::own_lines               ? kCostOfLines
+                      : std::holds_alternative<Request::Sit>(line.held->what) ? kCostOfSitting
+                                                                              : 1;
     const Request request = std::move(*line.held);
     line.held.reset();
+    in_turn_.clear();  // somebody plays, so no turn runs
     const Answer answer = table_.answer(*line.empire, request);
     send(line, NetKind::answer, write_answer(answer, line.copies), now);
 }
 
-void NetHost::tell(const TurnWord& turn, Millis now) {
+// Where the game stands goes to all who sit there as soon as it is another than before. During a turn it is the state
+// from before: the game is the turn's then.
+void NetHost::tell_stand(Millis now) {
+    TurnWord word = word_;
+    if (!running_) {
+        HostTable::Stand stand = table_.stand();
+        if (games_ != table_.games()) {
+            games_ = table_.games();  // what waits to be read belongs to the game before
+            windows_.clear();
+            in_turn_.clear();
+        }
+        word.stardate = stand.stardate;
+        word.missing = std::move(stand.missing);
+        word.playing = stand.playing;
+    }
+    word.running = running_ || open_ != nullptr;
+    word.asked = open_ ? std::optional{open_->empire} : std::nullopt;
+    if (word == word_) {
+        return;
+    }
+    word_ = std::move(word);
     for (const auto& line : lines_) {
         if (line->stage == Line::Stage::playing && line->channel->ended() == Ended::no) {
-            send(*line, NetKind::turn, write_turn(turn), now);
+            send(*line, NetKind::turn, write_turn(word_), now);
+        }
+    }
+}
+
+// One after the other, each when the one before has arrived: a turn can have more of them than a line keeps. What has
+// not arrived when the line breaks goes over the next one.
+void NetHost::send_waiting(Line& line, Millis now) {
+    if (!line.empire || line.channel->ended() != Ended::no || line.channel->finishing() ||
+        !line.channel->all_arrived()) {
+        return;
+    }
+    if (const auto row = windows_.find(*line.empire); row != windows_.end()) {
+        while (!row->second.empty() && row->second.front().number <= line.last_sent) {
+            row->second.pop_front();
+        }
+        while (!row->second.empty()) {
+            line.last_sent = row->second.front().number;
+            if (NetBytes bytes = write_question(row->second.front(), line.copies)) {
+                return send(line, NetKind::question, std::move(bytes), now);
+            } else {
+                OPENMOO2_LOG_ERROR("app", "a window for empire {} is left out: {}", *line.empire, bytes.error());
+                row->second.pop_front();  // it would end every line anew
+            }
+        }
+        windows_.erase(row);
+    }
+    if (open_ && open_->empire == *line.empire && !open_->reply && open_->question.number > line.last_sent) {
+        line.last_sent = open_->question.number;
+        if (NetBytes bytes = write_question(open_->question, line.copies)) {
+            send(line, NetKind::question, std::move(bytes), now);
+        } else {
+            OPENMOO2_LOG_ERROR("app", "empire {} cannot be asked: {}", *line.empire, bytes.error());
+            open_->reply = kNoBattleAnswer;
         }
     }
 }
@@ -376,27 +463,170 @@ void NetHost::close() {
     forget_ended();
 }
 
-// The turn waits here until he has answered, his time is over or his seat is taken back. Meanwhile his line may break
-// and come back.
+// ---- the questions of a turn ----
+
+void NetHost::turn_begins() {
+    tell_stand(now_);  // the last look at the game
+    running_ = true;
+    in_turn_.clear();
+    tell_stand(now_);
+}
+
+void NetHost::turn_over() {
+    running_ = false;
+    open_.reset();
+    told_.reset();
+}
+
+void NetHost::look_after() noexcept {
+    try {
+        pump(clock_());
+    } catch (const std::exception& e) {  // the turn's thread is writing the game: no error may leave from here
+        OPENMOO2_LOG_ERROR("app", "the lines of the guests: {}", e.what());
+    }
+}
+
+bool NetHost::takes(const BattleQuestion& q) {
+    const HostTable::Goes goes = table_.goes_to(q);
+    if (goes.to.empty()) {
+        return false;
+    }
+    if (only_tells(q.kind)) {
+        for (const sim::PlayerId empire : goes.to) {
+            if (auto question = table_.question_for(empire, q)) {
+                show(empire, std::move(*question));
+            }
+        }
+        if (!goes.here) {
+            told_ = table_.after_telling(q);
+        }
+        return !goes.here;
+    }
+    const BattleQuestion asked = q.kind == BattleQuestion::Kind::bombing ? all_bombs_fall(q) : q;
+    const sim::PlayerId empire = goes.to.front();
+    begin(empire, table_.question_for(empire, asked), q.kind == BattleQuestion::Kind::council);
+    open_->of = asked;
+    return true;
+}
+
+std::optional<std::pair<int, int>> NetHost::said() {
+    if (told_) {
+        return std::exchange(told_, std::nullopt);
+    }
+    if (!open_) {
+        return std::nullopt;
+    }
+    now_ = std::max(now_, clock_());
+    const auto reply = look();
+    if (!reply) {
+        return std::nullopt;
+    }
+    const std::unique_ptr<Open> over = std::move(open_);
+    return table_.answer_in_game(over->empire, over->of, *reply);
+}
+
+bool NetHost::waits() const {
+    return open_ != nullptr || told_.has_value();
+}
+
+std::optional<NetHost::Asked> NetHost::asked() const {
+    return open_ ? std::optional{Asked{.empire = open_->empire, .since = open_->since}} : std::nullopt;
+}
+
+void NetHost::do_not_wait() {
+    if (open_) {
+        open_->until = now_;
+    }
+}
+
+// A window that only tells something: it is sent and nobody waits for it.
+void NetHost::show(sim::PlayerId empire, TurnQuestion question) {
+    if (!seats_.contains(empire)) {
+        return;
+    }
+    std::deque<NetQuestion>& row = windows_[empire];
+    row.push_back({.number = ++questions_, .asked = std::move(question)});
+    ++in_turn_[empire].unread;
+    std::size_t bytes = 0;
+    for (const NetQuestion& window : row) {
+        bytes += window.asked.copy.size();
+    }
+    while (row.size() > kMostWindows || (bytes > kMostWindowBytes && row.size() > 1)) {
+        OPENMOO2_LOG_WARN("app", "empire {} has {} windows of {} bytes waiting: the oldest goes", empire, row.size(),
+                          bytes);
+        bytes -= row.front().asked.copy.size();
+        row.pop_front();
+    }
+}
+
+// The turn waits for him from now on. Without a question, or without time left, "nothing" is said at once.
+void NetHost::begin(sim::PlayerId empire, std::optional<TurnQuestion> question, bool council) {
+    InTurn& his = in_turn_[empire];
+    const Millis windows = std::min(patience_.window * his.unread, patience_.windows);
+    const Millis room =
+        council ? patience_.council : std::min(patience_.question + windows, patience_.person - his.used);
+    open_ = std::make_unique<Open>(Open{.empire = empire, .since = now_, .until = now_ + room, .council = council});
+    if (!question || his.silent || room <= 0 || !seats_.contains(empire)) {
+        OPENMOO2_LOG_INFO("app", "empire {} is not asked{}: nothing", empire,
+                          his.silent  ? ", he let a question run out"
+                          : room <= 0 ? ", his time of this turn is over"
+                                      : "");
+        open_->until = now_;
+        return;
+    }
+    open_->question = {.number = ++questions_, .asked = std::move(*question)};
+    tell_stand(now_);  // before the question, which send_waiting() sends behind his windows
+    if (Line* line = line_of(empire)) {
+        send_waiting(*line, now_);
+    }
+}
+
+// His answer by his own numbers, or "nothing" when his time is over: whoever gets it closes the question. Nothing yet
+// = the turn waits on.
+std::optional<std::pair<int, int>> NetHost::look() {
+    Open& open = *open_;
+    InTurn& his = in_turn_[open.empire];
+    if (line_of(open.empire) != nullptr) {
+        open.gone.reset();
+    } else if (!open.gone) {
+        open.gone = now_;
+    }
+    if (!open.reply) {
+        // Whoever has no line is not waited for longer than for any other question, not even by the council.
+        const bool gone = open.gone && now_ - *open.gone >= patience_.question;
+        if (now_ < open.until && !gone) {
+            return std::nullopt;
+        }
+        if (open.question.number != 0) {
+            OPENMOO2_LOG_INFO("app", "empire {} has not answered question {}: nothing", open.empire,
+                              open.question.number);
+            his.silent = true;
+        }
+    } else {
+        his.unread = 0;
+    }
+    his.used += open.council ? 0 : now_ - open.since;
+    return open.reply.value_or(kNoBattleAnswer);
+}
+
+// A turn without windows (HostTable::hooks) waits here. Meanwhile his line may break and come back.
 std::pair<int, int> NetHost::ask(sim::PlayerId empire, const TurnQuestion& question) {
-    if (open_ || !wait_ || !seats_.contains(empire)) {
+    if (open_ || !wait_ || !question.question || !seats_.contains(empire)) {
         return kNoBattleAnswer;
     }
-    open_ = std::make_unique<Open>(Open{.empire = empire, .question = {.number = ++questions_, .asked = question}});
-    if (Line* line = line_of(empire)) {
-        send(*line, NetKind::question, write_question(open_->question, line->copies), now_);
+    if (only_tells(question.question->kind)) {
+        show(empire, question);
+        return kNoBattleAnswer;
     }
-    const bool council = question.question && question.question->kind == BattleQuestion::Kind::council;
-    const Millis until = now_ + (council ? patience_.council : patience_.question);
-    while (!open_->reply && now_ < until && seats_.contains(empire)) {
+    begin(empire, question, question.question->kind == BattleQuestion::Kind::council);
+    while (open_) {  // it goes with his answer, his time or his seat
+        if (const auto reply = look()) {
+            open_.reset();
+            return *reply;
+        }
         now_ = std::max(now_, wait_());
     }
-    if (!open_->reply) {
-        OPENMOO2_LOG_INFO("app", "empire {} has not answered question {}: nothing", empire, open_->question.number);
-    }
-    const std::pair<int, int> reply = open_->reply.value_or(kNoBattleAnswer);
-    open_.reset();
-    return reply;
+    return kNoBattleAnswer;
 }
 
 // ---- the program of a guest ----
@@ -488,6 +718,16 @@ bool NetGuest::join() {
     return here();
 }
 
+bool NetGuest::asked() const noexcept {
+    return !row_.empty() && !only_tells(row_.back().asked.question->kind);
+}
+
+void NetGuest::forget_question() {
+    if (asked()) {
+        row_.pop_back();
+    }
+}
+
 void NetGuest::pump(Millis now) {
     now_ = std::max(now_, now);
     if (!channel_ || channel_->ended() != Ended::no) {
@@ -561,7 +801,11 @@ void NetGuest::take(const net::Message& message, Millis now) {
             }
             open_requests_ -= open_requests_ > 0 ? 1 : 0;
             if (answer->code == Answer::Code::ok) {
-                question_.reset();  // the turn that asked is over
+                forget_question();  // the turn that asked is over
+            }
+            if (answer->first_time) {  // that computer was started anew: its questions are others
+                mark_ = {};
+                replied_.reset();
             }
             answer_ = std::move(*answer);
             return;
@@ -571,21 +815,7 @@ void NetGuest::take(const net::Message& message, Millis now) {
             if (!question) {
                 return broken(question.error());
             }
-            // The host asks again after a cut: the window stays open, or he hears once more what was answered.
-            const Sha256Digest mark = mark_of(*question);
-            if (mark == mark_ && question_) {
-                return;
-            }
-            if (mark == mark_ && replied_) {
-                return send(NetKind::reply, write_reply(*replied_), now);
-            }
-            if (const std::string why = unfit(question->asked); !why.empty()) {
-                return broken(why);
-            }
-            mark_ = mark;
-            replied_.reset();
-            question_ = std::move(*question);  // in the place of an older one, which nobody waits for any more
-            return;
+            return take_question(std::move(*question), now);
         }
         case NetKind::turn: {
             auto turn = read_turn(message.bytes);
@@ -593,6 +823,9 @@ void NetGuest::take(const net::Message& message, Millis now) {
                 return broken(turn.error());
             }
             turn_ = std::move(*turn);
+            if (!turn_->running || turn_->asked != empire_) {
+                forget_question();  // the turn does not wait for him any more
+            }
             return;
         }
         default:
@@ -600,11 +833,62 @@ void NetGuest::take(const net::Message& message, Millis now) {
     }
 }
 
+// A window of the turn: into the row, unless he knows it.
+void NetGuest::take_question(NetQuestion question, Millis now) {
+    const auto broken = [this](const std::string& why) { channel_->end(Ended::broken_message, why); };
+    if (const Millis passed = (now - room_since_) / kQuestionEvery; passed > 0) {
+        room_ = static_cast<int>(std::min<Millis>(kMostQuestions, room_ + passed));
+        room_since_ = now;
+    }
+    if (--room_ < 0) {
+        room_ = 0;
+        return channel_->end(Ended::too_much, "questions without end");
+    }
+    const bool tells = only_tells(question.asked.question->kind);
+    if (tells && std::ranges::find(known_, question.number) != known_.end()) {
+        return;  // it came over the line before, and the host has not heard of that
+    }
+    // The host asks again after a cut: the window stays open, or he hears once more what was answered.
+    const Sha256Digest mark = tells ? Sha256Digest{} : mark_of(question);
+    if (!tells && mark == mark_ && asked()) {
+        return;
+    }
+    if (!tells && mark == mark_ && replied_) {
+        return send(NetKind::reply, write_reply(*replied_), now);
+    }
+    if (const std::string why = unfit(question.asked); !why.empty()) {
+        return broken(why);
+    }
+    forget_question();  // an older one, which nobody waits for any more
+    if (tells) {
+        known_.push_back(question.number);
+        if (known_.size() > 2 * kMostRow) {
+            known_.pop_front();
+        }
+    } else {
+        mark_ = mark;
+        replied_.reset();
+    }
+    row_.push_back(std::move(question));
+    std::size_t bytes = 0;
+    for (const NetQuestion& window : row_) {
+        bytes += window.asked.copy.size();
+    }
+    while (row_.size() > kMostRow + 1 || (bytes > kMostRowBytes && row_.size() > 1)) {
+        bytes -= row_.front().asked.copy.size();
+        row_.pop_front();
+    }
+}
+
 bool NetGuest::reply(std::uint32_t number, std::pair<int, int> answer) {
-    if (!question_ || question_->number != number) {
+    if (row_.empty() || row_.front().number != number) {
         return false;
     }
-    question_.reset();
+    const bool tells = only_tells(row_.front().asked.question->kind);
+    row_.pop_front();
+    if (tells) {
+        return true;  // read: nobody waits for it
+    }
     replied_ = {.number = number, .answer = answer};
     if (here()) {
         send(NetKind::reply, write_reply(*replied_), now_);
@@ -623,9 +907,15 @@ std::optional<Answer> NetGuest::ask_host(const Request& request) {
     answer_.reset();
     ++open_requests_;
     send(kind_of(request), write_request(request), now_);
-    const Millis until = now_ + patience_.answer;
+    Millis until = now_ + patience_.answer;
     while (here() && now_ < until) {
         pump(wait_());
+        if (asked()) {
+            break;  // the turn waits for him, and the host answers nothing before that
+        }
+        if (turn_ && turn_->running) {
+            until = now_ + patience_.answer;  // it answers after the turn; as long as the line lives he may leave
+        }
         // An answer to an earlier request comes late when that one was sent twice.
         if (answer_ && answer_->number == request.number) {
             return std::exchange(answer_, std::nullopt);

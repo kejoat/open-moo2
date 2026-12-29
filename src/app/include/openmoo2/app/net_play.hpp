@@ -10,8 +10,12 @@
 // guests do not notice. The guest comes back with his secret and gets the same seat, the answer he missed and the
 // question that waits for him.
 //
-// Nobody in the program makes one yet (step 5); the tests do.
+// The host looks after its lines at every moment (docs/design/network-step-5.md section 2): between two turns out of
+// pump(), during one as the turn's TurnGuests. Only one thread calls it, that of the window.
+//
+// Nobody in the program makes one yet (piece 4 of step 5); the tests do.
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -32,26 +36,33 @@ namespace openmoo2::app {
 // again and again.
 using NetWait = std::function<net::Millis()>;
 
-// How long somebody waits before he goes on without an answer.
+// How long somebody waits before he goes on without an answer. S97, the time a group sets, comes with step 7.
 struct NetPatience {
     net::Millis answer = 10'000;     // a request
+    net::Millis hello = 3'000;       // from the connection to the first word
     net::Millis join = 15'000;       // from the connection to the seat
-    net::Millis question = 120'000;  // a question of the turn: then it counts as "nothing" (S97 comes with step 7)
-    net::Millis council = 900'000;   // that of the council: statements and up to 12 votes are read before he votes
+    net::Millis question = 120'000;  // a question of the turn: then it counts as "nothing"
+    net::Millis window = 15'000;     // more for each window he may still have to read before it ...
+    net::Millis windows = 120'000;   // ... and at most so much for all of them
+    net::Millis person = 300'000;    // all questions of one person in one turn; then each counts as "nothing" at once
+    net::Millis council = 900'000;   // that of the council, for itself: statements and up to 12 votes are read before
 };
 
 // The computer that decides.
-class NetHost {
+class NetHost final : public TurnGuests {
 public:
     static constexpr std::size_t kMostAtTheDoor = 8;  // connections without a seat
     static constexpr int kMostRequestsPerSecond = 50;
     static constexpr int kMostMessagesAtOnce = 8;  // of one guest in one pump()
+    // What waits for one person of the windows that only tell something; beyond it the oldest go.
+    static constexpr std::size_t kMostWindows = 64, kMostWindowBytes = std::size_t{32} << 20U;
 
-    // `table` has to live as long as something is called here. `secret`: 16 bytes nobody can guess, new ones every
-    // time. `wait`: for the questions of a turn; it must call pump().
-    NetHost(HostTable& table, GameList list, NetWait wait, std::function<SeatSecret()> secret,
-            NetPatience patience = {});
-    ~NetHost();
+    // `table` has to live as long as something is called here. `clock` gives the time and does nothing else. `secret`:
+    // 16 bytes nobody can guess, new ones every time. `wait`: for the questions of a turn that runs without windows
+    // (HostTable::hooks); it must call pump().
+    NetHost(HostTable& table, GameList list, NetWait wait, std::function<net::Millis()> clock,
+            std::function<SeatSecret()> secret, NetPatience patience = {});
+    ~NetHost() override;
     NetHost(const NetHost&) = delete;
     NetHost& operator=(const NetHost&) = delete;
 
@@ -59,12 +70,26 @@ public:
     void give_away(sim::PlayerId empire);
     void take_back(sim::PlayerId empire);
 
-    // Somebody has come (net::Connector::accept).
-    void arrived(std::unique_ptr<net::Connection> line, net::Millis now);
-    // Reads and answers what is there. To be called often.
+    // Who has come is asked for in every pump(), so also while a turn is calculated (net::Connector::accept).
+    void listen(std::function<std::unique_ptr<net::Connection>()> next) { next_ = std::move(next); }
+    // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
+    // often. Nothing of the game is touched while a turn runs.
     void pump(net::Millis now);
-    // Tells all guests where the game stands.
-    void tell(const TurnWord& turn, net::Millis now);
+
+    // A turn with windows. Requests wait until it is over.
+    void turn_begins() override;
+    void turn_over() override;
+    void look_after() noexcept override;
+    [[nodiscard]] bool takes(const BattleQuestion& q) override;
+    [[nodiscard]] std::optional<std::pair<int, int>> said() override;
+    [[nodiscard]] bool waits() const override;
+    // Who is asked now and since when, for the console; and the end of that wait: he counts as gone for this turn.
+    struct Asked {
+        sim::PlayerId empire = 0;
+        net::Millis since = 0;
+    };
+    [[nodiscard]] std::optional<Asked> asked() const;
+    void do_not_wait();
     // The host stops: every guest hears it.
     void close();
 
@@ -84,6 +109,7 @@ public:
 private:
     struct Line;
     struct Open;  // the question that waits
+    void arrived(std::unique_ptr<net::Connection> line, net::Millis now);
     struct Seat {
         SeatSecret secret{};
         // The guest has said something since he got the secret. Before that nobody knows whether it has reached him,
@@ -95,7 +121,12 @@ private:
     void take(Line& line, const net::Message& message, net::Millis now);
     void take_seat(Line& line, const SeatWord& word, net::Millis now);
     void answer_held(Line& line, net::Millis now);
-    void ask_open(net::Millis now);
+    // The windows and the question that wait for the guest of this line, one after the other.
+    void send_waiting(Line& line, net::Millis now);
+    void tell_stand(net::Millis now);
+    void show(sim::PlayerId empire, TurnQuestion question);
+    void begin(sim::PlayerId empire, std::optional<TurnQuestion> question, bool council);
+    [[nodiscard]] std::optional<std::pair<int, int>> look();
     [[nodiscard]] std::pair<int, int> ask(sim::PlayerId empire, const TurnQuestion& question);
     void send(Line& line, NetKind kind, NetBytes bytes, net::Millis now);
     void forget_ended();
@@ -104,13 +135,26 @@ private:
     HostTable& table_;
     GameList list_;
     NetWait wait_;
+    std::function<net::Millis()> clock_;
+    std::function<std::unique_ptr<net::Connection>()> next_{};
     std::function<SeatSecret()> secret_;
     NetPatience patience_;
     std::vector<std::unique_ptr<Line>> lines_{};
     std::map<sim::PlayerId, Seat> seats_{};
     std::unique_ptr<Open> open_{};
-    std::uint32_t questions_ = 0;         // the number of the last question
-    std::uint32_t before_questions_ = 0;  // and the one before the first
+    std::map<sim::PlayerId, std::deque<NetQuestion>> windows_{};  // that only tell something and have not arrived yet
+    std::uint32_t questions_ = 0;                                 // the number of the last question or window
+    // What one person has used of his time in this turn.
+    struct InTurn {
+        net::Millis used = 0;
+        int unread = 0;       // windows sent since his last answer
+        bool silent = false;  // he let a question run out: not asked again before he has come back
+    };
+    std::map<sim::PlayerId, InTurn> in_turn_{};
+    bool running_ = false;                       // a turn with windows
+    std::optional<std::pair<int, int>> told_{};  // the turn goes on: what it asked only told something
+    TurnWord word_{};                            // what everybody has been told last
+    int games_ = 0;                              // HostTable::games()
     std::vector<Refused> refused_{};
     net::Millis now_ = 0;
     std::shared_ptr<NetHost*> self_ = std::make_shared<NetHost*>(this);  // for the table's questions
@@ -134,10 +178,13 @@ public:
     // Signs of life, questions of the turn, news of the others. To be called often while no request is open, also while
     // a window with a question is.
     void pump(net::Millis now);
-    // The question of the turn that waits for the person here; null = none. It stays the same after a cut. A newer one
-    // takes its place, and it goes when the turn is over: whoever shows it looks again and again.
-    [[nodiscard]] const NetQuestion* question() const noexcept { return question_ ? &*question_ : nullptr; }
-    // His answer. False: that question is not open any more. Without a line it is said once he is back.
+    // The next window of the turn for the person here; null = none. Those that only tell something come in their order
+    // and wait until he has read them. The question the turn waits with comes behind them and stays the same after a
+    // cut; a newer one takes its place, and it goes when the turn does not wait for it any more: whoever shows it looks
+    // again and again.
+    [[nodiscard]] const NetQuestion* question() const noexcept { return row_.empty() ? nullptr : &row_.front(); }
+    // His answer; any number for a window that only tells something. False: that one is not the next any more. Without
+    // a line it is said once he is back.
     bool reply(std::uint32_t number, std::pair<int, int> answer);
     // He goes; he can come back with his secret.
     void leave();
@@ -155,7 +202,15 @@ public:
 private:
     [[nodiscard]] std::optional<Answer> ask_host(const Request& request);
     void take(const net::Message& message, net::Millis now);
+    void take_question(NetQuestion question, net::Millis now);
+    [[nodiscard]] bool asked() const noexcept;  // the turn waits for the person here
+    void forget_question();
     void send(NetKind kind, NetBytes bytes, net::Millis now);
+
+    // Windows a host may send: so many at once, then one for each time. Each costs the reading of a copy.
+    static constexpr int kMostQuestions = 128;
+    static constexpr net::Millis kQuestionEvery = 500;
+    static constexpr std::size_t kMostRow = NetHost::kMostWindows, kMostRowBytes = 2 * NetHost::kMostWindowBytes;
 
     enum class Stage : std::uint8_t { hello, list, seat, playing };
     Connect connect_;
@@ -167,8 +222,11 @@ private:
     Stage stage_ = Stage::hello;
     CopyMemory copies_{};
     std::optional<Answer> answer_{};
-    int open_requests_ = 0;  // sent over this line, and their answers not here yet
-    std::optional<NetQuestion> question_{};
+    int open_requests_ = 0;              // sent over this line, and their answers not here yet
+    std::deque<NetQuestion> row_{};      // the windows of the turn; the one it waits with is the last
+    std::deque<std::uint32_t> known_{};  // numbers of the last windows that only told something
+    int room_ = kMostQuestions;          // questions that may come now
+    net::Millis room_since_ = 0;
     std::optional<NetReply> replied_{};  // to the last question
     Sha256Digest mark_{};                // of the last question
     std::optional<sim::PlayerId> empire_{};
