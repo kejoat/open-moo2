@@ -233,6 +233,8 @@ private:
             problem(c.line, Fault::no_such_event, {c.ref});
         } else if (c.kind == ConditionKind::since_scene && c_.scene(c.ref) == nullptr) {
             problem(c.line, Fault::no_such_scene, {c.ref});
+        } else if (c.kind == ConditionKind::since_scene && c_.script.empty() && !shown_here_.contains(c.ref)) {
+            problem(c.line, Fault::scene_not_here, {c.ref}, true);  // a script could show it
         } else if (c.kind == ConditionKind::asked_for && index_of(m.empires, c.who) >= 0 &&
                    empire_number(m, c.who) != 0) {
             both(c.line, "\"asked_for\" is about whom the player talks to: \"who\" is the player's own empire",
@@ -403,28 +405,140 @@ private:
         }
     }
 
-    // A flag, a counter, a goal or the difficulty has no sentence of the game: without "text" the player reads only
-    // that there is a condition. Only a warning.
+    // A flag, a counter, a goal, the difficulty or time passed since something has no sentence of the game: without
+    // "text" the player reads only that there is a condition. Only a warning.
     void without_words(const std::string& id, std::uint32_t line, const std::string& text, const Condition& when) {
         const auto unsaid = [](const auto& self, const Condition& c) -> bool {
-            if (c.asks == Asks::game && (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter ||
-                                         c.kind == ConditionKind::goal || c.kind == ConditionKind::difficulty)) {
+            if (c.asks == Asks::game &&
+                (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter || c.kind == ConditionKind::goal ||
+                 c.kind == ConditionKind::difficulty || c.kind == ConditionKind::since_event ||
+                 c.kind == ConditionKind::since_goal || c.kind == ConditionKind::since_scene)) {
                 return true;
             }
             return std::ranges::any_of(c.parts, [&](const Condition& part) { return self(self, part); });
         };
-        if (text.empty() && unsaid(unsaid, when) && room_for(problems_, true)) {
-            problems_.push_back(
-                {.warning = true,
-                 .file = std::string{file_},
-                 .line = line,
-                 .station = station_,
-                 .text = std::format("\"{}\" has no \"text\": for a part of it the player reads "
-                                     "\"A condition of the story\"",
-                                     id),
-                 .text_de = std::format("\"{}\" hat keinen \"text\": Für einen Teil davon ist \"Eine Bedingung der "
-                                        "Geschichte\" zu lesen",
-                                        id)});
+        if (text.empty() && unsaid(unsaid, when)) {
+            problem(line, Fault::no_own_words, {id}, true);
+        }
+    }
+
+    // ---- parts of a map that wait for each other ----
+    // The events and goals that can come; the names point into the map.
+    struct CanCome {
+        std::set<std::string_view> events{}, goals{};
+    };
+    // The event or goal a condition waits for; null = for something else.
+    static const std::set<std::string_view>* waits_for(const CanCome& known, const Condition& c) {
+        const bool goal = c.kind == ConditionKind::since_goal ||
+                          (c.kind == ConditionKind::goal && c.state == sim::GoalState::reached);
+        return c.asks != Asks::game                   ? nullptr
+               : c.kind == ConditionKind::since_event ? &known.events
+               : goal                                 ? &known.goals
+                                                      : nullptr;
+    }
+    // Whether the condition can come true when only these can; in doubt it can.
+    static bool can_hold(const CanCome& known, const Condition& c) {
+        const auto part = [&](const Condition& p) { return can_hold(known, p); };
+        if (c.asks != Asks::game) {
+            return true;
+        }
+        switch (c.kind) {
+            case ConditionKind::all:
+                return std::ranges::all_of(c.parts, part);
+            case ConditionKind::any:
+                return c.parts.empty() || std::ranges::any_of(c.parts, part);
+            case ConditionKind::some:
+                return std::ranges::count_if(c.parts, part) >= std::ranges::min(c.amount.values);
+            default: {
+                const std::set<std::string_view>* list = waits_for(known, c);
+                return list == nullptr || list->contains(c.ref);
+            }
+        }
+    }
+    // What the condition waits for and what can never come; behind a "not" nothing is waited for.
+    static void blocked_by(const CanCome& known, const Condition& c,
+                           std::vector<std::pair<bool, std::string_view>>& out) {
+        if (c.kind == ConditionKind::negation) {
+            return;
+        }
+        if (const std::set<std::string_view>* list = waits_for(known, c); list != nullptr && !list->contains(c.ref)) {
+            out.emplace_back(list == &known.goals, c.ref);
+        }
+        for (const Condition& p : c.parts) {
+            blocked_by(known, p, out);
+        }
+    }
+    // Only a warning: such a map can be played, but its author waits for something that never comes.
+    void circles(const Map& m) {
+        CanCome known;
+        const bool script = !c_.script.empty();  // it may end any goal
+        const auto ends = [&](const std::vector<Effect>& list) {
+            for (const Effect& e : list) {
+                if (e.kind == CampaignOrderKind::end_goal && e.state == sim::GoalState::reached) {
+                    known.goals.insert(e.ref);
+                }
+            }
+        };
+        ends(m.at_start);
+        for (const std::size_t shown : scenes_on(c_, m)) {
+            for (const SceneAnswer& a : c_.scenes[shown].answers) {
+                ends(a.then);
+            }
+        }
+        // More and more can come, until nothing new does.
+        for (std::size_t before = kMaxConditions + 1; before != known.events.size() + known.goals.size();) {
+            before = known.events.size() + known.goals.size();
+            for (const Trigger& t : m.triggers) {
+                if (!known.events.contains(t.id) && can_hold(known, t.when)) {
+                    known.events.insert(t.id);
+                    ends(t.then);
+                }
+            }
+            for (const Goal& g : m.goals) {
+                if (!known.goals.contains(g.id) && (script || can_hold(known, g.when))) {
+                    known.goals.insert(g.id);
+                    ends(g.then);
+                }
+            }
+        }
+        if (known.events.size() >= m.triggers.size() && known.goals.size() >= m.goals.size()) {
+            return;  // the usual case
+        }
+        using Part = std::pair<bool, std::string_view>;  // whether it is a goal, and its id
+        std::map<Part, std::vector<Part>> waits;
+        for (const Trigger& t : m.triggers) {
+            if (!known.events.contains(t.id)) {
+                blocked_by(known, t.when, waits[{false, t.id}]);
+            }
+        }
+        for (const Goal& g : m.goals) {
+            if (!known.goals.contains(g.id)) {
+                blocked_by(known, g.when, waits[{true, g.id}]);
+            }
+        }
+        // Told where the circle is, not at what only waits for something in it.
+        const auto told = [&](const Part& part, std::uint32_t line) {
+            std::set<Part> seen;
+            std::vector<Part> todo{part};
+            while (!todo.empty() && !seen.contains(part)) {
+                const Part at = todo.back();
+                todo.pop_back();
+                const auto next = waits.find(at);
+                for (const Part& p : next != waits.end() ? next->second : std::vector<Part>{}) {
+                    if (seen.insert(p).second) {
+                        todo.push_back(p);
+                    }
+                }
+            }
+            if (waits.contains(part) && seen.contains(part)) {
+                problem(line, Fault::waits_in_circle, {std::string{part.second}}, true);
+            }
+        };
+        for (const Goal& g : m.goals) {
+            told({true, g.id}, g.line);
+        }
+        for (const Trigger& t : m.triggers) {
+            told({false, t.id}, t.line);
         }
     }
 
@@ -487,6 +601,10 @@ private:
             both(s.line, std::format("more than {} groups of ships on one map", kMaxGroups),
                  std::format("mehr als {} Gruppen von Schiffen auf einer Karte", kMaxGroups));
         }
+        shown_here_.clear();
+        for (const std::size_t shown : scenes_on(c_, m)) {
+            shown_here_.insert(c_.scenes[shown].id);
+        }
         given_empires(m);
         stars_once(m);
         if (const auto humans = std::ranges::count(m.empires, true, &Empire::human); humans != 1) {
@@ -526,6 +644,7 @@ private:
                 problem(t.line, Fault::asked_for_alone, {}, true);
             }
         }
+        circles(m);
         if (!m.first_scene.empty() && c_.scene(m.first_scene) == nullptr) {
             problem(m.first_scene_line, Fault::no_such_scene, {m.first_scene});
         }
@@ -682,6 +801,7 @@ private:
     std::set<std::string> results_{};  // of the map that is checked
     bool ends_well_ = false;           // an effect "end_map" of it gives another result than "lost"
     std::vector<std::string> groups_{};
+    std::set<std::string, std::less<>> shown_here_{};  // the scenes of the map that is looked at
 };
 
 // ---- the rules of a map ----
