@@ -24,6 +24,7 @@ namespace openmoo2::save {
 struct ToldNow {
     unsigned empires = 0;                  // a bit for each one it names: he learns its name, race and colour
     std::optional<std::size_t> speaker{};  // the empire that says something: what its text can name comes along
+    int message = 0;                       // and what it says, by the number of the text
 };
 
 // The copy for the empire `person`, with him at the computer. `view`: the rules of the game that decide which ships he

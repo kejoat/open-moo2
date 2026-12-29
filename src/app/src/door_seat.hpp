@@ -8,6 +8,7 @@
 
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
 
@@ -17,6 +18,10 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<SeatNews, std::string> sit_for_far_person(Session& session, std::uint16_t empire);
 // Nobody sits at the computer any more: the last one's view goes into his drawer.
 void leave_computer(Session& session);
+
+// TURN after the line broke in front of a window that waits: he sits down anew, and the windows come again on a new
+// map. Without an answer he is told so and stays; is it somebody else's turn by now, his seat is over.
+[[nodiscard]] ui::Transition sit_down_again(Session& session, const std::string& name);
 
 // Marks of the screens that had no function of their own (settings_effects.cpp, turn_reports.cpp, home_star.cpp): the
 // colony that opens for a click on the star, the turn summary was shown, the new name of the viewer's home star (false:

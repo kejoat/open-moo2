@@ -36,6 +36,7 @@
 #include "build_screen_parts.hpp"
 #include "campaign_boxes.hpp"
 #include "campaign_script.hpp"
+#include "door_seat.hpp"
 #include "film_stage.hpp"
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
@@ -1753,6 +1754,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                 return ui::Transition::stay();
             }
             return ui::Transition::replace(std::move(*flow)).fading(fades, false);
+        }
+        if (session.windows_held && session.door && session.door->lost()) {
+            return sit_down_again(session, name);
         }
         if (session.windows_held) {
             // A window after the last turn could not be shown for want of a file (#541): it comes first.
