@@ -113,6 +113,7 @@ public:
     [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
     [[nodiscard]] BookArea area() const noexcept { return area_; }
     void other_opens() override { edit_.end_drag(); }
+    void shown_again() override { by_pointer_ = false; }  // what lay over it has closed: the pointer is elsewhere
     [[nodiscard]] const std::string& query() const noexcept { return query_; }
     [[nodiscard]] const std::vector<std::size_t>& shown() const noexcept { return shown_; }
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
@@ -201,7 +202,15 @@ private:
     std::vector<std::size_t> shown_{};
     std::size_t focus_ = 0;
     BookPart part_ = BookPart::list;
-    std::size_t part_at_ = 0;      // the lit link, chapter or button
+    std::size_t part_at_ = 0;  // the lit link, chapter or button
+    // What the pointer lights: nothing while the keys are used, and nothing while a button, a bar or a marked text
+    // holds the mouse, because letting go there presses no line.
+    [[nodiscard]] render::Point pointed() const noexcept {
+        const bool busy = buttons_.active() || edit_.dragging() || list_scroll_.dragging() || page_scroll_.dragging() ||
+                          list_scroll_.pressed_arrow() || page_scroll_.pressed_arrow();
+        return by_pointer_ && !busy ? mouse_ : render::Point{-1, -1};
+    }
+    bool by_pointer_ = false;      // the last input was the mouse's
     render::Point mouse_{-1, -1};  // where the mouse was last: a real movement leads back to the list
     std::optional<std::size_t> page_{};
     std::vector<std::size_t> history_{};
