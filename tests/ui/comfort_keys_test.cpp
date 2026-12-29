@@ -311,3 +311,14 @@ TEST_CASE("comfort keys: Shift + M is another piece of music, the letter alone s
         CHECK(ui::comfort_action(screen, key, ComfortFeatures{}) != ComfortAction::next_track);
     }
 }
+
+TEST_CASE("comfort keys: the line of the main menu names every letter the Remake adds there (#2467)",
+          "[ui][comforts]") {
+    const auto line =
+        std::ranges::find_if(ui::key_help(), [](const ui::KeyHelp& l) { return l.english.starts_with("Main menu:"); });
+    REQUIRE(line != ui::key_help().end());
+    CHECK(line->keys_english == "O / A / D");
+    CHECK(line->keys_german == "O / A / D");
+    CHECK(line->english.find("mods") != std::string_view::npos);
+    CHECK(line->german.find("Mods") != std::string_view::npos);
+}
