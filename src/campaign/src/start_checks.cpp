@@ -476,7 +476,7 @@ private:
         if (!m.fingerprint.empty() && fingerprint_kind(m.fingerprint) != FingerprintKind::without_homes) {
             tell(s.line,
                  "the race can be chosen, and the home planets follow it: this map needs the fingerprint that begins "
-                 "with \"3-\" (the log of the program has it)",
+                 "with \"3-\" (the log file of the program has it)",
                  "das Volk ist wählbar, und die Heimatplaneten richten sich danach: Diese Karte braucht den "
                  "Fingerabdruck, "
                  "der mit \"3-\" beginnt (er steht in der Logdatei des Programms)");

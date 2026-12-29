@@ -90,12 +90,12 @@ std::vector<std::string> RulesChangeScreen::warning() const {
     out.emplace_back(german
                          ? "Die neuen Regeln gelten ab sofort. Was schon geschehen ist, bleibt. Die Befehle dieses "
                            "Spielzugs lassen sich danach nicht mehr zurücknehmen."
-                         : "The new rules count from now on. What has happened stays. The orders of this turn cannot "
+                         : "The new rules apply from now on. What has happened stays. The orders of this turn cannot "
                            "be taken back afterwards.");
     if (facts_.several) {
         out.emplace_back(german
                              ? "Sie gelten für alle an diesem Computer: Ändere sie nur, wenn alle einverstanden sind."
-                             : "They count for everybody at this computer: change them only when all agree.");
+                             : "They apply to everybody at this computer: change them only when all agree.");
     }
     return out;
 }

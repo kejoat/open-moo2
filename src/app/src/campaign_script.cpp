@@ -278,7 +278,7 @@ std::string script_stopped_text(const Session& session, const campaign::ScriptRu
               : std::format(
                     "The script of this campaign was stopped {}: {}. The game goes on without it. Parts of the "
                     "story may be missing; the map can now be won like a normal game, too. The author finds "
-                    "the place in the log of the program.",
+                    "the place in the log file of the program.",
                     when, why);
 }
 

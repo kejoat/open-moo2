@@ -187,7 +187,7 @@ TEST_CASE("mod choice: the words of a stranger never fill a box or hide those of
     const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
     REQUIRE(rows.size() == 1);
     REQUIRE(rows[0].usable);
-    CHECK(rows[0].text.starts_with("Switched on, but does not count: it needs the mod test.none 1.0.0"));
+    CHECK(rows[0].text.starts_with("Switched on, but has no effect: it needs the mod test.none 1.0.0"));
     CHECK(rows[0].text.find("\nThe author says: line 0 line 1 ") != std::string::npos);
     CHECK(std::ranges::count(rows[0].text, '\n') == 1);
     CHECK(rows[0].details.find("and 47 more") != std::string::npos);
@@ -1090,7 +1090,7 @@ TEST_CASE("mod choice: the window says what a mod replaces and which one wins (#
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].signs == "Sounds");
     CHECK(rows[0].text ==
-          "Replaces 1 piece of music and 2 sounds. Sounds count at once, as soon as this window is closed.\n"
+          "Replaces 1 piece of music and 2 sounds. Sounds take effect as soon as this window is closed.\n"
           "Title of test.two stands lower and decides 1 of them.");
     CHECK(rows[1].signs == "Rules, Sounds");
     CHECK(rows[1].text.find("Changes 1 number of the rules.") != std::string::npos);

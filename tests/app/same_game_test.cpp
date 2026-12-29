@@ -786,6 +786,9 @@ TEST_CASE("same game: a recording knows its build and how its news were drawn (#
     // Another version: with the number of its turns it is played like every other program's, without one it is refused.
     record.version = std::format("0.0.0 build {}", build_number());
     CHECK_FALSE(app::ReplayPlayer::open(now->s, record).has_value());
+    const auto refused = app::ReplayPlayer::open(now->s, record);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().find("cannot be played again with this one") != std::string::npos);
     record.version = std::format("0.0.0 build 0123456789 turns {}", sim::kTurnCalculation);
     CHECK(app::ReplayPlayer::open(now->s, record).has_value());
 

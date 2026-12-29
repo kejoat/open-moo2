@@ -70,12 +70,13 @@ constexpr std::array<Bilingual, kOwnRulePlaces> kPlaceNames{
 constexpr Bilingual kEmpty{"empty", "leer"};
 constexpr Bilingual kPlaceEmpty{"Empty. A click stores the rules and bug fixes that are set now.",
                                 "Leer. Ein Klick merkt sich die Regeln und Korrekturen, wie sie jetzt sind."};
-constexpr Bilingual kPlaceFilled{"A click sets these rules and bug fixes, a right click empties the preset.",
-                                 "Ein Klick stellt diese Regeln ein, ein Rechtsklick leert die Vorlage."};
+constexpr Bilingual kPlaceFilled{
+    "A click sets these rules and bug fixes, a right click empties the preset.",
+    "Ein Klick stellt diese Regeln und Korrekturen ein, ein Rechtsklick leert die Vorlage."};
 constexpr Bilingual kPlaceEmptyKeys{"Empty. Space stores the rules and bug fixes that are set now.",
                                     "Leer. Die Leertaste merkt sich die Regeln und Korrekturen, wie sie jetzt sind."};
 constexpr Bilingual kPlaceFilledKeys{"Space sets these rules and bug fixes, Delete empties the preset.",
-                                     "Die Leertaste stellt diese Regeln ein, Entf leert die Vorlage."};
+                                     "Die Leertaste stellt diese Regeln und Korrekturen ein, Entf leert die Vorlage."};
 
 // What the keys go through at the left: the presets of the Remake, the places, the two pages.
 constexpr std::array<sim::RulePreset, kPresetsRemake> kChoicePresets{
@@ -305,8 +306,8 @@ Bilingual running_mark_text(sim::RunningMark mark) noexcept {
         case sim::RunningMark::open:
             break;
         case sim::RunningMark::game_made:
-            return {"Cannot change any more: it counts only while a game is made.",
-                    "Nicht mehr änderbar: Es zählt nur, wenn ein Spiel angelegt wird."};
+            return {"Cannot change any more: it applies only while a game is made.",
+                    "Nicht mehr änderbar: Es gilt nur, wenn ein Spiel angelegt wird."};
         case sim::RunningMark::does_not_fit:
             return {"Cannot change any more: it would not fit what this game has already.",
                     "Nicht mehr änderbar: Es passt nicht zu dem, was dieses Spiel schon hat."};
