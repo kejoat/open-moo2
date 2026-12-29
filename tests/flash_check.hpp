@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <utility>
 #include <vector>
 
 namespace openmoo2::test {
@@ -37,9 +38,11 @@ public:
             }
         }
         double whole = 0;
+        bool other = false;
         std::vector<char> flashing(cells_.size(), 0);
         for (std::size_t i = 0; i < cells_.size(); ++i) {
             light[i] /= std::max(count[i], 1);
+            other = other || (pictures_ > 0 && light[i] != last_[i]);
             whole += light[i] / static_cast<double>(cells_.size());
             flashing[i] = cells_[i].add(light[i], pictures_, second_) > kMostFlashes ? 1 : 0;
         }
@@ -49,6 +52,8 @@ public:
             const double down = std::min(older_ - before_, whole - before_);
             blink_ = std::max({blink_, up, down});
         }
+        moved_ += other ? 1 : 0;
+        last_ = std::move(light);
         older_ = before_;
         before_ = whole;
         ++pictures_;
@@ -59,6 +64,8 @@ public:
     // How much lighter or darker (of 1) a single picture was than both its neighbours, as a whole.
     [[nodiscard]] double blink() const noexcept { return blink_; }
     [[nodiscard]] int pictures() const noexcept { return pictures_; }
+    // How many pictures were another one than the one before.
+    [[nodiscard]] int moved() const noexcept { return moved_; }
 
 private:
     // One place of the picture: its last turning point, and when it went up or down by a tenth or more.
@@ -125,7 +132,9 @@ private:
 
     int second_;
     std::vector<Cell> cells_;
+    std::vector<double> last_;
     int pictures_ = 0;
+    int moved_ = 0;
     double worst_ = 0;
     double blink_ = 0;
     double older_ = 0;
