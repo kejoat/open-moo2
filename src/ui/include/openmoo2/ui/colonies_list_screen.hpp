@@ -38,10 +38,9 @@ namespace openmoo2::ui {
 
 // Positions of the Classic colonies list (640x480), the original's coordinates.
 inline constexpr std::size_t kListRows = 10;
-inline constexpr std::int32_t kListRowTop = 38;    // top of the text and icons of row 0
-inline constexpr std::int32_t kListRowPitch = 31;  // rows are 31 pixels apart
-inline constexpr std::int32_t kListFieldTop = 35;  // mouse field of row 0: y 35..65, 30 pixels high
-inline constexpr std::int32_t kListFieldHeight = 31;
+inline constexpr std::int32_t kListRowTop = 38;                  // top of the text and icons of row 0
+inline constexpr std::int32_t kListRowPitch = 31;                // rows are 31 pixels apart
+inline constexpr std::int32_t kListFieldTop = 35;                // mouse field of row 0: y 35..65, 30 pixels high
 inline constexpr render::Rect kListNameField{12, 35, 90, 31};    // x 12..101
 inline constexpr render::Rect kListQueueField{512, 35, 86, 31};  // x 512..597
 inline constexpr render::Point kListReturnAt{531, 445};
@@ -77,6 +76,9 @@ inline constexpr std::size_t kAllSortCount = 11;  // with the Remake's
 // The mouse fields of visible row `row` (0..9, more on a tall canvas), inclusive corners as in the original.
 [[nodiscard]] render::Rect list_name_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
 [[nodiscard]] render::Rect list_queue_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
+// The visible row at a screen point, nullopt above the first one; it may lie behind the last colony. The fields of the
+// job columns begin one pixel higher than those of the names, the build items and BUY (#2424).
+[[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at, const ColoniesListLayout& layout = {}) noexcept;
 [[nodiscard]] render::Rect list_job_field(std::size_t row, std::uint8_t job,
                                           const ColoniesListLayout& layout = {}) noexcept;
 

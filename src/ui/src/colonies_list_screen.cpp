@@ -230,6 +230,16 @@ render::Rect list_job_field(std::size_t row, std::uint8_t job, const ColoniesLis
 }
 
 // See the header.
+std::optional<std::size_t> list_row_at(render::Point at, const ColoniesListLayout& layout) noexcept {
+    std::int32_t top = kListFieldTop;
+    for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
+        const render::Rect cell = list_job_field(0, job, layout);
+        top = at.x >= cell.x && at.x < cell.x + cell.w ? cell.y : top;
+    }
+    return at.y >= top ? std::optional{static_cast<std::size_t>((at.y - top) / kListRowPitch)} : std::nullopt;
+}
+
+// See the header.
 std::string ColoniesListTexts::e_string(std::size_t number) const {
     if (!e) {
         return {};
@@ -969,11 +979,11 @@ void ColoniesListScreen::hover(render::Point at) {
         }
         return;
     }
-    if (at.x < kListNameField.x || at.x >= kListQueueField.x + kListQueueField.w + 22 + layout_.extra() ||
-        at.y < kListFieldTop) {
+    const auto under = list_row_at(at, layout_);
+    if (!under || at.x < kListNameField.x || at.x >= kListQueueField.x + kListQueueField.w + 22 + layout_.extra()) {
         return;
     }
-    const auto row = static_cast<std::size_t>((at.y - kListFieldTop) / kListFieldHeight);
+    const std::size_t row = *under;
     const sim::ColoniesListRow* r = row_at(row);
     if (r == nullptr) {
         return;
@@ -1262,17 +1272,8 @@ Transition ColoniesListScreen::click(render::Point at) {
         }
         return Transition::stay();
     }
-    for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
-        if (at.x >= kListNameField.x && at.y >= kListFieldTop - 1 + kListRowPitch * static_cast<std::int32_t>(row) &&
-            at.y < kListFieldTop + kListRowPitch * static_cast<std::int32_t>(row + 1)) {
-            Transition next = click_row(row, at);
-            if (next.kind != Transition::Kind::stay || list_name_field(row, layout_).contains(at)) {
-                return next;
-            }
-            break;
-        }
-    }
-    return Transition::stay();
+    const auto row = list_row_at(at, layout_);
+    return row && at.x >= kListNameField.x && row_at(*row) != nullptr ? click_row(*row, at) : Transition::stay();
 }
 
 // Keys (Escape, scrolling, sort hot keys), the wheel, the scroll bar and clicks.
