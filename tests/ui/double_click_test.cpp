@@ -21,6 +21,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/rules_change_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
 #include "wait_battle.hpp"
 
 using namespace openmoo2;
@@ -117,6 +118,7 @@ TEST_CASE("a button of the beaten colony that comes under the pointer is not cli
                                        v.bombs = bombs;
                                        v.attacker.counts[1] = 4;
                                        v.mind_pick = true;
+                                       v.mind_control = sim::MindControlRefusal::none;
                                        v.converter = true;
                                        return v;
                                    },
@@ -311,7 +313,8 @@ TEST_CASE("a double click on RETREAT sends one ship away, on DONE it ends two tu
     stack.set_fade_speed(0);
     stack.push(std::move(p.screen));
     const auto button = retreat ? ui::TacticalButton::retreat : ui::TacticalButton::done;
-    const render::Point at = middle(screen.held_buttons().at(static_cast<std::size_t>(button)).field);
+    const auto& hit = ui::kTacticalButtons.at(static_cast<std::size_t>(button)).hit;
+    const render::Point at{(hit.x1 + hit.x2) / 2, (hit.y1 + hit.y2) / 2};
     const auto settle = [&] {
         for (int n = 0; n < 5000 && !screen.waiting() && !screen.ended(); ++n) {
             stack.tick();
