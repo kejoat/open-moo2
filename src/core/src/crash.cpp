@@ -832,6 +832,10 @@ struct ThreadCover::Room {};
 
 ThreadCover::ThreadCover() {
     keep_stack_for_report();
+    // Microsoft's library keeps the handler for each thread; without it a report only says "abort() called".
+    if (state().installed) {
+        std::set_terminate(&on_terminate);
+    }
 }
 
 ThreadCover::~ThreadCover() = default;
