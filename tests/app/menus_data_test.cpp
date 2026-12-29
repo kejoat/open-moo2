@@ -26,6 +26,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/reimport.hpp"
+#include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_notice.hpp"
@@ -1694,6 +1695,17 @@ TEST_CASE("menus: the words of a save without a name, of a closed folder and of 
             drawn += (drawn.empty() ? "" : " ") + line;
         }
         CHECK(drawn == render::utf8_to_font_text(note));
+        // With a path above it there is one line.
+        const app::ListBreaksOff after(1);
+        click_in(p.stack, ui::load_button_rect(1));
+        click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, page->places().size() - 1));
+        REQUIRE(page->page() == ui::LoadPage::folders);
+        REQUIRE(page->folder().lines.size() == 1);
+        const auto broken = ui::load_note(painter, true, true, page->folder().note);
+        CHECK_FALSE(broken.in_list);
+        CHECK(broken.lines.size() == 1);
+        p.stack.draw(surface);
+        dump(surface, std::string{"load-broke-off-"} + (german ? "de" : "en"));
     }
     // The save page of a running game: a game that needs other rules.
     save::Sidecar needs;

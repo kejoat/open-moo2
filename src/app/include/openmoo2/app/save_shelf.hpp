@@ -112,6 +112,18 @@ inline constexpr std::size_t kMostFolderLines = 5000;  // folders, and as many s
 // `nearest`: a folder that is not there gives way to the nearest one above it that is.
 [[nodiscard]] Errand<FolderContent> read_folder(std::filesystem::path folder, bool nearest);
 
+// For tests only: as long as one lives, every list of a folder made here breaks off after so many entries, as when a
+// drive goes in the middle.
+class ListBreaksOff {
+public:
+    explicit ListBreaksOff(int entries) noexcept;
+    ~ListBreaksOff();
+    ListBreaksOff(const ListBreaksOff&) = delete;
+    ListBreaksOff& operator=(const ListBreaksOff&) = delete;
+    ListBreaksOff(ListBreaksOff&&) = delete;
+    ListBreaksOff& operator=(ListBreaksOff&&) = delete;
+};
+
 // Whether a name is that of a save, or of a copy of one the program has kept beside it.
 [[nodiscard]] bool named_like_a_save(const std::filesystem::path& file);
 

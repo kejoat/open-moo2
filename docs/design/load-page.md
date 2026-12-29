@@ -59,10 +59,12 @@ the line below says so. The page opens with the current saves every time.
 
 **A place that could not be read to its end is never called empty** (#2238, rule 7 of [`held-files.md`](held-files.md)): the page says that the folder cannot be opened, or that it is not there.
 When another folder of the place could be read, its saves stand in the list and the line below says that not all are shown. The player's own folder may be missing until the first save, but
-not when it could not be made either, as on a drive that is gone.
+not when it could not be made either: on a drive that is gone, behind a link that leads nowhere, or with a file in its place. A folder that goes while its saves are read, and one whose list
+breaks off, count the same; on the page with the folders, what was found until then can be opened.
 
 **One name in two letter cases** (`SAVE1.GAM` and `save1.gam`, on Linux; #2237): the one written last stands in the slot, when nobody knows the one with the program's own spelling, and the
-other has a line under its file name. The same holds for the lists of Classic, `CLOSED` and the original's folder. The program writes its own spelling and leaves the other file alone.
+other has a line under its file name. The same holds for the lists of Classic, `CLOSED` and the original's folder. The program writes its own spelling and leaves the other file alone. When Classic so
+writes over a file the slot does not show, that one gets a `.backup` first.
 
 ## The walk through the computer
 
