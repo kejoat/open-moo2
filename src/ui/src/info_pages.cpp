@@ -189,7 +189,7 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
     for (std::size_t k = view.graph_empires.size(); k-- > 0;) {
         order.push_back(k);
     }
-    // Where the signs at the curves' ends stand: worked out for all of them, so that a lit curve's stays where it was.
+    // Where the signs at the curves' ends stand when none is lit.
     std::vector<render::Point> ends;
     for (const std::vector<std::uint32_t>& curve : curves.heights) {
         const auto last = static_cast<std::int32_t>(std::max<std::size_t>(curve.size(), 1) - 1);
@@ -216,10 +216,14 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
             }
             line(surface, {x, y}, {next_x, next}, colour);
         }
-        // The sign at the end of the curve, each on a spot of its own.
-        if (curves.heights[k].size() > 1 && !faint) {
-            draw_empire_sign(surface, signs[k], view.graph_empires[k].colour);
+    }
+    // The signs at the curves' ends, over all curves: each on a spot of its own, a lit one alone and at its own end.
+    for (const std::size_t k : order) {
+        if (curves.heights[k].size() <= 1 || (lit < view.graph_empires.size() && k != lit)) {
+            continue;
         }
+        const render::Point own{ends[k].x + static_cast<std::int32_t>(k % 4) * kSignBox, ends[k].y};
+        draw_empire_sign(surface, k == lit ? own : signs[k], view.graph_empires[k].colour);
     }
 }
 
