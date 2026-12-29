@@ -104,8 +104,8 @@
 				"de": "Computergegner, die sich ein Ja oder ein Geschenk von dir merken, stimmen öfter für dich. Im Original tun sie es seltener."
 			},
 			"effect": {
-				"en": "A person who gives every empire a small technology every ten turns was elected in 27 % of the councils in which they were a candidate (±7), instead of 1 %. Ten small ones right before the vote do the same. Without gifts: 12 % instead of 8 % (±6), which can be chance. The size of the computer empires stays the same. Whether there will be a limit for gifts is still being decided.",
-				"de": "Ein Spieler, der jedem Reich alle zehn Spielzüge eine kleine Technologie schenkt, wurde in 27 % der Räte gewählt, in denen er Kandidat war (±7), statt in 1 %. Zehn kleine kurz vor der Wahl bewirken dasselbe. Ohne Geschenke: 12 % statt 8 % (±6), das kann Zufall sein. Die Größe der Computerreiche bleibt gleich. Ob es eine Grenze für Geschenke geben wird, ist noch offen."
+				"en": "A person who gives every empire a small technology every ten turns was elected in 27 % of the councils in which they were a candidate (±7), instead of 1 %. Ten small ones right before the vote do the same. Without gifts: 12 % instead of 8 % (±6), which can be chance. The size of the computer empires stays the same. Every gift counts, small ones too; an option that is off at first will let small technologies count less.",
+				"de": "Ein Spieler, der jedem Reich alle zehn Spielzüge eine kleine Technologie schenkt, wurde in 27 % der Räte gewählt, in denen er Kandidat war (±7), statt in 1 %. Zehn kleine kurz vor der Wahl bewirken dasselbe. Ohne Geschenke: 12 % statt 8 % (±6), das kann Zufall sein. Die Größe der Computerreiche bleibt gleich. Jedes Geschenk zählt, auch ein kleines; mit einer Option, die am Anfang aus ist, werden kleine Technologien weniger zählen."
 			},
 			"from": {
 				"en": "the first council",
