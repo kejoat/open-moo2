@@ -27,7 +27,7 @@ A `Line` is a function: one request there, its answer back, or nothing when the 
 | sit | he sits down for this turn, or comes back to it | his copy, his log and notes, the news as numbers |
 | order | the text form of an order, with his numbers | the result, whether luck was drawn, his new copy |
 | preview | the counter-offer to a treaty he would propose | the counter-offer, or nothing |
-| talk | what a talk with an empire offers: menu, technologies, systems, exchanges | the lists |
+| talk | what a talk with an empire offers: menu, technologies, systems, exchanges; also what he may choose when the empire itself has asked for an exchange (#2292) | the lists |
 | mark | what a screen notes without an order: a colony was opened, a notice read, a page of the information screen, the home star's name | his new copy |
 | back | the game as after request number n: he takes orders back | his new copy |
 | keep | his log, notes, waiting items and exploring ships, for the save of the game | |
@@ -52,8 +52,10 @@ exploring ships then come from its save, because the game may be an older one, i
 - **What an empire offers in a talk** he hears only of one he has met.
 - **The terms of a waiting message** (a demand, a present) stand in his copy as they will be paid (#2135): settled anew for each copy, because his own orders change what is left. Only the copy is settled, so the game and its recording stay as they are. A message that nothing is left of
   is read by the deciding computer, with the order that the window gives at one computer.
+- **An empire that asks for an exchange** has a price in mind, and the list weighs what the others know. Neither is in his copy, so the list comes from here (`techs_to_choose`), and nothing but the list. When no answer comes, the window is not shown and the request waits: with an empty list he could only refuse.
 - **The answers to questions of a turn:** only a target that is at that star, only a choice the window offers; anything else counts as "nothing".
 - **A question of a turn has only what its window shows.** It is put together field by field, so a new field stays at home until somebody adds it here. The defender does not hear which technologies the attacker has captured, and nobody how many hits a bombing fleet had.
+- **The names in such a window** come with its copy (`save::ToldNow`, #2292), also of an empire he has not met: name, race and colour of the sides it names, and what the words of a leader who speaks before an attack can name. Only what he reads; that they have met is not in it, nor what the empire wants.
 - **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.
 - **No answer has the state of the luck in it.** Where the original's scenes pick a wording with it, a number for show stands instead.
 
@@ -104,6 +106,7 @@ The same holds for the box about spies who left in a debt (#2216): a program fro
 | the film of a ground battle: it fights the battle again from the state of the luck, which is not sent. The question comes with the result only | step 5 |
 | stopping the bombs one by one: all fall, then he is asked what comes next | step 9 |
 | windows of the questions in the running program at the other side, and the console while he waits | step 5 |
+| two of these windows read what his copy hides: the box over an enemy colony counts all its buildings and draws the work of its people; the ground battle names the officer of the other side and its better weapons | step 5 |
 | the computer that decides crashes while he sits at his turn: after loading he has the game, but the news of that turn do not come again | step 5 |
 | the last person of a game sits elsewhere. TURN ends his seat, no turn runs on his copy, but the deciding computer does not yet collect the news for him | step 5 |
 | campaigns: their marks and boxes do not go through the door | step 13 |

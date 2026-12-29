@@ -24,6 +24,7 @@
 #include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/door_seat.hpp"
 #include "../../src/app/src/settings_effects.hpp"
+#include "../../src/app/src/turn_windows.hpp"
 #include "../new_game_input.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
@@ -743,6 +744,155 @@ TEST_CASE("one door: a question of the turn has only what its window shows (#172
     REQUIRE(asked.size() == 1);
     CHECK(asked[0].record[5] == 1);
     CHECK(asked[0].record[0x3F] == record[0x3F]);
+}
+
+// The state of the game at both tables, changed in the same way.
+template <class Change>
+void change_both(TwoTables& t, Change change) {
+    for (app::Session* s : {t.one.get(), t.host.get()}) {
+        auto next = std::make_shared<save::SaveFile>(*s->save);
+        sim::TurnState state = state_of(*next);
+        change(state);
+        REQUIRE_FALSE(save::apply_turn_state(*next, state, "one door").has_value());
+        s->save = std::move(next);
+    }
+}
+
+// Who asks for a technology has a price in mind, and what the others know counts, too: a copy has neither.
+TEST_CASE("one door: what may be chosen for a technology an empire asks for comes from the game (#2292)",
+          "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-exchange");
+    TwoTables t(data, 2, {1});
+    constexpr int kTechState = 0x117, kKnown = 3, kMessage = 0x657, kPrice = 0x78F, kWanted = 0x7AF;
+    constexpr int kAsks = 2, kWish = 50;
+    static constexpr std::array<int, 4> kHas{25, 71, 77, 101};
+    t.sit(0);
+    t.end_seat(0);
+    change_both(t, [](sim::TurnState& state) {
+        sim::RecordTable& pl = state.players;
+        pl.w8(1, kTechState + kWish, kKnown);
+        pl.w8(kAsks, kTechState + kWish, 0);
+        for (const int tech : kHas) {
+            pl.w8(1, kTechState + tech, 0);
+            pl.w8(kAsks, kTechState + tech, kKnown);
+        }
+        pl.w8_of(kAsks, kMessage, 1, app::kExchangeRequest);
+        pl.w8_of(kAsks, kWanted, 1, kWish);
+        pl.w32_of(kAsks, kPrice, 1, 0x7FFFFFFF);
+    });
+    t.sit(1);
+    app::Session& guest = t.player(1);
+    sim::TurnState here = state_of(*t.one->save), copy = state_of(*guest.save);
+    t.one->viewer = 1;
+    const auto all = app::techs_to_choose(*t.one, here, kAsks);
+    REQUIRE(all.has_value());
+    REQUIRE(all->size() >= kHas.size());
+    CHECK(app::techs_to_choose(guest, copy, kAsks) == all);
+    // The copy itself cannot tell: the price is not in it, and it says so of nobody else either.
+    const auto rules = app::play_rules(guest);
+    CHECK(sim::empire_request_techs(copy, rules->diplomacy, rules->research, 1, kAsks).empty());
+    CHECK(copy.players.u32_of(kAsks, kPrice, 1) == 0);
+    for (int e = 0; e < copy.num_players; ++e) {
+        CHECK(guest.door->talk(static_cast<std::uint8_t>(e)).value_or(app::TalkOffer{}).request_techs.empty() ==
+              (e != kAsks));
+    }
+    // A lower price: fewer lines, at both computers the same ones.
+    std::optional<std::vector<std::uint16_t>> some;
+    for (int price = 0x40000000; price > 0 && (!some || some->size() == all->size()); price /= 2) {
+        change_both(t, [price](sim::TurnState& state) { state.players.w32_of(kAsks, kPrice, 1, price); });
+        here = state_of(*t.one->save);
+        some = app::techs_to_choose(*t.one, here, kAsks);
+    }
+    REQUIRE(some.has_value());
+    REQUIRE_FALSE(some->empty());
+    CHECK(some->size() < all->size());
+    CHECK(app::techs_to_choose(guest, copy, kAsks) == some);
+    change_both(t, [](sim::TurnState& state) { state.players.w32_of(kAsks, kPrice, 1, 0x7FFFFFFF); });
+    // What he chooses changes hands.
+    REQUIRE(t.give(1, {.player = 1, .order = sim::AnswerEmpire{.empire = kAsks, .accept = true, .take = all->back()}})
+                .ok());
+    CHECK(state_of(*guest.save).players.u8(1, kTechState + all->back()) == kKnown);
+    t.same("after the exchange");
+    CHECK(guest.door->talk(kAsks).value_or(app::TalkOffer{}).request_techs.empty());
+    // Without an answer there is no list, which is not the same as an empty one.
+    guest.door =
+        std::make_shared<app::Door>([](const app::Request&) { return std::optional<app::Answer>{}; }, sim::PlayerId{1});
+    CHECK_FALSE(app::techs_to_choose(guest, copy, kAsks).has_value());
+}
+
+// The leader who speaks before an attack has no message in the game, and who attacks need not be somebody he has met.
+TEST_CASE("one door: a question of the turn brings the names its window says (#2292)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-names");
+    TwoTables t(data, 2, {1});
+    constexpr int kStranger = 4, kThird = 3, kMessage = 0x657, kStarOfIt = 0x67F, kThirdOfIt = 0x787, kPrice = 0x78F,
+                  kWanted = 0x7AF;
+    constexpr std::size_t kRuler = 1, kHeardOf = 0x58D;
+    // Nobody he knows is allied or at war with the last empire.
+    auto next = std::make_shared<save::SaveFile>(*t.host->save);
+    int star = 0;  // where he has a colony; 0 is what stands in a copy without the number
+    for (const save::Colony& colony : next->colonies) {
+        star = colony.used() && colony.owner == 1 ? int{next->planets[colony.planet].star} : star;
+    }
+    REQUIRE(star > 0);
+    for (std::size_t e = 0; e < next->player_count; ++e) {
+        auto& raw = next->players[e].raw;
+        raw[kContact + kStranger] = raw[kTreaty + kStranger] = raw[kHeardOf + kStranger] = 0;
+        next->players[kStranger].raw[kContact + e] = next->players[kStranger].raw[kTreaty + e] = 0;
+    }
+    // Nor does he see it: no ship of it is there, and he has not been where it lives.
+    constexpr std::size_t kExplored = 0x33;
+    for (save::Ship& ship : next->ships) {
+        if (ship.owner == kStranger) {
+            ship.mode = ship.raw[kShipMode] = save::kShipFreeMode;
+        }
+    }
+    for (const save::Colony& colony : next->colonies) {
+        if (colony.used() && colony.owner == kStranger) {
+            next->stars[next->planets[colony.planet].star].raw[kExplored] &= static_cast<std::uint8_t>(0xFDU);
+        }
+    }
+    sim::TurnState turn = state_of(*next);
+    turn.players.w8_of(kStranger, kMessage, 1, 0);
+    turn.players.w16_of(kStranger, kStarOfIt, 1, star);
+    turn.players.w8_of(kStranger, kThirdOfIt, 1, kThird);
+    turn.players.w32_of(kStranger, kPrice, 1, 4000);
+    turn.players.w8_of(kStranger, kWanted, 1, 50);
+    REQUIRE_FALSE(save::apply_turn_state(*next, turn, "one door").has_value());
+    t.host->save = std::move(next);
+
+    std::vector<save::SaveFile> copies;
+    t.table.give_away(1, [&copies](const app::TurnQuestion& q) {
+        auto copy = app::copy_from_bytes(q.copy);
+        REQUIRE(copy.has_value());
+        copies.push_back(std::move(copy->game));
+        return std::pair{-1, -1};
+    });
+    auto tables = save::to_economy_state(*t.host->save, "one door");
+    REQUIRE(tables.has_value());
+    const auto known = [&](const save::SaveFile& copy) { return copy.players[kStranger].raw[kRuler] != 0; };
+    const sim::TurnHooks hooks = t.table.hooks({});
+    hooks.noncombat_lost(turn, *tables, 1);
+    REQUIRE(copies.size() == 1);
+    REQUIRE_FALSE(known(copies[0]));  // this window names nobody
+    CHECK(state_of(copies[0]).players.i16_of(kStranger, kStarOfIt, 1) == 0);
+
+    constexpr int kReason = 0x73;
+    (void)hooks.battle_speech(turn, *tables, kStranger, 1, kReason);
+    REQUIRE(copies.size() == 2);
+    CHECK(known(copies[1]));
+    const sim::TurnState said = state_of(copies[1]);
+    CHECK(said.players.i16_of(kStranger, kStarOfIt, 1) == star);
+    CHECK(said.players.u8_of(kStranger, kThirdOfIt, 1) == kThird);
+    // Nothing of what the empire thinks or wants, and not that they have met.
+    CHECK(said.players.u32_of(kStranger, kPrice, 1) == 0);
+    CHECK(said.players.u8_of(kStranger, kWanted, 1) == 0);
+    CHECK(said.players.u8_of(kStranger, kMessage, 1) == 0);
+    CHECK(said.players.u8_of(1, static_cast<int>(kContact), kStranger) == 0);
+
+    hooks.battle_attacked(turn, *tables, kStranger, 1, -1, 0);
+    REQUIRE(copies.size() == 3);
+    CHECK(known(copies[2]));
+    CHECK(state_of(copies[2]).players.u8_of(kStranger, kThirdOfIt, 1) == 0);
 }
 
 // ---- the last person of a game ----

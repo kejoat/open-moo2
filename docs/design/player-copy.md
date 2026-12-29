@@ -65,6 +65,7 @@ number of the save (a guess could be tested with it), a campaign's files, and li
 | What | Why | Who does it |
 |---|---|---|
 | talks with a computer player: the systems to demand and to give, the pairs of an exchange, every answer | they weigh the other side's supply range, research and feelings, and draw luck | the computer that decides; the lists come with its answer. The rest of the menu is right in the copy, and all of it between two people |
+| the choice when a computer player asks for an exchange (#2292) | the price it has in mind and what the others know are blank | the computer that decides sends the list |
 | founding, reading a message, a leader's offer, scrapping a captured ship | draws luck, or tells something new | the computer that decides |
 | the news about others (events, monsters, the ranking) | the events of others are blank in the copy | the computer that decides sends each story as numbers (`app::TurnNews`) |
 | the warning of a wave of the invaders | their ships and dates are blank | the computer that decides sends the notice (`sim::InvaderNotice`) |
