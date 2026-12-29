@@ -1872,7 +1872,7 @@ std::int32_t Window::system_pointer_side() const {
     if (impl_->side.aside()) {
         return impl_->note().pointer_side;  // asked in every round of the loop, so it waits for nobody
     }
-    const detail::PointerSide chosen = detail::chosen_pointer_side();
+    const detail::PointerSide chosen = detail::chosen_pointer_side(impl_->window.get());
     if (!chosen.scaled) {
         return chosen.side;
     }
