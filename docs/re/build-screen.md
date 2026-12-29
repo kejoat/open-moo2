@@ -109,7 +109,10 @@ popups, font 1, colour set of the lists), the design paragraph with "cost to bui
 screen shows 30 where the REFIT popup shows its stored 105). The cost lines of the panel: trade goods, housing and the spy in the
 large font (4); design slots and ships in the queue in font 3 with a **one-pixel** gap and the wrapped-text printer (a space advances by
 its glyph only); every other item in font 3 with the font's normal gap. The title of a queue ship is its name; a ship being refitted
-reads "refit ship <name>" in the queue slot only. **Housing** draws a house sprite the same way. The **satellites** draw their picture of
+reads "refit ship <name>" in the queue slot only. The **largest hull class** (-16) shows the design in the sixth slot like a design slot: its picture,
+its equipment, its stored cost as "cost here"; a colony, outpost or transport ship clicked before stands there, so the panel tells about that one, and its name is printed over the
+name of the class, both to be seen (0xB3328; *verified* 2026-12-29, #2346). A **repeat marker** (-10) has neither cost nor time: one line in font 3 at (306, 47), the format E 0x54 with E 0xF3
+and E 0x1EA, and its name again in font 3 in the place of the picture, centred at x 244, top y 56 (0xB3466; *verified* 2026-12-29, #2347). **Housing** draws a house sprite the same way. The **satellites** draw their picture of
 the colony screen and the **androids** (-4 .. -6) the standing android, both centred at (244, 56). Nothing in the
 box moves (*verified* 2026-12-19, #253).
 
@@ -212,6 +215,12 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
 - **The panel shows what lies under the pointer in every pass**, moved or not (*verified* 2026-12-28, #2127): when the screen opens, after the design screen
   (which opens this one anew and keeps only the list and the AUTO BUILD flag) and when an item is taken out under it. When a ship leaves the list, the landscape is drawn
   again with this screen's blend tables, as after a box.
+- **Under a box that a key opened** the panel tells about the first item of the list, whatever lies under the pointer: the routine forgets the line at its start and looks for
+  it again only behind the keys (0xB2542; *verified* 2026-12-29 with BUY, Escape with a refit in the list and REFIT without its technologies, #2348). The notice of a click on a
+  line belongs to that line.
+- **REPEAT BUILD without a free ship record** (E 0x21A): the mode ends, but its pointer (picture 16) stays, over the whole screen, also behind further notices, until a line of the
+  list is clicked, REPEAT BUILD or DESIGN begins, or the screen closes (0xB1715; *verified* 2026-12-29, #2348). With a picked line it goes, as the line is put down. Classic does
+  the same; the Remake shows the normal pointer.
 - **DESIGN mode:** the design under the pointer blinks, 30 ticks of the 18.2 Hz timer bright and 30 dim.
 
 ## REFIT and DESIGN (Tactical Combat on; #196)

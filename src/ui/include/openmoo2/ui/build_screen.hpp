@@ -87,6 +87,8 @@ struct BuildScreenTexts {
     [[nodiscard]] std::string queue_name(
         const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue, std::size_t slot,
         const std::optional<std::vector<std::int16_t>>& made_before = std::nullopt) const;
+    // The name the record of a new ship gets, without its number.
+    [[nodiscard]] std::string record_name(const sim::QueueShip& ship) const;
     // The planet name of the title: the star's name and the numeral, "I" shown as the word of H string 160.
     [[nodiscard]] std::string planet_name(const sim::BuildScreenView& view) const;
 };
@@ -169,7 +171,10 @@ struct BuildScreenState {
     bool after_design = false;  // it came back from the design screen: the blend tables are the colony's (#2127)
     std::uint32_t frame = 0;    // screen ticks (60 Hz): the design under the pointer blinks in DESIGN mode
     bool fill = false;          // DESIGN shows FILL and fills the free designs (#1053, Remake)
-    std::string fill_line{};    // the quiet line below the ship list while the pointer is on DESIGN; empty = none
+    // The queue code of the colony, outpost or transport ship that stands in the sixth design slot since its click, 0 =
+    // the largest warship: what the line of that class builds, and what the panel tells about it (#2071, #2346).
+    std::int16_t slot_holds = 0;
+    std::string fill_line{};  // the quiet line below the ship list while the pointer is on DESIGN; empty = none
 };
 
 // The sorted building list of the screen: trade goods, housing, then the ids sorted by name.
@@ -284,6 +289,7 @@ public:
     [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
 private:
+    Transition react(const InputEvent& event);  // what handle() does with it
     // Input: OK and its question, button releases, list and queue clicks, the pointer.
     void canvas_changed() override;
     Transition on_ok();
@@ -325,7 +331,8 @@ private:
     void add_kept(std::int16_t code, std::int16_t item, const sim::DesignRecordBytes& design);
     // A colony, outpost or transport ship was clicked: it stands in the sixth design slot now (#2071).
     void support_in_slot(std::int16_t code);
-    std::int16_t slot_holds_ = 0;  // the queue code of that ship; 0 = the largest warship
+    // While it does, the line of the largest class can be clicked without a yard.
+    void brighten_largest(sim::BuildScreenView& view) const;
     void keep_refits(sim::BuildScreenView& view);
     std::vector<sim::RefitShip> refitted_{};  // the ships whose refit waits for OK, as the popup listed them
     std::shared_ptr<const sim::BuildScreenView> popup_view_{};  // the view the REFIT popups read (a copy)
@@ -349,6 +356,9 @@ private:
     // Classic: the notice about a ship that was not added is closing. The original goes on as if it had been: the
     // picked line is put down, REPEAT BUILD leaves its marker (0xB1715, #2128).
     bool let_go_ = false;
+    // Classic: 1.31 ends REPEAT BUILD without a free ship record but leaves its pointer, until a line of the list is
+    // picked or another mode begins (0xB1715, #2348).
+    bool pointer_stays_ = false;
     bool refresh_due_ = false;  // BUY was answered: the colony is read anew
     BuildScreenState state_{};
     BuildButton held_ = BuildButton::none;  // the button the mouse went down on
