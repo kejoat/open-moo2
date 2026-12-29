@@ -374,6 +374,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Out of the game in the turn the last colony is lost (#2004): Classic keeps the original's order in every case.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.turn.beaten_at_once"}));
     CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.turn.beaten_at_once"}).empty());
+    // Small technologies count less in diplomacy (S181): Remake only, off, in no preset.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.diplomacy.small_technologies_less"}));
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.diplomacy.small_technologies_less"}));
+    CHECK_FALSE(find_rule_option(reg, "opt.diplomacy.small_technologies_less")->recommended);
+    CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.diplomacy.small_technologies_less"}).empty());
     // The council in galaxies with more stars (S160): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.council.as_early_as_usual"}));
     // Planets that computer players destroy (S161): Remake only, off.

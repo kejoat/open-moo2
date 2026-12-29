@@ -111,6 +111,7 @@ void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enable
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_outdated_requests = on("fix.diplomacy.outdated_requests");
     rules.fix_exchange_is_yes = on("fix.diplomacy.exchange_is_yes");
+    rules.small_technologies_less = on("opt.diplomacy.small_technologies_less");
     rules.fix_only_own_goods = on("fix.diplomacy.only_own_goods");
     rules.fix_growth_after_350 = on("fix.diplomacy.growth_after_350");
     rules.fix_counter_overflow = on("fix.diplomacy.counter_overflow");

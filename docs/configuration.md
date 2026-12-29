@@ -562,6 +562,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.combat.ship_initiative: Ship initiative
 ##  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
 ##  * opt.council.as_early_as_usual: The council meets as early as usual
+##    opt.diplomacy.small_technologies_less: Small technologies count less
 ##  * opt.events.come_again: Events can come again
 ##    opt.galaxy.abundant_planets: Planets in abundance
 ##    opt.galaxy.abundant_space_monsters: Space monsters in abundance

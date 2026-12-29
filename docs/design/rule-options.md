@@ -826,6 +826,18 @@ explodes (step 28) and a rising of conquered colonists (step 38) come later, so 
 - **Recordings:** the switch stands in their list of options; without it nothing differs.
 - Tests: `tests/sim/same_turn_test.cpp`, `tests/app/empire_ends_test.cpp`.
 
+**`opt.diplomacy.small_technologies_less`** (#2433; decision S181 of 2026-12-29: wanted, off at first; Remake only, in no preset): a technology an empire hardly needs counts less in diplomacy.
+Without it ten worthless ones, given right before a council, make a sure vote (`fix.diplomacy.council_memory`).
+
+- **Where diplomacy counts a technology:** (1) a gift: one step of the memory of answers and gifts whatever it is worth, and a mood that rises by its tier against the giver's best tier; (2) the council, through both;
+  (3) an exchange a person proposes: the mood always rises the same; its list is made by worth and through the memory; (4) a yes to a request: one step; (5) a demand: its worth is taken off already.
+- **The empire's own rating** is the one its research uses to choose (`Research::tech_value`: kind, tier, what it has of that kind, what its rivals have, its character).
+- **A small technology** is worth less than a quarter of the best one the empire could begin to research now, by that rating (`Diplomacy::small_technology`), so the measure grows with the empire. When nothing is
+  left to research there is none and everything counts whole.
+- **What it does:** as a gift it makes up for refusals but lifts the memory to 1 at most, so any number of them is worth one gift, 20 points of 200 in the council. The mood gets a quarter of its worth (gift: whole
+  numbers, so mostly nothing; exchange: 3 instead of 12). What an empire asks for itself is a whole yes, and demands stay as they are. No draw changes; between computer empires nothing changes.
+- Tests: `tests/sim/relations_fixes_test.cpp`, `tests/sim/rule_options_test.cpp`.
+
 **`opt.council.as_early_as_usual`** (#1430; decision S160 of 2026-12-27; Remake only, on in new games): the council needs as many settled stars as in the original's galaxy of the same size.
 1.31 asks for half of all stars ([`../re/council.md`](../re/council.md) section 2), and a galaxy of the Remake can have up to 254.
 

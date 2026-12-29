@@ -221,6 +221,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"opt.combat.ship_initiative", M::open},
     {"opt.combat.special_destroys_with_initiative", M::open},
     {"opt.council.as_early_as_usual", M::open},
+    {"opt.diplomacy.small_technologies_less", M::open},
     {"opt.events.come_again", M::open},
     {"opt.galaxy.abundant_planets", M::game_made},
     {"opt.galaxy.abundant_space_monsters", M::game_made},

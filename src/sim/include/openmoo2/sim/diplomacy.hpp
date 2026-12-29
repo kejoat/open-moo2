@@ -283,13 +283,19 @@ public:
     // 0x53723: the AI `taker` thanks `giver` for a gift of `kind` (1 BC with `amount`, 2 a tribute with `amount` 1 or
     // 2, 3 a technology `amount`, 4 a system): lowers the grudge counters and raises reputation and attitude; returns
     // the reply message index. `star_population` is the giver's population at the system for kind 4.
-    int gift_thanks(int giver, int taker, int kind, I amount, I star_population = 0);
+    // `small`: a technology that counts less (small_technology), its worth for the mood is a quarter.
+    int gift_thanks(int giver, int taker, int kind, I amount, I star_population = 0, bool small = false);
+    // opt.diplomacy.small_technologies_less (#2433): a technology worth `value` to the computer empire `taker` is a
+    // small one when that is less than a quarter of the best it could begin to research now, by its own rating. Always
+    // false without the option, for a person, and when nothing is left to research.
+    [[nodiscard]] bool small_technology(int taker, I value) const;
     // An accepted "remove fleet" demand (0x1B55C): the partner's counter for the human gets 10 + rnd(50) + rnd(50).
     void start_leave_timer(int ai, int human);
     // The swap list the original rebuilds after a technology gift (0x26D19) draws one number from the generator.
     void swap_list_draw() { (void)rnd(150); }
-    // 0x276E6: the gift memory counter of a pair (both records) goes up (good = true) or down.
-    void remember_gift(int a, int b, bool good);
+    // 0x276E6: the gift memory counter of a pair (both records) goes up (good = true) or down. A `small` gift makes up
+    // for refusals, but lifts it to 1 at most.
+    void remember_gift(int a, int b, bool good, bool small = false);
     // The offer the last offer assembly built, copied into both empires' records (0x54CC0): the treaty and technology
     // bytes at +0x75F / +0x767 and the BC and system words at +0x777 / +0x7B7, each indexed by the other empire.
     void write_offer_queue(int a, int b);
