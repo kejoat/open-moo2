@@ -252,7 +252,7 @@ or finds a leader on offer later, sees price and skills on the leaders screen, b
 | Place | With the setting |
 |---|---|
 | leaders screen, portrait of a leader **on offer** | "+ Tech" in the lower left corner for one technology that is new to the empire, "+ 2 Tech" for two; no sign when it knows all of them |
-| tooltip of that portrait (setting `tooltips`) | "Brings" and the names, the new ones first |
+| tooltip of that portrait (setting `tooltips`) | "Brings" and the names, the new ones first; a last line says that a click hires, as long as it does (#2403) |
 | hire box of that screen | a line below the skills: "Brings" and the names, the new ones first; the question stays the original's |
 | card (very wide window) | the same line between the price and the skills |
 | box after a turn | as in the original, but true: see the next two points |
