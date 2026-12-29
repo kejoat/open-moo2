@@ -444,12 +444,6 @@ std::vector<std::string> mission_lines(const sim::MissionState& state) {
         out.push_back(std::format("play_on {} {}", kPlayOn[static_cast<std::size_t>(state.play_on) % kPlayOn.size()],
                                   state.won_turn));
     }
-    // Only those that have changed since the briefing: without any the save is written as before (#2365).
-    for (std::size_t i = 0; i < std::min(state.briefed.size(), state.variables.size()); ++i) {
-        if (state.briefed[i] != state.variables[i]) {
-            out.push_back(std::format("briefed {} {}", i, state.briefed[i]));
-        }
-    }
     if (!state.result.empty()) {
         out.push_back(std::format("result {}", state.result));
     }
@@ -519,6 +513,40 @@ Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, 
     return static_cast<int>(out.value_or(0));
 }
 
+namespace {
+// "map harbour 2 1": the station, the attempt, and how many maps are behind the player.
+std::string briefing_place(const Run& run) {
+    return std::format("map {} {} {}", run.station, run.attempts, run.results.size());
+}
+}  // namespace
+
+std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state) {
+    std::vector<std::string> out;
+    if (!state.briefed.empty()) {
+        out.push_back(briefing_place(run));
+    }
+    for (const std::int64_t value : state.briefed) {
+        out.push_back(std::format("value {}", value));
+    }
+    return out;
+}
+
+std::vector<std::int64_t> parse_briefing(std::span<const std::string> lines, const Run& run) {
+    std::vector<std::int64_t> out;
+    if (lines.empty() || lines.size() > kMaxVariables + 1 || lines.front() != briefing_place(run)) {
+        return out;
+    }
+    for (const std::string& line : lines.subspan(1)) {
+        const auto w = key_of(line) == "value" ? words_of(line, 2) : std::vector<std::string_view>{};
+        std::int64_t value = 0;
+        if (w.empty() || !to_number(w[1], value)) {
+            return {};
+        }
+        out.push_back(value);
+    }
+    return out;
+}
+
 std::string date_line(int date) {
     return std::format("date {}", date);
 }
@@ -586,27 +614,6 @@ bool read_play_on(std::string_view line, sim::MissionState& out) {
     out.play_on = static_cast<sim::PlayOn>(*kind);
     return true;
 }
-// "briefed 1 4": variable number 1 was 4 at the briefing; each once, behind the lines of the variables. The others were
-// as they are now.
-bool read_briefed(std::string_view line, std::vector<bool>& seen, sim::MissionState& out) {
-    const auto w = words_of(line, 3);
-    std::int64_t index = 0, value = 0;
-    if (w.empty() || !to_number(w[1], index) || !to_number(w[2], value) || index < 0 ||
-        index >= static_cast<std::int64_t>(out.variables.size())) {
-        return false;
-    }
-    const auto at = static_cast<std::size_t>(index);
-    if (out.briefed.empty()) {
-        out.briefed = out.variables;
-        seen.resize(out.variables.size());
-    }
-    if (at >= seen.size() || seen[at]) {
-        return false;
-    }
-    seen[at] = true;
-    out.briefed[at] = value;
-    return true;
-}
 }  // namespace
 
 Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines) {
@@ -614,7 +621,6 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
     if (lines.size() > kMostMapLines) {
         return Unexpected{std::format("the campaign's map has {} lines, at most {}", lines.size(), kMostMapLines)};
     }
-    std::vector<bool> briefed;  // the variables that have a line of their own
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string_view line = lines[i];
         const std::string_view key = key_of(line);
@@ -661,8 +667,6 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
             ok = read_asked(line, out.asked);
         } else if (key == "play_on") {
             ok = read_play_on(line, out);
-        } else if (key == "briefed") {
-            ok = read_briefed(line, briefed, out);
         } else if (key == "ship" || key == "treaty" || key == "guide" || key == "date" || key.starts_with("script")) {
             ok = true;  // parse_marks, parse_guide_step, parse_date and parse_script read them
         } else if (key == "event") {
