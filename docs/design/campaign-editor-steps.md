@@ -185,7 +185,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
 | The small star map | `ui/star_map` |
 | The test game, the bar over it, the way back | `app/campaign_editor` |
 
-- **Where campaigns lie:** `work/<name>` in the player's folder of campaigns, their older states in `copies/<name>`. Nothing is written before the first change; a new folder waits three seconds without typing, so that it gets the whole name.
+- **Where campaigns lie:** `work/<name>` in the player's folder of campaigns, their older states in `copies/<name>`. Nothing is written before the first change or DONE on the last page, which keeps the proposal of the program too (#2296); a new folder waits three seconds without typing, so that it gets the whole name.
 - **What nobody has touched follows.** A number, a limit or a text that is still the program's own is made anew when the galaxy or a goal changes; the author's own never is. Nothing is stored for that: a value is the program's as long as it is
   what the program would write.
 - **Weak, equal, strong** change only the start of the opponent: without its first ships, as in every game, with 300 BC and a second colony ship.
