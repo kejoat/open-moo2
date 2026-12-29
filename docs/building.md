@@ -66,7 +66,7 @@ Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and
 | `windows-asan` | MSVC | Debug + AddressSanitizer |
 | `linux-gcc-debug` / `linux-gcc-release` | g++ | debug has `_GLIBCXX_ASSERTIONS` |
 | `linux-clang-sanitize` | clang++ | Debug + AddressSanitizer + UndefinedBehaviorSanitizer, `-fno-sanitize-recover`; line tables only as debug information (reports name function, file and line; for a debugger with variables add `-DCMAKE_CXX_FLAGS_DEBUG=-g`), linked with lld where found, one program at a time (the largest link took 9.2 GB before, 6.9 GB now) |
-| `linux-clang-thread` | clang++ | Debug + ThreadSanitizer, by hand for what runs on two threads (`ctest -R "beside"`, #2408) |
+| `linux-clang-thread` | clang++ | Debug + ThreadSanitizer, by hand for what runs on two threads (`ctest -R "side loop"`, #2408) |
 | `macos-clang-debug` | Apple clang | only for the check whether it compiles ([`ci-runners.md`](ci-runners.md)); warnings are no errors |
 
 Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Formatting: `.clang-format` (Google-based,
