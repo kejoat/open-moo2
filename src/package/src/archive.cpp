@@ -22,7 +22,8 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr std::size_t kLongestName = 100;
-constexpr formats::ZipLimits kZipLimits{.entries = 2 * kMostEntries, .directory_bytes = std::uint64_t{1} << 20};
+constexpr formats::ZipLimits kZipLimits{
+    .entries = 2 * kMostEntries, .directory_bytes = std::uint64_t{1} << 20, .backslashes_are_slashes = true};
 constexpr std::string_view kLink = " (link)";  // behind the name of a passed-over link
 
 // The bytes of the file, taken over and not copied: it may have 64 MiB.
