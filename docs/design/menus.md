@@ -287,14 +287,15 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
 |  | 5 | filling ship designs (#700, #1053) | `design_fill` | new |
 | Mouse | 6 | the game's pointer or the system's | `pointer` | - |
-|  | 7 | wheel moves lists | `wheel_lists` | F |
-|  | 8 | map moves at the edge | `edge_scroll` | F |
-|  | 9 | map zooms without steps (#600) | `seamless_zoom` | F |
-|  | 10 | the map looks deep (#1005) | `map_depth` | new |
-|  | 11 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
-|  | 12 | a click on a star opens the colony | `game_auto_select_colony` | O |
+|  | 7 | size of the pointer (#2425) | `pointer_size` | new |
+|  | 8 | wheel moves lists | `wheel_lists` | F |
+|  | 9 | map moves at the edge | `edge_scroll` | F |
+|  | 10 | map zooms without steps (#600) | `seamless_zoom` | F |
+|  | 11 | the map looks deep (#1005) | `map_depth` | new |
+|  | 12 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
+|  | 13 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
-12 rows, 2 headings.
+13 rows, 2 headings.
 
 ### Interface
 

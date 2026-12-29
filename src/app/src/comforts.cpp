@@ -966,7 +966,7 @@ void Comforts::show_run_note() {
 
 void Comforts::draw(ui::Surface& surface) {
     picture_ = surface.pixels().size();
-    layer_.draw(surface, stack_.box_scale());
+    layer_.draw(surface, stack_.box_scale(), settings_.pointer_size);
 }
 
 }  // namespace openmoo2::app

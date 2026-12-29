@@ -874,6 +874,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: auto, original or system. Default: auto. Example: pointer = original
 #pointer = auto
 
+## Size of the mouse pointer in percent, for the system's and for the original's. Every pointer clicks at the
+## same point as before.
+## Values: a whole number 50 to 400. Default: 100. Example: pointer_size = 150
+## Only in the Remake.
+#pointer_size = 100
+
 ## The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.
 ## Values: true or false. Default: true. Example: wheel_lists = false
 ## Only in the Remake.

@@ -172,3 +172,18 @@ TEST_CASE("comfort layer: a tooltip goes when the picture lies in the window in 
     rest();
     CHECK(layer.shown_tooltip().empty());
 }
+
+TEST_CASE("pointer size: a tooltip begins under a larger pointer (#2425)", "[ui][comforts]") {
+    const render::Size text{90, 11}, screen{640, 480};
+    const render::Point at{300, 200};
+    const render::Rect usual = ui::hint_rect(text, at, screen);
+    CHECK(ui::hint_rect(text, at, screen, 100) == usual);
+    CHECK(ui::hint_rect(text, at, screen, 75) == usual);
+    CHECK(ui::hint_rect(text, at, screen, 300).y == at.y + 3 * (usual.y - at.y));
+    for (const int pointer : {100, 200, 400}) {
+        const ui::HintPlace p = ui::tooltip_place(text, at, {}, screen, 2, pointer);
+        CHECK(p.factor == 2);
+        CHECK_FALSE(p.box.contains(at));
+        CHECK((p.box.y >= at.y + 14 * pointer / 100 || p.box.y + p.box.h <= at.y));
+    }
+}

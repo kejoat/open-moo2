@@ -156,6 +156,7 @@ struct ComfortSettings {
     int fade_speed = 100;
     // Animations and the screen clock (blinking, scrolling, ...), 25 .. 400; videos always play at their own speed.
     int animation_speed = 100;
+    int pointer_size = 100;             // Remake: the mouse pointer in percent of its usual size (#2425)
     bool skip_intro = false;            // no start-up videos
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
     bool video_letterbox = true;        // Remake: films as large as the window allows (#520)
@@ -210,6 +211,8 @@ inline constexpr int kVolumeAuto = -1;
 inline constexpr int kFadeSpeedMax = 400;
 inline constexpr int kAnimationSpeedMin = 25;
 inline constexpr int kAnimationSpeedMax = 400;
+inline constexpr int kPointerSizeMin = 50;
+inline constexpr int kPointerSizeMax = 400;
 inline constexpr int kPictureSizeMax = 16;  // 15360x8640 has room for 18; its automatic size is the largest anyway
 
 // The values of a fresh install: the original's look and behaviour, plus the comforts that wait for a key or the wheel.

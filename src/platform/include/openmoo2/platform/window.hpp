@@ -244,6 +244,11 @@ public:
     void on_session_end(std::function<void()> ended);
     // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
     void set_system_pointer_visible(bool visible);
+    // A picture of our own in place of the system's arrow (#2425); the system moves it as its own, without delay.
+    // `hot`: the pixel that clicks. An empty picture = the system's arrow again, which SDL gives in one size only.
+    void set_pointer_picture(const render::Rgba32Image& picture, render::Point hot);
+    // The side of the square the system's arrow has on this window's monitor, in the pixels such a picture counts in.
+    [[nodiscard]] std::int32_t system_pointer_side() const;
     [[nodiscard]] const std::string& renderer_name() const noexcept;
     // The SDL_Window for the file dialogs (opaque to everybody else).
     [[nodiscard]] void* native_handle() const noexcept;

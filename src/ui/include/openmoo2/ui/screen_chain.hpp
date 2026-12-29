@@ -45,6 +45,9 @@ public:
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override;
     [[nodiscard]] bool black_surround() const noexcept override { return current_ && current_->black_surround(); }
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    [[nodiscard]] std::int32_t pointer_hot(int number) const noexcept override {
+        return current_ ? current_->pointer_hot(number) : 0;
+    }
     [[nodiscard]] ScreenHelp help() const override { return current_ ? current_->help() : ScreenHelp{}; }
     void draw(Surface& surface) override;
     void pass_unseen() override {
