@@ -169,8 +169,9 @@ struct KeyBindings {
 [[nodiscard]] std::optional<KeyChord> parse_key_chord(std::string_view text);
 
 // One settings line "key_<id> = <key>[, <key>]". False when the key of the line is not "key_<id>"; `error` is set when
-// the value cannot be read (the action keeps its keys).
-bool parse_key_line(std::string_view name, std::string_view value, KeyBindings& into, std::string& error);
+// the value cannot be read (the action keeps its keys). The first two keys count; `beyond` gets what stands after them.
+bool parse_key_line(std::string_view name, std::string_view value, KeyBindings& into, std::string& error,
+                    std::string* beyond = nullptr);
 // The lines of the actions whose keys differ from the default, each ending in '\n'.
 [[nodiscard]] std::string format_key_lines(const KeyBindings& bindings);
 
