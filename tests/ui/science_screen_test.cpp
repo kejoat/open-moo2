@@ -7,7 +7,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
+#include "click_parts.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -195,5 +197,54 @@ TEST_CASE("science scene: Classic takes the right button, too, at the press", "[
             (void)screen.handle(click());
             CHECK(ticks_to_end(screen, 200) >= 0);
         }
+    }
+}
+
+// Seen in the original on 2026-12-29 (#2406, #2437): the scene goes on while the button is still held.
+TEST_CASE("science scene: a press goes on in Classic, not the release", "[ui][reports][classic][clicks]") {
+    for (const auto button : {ui::MouseButton::left, ui::MouseButton::right}) {
+        CAPTURE(static_cast<int>(button));
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        auto made = std::make_unique<ui::ScienceScreen>(art(2), true);
+        const ui::ScienceScreen& scene = *made;
+        stack.push(std::move(made));
+        const auto wait = [&stack] {
+            for (int t = 0; t < 300; ++t) {
+                stack.tick();
+            }
+        };
+        wait();
+        REQUIRE(scene.app() == 0);
+        test::mouse_part(stack, test::MouseType::mouse_down, {300, 200}, button);
+        wait();
+        CHECK(scene.app() == 1);
+        test::mouse_part(stack, test::MouseType::mouse_up, {300, 200}, button);
+        wait();
+        REQUIRE_FALSE(stack.empty());
+        CHECK(scene.app() == 1);
+    }
+}
+
+// The box inside the report knows the mode, too (#2437).
+TEST_CASE("arrival report: the notice before it closes with Classic's right button only",
+          "[ui][reports][classic][clicks]") {
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        auto made =
+            std::make_unique<ui::ArrivalReportScreen>(std::make_shared<ui::StarSystemPopupArt>(), nullptr, nullptr);
+        made->set_original(classic);
+        bool closed = false;
+        auto notice = std::make_unique<ui::NoticeBoxScreen>(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+        notice->set_on_close([&closed] { closed = true; });
+        made->set_first(std::move(notice));
+        stack.push(std::move(made));
+        test::mouse_part(stack, test::MouseType::mouse_down, {300, 200}, ui::MouseButton::right);
+        CHECK_FALSE(closed);
+        test::mouse_part(stack, test::MouseType::mouse_up, {300, 200}, ui::MouseButton::right);
+        CHECK(closed == classic);
+        CHECK(stack.size() == 1);
     }
 }

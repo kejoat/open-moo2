@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -64,5 +65,29 @@ inline void counts_at_release(const std::string& what, const ClickWindow& open, 
         });
     }
 }
+
+// A bar takes hold of a button that went down `beside` it, in Classic only.
+inline void bar_takes_hold(const std::string& what, const ClickWindow& open, render::Point beside, render::Point bar) {
+    for (const bool classic : {true, false}) {
+        INFO(what << (classic ? ", Classic" : ", Remake"));
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        const auto now = open(stack);
+        const std::string before = now();
+        mouse_part(stack, MouseType::mouse_move, beside);
+        mouse_part(stack, MouseType::mouse_down, beside);
+        CHECK(now() == before);
+        mouse_part(stack, MouseType::mouse_move, bar);
+        CHECK((now() != before) == classic);
+    }
+}
+
+// The lowest screen of a test: does nothing.
+class Ground final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "ground"; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& surface) override { surface.fill(0); }
+};
 
 }  // namespace openmoo2::test

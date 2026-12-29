@@ -32,6 +32,12 @@ public:
     }
     [[nodiscard]] bool opaque() const noexcept override;
     Transition handle(const InputEvent& event) override;
+    void set_remake_input(bool on) noexcept override {
+        Screen::set_remake_input(on);
+        if (current_) {
+            current_->set_remake_input(on);
+        }
+    }
     [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override {
         return current_ ? current_->press_use(at, button) : PressUse::waits;
     }

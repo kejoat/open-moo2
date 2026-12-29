@@ -45,6 +45,12 @@ public:
         return introduction_ || !warning_.empty() ? ScreenHelp{} : help::custom_race();
     }
     Transition handle(const InputEvent& event) override;
+    void set_remake_input(bool on) noexcept override {
+        Screen::set_remake_input(on);
+        if (introduction_) {
+            introduction_->set_remake_input(on);
+        }
+    }
     void press_lost() override { pressed_ = false; }
     // The introduction and a warning go when the button is let go, wherever; the sheet follows the button itself.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
