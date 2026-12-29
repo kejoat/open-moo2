@@ -27,6 +27,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "../ui/lost_press.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/replay_player.hpp"
