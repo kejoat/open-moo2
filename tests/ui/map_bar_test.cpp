@@ -500,7 +500,7 @@ TEST_CASE("long bar: every letter of the words is whole and stands by itself", "
     constexpr std::array<std::int32_t, 8> kPlateEnds{13, 85, 161, 234, 309, 383, 458, 530};
     constexpr std::int32_t kLine = 40;
     const auto parts = parts_of([&](std::int32_t x, std::int32_t y) {
-        return y > 440 && std::ranges::find(kPlateEnds, x) != kPlateEnds.end() ? kLine : 24;
+        return y > 440 && std::ranges::any_of(kPlateEnds, [x](std::int32_t end) { return end == x; }) ? kLine : 24;
     });
     REQUIRE(parts);
     const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
