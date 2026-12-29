@@ -49,6 +49,9 @@ struct Stack {
     [[nodiscard]] std::int32_t room() const { return bottom - top; }
 };
 
+constexpr std::int32_t kLampRows = 17;  // of a line with a lamp
+constexpr Bilingual kMayStay{"May stay after the victory", "Bleiben nach dem Sieg"};
+
 struct Rows {
     std::int32_t pitch, field;  // of a line, of a field with one line
 };
@@ -106,6 +109,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
     }
     switch (s.kind) {
         case StationKind::map: {
+            out.map_play_on = box.down(kLampRows, 4);
             if (!s.by_hand) {
                 constexpr std::int32_t kGap = 16;
                 const std::int32_t half = (box.w - 2 * kSocket - kGap) / 2;
@@ -130,7 +134,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
         case StationKind::scene:
         case StationKind::ending: {
             if (s.kind == StationKind::ending) {
-                const render::Rect both = box.down(17, 6);
+                const render::Rect both = box.down(kLampRows, 6);
                 out.results = {{{both.x, both.y, both.w / 2 - 4, both.h},
                                 {both.x + both.w / 2, both.y, both.w - both.w / 2, both.h}}};
             }
@@ -189,6 +193,7 @@ void put_campaign(Places& out, Stack box, const Rows& rows, std::size_t starts) 
     box.top += 2;
     out.guide = box.up(kButtonHeight, kSocket);
     out.guide = {out.guide.x + kSocket, out.guide.y, std::min(out.guide.w - 2 * kSocket, 200), kButtonHeight};
+    out.play_on = box.up(kLampRows, 2);
     out.stories_top = box.top;
     box.top += kLabelRows + 2;
     const bool beside = box.w >= 400;
@@ -363,6 +368,13 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
                        .on = place_->chart.pick == editor::WayRef{s->id, i}});
     };
     out.push_back({.id = kStationTitle, .kind = Spot::Kind::text, .rect = at.title});
+    if (s->kind == StationKind::map) {
+        out.push_back({.id = kMapPlayOn,
+                       .kind = Spot::Kind::lamp,
+                       .rect = at.map_play_on,
+                       .label = say(kMayStay),
+                       .on = s->play_on});
+    }
     if (s->kind == StationKind::ending) {
         constexpr std::array<Bilingual, 2> kNames{{{"victory", "Sieg"}, {"defeat", "Niederlage"}}};
         for (std::size_t i = 0; i < kNames.size(); ++i) {
@@ -438,6 +450,8 @@ void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const
                        .label = say(kNames[i]),
                        .enabled = !by_hand});
     }
+    out.push_back(
+        {.id = kPlayOn, .kind = Spot::Kind::lamp, .rect = at.play_on, .label = say(kMayStay), .on = chart().play_on});
     out.push_back({.id = kGuide,
                    .rect = at.guide,
                    .label = say({"To the guide", "Zum Assistenten"}),
