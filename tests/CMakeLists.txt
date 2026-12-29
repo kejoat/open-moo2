@@ -40,10 +40,13 @@ add_dependencies(openmoo2_tests openmoo2_refusing_openal)
 set_property(SOURCE platform/spatial_mixer_test.cpp app/sound_library_test.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              OPENMOO2_REFUSING_LIBRARY="$<TARGET_FILE_NAME:openmoo2_refusing_openal>")
 # The sound thread asks for no memory (#1878): counted with an operator new of its own, which on Linux the library uses, too.
-add_executable(openmoo2_sound_thread_tests platform/sound_thread/no_memory.cpp quiet_crt_dialogs.cpp)
-target_link_libraries(openmoo2_sound_thread_tests PRIVATE openmoo2::platform openmoo2::content Catch2::Catch2WithMain)
-openmoo2_configure_target(openmoo2_sound_thread_tests)
-catch_discover_tests(openmoo2_sound_thread_tests)
+# The thread sanitizer brings an operator new of its own (preset linux-clang-thread).
+if(NOT OPENMOO2_SANITIZE STREQUAL "thread")
+    add_executable(openmoo2_sound_thread_tests platform/sound_thread/no_memory.cpp quiet_crt_dialogs.cpp)
+    target_link_libraries(openmoo2_sound_thread_tests PRIVATE openmoo2::platform openmoo2::content Catch2::Catch2WithMain)
+    openmoo2_configure_target(openmoo2_sound_thread_tests)
+    catch_discover_tests(openmoo2_sound_thread_tests)
+endif()
 # What a script gave when it is not what was recorded: into the build, never into the folder the program is started from.
 set_property(SOURCE scripting/room/room_same_result_test.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              OPENMOO2_TEST_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
