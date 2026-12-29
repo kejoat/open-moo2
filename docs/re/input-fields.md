@@ -64,13 +64,17 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - the right button works in the same way: what a screen does with it counts when it is let go, for the place under the pointer then (centring the map, the text of a building, the ship window, a leader's
   portrait, leaving the zoom frame and F9, closing a notice, the help box or the command summary; *verified* 2026-12-29, #2437). Only the **help areas** open at the press ([`help-areas.md`](help-areas.md));
 - **the middle button does nothing** (*verified* 2026-12-29 on a star, TURN, GAME, a value box, both kinds of notices and the command summary, #2437). **The right button pressed and let go while the left one is held** does
-  nothing and does not take the left click away (*verified* the same day over GAME and a star). A key pressed while a button is held waits until it is let go (*verified* with T);
+  nothing and does not take the left click away (*verified* the same day over GAME and a star). A key pressed while a button is held on a field
+  waits until it is let go: the click counts first, then the keys in their order, each for the window that is open then (*verified* 2026-12-29 with a star and C, GAME and C, COLONIES and P, P and Escape over the
+  map, Escape in the GAME menu and on the build screen, #2473). Only a press that met no field at all (the frame of the map) does not hold a key back (*verified* with P); in Classic it waits there, too;
 - **a bar or slider (kind 6) follows the held button wherever that went down** (*verified* with the freighter slider, reached from beside; the bars of the lists: [`planets-list.md`](planets-list.md)). The colonists' rows are of kind 6
   as well, but a colonist is taken and put down only at the release;
 - **scenes with one field over everything** (*verified* 2026-12-29, 1.31 English, headless, #2406: fields, generator and picture read every 0.2 s while the button was held for 0.6 to 2.5 s): the
   entrance of an audience, a statement, a refusal to talk, the greeting before a request, the request 0x7D (a text alone), the reply to an answer and the room of the invaders do nothing until the **left button is let
   go**; the right one goes on nowhere, and the entrance runs its whole length under it. At 0x7D it does something unseen: the left click after it is lost, only the second one closes (seen twice; Classic takes the
-  first). The scene of a finished research field is different: it goes on **at the press, with either button**. Films look at the button itself ([`videos.md`](videos.md)). Not looked at: the report of a scrapping; the last
+  first). The scene of a finished research field is different: it goes on **at the press, with either button**. Films look at the button itself ([`videos.md`](videos.md)). **The window after a film** stands 0.3 to 0.5 s after the press
+  (*verified* 2026-12-29 with the offer of a leader and an audience after a film of invaders): a button let go before that clicks nothing there, one still held clicks what it is let go on (HIRE lights up meanwhile),
+  so a usual click over a film leaves the next box open. Classic does the same from a third of a second on. Not looked at: the report of a scrapping; the last
   words of an audience (Classic treats them like a reply, *hypothesis*).
 - **Alt, Shift or Ctrl alone is no key**: pressed twice each during the opening film they do not end it, a letter does (*verified* 2026-12-27, English
   1.31, headless DOSBox, #1506). That they give no word of the BIOS is a *hypothesis*. In the remake the window reports no such key, nor the Windows key, the locks,
@@ -92,31 +96,44 @@ M = seen in the original while the button was held, slid off and slid on; R = fo
 | Map: buttons, value boxes | release | M 2026-12-23 | `held_walk.hpp`, "galaxy map: ..." |
 | Zoom frame; F9 | release; the right button leaves at its release | M | `rule`; "galaxy map: Classic's clicks count ..." |
 | Star box | release; CLOSE stands still while held | M 2026-12-24 | `star_system_popup_test.cpp` |
-| Fleet panel | a ship is marked at the press; a target star orders at the release, also when the button comes from a ship: the ships still marked go | M | "fleet panel: Classic orders at the release, also when the button comes from a ship" |
+| Fleet panel | a ship is marked at the press; a target star orders at the release, also when the button comes from a ship: the ships still marked go; the bar | M; bar R | "fleet panel: Classic orders at the release, also when the button comes from a ship", "fleet panel: Classic's bar takes a held button" |
 | Fleet panel: right button on a ship | ship window at the release | M | `rule` |
 | Tax, freighters, command summary | release; the slider follows the button from anywhere; the right button closes the summary | M | "map boxes: Classic's slider and right button" |
 | Question, notice, red box, help box | release, a notice and the help box with the right button, too | M | the same |
 | Colony | colonists, buildings, numbers at the release, the right button's text, too; a colonist slid on RETURN: only RETURN | M | "colony screen: Classic's clicks count when the button is let go" |
-| Box that sends colonists | release | M | "colony send box: Classic sends when the button is let go" |
-| Colonies list | release, the colonists, too | M | "colonies list screen: Classic takes colonists when the button is let go" |
+| Box that sends colonists | release; the bar follows the button from anywhere | M; bar R | "colony send box: Classic sends when the button is let go", "colony send box: Classic's bar takes a held button" |
+| Colonies list | release, the colonists, too; the bar follows the button from anywhere | M | "colonies list screen: Classic takes colonists when the button is let go", "colonies list screen: Classic's bar takes a held button" |
 | Planets list | a row orders at the release; the map's stars | M; R | "planets list: Classic's stars and bar with the button held" |
-| Fleets | a ship is marked at the press; the small map at the release, also from a ship | M | "fleets screen: Classic's small map counts when the button is let go" |
-| Leaders | panels, tabs, a planet, a ship for an officer: release | M | `rule` |
+| Fleets | a ship is marked at the press; the small map at the release, also from a ship; the bar | M; bar R | "fleets screen: Classic's small map counts when the button is let go", "fleets screen: Classic's bar takes a held button" |
+| Leaders | panels, tabs, a planet, a ship for an officer: release; the bar | M; bar R | `rule`; "leaders screen: Classic's bar takes a held button" |
 | Races | an empire with a lit button, the spies: release; let go beside, the lit button goes out | M | "races screen: Classic's empires and spies count when the button is let go" |
 | Race report | release (tabs: see above); the arrows are ordinary buttons | M; R | `rule` |
 | Information | release | M 2026-12-23 | `info_screen_test.cpp` |
 | Research box | release: beside or a line slid on CANCEL, CANCEL slid on a header or a line | M | "research box: Classic's click is one of the place it ends on" |
-| Build, refit | release | M 2026-12-23 | `build_screen_test.cpp` |
+| Build, refit | release; the bar of the ships | M 2026-12-23; bar R | `build_screen_test.cpp`, there "refit popup 1: Classic's bar takes a held button" |
 | Ship design | count buttons at the press, repeating; the rest at the release | M 2026-12-24 | `ship_design_screen_test.cpp` |
+| Ship design, a refusal (red box) | opens at the release, also when the button was slid onto the field, and **stays**; the next click closes it at its release | M (shield) | "ship design screen: the click that brings a refusal leaves it open" |
 | Ship window | release, the right button nothing | M | `ship_window_test.cpp` |
 | Battle, target choice, beaten colony | release, the right button's turn, too | M 2026-12-24 | `tactical_hand_play_test.cpp` |
 | Boarding | release; the slider follows the button | M; from beside R | `tactical_boarding_test.cpp`, `rule` |
-| Ground combat | press and release count while the fight runs, then the release | M 2026-12-27 | `ground_screen_test.cpp` |
-| News | release of a press that was seen | M | `news_screen_test.cpp` |
-| Research scene; films | press, either button | M | `science_screen_test.cpp`, `video_test.cpp` |
-| Landing scene | release, either button | R (0xB9802) | `landing_screen_test.cpp`, `rule` |
+| Ground combat | press and release count while the fight runs, then the release | M 2026-12-27 | "ground screen: Classic's fight hears the press, its end the release" |
+| News | release of a press that was seen | M | "news: Classic turns the page when the button is let go" |
+| Research scene; films | press, either button | M | "science scene: a press goes on in Classic, not the release"; "films: a press ends them in Classic, too, not the release" |
+| Window after a film | a usual click over the film does nothing there; a button held on over a third of a second counts there when it is let go | M (offer of a leader, audience) | "film and box: the click that ends the film leaves the box open" |
+| Box after the film of the Guardian | a notice after a film: as the two rows say | R | the same; "film and box: the right button closes the box in Classic only" |
+| Landing scene | release, either button | R (0xB9802) | "landing scene: Classic ends it when the button is let go" |
 | Audience, council | lines and messages at the release | M | `audience_request_test.cpp`, `council_screen_test.cpp` |
 | Invaders' room | release of the left button | M | `invader_room_screen_test.cpp` |
+| Load window, GAME menu's page LOAD | release (a line and its button) | M 2026-12-23 | `game_menu_test.cpp`; Classic's window at the start: `rule` |
+| Choosing the race picks again | its introduction: release, the right button, too; the sheet as the custom race | R, not looked at | "picks again: the introduction closes with Classic's right button only" |
+| Choice of a planet for a colony ship | release; CLOSE stands still while held | M 2026-12-28 | `star_system_popup_test.cpp` |
+| Offer of a leader | release; REJECT and HIRE light up while held, also when the button comes from beside | M | `rule`, `leaders_screen_test.cpp` |
+| Notice about a leader | release, one field over everything | R, not looked at | `rule` |
+| Arrival report | release | M 2026-12-28 | `rule`; the notice before it: "arrival report: the notice before it closes with Classic's right button only" (that button not looked at there) |
+| Report of a bombing, of a scrapping | release, one field over everything | R, not looked at | `rule` |
+| Demand of a monster | buttons and stars at the release | M 2026-12-24 | `monster_demand_test.cpp` |
+| Score page, its message, hall of fame | release, one field over everything | M 2026-12-23 | "score screen and table: a click counts when the button is let go" |
+| Settings and their menu (the remake's own windows) | none in the original; they follow the held button | - | "settings: a volume and a button of the menu follow the held button in Classic" |
 | GAME menu, new game, race, names, several people | release; the volume bars follow the button | M 2026-12-23 to 28 | `game_menu_test.cpp`, `new_game_screens_test.cpp`, `hotseat_screens_test.cpp` |
 
 ## Fields of the main screens
@@ -327,7 +344,7 @@ button is let go and draws the picture on top. Both modes use it, on wide canvas
 `Screen::press_use`: `own` (it follows the button itself from the press on: a ship of a fleet, the title of a box, films, the battle ...) or `follows` (a bar or slider, which takes the held button wherever that went down). The middle
 button is dropped, and a right press during a held left one, too. **The Remake** acts at the press there; in it rows and lines without a picture are held too (colonies list, leader panels, star box, information
 screen, summary box, and the lists of the remake's own screens, as are the council, the score page and the hall of fame), so they count on release. A press beside every button that is let
-go on one clicks it, a button that was there when the press came: what the press itself brings (the window behind a warning) is not clicked by its release (#1902). In the Remake a held button that a key has taken away or given another question clicks nothing (#1978). **The Remake differs from the original** in these points, Classic does not: a drag of a screen's own (a scroll bar,
+go on one clicks it, a button that was there when the press came: what the press itself brings (the window behind a warning) is not clicked by its release (#1902). In Classic that holds for a message the same click has opened (the red box of the ship design) and for the window after a film, where only a button held on counts; a key waits there for the release (`ScreenStack::take_scene_press`, `give_kept_keys`, #2437, #2473). In the Remake a held button that a key has taken away or given another question clicks nothing (#1978). **The Remake differs from the original** in these points, Classic does not: a drag of a screen's own (a scroll bar,
 colonists in hand, the panned map also beside the fleet panel, the map of a battle, the boarding slider, the freighter slider, a held spy mode) does not click the button it ends on, a click within half a second after a screen closed
 does not reach TURN, beside a star's box or the fleet panel neither (`Screen::drag_from`, `Screen::ends_turn_at`, #1505). The further
 clicks of a double click answer no question they have opened (`Screen::binding_question`, [`turn-moments.md`](../design/turn-moments.md)), and a right
