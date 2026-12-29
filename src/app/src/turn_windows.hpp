@@ -64,6 +64,14 @@ void count_new_ships(Session& session, const save::SaveFile& before, const save:
 [[nodiscard]] bool turn_windows_wait(const Session& session);
 // Whether the choice of the next research field is among them.
 [[nodiscard]] bool research_choice_waits(const Session& session);
+// Whether TURN has to ask first: the player took back an answer he gave after the last turn, the next research field
+// (#1229) or the fate of conquered people (#2255), and has given no other since.
+[[nodiscard]] bool answer_taken_back(const Session& session);
+// The same for the conquered people alone.
+[[nodiscard]] bool conquered_answer_taken_back(const Session& session);
+// On the map, after an order: he has given that answer again on another screen, so the reports are read as after the
+// windows. Nothing when he took none back or a question still waits.
+void close_answered_reports(Session& session);
 // Nothing is left to show: the reports of this turn are through.
 void finish_turn_windows(Session& session);
 // Notes what the viewer's new ships have changed between two states of the empires, for the map's panel under the

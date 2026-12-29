@@ -339,8 +339,17 @@ bool Comforts::interrupt_run() {
     return true;
 }
 
-// The extra keys; true = used up here.
+// An order that a key gives here is a step of its own, also when the next input follows before the next tick (#2257).
 bool Comforts::key(const ui::InputEvent& event) {
+    const bool used = take_key(event);
+    if (used) {
+        session_.undo.observe(session_);
+    }
+    return used;
+}
+
+// The extra keys; true = used up here.
+bool Comforts::take_key(const ui::InputEvent& event) {
     layer_.dismiss();
     since_input_ = 0;
     if (event.type == ui::InputEvent::Type::key_down && interrupt_run()) {

@@ -94,8 +94,15 @@ public:
     enum class Own : std::uint8_t {
         each,            // everything of this kind is made once more
         largest_design,  // only the last one counts: it takes the place of the one before (#2137)
+        mark,            // of the same mark of a screen (`number`) only the last one counts (#2268)
+        empty_list,      // of filling the empty build list of the same colony (`number`), too
     };
-    void absorb(const Session& session, Again again = {}, Own own = Own::each);
+    struct Same {
+        Own own = Own::each;
+        std::uint64_t number = 0;
+        friend bool operator==(const Same&, const Same&) = default;
+    };
+    void absorb(const Session& session, Again again = {}, Same same = {});
     // Puts back the game as before the last step; nullopt = there is none.
     std::optional<UndoWhat> take_back(Session& session);
 
@@ -103,6 +110,10 @@ public:
     [[nodiscard]] UndoEnd end() const noexcept { return end_; }
     // A choice of research was taken back in this turn: TURN asks for it once more when the game has none now (#1229).
     [[nodiscard]] bool research_back() const noexcept { return research_back_; }
+    // The same for the answer about conquered people: without a new one the turn makes them citizens for good (#2255).
+    [[nodiscard]] bool conquered_back() const noexcept { return conquered_back_; }
+    // Those questions have their answers again.
+    void answered_again() noexcept { research_back_ = conquered_back_ = false; }
 
     // The game at one moment, to go back to: before a step, or after a request of a person at another computer.
     struct Point {
@@ -124,7 +135,7 @@ private:
         Point before{};
         UndoWhat what = UndoWhat::waiting;
         struct After {
-            Own own = Own::each;
+            Same same{};
             Again again{};
         };
         std::vector<After> after{};  // what the program did by itself since
@@ -136,6 +147,8 @@ private:
     bool ended_ = false;               // end_chain() since then
     UndoEnd end_ = UndoEnd::nothing;
     bool research_back_ = false;
+    bool conquered_back_ = false;
+    void switched_off() noexcept;
 };
 
 }  // namespace openmoo2::app
