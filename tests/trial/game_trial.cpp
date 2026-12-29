@@ -56,7 +56,7 @@ Millis now() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
         .count();
 }
-Millis pause() {
+Millis tick() {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     return now();
 }
@@ -136,7 +136,7 @@ TEST_CASE("the host", "[host]") {
     bool was_here = false;
     std::unique_ptr<app::NetHost> host;
     const auto step = [&] {
-        const Millis time = pause();
+        const Millis time = tick();
         while (auto line = door.accept()) {
             ++lines;
             host->arrived(std::move(line), time);
@@ -218,7 +218,7 @@ TEST_CASE("the host", "[host]") {
     }
     host->close();
     for (int n = 0; n < 500; ++n) {
-        (void)pause();  // the goodbye goes out
+        (void)tick();  // the goodbye goes out
     }
     CHECK(marks == expected);
     CHECK(lines >= 1);
@@ -245,7 +245,7 @@ TEST_CASE("the guest", "[guest]") {
         ++lines;
         return door.connect(place);
     };
-    app::NetGuest guest(connect, app::make_game_list(*session, {}, false), [] { return pause(); });
+    app::NetGuest guest(connect, app::make_game_list(*session, {}, false), [] { return tick(); });
     // The host plays his game alone first.
     for (const Millis end = now() + 240'000; !guest.join() && now() < end;) {
         INFO(net::to_string(guest.ended()));
@@ -262,7 +262,7 @@ TEST_CASE("the guest", "[guest]") {
     std::uint32_t answered = 0;
     Millis heard = now();
     while (true) {
-        guest.pump(pause());
+        guest.pump(tick());
         if (const app::NetQuestion* q = guest.question(); q != nullptr && q->number != answered) {
             const app::BattleQuestion& asked = *q->asked.question;
             const auto copy = app::copy_from_bytes(q->asked.copy);
