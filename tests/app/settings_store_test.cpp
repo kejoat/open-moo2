@@ -160,18 +160,34 @@ TEST_CASE("configuration store: nothing is written while another has the folder 
         chosen.back().effects_volume = 33;
     }
 
+    std::atomic<bool> tried{false};
     std::atomic<bool> held{false};
     std::atomic<bool> done{false};
     std::thread other([&] {  // the other copy of the program, in the middle of its own writing
         const FolderLock lock(target.parent_path());
         held = lock.held();
+        tried = true;
         while (!done) {
             std::this_thread::sleep_for(std::chrono::milliseconds{20});
         }
     });
-    while (!held) {
+    while (!tried) {  // the lock gives up after its own patience, so this ends
         std::this_thread::yield();
     }
+    if (!held) {
+        done = true;
+        other.join();
+        FAIL("the folder could not be locked");
+    }
+    // A start of the program meanwhile: it brings no file up to date and makes none; the older one counts for it.
+    CHECK_FALSE(app::refresh_file(target).problems.empty());
+    CHECK(read(target) == before);
+    const fs::path fresh = target.parent_path() / "new.ini";
+    const app::ConfigCreation creation = app::create_config({.file = fresh, .older = {target}});
+    CHECK(creation.waiting == target);
+    CHECK_FALSE(creation.problems.empty());
+    CHECK_FALSE(fs::exists(fresh));
+    CHECK(app::load_config_in_use({.file = fresh, .older = {target}}, creation).config.comfort.music_volume == 7);
     for (std::size_t i = 0; i < runs.size(); ++i) {
         INFO(names[i]);
         CHECK_FALSE(runs[i].save(chosen[i]).empty());

@@ -227,6 +227,14 @@ void SettingsScreen::restore_defaults() {
     }
     typed_.clear();
     changed();
+    refresh_rows();  // another sound device, now in use, may have brought a row back: it goes back with the same press
+    if (ComfortSettings now = defaults(); !(now == values_)) {
+        values_ = std::move(now);
+        if (released_) {
+            released_(restored_rows());
+        }
+        changed();
+    }
 }
 
 // The app may say more about a row than its own help text; first of all why it cannot be changed.
