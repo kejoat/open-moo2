@@ -195,7 +195,8 @@ bool hides_behind_twin(const Session& session, const fs::path& dir, const fs::pa
         return false;
     }
     const fs::path shown = find_file(files_of(dir), content::to_utf8(file.filename()));
-    return !shown.empty() && shown.filename() != file.filename();
+    // On Windows both names are one file: nothing is hidden there.
+    return !shown.empty() && shown.filename() != file.filename() && !same_file(shown, file);
 }
 
 // Writes `copy` to `dir`/SAVEn in the format of the game's mode, never over another game that could not be kept.

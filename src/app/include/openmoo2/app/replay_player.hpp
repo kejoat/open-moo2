@@ -97,8 +97,9 @@ private:
 
     Session shadow_{};
     ReplayRecord record_{};
-    // What the orders of the running game's turn hide from the others (#1617). Only for a recording that a program from
-    // before #1993 began in the middle of that turn: it does not say it itself (#1950).
+    // What the orders of the running game's turn hide from the others (#1617). Meant for a recording that a program
+    // from before #1993 began in the middle of that turn: it does not say it itself (#1950). They stand behind the
+    // notes of every recording, and of two about one thing the first counts.
     std::vector<std::string> before_orders_{};
     std::vector<std::size_t> turn_ends_{};  // the entries that end a turn
     std::vector<Part> parts_{};             // at least one

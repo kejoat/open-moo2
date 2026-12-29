@@ -1897,3 +1897,23 @@ TEST_CASE("saves: Classic keeps a copy when it writes over another file than the
         CHECK_FALSE(fs::exists(copy.string() + "-2"));
     }
 }
+
+// The other kind of disk: a slot in small letters is the program's own file, written over as in the original.
+TEST_CASE("saves: Classic makes no copy where the disk takes both letter cases for one file (#2237)",
+          "[app][saves][letter-case][classic]") {
+    if (two_letter_cases(test::unique_root("openmoo2-letter-case"))) {
+        SKIP("this disk takes the names for two files");
+    }
+    for (const int number : {1, 10}) {
+        Game g = running_game("openmoo2-one-name", save::SidecarMode::classic);
+        fs::create_directories(g.root);
+        const fs::path small = g.root / std::format("save{}.gam", number);
+        put_aged(small, 35001, 2);  // an older state of the running game
+        const std::string before = bytes_of(small);
+        const std::string err =
+            number == 10 ? app::write_auto_save(g.session) : app::save_to_slot(g.session, number, "new");
+        REQUIRE(err.empty());
+        CHECK(bytes_of(small) != before);
+        CHECK_FALSE(fs::exists(g.root / std::format("SAVE{}.GAM.backup", number)));
+    }
+}
