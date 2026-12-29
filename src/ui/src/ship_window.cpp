@@ -33,10 +33,14 @@ constexpr std::int32_t kX = 159, kY = 46;  // the inner corner of the box, the o
 constexpr render::Point kNameAt{272, 50};
 constexpr render::Rect kNameWindow{0x10C, 0x32, 0x74, 0x0F};  // a click here does not close the box
 constexpr std::int32_t kNameMiddle = 166;                     // the middle of the name's window, from the box
-constexpr std::int32_t kNameRight = 224;                      // and its right edge
-// The Remake's field of a centred name: from the original field's left edge to the window's right one.
-constexpr render::Rect kCentredNameField{kShipNameField.x, kShipNameField.y, kX + kNameRight + 1 - kShipNameField.x,
-                                         kShipNameField.h};
+constexpr std::int32_t kNameLeft = 109, kNameRight = 224;     // and its edges
+// The Remake's window for the name stands so much further left: in the middle of the box, as the bonuses below (#2430).
+constexpr std::int32_t kToMiddle = 4;
+constexpr std::int32_t kCentredLeft = kNameLeft - kToMiddle, kCentredRight = kNameRight - kToMiddle;
+constexpr render::Rect kCentredNameWindow{kNameWindow.x - kToMiddle, kNameWindow.y, kNameWindow.w, kNameWindow.h};
+// Its field: as far left of the window as the original's, to the window's right edge.
+constexpr render::Rect kCentredNameField{kShipNameField.x - kToMiddle, kShipNameField.y,
+                                         kX + kCentredRight + 1 - (kShipNameField.x - kToMiddle), kShipNameField.h};
 constexpr std::size_t kTypedMax = 14;  // one character less than the ship record holds
 constexpr int kNoMarines = 0xFF;
 constexpr int kSpecialCount = 0x27;
@@ -508,6 +512,11 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
 
 namespace {
 
+// The first column of a centred text of that width in the Remake's window for the name, from the box.
+std::int32_t centred_start(std::int32_t width) {
+    return kCentredLeft + (kCentredRight + 1 - kCentredLeft - width) / 2;
+}
+
 // Where the name starts: at the original's place, or (`centred`, the Remake) in the middle of its window. While it is
 // typed, the line behind it stays inside the window.
 render::Point name_at(const render::FontSet& fonts, std::string_view name, bool centred, bool typing) {
@@ -517,9 +526,9 @@ render::Point name_at(const render::FontSet& fonts, std::string_view name, bool 
     render::TextStyle style;
     style.font = 4;
     const TextWidth width = name_width(fonts, style);
-    std::int32_t x = kX + kNameMiddle - width(name) / 2;
+    std::int32_t x = kX + centred_start(width(name));
     if (typing) {
-        x = std::min(x, kX + kNameRight - width(std::string{name} + "_"));
+        x = std::min(x, kX + kCentredRight - width(std::string{name} + "_"));
     }
     return {x, kNameAt.y};
 }
@@ -568,8 +577,11 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
         c.right(c.red(4), 323, 3, text);
     }
     // The name window; a ship of the map is renamed by a click on it.
-    c.window(109, 3, 224, 19);
-    if (view.battle) {
+    c.window(centred_name ? kCentredLeft : kNameLeft, 3, centred_name ? kCentredRight : kNameRight, 19);
+    if (view.battle && centred_name) {
+        const render::TextStyle heading = c.heading(4);
+        c.print(heading, centred_start(render::text_width(*art.fonts, heading, name_of(r))), 4, name_of(r));
+    } else if (view.battle) {
         c.centred(c.heading(4), kNameMiddle, 4, name_of(r));
     }
     if (!view.layout.from_monsters(owner)) {
@@ -594,10 +606,11 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
 }
 
 // The window over a battle; index 0 is the planet.
-Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets, const sim::TacticalState& state,
-                                                                  const sim::CombatRules& combat,
-                                                                  const sim::DesignRules& design, int index,
-                                                                  int fast_ships_bonus) {
+Expected<std::unique_ptr<ShipWindowScreen>, std::string> battle_ship_window(Assets& assets,
+                                                                            const sim::TacticalState& state,
+                                                                            const sim::CombatRules& combat,
+                                                                            const sim::DesignRules& design, int index,
+                                                                            int fast_ships_bonus) {
     TacticalSetup setup = tactical_setup_from_state(state, tactical_human_side(state));
     std::erase_if(setup.ships, [index](const TacticalShip& s) { return s.slot != index; });
     setup.all_pictures = false;  // only as it flies now
@@ -625,7 +638,7 @@ Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<Screen>{std::make_unique<ShipWindowScreen>(std::move(view), std::move(*art))};
+    return std::make_unique<ShipWindowScreen>(std::move(view), std::move(*art));
 }
 
 ShipWindowScreen::ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<const ShipWindowArt> art, Rename rename)
@@ -756,7 +769,7 @@ Transition ShipWindowScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    if (!view_.battle && kNameWindow.contains(event.pos)) {
+    if (!view_.battle && (centred_name_ ? kCentredNameWindow : kNameWindow).contains(event.pos)) {
         return Transition::stay();
     }
     return close();
