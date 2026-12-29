@@ -595,6 +595,32 @@ TEST_CASE("person numbers: what stands beside the game goes there and back (#172
     CHECK(back.build_waits.at(0) == beside.build_waits[0]);
     CHECK(back.scouts == beside.scouts);
     CHECK(std::ranges::equal(std::span{back.message_log}.first(3), std::span{beside.message_log}.first(3)));
+
+    // #2224: a colony or fleet that is gone on the other side: the line leads to its star, as at one computer.
+    const std::uint16_t planet = game.colonies[*colony].planet;
+    const auto his_planet = save::his_planet(numbers, planet);
+    REQUIRE(his_planet);
+    for (const bool to_game : {false, true}) {
+        INFO("back " << to_game);
+        MessageLog gone;
+        gone.add({.turn = 5,
+                  .place = EventPlace::colony,
+                  .number = 249,
+                  .text = "lost colony",
+                  .anchor = to_game ? *his_planet : planet});
+        gone.add({.turn = 6, .place = EventPlace::fleet, .number = 499, .text = "lost fleet", .anchor = 4, .owner = 1});
+        gone.add({.turn = 7, .place = EventPlace::fleet, .number = 499, .text = "nowhere", .anchor = 5000, .owner = 1});
+        save::Sidecar lost;
+        lost.message_log = gone.to_lines();
+        const save::Sidecar there = save::with_other_numbers(lost, numbers, game, to_game);
+        const MessageLog read = MessageLog::from_lines(there.message_log, kLogLimitMax);
+        REQUIRE(read.size() == 3);
+        CHECK(read.events()[0].place == EventPlace::star);
+        CHECK(read.events()[0].number == int{game.planets[planet].star});
+        CHECK(read.events()[1].place == EventPlace::star);
+        CHECK(read.events()[1].number == 4);
+        CHECK(read.events()[2].place == EventPlace::none);
+    }
 }
 
 TEST_CASE("person numbers: the lines of a save, and lines that are none (#1722)", "[save][person-numbers]") {
