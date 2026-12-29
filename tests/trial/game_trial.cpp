@@ -70,7 +70,7 @@ fs::path word_file() {
     REQUIRE(said != nullptr);
     return said;
 }
-trial::LibraryConnector::Way way(std::uint16_t listens) {
+trial::LibraryWay way(std::uint16_t listens) {
     return {.port = listens, .cut_after = cut_after(), .first_packets = static_cast<int>(trial::kLargestProof)};
 }
 Millis tick() {
