@@ -115,8 +115,8 @@ allowed on the same terms.
   (`COMMERCIAL.md`), contributions under the CLA; fonts and libraries with their licences (`public/licenses/`).
 - Imprint / privacy: a German site normally needs an imprint (Impressum) with the operator's contact; GitHub Pages
   collects visitor data on its side. Needs the owner's decision (9, item 5). Fonts and scripts are self-hosted.
-  Since #1897 (decision S173) visits can be counted by GoatCounter and Google Analytics, only after a yes in a small box; both are off
-  until their identifiers are entered (`website/README.md`, "Counting visits").
+  Since #1897 (decision S173) visits can be counted by GoatCounter and Google Analytics, only after a yes in a small box. Both are
+  on since 2026-12-29 (`website/README.md`, "Counting visits").
 - No provenance anywhere (rule 1); GOG and Steam only as supported versions.
 
 ## 8. Effort and order

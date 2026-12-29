@@ -92,8 +92,8 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
 
 ## Counting visits (#1897)
 
-GoatCounter and Google Analytics, only after the visitor's yes. **Both are off** as long as their identifiers in
-`src/data/counting.json` are empty; then there is no box and no foot line; the pages
+GoatCounter and Google Analytics, only after the visitor's yes. **Both are on since 2026-12-29.** Their identifiers stand in
+`src/data/counting.json`; an empty one switches its service off. With both empty there is no box and no foot line; the pages
 only remove cookies of Google Analytics that an earlier yes left behind (also when Google alone is switched off).
 
 - **Switch on:** enter `goatcounter_code` (the `CODE` of `CODE.goatcounter.com`) or `google_measurement_id` (`G-...`), or both. Both are
