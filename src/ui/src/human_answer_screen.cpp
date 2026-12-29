@@ -14,7 +14,7 @@ namespace {
 // The menu of the audience (AudienceScreen::entry_field): entries every 21 pixels, 22 rows high, x 10 .. 255.
 constexpr std::int32_t kEntryTop = 138, kEntryPitch = 21;
 constexpr render::Rect kEntry{10, 0, 246, 22};
-constexpr std::int32_t kMarkTop = 134, kMarkHeight = 19, kMarkWidth = 180;  // the light round the letters
+constexpr std::int32_t kMarkTop = 135, kMarkHeight = 19, kMarkWidth = 180;  // the light round the letters
 constexpr std::size_t kPickPage = 11;                                       // as in the audience's lists
 
 }  // namespace
