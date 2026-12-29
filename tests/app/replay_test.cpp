@@ -77,6 +77,22 @@ app::ReplayRecord sample_record() {
 
 }  // namespace
 
+TEST_CASE("replay: its key leaves in a running game and changes the view after the end (#2428)", "[app][replay]") {
+    using app::ReplayButton;
+    ui::InputEvent v;
+    v.key = ui::Key::character;
+    v.character = 'v';
+    CHECK(app::replay_key(v, false) == ReplayButton::leave);
+    CHECK(app::replay_key(v, true) == ReplayButton::view);
+    v.repeat = true;  // held since it opened the replay
+    CHECK_FALSE(app::replay_key(v, false));
+    CHECK_FALSE(app::replay_key(v, true));
+    ui::InputEvent escape;
+    escape.key = ui::Key::escape;
+    CHECK(app::replay_key(escape, false) == ReplayButton::leave);
+    CHECK(app::replay_key(escape, true) == ReplayButton::leave);
+}
+
 TEST_CASE("replay: a patch turns one image into the other, a damaged one is refused", "[app][replay]") {
     app::ReplayBytes from(100, 1);
     app::ReplayBytes to = from;
