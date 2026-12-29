@@ -594,7 +594,7 @@ struct MovePlan {
 //   sell <player> <colony> <building 1..48>
 //   move <player> <star> <colonise planet or -1> <ship> [<ship> ...]
 //   colonise <player> <ship> <0|1>     settle <player> <star> <planet or -1>     found <player> <ship> <planet>
-//   name-star <player> <star> <name>
+//   name-star <player> <star> <name>     name-star-signs <player> <star> <name with %XX> (a letter above ASCII)
 //   tax <player> <percent>                      scrap-freighters <player> <count>
 //   leaders <player> {hire <leader> | pool <leader> | dismiss <leader> | assign <leader> <ship or star>} ...
 //   leader-offer <player> <answer 0|1>

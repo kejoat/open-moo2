@@ -25,6 +25,7 @@ GAME_ASKED = {
     ("src/app.cpp", "make_sidecar"): (2, "what the save holds, the number of the turn's calculation in it"),
     ("src/app.cpp", "write_game_save"): (2, "the format of the save"),
     ("src/app.cpp", "game_save_path"): (1, "the suffix of the save"),
+    ("src/data_names.cpp", "names_written"): (1, "only a save of the Remake says the language of its names (#2149)"),
     ("src/app.cpp", "prepare_end_of_game"): (1, "the prices the final score counts"),
     ("src/hotseat.cpp", "seat_rows"): (1, "the same for the score beside a name"),
     ("src/app.cpp", "prepare_turn"): (1, "the sales held back take effect in the turn (#2099)"),

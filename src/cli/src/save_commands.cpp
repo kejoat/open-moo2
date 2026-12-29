@@ -13,9 +13,11 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"  // raw rules: the original has no mods, and its file is what is written
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/fields.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -693,6 +695,9 @@ CommandResult run_convert(const CommandContext& ctx) {
     if (const std::string fault = release_held_sales(*state, *remake); !fault.empty()) {
         return failure("rules", fault);
     }
+    // The original's fonts have nothing above 0x7E: a letter of a game that went on with other data (#2149).
+    const DataLanguage letters = remake->names_language.value_or(DataLanguage::english);
+    save::change_names(*state, [letters](std::string_view name) { return render::name_for_original(name, letters); });
     const bool with_sidecar = !remake->meta.rules_hash.empty();
     std::string warnings;
     if (const int back = save::recount_invaders_for_export(*remake, *state); back != 0) {

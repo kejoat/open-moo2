@@ -10,14 +10,18 @@
 #include "battle_questions.hpp"
 #include "door_seat.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/scouts.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -57,6 +61,63 @@ std::optional<save::BrokenLink> broken_copy(const save::SaveFile& copy) {
     return save::broken_link(shown);
 }
 
+// The exploring ships as lines, for `game` with its names in the signs of `to` instead of `from`.
+std::vector<std::string> scouts_in_letters(const std::vector<std::string>& lines, const save::SaveFile& game,
+                                           DataLanguage from, DataLanguage to) {
+    std::vector<std::string> out;
+    for (const std::string& line : lines) {
+        if (auto scout = parse_scout(line)) {
+            turn_scouts({&*scout, 1}, game, from, to);
+            out.push_back(format_scout(*scout));
+        }
+    }
+    return out;
+}
+
+// An order with its names in the signs of `to` instead of `from`.
+sim::Command order_in_letters(sim::Command command, DataLanguage from, DataLanguage to) {
+    const save::NameChange change = [from, to](std::string_view name) { return render::turned_name(name, from, to); };
+    if (auto* star = std::get_if<sim::NameStar>(&command.order)) {
+        star->name = change(star->name);
+    } else if (auto* ship = std::get_if<sim::RenameShip>(&command.order)) {
+        ship->name = change(ship->name);
+    } else if (auto* store = std::get_if<sim::StoreDesign>(&command.order)) {
+        store->design.name = change(store->design.name);
+    } else if (auto* queue = std::get_if<sim::SetBuildQueue>(&command.order)) {
+        for (sim::RefitOrder& refit : queue->refits) {
+            if (refit.design) {
+                refit.design->name = change(refit.design->name);
+            }
+            if (refit.kept) {
+                save::change_design_name(*refit.kept, change);
+            }
+        }
+        for (sim::KeptDesign& kept : queue->kept) {
+            save::change_design_name(kept.design, change);
+        }
+    }
+    return command;
+}
+
+// The news of the computer that decides with their names in the signs of `to` instead of `from`.
+void turn_news(SeatNews& news, DataLanguage from, DataLanguage to) {
+    for (NewsTold& told : news.news.items) {
+        NewsNames& n = told.names;
+        for (auto* name :
+             {&n.subject_race, &n.second_race, &n.leader_of_empire, &n.leader_record, &n.star, &n.colony_star}) {
+            if (*name) {
+                **name = render::turned_name(**name, from, to);
+            }
+        }
+        for (std::string& race : told.ranking) {
+            race = render::turned_name(race, from, to);
+        }
+    }
+    for (std::string& report : news.reports) {
+        report = turned_report(report, from, to);
+    }
+}
+
 // Whether a copy can take the place of the one the open screens were made of: the same empires, stars and tables. The
 // tables of stars and planets may grow (save::give_planets_room).
 bool same_tables(const save::SaveFile& now, const save::SaveFile& next) {
@@ -68,7 +129,7 @@ bool same_tables(const save::SaveFile& now, const save::SaveFile& next) {
 
 // The game an answer brings; null when it has none that this person can go on with.
 std::shared_ptr<const save::SaveFile> game_of(const Session& session, const Answer& answer) {
-    auto copy = copy_from_bytes(answer.copy);
+    auto copy = copy_from_bytes(answer.copy, names_language(session));
     if (!copy || (session.save && !same_tables(*session.save, copy->game))) {
         OPENMOO2_LOG_ERROR("app", "the copy of the game is not taken: {}",
                            copy ? "its tables are not those of the game" : log::untrusted(copy.error()));
@@ -94,7 +155,8 @@ bool take_copy(Session& session, const Answer& answer) {
 
 }  // namespace
 
-Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t> bytes) {
+Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t> bytes,
+                                                    std::optional<DataLanguage> letters) {
     const auto save = save::parse_remake_save(bytes, "copy");
     if (!save) {
         return Unexpected<std::string>{save.error().message};
@@ -107,7 +169,12 @@ Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t
         return Unexpected<std::string>{std::format("record {} of kind {} names number {}, there are {}", broken->record,
                                                    static_cast<int>(broken->kind), broken->number, broken->count)};
     }
-    return ReceivedCopy{.game = std::move(*game), .beside = save::remake_settings_sidecar(*save)};
+    ReceivedCopy out{.game = std::move(*game), .beside = save::remake_settings_sidecar(*save)};
+    if (letters && save->names_language && *letters != *save->names_language) {
+        out.beside.scouts = scouts_in_letters(out.beside.scouts, out.game, *save->names_language, *letters);
+        turn_names(out.game, *save->names_language, *letters);
+    }
+    return out;
 }
 
 std::optional<Answer> Door::ask(decltype(Request::what) what) {
@@ -148,7 +215,7 @@ sim::CommandResult Door::order(Session& session, const sim::Command& command) {
         return no_answer();
     }
     const auto before = session.save;
-    auto answer = ask(Request::Order{.text = sim::to_text(command)});
+    auto answer = ask(Request::Order{.text = sim::to_text(order_in_letters(command, here_, there_))});
     if (!answer) {
         return no_answer();
     }
@@ -188,7 +255,9 @@ std::optional<TalkOffer> Door::talk(std::uint8_t other) {
 }
 
 void Door::mark(Session& session, const ScreenMark& mark) {
-    const auto answer = ask(Request::Mark{.mark = mark});
+    ScreenMark sent = mark;
+    sent.name = render::turned_name(mark.name, here_, there_);
+    const auto answer = ask(Request::Mark{.mark = std::move(sent)});
     if (answer && answer->code == Code::ok && !take_copy(session, *answer)) {
         lost_ = true;
     }
@@ -209,8 +278,8 @@ std::shared_ptr<const save::SaveFile> Door::back(const Session& session, std::ui
 
 namespace {
 
-// What is his alone, as lines.
-OwnLines own_lines(const Session& session, sim::PlayerId person) {
+// What is his alone, as lines, with the ships' names in the signs of `there`.
+OwnLines own_lines(const Session& session, sim::PlayerId person, DataLanguage here, DataLanguage there) {
     const std::string mine = std::format("@{}", person);
     // The lines of all people begin with a mark; only his go.
     const auto own = [&mine](const std::vector<std::string>& lines) {
@@ -228,17 +297,18 @@ OwnLines own_lines(const Session& session, sim::PlayerId person) {
     return {.log = session.log.to_lines(),
             .notes = own(note_lines(session)),
             .waits = build_wait_lines(session),
-            .scouts = scout_lines(session)};
+            .scouts = session.save ? scouts_in_letters(scout_lines(session), *session.save, here, there)
+                                   : scout_lines(session)};
 }
 
 }  // namespace
 
 void Door::keep(const Session& session) {
-    (void)ask(Request::Keep{.own = own_lines(session, person_)});
+    (void)ask(Request::Keep{.own = own_lines(session, person_, here_, there_)});
 }
 
 std::optional<bool> Door::done(const Session& session) {
-    const auto answer = ask(Request::Done{.own = own_lines(session, person_)});
+    const auto answer = ask(Request::Done{.own = own_lines(session, person_, here_, there_)});
     return answer && answer->code == Code::ok ? std::optional{answer->all_done} : std::nullopt;
 }
 
@@ -283,7 +353,7 @@ std::string sit_down_far(Session& session) {
         OPENMOO2_LOG_ERROR("app", "{}: {}", words, log::untrusted(why));
         return std::string{words};
     };
-    auto copy = copy_from_bytes(answer->copy);
+    auto copy = copy_from_bytes(answer->copy, names_language(session));
     if (!copy) {
         return refuse("the copy of the game cannot be read", copy.error());
     }
@@ -301,6 +371,8 @@ std::string sit_down_far(Session& session) {
     // older state of the game, in which his numbers mean something else.
     const bool new_here = !session.save || answer->first_time;
     const auto previous = session.save;
+    const auto letters_there = copy->beside.names_language;
+    session.door->set_letters(letters_there, names_language(session));
     session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
     session.viewer = person;
     session.game_mode = save::SidecarMode::modern;
@@ -330,7 +402,10 @@ std::string sit_down_far(Session& session) {
     if (!state) {
         return state.error().message;
     }
-    const SeatNews news = answer->news.value_or(SeatNews{});
+    SeatNews news = answer->news.value_or(SeatNews{});
+    if (letters_there) {
+        turn_news(news, *letters_there, names_language(session));
+    }
     tell_turn_news(session, *state, news.news);
     session.pending_reports.clear();
     for (const std::string& report : news.reports) {
