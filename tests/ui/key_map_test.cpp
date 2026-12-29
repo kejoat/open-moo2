@@ -21,6 +21,7 @@
 #include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/note_screens.hpp"
 #include "openmoo2/ui/settings_rows.hpp"
@@ -593,6 +594,27 @@ TEST_CASE("keys: the leaders screen's own letters stay in the list of keys (#883
     CHECK(column("Leaders, wide") == "N / K");
     CHECK(column("Fleet: mark all") == "A / F5");
     CHECK(column("Fleet: armed") == "W / F7");
+}
+
+// The key that opens the list works in the campaign editor, too, wherever the player has put it; F5 is the editor's
+// own.
+TEST_CASE("keys: the campaign editor's lists show the player's own key for the list (#2446)", "[ui][keys][editor]") {
+    KeyBindings keys;
+    keys.keys[action("help")] = {key_f(7), KeyChord{}};
+    keys.keys[action("quick_save")] = {key_f(6), KeyChord{}};
+    for (std::size_t page = 0; page < ui::kEditorKeyLists; ++page) {
+        CAPTURE(page);
+        const auto lines = ui::editor_key_help(static_cast<ui::EditorKeys>(page));
+        REQUIRE_FALSE(lines.empty());
+        const auto shown = [&](const ui::KeyHelp& line, const KeyBindings& own) {
+            return ui::bound_help_keys(line.keys_english, own, Language::english, line.action);
+        };
+        CHECK(shown(lines.front(), KeyBindings{}) == "F1");
+        CHECK(shown(lines.front(), keys) == "F7");
+        for (const ui::KeyHelp& line : lines.subspan(1)) {
+            CHECK(shown(line, keys) == line.keys_english);
+        }
+    }
 }
 
 TEST_CASE("keys: an action without a key has a dash in the list of keys (#884)", "[ui][keys]") {
