@@ -481,7 +481,7 @@ std::size_t message_limit(const Session& session, std::size_t has) noexcept {
 }
 
 std::vector<TurnEvent> logged_messages(const Session& session) {
-    std::vector<TurnEvent> out = session.log.newest_first(kFilterAll);
+    std::vector<TurnEvent> out = session.log.newest_first(kAllEventKinds);
     out.resize(std::min(out.size(), message_limit(session, out.size())));
     return out;
 }

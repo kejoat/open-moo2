@@ -29,7 +29,6 @@ namespace openmoo2::app {
 namespace {
 
 constexpr std::size_t kPlayerEliminatedByte = 0x24, kPlayerControlByte = 0x28;  // 0 = still in; 100 = a human
-constexpr std::uint8_t kFilterAll = kAllEventKinds;
 
 bool de(const Session& s) {
     return s.language == Language::german;

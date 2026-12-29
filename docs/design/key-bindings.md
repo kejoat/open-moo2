@@ -93,4 +93,4 @@ key_quick_save = none, none
 ```
 
 Names: a letter, a digit, `+ - , . /`, `F1` to `F9`, `Tab`, `Space`, each with `Shift+` if wanted, or `none`.
-A line with a third key is not understood: the start says so, and the line counts no more than any other wrong one.
+Of a line with a third key the first two count; the start says so (#2230).

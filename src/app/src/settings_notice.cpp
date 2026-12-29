@@ -83,6 +83,21 @@ std::string not_understood(std::span<const ConfigMistake> mistakes, const std::s
               : std::format("Line {} in {} is not understood:\n{}\n{}", m.line, name, shown(m), then);
 }
 
+// The words about key lines with more keys than an action can have (#2230).
+std::string more_keys(std::span<const ConfigMistake> lines, const std::string& name, bool de) {
+    if (lines.size() > 1) {
+        return de ? std::format("Die Zeilen {} in {} nennen mehr als zwei Tasten. Es gelten jeweils die ersten beiden.",
+                                numbers(lines, true), name)
+                  : std::format("Lines {} in {} name more than two keys. The first two of each count.",
+                                numbers(lines, false), name);
+    }
+    const ConfigMistake& m = lines.front();
+    return de ? std::format("Zeile {} in {} nennt mehr als zwei Tasten:\n{}\nEs gelten die ersten beiden.", m.line,
+                            name, shown(m))
+              : std::format("Line {} in {} names more than two keys:\n{}\nThe first two count.", m.line, name,
+                            shown(m));
+}
+
 // The words about values of the player's behind a '#' (#1060).
 std::string switched_off(std::span<const ConfigMistake> lines, const std::string& name, bool de) {
     if (lines.size() > 1) {
@@ -146,7 +161,13 @@ std::string settings_notice(std::span<const ConfigMistake> mistakes, const std::
     const auto off = std::ranges::stable_partition(wrong, std::logical_not{}, &ConfigMistake::switched_off);
     const std::vector<ConfigMistake> behind(off.begin(), off.end());
     wrong.erase(off.begin(), off.end());
+    const auto extra = std::ranges::stable_partition(wrong, std::logical_not{}, &ConfigMistake::more_keys);
+    const std::vector<ConfigMistake> long_keys(extra.begin(), extra.end());
+    wrong.erase(extra.begin(), extra.end());
     std::string out = wrong.empty() ? std::string{} : not_understood(wrong, name, de);
+    if (!long_keys.empty()) {
+        out += (out.empty() ? "" : "\n") + more_keys(long_keys, name, de);
+    }
     if (!behind.empty()) {
         out += (out.empty() ? "" : "\n") + switched_off(behind, name, de);
     }

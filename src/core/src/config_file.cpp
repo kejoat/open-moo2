@@ -1527,6 +1527,15 @@ ConfigParse parse_config(std::string_view text) {
                 return std::format("line {}: {} = '{}' is not valid ({}); the default is kept", line_no, parts->first,
                                    parts->second, line.key->values);
             });
+        } else if (std::string more, unused;
+                   line.key->name.starts_with("key_") &&
+                   parse_key_line(line.key->name, parts->second, tried.comfort.keys, unused, &more) && !more.empty()) {
+            mistake(true);
+            result.mistakes.back().more_keys = true;
+            warn([&] {
+                return std::format("line {}: {} = '{}' names more than two keys; the first two count", line_no,
+                                   parts->first, parts->second);
+            });
         }
     }
     if (result.mistakes.size() > result.warnings.size()) {
