@@ -109,6 +109,8 @@ struct TurnSmallRules {
     // fix.ui.guardian_technologies: the window after the victory over the guardian also names what its leader brings
     // (#828).
     bool fix_guardian_technologies = false;
+    // fix.ui.artifact_technologies: a find of two technologies of which only one was left is reported, too (#2279).
+    bool fix_artifact_technologies = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

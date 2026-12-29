@@ -5980,6 +5980,50 @@
 			]
 		},
 		{
+			"id": "none.council.memory_sign",
+			"state": "open",
+			"group": "events",
+			"title": {
+				"en": "A yes costs votes in the council",
+				"de": "Ein Ja kostet Stimmen im Rat"
+			},
+			"sees": {
+				"en": "The more often you say yes to a computer player or give it something, the less often it votes for you in the council. Refusals bring votes.",
+				"de": "Je öfter du einem Computergegner Ja sagst oder etwas schenkst, desto seltener stimmt er im Rat für dich. Ablehnungen bringen Stimmen."
+			},
+			"when": {
+				"en": "In every council in which you are a candidate; not for allies and enemies, whose vote is certain.",
+				"de": "In jedem Rat, in dem du Kandidat bist; nicht bei Verbündeten und Feinden, deren Stimme feststeht."
+			},
+			"right": {
+				"en": "When you exchange technologies, the same number counts for you.",
+				"de": "Beim Tausch von Technologien zählt dieselbe Zahl für dich."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Not decided. A repair would make the council easier for whoever is kind to others, so it has to be measured first.",
+				"de": "Nicht entschieden. Eine Reparatur würde den Rat für alle leichter machen, die freundlich zu anderen sind, daher muss erst gemessen werden."
+			},
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R232"
+			},
+			"issue": 2281,
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2281
+				}
+			]
+		},
+		{
 			"id": "fix.popup.colony_numbers",
 			"state": "switch",
 			"group": "screens",
@@ -14355,6 +14399,66 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.exchange_is_yes",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "An accepted exchange counts as a yes",
+				"de": "Ein angenommener Tausch zählt als Ja"
+			},
+			"sees": {
+				"en": "An empire asks for a technology and lets you choose one of its own for it. You take one, and yet it remembers that you refused.",
+				"de": "Ein Reich will eine Technologie und lässt dich dafür eine von seinen aussuchen. Du nimmst eine, und trotzdem merkt es sich, dass du abgelehnt hast."
+			},
+			"when": {
+				"en": "Whenever you take another line than the first of the list, so any technology but the most valuable one.",
+				"de": "Immer wenn du eine andere Zeile als die erste der Liste nimmst, also nicht die wertvollste Technologie."
+			},
+			"right": {
+				"en": "A yes is a yes: both technologies change hands. The same program counts a yes to any other request as one.",
+				"de": "Ein Ja ist ein Ja: Beide Technologien wechseln den Besitzer. Bei jeder anderen Anfrage zählt dasselbe Programm ein Ja als Ja."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Counts every line of the list as a yes. Your own exchanges with this empire get cheaper. It asks less often, and it votes for you less often in the council, as after every yes.",
+				"de": "Zählt jede Zeile der Liste als Ja. Tauschen mit diesem Reich wird für dich billiger. Es fragt seltener, und im Rat stimmt es seltener für dich, wie nach jedem Ja."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R230"
+			},
+			"issue": 2278,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2269
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2278,
+					"commit": null,
+					"note": {
+						"en": "It only counts when somebody answers: computer players never get such a request.",
+						"de": "Zählt nur, wenn jemand selbst antwortet: Computergegner bekommen nie eine solche Anfrage."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.treaty_end_penalty",
 			"state": "switch",
 			"group": "events",
@@ -14709,6 +14813,16 @@
 					"event": "built",
 					"issue": 1715,
 					"commit": null
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2280,
+					"commit": null,
+					"note": {
+						"en": "Also: an exchange an empire asks for is dropped when it has nothing left that you could choose.",
+						"de": "Auch: Ein Tausch, um den ein Reich bittet, entfällt, wenn es nichts mehr hat, was du dir aussuchen könntest."
+					}
 				}
 			]
 		},
@@ -15009,6 +15123,62 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 828,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ui.artifact_technologies",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Artifacts name every technology",
+				"de": "Artefakte nennen jede Technologie"
+			},
+			"sees": {
+				"en": "Your ship finds ancient artifacts, and you know a technology that no report has told you of.",
+				"de": "Dein Schiff findet alte Artefakte, und du kennst eine Technologie, von der dir kein Bericht etwas gesagt hat."
+			},
+			"when": {
+				"en": "When the find holds two technologies and only one is left for you. Rare, only when you know nearly everything.",
+				"de": "Wenn der Fund zwei Technologien enthält und für dich nur noch eine übrig ist. Selten, nur wenn du fast alles kennst."
+			},
+			"right": {
+				"en": "Every other find of artifacts is reported with its technologies.",
+				"de": "Jeder andere Fund von Artefakten wird mit seinen Technologien gemeldet."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Reports the one technology. What you gain stays the same.",
+				"de": "Meldet die eine Technologie. Was du bekommst, bleibt gleich."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R231"
+			},
+			"issue": 2279,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2269
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2279,
 					"commit": null
 				}
 			]

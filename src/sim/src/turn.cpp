@@ -2719,7 +2719,11 @@ void battle_step(Ctx& c) {
         with_research_designs(c, [empire, &techs](Research& r) { techs = r.artifact_technologies(empire); });
         OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} finds the technologies [{}] at star {}", turn_text(c.ts.stardate),
                            empire, joined(techs), star);
-        // quirk: with two technologies of which the second finds nothing left, the original says nothing at all
+        // quirk: with two technologies of which the second finds nothing left, the original says nothing at all: the
+        // places are filled from the back. With fix.ui.artifact_technologies the one there is moves to the front.
+        if (c.r.small.fix_artifact_technologies && techs[0] == 0) {
+            std::swap(techs[0], techs[1]);
+        }
         if (techs[0] != 0) {
             c.message(empire, make_message(MessageKind::artifacts).b(2, star).b(3, techs[0]).b(4, techs[1]));
         }
