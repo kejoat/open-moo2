@@ -136,9 +136,7 @@ public:
         if (thread_.joinable()) {
             thread_.join();
         }
-        if (guests_) {
-            guests_->turn_over();
-        }
+        end_for_guests();
         forget_record();
     }
 
@@ -151,6 +149,7 @@ public:
             record_->kept = false;  // from here on it is the running turn's
             if (guests_) {
                 guests_->turn_begins();
+                guests_wait_ = true;
             }
             thread_ = std::thread([this] { run(); });
         }
@@ -167,9 +166,7 @@ public:
         session_.stood_still = session_.stood_still || state_ == State::running;
         wait_for_turn(lock);
         if (state_ == State::done) {
-            if (guests_) {
-                guests_->turn_over();
-            }
+            end_for_guests();
             forget_record();
         }
         return state_;
@@ -277,6 +274,13 @@ private:
                 meanwhile_(until_it_stands);
             }
             lock.lock();
+        }
+    }
+
+    // Once for a turn: a window may hold this worker for longer than its turn.
+    void end_for_guests() {
+        if (std::exchange(guests_wait_, false)) {
+            guests_->turn_over();
         }
     }
 
@@ -668,6 +672,7 @@ private:
     // A copy of Session::while_turn_runs: read while the turn works on the session.
     std::function<void(const std::function<TurnStands()>&)> meanwhile_{};
     std::shared_ptr<TurnGuests> guests_{};      // likewise, of Session::guests
+    bool guests_wait_ = false;                  // they were told that the turn has begun
     std::shared_ptr<const PlayRules> rules_{};  // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
