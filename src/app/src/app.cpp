@@ -194,6 +194,7 @@
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
+#include "pointer_size.hpp"
 #include "scene_stage.hpp"
 #include "send_here.hpp"
 #include "settings_effects.hpp"
@@ -323,6 +324,8 @@ std::optional<ui::MouseButton> mouse_button(std::uint8_t sdl_button) noexcept {
 struct SnapPointer {
     int number = 0;
     render::Point at{};
+    int percent = 100;     // its size (#2425)
+    std::int32_t hot = 0;  // the point that clicks
 };
 
 // Writes an RGB picture as PNG (--snapshot); false when the file cannot be written.
@@ -357,11 +360,12 @@ render::Point pointer_place(const Options& options, render::Point mouse) {
 
 // The pointer of a snapshot, only with --snap-pointer and a known mouse position.
 std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui::ScreenStack& stack,
-                                                const std::optional<render::Point>& mouse) {
+                                                const std::optional<render::Point>& mouse, int percent) {
     if (!options.snap_pointer || !mouse) {
         return std::nullopt;
     }
-    return SnapPointer{stack.pointer_cursor(*mouse), pointer_place(options, *mouse)};
+    const int number = stack.pointer_cursor(*mouse);
+    return SnapPointer{number, pointer_place(options, *mouse), percent, stack.pointer_hot(number)};
 }
 
 // Snapshot of the 640x480 screen with its palette (faded to fade_level) and, if asked, the pointer on top.
@@ -371,7 +375,8 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path, const s
     render::Framebuffer8 with_pointer;
     if (pointer && surface.pointer_images() != nullptr) {
         with_pointer = surface.pixels();
-        ui::draw_pointer(with_pointer, *surface.pointer_images(), pointer->number, pointer->at);
+        ui::draw_pointer(with_pointer, *surface.pointer_images(), pointer->number, pointer->at, pointer->percent,
+                         pointer->hot);
     }
     const render::Framebuffer8& fb = with_pointer.width() > 0 ? with_pointer : surface.pixels();
     std::vector<std::uint8_t> rgb;
@@ -6624,6 +6629,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
+    PointerSize pointer_size;  // of the system's; Classic always has 100 (effective_comfort_settings)
     // The game draws one of the original's pointers itself; else the player sees the system's.
     const auto own_pointer = [&] {
         return pointer_style(options) == PointerStyle::original && surface.pointer_images() != nullptr;
@@ -6631,8 +6637,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
-            pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)),
-                       pointer_place(options, *mouse), stack.pointer_factor()};
+            const int number = stack.pointer_cursor(on_picture(*mouse));
+            pointer = {surface.pointer_images().get(), number,
+                       pointer_place(options, *mouse), stack.pointer_factor(),
+                       comfort.pointer_size,           stack.pointer_hot(number)};
         }
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
@@ -6642,7 +6650,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto compose_scene = [&](bool with_pointer) {
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
-            pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)), *mouse};
+            const int number = stack.pointer_cursor(on_picture(*mouse));
+            pointer = {surface.pointer_images().get(), number, *mouse, 1, comfort.pointer_size,
+                       stack.pointer_hot(number)};
         }
         return scene_stage.compose(scene, scene_place.frame, surface, stack.fade_level(), pointer, origin());
     };
@@ -6654,7 +6664,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return write_snapshot(compose(options.snap_pointer), path);
         }
         const std::optional<render::Point> at = mouse ? std::optional{on_picture(*mouse)} : std::nullopt;
-        return write_snapshot(surface, path, pointer_for_snapshot(options, stack, at), stack.fade_level());
+        return write_snapshot(surface, path, pointer_for_snapshot(options, stack, at, comfort.pointer_size),
+                              stack.fade_level());
     };
     // The main loop: events, scripted input, screen ticks, sound, drawing.
     using Clock = std::chrono::steady_clock;
@@ -7183,6 +7194,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
         const bool original_pointer = own_pointer();
         window.set_system_pointer_visible(!original_pointer);
+        pointer_size.follow(window, comfort.pointer_size);
         for (const auto& [tick, path] : options.window_shot) {
             if (tick == frame) {
                 window.grab_next_frame([&path](const render::Rgba32Image& shown) {
@@ -7219,8 +7231,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             place_screen(surface.pixels(), canvas, bar_index);
             if (original_pointer && mouse) {
-                ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(on_picture(*mouse)),
-                                 pointer_place(options, *mouse));
+                const int number = stack.pointer_cursor(on_picture(*mouse));
+                ui::draw_pointer(canvas, *surface.pointer_images(), number, pointer_place(options, *mouse),
+                                 comfort.pointer_size, stack.pointer_hot(number));
             }
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
             note_picture_shown();

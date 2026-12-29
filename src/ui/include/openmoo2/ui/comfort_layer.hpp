@@ -27,7 +27,9 @@ inline constexpr std::int32_t kHintTextWidth = 230;     // longer lines are wrap
 
 // The frame of a hint box for a text of the given size: below and right of `at`, moved so that it stays inside the
 // picture and never lies under the pointer.
-[[nodiscard]] render::Rect hint_rect(render::Size text, render::Point at, render::Size screen) noexcept;
+// `pointer`: the size of the pointer in percent; under a larger one the box stands lower (#2425).
+[[nodiscard]] render::Rect hint_rect(render::Size text, render::Point at, render::Size screen,
+                                     int pointer = 100) noexcept;
 
 // With "Larger boxes" (#893): how many times larger messages and tooltips are, as the question boxes in a picture of
 // this size (box_zoom.hpp).
@@ -41,7 +43,7 @@ struct HintPlace {
 // A tooltip about the thing `about` with the pointer at `at`, up to `factor` times as large: a larger one stands beside
 // the thing and never on it; where that has no room, it is the small one as ever.
 [[nodiscard]] HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about, render::Size screen,
-                                      std::int32_t factor) noexcept;
+                                      std::int32_t factor, int pointer = 100) noexcept;
 // A message at the upper edge; a larger one that would cover something of `about` stands elsewhere, or stays small.
 [[nodiscard]] HintPlace message_place(render::Size text, render::Size screen, std::span<const render::Rect> about,
                                       std::int32_t factor) noexcept;
@@ -49,7 +51,7 @@ struct HintPlace {
 // Draws a small box with `text` (UTF-8, '\n' = a new line) for the pointer position `at`.
 // `boxes`: how boxes stand on the picture (#454); places are pixels of the picture.
 void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
-               render::Rect about = {}, std::int32_t factor = 1, const BoxScale& boxes = {});
+               render::Rect about = {}, std::int32_t factor = 1, const BoxScale& boxes = {}, int pointer = 100);
 // The same box at the upper edge of the picture.
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
                   std::span<const render::Rect> about = {}, std::int32_t factor = 1, const BoxScale& boxes = {});
@@ -86,7 +88,7 @@ public:
     // The player goes on: the message goes away too.
     void dismiss() noexcept;
     void tick();
-    void draw(Surface& surface, const BoxScale& boxes = {}) const;
+    void draw(Surface& surface, const BoxScale& boxes = {}, int pointer = 100) const;
 
 private:
     [[nodiscard]] render::Rect thing_at(render::Point at) const;

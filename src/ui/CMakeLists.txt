@@ -24,6 +24,7 @@ openmoo2_add_module(ui
         src/menu_pictures.cpp
         src/options_screen.cpp
         src/list_map_box.cpp
+        src/plain_arrow.cpp
         src/planet_note.cpp
         src/pop_icons.cpp
         src/titled_box.cpp
