@@ -382,7 +382,7 @@ This replaces the estimate of section 3, which looked at single maps and stopped
 | Races | the draw repeats until a free race comes, which still ends with 13 of 13 | keep it; a custom race marks its picture's race as taken, as in hot seat |
 | Banners | 8 colours for 13 empires | 13 colours (section 4) |
 | Council | from turn 25 every 25 turns; votes by population; two thirds elect; two candidates | same rules; up to 11 voters instead of 6, in two rounds in the chamber (question 2, decided: S60) |
-| Meeting others | contact by range; each contact opens an audience | same rule. the list planned for more than two new contacts in one turn is not built: each contact is an event of its own |
+| Meeting others | contact by range; each contact opens an audience | same rule. The list planned for more than two new contacts in one turn is not built: each contact is an event of its own |
 | Treaties, spies | every empire deals with every other: 156 instead of 56 directions | same rules; the list of spy reports (50) and the message shares (100 for all) grow in proportion |
 | Difficulty | bonuses per computer player, no dependence on their number | unchanged; more neighbours are harder early and leave more victims later: say so in the help text |
 | Colonies, ships | 250 and 500 slots for all: 19 colonies per empire instead of 31 | a game with more than eight empires has 2000 ship slots and a colony slot per planet (step 3 of `large-galaxies.md`, #1382) |
