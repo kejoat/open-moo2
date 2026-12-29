@@ -763,7 +763,9 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
         if (options_.explosion_draws) {
             // Q8 fix: no shaking draws; the exploding ship is gone before its blast hits (the end of the animation)
             for (int f = 0; shown && f <= s16(pic.frames); f += s_.network != 0 || s_.super_fast == 1 ? 2 : 1) {
-                tell({.kind = TacticalEvent::Kind::blast_step, .ship = a, .frame = f});
+                if (!half_pace_ || s_.super_fast == 1 || shown_at_half_pace(f, 2)) {
+                    tell({.kind = TacticalEvent::Kind::blast_step, .ship = a, .frame = f});
+                }
             }
             if (kind == 3 || kind == 4) {
                 S.w8(a, sf::removed, 5);
@@ -800,7 +802,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
                         shaken.push_back({h.ship, dx, rnd(5) - 3});
                     }
                 }
-                if (shown && step_shown(f + 1, 2)) {
+                if (shown && (half_pace_ && s_.super_fast != 1 ? shown_at_half_pace(f, 2) : step_shown(f + 1, 2))) {
                     tell({.kind = TacticalEvent::Kind::blast_step, .ship = a, .frame = f, .shaken = std::move(shaken)});
                 }
             }

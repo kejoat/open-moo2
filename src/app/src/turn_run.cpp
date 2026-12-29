@@ -80,6 +80,7 @@ std::unique_ptr<ui::TacticalRun> battle_run(const sim::TurnRules& rules, const s
     run->options = ts.tactical_options;
     run->legal_boxes = ts.tactical_settings.legal_boxes != 0;
     run->grid = ts.tactical_settings.grid != 0;
+    run->half_pace = ts.tactical_settings.half_pace != 0;
     run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
     run->max_rounds = kMaxRounds;
     return run;
@@ -406,6 +407,7 @@ private:
         setup.state = end.state;
         ts.tactical_settings.legal_boxes = end.legal_boxes ? 1 : 0;  // the other three: the turn itself
         ts.tactical_settings.grid = end.grid ? 1 : 0;
+        ts.tactical_settings.half_pace = end.half_pace ? 1 : 0;
     }
 
     // The record is the session's only as long as this turn runs.
@@ -1153,6 +1155,7 @@ private:
         run->right_button = turn_battle_right_button(session_);
         run->comforts = &session_.comforts;
         run->shorten_names = session_.program_is_remake();
+        run->three_paces = session_.program_is_remake();
         run->box_lights_weapons = !boarding_list_fixed(session_);
         run->language = session_.language;
         run->in_turn = true;
