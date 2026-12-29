@@ -58,6 +58,16 @@ class CheckLayersTest(unittest.TestCase):
         self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "", "tests/app/a_test.cpp": "show_error_box(a, b);\n"})), 1)
         self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "", "tests/platform/a_test.cpp": "SDL_ShowMessageBox(a, b);\n"})), 1)
 
+    def test_the_guide_names_the_same_layers(self):
+        # docs/building.md: `core` (0) < `formats` (1) < `sim`, `package` (2) < ...
+        text = (Path(__file__).resolve().parents[2] / "docs/building.md").read_text(encoding="utf-8")
+        line = text[text.index("`core` (0) <"):].split(". ")[0]
+        named = {}
+        for part in line.split("<"):
+            words = part.replace("`", "").replace("(", ",").replace(")", "").split(",")
+            named.update({name.strip(): int(words[-1]) for name in words[:-1]})
+        self.assertEqual(named, check_layers.LAYERS)
+
     def test_unknown_module(self):
         self.assertEqual(len(self.run_check({"src/mystery/CMakeLists.txt": ""})), 1)
 
