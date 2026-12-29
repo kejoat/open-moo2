@@ -88,6 +88,13 @@ CommandResult run_picture_windows(const CommandContext& ctx) {
     out.data = {{"picture", name},
                 {"size", std::format("{}x{}", picture->width, picture->height)},
                 {"windows", std::to_string(windows.size())}};
+    // The file is written all the same: it may be completed by hand.
+    if (windows.size() < render::kFewestHallSeats) {
+        out.data.emplace_back("warnings",
+                              std::format("the game needs at least {} windows and takes its usual hall with fewer: "
+                                          "try other limits or add lines by hand",
+                                          render::kFewestHallSeats));
+    }
     if (!args.has("--out")) {
         out.text = text;
         return out;
