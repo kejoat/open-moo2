@@ -228,7 +228,7 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
         return add(code);
     }
     for (const sim::BuildListEntry& e : ships_) {
-        if (e.code == code && (e.dim || e.refused)) {
+        if (e.code == code && e.dim) {
             repeat_mode_ = repeat_mode_ && at_click_;  // see BuildScreen::let_go_
             return BuildNotice::not_buildable;
         }
