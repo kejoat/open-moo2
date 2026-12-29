@@ -87,7 +87,7 @@ hired or offered makes the empire's colonies recalculate.
 skills, minus the famous-hero discount, at least 0 ([`economy.md`](economy.md) section "Officer upkeep"; the model ports it
 again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1 (0 for the two free skills and record 0x41).
 
-**Remake, only a game with rule numbers of its own** (a mod or own tables, #2117): such a game can hold an offer without a place (saved before the limit of four was
+**Only a game with rule numbers of its own** (a mod or own tables, in Classic as in the Remake, #2117): such a game can hold an offer without a place (saved before the limit of four was
 narrowed, or from a start with many offers). Nothing is paid then and the leader is free again; the start gives no more offers than there are places. With the shipped
 numbers the rules above apply unchanged, in both modes.
 

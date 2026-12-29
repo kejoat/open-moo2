@@ -471,7 +471,8 @@ TEST_CASE("mods: the economy and the leaders go by the same numbers", "[mods][ru
                                         {.table = "leaders.hero_divisor", .value = 7},
                                         {.table = "leaders.level_start", .place = 1, .value = 20},
                                         {.table = "leaders.level_start", .place = 2, .value = 40},
-                                        {.table = "economy.building_cost", .place = 11, .value = 30}});
+                                        {.table = "economy.building_cost", .place = 11, .value = 30},
+                                        {.table = "leaders.cost_scale", .value = 25}});
     REQUIRE(tables != nullptr);
     CHECK(tables->economy.base_refund() == 15);
     CHECK(shipped()->economy.base_refund() == 100);

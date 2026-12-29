@@ -426,7 +426,9 @@ void Leaders::commit(int lid, int player, bool hire) {
             ++n;
         }
     }
-    if (n == r_.max_per_kind || (own_limits() && n > r_.max_per_kind)) {
+    // Own numbers: hiring from the list takes no further place (has_place has looked), so no offer goes.
+    const bool listed = own_limits() && hire && status(lid) == stOffered;
+    if (!listed && (n == r_.max_per_kind || (own_limits() && n > r_.max_per_kind))) {
         if (oldest != -1) {
             release(oldest);
         } else if (!(own_limits() && hire)) {
@@ -608,7 +610,7 @@ void Leaders::ai_offers() {
     for (int p = s_.num_players - 1; p >= 0; --p) {
         const int lid = s_.players.i8(p, oPendingOffer);
         if (s_.players.u8(p, oControl) == 100) {
-            // An offer a person was never asked about, because it has no place (to_leader_offer_view).
+            // An offer without a place that no box has answered (leader_offer_prompt).
             if (lid >= 0 && lid < kLeaders && employer(lid) == p && status(lid) == stNone && !has_place(lid, p, true)) {
                 withdraw_offer(lid, p);
             }
