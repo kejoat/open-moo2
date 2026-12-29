@@ -95,7 +95,7 @@ they need no game data.
   is a new set of numbers, not new letters. The three menus have letters of their own with thick and thin strokes: `ui/menu_letters.*`
   ([`menus.md`](menus.md) "Letters").
 - **Broad letters** (`LetterFace::broad` and `serif`, `src/broad_letters.cpp`, #1439): the names on the buttons of the race choice (15
-  high, small letters 11, stems 3, narrower in long names, bars 2) and the title above them (27 high, stems 7, little feet). Small letters
+  high, small letters 11, stems 3.25, narrower in long names, bars 1.75) and the title above them (27 high, stems 7, little feet). Small letters
   and the slanting capitals have drawings of their own there, the other capitals are the common ones in these measures.
 - **Colours** (`LetterLook`, one for each state): soft edges are mixed with what is on the screen and matched to its
   palette.
@@ -112,8 +112,8 @@ they need no game data.
   only use palette entries of the painted pictures, because the portrait's part of the palette changes with every people.
   **Soft edges** (#1682): the painted strokes end in one pixel of half-tone, which `LetterLook::soft` lays around ours by side: beside a
   dark stroke the metal keeps about 2/3 of its light, in an inner corner 1/3; beside a lit one it shines a tenth brighter, and the lit strokes are a
-  pixel wider, but not into the holes of closed letters (#2344); the title's edges are half as bright as the title. On the buttons ours go two thirds
-  of this way, as in the menus (`kLetterSoftness`, S176). The strokes themselves keep the painted colour. A word that would need letters
+  pixel wider (on our buttons that pixel is two thirds full), but not into the holes of closed letters (#2344); the title's edges are half as bright as the title. On the buttons ours go two thirds
+  of this way, as in the menus (`kLetterSoftness`, S176); how wide the letters of a name are does not depend on it. The strokes themselves keep the painted colour. A word that would need letters
   narrower than the painted ones (`race_name_tier` over `kNarrowestName`) wants another word, not narrower letters.
   `race_words_data_test.cpp` compares each painted button with ours and the same word, and checks Classic and the English data.
 - **Tests**: `tests/ui/lettering_test.cpp`; `lettering_data_test.cpp` compares our words with the painted ones
