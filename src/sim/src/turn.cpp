@@ -3072,14 +3072,23 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 case kStepShipSlotsReserve:
                     ship_slots_reserve(ts, c.r.small, ts.current_player);
                     break;
-                case kStepStarControllerPass:
-                    star_controller_pass(ts, c.r.economy.base_refund(), c.r.small.fix_settlers_together);
+                case kStepStarControllerPass: {
+                    star_holders_pass(ts, c.r.small.fix_settlers_together);
                     // Behind the risings, and here because this step says who may settle where. What the beaten held
-                    // goes to the others.
-                    if (rules.small.beaten_at_once && !hooks.battles_alone && eliminate_beaten(c, true) > 0) {
-                        star_controller_pass(ts, c.r.economy.base_refund(), c.r.small.fix_settlers_together);
+                    // goes to the others, so the bases without a place go after the look (#2214).
+                    const bool fell =
+                        rules.small.beaten_at_once && !hooks.battles_alone && eliminate_beaten(c, true) > 0;
+                    if (fell) {
+                        star_holders_pass(ts, c.r.small.fix_settlers_together);
+                    }
+                    scrap_bases(ts, c.r.economy.base_refund());
+                    if (fell) {  // the steps 32, 34 and 35 still counted with them (#2213)
+                        lift_blockades_of_beaten(ts);
+                        with_economy(c, [](Economy& e) { e.all_colony_calculations(); });
+                        ship_slots_reserve(ts, c.r.small, ts.current_player);
                     }
                     break;
+                }
                 case kStepSupplyRecallPass:
                     withdraw(c, [](Movement& m) { return m.recall_pass(); });
                     refresh_owner_marks(c);

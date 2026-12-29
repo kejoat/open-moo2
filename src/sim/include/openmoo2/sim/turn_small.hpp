@@ -151,6 +151,11 @@ void crew_training(TurnState& state, const TurnSmallRules& rules, const LeaderRu
 // `settlers_together`: fix.fleets.settlers_together.
 void star_controller_pass(TurnState& state, int base_refund, bool settlers_together = false);
 
+// The two halves of step 40 for a turn that looks for beaten empires in between (opt.turn.beaten_at_once): who holds
+// which star with the free colony slots, and the refund of the bases (building 11) without a place.
+void star_holders_pass(TurnState& state, bool settlers_together);
+void scrap_bases(TurnState& state, int base_refund);
+
 // Half the smaller of two empires' citizens (counter +0x5A2): what a trade treaty between them is worth before the
 // percentages (0x101B3C). Half of that again while pirates (event slot 14, state 2, 4 or 6) are at a star where one of
 // the two has a colony (0x2346E, #944). For the growth of the treaties and for a treaty that is signed.
@@ -170,6 +175,10 @@ void treaty_values_step(TurnState& state, const TurnSmallRules& rules, const std
 // with amount = -rnd(5), stars, blocked empires and blockers from the highest down.
 void star_blockade_pass(TurnState& state,
                         const std::function<void(int amount, int blocker, int blocked, int star)>& relation);
+
+// Takes back the marks of step 32 that name an empire which has left the game since, as blocker or as blocked. Whom a
+// living empire or a monster in orbit blocks as well stays blockaded. Costs no attitude and draws nothing.
+void lift_blockades_of_beaten(TurnState& state);
 
 // One colonist (the bits 16-19 race and 24-25 job of a transport word) joins colony `colony` when it has room for the
 // race; false = it is lost. A farmer becomes a scientist when the planet grows no food.

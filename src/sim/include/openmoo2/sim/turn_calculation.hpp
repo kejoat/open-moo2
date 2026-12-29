@@ -72,6 +72,9 @@
 //     #2132); in a very large game the votes of the council and what a voter thinks of a candidate count in full
 //     (#2176) and the captured colonists stop at 65,535 (#2183); a replaced building takes its own price off that of
 //     its successor, no longer the shipped one, so one bought in the turn of the update may not be finished (#2157).
+//  14 2026-12-29, under a switch which older recordings may hold (opt.turn.beaten_at_once): an empire that falls after
+//     the battles takes its blockades, the income of its treaties and its ship slots with it (#2213), and no base
+//     (building 11) is scrapped because of it (#2214)
 #include <cstdint>
 
 namespace openmoo2::sim {
