@@ -34,6 +34,15 @@ class SwitchTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("no test names it", found[0])
 
+    def test_a_test_with_game_data_names_nothing(self):
+        case = 'TEST_CASE("a { b (needs MOO2_LBX_DIR)", "[app][data]") {\n    choose(s, {"fix.ui.shown"});\n}\n'
+        for files in ({"tests/app/screen_test.cpp": case},
+                      {"tests/app/screen_test.cpp": "\n",
+                       "tests/app/screen_data_test.cpp": 'choose(s, {"fix.ui.shown"});\n'}):
+            self.assertIn("no test names it", self.faults(files)[0])
+        both = case + 'TEST_CASE("c", "[app]") {\n    choose(s, {"fix.ui.shown"});\n}\n'
+        self.assertEqual(self.faults({"tests/app/screen_test.cpp": both}), [])
+
     def test_a_screen_switch_needs_a_screen_test(self):
         files = {"tests/app/screen_test.cpp": "\n", "tests/sim/flag_test.cpp": 'with({"fix.ui.shown"});\n'}
         self.assertIn("no test of app, ui or campaign", self.faults(files)[0])
