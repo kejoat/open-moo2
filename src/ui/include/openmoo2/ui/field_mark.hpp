@@ -60,7 +60,8 @@ struct MarkFields {
     bool own_light = false;
     // The arrows had a meaning here before there was a mark: the first one counts at once, too.
     bool at_once = false;
-    // Page Up, Page Down, Home and End are ways of the mark that the window goes itself (Screen::jump_mark).
+    // Page Up, Page Down, Home and End are ways of the mark that the window goes itself (Screen::jump_mark); in a
+    // `list` they turn that.
     bool jumps = false;
     // What each place stands for, for windows whose lines move: the mark stays with its name when the list is sorted or
     // scrolled. Empty = the number of the place counts.

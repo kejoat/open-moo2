@@ -13,7 +13,6 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/text.hpp"
-#include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -59,31 +58,33 @@ using BattleHidden = std::function<bool(int ship)>;
                                           const BattleHidden& hidden);
 [[nodiscard]] BattleAim battle_aim(const sim::TacticalState& state, const BattleLight& light,
                                    const BattleHidden& hidden);
-// Whether the ship or stack it was put on is still there; a free cell always is.
-[[nodiscard]] bool battle_light_holds(const sim::TacticalState& state, const BattleLight& light,
-                                      const BattleHidden& hidden);
+// Where a light that was put somewhere stands by now. Everything that shows it, says what a press does or lets it act
+// asks this, so all of them mean the same place: a stack is followed on its way while a weapon would fire at it, else
+// the light stands on `light.cell`, where it was last. None: what it was on is gone, or something else has come there;
+// it never goes on to another ship.
+[[nodiscard]] std::optional<BattleLight> battle_light_now(const sim::TacticalBattle& battle,
+                                                          const sim::TacticalState& state, const BattleLight& light,
+                                                          const BattleHidden& hidden);
 
 // A cell on in a direction; over a ship in one go, for the light looks the same on all its cells. On missiles and
 // fighters of the enemy it stops when a weapon reaches them. None at the edge of the field.
 [[nodiscard]] std::optional<BattleLight> battle_light_step(const sim::TacticalBattle& battle,
-                                                           const sim::TacticalState& state,
-                                                           const sim::CombatRules& rules, const BattleLight& light,
+                                                           const sim::TacticalState& state, const BattleLight& light,
                                                            render::Point by, const BattleHidden& hidden);
 // The enemies from the nearest to the ship whose turn it is to the farthest; behind the ships the missiles and fighters
 // a weapon reaches.
 [[nodiscard]] std::vector<BattleLight> battle_light_enemies(const sim::TacticalBattle& battle,
                                                             const sim::TacticalState& state,
-                                                            const sim::CombatRules& rules, const BattleHidden& hidden);
+                                                            const BattleHidden& hidden);
 // The next one of them (the previous one with `back`), round at the end; none without an enemy.
 [[nodiscard]] std::optional<BattleLight> battle_light_next(const std::vector<BattleLight>& enemies,
                                                            const BattleLight& light, bool back);
 
 // How many weapon slots would fire at a record or a stack now.
-[[nodiscard]] int battle_weapons_reach(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                                       const sim::CombatRules& rules, int target, bool stack);
+[[nodiscard]] int battle_weapons_reach(const sim::TacticalBattle& battle, int target, bool stack);
 // What a press would do, in a few words (UTF-8).
 [[nodiscard]] std::string battle_light_words(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                                             const sim::CombatRules& rules, const BattleAim& aim, Language language);
+                                             const BattleAim& aim, Language language);
 
 // The words beside the lit place (pixels), on whichever side there is room above row `bottom`; with `from` the way of a
 // flight as a dotted line from there.

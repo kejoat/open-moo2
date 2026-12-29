@@ -244,6 +244,11 @@ public:
     [[nodiscard]] bool slot_bears(int k, int target, bool is_stack) const;
     // The same of any ship, whether the slot is switched on or not.
     [[nodiscard]] bool slot_reaches(int ship, int k, int target, bool is_stack) const;
+    // Whether slot k of the current ship would fire now if the target was fired at: the conditions of the fire loop,
+    // with what is left to shoot.
+    [[nodiscard]] bool slot_would_fire(int k, int target, bool is_stack) const;
+    // Whether `ship` would release its stored energy at record `target` when it fires at it, also with every slot off.
+    [[nodiscard]] bool energy_would_go(int ship, int target) const;
     // A shot of `ship` with this weapon at a record or stack; `target` -1: the damage at distance 0. A shot that goes
     // round the target counts all four sides, a missile that splits its four parts.
     [[nodiscard]] ShotForecast shot_forecast(int ship, int weapon, int mods, int target, bool is_stack) const;

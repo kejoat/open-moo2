@@ -43,7 +43,8 @@ struct Fight {
     ComfortFeatures comforts{};
     int scanned = -1;
 
-    explicit Fight(render::Size canvas = {640, 480}, bool classic = false, bool animations = true) {
+    // `more`: so many own ships beside those of the case.
+    explicit Fight(render::Size canvas = {640, 480}, bool classic = false, bool animations = true, int more = 0) {
         const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
         REQUIRE(file.has_value());
         auto run = std::make_unique<ui::TacticalRun>();
@@ -68,6 +69,22 @@ struct Fight {
         sim::CombatState& c = state->combat;
         for (int p = 0; p < c.players.count(); ++p) {
             c.players.w8(p, sim::pf::control, p == c.attacker_player ? 0x64 : 1);
+        }
+        if (more > 0) {
+            sim::RecordTable all(c.ships.record_size(), c.count + more);
+            for (int i = 0; i < all.count(); ++i) {
+                for (int b = 0; b < all.record_size(); ++b) {
+                    all.w8(i, b, c.ships.u8(i < c.count ? i : 1, b));
+                }
+                if (i >= c.count) {  // a column of their own at the edge of the field
+                    all.w8(i, sf::owner, c.attacker_player);
+                    all.w8(i, sf::hull_class, 0);
+                    all.w8(i, sf::grid_x, 80);
+                    all.w8(i, sf::grid_y, 3 * (i - c.count));
+                }
+            }
+            c.ships = all;
+            c.count = all.count();
         }
         state->auto_attacker = state->auto_defender = 0;
         state->effects = animations ? 1 : 0;
@@ -409,7 +426,6 @@ TEST_CASE("battle light: a hidden ship is not told of", "[ui][tactical][mark]") 
     }
     const ui::BattleHidden hidden = [foe](int ship) { return ship == foe; };
     const ui::BattleLight on = ui::battle_light_on(*f.state, foe);
-    CHECK_FALSE(ui::battle_light_holds(*f.state, on, hidden));
     CHECK(ui::battle_aim(*f.state, {on.cell}, hidden).what == What::nothing);
 }
 
@@ -438,17 +454,15 @@ TEST_CASE("battle light: missiles are targets when a weapon reaches them", "[ui]
     CHECK(f.screen->light_aim().what != What::stack);
     f.press(to);
     f.press(to);
-    const auto& rules = test::wait_battle_rules().combat;
-    sim::TacticalState copy = *f.state;
-    const sim::TacticalBattle asked(copy, rules, test::wait_battle_rules().tactical, {}, {});
-    const bool reached = ui::battle_weapons_reach(asked, copy, rules, 8, true) > 0;
-    REQUIRE(reached);
-    CHECK(f.screen->light_aim().what == What::stack);
-    const auto enemies = ui::battle_light_enemies(asked, copy, rules, {});
-    REQUIRE_FALSE(enemies.empty());
-    CHECK(enemies.back().stack == 8);
-    CHECK(std::ranges::none_of(enemies, [](const ui::BattleLight& l) { return l.stack == 7; }));
-    CHECK(enemies.front().ship >= 0);
+    REQUIRE(f.screen->light_aim().what == What::stack);
+    CHECK(f.screen->light_aim().index == 8);
+    f.press(Key::home);
+    f.press(Key::page_down);
+    CHECK(f.screen->light_aim().what == What::ship);  // these come first
+    f.press(Key::home);
+    f.press(Key::page_up);  // the last of all is the stack, and the player's own is none of them
+    REQUIRE(f.screen->light_aim().what == What::stack);
+    CHECK(f.screen->light_aim().index == 8);
     f.press(to);  // on from there
     CHECK(f.cell() == render::Point{home.x + way * 6, home.y});
 }
@@ -897,4 +911,320 @@ TEST_CASE("battle light: the words tell what the press does", "[ui][tactical][ma
     f.press(Key::page_down);
     ships.w8(f.screen->light_aim().index, sf::cloak_state, 4);
     CHECK(f.screen->light_words() == "cloaked: no shot");
+}
+
+namespace {
+
+// A stack of missiles of the enemy at a cell, on its way to a ship.
+void missiles(Fight& f, int stack, render::Point cell, int target) {
+    sim::RecordTable& stacks = f.state->combat.stacks;
+    stacks.w16(stack, sim::mf::weapon, 14);
+    stacks.w16(stack, sim::mf::owner, f.state->combat.ships.u8(f.foe(), sf::owner));
+    stacks.w16(stack, sim::mf::count, 200);
+    stacks.w16(stack, sim::mf::target, target);
+    stacks.w8(stack, sim::mf::speed, 14);  // as fast as the ships, with a long way before it
+    stacks.w16(stack, sim::mf::flight, 280);
+    stacks.w16(stack, sim::mf::x, cell.x * ui::kTacticalCell + ui::kTacticalCell / 2);
+    stacks.w16(stack, sim::mf::y, cell.y * ui::kTacticalCell + ui::kTacticalCell / 2);
+}
+render::Point stack_at(const Fight& f, int stack) {
+    const sim::RecordTable& stacks = f.state->combat.stacks;
+    return {stacks.i16(stack, sim::mf::x) / ui::kTacticalCell, stacks.i16(stack, sim::mf::y) / ui::kTacticalCell};
+}
+// The number of the place with this name.
+void mark_named(Fight& f, std::int64_t name) {
+    const ui::MarkFields fields = f.screen->mark_fields();
+    const auto at = fields.named(name);
+    REQUIRE(at);
+    f.screen->set_marked(*at, name, fields.places[*at]);
+    f.stack.tick();
+}
+
+}  // namespace
+
+TEST_CASE("battle light: a stack that flies on is followed, and out of the picture nothing is fired at it (#2153)",
+          "[ui][tactical][mark]") {
+    Fight f;
+    const render::Point home = ui::battle_light_on(*f.state, f.ship()).cell;
+    const int way = home.x < sim::kTacticalGridW / 2 ? 1 : -1;
+    missiles(f, 8, {home.x + way * 5, home.y}, f.ship());
+    f.press(Key::right);
+    f.press(Key::page_up);
+    REQUIRE(f.screen->light_aim().what == What::stack);
+    const render::Point before = f.cell();
+    // The same ship flies with the mouse, away from the missiles, and they fly along.
+    f.mouse(ui::InputEvent::Type::mouse_move, {300, 200});
+    const auto at = [&](int cells) {
+        const int x = f.state->combat.ships.u8(f.ship(), sf::grid_x) - way * cells;
+        return static_cast<std::size_t>(x * sim::kTacticalGridH + f.state->combat.ships.u8(f.ship(), sf::grid_y));
+    };
+    int far = 6;
+    while (far > 0 && f.state->grid.at(at(far)) != sim::kGridLegal) {
+        --far;
+    }
+    REQUIRE(far > 0);
+    const int ship = f.ship();
+    f.screen->order({Order::move, f.state->combat.ships.u8(ship, sf::grid_x) - way * far,
+                     f.state->combat.ships.u8(ship, sf::grid_y)});
+    f.until_waiting();
+    REQUIRE(f.ship() == ship);
+    const render::Point now = stack_at(f, 8);
+    REQUIRE(now.x != before.x);
+    CHECK(f.cell() == now);
+    CHECK(f.screen->light_aim().what == What::stack);
+    // A view that shows the cell it was in, not the one it is in.
+    f.state->view_x = now.x < before.x ? now.x + 1 : now.x - ui::kTacticalViewCells;
+    REQUIRE(f.state->view_x >= 0);
+    REQUIRE(f.state->view_x <= ui::kTacticalMaxViewX);
+    const std::size_t given = f.orders().size();
+    f.press(Key::enter);  // shows the light, and brings the view there
+    CHECK(f.orders().size() == given);
+    f.wait(ui::kMarkRestTicks + 1);
+    f.state->view_x = now.x < before.x ? now.x + 1 : now.x - ui::kTacticalViewCells;
+    f.press(Key::enter);
+    CHECK(f.orders().size() == given);
+    CHECK(f.state->view_x <= now.x);
+    CHECK(f.state->view_x + ui::kTacticalViewCells > now.x);
+    f.enter();
+    REQUIRE(f.orders().size() == given + 1);
+    CHECK(f.orders().back() == "fire-stack 8");
+}
+
+TEST_CASE("battle light: C shows the own ship, the light keeps its enemy (#2153)", "[ui][tactical][mark][wide]") {
+    const auto canvas = GENERATE(render::Size{640, 480}, render::Size{1280, 720});
+    CAPTURE(canvas.w);
+    Fight f(canvas);
+    const int foe = f.foe();
+    const bool left = f.state->combat.ships.u8(f.ship(), sf::grid_x) > sim::kTacticalGridW / 2;
+    for (int i = 1; i < f.state->combat.count; ++i) {  // all enemies at the far edge
+        if (f.state->combat.ships.u8(i, sf::owner) == f.state->combat.ships.u8(foe, sf::owner)) {
+            f.state->combat.ships.w8(i, sf::grid_x, left ? 1 : 77);
+        }
+    }
+    f.screen->order({Order::look, 40, 30});  // makes the grid again
+    f.press(Key::right);
+    f.press(Key::page_down);
+    const int target = f.screen->light_aim().index;
+    REQUIRE(f.screen->light_aim().what == What::ship);
+    f.wait(ui::kMarkRestTicks + 1);
+    f.letter('c');
+    CHECK(f.screen->light_aim().what == What::ship);
+    CHECK(f.screen->light_aim().index == target);
+    CHECK(f.screen->light_words().find("out of the picture") == 0);
+    f.enter();
+    CHECK(f.orders().empty());
+    CHECK(f.screen->light_words().find("out of the picture") == std::string::npos);
+    f.enter();
+    CHECK(f.orders() == std::vector<std::string>{"fire " + std::to_string(target)});
+    // An arrow that comes first only looks there, too.
+    f.until_waiting();
+    f.letter('c');
+    const render::Point cell = f.cell();
+    f.press(Key::up);
+    CHECK(f.cell() == cell);
+    CHECK(f.screen->light_words().find("out of the picture") == std::string::npos);
+    // The switch of a weapon leaves the own ship in the picture.
+    f.letter('c');
+    mark_named(f, 10);
+    const render::Point view{f.state->view_x, f.state->view_y};
+    f.enter();
+    CHECK(f.orders().back() == "weapon 0");
+    CHECK(render::Point{f.state->view_x, f.state->view_y} == view);
+    CHECK(f.cell() == cell);
+}
+
+TEST_CASE("battle light: a stack no weapon can shoot at any more gives its cell back (#2153)", "[ui][tactical][mark]") {
+    Fight f;
+    const render::Point home = ui::battle_light_on(*f.state, f.ship()).cell;
+    const int way = home.x < sim::kTacticalGridW / 2 ? 1 : -1;
+    missiles(f, 8, {home.x + way * 4, home.y}, f.ship());
+    const int ship = f.ship();
+    f.press(Key::right);
+    f.press(Key::page_up);
+    REQUIRE(f.screen->light_aim().what == What::stack);
+    f.enter();
+    REQUIRE(f.orders() == std::vector<std::string>{"fire-stack 8"});
+    f.until_waiting();
+    REQUIRE(f.ship() == ship);
+    REQUIRE(f.state->combat.stacks.i16(8, sim::mf::weapon) > 0);
+    f.stack.tick();
+    CHECK(f.screen->light_aim().what == What::move);
+    CHECK(f.screen->light_words().find("fly here") == 0);
+    f.press(Key::enter);  // meant for the missiles
+    CHECK(f.orders().size() == 1);
+    f.enter();
+    REQUIRE(f.orders().size() == 2);
+    CHECK(f.orders().back().find("move ") == 0);
+    // The missiles are elsewhere after the flight (put there by hand): the light has not gone with them.
+    missiles(f, 8, {home.x + way * 4, home.y + (home.y > 10 ? -5 : 5)}, f.ship());
+    f.until_waiting();
+    REQUIRE(f.ship() == ship);
+    f.stack.tick();
+    CHECK(f.screen->light_aim().what == What::own);
+}
+
+TEST_CASE("battle light: a weapon that is switched off takes the stack away, the next press waits (#2153)",
+          "[ui][tactical][mark]") {
+    Fight f;
+    const render::Point home = ui::battle_light_on(*f.state, f.ship()).cell;
+    const int way = home.x < sim::kTacticalGridW / 2 ? 1 : -1;
+    missiles(f, 8, {home.x + way * 4, home.y}, f.ship());
+    f.press(Key::right);
+    f.press(Key::page_up);
+    REQUIRE(f.screen->light_aim().what == What::stack);
+    f.wait(ui::kMarkRestTicks + 1);
+    f.screen->order({Order::weapon_state, 0});
+    CHECK(f.screen->light_aim().what == What::move);
+    f.press(Key::enter);
+    CHECK(f.orders() == std::vector<std::string>{"weapon 0"});
+    // The ship turns away and the missiles come nearer: the light stays on the cell the player has seen.
+    const render::Point cell = f.cell();
+    f.screen->order({Order::turn, home.x - way * 10, home.y});
+    f.until_waiting();
+    f.stack.tick();
+    REQUIRE(stack_at(f, 8) != cell);
+    CHECK(f.cell() == cell);
+    CHECK(f.screen->light_aim().what != What::stack);
+    f.screen->order({Order::weapon_state, 0});
+    f.screen->order({Order::weapon_state, 0});
+    CHECK(f.screen->light_aim().what == What::stack);  // it is on again, so is the target
+}
+
+TEST_CASE("battle light: S and B as the first key begin at the nearest enemy (#2154)", "[ui][tactical][mark]") {
+    for (const char c : {'s', 'b'}) {
+        for (const bool hand : {false, true}) {
+            CAPTURE(c, hand);
+            Fight f;
+            if (hand) {
+                f.press(Key::right);
+                f.mouse(ui::InputEvent::Type::mouse_move, {300, 200});
+            }
+            f.wait(ui::kMarkRestTicks + 1);
+            const render::Point view{f.state->view_x, f.state->view_y};
+            f.letter(c);
+            CHECK(render::Point{f.state->view_x, f.state->view_y} == view);  // nobody with a mouse is moved about
+            f.enter();                                                       // shows the light
+            CHECK(f.screen->light_aim().what == What::ship);
+            CHECK(f.screen->light_aim().index == f.foe());
+            if (c == 's') {
+                f.enter();
+                CHECK(f.scanned == f.foe());
+            }
+        }
+    }
+    Fight f;  // a click on the button leaves the light where it was
+    const render::ClipRect& r = ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::scan)].hit;
+    f.click({(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2});
+    REQUIRE(f.state->scan == 1);
+    CHECK(f.screen->light_aim().index == f.ship());
+}
+
+TEST_CASE("battle light: long lists of the panel are turned by keys (#2155)", "[ui][tactical][mark][wide]") {
+    constexpr std::int64_t kInitiativeTab = 100 + 16 + 5, kSpecial = 500, kShip = 1000;
+    SECTION("the ships still to move") {
+        for (const bool fixed : {false, true}) {
+            CAPTURE(fixed);
+            Fight f({1280, 720}, false, true, 10);
+            f.comforts.battle_tiles = true;
+            f.state->initiative = fixed ? 1 : 0;
+            const auto ships = [&] {
+                std::vector<int> out;
+                for (const std::int64_t n : f.screen->mark_fields().names) {
+                    if (n >= kShip) {
+                        out.push_back(static_cast<int>(n - kShip));
+                    }
+                }
+                return out;
+            };
+            f.press(Key::right);
+            mark_named(f, kInitiativeTab);
+            f.enter();
+            const std::vector<int> first = ships();
+            REQUIRE(first.size() == ui::kBattleWindowRows - 1);  // the last line tells how many more there are
+            f.press(Key::down);
+            std::vector<int> met;
+            for (int k = 0; k < 40; ++k) {
+                const std::int64_t on = f.screen->marked_name().value_or(0);
+                if (on < kShip) {
+                    break;  // past the end: round to the tabs
+                }
+                met.push_back(static_cast<int>(on - kShip));
+                f.press(Key::down);
+            }
+            REQUIRE(met.size() > ui::kBattleWindowRows);
+            CHECK(std::vector<int>(met.begin(), met.begin() + static_cast<std::ptrdiff_t>(first.size())) == first);
+            mark_named(f, kShip + ships().front());
+            f.press(Key::home);
+            CHECK(f.screen->marked_name() == kShip + met.front());
+            f.press(Key::page_down);
+            CHECK(f.screen->marked_name() != kShip + met.front());
+            f.press(Key::end);
+            CHECK(f.screen->marked_name() == kShip + met.back());
+            f.enter();
+            if (fixed) {
+                CHECK(f.stack.top()->name() == "notice-box");  // the order of the ships is fixed
+            } else {
+                CHECK(f.ship() == met.back());
+                f.press(Key::page_down);  // on the field it goes from enemy to enemy
+                CHECK(f.screen->light_aim().index == f.foe());
+            }
+        }
+    }
+    SECTION("the special systems") {
+        Fight f({1720, 720});
+        f.comforts.battle_tiles = true;
+        for (int k = 0; k < 5; ++k) {
+            f.state->combat.ships.w8(f.ship(), sf::specials + k, k < 4 ? 0x0F : 0);
+        }
+        f.press(Key::right);
+        mark_named(f, kSpecial);
+        f.press(Key::end);
+        CHECK(f.screen->marked_name() == kSpecial + 15);
+        f.press(Key::home);
+        CHECK(f.screen->marked_name() == kSpecial);
+        for (int k = 0; k < 15; ++k) {
+            f.press(Key::down);
+        }
+        CHECK(f.screen->marked_name() == kSpecial + 15);
+        f.enter();  // nothing to do there
+        CHECK(f.orders().empty());
+    }
+}
+
+TEST_CASE("battle light: the words name the stored energy (#2156)", "[ui][tactical][mark]") {
+    Fight f;
+    sim::RecordTable& ships = f.state->combat.ships;
+    const int ship = f.ship();
+    for (int k = 0; k < 5; ++k) {
+        ships.w8(ship, sf::specials + k, 0);
+    }
+    ships.w8(ship, sf::specials + sim::sp::energy_store / 8, 1 << (sim::sp::energy_store % 8));
+    ships.w8(ship, 0xB8, 1);  // its slot works
+    ships.w16(ship, sf::absorbed_energy, 3);
+    f.press(Key::right);
+    f.press(Key::page_down);
+    REQUIRE(f.screen->light_aim().what == What::ship);
+    const int foe = f.screen->light_aim().index;
+    CHECK(f.screen->light_words().find("fire: energy and ") == 0);
+    for (int k = 0; k < 8; ++k) {
+        ships.w8(ship, sf::weapon(k, sf::w_state), 0xFF);
+    }
+    CHECK(f.screen->light_words() == "release the stored energy");
+    const int x = ships.u8(foe, sf::grid_x);
+    ships.w8(foe, sf::grid_x, x > 40 ? 1 : 78);  // too far away
+    f.screen->order({Order::look, 40, 30});
+    f.press(Key::home);
+    f.press(Key::page_down);
+    REQUIRE(f.screen->light_aim().index == foe);
+    CHECK(f.screen->light_words() == "no weapon reaches");
+    ships.w8(foe, sf::grid_x, x);
+    f.screen->order({Order::look, x, ships.u8(foe, sf::grid_y)});
+    f.press(Key::home);
+    f.press(Key::page_down);
+    REQUIRE(f.screen->light_words() == "release the stored energy");
+    f.enter();
+    f.until_waiting();
+    CHECK(ships.i16(ship, sf::absorbed_energy) == 0);
+    f.press(Key::page_down);
+    CHECK(f.screen->light_words() == "no weapon reaches");
 }

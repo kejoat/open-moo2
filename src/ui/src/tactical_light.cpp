@@ -23,7 +23,7 @@ using What = BattleAim::What;
 
 // Names of the places (MarkFields::names).
 constexpr std::int64_t kFieldName = 0, kWeaponName = 10, kButtonName = 20, kWarningName = 30, kOptionName = 40,
-                       kTabName = 100, kShipName = 1000;
+                       kTabName = 100, kSpecialName = 500, kShipName = 1000;
 
 // The field of the original's table (its last column and row belong to it) on this canvas.
 render::Rect on_canvas(const TacticalPanelPlaces& places, const render::ClipRect& r) {
@@ -61,7 +61,11 @@ BattleHidden TacticalScreen::hidden_ships() const {
 }
 
 BattleLight TacticalScreen::light() const {
-    return light_.value_or(run_ ? battle_light_on(run_->state, run_->state.current) : BattleLight{});
+    if (!run_ || !battle_) {
+        return {};
+    }
+    const auto now = light_ ? battle_light_now(*battle_, run_->state, *light_, hidden_ships()) : std::nullopt;
+    return now.value_or(battle_light_on(run_->state, run_->state.current));
 }
 
 BattleAim TacticalScreen::light_aim() const {
@@ -69,8 +73,14 @@ BattleAim TacticalScreen::light_aim() const {
 }
 
 std::string TacticalScreen::light_words() const {
-    return waiting() ? battle_light_words(*battle_, run_->state, *run_->combat, light_aim(), run_->language)
-                     : std::string{};
+    if (!waiting()) {
+        return {};
+    }
+    if (!light_in_sight()) {  // its glimmer at the edge: a press does nothing else
+        return run_->language == Language::german ? "außerhalb des Bildes. Enter: dorthin sehen"
+                                                  : "out of the picture. Enter: look there";
+    }
+    return battle_light_words(*battle_, run_->state, light_aim(), run_->language);
 }
 
 render::Rect TacticalScreen::light_place() const {
@@ -98,6 +108,8 @@ bool TacticalScreen::light_in_sight() const {
 
 void TacticalScreen::put_light(const BattleLight& light) {
     light_ = light;
+    aim_seen_ = light_aim();  // the player has taken it there, so a press is meant for this place
+    seen_from_ = 0;
     set_marked(0, kFieldName, light_place());
 }
 
@@ -108,8 +120,13 @@ bool TacticalScreen::light_step(render::Point by) {
     if (!waiting() || options_.shown()) {
         return false;
     }
+    if (!light_in_sight()) {  // nobody steers what he does not see
+        look_at_light_ = true;
+        update();
+        return true;
+    }
     const sim::TacticalState& s = run_->state;
-    const auto next = battle_light_step(*battle_, s, *run_->combat, light(), by, hidden_ships());
+    const auto next = battle_light_step(*battle_, s, light(), by, hidden_ships());
     if (!next) {
         return false;
     }
@@ -142,8 +159,7 @@ bool TacticalScreen::light_to_enemy(bool back) {
     if (!waiting() || options_.shown()) {
         return false;
     }
-    const auto next =
-        battle_light_next(battle_light_enemies(*battle_, run_->state, *run_->combat, hidden_ships()), light(), back);
+    const auto next = battle_light_next(battle_light_enemies(*battle_, run_->state, hidden_ships()), light(), back);
     if (!next) {
         return false;
     }
@@ -182,10 +198,19 @@ bool TacticalScreen::follow_turn() {
     if (chosen) {
         turn_rest_ = {};  // a letter now is meant for it
     }
-    if (turn || (light_ && !battle_light_holds(run_->state, *light_, hidden_ships()))) {
+    if (turn || (light_ && !battle_light_now(*battle_, run_->state, *light_, hidden_ships()))) {
         light_.reset();
         look_at_light_ = true;
         forget_mark();
+    }
+    if (light_) {
+        light_->cell = light().cell;  // as far as it has followed a stack
+    }
+    // A shot, a flight or a switch has made something else of the lit place: the next press was meant for what was
+    // there before.
+    if (const BattleAim aim = light_aim(); !(aim == aim_seen_)) {
+        aim_seen_ = aim;
+        seen_from_ = ticks_ + kMarkRestTicks;
     }
     if (!by_light_ || !std::exchange(look_at_light_, false) || light_in_sight()) {
         return false;
@@ -210,10 +235,18 @@ void TacticalScreen::keep_light_in_view() {
 
 // SCAN and BOARD are for ships: the light goes to the nearest enemy, when it is on none.
 void TacticalScreen::aim_at_ships() {
-    if (!by_light_ || !waiting() || !battle_picks_ships(run_->state)) {
+    if (!waiting() || !battle_picks_ships(run_->state)) {
         return;
     }
-    if (light().ship < 0 || light().ship == run_->state.current) {
+    const bool on_other = light().ship >= 0 && light().ship != run_->state.current;
+    if (!by_light_) {  // a letter beside the mouse: the picture stays, the next key begins there
+        const std::vector<BattleLight> enemies = battle_light_enemies(*battle_, run_->state, hidden_ships());
+        if (!on_other && !enemies.empty()) {
+            put_light(enemies.front());
+        }
+        return;
+    }
+    if (!on_other) {
         if (!light_to_enemy(false)) {
             light_home();
         }
@@ -293,8 +326,16 @@ void TacticalScreen::add_weapon_places(MarkFields& out) const {
             tab.x += k == 1 ? 1 : 0;
             out.add(tab, kTabName + static_cast<std::int64_t>(k));
         }
+        const std::int32_t x = places.on_canvas(kTacticalRowX1), wide = kTacticalRowX2 - kTacticalRowX1 + 1;
         if (!specials_) {
-            weapons(places.on_canvas(kTacticalRowX1), kTacticalRowX2 - kTacticalRowX1 + 1);
+            weapons(x, wide);
+        } else if (run_->panel) {  // only to be explained
+            const std::size_t lines = tactical_special_lines(s, run_->panel->texts, s.current).size();
+            for (std::size_t row = 0; row < std::min(lines, kBattleWindowRows); ++row) {
+                out.add(
+                    {x, kTacticalRowY + static_cast<std::int32_t>(row) * kTacticalRowH + down(), wide, kTacticalRowH},
+                    kSpecialName + static_cast<std::int64_t>(row));
+            }
         }
     }
     for (const BattleTilePlace& tile : plan.tiles) {
@@ -311,16 +352,26 @@ void TacticalScreen::add_weapon_places(MarkFields& out) const {
         }
         if (open == BattleContent::weapons) {
             weapons(tile.from + kIndent, tile.width() - 2 * kIndent);
-        } else if (open == BattleContent::initiative && s.initiative == 0) {  // else their order is fixed
-            const std::vector<int> ships = battle_ships_to_move(s, setup_.viewer);
-            const std::size_t top = battle_list_scrolled(ships.size(), waiting_.at(s.current), 0);
+        } else if (open == BattleContent::initiative || open == BattleContent::specials) {
+            // Lists that may have more entries than lines. Enter takes a ship, or says why it cannot; a special system
+            // is only explained.
+            const bool specials = open == BattleContent::specials;
+            const std::vector<int> ships = specials ? std::vector<int>{} : battle_ships_to_move(s, setup_.viewer);
+            const std::size_t entries = specials ? systems_listed() : ships.size();
+            const std::size_t top = battle_list_scrolled(entries, (specials ? listed_ : waiting_).at(s.current), 0);
             for (std::size_t row = 0; row < kBattleWindowRows; ++row) {
-                if (const auto entry = battle_list_entry(ships.size(), top, row)) {
+                if (const auto entry = battle_list_entry(entries, top, row)) {
                     out.add(
                         {tile.from + kIndent, kTacticalRowY + static_cast<std::int32_t>(row) * kTacticalRowH + down(),
                          tile.width() - 2 * kIndent, kTacticalRowH},
-                        kShipName + ships[*entry]);
+                        specials ? kSpecialName + static_cast<std::int64_t>(*entry) : kShipName + ships[*entry]);
                 }
+            }
+            const std::int64_t on = marked_name().value_or(kFieldName);
+            if (specials ? on >= kSpecialName && on < kShipName : on >= kShipName) {  // the light is in this one
+                out.list = render::Rect{tile.from, kTacticalRowY + down(), tile.width(),
+                                        static_cast<std::int32_t>(kBattleWindowRows) * kTacticalRowH};
+                out.lines = static_cast<std::int32_t>(kBattleWindowRows) - 2;  // its ends tell how many more there are
             }
         }
     }
@@ -399,6 +450,25 @@ bool TacticalScreen::walk_mark(MarkStep step) {
     return false;
 }
 
+// How many special systems the ship has whose turn it is.
+std::size_t TacticalScreen::systems_listed() const {
+    return run_->panel ? tactical_special_lines(run_->state, run_->panel->texts, run_->state.current).size() : 0;
+}
+
+// The list of the wide panel the light is in, by its lines; the wheel turns the same ones.
+std::int32_t TacticalScreen::scroll_list(std::int32_t lines) {
+    if (!waiting()) {
+        return 0;
+    }
+    const bool specials = marked_name().value_or(kFieldName) < kShipName;
+    BattleListScroll& list = specials ? listed_ : waiting_;
+    const std::size_t entries = specials ? systems_listed() : battle_ships_to_move(run_->state, setup_.viewer).size();
+    const int current = run_->state.current;
+    const std::size_t before = battle_list_scrolled(entries, list.at(current), 0);
+    list.turn(current, entries, lines);
+    return static_cast<std::int32_t>(list.at(current)) - static_cast<std::int32_t>(before);
+}
+
 bool TacticalScreen::jump_mark(Key to) {
     switch (to) {
         case Key::page_down:
@@ -422,7 +492,7 @@ void TacticalScreen::draw_light_words(Surface& surface) const {
         return;
     }
     std::optional<render::Point> from;
-    if (light_aim().what == What::move) {
+    if (light_aim().what == What::move && light_in_sight()) {
         const render::Rect own = battle_ship_cells(run_->state, run_->state.current);
         const render::Point corner = camera_->corner(run_->state);
         from = render::Point{(own.x - corner.x) * kTacticalCell + own.w * kTacticalCell / 2,
