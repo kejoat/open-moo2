@@ -1591,5 +1591,5 @@ TEST_CASE("colonies list screen: the wheel leaves the open planet summary its co
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50));
     REQUIRE_FALSE(screen.state().summary);
     screen.handle(wheel);
-    CHECK(screen.state().first == first + 1);
+    CHECK(screen.state().first == first - 1);  // the list opened at its end
 }
