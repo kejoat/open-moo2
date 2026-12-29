@@ -99,6 +99,9 @@ struct BuildScreenView {
     // Building ids 1..48 (except 11) the build check allows, in id order (the screen sorts them by name), with trade
     // goods and housing added by the screen.
     std::vector<std::int16_t> building_ids{};
+    // Building ids the colony can never build (again) although it does not hold them: work on the planet that is done,
+    // what its government has no use for. The Remake's build lists leave them out (#2283).
+    std::vector<std::int16_t> never_ids{};
     // Building 11 is offered while fewer than `free_planets` are queued and the check allows it.
     bool building11_listed = false;
     int free_planets = 0;
