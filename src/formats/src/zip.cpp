@@ -125,6 +125,7 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         return Unexpected<DiscError>{*err};
     }
     ZipArchive zip(source);
+    zip.backslashes_are_slashes_ = limits.backslashes_are_slashes;
     zip.directory_at_ = cd_offset;
     zip.end_ = tail_at + at + kEocd;
     std::uint64_t packed = 0;  // bytes of all entries together
@@ -152,6 +153,9 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
                                     cd_offset + p));
         }
         e.name.assign(reinterpret_cast<const char*>(cd.data() + p + 46), nlen);
+        if (limits.backslashes_are_slashes) {
+            std::ranges::replace(e.name, '\\', '/');
+        }
         if ((flags & 1U) != 0) {
             return fail(DiscErrorCode::unsupported_format, std::format("{}: entry '{}' is encrypted", name, e.name));
         }
@@ -342,8 +346,9 @@ DiscStatus ZipArchive::check_layout() const {
         const auto says = [&](std::size_t at, std::uint64_t value) {
             return le32(head, at) == value || (follow && le32(head, at) == 0);
         };
-        const bool same_name =
-            std::ranges::equal(own, e->name, [](std::uint8_t a, char b) { return a == static_cast<std::uint8_t>(b); });
+        const bool same_name = std::ranges::equal(own, e->name, [this](std::uint8_t a, char b) {
+            return a == static_cast<std::uint8_t>(b) || (backslashes_are_slashes_ && a == '\\' && b == '/');
+        });
         if (le32(head, 0) != 0x04034B50U || !same_name || le16(head, 6) != e->flags || le16(head, 8) != e->method ||
             !says(14, e->crc32) || !says(18, e->compressed_size) || !says(22, e->size)) {
             return bad(std::format("entry '{}' is described in two different ways", e->name));
