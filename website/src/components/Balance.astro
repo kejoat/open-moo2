@@ -1,0 +1,83 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Table of the page "Difficulty: Remake and original" (#2405): every repair or change known to shift the difficulty, from src/data/balance.json;
+   name and default come from the register (fixes.json). Rules: docs/design/balance.md. Where the table has too little room,
+   each row becomes a block; the roles keep it a table for screen readers there. */
+import balance from '../data/balance.json';
+import register from '../data/fixes.json';
+import { langOf, REPO } from '../data/site';
+import { page } from '../lib/paths';
+
+interface Text { en: string; de: string }
+interface Row { id: string; you: string; how: string; issues: number[]; coming?: boolean; title?: Text; does: Text; effect: Text; from: Text; levels: Text; basis: Text }
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const entries = new Map((register.fixes as unknown as { id: string; title: Text; default?: { remake: string } }[]).map((f) => [f.id, f]));
+const rows = (balance.rows as Row[]).map((r) => {
+	const entry = entries.get(r.id);
+	return { ...r, entry: Boolean(entry), name: (entry?.title ?? r.title)![lang], on: entry ? entry.default?.remake === 'on' : true };
+});
+const sorted = [...rows.filter((r) => r.on), ...rows.filter((r) => !r.on)]; // the recommended ones first
+const t = de
+	? { what: 'Korrektur oder Änderung', you: 'Für dich', much: 'Wie viel', when: 'Ab wann, welche Stufen', from: 'Ab:', levels: 'Stufen:', on: 'empfohlen, am Anfang an', off: 'nicht empfohlen, am Anfang aus', coming: 'empfohlen, kommt mit einer der nächsten Versionen', id: 'Schalter:' }
+	: { what: 'Repair or change', you: 'For you', much: 'How much', when: 'From when, which levels', from: 'From:', levels: 'Levels:', on: 'recommended, on at first', off: 'not recommended, off at first', coming: 'recommended, comes with one of the next versions', id: 'Switch:' };
+const YOU: Record<string, string> = de ? { easier: 'leichter', harder: 'schwerer', both: 'beides' } : { easier: 'easier', harder: 'harder', both: 'both' };
+const HOW: Record<string, string> = de
+	? { games: 'In ganzen Partien gemessen:', battles: 'In Kämpfen gemessen:', test: 'In einem Test gemessen:', model: 'Berechnet:', reading: 'Nur gelesen:' }
+	: { games: 'Measured in whole games:', battles: 'Measured in battles:', test: 'Measured in a test:', model: 'Calculated:', reading: 'Only read:' };
+---
+
+<div class="bal not-content">
+	<table role="table">
+		<thead role="rowgroup">
+			<tr role="row"><th role="columnheader">{t.what}</th><th role="columnheader">{t.you}</th><th role="columnheader">{t.much}</th><th role="columnheader">{t.when}</th></tr>
+		</thead>
+		<tbody role="rowgroup">
+			{sorted.map((r) => (
+				<tr role="row" id={r.id}>
+					<td role="cell">
+						<strong>{r.entry ? <a href={`${page(lang, '/remake/bug-fixes/')}#${r.id}`}>{r.name}</a> : r.name}</strong>
+						<span class={`bal-s ${r.on ? 'bal-on' : ''}`}>{r.entry ? (r.on ? t.on : t.off) : t.coming}</span>
+						<p>{r.does[lang]}</p>
+						<small>{t.id} <code>{r.id}</code></small>
+					</td>
+					<td role="cell" class={`bal-you bal-${r.you}`} data-label={`${t.you}:`}>{YOU[r.you]}</td>
+					<td role="cell">
+						<p>{r.effect[lang]}</p>
+						<small>{HOW[r.how]} {r.basis[lang]} {r.issues.map((n) => <a href={`${REPO}/issues/${n}`}>#{n} </a>)}</small>
+					</td>
+					<td role="cell"><p><b>{t.from}</b> {r.from[lang]}</p><p><b>{t.levels}</b> {r.levels[lang]}</p></td>
+				</tr>
+			))}
+		</tbody>
+	</table>
+</div>
+
+<style>
+	.bal { container-type: inline-size; line-height: 1.5; margin: 1rem 0 2rem; }
+	.bal table { border-collapse: collapse; width: 100%; font-size: 0.88rem; table-layout: fixed; }
+	.bal th, .bal td { text-align: left; vertical-align: top; padding: 0.6rem; border-bottom: 1px solid var(--mo-line); overflow-wrap: break-word; }
+	.bal th { color: var(--mo-muted); font-weight: 600; }
+	.bal th:nth-child(1) { width: 31%; }
+	.bal th:nth-child(2) { width: 11%; }
+	.bal th:nth-child(4) { width: 23%; }
+	.bal tr { scroll-margin-top: 5rem; }
+	.bal tr:target { background: var(--mo-surface2); }
+	.bal p { margin: 0 0 0.4rem; }
+	.bal strong, .bal b { font-weight: 600; color: var(--mo-text); }
+	.bal a { color: var(--mo-a1); }
+	.bal small { display: block; color: var(--mo-muted); }
+	.bal code { font-family: var(--mo-fm); font-size: 0.85em; overflow-wrap: anywhere; }
+	.bal-s { display: block; margin-bottom: 0.4rem; color: var(--mo-muted); }
+	.bal-on { color: var(--mo-ok); }
+	.bal-you { font-weight: 600; color: var(--mo-text); }
+	/* too little room for four columns: one block for each row */
+	@container (max-width: 41.99rem) {
+		.bal table, .bal tbody { display: block; }
+		.bal thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+		.bal tbody tr { display: block; padding: 0.9rem 0; border-bottom: 1px solid var(--mo-line2); }
+		.bal td { display: block; padding: 0.15rem 0.2rem; border: 0; }
+		.bal-you::before { content: attr(data-label) ' '; font-weight: 400; color: var(--mo-muted); }
+	}
+</style>

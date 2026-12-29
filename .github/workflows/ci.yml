@@ -124,6 +124,9 @@ jobs:
         run: |
           git fetch --quiet --depth=1 origin main
           python3 -I scripts/ci/check_fix_register.py --verbose --base FETCH_HEAD
+      # Everything known to shift the difficulty has its row on the website (#2405).
+      - name: What shifts the difficulty
+        run: python3 -I scripts/ci/check_balance.py --verbose
 
   format:
     name: format (clang-format 21)

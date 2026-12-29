@@ -16,9 +16,10 @@ The file lies with the website's other data, because a better text then needs no
 
 1. Build the switch (`src/sim/src/rule_options.cpp`, [`rule-options.md`](rule-options.md)) and its row in `original-bugs.md`.
 2. Copy the entry of a similar switch in `fixes.json`, change every field, and write the texts for players in both languages, without names from the game.
-3. What you do not know is `null` and its name stands in `gaps`. Never guess.
-4. `py -3 -I scripts/ci/check_fix_register.py --base origin/main` must end with `0 fault(s)`.
-5. The commit names the switch's id and the issue. `"commit": null` is right at first; after the merge `--fill-commits` finds the commit by the id,
+3. Say in `difficulty` what the switch does to the difficulty; `shifts` needs its row, see [`balance.md`](balance.md).
+4. What you do not know is `null` and its name stands in `gaps`. Never guess.
+5. `py -3 -I scripts/ci/check_fix_register.py --base origin/main` and `py -3 -I scripts/ci/check_balance.py` must end with `0 fault(s)`.
+6. The commit names the switch's id and the issue. `"commit": null` is right at first; after the merge `--fill-commits` finds the commit by the id,
    or by the issue when its diff adds the switch; what it cannot tell for sure it names and leaves empty.
 
 No switch? The id is `none.<area>.<name>`, the state `kept`, `open` or `refuted`.
@@ -40,6 +41,7 @@ A renamed id goes into `former`. A switch that is taken out of the program gets 
 | `basis` | where "right" comes from: `help`, `manual`, `program` (the original's own code shows what was meant), `patch140` (version 1.40 does it), `judgement` (ours) |
 | `repair` / `reason` | what the repair does / without a switch: why there is none |
 | `play` | changes results of play: `no`, `only_then` (only where the fault would strike), `yes` (every game) |
+| `difficulty` | what the switch does to the difficulty: `shifts` (needs its row in `balance.json`, [`balance.md`](balance.md)), `same` (measured or shown: no change), `unknown` (nobody has measured it). Asked of every switch built from 2026-12-31 on; older ones have it only where it is known |
 | `default` | `remake` and `classic` ("Recommended"): `on`, `off`, `none` (not offered) |
 | `evidence` | `mark` `verified` (running original or its own routines), `static` (only read) or `unknown`; `how` `played`, `routine`, `reading`, `patch`; `date`; `doc`; `ref` = row in `original-bugs.md`; `note` |
 | `issue`, `commit`, `built` | the issue, the commit and the day of the repair: `built` is the day the commit itself carries (author date, in its own time zone), not the day the work began; an old line of the `history` keeps its day |
