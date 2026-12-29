@@ -383,8 +383,26 @@ CommandResult open_build_screen_order(TurnState& ts, const TurnRules& rules, Pla
             .message = std::format("empire {}: the design of the largest class is made afresh", player)};
 }
 
-// The designs the order brings along for its new ships: each for the item of a design slot, and one the empire can
-// have.
+// Why the design `design` cannot be that of a new ship of item `code`, or nothing: the item of a design slot, and a
+// design the empire can have.
+std::optional<std::string> check_ship_design(const TurnState& ts, const EconomyState& st, const TurnRules& rules,
+                                             PlayerId player, int code, const DesignRecordBytes& design) {
+    // The largest warship of simple battles brings the design it was clicked with, too (#2071).
+    const bool largest = code == -16 && ts.options.tactical_combat_off != 0 && !rules.design.fix_largest_class_simple;
+    if (!largest && (code > kFirstDesignCode || code <= kFirstDesignCode - kDesignSlotLargest)) {
+        return std::format("{} is no ship of a design slot", code);
+    }
+    // The slot's own bytes: the item without a design of its own takes them unchecked, too (a running game of the
+    // Remake without the switch may hold a colony ship there).
+    bool own = largest;
+    for (int b = 0; own && b < kDesignRecordBytes; ++b) {
+        own = st.players.u8(player, kPlayerDesignBase + kDesignRecordBytes * kDesignSlotLargest + b) ==
+              design[static_cast<std::size_t>(b)];
+    }
+    return own ? std::nullopt : check_kept_design(st.players, ts, rules.design, player, design);
+}
+
+// The designs the order brings along for its new ships.
 CommandResult check_kept_designs(const TurnState& ts, const EconomyState& st, const TurnRules& rules, PlayerId player,
                                  const SetBuildQueue& order) {
     for (const KeptDesign& k : order.kept) {
@@ -395,25 +413,93 @@ CommandResult check_kept_designs(const TurnState& ts, const EconomyState& st, co
         if (k.item >= order.items.size() || std::ranges::count(order.kept, k.item, &KeptDesign::item) > 1) {
             return bad("no such item, or two designs for it");
         }
-        const int code = order.items[k.item];
-        // The largest warship of simple battles brings the design it was clicked with, too (#2071).
-        const bool largest =
-            code == -16 && ts.options.tactical_combat_off != 0 && !rules.design.fix_largest_class_simple;
-        if (!largest && (code > kFirstDesignCode || code <= kFirstDesignCode - kDesignSlotLargest)) {
-            return bad(std::format("{} is no ship of a design slot", code));
-        }
-        // The slot's own bytes: the item without a design of its own takes them unchecked, too (a running game of the
-        // Remake without the switch may hold a colony ship there).
-        bool own = largest;
-        for (int b = 0; own && b < kDesignRecordBytes; ++b) {
-            own = st.players.u8(player, kPlayerDesignBase + kDesignRecordBytes * kDesignSlotLargest + b) ==
-                  k.design[static_cast<std::size_t>(b)];
-        }
-        if (own) {
-            continue;
-        }
-        if (const auto why = check_kept_design(st.players, ts, rules.design, player, k.design)) {
+        if (const auto why = check_ship_design(ts, st, rules, player, order.items[k.item], k.design)) {
             return bad(*why);
+        }
+    }
+    return {};
+}
+
+// The clicks of a visit (ShipClick): each new ship of the list was made by exactly one of them, only a made ship is
+// taken out, and at every click a record was free. `lost`: the refits that are not in the list.
+CommandResult check_clicks(const TurnState& ts, EconomyState& st, const TurnRules& rules, const Ai& ai, PlayerId player,
+                           const SetBuildQueue& order, const std::vector<RefitOrder>& lost) {
+    const auto bad = [&](std::size_t at, const std::string& why) {
+        return refuse(CommandRefusal::bad_item, std::format("colony {}: ship click {}: {}", order.colony, at, why));
+    };
+    if (!order.kept.empty()) {
+        return bad(0, "the designs of the ships stand in the clicks");
+    }
+    int free = free_ship_records(st, player);
+    std::array<bool, kQueueSlots> placed{};
+    std::vector<bool> there;  // by `made` click: in the list or lost, not taken out
+    std::vector<std::uint16_t> refits_out;
+    for (std::size_t at = 0; at < order.clicks.size(); ++at) {
+        const ShipClick& click = order.clicks[at];
+        switch (click.kind) {
+            case ShipClick::Kind::made: {
+                if (click.place < kQueueSlots) {
+                    if (placed[click.place] || order.items[click.place] != click.item) {
+                        return bad(
+                            at, std::format("item {} does not stand in slot {}, or two do", click.item, click.place));
+                    }
+                    placed[click.place] = true;
+                }
+                if (!is_new_ship(click.item)) {
+                    return bad(at, std::format("{} is no new ship", click.item));
+                }
+                if (click.design) {
+                    if (const auto why = check_ship_design(ts, st, rules, player, click.item, *click.design)) {
+                        return refuse(
+                            CommandRefusal::bad_design,
+                            std::format("colony {}: the design of ship click {}: {}", order.colony, at, *why));
+                    }
+                }
+                {
+                    const int slot = click.item == -16 ? kDesignSlotLargest : kFirstDesignCode - click.item;
+                    const DesignLoan loan(st.players, player, slot, click.design ? &*click.design : nullptr);
+                    if (CommandResult r = check_new_ship(st, ai, order.colony, click.item); !r.ok()) {
+                        return r;
+                    }
+                }
+                if (free == 0) {
+                    return refuse(CommandRefusal::no_free_ship,
+                                  std::format("colony {}: ship click {}: empire {} has no free ship record left",
+                                              order.colony, at, player));
+                }
+                --free;
+                there.push_back(true);
+                break;
+            }
+            case ShipClick::Kind::out:
+                if (click.number >= there.size() || !there[click.number]) {
+                    return bad(at,
+                               std::format("ship {} of {} is not there to be taken out", click.number, there.size()));
+                }
+                there[click.number] = false;
+                ++free;
+                break;
+            case ShipClick::Kind::refit_out:
+                if (std::ranges::find(lost, click.number, &RefitOrder::ship) == lost.end() ||
+                    std::ranges::find(refits_out, click.number) != refits_out.end()) {
+                    return bad(at, std::format("ship {} is no refit that was taken out", click.number));
+                }
+                refits_out.push_back(click.number);
+                ++free;
+                break;
+        }
+    }
+    // A ship of the list is there, and every new one has its click.
+    std::size_t made = 0;
+    for (std::size_t at = 0; at < order.clicks.size(); ++at) {
+        if (order.clicks[at].kind == ShipClick::Kind::made && order.clicks[at].place < kQueueSlots && !there[made]) {
+            return bad(at, "a ship of the list was taken out");
+        }
+        made += order.clicks[at].kind == ShipClick::Kind::made ? std::size_t{1} : std::size_t{0};
+    }
+    for (std::size_t k = 0; k < order.items.size(); ++k) {
+        if (is_new_ship(order.items[k]) && !placed[k]) {
+            return bad(order.clicks.size(), std::format("no click made the ship {} of slot {}", order.items[k], k));
         }
     }
     return {};
@@ -428,12 +514,20 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     const auto old_queue = current_queue(st, c);
     // The build screen closes gaps after every change; the committed queue never has one.
     std::vector<std::int16_t> items;
-    std::vector<const DesignRecordBytes*> kept;  // beside `items`: the design a new ship was chosen with, or null
+    std::vector<const DesignRecordBytes*> kept;    // beside `items`: the design a new ship was chosen with, or null
+    std::array<std::size_t, kQueueSlots> place{};  // where an item of the order stands in `items`
     for (std::size_t k = 0; k < order.items.size(); ++k) {
         if (order.items[k] != kQueueEmpty) {
             items.push_back(order.items[k]);
             const auto at = std::ranges::find_if(order.kept, [&](const KeptDesign& d) { return d.item == k; });
-            kept.push_back(at == order.kept.end() ? nullptr : &at->design);
+            const auto click = std::ranges::find_if(
+                order.clicks, [&](const ShipClick& c) { return c.kind == ShipClick::Kind::made && c.place == k; });
+            place[k] = items.size() - 1;
+            const DesignRecordBytes* design = at == order.kept.end() ? nullptr : &at->design;
+            if (click != order.clicks.end() && click->design) {
+                design = &*click->design;
+            }
+            kept.push_back(design);
         }
     }
     if (CommandResult r = check_kept_designs(ts, st, rules, player, order); !r.ok()) {
@@ -495,7 +589,11 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     // The new ships need free records of the empire: the free ones plus the ones this order releases.
     const auto new_ships =
         static_cast<int>(std::ranges::count_if(items, [](std::int16_t q) { return is_new_ship(q); }));
-    if (new_ships > 0) {
+    if (!order.clicks.empty()) {
+        if (CommandResult r = check_clicks(ts, st, rules, ai, player, order, lost_refits); !r.ok()) {
+            return r;
+        }
+    } else if (new_ships > 0) {
         const int available = static_cast<int>(released.size() + lost_refits.size()) + free_ship_records(st, player);
         if (available < new_ships) {
             return refuse(CommandRefusal::no_free_ship,
@@ -513,8 +611,10 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         st.ships.w8(ship, kShipMode, kShipModeFree);
         st.ships.w16(ship, kShipDestination, 0xFFFF);
     };
-    std::ranges::for_each(released, release);
-    if (new_ships > 0 || !refits.empty() || !lost_refits.empty()) {
+    if (order.clicks.empty()) {
+        std::ranges::for_each(released, release);
+    }
+    if (new_ships > 0 || !refits.empty() || !lost_refits.empty() || !order.clicks.empty()) {
         AiDesignEnv texts;
         texts.design = &rules.design;
         texts.crew = &rules.crew;
@@ -549,14 +649,12 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         for (const RefitOrder& r : lost_refits) {
             OPENMOO2_LOG_DEBUG("sim", "colony {}: ship {} is lost with its cancelled refit", c, r.ship);
             apply_refit(r);
-            release(r.ship);
-        }
-        // Every new ship item becomes a ship record "under construction" and the code of that record.
-        for (std::size_t k = 0; k < items.size(); ++k) {
-            std::int16_t& q = items[k];
-            if (!is_new_ship(q)) {
-                continue;
+            if (order.clicks.empty()) {
+                release(r.ship);
             }
+        }
+        // A new ship item becomes a ship record "under construction": its number.
+        const auto make = [&](std::int16_t q, const DesignRecordBytes* chosen) {
             int slot = kFirstDesignCode - q;
             // Remake: the support ship only borrows the slot, so the largest class stays a warship (#1813).
             std::optional<DesignLoan> warship;
@@ -575,12 +673,41 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                 ai.load_largest_design(player);
                 slot = kDesignSlotLargest;
             }
-            const DesignLoan loan(st.players, player, slot, kept[k]);
+            const DesignLoan loan(st.players, player, slot, chosen);
             const int ship = ai.create_ship(player, slot, c);  // the check above guarantees a record
             st.ships.w8(ship, kShipMode, kShipModeQueued);
             OPENMOO2_LOG_DEBUG("sim", "colony {}: item {} is ship {} of design slot {} (its design of the choice={})",
-                               c, q, ship, slot, kept[k] != nullptr);
-            q = static_cast<std::int16_t>(-(ship + 100));
+                               c, q, ship, slot, chosen != nullptr);
+            return ship;
+        };
+        const auto code_of = [](int ship) { return static_cast<std::int16_t>(-(ship + 100)); };
+        // Classic: click by click as they came, then the ships that stood in the list before (0xB23FA).
+        std::vector<int> made;
+        for (const ShipClick& click : order.clicks) {
+            if (click.kind == ShipClick::Kind::made) {
+                made.push_back(make(click.item, click.design ? &*click.design : nullptr));
+                if (click.place < kQueueSlots) {
+                    items[place[click.place]] = code_of(made.back());
+                }
+            } else {
+                release(click.kind == ShipClick::Kind::out ? made[click.number] : click.number);
+            }
+        }
+        if (!order.clicks.empty()) {
+            for (const RefitOrder& r : lost_refits) {
+                // CANCEL; one taken out by a click is free already and may be a new ship by now.
+                if (std::ranges::none_of(order.clicks, [&](const ShipClick& click) {
+                        return click.kind == ShipClick::Kind::refit_out && click.number == r.ship;
+                    })) {
+                    release(r.ship);
+                }
+            }
+            std::ranges::for_each(released, release);
+        }
+        for (std::size_t k = 0; k < items.size(); ++k) {
+            if (is_new_ship(items[k])) {
+                items[k] = code_of(make(items[k], kept[k]));
+            }
         }
         // Inside the block: the design routines keep a pointer to `texts`.
         std::ranges::for_each(refits, apply_refit);
@@ -1273,6 +1400,15 @@ std::string to_text(const Command& command) {
                 for (const std::int16_t q : order.items) {
                     out += std::format(" {}", q);
                 }
+                for (const ShipClick& click : order.clicks) {
+                    if (click.kind == ShipClick::Kind::made) {
+                        out += std::format(" ship-new {} {} {}", click.item, click.place,
+                                           click.design ? record_to_text(*click.design) : "-");
+                    } else {
+                        out += std::format(" {} {} 0 0", click.kind == ShipClick::Kind::out ? "ship-out" : "refit-out",
+                                           click.number);
+                    }
+                }
                 for (const KeptDesign& k : order.kept) {
                     out += std::format(" ship-kept {} 0 {}", k.item, record_to_text(k.design));
                 }
@@ -1804,7 +1940,8 @@ Expected<Command, std::string> read_command(std::string_view text) {
         return out;
     }
     // What is left is build-queue: the flag, seven codes and groups of four words for the refits and the designs of
-    // ships whose slot has got another one since (`ship-kept ITEM 0 BYTES`, `refit-kept SHIP OFFICER BYTES`).
+    // ships whose slot has got another one since (`ship-kept ITEM 0 BYTES`, `refit-kept SHIP OFFICER BYTES`), and in
+    // Classic for the clicks (`ship-new ITEM PLACE BYTES|-`, `ship-out WHICH 0 0`, `refit-out SHIP 0 0`).
     auto autobuild = number(words[3], "automatic build flag", 0, 1);
     if (!autobuild) {
         return Unexpected<std::string>{autobuild.error()};
@@ -1818,6 +1955,36 @@ Expected<Command, std::string> read_command(std::string_view text) {
         order.items[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(*q);
     }
     for (std::size_t w = 4 + kQueueSlots; w < words.size(); w += 4) {
+        if (words[w] == "ship-new") {
+            auto item = number(words[w + 1], "item of the new ship", -32768, 32767);
+            auto at = number(words[w + 2], "place of the new ship", 0, kQueueSlots);
+            const auto design = words[w + 3] == "-" ? std::nullopt : record_from_text(words[w + 3]);
+            if (!item || !at) {
+                return Unexpected<std::string>{!item ? item.error() : at.error()};
+            }
+            if (!design && words[w + 3] != "-") {
+                return Unexpected<std::string>{
+                    std::format("ship-new: the design needs - or {} hexadecimal digits", 2 * kDesignRecordBytes)};
+            }
+            order.clicks.push_back({.kind = ShipClick::Kind::made,
+                                    .item = static_cast<std::int16_t>(*item),
+                                    .place = static_cast<std::uint8_t>(*at),
+                                    .design = design});
+            continue;
+        }
+        if (words[w] == "ship-out" || words[w] == "refit-out") {
+            const bool refit = words[w] == "refit-out";
+            auto which = number(words[w + 1], refit ? "refit ship taken out" : "new ship taken out", 0,
+                                refit ? kMostShipSlots - 1 : 0xFFFF);
+            auto first = number(words[w + 2], "word behind the ship", 0, 0);
+            auto second = number(words[w + 3], "word behind the ship", 0, 0);
+            if (!which || !first || !second) {
+                return Unexpected<std::string>{!which ? which.error() : !first ? first.error() : second.error()};
+            }
+            order.clicks.push_back({.kind = refit ? ShipClick::Kind::refit_out : ShipClick::Kind::out,
+                                    .number = static_cast<std::uint16_t>(*which)});
+            continue;
+        }
         if (words[w] == "ship-kept" || words[w] == "refit-kept") {
             const bool refit = words[w] == "refit-kept";
             auto which = number(words[w + 1], refit ? "refit ship" : "item of the kept design", 0,

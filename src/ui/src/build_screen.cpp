@@ -363,7 +363,8 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, std::
 
 // A new ship item reads as the ship record it becomes.
 std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue,
-                                         std::size_t slot) const {
+                                         std::size_t slot,
+                                         const std::optional<std::vector<std::int16_t>>& made_before) const {
     const std::int16_t code = queue[slot];
     const sim::QueueShip* ship = find_ship(view.new_ships, code);
     if (ship == nullptr) {
@@ -384,9 +385,14 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const
     // The counter of the hull class, one more for every new ship of it before this one.
     const std::size_t hull = std::min<std::size_t>(ship->design[kShipHullByte], view.ship_numbers.size() - 1);
     std::int32_t number = view.ship_numbers[hull];
-    for (std::size_t i = 0; i < slot; ++i) {
-        const sim::QueueShip* other = find_ship(view.new_ships, queue[i]);
+    const auto count = [&](std::int16_t before) {
+        const sim::QueueShip* other = find_ship(view.new_ships, before);
         number += other != nullptr && other->design[kShipHullByte] == hull ? 1 : 0;
+    };
+    if (made_before) {
+        std::ranges::for_each(*made_before, count);
+    } else {
+        std::for_each_n(queue.begin(), slot, count);
     }
     for (const std::size_t format : {kShipNameFormat, kShipNameFormatShort}) {
         std::string numbered =
@@ -700,7 +706,7 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
             continue;
         }
         const std::int32_t dy = layout.bottom_y() + kBuildQueueSlotPitch * static_cast<std::int32_t>(i);
-        std::string name = art.texts.queue_name(view, editor.queue(), i);
+        std::string name = art.texts.queue_name(view, editor.queue(), i, editor.made_before(static_cast<int>(i)));
         const bool picked = picked_slot(editor, static_cast<int>(i));
         if (picked && deletes) {
             name =
@@ -743,7 +749,9 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     std::int32_t line = 0;
     const auto line_y = [&]() { return kBuildPanelTop + kPanelLinePitch * line; };
     draw_left(surface, fonts, make_style(fonts, 4, kBright), {panel_x, line_y()},
-              fresh != nullptr ? art.texts.queue_name(view, editor.queue(), slot) : art.texts.item_name(view, code),
+              fresh != nullptr
+                  ? art.texts.queue_name(view, editor.queue(), slot, editor.made_before(static_cast<int>(slot)))
+                  : art.texts.item_name(view, code),
               title_width);
     line += 2;
     // The cost lines: trade goods, housing and the spy use the large font; design slots and ships in the queue the
@@ -1255,7 +1263,7 @@ void BuildScreen::give_back_refits() {
 // read anew: the game does not know them yet, so their names, prices and pictures come from the view before.
 void BuildScreen::keep_refits(sim::BuildScreenView& view) {
     for (const sim::QueueShip& s : view_.new_ships) {
-        if (s.code <= BuildQueueEditor::kKeptDesignCode && editor_.in_queue(s.code)) {
+        if (s.code <= BuildQueueEditor::kKeptDesignCode && editor_.holds(s.code)) {
             view.new_ships.push_back(s);
             if (const sim::BuildItemFacts* f = view_.find_facts(s.code)) {
                 view.facts.push_back(*f);

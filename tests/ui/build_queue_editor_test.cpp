@@ -556,3 +556,146 @@ TEST_CASE("build queue editor: the picked item stays picked when the list takes 
     CHECK(pair.click_slot(0) == ui::BuildNotice::none);
     CHECK(pair.queue() == Queue{9, 7, kE, kE, kE, kE, kE});
 }
+
+// Classic (#2128): the order tells every click that took or freed a ship record, as the original does it at once.
+TEST_CASE("build queue editor: in Classic the order tells when each new ship was made and taken out (#2128)",
+          "[ui][build]") {
+    using Kind = sim::ShipClick::Kind;
+    constexpr std::int16_t kArk = sim::kQueueColonyShip;
+    sim::BuildScreenView v = view_with({-120, 7, kE, kE, kE, kE, kE});
+    v.ships = {{-50, false}, {kArk, false}};
+    v.free_ship_records = 3;
+    v.ships_at_click = true;
+    v.whole_moves = false;
+    const auto made = [](std::int16_t item, int place) {
+        return sim::ShipClick{.item = item, .place = static_cast<std::uint8_t>(place)};
+    };
+    const auto out = [](int number) {
+        return sim::ShipClick{.kind = Kind::out, .number = static_cast<std::uint16_t>(number)};
+    };
+    const auto twice = [](ui::BuildQueueEditor& e, int slot) {
+        (void)e.click_slot(slot);
+        (void)e.click_slot(slot);
+    };
+    using Clicks = std::vector<sim::ShipClick>;
+    ui::BuildQueueEditor e(v);
+    CHECK_FALSE(e.cancel_command().has_value());
+    REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+    REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+    CHECK(e.command().clicks == Clicks{made(-50, 2), made(kArk, 3)});
+    SECTION("moved to the front") {
+        (void)e.click_slot(3);
+        (void)e.click_slot(0);
+        CHECK(e.command().items == Queue{kArk, -120, 7, -50, kE, kE, kE});
+        CHECK(e.command().clicks == Clicks{made(-50, 3), made(kArk, 0)});
+        CHECK(e.made_before(0) == std::vector<std::int16_t>{-50});
+        CHECK(e.made_before(1) == std::nullopt);
+        CHECK(e.made_before(3) == std::vector<std::int16_t>{});
+    }
+    SECTION("the first out, a third") {
+        twice(e, 2);
+        REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+        CHECK(e.command().items == Queue{-120, 7, kArk, -50, kE, kE, kE});
+        CHECK(e.command().clicks == Clicks{made(-50, 7), made(kArk, 2), out(0), made(-50, 3)});
+        CHECK(e.made_before(3) == std::vector<std::int16_t>{-50, kArk});
+        const auto cancel = e.cancel_command();
+        REQUIRE(cancel.has_value());
+        CHECK(cancel->items == v.queue);
+        CHECK(cancel->clicks == Clicks{made(-50, 7), made(kArk, 7), out(0), made(-50, 7), out(1), out(2)});
+    }
+    SECTION("a ship of the list keeps its record until OK") {
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);
+        twice(e, 0);
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);
+        twice(e, 1);  // one of this visit gives it back at once
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::none);
+    }
+    SECTION("a refit taken out gives its record back at the click") {
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        REQUIRE(e.add_refit({.ship = 6, .design_slot = 2}) == ui::BuildNotice::none);
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);
+        twice(e, 5);
+        CHECK(e.command().clicks.back() == sim::ShipClick{.kind = Kind::refit_out, .number = 6});
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::none);
+    }
+    SECTION("the ship lost behind a moved pair is not given back") {
+        twice(e, 3);
+        twice(e, 2);
+        e.start_repeat();
+        REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        REQUIRE(e.queue() == Queue{-120, 7, -50, kRep, kArk, kE, kE});
+        (void)e.click_slot(2);
+        (void)e.click_slot(0);
+        REQUIRE(e.queue() == Queue{-50, kRep, -120, 7, kE, kE, kE});
+        CHECK(e.command().clicks == Clicks{made(-50, 7), made(kArk, 7), out(1), out(0), made(-50, 0), made(kArk, 7)});
+        // The ship is lost, its record not free: one of three is left.
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);
+    }
+    SECTION("out by the marker of its repeat") {
+        e.start_repeat();
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        twice(e, 5);
+        CHECK(e.command().clicks == Clicks{made(-50, 2), made(kArk, 3), made(kArk, 7), out(2)});
+    }
+    SECTION("BUY tells the game everything, the visit goes on from there") {
+        CHECK(e.buy_command().clicks.size() == 2);
+        sim::BuildScreenView now = v;
+        now.queue = {-120, 7, -121, -122, kE, kE, kE};
+        now.free_ship_records = 1;
+        e.after_buy(now);
+        CHECK(e.command().clicks.empty());
+        twice(e, 2);
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);  // the bought list's ship has its record until OK
+    }
+    SECTION("another design in the slot since: the click keeps the old one, also of a ship that is out") {
+        twice(e, 2);
+        sim::DesignRecordBytes old{};
+        old[0] = 'Q';
+        const auto code = e.keep_design(0, old);
+        REQUIRE(code.has_value());
+        CHECK(e.holds(*code));
+        CHECK_FALSE(e.in_queue(*code));
+        const sim::SetBuildQueue order = e.command();
+        CHECK(order.kept.empty());
+        CHECK(order.clicks[0].item == -50);
+        CHECK(order.clicks[0].design == old);
+        CHECK_FALSE(order.clicks[1].design.has_value());
+    }
+    SECTION("hundreds of clicks fit into the longest text of an order") {
+        for (int i = 0; i < 1500; ++i) {
+            REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+            twice(e, 4);
+        }
+        const sim::Command order{.player = 0, .order = e.command()};
+        const std::string text = sim::to_text(order);
+        CHECK(text.size() <= sim::kMostOrderText);
+        const auto back = sim::parse_command(text);
+        REQUIRE(back.has_value());
+        CHECK(*back == order);
+        const auto& clicks = std::get<sim::SetBuildQueue>(order.order).clicks;
+        CHECK(clicks[0] == made(-50, 2));
+        CHECK(clicks[1] == made(kArk, 3));
+        CHECK(clicks[2] == made(kArk, 7));
+        CHECK(clicks[3] == out(2));
+        CHECK(clicks.back().kind == Kind::out);
+    }
+    SECTION("the Remake tells nothing: its ships get their numbers at OK, by the list") {
+        v.ships_at_click = false;
+        ui::BuildQueueEditor remake(v);
+        REQUIRE(remake.click_ship(-50) == ui::BuildNotice::none);
+        CHECK(remake.command().clicks.empty());
+        CHECK(remake.made_before(2) == std::nullopt);
+        twice(remake, 2);
+        CHECK_FALSE(remake.cancel_command().has_value());
+        for (int i = 0; i < 3; ++i) {
+            REQUIRE(remake.click_ship(kArk) == ui::BuildNotice::none);
+        }
+        CHECK(remake.click_ship(kArk) == ui::BuildNotice::no_free_ship);
+        twice(remake, 0);
+        CHECK(remake.click_ship(kArk) == ui::BuildNotice::none);  // the listed ship's record is taken over
+    }
+}

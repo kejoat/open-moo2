@@ -505,6 +505,30 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         refused("two designs", [](SetBuildQueue& o, DesignRecordBytes&) { o.kept.push_back(o.kept[0]); });
         refused("no such item", [](SetBuildQueue& o, DesignRecordBytes&) { o.kept[0].item = 7; });
     }
+    SECTION(
+        "in the clicks of Classic the design comes with the click, and a refit gives its record back there (#2128)") {
+        using Kind = ShipClick::Kind;
+        SetBuildQueue visit{.colony = kColony, .items = {-50, -1, -1, -1, -1, -1, -1}};
+        visit.refits = {{.ship = kOld, .design_slot = 0, .kept = first}};
+        visit.clicks = {{.item = -50, .place = 0, .design = first}, {.kind = Kind::refit_out, .number = kOld}};
+        const Command c{.player = kPlayer, .order = visit};
+        const auto back = parse_command(to_text(c));
+        REQUIRE(back.has_value());
+        CHECK(*back == c);
+        CHECK(command_log_text(c).find("4669727374") == std::string::npos);
+        TurnState other = s;
+        REQUIRE(apply_command(s, rules, c).ok());
+        CHECK(queue_of(s)[0] == -105);  // made before the refit was taken out
+        CHECK(ship_is(s, 5, first));
+        CHECK(s.ships.u8(kOld, 0x64) == 5);
+        std::swap(visit.clicks[0], visit.clicks[1]);
+        REQUIRE(apply_command(other, rules, {.player = kPlayer, .order = visit}).ok());
+        CHECK(queue_of(other)[0] == -100 - kOld);
+        CHECK(other.ships.u8(kOld, 0x64) == 6);
+        CHECK(ship_is(other, kOld, first));
+        visit.clicks[1].design->at(0) = 0;
+        CHECK(apply_command(other, rules, {.player = kPlayer, .order = visit}).refusal != CommandRefusal::none);
+    }
     SECTION("broken texts") {
         const std::string head = "build-queue 0 0 0 -50 -7 -1 -1 -1 -1 -1 ";
         CHECK(parse_command(head + "ship-kept 0 0 46").error().find("198 hexadecimal digits") != std::string::npos);
@@ -514,6 +538,144 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
               std::string::npos);
         CHECK_FALSE(parse_command(head + "ship-kept 0 " + std::string(198, '0')).has_value());
         CHECK_FALSE(parse_command(head + "refit-kept 2000 0 " + std::string(198, '0')).has_value());
+    }
+}
+
+// Classic (#2128, seen in the running original 2026-12-28 and 29): a new ship takes the lowest free record at the
+// click, gives it back when it is taken out again, and a ship of the list gives its record back only at OK.
+TEST_CASE("commands: with the clicks of the visit new ships get the numbers of the original (#2128)", "[commands]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kModeAt = 0x64, kNumbers = 0x578, kArk = kQueueColonyShip, kOutpost = kQueueOutpostShip;
+    using Click = ShipClick;
+    const auto made = [](int item, int place) {
+        return Click{.item = static_cast<std::int16_t>(item), .place = static_cast<std::uint8_t>(place)};
+    };
+    const auto out = [](int number) {
+        return Click{.kind = Click::Kind::out, .number = static_cast<std::uint16_t>(number)};
+    };
+    TurnState s = small_state();
+    s.colony_ship_name = "Ark";
+    s.outpost_ship_name = "Post";
+    s.players.w16(kPlayer, 0x324, 1);
+    s.players.w8(kPlayer, 0x5A0, 1);
+    s.players.w8(kPlayer, 0x140, 3);
+    s.players.w8(kPlayer, 0x184, 3);
+    s.options.tactical_combat_off = 1;
+    for (const int free : {2, 3, 6, 7}) {  // the last two are behind the four ships of the table
+        s.ships.w8(free, 0x63, kPlayer);
+    }
+    const auto order = [](std::array<std::int16_t, kQueueSlots> items, std::vector<Click> clicks) {
+        return Command{.player = kPlayer,
+                       .order = SetBuildQueue{.colony = kColony, .items = items, .clicks = std::move(clicks)}};
+    };
+    const auto name = [&s](int ship) {
+        std::string n;
+        for (int k = 0; k < 16 && s.ships.u8(ship, k) != 0; ++k) {
+            n.push_back(static_cast<char>(s.ships.u8(ship, k)));
+        }
+        return n;
+    };
+    SECTION("the first of two out again, then a third") {
+        const Command c = order({kQueueSpy, kOutpost, kArk, -1, -1, -1, -1},
+                                {made(kArk, 7), made(kOutpost, 1), out(0), made(kArk, 2)});
+        const std::string text = to_text(c);
+        CHECK(text ==
+              "build-queue 0 0 0 -7 -17 -12 -1 -1 -1 -1 ship-new -12 7 - ship-new -17 1 - ship-out 0 0 0 "
+              "ship-new -12 2 -");
+        const auto read = parse_command(text);
+        REQUIRE(read.has_value());
+        CHECK(*read == c);
+        TurnState by_list = s;
+        REQUIRE(apply_command(s, rules, c).ok());
+        CHECK(queue_of(s)[1] == -103);
+        CHECK(queue_of(s)[2] == -102);
+        CHECK(name(3) == "Post 1");
+        CHECK(name(2) == "Ark 2");  // the ship that was taken out has used a number, too
+        CHECK(s.players.u16(kPlayer, kNumbers) == 3);
+        // An order without clicks, from the Remake or an older recording: the list decides as ever.
+        REQUIRE(apply_command(by_list, rules, queue({kQueueSpy, kOutpost, kArk, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(by_list)[1] == -102);
+        CHECK(queue_of(by_list)[2] == -103);
+        CHECK(by_list.players.u16(kPlayer, kNumbers) == 2);
+    }
+    SECTION("moved: the click counts, not the place") {
+        REQUIRE(apply_command(s, rules,
+                              order({kArk, kOutpost, kQueueSpy, -1, -1, -1, -1}, {made(kOutpost, 1), made(kArk, 0)}))
+                    .ok());
+        CHECK(queue_of(s)[0] == -103);
+        CHECK(queue_of(s)[1] == -102);
+    }
+    SECTION("a ship of the list has its record until OK") {
+        REQUIRE(apply_command(s, rules, order({kArk, -1, -1, -1, -1, -1, -1}, {made(kArk, 0)})).ok());
+        REQUIRE(queue_of(s)[0] == -102);
+        TurnState by_list = s;
+        REQUIRE(apply_command(s, rules, order({kOutpost, -1, -1, -1, -1, -1, -1}, {made(kOutpost, 0)})).ok());
+        CHECK(queue_of(s)[0] == -103);
+        CHECK(s.ships.u8(2, kModeAt) == 5);
+        CHECK(s.ships.u8(3, kModeAt) == 6);
+        // None free: the one of the list does not help. In the Remake it does.
+        s = by_list;
+        for (const int ship : {3, 6, 7}) {
+            s.ships.w8(ship, 0x63, 1);
+            by_list.ships.w8(ship, 0x63, 1);
+        }
+        const TurnState before = s;
+        const CommandResult r = apply_command(s, rules, order({kOutpost, -1, -1, -1, -1, -1, -1}, {made(kOutpost, 0)}));
+        CHECK(r.refusal == CommandRefusal::no_free_ship);
+        CHECK(same_tables(s, before));
+        REQUIRE(apply_command(by_list, rules, queue({kOutpost, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(by_list)[0] == -102);
+    }
+    SECTION("CANCEL leaves the list alone, but the numbers of the names and the count of ships go on") {
+        REQUIRE(apply_command(s, rules,
+                              order({kQueueSpy, -1, -1, -1, -1, -1, -1},
+                                    {made(kArk, 7), made(kArk, 7), made(kArk, 7), out(2), out(1), out(0)}))
+                    .ok());
+        CHECK(queue_of(s)[0] == kQueueSpy);
+        CHECK(s.players.u16(kPlayer, kNumbers) == 3);
+        CHECK(s.num_ships == 7);
+        for (const int ship : {2, 3, 6}) {
+            CHECK(s.ships.u8(ship, kModeAt) == 5);
+        }
+    }
+    SECTION("a ship lost behind a moved pair keeps its record") {
+        REQUIRE(apply_command(s, rules,
+                              order({kArk, kQueueRepeat, kArk, -1, -1, -1, -1},
+                                    {made(kArk, 0), made(kOutpost, 7), made(kArk, 2)}))
+                    .ok());
+        CHECK(queue_of(s)[0] == -102);
+        CHECK(queue_of(s)[2] == -106);
+        CHECK(s.ships.u8(3, kModeAt) == 6);
+    }
+    SECTION("orders no screen can give are refused and change nothing") {
+        const TurnState before = s;
+        const std::array<std::int16_t, kQueueSlots> two{kQueueSpy, kArk, -1, -1, -1, -1, -1};
+        const auto refused = [&](std::vector<Click> clicks, CommandRefusal why = CommandRefusal::bad_item) {
+            const CommandResult r = apply_command(s, rules, order(two, std::move(clicks)));
+            INFO(r.message);
+            CHECK(r.refusal == why);
+            CHECK(same_tables(s, before));
+        };
+        refused({made(kArk, 7)});                                 // nobody made the ship of the list
+        refused({made(kOutpost, 1)});                             // another item stands there
+        refused({made(kArk, 1), made(kArk, 1)});                  // two for one place
+        refused({made(kArk, 1), out(0)});                         // the list holds it
+        refused({made(kArk, 1), out(1)});                         // no such ship
+        refused({made(kArk, 1), made(kArk, 7), out(1), out(1)});  // out twice
+        refused({made(kArk, 1), made(kQueueSpy, 7)});             // no ship
+        refused({made(kArk, 1), {.kind = Click::Kind::refit_out, .number = 2}});
+        refused({made(kArk, 1), made(kQueueTransport, 7)}, CommandRefusal::item_not_available);
+        refused({made(kArk, 1), made(kArk, 7), made(kArk, 7), made(kArk, 7), made(kArk, 7)},
+                CommandRefusal::no_free_ship);
+        SetBuildQueue both{.colony = kColony, .items = two, .clicks = {made(kArk, 1)}};
+        both.kept = {{.item = 1}};
+        CHECK_FALSE(apply_command(s, rules, {.player = kPlayer, .order = both}).ok());
+        CHECK(same_tables(s, before));
+        const std::string head = "build-queue 0 0 0 -12 -1 -1 -1 -1 -1 -1 ";
+        for (const char* bad : {"ship-new -12 8 -", "ship-new -12 0 46", "ship-new x 0 -", "ship-out 0 1 0",
+                                "ship-out -1 0 0", "refit-out 2000 0 0", "ship-new -12 0"}) {
+            CHECK_FALSE(parse_command(head + bad).has_value());
+        }
     }
 }
 

@@ -272,6 +272,7 @@ TEST_CASE("largest class: in the Remake a support ship never stays under its nam
         const auto view = app::read_build_view(s, 0);
         REQUIRE(view.has_value());
         CHECK_FALSE(view->largest_from_slot);  // nor does a click on the warship take a colony ship (#2071)
+        CHECK_FALSE(view->ships_at_click);     // and new ships get their numbers at OK (#2128)
         const auto ships = both_in_one_visit(s);
         REQUIRE(ships.size() == 2);
         CHECK(ships[1].first == 5);
@@ -281,6 +282,7 @@ TEST_CASE("largest class: in the Remake a support ship never stays under its nam
     const auto view = app::read_build_view(classic, 0);
     REQUIRE(view.has_value());
     CHECK(view->largest_from_slot);
+    CHECK(view->ships_at_click);
     const auto ships = both_in_one_visit(classic);
     REQUIRE(ships.size() == 2);
     CHECK(ships[1].second != 0);  // the original builds the colony ship twice
