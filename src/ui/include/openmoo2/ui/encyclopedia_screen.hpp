@@ -21,6 +21,7 @@
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/text_edit.hpp"
+#include "openmoo2/ui/turning_picture.hpp"
 
 namespace openmoo2::ui {
 
@@ -109,6 +110,13 @@ public:
     // What is hidden (#2418); asked at every look, the player can change it while the window is open.
     void set_hides(std::function<BookHide()> hides);
 
+    // Where the turning pictures come from (#2471), read when their page is opened; null = the page keeps its still
+    // one. `moves` is asked at every pass: false = the animations are off. The calm pictures stop it as well.
+    using TurningSource = std::function<std::shared_ptr<const TurningPicture>(int app)>;
+    void set_turning(TurningSource source, std::function<bool()> moves);
+    // The frame that is drawn now, none while the page has a still picture.
+    [[nodiscard]] std::optional<std::size_t> turning_frame() const;
+
     [[nodiscard]] const Book& book() const noexcept { return *book_; }
     [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
     [[nodiscard]] BookArea area() const noexcept { return area_; }
@@ -159,6 +167,7 @@ private:
     void mark_open_page();
     void look_at_language();
     void look_at_hides();
+    void find_turning();
     void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
     void choose_area(BookArea area);
@@ -233,6 +242,11 @@ private:
     std::vector<Row> rows_{};
     std::vector<Row> side_{};  // the third column
     Picture picture_{};
+    TurningSource turning_source_{};
+    std::function<bool()> moves_{};
+    std::shared_ptr<const TurningPicture> turning_{};  // of the open page
+    std::size_t frame_ = 0;
+    OriginalClock clock_{};
     bool stale_ = true;  // the rows need laying out again
 };
 

@@ -35,6 +35,7 @@
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "switch_asks.hpp"
+#include "openmoo2/ui/turning_picture.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -241,6 +242,7 @@ private:
                 continue;
             }
             picture(page, "APP_PICS.LBX", static_cast<std::size_t>(app));
+            page.turns = app;
             research_facts(page, app);
             page.state = state_of(session_, r, own_, app);
             page.group = group_of(app);
@@ -333,6 +335,7 @@ private:
                 page.group = group_of(tech);
                 research_facts(page, tech);
                 picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
+                page.turns = tech;
             }
             const std::size_t at = add(std::move(page));
             enables(tech, at);
@@ -365,6 +368,7 @@ private:
         page.group = group;
         page.state = state_of(session_, rules_.research, own_, tech);
         picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
+        page.turns = tech;
         page.facts.push_back({tr("Kind:", "Art:"), tr(english, german)});
         std::ranges::move(facts, std::back_inserter(page.facts));
         const std::size_t at = add(std::move(page));
@@ -917,27 +921,39 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
         }
         return kept->book;
     };
-    const auto hides = [&session] { return session.comforts.book_hide; };
-    auto tree = [&session, now, hides, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
+    // What every window of the encyclopedia asks the game for while it is open.
+    const auto dress = [&session, now](ui::EncyclopediaScreen& window) {
+        window.set_book_source(now);
+        window.set_hides([&session] { return session.comforts.book_hide; });
+        window.set_turning(
+            [&session](int app) -> std::shared_ptr<const ui::TurningPicture> {
+                auto picture = ui::load_turning_picture(*session.assets, app);
+                if (!picture) {
+                    OPENMOO2_LOG_WARN("app", "encyclopedia: the picture stays still: {}", picture.error());
+                    return nullptr;
+                }
+                return std::move(*picture);
+            },
+            [&session] { return session.options.animations; });
+    };
+    auto tree = [&session, now, dress, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
         // A page opened from the tree has no way to another tree: Back leads to the one it came from.
-        auto page = [&session, now, hides, art, close_all](std::size_t n) -> ui::Transition {
+        auto page = [&session, now, dress, art, close_all](std::size_t n) -> ui::Transition {
             auto window = std::make_unique<ui::EncyclopediaScreen>(art, now(), session.language, n);
             window->set_over_tree(close_all);
-            window->set_book_source(now);
-            window->set_hides(hides);
+            dress(*window);
             return ui::Transition::push(std::move(window));
         };
         auto screen = std::make_unique<ui::TechTreeScreen>(art, tree_branches(session, *now()), session.language,
                                                            std::move(page), std::move(close_all),
                                                            [&session] { return session.comforts.tree_round; });
         screen->set_branch_source([&session, now] { return tree_branches(session, *now()); });
-        screen->set_hides(hides);
+        screen->set_hides([&session] { return session.comforts.book_hide; });
         return ui::Transition::push(std::move(screen));
     };
     auto screen = std::make_unique<ui::EncyclopediaScreen>(std::move(*art), std::move(*book), session.language, start,
                                                            std::move(tree));
-    screen->set_book_source(now);
-    screen->set_hides(hides);
+    dress(*screen);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
