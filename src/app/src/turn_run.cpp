@@ -756,7 +756,9 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     if (err.empty()) {
         arm_research_prompt(session, **next);
         hide_lines_behind_windows(session, **next);
-        arm_next_turn(session, **next);
+        if (session.run.note_english.empty()) {  // a run that has just stopped says why, and the player goes on
+            arm_next_turn(session, **next);
+        }
         arm_turn_box(session, **next);
         if (running) {
             arm_run_turns(session, **next);
