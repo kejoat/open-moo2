@@ -670,6 +670,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Hilf einem Verbündeten in einem Krieg und nimm dann den Pakt an, den genau dieser Feind im selben Spielzug "
      "angeboten hat: Der neue Krieg ist sofort vorbei. Selbst Handel lässt sich mitten im Krieg vereinbaren. Behoben: "
      "Eine Anfrage, die nicht mehr passt, entfällt, und niemand nimmt es übel."},
+    {"fix.diplomacy.person_after_computer", F, false, true, "Treaties count whoever is listed first",
+     "Verträge zählen in jeder Reihenfolge",
+     "1.31: when the computer plays on for somebody who left, treaties with that empire do not improve its mood if it "
+     "stands before you in the list of empires. It can also end your alliance without a word when it is allied with "
+     "your enemy, too. Fix: the order does not matter, and it keeps the alliance.",
+     "1.31: Spielt der Computer für jemanden weiter, der gegangen ist, verbessern Verträge mit diesem Reich seine "
+     "Stimmung nicht, wenn es in der Liste der Reiche vor dir steht. Auch kann es dein Bündnis wortlos beenden, wenn "
+     "es zugleich mit deinem Feind verbündet ist. Behoben: Die Reihenfolge ist gleichgültig, und es hält das Bündnis."},
     {"fix.diplomacy.relation_overflow", F, false, true, "Relations stop at their limits",
      "Beziehungen enden an ihrer Grenze",
      "1.31: attack a friendly empire without a declaration of war and destroy many of its ships, and it still stays "
@@ -678,6 +686,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Greifst du ein befreundetes Reich ohne Kriegserklärung an und zerstörst viele Schiffe, bleibt es trotzdem "
      "freundlich, denn die Zahl springt ans andere Ende. Nach mehreren Kriegen springt auch die dauerhafte Stimmung "
      "der beiden so zur Freundschaft. Behoben: Sie bleiben an ihrer Grenze stehen, und das Opfer wird wütend."},
+    {"fix.diplomacy.right_names", F, false, true, "Ambassadors name the right empire and system",
+     "Botschafter nennen das richtige Reich und System",
+     "1.31: an empire that joins its ally's war against you may say that it goes to war with somebody else. One that "
+     "wants your ships out of a system often names the first system of the map. Fix: the first names you, the second "
+     "the system you quarrelled about.",
+     "1.31: Ein Reich, das seinem Verbündeten im Krieg gegen dich beisteht, erklärt mitunter, es ziehe gegen jemand "
+     "anderen in den Krieg. Eines, das deine Schiffe aus einem System haben will, nennt oft das erste System der "
+     "Karte. Behoben: Das eine nennt dich, das andere das System, um das es Streit gab."},
     {"fix.diplomacy.spy_truce_pair", F, true, true, "A promise not to spy goes to the one who asked",
      "Spionageverzicht gilt für den, der fragt",
      "1.31: when a computer player accepts to stop spying, it spares the first player, whoever asked. Fix: it spares "
