@@ -26,6 +26,9 @@ constexpr std::array<OldDefault, 6> kForNewPlayersOnly{{{"data_language_told", "
                                                         {"run_turns", "true"},  // off since S132, S146
                                                         {"battle_wait_all", "true"}}};
 
+// The one setting that is younger than today's form (#1588 after #1060): a file of this form may not know it.
+constexpr std::string_view kYoungerThanTheForm = "data_language_told";
+
 // settings.ini (before #318) names no default. These differ from today's; a test reads such a file.
 constexpr std::string_view kSettingsIniHead = "# OpenMOO2 comfort settings";
 constexpr std::array<OldDefault, 5> kSettingsIniDefaults{{{"turn_warning", "false"},
@@ -111,6 +114,14 @@ public:
         r_.forgotten.assign(lines_.size(), false);
         if (r_.form != FileForm::today) {
             r_.config = silent_file_config();
+            return;
+        }
+        // A file of this form without any line of that setting, not even one behind a '#', is older than the setting.
+        // Who has it is no new player: the notice about the language is still to come (#1588).
+        const Key* const younger = &*std::ranges::find(table(), kYoungerThanTheForm, &Key::name);
+        if (std::ranges::find(lines_, younger, &Line::key) == lines_.end() &&
+            std::ranges::find(lines_, younger, &Line::shown) == lines_.end()) {
+            younger->read(r_.config, *old_default(kForNewPlayersOnly, kYoungerThanTheForm));
         }
     }
 

@@ -362,6 +362,23 @@ TEST_CASE("settings file: an old default stays where it was changed for new play
     CHECK(brought_up_to_date(later) == replaced(fresh, "\n#widescreen = fill\n", "\nwidescreen = crisp\n"));
 }
 
+// Today's form is a day older than this setting (#1588): a file from between has no line of it and no explanation.
+TEST_CASE("settings file: a file of this form without the notice's setting does not know of it (#2316)",
+          "[core][config][older]") {
+    std::string text = format_config({});
+    const std::vector<ConfigKeyInfo> keys = config_keys();
+    const auto told = std::ranges::find(keys, "data_language_told", &ConfigKeyInfo::key);
+    REQUIRE(told != keys.end());
+    const Block block = block_of(text, *told);
+    text.erase(block.from, block.size);
+    REQUIRE_FALSE(has(text, "data_language_told ="));
+    CHECK_FALSE(parse_config(text).config.comfort.data_language_told);
+    CHECK(has(brought_up_to_date(text), "\ndata_language_told = false\n"));
+    // A new player's file has the line, and the player's own line counts.
+    CHECK(parse_config(format_config({})).config.comfort.data_language_told);
+    CHECK(parse_config(text + "data_language_told = true\n").config.comfort.data_language_told);
+}
+
 TEST_CASE("settings file: an older file nobody touched becomes the file of today", "[core][config][older]") {
     // Only a default that was changed for new players only is written down (S122: the picture width, S146: two keys);
     // every other one that has changed since reaches the player (S126).
