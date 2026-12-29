@@ -336,6 +336,10 @@ TEST_CASE("rules pages: no leader offers itself in the first five turns", "[lead
     const LeaderRules rules = classic_leader_rules();
     LeaderState s;
     s.num_players = 1;
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x39, 0xFF);  // nobody is hired yet
+        s.leaders.w8(l, 0x3A, 0xFF);
+    }
     for (int turns = 0; turns <= 6; ++turns) {
         CAPTURE(turns);
         s.stardate = 35000 + turns;
