@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/campaign_runs.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -376,6 +377,46 @@ TEST_CASE("campaign start: an own race within the limits of the sample (needs MO
         CHECK(static_cast<std::int8_t>(player.raw[kPicks + k]) == (*c.own_picks)[k]);
     }
     CHECK_FALSE(player.race.empty());
+}
+
+TEST_CASE("campaign start: the name of an own race goes with it when another one is taken (#2375, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool own : {true, false}) {
+        CAPTURE(own);
+        Program p{dir};
+        p.session.save_dir = test::unique_root("campaign-start-race-name") / "saves";
+        p.start("three-ways", campaign::Level::easy);
+        p.click(kAcceptOptions);
+        p.press(ui::Key::enter);
+        REQUIRE(p.top() == "race-select");
+        p.stack.tick();
+        p.click_race(13);
+        p.click_race(6);
+        REQUIRE(p.top() == "custom-race");
+        p.press(ui::Key::character, 'c');
+        p.click({ui::kCustomAcceptAt.x + 10, ui::kCustomAcceptAt.y + 8});
+        REQUIRE(p.top() == "ruler-name");
+        if (!own) {  // back over the sheet and the pictures
+            for (int n = 0; n < 3; ++n) {
+                p.press(ui::Key::escape);
+            }
+            REQUIRE(p.top() == "race-select");
+            REQUIRE_FALSE(p.screen<ui::RaceSelectScreen>().state().picture_mode);
+            p.stack.tick();
+            p.click_race(4);
+            REQUIRE(p.top() == "ruler-name");
+        }
+        p.press(ui::Key::enter);
+        REQUIRE(p.top() == "banner-select");
+        p.click({ui::kBannerAt[1].x + 20, ui::kBannerAt[1].y + 20});
+        REQUIRE(p.session.campaign);
+        REQUIRE(p.session.campaign_way);  // what the story before a map would be told with
+        CHECK(p.session.campaign_way->file.race_name.empty() == !own);
+    }
 }
 
 TEST_CASE("campaign start: what the command line answers, and what it must not (needs MOO2_LBX_DIR)",
