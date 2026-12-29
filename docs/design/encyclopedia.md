@@ -27,6 +27,11 @@ scrolls with its third column; the picture moves along.
 **Buttons (#2413, `ui/book_buttons.hpp`):** Back, Tech tree, Close. The tree has the same row with Pages in the middle and two small buttons `<` and `>`
 in the room beside it. The middle button stands in the exact middle of both, Back and Close at the same places.
 
+**Colours (#2417, S184, `ui/src/book_look.hpp`):** a soft green for what one can click, grey for texts, all of them shades the palette of the metal dialogs
+has. The line under the pointer glows, as in the original's technology review: bright letters on a soft band. All these lines have the same spacing between their
+letters, so nothing moves. The open page is bright and has a bar beside it, the open area a line below it, so nobody needs the colours. In the tree what the
+empire has is the brightest green and what it does not have the dark one; the signs stay. The darkest green still has a contrast of 4 to 1.
+
 ## Pages
 
 | Area | From the player's data | Numbers from the rule tables |
