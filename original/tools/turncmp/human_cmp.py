@@ -168,7 +168,7 @@ def wars(save: bytes) -> list[str]:
 
 def real(found: list) -> list:
     """The differences that count: no screen marks, no scratch design of the build screen, no fields only the lists use."""
-    found = [(n, i, [j for j in js if not (n == 'player' and i == 0 and 0x515 <= j <= 0x580 or n == 'colony' and j in (0x123, 0x124))])
+    found = [(n, i, [j for j in js if not (n == 'player' and i == 0 and 0x515 <= j <= 0x577 or n == 'colony' and j in (0x123, 0x124))])
              for n, i, js in S.rules_only(found)]
     return [x for x in found if x[2]]
 
