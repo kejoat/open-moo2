@@ -313,7 +313,13 @@ void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command
 std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer) {
     std::uint8_t out = save.ships.at(slot).trip_turns_left;
     for (const HeldTurns& h : save.before_orders.turns) {
-        if (h.slot == slot && (h.others ? viewer != h.empire : viewer == h.empire)) {
+        if (h.slot != slot) {
+            continue;
+        }
+        if (!h.others && viewer == h.empire) {
+            return h.turns;  // what his own order brought counts before what is kept from him
+        }
+        if (h.others && viewer != h.empire) {
             out = h.turns;
         }
     }

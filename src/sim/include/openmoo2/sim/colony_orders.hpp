@@ -19,7 +19,7 @@ namespace openmoo2::sim {
                                           PlayerId player, const SellBuilding& order);
 
 // Several people at one computer (#2099): the sale of building 45 kept its slowing of other empires' ships until the
-// turn (save::hold_back_interdiction). Now it takes effect: the star's mask loses the owner's bit and the turns of the
+// turn (save::hold_back_orders). Now it takes effect: the star's mask loses the owner's bit and the turns of the
 // ships that the zone slows are counted anew. Nothing to do without a held sale at this colony. The nebulae must be in
 // `state.movement_shell`; without them a trip through one is counted as if it were not there.
 void release_held_interdiction(TurnState& state, const TurnRules& rules, int colony);

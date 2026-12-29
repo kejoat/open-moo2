@@ -793,6 +793,17 @@ TEST_CASE("orders seen: the others read the old turns of a ship whose officer wa
     g.s.save = std::make_shared<const save::SaveFile>(std::move(next));
     g.save_and_load();
     CHECK(int{save::shown_turns(*g.s.save, ship, 0)} == 3);
+    // The first person has read new turns of this ship already, after a sale of his own: they stay his, whichever of
+    // the two notes stands first.
+    const save::HeldTurns own{.slot = static_cast<std::uint16_t>(ship), .empire = 0, .turns = 2, .others = false};
+    for (const bool first : {true, false}) {
+        INFO("his own note first: " << first);
+        save::SaveFile both = *g.s.save;
+        both.before_orders.turns.insert(first ? both.before_orders.turns.begin() : both.before_orders.turns.end(), own);
+        CHECK(int{save::shown_turns(both, ship, 0)} == 2);
+        CHECK(int{save::shown_turns(both, ship, 1)} == 5);
+        CHECK(int{save::shown_turns(both, ship, 2)} == 3);
+    }
 }
 
 // A free planet of the first person's home, settled by the second one, radiated and shielded: what stands beside the
