@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q143",
-			"when": "later",
-			"issue": 2455,
-			"title": "Network play: may the person who opened the game play for somebody who is gone?",
-			"asked": "2026-12-29",
-			"about": "Somebody's computer is switched off and they do not come back. The game waits for their turn. Later the computer can take over by itself after three missed turns (you decided that already, it comes with a later step). Until then the person who opened the game needs a way to go on. Playing for somebody means seeing their whole empire.",
-			"options": [
-				{ "key": "A", "name": "Yes, after a question", "means": "A button appears only when somebody is gone. The program asks first and says that the other empire will be seen. When the other one comes back, they get their seat again and read in which turns somebody played for them." },
-				{ "key": "B", "name": "Only if all agreed before the game", "means": "A switch in the room before the game starts, off at first. Without it the others can only wait, or save and stop." },
-				{ "key": "C", "name": "No", "means": "The game can only wait, or be saved and stopped, until the other one is back." }
-			],
-			"recommend": "A",
-			"why": "Friends in one home should not be stuck because of one computer. Whoever opened the game could look into its save anyway, so nothing is given away that was safe before, and the others are told openly. B can still be added later."
-		},
-		{
 			"id": "Q142",
 			"when": "later",
 			"issue": 2455,
@@ -51,6 +36,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S186", "issue": 2455, "date": "2026-12-29", "title": "Network play: the host may play for somebody who is gone", "decision": "A: yes, after a question that says that the other empire will be seen.", "effect": "The button appears only when somebody is gone. The one who comes back gets the seat again and reads in which turns somebody played for them (#2455)." },
 		{ "id": "S185", "issue": 2470, "date": "2026-12-29", "title": "The encyclopedia gets our own text, facts only", "decision": "A, facts only: numbers from the rules and a few plain sentences of our own for each technology, taken only from facts of the game, its data and official sources for the game itself; nothing assumed, nothing invented, nothing that is not canon.", "effect": "Remake only: technology pages get the numbers of the running rules and short sentences in our own words, each with a fact behind it that can be checked. No text is copied from the manual (#2470)." },
 		{ "id": "S184", "issue": 2417, "date": "2026-12-29", "title": "The encyclopedia is soft green", "decision": "D: soft green, with two additions: where technologies are shown that the player does not have yet (#2418), their text is a bit darker, and the technology tree does the same, clearly darker than today.", "effect": "Remake only: the encyclopedia and the technology tree take the green colours, entries not yet available are darker in both (#2417, #2418). Classic does not change." },
 		{ "id": "S183", "issue": 2426, "date": "2026-12-29", "title": "Which new mouse pointers shall the Remake get?", "decision": "The new pointers follow your own sample sheet: a set for each of the 13 races with the normal pointer, attack, scan, boarding, ship direction, not possible and waiting. The question pointers come later.", "effect": "These sets are redrawn as pixel art that fits the game, with small animations (issue 2440). The earlier 160 proposals are not used. The question pointers stay as they are for now." },
