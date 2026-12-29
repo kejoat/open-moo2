@@ -7,6 +7,10 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -30,6 +34,28 @@ Ids recommended() {
 }
 
 }  // namespace
+
+TEST_CASE("running rules: the page tells as many switches and marks as there are (#2328)", "[sim][rules][running]") {
+    std::ifstream in(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "docs" / "design" / "rule-options.md",
+                     std::ios::binary);
+    REQUIRE(in);
+    const std::string page{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+    const auto registry = rule_option_registry();
+    const auto marked = [&](RunningMark mark) {
+        return std::ranges::count_if(registry, [&](const RuleOptionDef& d) { return running_mark(d.id) == mark; });
+    };
+    for (const std::string& words :
+         {std::format("{} entries today", registry.size()),
+          std::format("can be switched both ways, {} today", marked(RunningMark::open)),
+          std::format("`game_made` (it counts only while a game is made, {})", marked(RunningMark::game_made)),
+          std::format("would not fit the other rule, {})", marked(RunningMark::does_not_fit)),
+          std::format("changes nothing in the Remake, {})", marked(RunningMark::no_effect)),
+          std::format("`remake_always` in the registry, {} today",
+                      std::ranges::count_if(registry, &RuleOptionDef::remake_always))}) {
+        CAPTURE(words);
+        CHECK(page.find(words) != std::string::npos);
+    }
+}
 
 TEST_CASE("running rules: every switch has a mark; without one it is locked and this test fails (#1094)",
           "[sim][rules][running]") {
