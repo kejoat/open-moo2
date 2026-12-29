@@ -83,6 +83,8 @@ A short message says so in both cases.
 
 `save_dir` in `openmoo2.ini` names another folder. The folder of the original game is never written to.
 
+On Linux a save can be there twice, as `SAVE1.GAM` and `save1.gam`. The one written last stands in the slot, the other has a line of its own.
+
 ## When something goes wrong
 
 - Closing the window during a game saves to slot 10, like leaving through the menu. On Linux the same happens when you close
@@ -107,7 +109,7 @@ A short message says so in both cases.
   older game without asking. Classic shows the original's own sentence.
 - OpenMOO2 never writes over a file that another program is using.
 - **When your settings, the hall of fame or a whole folder cannot be read,** the Remake says so, too, for example after a power
-  failure. It keeps a damaged file under a name with `-old` when it writes a new one.
+  failure. The page LOAD never calls such a folder empty, and says when not all saves are shown. The Remake keeps a damaged file under a name with `-old` when it writes a new one.
 - **A save of the original that does not have the usual size** is not loaded in either mode, and the box says why: that game
   could never be saved again. Newer saves of the community patch 1.50 can be of that kind.
 - In the original, a save over a damaged slot keeps the mark for a damaged file in its name, although it is sound.

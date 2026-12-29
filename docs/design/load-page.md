@@ -19,6 +19,8 @@ three buttons.
 - A click on a save loads it, as in the original's list. LOAD takes the bright one: the slot used last, else the save written last.
 - **The save written last stands first,** in every place and at every opening; files of the same time keep the order of the slots. The date is that of the file, also when it lies in the future (#1853). So a list that is still being read only grows at its end.
 - Empty slots have no line; the slot's number stands at the right.
+- A save without a name in a slot has the original's words with the slot's number; in no slot (a chosen folder) our own without one (#2241).
+- Another language chosen with F10 over the page counts at once for every line (#2240).
 - CANCEL, Escape and the right button go one page back; from the first page, playthroughs or saves, back to the menu.
 - LOAD GAME of the main menu is never dark: the first game may lie on a stick.
 - Keys as everywhere ([`play-without-mouse.md`](play-without-mouse.md)); the first letter of a button presses it, Backspace is UP.
@@ -55,9 +57,17 @@ A place with the saves of two or more games begins with them, the one played las
 A folder the player has chosen shows every save in it, kept ones and backups too, each with its file name; of more than 1,000 the newest 1,000, and
 the line below says so. The page opens with the current saves every time.
 
+**A place that could not be read to its end is never called empty** (#2238, rule 7 of [`held-files.md`](held-files.md)): the page says that the folder cannot be opened, or that it is not there.
+When another folder of the place could be read, its saves stand in the list and the line below says that not all are shown. The player's own folder may be missing until the first save, but
+not when it could not be made either, as on a drive that is gone.
+
+**One name in two letter cases** (`SAVE1.GAM` and `save1.gam`, on Linux; #2237): the one written last stands in the slot, when nobody knows the one with the program's own spelling, and the
+other has a line under its file name. The same holds for the lists of Classic, `CLOSED` and the original's folder. The program writes its own spelling and leaves the other file alone.
+
 ## The walk through the computer
 
 - It begins in the folder chosen last, else in that of the saves; when that is gone, in the nearest folder above it.
+- UP leads one folder up however the folder was written: a slash at its end, `.` and `..` are worked out first (#2243).
 - UP from a root leads to the places of the computer: on Windows the player's own folder and the drives with their kind, elsewhere the own folder, the root and where media are mounted.
 - Folders by name, those with a point in front last; folders of Windows itself (`$...`, `System Volume Information`) are left out. A link that leads
   nowhere and a name that is no text have no line. At most 5,000 folders and as many saves are listed.
@@ -72,7 +82,7 @@ leaving it writes slot 10 there, and what stands there is kept as before every s
 - Every file of the player is opened, listed, written and copied through the standard library, so one place decides for all of them: the manifest of the programs
   (`packaging/windows/utf8.manifest`, `longPathAware`). With long paths switched on in Windows, saves, folders, settings, campaigns and mods work past 260 letters.
 - Windows has that switch **off** unless somebody sets it (registry `LongPathsEnabled`). Then, on LOAD (`openmoo2/core/long_path.hpp`):
-  - a folder of about 248 letters or more: the page says that its path is too long (Current Saves, Backups, Choose Folder), not that it is empty or gone;
+  - a folder of about 248 letters or more: the page says that its path is too long (every place), not that it is empty or gone;
   - a single save of 260 letters or more in a folder that opens has no line, and the line below says how many there are;
   - an original save whose companion file has such a path is refused with that reason, as for a companion another program holds.
 - Not yet said elsewhere (saving, the original's slots, a mod folder, the data folder): #2150.
