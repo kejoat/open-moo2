@@ -14894,8 +14894,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. For trade and research it is 5 points with all who hear of it, for a tribute 10 with the partner. Nobody is punished for being left: an empire that ends the agreement itself bears no grudge and does not name it as a reason later.",
-				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Bei Handel und Forschung sind es 5 Punkte bei allen, die davon hören, bei einem Tribut 10 beim Partner. Niemand wird dafür bestraft, dass er verlassen wurde: Ein Reich, das die Abmachung selbst beendet, trägt es nicht nach und nennt es später nicht als Grund."
+				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. For trade and research it is 5 points with all who hear of it, for a tribute 10 with the partner and 5 with the others. Nobody is punished for being left: an empire that ends the agreement itself bears no grudge and does not name it as a reason later.",
+				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Bei Handel und Forschung sind es 5 Punkte bei allen, die davon hören, bei einem Tribut 10 beim Partner und 5 bei den anderen. Niemand wird dafür bestraft, dass er verlassen wurde: Ein Reich, das die Abmachung selbst beendet, trägt es nicht nach und nennt es später nicht als Grund."
 			},
 			"play": "only_then",
 			"difficulty": "shifts",
@@ -14948,6 +14948,16 @@
 					"note": {
 						"en": "Also for trade, research and tributes and for what the other empires think: whoever really ends an agreement is trusted less. The name changed with it.",
 						"de": "Auch für Handel, Forschung und Tribut und für das, was die anderen Reiche denken: Wer eine Abmachung wirklich beendet, dem traut man weniger. Der Name änderte sich damit."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2458,
+					"decision": "S165",
+					"note": {
+						"en": "The end of a tribute lowers the trust of the other empires, too, as the decision said from the beginning.",
+						"de": "Auch das Ende eines Tributs senkt das Vertrauen der anderen Reiche, wie es von Anfang an entschieden war."
 					}
 				}
 			]
