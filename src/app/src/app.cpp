@@ -3443,13 +3443,14 @@ void set_own_help(Session& session) {
     }
     constexpr unsigned kGermanData = 1;
     const Language language = session.assets->language() == kGermanData ? Language::german : Language::english;
-    session.assets->set_own_help([rules = play_rules(session), hulls = std::move(hulls),
-                                  language](std::size_t record) -> std::optional<std::string> {
-        if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding]) {
-            return std::nullopt;
-        }
-        return ui::minefield_help(rules->combat, hulls, language);
-    });
+    // The rules are asked for at every look: the data stay open when a game with other numbers follows (#2275).
+    session.assets->set_own_help(
+        [&session, hulls = std::move(hulls), language](std::size_t record) -> std::optional<std::string> {
+            if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding] || !session.rules) {
+                return std::nullopt;
+            }
+            return ui::minefield_help(play_rules(session)->combat, hulls, language);
+        });
 }
 
 }  // namespace
