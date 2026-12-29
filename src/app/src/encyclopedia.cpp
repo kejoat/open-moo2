@@ -214,7 +214,7 @@ private:
     void research_facts(BookPage& page, int app) {
         const sim::ResearchRules& r = rules_.research;
         const int field = r.app_field[static_cast<std::size_t>(app)];
-        if (field < 0 || field >= sim::kResearchFields || field == sim::kUnreachableField) {
+        if (field < 0 || field >= sim::kResearchFields || field == sim::kUnreachableField || !on_a_branch(field)) {
             page.facts.push_back({tr("Research:", "Forschung:"), tr("cannot be researched", "nicht erforschbar")});
         } else if (field == kKnownFromStart) {
             page.facts.push_back({tr("Research:", "Forschung:"), tr("known from the start", "von Beginn an bekannt")});
@@ -241,6 +241,21 @@ private:
             }
             page.facts.push_back({tr("Research:", "Forschung:"), cost});
         }
+    }
+
+    // Whether a branch of the running rules leads to the field: a mod can cut one off (#2297).
+    [[nodiscard]] bool on_a_branch(int field) {
+        if (field == kKnownFromStart) {
+            return true;
+        }
+        if (branch_fields_.empty()) {
+            for (const auto& branch : sim::tech_tree(rules_.research, nullptr, -1)) {
+                for (const sim::TreeStep& step : branch) {
+                    branch_fields_.insert(step.field);
+                }
+            }
+        }
+        return branch_fields_.contains(field);
     }
 
     // One page per building with cost, upkeep and its technology.
@@ -666,6 +681,7 @@ private:
     std::optional<sim::ResearchOptions> game_{};  // the choices of the running game; without one every page is general
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::map<int, std::size_t> tech_page_{};
+    std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
     ui::Book book_{};
 };
 

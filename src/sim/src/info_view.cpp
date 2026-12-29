@@ -216,10 +216,11 @@ HistoryCurves history_curves(const InfoView& view, const std::array<bool, kHisto
         out.heights.push_back(std::move(v));
     }
     out.limit = graph_limit(highest);
-    const std::uint32_t divisor = out.limit * 100 / kGraphHeight;
+    // In 64 bits: with the largest scales a save can hold both products pass 32 bits (#2297).
+    const std::uint64_t divisor = std::uint64_t{out.limit} * 100 / kGraphHeight;
     for (std::vector<std::uint32_t>& curve : out.heights) {
         for (std::uint32_t& value : curve) {
-            value = value * 100 / divisor;
+            value = static_cast<std::uint32_t>(std::uint64_t{value} * 100 / divisor);
         }
     }
     return out;
