@@ -57,10 +57,21 @@ function Find-Iscc {
     throw 'Inno Setup 7 (ISCC.exe) not found: install it (docs/building.md "Release packages") or pass -Iscc'
 }
 
+# How to call Python 3, the program first. The usual setup of Python puts only its launcher py on PATH; python is then missing or
+# Windows' own stand-in (WindowsApps), which only opens the store.
+function Get-PythonCall {
+    $python = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1
+    if ($python) { return $python.Source }
+    if (Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue) { return 'py.exe', '-3' }
+    throw 'Python 3 not found (neither python nor py): the source of OpenAL Soft has to go out with the setup; see docs/building.md'
+}
+
 $build = Resolve-RepoPath $BuildDir
 $out = Resolve-RepoPath $OutDir
 $stage = Join-Path $out 'stage'
 if (-not (Test-Path (Join-Path $build 'CMakeCache.txt'))) { throw "no configured build in $build (configure and build windows-release first)" }
+$python = @(Get-PythonCall)  # asked first: without it the package would not be complete
 
 # The cmake that configured the build (Visual Studio's copy is not on PATH outside a developer shell)
 $cmake = (Select-String -Path (Join-Path $build 'CMakeCache.txt') -Pattern '^CMAKE_COMMAND:INTERNAL=(.+)$' |
@@ -121,7 +132,10 @@ if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 $setup = Join-Path $out "OpenMOO2-$version-setup-x64.exe"
 if (-not (Test-Path $setup)) { throw "ISCC did not write $setup" }
 # The source of OpenAL Soft goes out at the same place as the setup.
-$local = if ($env:VCPKG_DOWNLOADS) { $env:VCPKG_DOWNLOADS } else { Join-Path $Repo 'local\cache\vcpkg-downloads' }
-& python -I (Join-Path $Repo 'packaging\library_source.py') --out $out --downloads $local
+$local = if ($env:VCPKG_DOWNLOADS) { $env:VCPKG_DOWNLOADS }
+    elseif ($env:OPENMOO2_LOCAL_DIR) { Join-Path $env:OPENMOO2_LOCAL_DIR 'cache\vcpkg-downloads' }
+    else { Join-Path $Repo 'local\cache\vcpkg-downloads' }
+$words = @($python | Select-Object -Skip 1) + @('-I', (Join-Path $Repo 'packaging\library_source.py'), '--out', $out, '--downloads', $local)
+& $python[0] @words
 if ($LASTEXITCODE -ne 0) { throw "the source of OpenAL Soft could not be put beside the setup ($LASTEXITCODE)" }
 Write-Host "setup: $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB)"
