@@ -51,6 +51,7 @@
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "settings_trip.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -1461,7 +1462,7 @@ TEST_CASE("campaign runs: Continue names a file that was written last and cannot
         std::set<std::string> texts;
         for (const Why why : {Why::held, Why::newer, Why::damaged}) {
             const std::string text = app::unread_run_message(g.session, {.path = file, .why = why});
-            CHECK(text.find(file.filename().string()) != std::string::npos);
+            CHECK(text.find(file.stem().string()) != std::string::npos);
             texts.insert(text);
         }
         CHECK(texts.size() == 3);
@@ -1594,4 +1595,172 @@ TEST_CASE("campaign runs: a run this program cannot play does not stand in the w
     const std::vector<std::uint8_t> bytes = campaign::write_run_file(run.file);
     REQUIRE_FALSE(replace_file(run.path, bytes).has_value());
     CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
+}
+
+TEST_CASE("campaign runs: his answers come back from the settings file, with those about other games (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-settings");
+    const fs::path settings = g.session.save_dir / "openmoo2.ini";
+    const std::string other = "0123456789abcdef:133795812000000000";  // a NO about an ordinary game
+    for (const std::uint32_t seed : {1U, 2U}) {
+        note(g, at_ending(g, seed));
+        move_time(run_of_seed(g, seed).path, kYear);
+    }
+    const auto restart = [&] {
+        test::write_answers(settings, g.session.options.declined_states);
+        g.session.options.declined_states = test::read_answers(settings);
+        CHECK(g.session.options.declined_states.find(other) != std::string::npos);
+    };
+    // A NO to the first one, a YES to the second.
+    g.session.options.declined_states = other;
+    const app::StoredRun no = app::stored_runs(g.session).front(), yes = app::stored_runs(g.session).back();
+    app::ContinueStep step = slot_step(g);
+    REQUIRE(app::run_to_continue(g.session, step).value_or(app::RunToContinue{}).ask);
+    step.answers = app::no_to_run(no);
+    app::yes_to_run(g.session, yes, step);
+    restart();
+    const auto found = app::run_to_continue(g.session, slot_step(g));
+    REQUIRE(found.has_value());
+    CHECK(found->run.path == yes.path);
+    CHECK_FALSE(found->ask);
+    // The same when playing has settled it.
+    g.session.options.declined_states = other;
+    note(g, at_ending(g, 3), {.turn = true});
+    CHECK(g.session.options.declined_states != other);
+    restart();
+    CHECK(app::stored_runs(g.session).front().file.last().seed == 3);
+}
+
+TEST_CASE("campaign runs: a run he plays now stands before one of a wrong clock (#2103)", "[app][campaign][runs]") {
+    for (const std::chrono::hours by : {kYear, -26 * kYear}) {
+        CAPTURE(by.count());
+        Game g = with_slot("campaign-run-since");
+        note(g, at_ending(g, 1));
+        move_time(run_of_seed(g, 1).path, by);
+        note(g, at_ending(g, 2));  // no turn yet, and not over the main menu
+        CHECK(app::stored_runs(g.session).front().file.last().seed == 1);
+        note(g, at_ending(g, 2), {.turn = true});
+        CHECK(app::stored_runs(g.session).front().file.last().seed == 2);
+        // The other one is played again: it is the last one now.
+        note(g, at_ending(g, 1), {.turn = true});
+        CHECK(app::stored_runs(g.session).front().file.last().seed == 1);
+    }
+}
+
+TEST_CASE("campaign runs: after a wrong clock the save that is further on the same way counts (#2103)",
+          "[app][campaign][runs]") {
+    for (const std::chrono::hours by : {kYear, -26 * kYear}) {
+        for (const bool program_was_wrong : {true, false}) {
+            CAPTURE(by.count(), program_was_wrong);
+            Game g = with_slot("campaign-run-saves");
+            put_campaign(g.session, patient());
+            REQUIRE(app::end_turn(g.session).empty());
+            REQUIRE(app::save_to_slot(g.session, 3, "mine").empty());
+            REQUIRE(app::end_turn(g.session).empty());
+            REQUIRE(app::write_auto_save(g.session).empty());
+            move_time(g.session.save_dir / (program_was_wrong ? "SAVE10.omsave" : "SAVE3.omsave"), by);
+            const app::StoredRun run = app::stored_runs(g.session).front();
+            const auto saves = app::saves_of_run(g.session, run.file);
+            REQUIRE(saves.size() == 1);
+            CHECK(saves.front().stardate == g.session.save->header.stardate_x10);  // or a kept copy of this state
+        }
+    }
+}
+
+TEST_CASE("campaign runs: played on from a save of his own, with another game in slot 10 (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-own-save");
+    // Slot 3 has a map of a run that began anew; slot 10 is of another run.
+    auto second = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    second->run = at_second(g, 7);
+    g.session.campaign = second;
+    REQUIRE(app::save_to_slot(g.session, 3, "mine").empty());
+    move_time(g.session.save_dir / "SAVE3.omsave", std::chrono::hours{-3});
+    move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-2});
+    note(g, second->run, {.turn = true});
+    const auto found = app::run_to_continue(g.session, slot_step(g));
+    REQUIRE(found.has_value());
+    CHECK_FALSE(found->ask);
+    CHECK(app::save_of_run(g.session, found->run.file).filename() == "SAVE3.omsave");
+    // With this run in slot 10 the save goes on as ever.
+    REQUIRE(app::write_auto_save(g.session).empty());
+    move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-1});
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
+}
+
+TEST_CASE("campaign runs: a run that is passed over hides no older one (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-hidden");
+    note(g, at_ending(g, 1));
+    move_time(run_of_seed(g, 1).path, std::chrono::hours{-1});
+    move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-2});
+    const auto continues = [&] {
+        const auto found = app::run_to_continue(g.session, slot_step(g));
+        REQUIRE(found.has_value());
+        CHECK_FALSE(found->ask);
+        return found->run.file.last().seed;
+    };
+    note(g, at_ending(g, 2));
+    CHECK(continues() == 2);
+    app::StoredRun strange = run_of_seed(g, 2);
+    strange.file.files = {1, 2, 3};  // no campaign this program can open
+    REQUIRE_FALSE(replace_file(strange.path, campaign::write_run_file(strange.file)).has_value());
+    CHECK(continues() == 1);
+    note(g, at_second(g, 3), {.turn = true});  // a played map without its save
+    CHECK(continues() == 1);
+}
+
+TEST_CASE("campaign runs: an ending read in one program ends no run that stands elsewhere in another (#2103)",
+          "[app][campaign][runs]") {
+    Game a = with_slot("campaign-run-other-program");
+    Game b = with_slot("campaign-run-other-program-b");
+    b.session.save_dir = a.session.save_dir;
+    note(a, at_ending(a, 1));
+    note(b, at_second(a, 1), {.turn = true});
+    app::note_finished(a.session, at_ending(a, 1));
+    CHECK(run_of_seed(a, 1).file.last().station == "second");
+    CHECK(app::can_go_on(run_of_seed(a, 1)));
+}
+
+TEST_CASE("campaign runs: a save and a run of the same time: the further one goes on (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-same-time");
+    const std::uint32_t seed = g.session.campaign->run.seed;
+    note(g, at_ending(g, seed));
+    fs::last_write_time(run_of_seed(g, seed).path, fs::last_write_time(g.session.save_dir / "SAVE10.omsave"));
+    const auto found = app::run_to_continue(g.session, slot_step(g));
+    REQUIRE(found.has_value());
+    CHECK_FALSE(found->ask);
+    // A save of another way or of another game is no state behind this run.
+    note(g, at_ending(g, seed + 1));
+    fs::remove(run_of_seed(g, seed).path);
+    fs::last_write_time(run_of_seed(g, seed + 1).path, fs::last_write_time(g.session.save_dir / "SAVE10.omsave"));
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
+}
+
+TEST_CASE("campaign runs: a number of which only a save is left is not given again (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-number-save");
+    const campaign::Run run = g.session.campaign->run;
+    CHECK(app::free_number(g.session, run) == 1);  // slot 10 is of this very run
+    auto fifth = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    fifth->run.again = 5;
+    g.session.campaign = fifth;
+    REQUIRE(app::save_to_slot(g.session, 3, "fifth").empty());
+    CHECK(app::free_number(g.session, run) == 6);
+    campaign::Run other = run;
+    other.seed += 1;
+    CHECK(app::free_number(g.session, other) == 0);
+}
+
+TEST_CASE("campaign runs: no file is written that nobody could read (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-large");
+    note(g, at_second(g, 1));
+    app::StoredRun run = run_of_seed(g, 1);
+    const std::size_t small = campaign::write_run_file(run.file).size();
+    run.file.unknown.push_back({{'x', 't', 'r', 'a'}, std::vector<std::uint8_t>(campaign::kMaxRunFile - small - 50)});
+    REQUIRE_FALSE(replace_file(run.path, campaign::write_run_file(run.file)).has_value());
+    REQUIRE(run_of_seed(g, 1).file.last().station == "second");
+    app::forget_way(g.session);
+    note(g, at_ending(g, 1));  // a station more does not fit
+    CHECK_FALSE(app::run_is_kept(g.session, at_ending(g, 1)));
+    CHECK(run_of_seed(g, 1).file.last().station == "second");
 }

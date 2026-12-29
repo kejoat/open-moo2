@@ -532,11 +532,9 @@ TEST_CASE("campaign runs: a NO after a wrong clock is not asked again once he ha
     const auto files = run_files(folder.saves());
     REQUIRE(files.size() == 1);
     test::make_older(files.front(), std::chrono::minutes{-60 * 24 * 365});  // the clock was a year ahead
-    std::string declined;
     for (const bool first : {true, false}) {
         CAPTURE(first);
         StoryProgram p{dir, folder.saves()};
-        p.session.options.declined_states = declined;
         p.go_on();
         REQUIRE((p.top() == "confirm-box") == first);
         if (first) {
@@ -549,8 +547,7 @@ TEST_CASE("campaign runs: a NO after a wrong clock is not asked again once he ha
         const std::string error = app::end_turn(p.session);
         INFO(error);
         REQUIRE(error.empty());
-        declined = p.session.options.declined_states;
-        CHECK_FALSE(declined.empty());
+        CHECK_FALSE(p.session.options.declined_states.empty());
     }
 }
 
@@ -660,3 +657,118 @@ TEST_CASE("campaign runs: Continue waits for the file of the run and says when i
     }
 }
 #endif
+
+TEST_CASE("campaign runs: after a wrong clock Go on asks which save of the map it is (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto turn = [](StoryProgram& p) {
+        const std::string error = app::end_turn(p.session);
+        INFO(error);
+        REQUIRE(error.empty());
+    };
+    for (const Language language : {Language::english, Language::german}) {
+        const Folder folder("campaign-runs-which");
+        const auto start = folder.saves() / "SAVE4.omsave", first = folder.saves() / "SAVE3.omsave",
+                   second = folder.saves() / "SAVE10.omsave";
+        decltype(save::SaveFile{}.header.stardate_x10) begins{};
+        {
+            StoryProgram p{dir, folder.saves(), language};
+            p.start(test::sample_campaign());
+            p.read();
+            REQUIRE(app::save_to_slot(p.session, 4, "start").empty());
+            begins = p.session.save->header.stardate_x10;
+            turn(p);
+            turn(p);
+            REQUIRE(app::save_to_slot(p.session, 3, "one way").empty());
+        }
+        {  // another way from the same start, with other orders
+            StoryProgram p{dir, folder.saves(), language};
+            p.stack.request(app::open_saved_game(p.options, p.session, start));
+            REQUIRE(p.session.save);
+            REQUIRE(app::issue_command(p.session, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
+            turn(p);
+            REQUIRE(app::write_auto_save(p.session).empty());
+        }
+        test::make_older(start, std::chrono::minutes{30});
+        test::make_older(first, std::chrono::minutes{20});
+        const auto go_on = [&](int noes) {  // how the program stands after that many NOs and a YES
+            auto p = std::make_unique<StoryProgram>(dir, folder.saves(), language);
+            (void)list_of(*p);
+            p->press(ui::Key::character, 'w');
+            for (int i = 0; i <= noes && p->top() == "confirm-box"; ++i) {
+                const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(p->stack.top());
+                REQUIRE(question != nullptr);
+                CHECK(question->text().find(i == 0 ? "SAVE3" : "SAVE10") != std::string::npos);
+                if (i < noes) {
+                    p->press(ui::Key::escape);
+                    continue;
+                }
+                p->press(ui::Key::character, 'j');
+                if (p->top() == "confirm-box") {  // the letter of the player's data
+                    p->press(ui::Key::character, 'y');
+                }
+            }
+            return p;
+        };
+        {  // the clocks are right: the one written last, without a question, though the other one is further
+            StoryProgram p{dir, folder.saves(), language};
+            (void)list_of(p);
+            p.press(ui::Key::character, 'w');
+            REQUIRE(p.top() != "confirm-box");
+            REQUIRE(p.session.save);
+            CHECK(p.session.save->header.stardate_x10 == begins + 1);
+        }
+        test::make_older(second, std::chrono::minutes{60 * 24 * 365 * 26});  // an empty battery
+        const auto yes = go_on(0);
+        REQUIRE(yes->session.save);
+        CHECK(yes->session.save->header.stardate_x10 == begins + 2);
+        const auto other = go_on(1);
+        REQUIRE(other->session.save);
+        CHECK(other->session.save->header.stardate_x10 == begins + 1);
+        // NO to both: he is in the list again, and nothing is loaded.
+        const auto none = go_on(2);
+        CHECK_FALSE(none->session.save);
+        CHECK(none->top() == "campaign-list");
+    }
+}
+
+TEST_CASE("campaign runs: a NO counts when Continue ends in another run (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-no-other");
+    std::vector<fs::path> files;
+    for (int run = 0; run < 2; ++run) {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        REQUIRE(app::write_auto_save(p.session).empty());
+        p.end_map("won");
+        p.read();
+        REQUIRE(p.top() == "choice-box");
+        if (run == 0) {
+            files = run_files(folder.saves());
+        }
+    }
+    REQUIRE(files.size() == 1);
+    REQUIRE(run_files(folder.saves()).size() == 2);
+    test::make_older(files.front(), std::chrono::minutes{-60 * 24 * 365});  // the clock was a year ahead
+    test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{2});
+    for (const bool first : {true, false}) {
+        CAPTURE(first);
+        StoryProgram p{dir, folder.saves()};
+        p.go_on();
+        REQUIRE((p.top() == "confirm-box") == first);
+        if (first) {
+            p.press(ui::Key::escape);
+        }
+        CHECK(p.top() == "choice-box");
+        REQUIRE(p.session.campaign_way);
+        CHECK(p.session.campaign_way->file.last().again == 1);
+    }
+}
