@@ -685,7 +685,7 @@ bool take_back(Session& session, const std::string& err, const BeforeTurn& befor
     OPENMOO2_LOG_ERROR("app", "{}", err);
     if (session.save != before.save) {
         stop_run(session, "an error after the turn", "Run stopped: something failed after the turn.",
-                 "Durchlauf angehalten: nach dem Spielzug ging etwas schief.");
+                 "Durchlauf angehalten: Nach dem Spielzug ging etwas schief.");
         tell_after_turn(session, err);
         return true;
     }
@@ -745,7 +745,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
             }
         }
         stop_run(session, "no map", "Run stopped: the map cannot be shown.",
-                 "Durchlauf angehalten: die Karte lässt sich nicht zeigen.");
+                 "Durchlauf angehalten: Die Karte lässt sich nicht zeigen.");
         if (session.data_notice.empty()) {
             tell_no_map(session, next.error(), err.empty(), !replace);
         }

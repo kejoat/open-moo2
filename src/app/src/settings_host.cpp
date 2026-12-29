@@ -192,11 +192,11 @@ ui::SettingRow data_language_row(const Session& session) {
         kTextsKey,
         ui::SettingKind::choice,
         {"Texts of the game", "Texte des Spiels"},
-        polish ? ui::Bilingual{"The original was never translated into Polish; English is there. Counts from the next "
+        polish ? ui::Bilingual{"The original was never translated into Polish; English is there. Applies from the next "
                                "start of the program on.",
                                "Das Original gab es nie auf Polnisch; Englisch ist da. Gilt ab dem nächsten Start des "
                                "Programms."}
-               : ui::Bilingual{"Counts from the next start of the program on. Your saves still work, "
+               : ui::Bilingual{"Applies from the next start of the program on. Your saves still work, "
                                "names in them keep their "
                                "language; recorded turns only play in the language they were played in.",
                                "Gilt ab dem nächsten Start des Programms. Spielstände lassen sich weiter laden, Namen "

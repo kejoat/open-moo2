@@ -22,8 +22,8 @@ const count = (s: string) => fixes.filter((f) => f.state === s).length;
 
 // state, its name on the page, its meaning in the summary
 const STATES: [string, string, string][] = de
-	? [['switch', 'Schalter', 'im Fenster der Regeln wählbar'], ['open', 'offen', 'bekannter Fehler, noch keine Korrektur'], ['kept', 'bleibt', 'bekannter Fehler, bei uns wie im Original oder ohne Wirkung'], ['removed', 'entfernt', 'früherer Schalter, den es nicht mehr gibt'], ['refuted', 'widerlegt', 'geprüft: kein Fehler in einer Partie']]
-	: [['switch', 'switch', 'can be chosen in the rules window'], ['open', 'open', 'a known fault, no repair yet'], ['kept', 'kept', 'a known fault, here as in the original or without effect'], ['removed', 'removed', 'a former switch that is gone'], ['refuted', 'refuted', 'checked: no fault in a game']];
+	? [['switch', 'Schalter', 'im Fenster der Regeln wählbar'], ['open', 'offen', 'bekannter Fehler, noch keine Korrektur'], ['kept', 'bleibt', 'bekannter Fehler ohne eigenen Schalter; warum, steht im Eintrag'], ['removed', 'entfernt', 'früherer Schalter, den es nicht mehr gibt'], ['refuted', 'widerlegt', 'geprüft: kein Fehler in einer Partie']]
+	: [['switch', 'switch', 'can be chosen in the rules window'], ['open', 'open', 'a known fault, no repair yet'], ['kept', 'kept', 'a known fault without a switch of its own; the entry says why'], ['removed', 'removed', 'a former switch that is gone'], ['refuted', 'refuted', 'checked: no fault in a game']];
 // inside a group: the switches first, then the others in the order of the summary
 const order = (f: Entry) => STATES.findIndex((x) => x[0] === f.state);
 const groups = data.groups.map((g) => ({ ...g, items: fixes.filter((f) => f.group === g.id).sort((a, b) => order(a) - order(b)) })).filter((g) => g.items.length);
