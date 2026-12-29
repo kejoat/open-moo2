@@ -82,8 +82,8 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
 | the viewer sees everything (player +0xE75 or +0x8BA) and has not explored the star | the name in round brackets, in the colour of its derived owner, else plain (the lore byte +0xE75 is set the moment a hired officer has the lore skill, so also in the middle of a turn: the guardian's reward officer joins in the battle step and the map under the boxes after it shows the names; *verified* 2026-12-19, #286, capture and save before and after) |
 | the viewer has promised the star to another empire (star +0x67 + viewer = that empire) | a line under the name, as wide as the name, in a colour of that empire; at the scales 10 to 20 a second row one shade beside it |
 - **Derived owner** (verified 2026-12-15, issue #91): the original does **not** use the owner byte stored in the save
-  (star +0x14, often 255 for colonised stars in edited saves); before drawing it recomputes the byte for every star
-  (a routine with several callers; run at the load in the observed case): it counts the colonies per empire (planet of each of the five
+  (star +0x14, often 255 for colonised stars in edited saves); it recomputes the byte for every star when the free map
+  comes up, after a load and at some places of a turn (between them it stands still: section "Behind the windows of a turn"): it counts the colonies per empire (planet of each of the five
   orbit slots -> colony -> owner byte) but only for the viewer itself and for empires the viewer has met (player +0x584 +
   n non-zero), or for every empire when the viewer sees everything (+0x8BA, or the lore byte +0xE75; the latter
   *verified* 2026-12-24, #639: a save whose viewer has met nobody shows the eight colonised stars of the others in their
@@ -217,6 +217,35 @@ of that capture match pixel for pixel (before, the list was kept in ship order).
 
 The icon of the fleet whose panel is open blinks (section "Marked names and icons").
 
+## Behind the windows of a turn (verified 2026-12-29, issue #1780)
+
+The windows after a turn (summary, leader's offer, reports, questions; [`turn-reports.md`](turn-reports.md) section 1) lie on a map that is not quite the map of the new turn.
+Method: six turns of played games ended again in the running 1.31 (English, headless); at every window and on the free map after the last one the star table, the empire's record, the
+list of fleet icons and the picture were read.
+
+| What | Behind the windows | How it was seen |
+|---|---|---|
+| owner of a star (+0x14: colour of its name, and whether an unexplored star has a name at all) | as noted near the end of the turn's calculation, **before the contacts are worked out** (step 41) | an empire met in this turn: its stars (3, 5 and 5 of them in three games) stay without its colour behind every window, also behind full screens between them, and all change at once on the free map |
+| fleets | the icon list of the same moment, **before the turn's research** (step 31) | a better scanner learnt in this turn: 6 icons behind every window, 7 on the free map (the seventh a foreign fleet the new scanner reaches) |
+| a leader hired in a window who knows the whole galaxy | no star changes its colour until the free map | six stars; behind the summary that followed two of them could be seen, still grey. This was the report of #1780 |
+| lines and "eta" of fleets under way | none | 2026-12-27, #1763 and #1780, also in recorded games: behind the windows of the battles ("attacks", the report "Combat at") and behind the summary. The windows lie on the map as 0x84e9d draws it (background and the layers of the measuring map, 0x8440e: no lines; *static*) |
+| date, star pictures, numbers of the panel, explored stars | those of the new turn (the new ships' command points excepted, [`turn-reports.md`](turn-reports.md)) | the same pictures; the star reached in the turn was marked explored behind its first window |
+
+**How it works** (*static*, agrees with everything seen). 0x8A4C4 writes the owner of every star and lists the fleets anew. A turn calls it last at the end of step 29 (the recall of ships
+without supply); later only when a ship is sold in a deficit (step 31) and when an empire joins another one (step 46). After the turn 0x8B956 shows the windows, and only after the last one 0x8A84B
+notes owners and fleets again (0x8A503, 0xA0305). In between they are noted anew
+- when a ship has settled at a star asked about in a window (0xFDB01);
+- when a window has led to a colony's own screen or the landing scene and another kind of window follows;
+- when the last thing shown in the battles was the ground combat screen (flag 0x191F39, cleared by the next picture of the map);
+- with several people at one computer when the next one sits down and a window waits for him (0xF3AE4): there nothing old is shown.
+
+**The name uses the old owner and the new contacts:** the owner's colour needs, besides the noted owner, a colony at the star of the viewer or of an empire he has contact with *now* (0x78F4B), whichever
+it is. So an empire met in the turn shows late, but the names of one whose contact was lost lose their colour at once (*static*; seen in memory only: the five stars still held the old owner, no window over the map came
+in that turn).
+
+*Classic* does the same (`sim::HeldMap`, kept in `Session::NewShipsCount::map` from the turn to its last window), the Remake shows the new turn at once. Not followed: the sight lost with
+an own ship that is sold in the deficit of the same turn; a settlement base that founds its colony with the landing scene switched off (the original goes on with the old owners then).
+
 ## Movement lines and "eta" texts (verified 2026-12-15, issue #113)
 
 Verified with 15 captures of the headless original (English 1.31) against the remake pixel for pixel (`phase=any` in the
@@ -233,10 +262,7 @@ with an edited save whose bits were 0 at the viewer's colonies: no line, no text
 every save the game wrote itself; the outpost may belong to an empire the viewer has not met, at a star he has never seen, and the Remake then draws no line (`ViewOptions::unmet_hidden`, #1615);
 or it is the **selected fleet**: the fleet whose panel is open (*verified* 2026-12-18, #222, below).
 
-**None behind the windows of a turn** (*verified* 2026-12-27, #1763 and #1780, in the running game and in recorded ones): behind the windows of the battles ("attacks", the report
-"Combat at") and behind the turn summary after them a fleet under way stands without line and without "eta"; on the free map both are there. The windows lie on the map as
-0x84e9d draws it (background and the layers of the measuring map, 0x8440e: no movement lines; *static*). Classic does the same until no window of the turn is left
-(`GalaxyMapScreen::hide_movement` / `show_movement`); the Remake shows them there, too.
+**None behind the windows of a turn:** section "Behind the windows of a turn". Classic hides them until no window of the turn is left (`GalaxyMapScreen::hide_movement` / `show_movement`).
 
 **Line.** From the icon's centre to the destination star's centre. Icon centre = icon top-left + (w/2, h/2) of picture
 BUFFER0 entry 205 + (3 - step) (the colour-0 icon of the current step; the original uses +4, +4 on other screens).
