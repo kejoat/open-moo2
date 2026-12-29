@@ -26,7 +26,7 @@ namespace openmoo2::app {
 
 // Changes with every change of a form below. Two programs of the same build have the same one; it is asked first so
 // that programs of all versions can tell each other which they are.
-inline constexpr std::uint16_t kNetForm = 1;
+inline constexpr std::uint16_t kNetForm = 2;
 
 // The numbers go over the line.
 enum class NetKind : std::uint8_t {
