@@ -81,6 +81,27 @@ TEST_CASE("side loop: every picture of the loop is shown whole and in its order"
     }
 }
 
+TEST_CASE("side loop: a picture that comes while the last one is shown is not lost", "[platform][side_loop]") {
+    MadeUp w;
+    SideLoop::Window window = w.window();
+    const auto show = window.show;
+    window.show = [&](bool full) {  // as a window nobody sees, which takes whatever there is
+        std::this_thread::sleep_for(1ms);
+        return show(full) || !full;
+    };
+    CHECK(w.side.run(
+        [&] {
+            for (int i = 1; i <= 100; ++i) {
+                w.side.await_picture();
+                w.give(i);
+            }
+            w.side.await_picture();
+            w.side.await_picture();
+        },
+        window));
+    CHECK(w.seen.size() == 100);
+}
+
 TEST_CASE("side loop: the last picture is shown on while the loop works", "[platform][side_loop]") {
     MadeUp w;
     int during = 0;
