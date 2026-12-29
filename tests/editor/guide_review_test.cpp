@@ -90,8 +90,8 @@ TEST_CASE("guide: a folder in which nothing can be written goes away again", "[e
 
 TEST_CASE("guide: less time than the way takes is no promise", "[editor][guide][review]") {
     const auto work = new_work();
-    CHECK(work->advice().text.en.find("can be done") == std::string::npos);  // only what was looked at
-    CHECK(work->advice().text.de.find("zu schaffen") == std::string::npos);
+    CHECK(work->advice().text.en == "No mistake found.");  // only what was looked at
+    CHECK(work->advice().text.de == "Kein Fehler gefunden.");
     Plan to = work->plan();
     to.tasks = {{.id = "hold", .card = Card::hold, .count = 4, .hold = 1, .until = 1}};
     REQUIRE(work->change("c", to).empty());
