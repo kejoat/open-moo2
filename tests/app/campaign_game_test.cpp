@@ -2059,6 +2059,7 @@ TEST_CASE("campaign game: 196 stations without a word are passed on a small stac
     CHECK(g.session.campaign_way->file.last().station == "good");
 }
 
+// What the player reads of the circle is in campaign_runs_data_test.cpp: a box needs the pictures of the game.
 TEST_CASE("campaign game: a story that goes round without a word ends, and no such run goes on (#2354)",
           "[app][campaign]") {
     Game g = running_game("campaign-ring", save::SidecarMode::modern);
@@ -2071,7 +2072,7 @@ TEST_CASE("campaign game: a story that goes round without a word ends, and no su
     const auto refused = app::campaign_of_run(file);  // he stands elsewhere, but could begin again from there
     REQUIRE_FALSE(refused.has_value());
     CHECK(contains(refused.error(), "no way of the campaign leads to the station s1"));
-    // A test of the editor may begin at any station.
+    // Past the checks, for the guard of enter_station().
     run.station = "s0";
     const std::string why =
         run_on_stack(kSmallStack, [&] { (void)app::enter_campaign_station(g.options, g.session, package, run, {}); });
