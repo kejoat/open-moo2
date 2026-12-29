@@ -857,7 +857,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "zweite nicht mehr, zu welchem Planeten du es geschickt hast. Behoben: Jedes landet, wo es kann, und kennt seinen "
      "Planeten noch."},
     {"fix.fleets.turns_after_lost_colony", F, false, true, "Right number of turns after a colony is destroyed",
-     "Richtige Zahl der Züge nach der Zerstörung einer Kolonie",
+     "Spielzüge stimmen nach der Zerstörung einer Kolonie",
      "1.31: a building of a colony can slow the ships of others near its star. When the colony is destroyed, fleets on "
      "their way there fly at full speed again but still show the old, higher number of turns. Fix: the turns are "
      "counted again at once.",

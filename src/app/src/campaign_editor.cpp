@@ -367,8 +367,8 @@ namespace {
 
 // Places of the bar, from its left edge.
 constexpr std::int32_t kTabWidth = 46, kGap = 6, kBarHeight = 20, kBarTop = 26, kPanelWidth = 133, kMapLeft = 21;
-constexpr std::array<std::int32_t, EditorTestBar::kButtons> kWidths{122, 122, 96, 72};
-constexpr std::int32_t kBarWidth = kTabWidth + 4 * kGap + 122 + 122 + 96 + 72;
+constexpr std::array<std::int32_t, EditorTestBar::kButtons> kWidths{112, 122, 106, 72};
+constexpr std::int32_t kBarWidth = kTabWidth + 4 * kGap + 112 + 122 + 106 + 72;
 constexpr std::string_view kLetters = "egto";  // with Ctrl, one for each button
 
 // What the bar does, with the key of each button.
@@ -402,6 +402,14 @@ render::Rect EditorTestBar::button(std::size_t index, render::Size picture) noex
     }
     r.w = kWidths[std::min(index, kButtons - 1)];
     return r;
+}
+
+std::string_view EditorTestBar::label(std::size_t index, Language language) noexcept {
+    constexpr std::array<ui::Bilingual, kButtons> kLabels{{{"To the editor", "Zum Editor"},
+                                                           {"Goal reached", "Ziel erreicht"},
+                                                           {"10 turns", "10 Spielzüge"},
+                                                           {"Goals", "Ziele"}}};
+    return kLabels[std::min(index, kButtons - 1)].in(language);
 }
 
 bool EditorTestBar::visible() const {
@@ -538,10 +546,6 @@ void EditorTestBar::draw(ui::Surface& surface) {
     if (!art_) {
         return;
     }
-    constexpr std::array<ui::Bilingual, kButtons> kLabels{{{"To the editor", "Zum Editor"},
-                                                           {"Goal reached", "Ziel erreicht"},
-                                                           {"10 turns", "10 Züge"},
-                                                           {"Goals", "Ziele"}}};
     surface.clear_clip();
     ui::NativePainter painter(surface, art_->palette, art_->fonts.get());
     const render::Size picture = stack_.picture_size();
@@ -551,7 +555,7 @@ void EditorTestBar::draw(ui::Surface& surface) {
     };
     one(kButtons, tab(picture), "Test");
     for (std::size_t i = 0; open_ && i < kButtons; ++i) {
-        one(i, button(i, picture), kLabels[i].in(session_.language));
+        one(i, button(i, picture), label(i, session_.language));
     }
 }
 
