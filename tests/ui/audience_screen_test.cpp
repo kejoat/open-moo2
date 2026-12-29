@@ -348,7 +348,7 @@ TEST_CASE("audience scene: a refusal names the system it is about, an agreement 
         h.send = [named = star](const sim::Command&, bool) {
             sim::CommandResult r;
             r.reply = 0x92;
-            r.reply_star = named;
+            r.offer_star = named;
             return r;
         };
         h.refresh = [&v] { return std::optional<sim::AudienceView>{v}; };

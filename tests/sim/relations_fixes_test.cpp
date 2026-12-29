@@ -811,10 +811,10 @@ TEST_CASE("relations: a refusal names the system of the last quarrel, whatever c
             REQUIRE(r.ok());
             if (r.reply == kShipsNearUs) {
                 ++named;
-                CHECK(r.reply_star == (repaired ? kStar : 0));
+                CHECK(r.offer_star == (repaired ? kStar : 0));
             } else {
                 ++others;
-                CHECK(r.reply_star == -1);
+                CHECK(r.offer_star == 0);  // no star, no offer
             }
         }
         CHECK(named > 5);
