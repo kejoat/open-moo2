@@ -31,7 +31,6 @@ constexpr int kListH = 7;
 constexpr int kListExtra2 = 8;
 constexpr int kListExtra5 = 9;
 constexpr std::array<int, 2> kListShieldCompare{11, 10};
-constexpr std::array<int, 3> kShieldOnly{13, 20, 30};
 
 // The wish list that goes with the second theme byte (-1: none).
 int theme_list(int theme) {

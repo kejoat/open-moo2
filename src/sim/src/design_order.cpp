@@ -41,10 +41,11 @@ std::uint8_t byte(int v) {
     return static_cast<std::uint8_t>(v & 0xFF);
 }
 
-// A design name the order accepts: 1..max printable characters, no blank at the ends.
+// Whether BUILD takes a name. Blanks at its ends are no fault: they are dropped when the design is stored, as the
+// original does it, and one name of the player's ship name list ends in one.
 bool name_ok(const std::string& name) {
-    return !name.empty() && name.size() <= static_cast<std::size_t>(kDesignNameMax) && name.front() != ' ' &&
-           name.back() != ' ' && std::ranges::all_of(name, [](char c) {
+    return name.find_first_not_of(' ') != std::string::npos &&
+           name.size() <= static_cast<std::size_t>(kDesignNameMax) && std::ranges::all_of(name, [](char c) {
                const auto u = static_cast<unsigned char>(c);
                return u >= 0x20 && u != 0x7F;
            });
@@ -235,7 +236,7 @@ std::optional<std::string> check_design(const DesignRules& rules, DesignState st
     const auto known = [&](int tech) { return state.players.u8(player, kPlTechState + tech) == 3; };
     const DesignSpec old = spec_of_template(sd.initial_template(player, slot));
     if (!name_ok(spec.name) && spec.name != old.name) {
-        return std::format("the name must have 1 to {} printable characters and no blank at its ends", kDesignNameMax);
+        return std::format("the name must have 1 to {} printable characters, not only blanks", kDesignNameMax);
     }
     if (spec.hull > kDesignLargestHull || (hull >= 0 && spec.hull != hull)) {
         return std::format("hull class {} is not allowed here", spec.hull);
