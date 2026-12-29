@@ -204,7 +204,7 @@ std::array<std::optional<std::int32_t>, sim::kInfoChartValues> maintenance_bar_p
     return out;
 }
 
-// Curve ends that fall on one spot: four signs side by side, then the next row above (below where there is no room).
+// Curve ends that fall on one spot: four signs side by side, then rows in turn above and below, inside the graph.
 std::vector<render::Point> history_sign_places(std::span<const render::Point> ends, std::int32_t top,
                                                std::int32_t bottom) {
     constexpr std::int32_t kAcross = 4;
@@ -244,7 +244,8 @@ void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view,
     const sim::InfoChart chart = sim::info_chart(view.chart);
     info::draw(surface, art.bars[0], {30, kBarY});
     const auto places = maintenance_bar_places(chart, in_column);
-    for (std::size_t k = 1; k < sim::kInfoChartValues; ++k) {
+    // From the right to the left as the original: the bars are wider than their distance, the left one lies on top.
+    for (std::size_t k = sim::kInfoChartValues - 1; k > 0; --k) {
         if (const auto x = places[k]) {
             info::draw(surface, art.bars[k], {*x, kBarY});
             draw_chart_number(surface, fonts, k, {*x + 9, kBarY + 95});

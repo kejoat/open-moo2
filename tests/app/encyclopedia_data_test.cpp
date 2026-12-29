@@ -289,7 +289,8 @@ TEST_CASE("encyclopedia: technologies the running game leaves out", "[app][book]
     session.assets = std::make_unique<ui::Assets>(*session.files);
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
-    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    const auto whole = std::make_shared<content::GameRules>(std::move(*rules));
+    session.rules = whole;
     session.language = Language::english;
     const auto left_out = [&session] {
         const auto book = app::make_book(session);
@@ -317,10 +318,9 @@ TEST_CASE("encyclopedia: technologies the running game leaves out", "[app][book]
 
     // A mod can cut a field off its branch: its technologies then cannot be researched and have no price (#2297).
     constexpr std::size_t kBranch = 5;
-    auto cut = std::make_shared<content::GameRules>(*session.rules);
+    auto cut = std::make_shared<content::GameRules>(*whole);
     const int field = cut->research.column_chain_start[kBranch];
     cut->research.column_chain_start[kBranch] = cut->research.field_next[static_cast<std::size_t>(field)];
-    const auto whole = session.rules;
     session.save = nullptr;
     for (const auto& [language, never] :
          {std::pair{Language::english, "cannot be researched"}, std::pair{Language::german, "nicht erforschbar"}}) {

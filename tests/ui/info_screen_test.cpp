@@ -17,8 +17,10 @@
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -417,6 +419,75 @@ TEST_CASE("information screen: the signs of curves that end together do not cove
     const std::vector<render::Point> apart{{kX, 390}, {kX, 390}, {kX, 390}, {kX, 390}, {kX, 300}};
     CHECK(ui::history_sign_places(apart, kTop, kBottom) ==
           std::vector<render::Point>{{kX, 390}, {kX + 9, 390}, {kX + 18, 390}, {kX + 27, 390}, {kX, 300}});
+}
+
+// The screen itself goes by maintenance_bar_places: every bar is there, and where two meet the left one lies on top.
+TEST_CASE("information screen: the maintenance bars are drawn at their places, the left one on top", "[ui][info]") {
+    const auto art = hand_made_art();
+    art->fonts = std::make_shared<render::FontSet>();
+    for (const std::size_t k : {std::size_t{1}, std::size_t{3}}) {
+        auto bar = std::make_shared<render::Sprite>();
+        bar->size = {24, 108};
+        bar->coding = render::Sprite::Coding::raw;
+        bar->bytes.assign(std::size_t{24} * 108, static_cast<std::uint8_t>(10 + k));
+        art->bars[k] = std::move(bar);
+    }
+    sim::InfoView view = view_on(ui::InfoPage::history);
+    view.chart = {0, 4, 0, 5, 0, 0, 0};
+    ui::InfoState state = ui::initial_info_state(view);
+    const auto pixel = [&](std::int32_t x, bool remake) {
+        state.income_in_column = remake;
+        ui::Surface surface;
+        ui::draw_info(surface, *art, view, state);
+        return static_cast<int>(surface.pixels().at({x, 260}));
+    };
+    CHECK(pixel(118, true) == 11);  // the bars at 99 and 117: the left one covers the start of the right one
+    CHECK(pixel(130, true) == 13);
+    CHECK(pixel(110, false) == 11);  // the original's centring: 90 and 108
+    CHECK(pixel(130, false) == 13);
+    view.chart = {0, 0, 0, 5, 0, 0, 0};
+    CHECK(pixel(118, true) == 13);  // the only bar, which the original's centring leaves out
+    CHECK(pixel(118, false) != 13);
+}
+
+// The screen itself goes by history_sign_places: all thirteen shapes can be seen; a lit curve's stands at its own end.
+TEST_CASE("information screen: thirteen curves at one spot show thirteen shapes", "[ui][info]") {
+    const ui::AccessSettings before = ui::access_look();
+    ui::set_access_look({.signs = true});
+    const auto art = hand_made_art();
+    art->fonts = std::make_shared<render::FontSet>();
+    sim::InfoView view = view_on(ui::InfoPage::history, 13);
+    view.stardate = 35004;
+    view.scale = {1, 1, 1, 1};
+    view.graph_empires.resize(13);
+    for (std::size_t k = 0; k < view.graph_empires.size(); ++k) {
+        view.graph_empires[k].colour = static_cast<std::uint8_t>(k);
+    }
+    ui::InfoState state = ui::initial_info_state(view);
+    // Whether the shape of `colour` stands in white with its centre at (x, y).
+    const auto shape_at = [](const ui::Surface& surface, std::size_t colour, std::int32_t x, std::int32_t y) {
+        const std::uint8_t white = render::closest_colour(surface.palette(), 63, 63, 63);
+        for (std::int32_t dy = 0; dy < ui::kSignSize; ++dy) {
+            for (std::int32_t dx = 0; dx < ui::kSignSize; ++dx) {
+                if (ui::sign_pixel(colour, dx, dy) && surface.pixels().at({x - 3 + dx, y - 3 + dy}) != white) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    constexpr std::int32_t kEnd = 269, kAxis = 390;  // where four turns of value 0 end
+    ui::Surface all;
+    ui::draw_info(all, *art, view, state);
+    for (std::int32_t k = 0; k < 13; ++k) {
+        CAPTURE(k);
+        CHECK(shape_at(all, static_cast<std::size_t>(k), kEnd + k % 4 * ui::kSignBox, kAxis - k / 4 * ui::kSignBox));
+    }
+    state.lit = 11;
+    ui::Surface lit;
+    ui::draw_info(lit, *art, view, state);
+    CHECK(shape_at(lit, 11, kEnd + 3 * ui::kSignBox, kAxis));
+    ui::set_access_look(before);
 }
 
 namespace {

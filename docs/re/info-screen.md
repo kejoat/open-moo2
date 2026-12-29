@@ -66,7 +66,8 @@ centres by the bars it draws (#2302).
 - The curves of the switched-on graphs are **added up**: one curve per empire. With no switch on there is no curve; opening the page with none on switches all four on (*read* 2026-12-28, 0x107E95).
 - Ten smoothing passes: every value becomes the mean of its neighbours, left to right, and the result feeds the next one.
 - The top of the graph is the first of 25, 50, 100, 250, 500, 1000, 2000, 4000 ... above the highest smoothed value of any listed empire;
-  it is printed at the top of the axis. The graph is 250 pixels high.
+  it is printed at the top of the axis. The graph is 250 pixels high. The remake scales in 64 bits in both modes: with the scales of an altered
+  save near 65535 the products pass 32 bits (what the original does there was not looked at, #2300).
 - Time axis: the axes cross at (238, 390); eight dates, 50 pixels apart. One turn is 10 pixels wide for the first 35 turns, 5 up to 70 turns, 2 up to
   175 turns, then 1. After 350 turns the graph rolls: it shows the last 350 turns (*verified* 2026-12-24 with a history written into a save: turn 300 has the axis 3500 to 3535, turn 420 the axis 3507 to 3542).
 - The viewer's curve is drawn last, so it lies on top. Names stand in up to three columns of three, in the colour of the empire.
