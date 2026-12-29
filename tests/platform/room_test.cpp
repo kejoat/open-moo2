@@ -185,8 +185,8 @@ TEST_CASE("rooms: the echo makes neither side louder than the other (#2294)", "[
             INFO(std::format("way {}, room {}: {:.2f} dB to the right; by tone {:.2f} {:.2f} {:.2f} {:.2f}",
                              static_cast<int>(how), static_cast<int>(room), leans[0], leans[1], leans[2], leans[3],
                              leans[4]));
-            CHECK(std::abs(leans[0]) < 0.6);
-            CHECK(std::abs(leans[1]) < 1.0);
+            CHECK(std::abs(leans[0]) < 0.2);
+            CHECK(std::abs(leans[1]) < 0.3);  // it was 1.2 on the bridge
         }
     }
 }
