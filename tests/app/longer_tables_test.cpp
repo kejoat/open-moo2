@@ -268,6 +268,38 @@ TEST_CASE("longer tables: what the orders of a turn hide goes along (#1993)", "[
     behind_part(*s->replay.record());
 }
 
+// A hot seat: the ships that the others must not miss yet stand in notes beside the game. They are read before the
+// names are turned over, and the recording has them behind the part that begins with the turned names.
+TEST_CASE("longer tables: ships that an order took off the map keep the letters of their names (#2149, #1993)",
+          "[app][replay][hotseat][saves][names]") {
+    test::saves::Game g = folders("openmoo2-longer-letters-hidden");
+    save::SaveFile game = crowded_game();
+    save::set_game_mode(game, save::GameMode::hotseat);
+    const auto ship = std::ranges::find_if(game.ships, [](const save::Ship& s) { return s.owner == 0 && s.mode == 0; });
+    REQUIRE(ship != game.ships.end());
+    ship->name = "M\xFCll";
+    const auto slot = static_cast<std::uint16_t>(ship - game.ships.begin());
+    begin(g.session, std::move(game));
+    g.session.names_unknown = false;  // a game begun here, with English data
+    REQUIRE(app::issue_command(g.session, {.player = 0, .order = sim::ScrapShips{.ships = {slot}}}).ok());
+    const fs::path file = g.root / "SAVE1.omsave";
+    save_as(g.session, file);
+    fs::copy_file(g.data / "ESTRINGS.LBX", g.data / "ESTRGERM.LBX");
+    fs::copy_file(g.data / "HESTRNGS.LBX", g.data / "HGSTRNGS.LBX");
+    const auto german = program(g, kRemake, DataLanguage::german);
+    load(g, *german, file);
+    const save::GoneShip* gone = save::gone_ship(*german->save, slot);
+    REQUIRE(gone != nullptr);
+    CHECK(gone->record.name == "M#ll");
+    const auto saved = app::parse_replay(german->replay.encode(*german, *german->save));
+    REQUIRE(saved.has_value());
+    const auto& entries = saved->record.entries;
+    const auto part = std::ranges::find(entries, app::ReplayEntry::Kind::program, &app::ReplayEntry::kind);
+    REQUIRE(part != entries.end());
+    REQUIRE(part + 1 != entries.end());
+    CHECK(app::hidden_lines(*(part + 1)) == save::before_orders_lines(*german->save));
+}
+
 // Two things at the same load: a number that leads nowhere is put right (#1386), and another program goes on (#1102).
 TEST_CASE("longer tables: a game that is mended or comes from an older program is watched to its end (#1789, #1386)",
           "[app][replay][limits][saves]") {

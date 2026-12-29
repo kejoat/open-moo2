@@ -932,6 +932,53 @@ TEST_CASE("replay: a recording says which program calculated its turns (#1102)",
 }
 
 // The picture of the game at the change has its names in other signs than the turns before it left them.
+// Classic with other data leaves the names as they are: the part it adds says its own language, not theirs.
+TEST_CASE("replay: names of a third language are found behind a part of Classic (#2149)",
+          "[app][replay][same-game][names]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-three-letters");
+    const auto p = recorded(data);
+    for (const char* file : {"ESTRINGS.LBX", "HESTRNGS.LBX"}) {
+        fs::copy_file(data / file, data / (file[0] == 'E' ? "ESTRFREN.LBX" : "HFSTRNGS.LBX"));
+    }
+    const auto speaks = [](app::Session& s, DataLanguage language) {
+        s.assets.reset();
+        s.files = std::make_unique<content::DataFiles>(s.files->dir());
+        s.files->choose_language(language);
+        app::open_assets(s);
+        REQUIRE(app::names_language(s) == language);
+    };
+    const auto goes_on_in = [&](DataLanguage from, DataLanguage to) {
+        const auto bytes = p->s.replay.encode(p->s, *p->s.save);
+        speaks(p->s, to);
+        p->s.names_in = from;
+        p->s.replay.load(p->s, bytes);
+        REQUIRE(p->s.replay.recording());
+        p->s.names_in.reset();
+        auto next = std::make_shared<save::SaveFile>(*p->s.save);
+        app::turn_names(*next, from, to);
+        p->s.save = std::move(next);
+        p->s.replay.catch_up(p->s);
+    };
+    speaks(p->s, DataLanguage::english);
+    {
+        auto next = std::make_shared<save::SaveFile>(*p->s.save);
+        next->stars[0].name = "M#ll";  // in the signs of German data
+        p->s.save = std::move(next);
+    }
+    p->s.replay.reset();
+    p->s.replay.load(p->s, {});
+    play(*p, 3);
+    goes_on_in(DataLanguage::german, DataLanguage::french);
+    CHECK(p->s.save->stars[0].name == "M\xFCll");
+    goes_on_in(DataLanguage::french, DataLanguage::english);  // the made-up data have only their texts for a turn
+    play(*p, 2);
+    const auto player = watch(p->s, *p->s.replay.record());
+    CHECK(player->go_to(5));
+    INFO(player->problem());
+    CHECK(player->problem().empty());
+    CHECK(all_turns(*player));
+}
+
 TEST_CASE("replay: a game that went on with other data and came back is watched through the turned names (#2149)",
           "[app][replay][same-game][names]") {
     const fs::path data = test::make_galaxy_data("openmoo2-replay-letters");
