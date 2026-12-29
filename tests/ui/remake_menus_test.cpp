@@ -144,10 +144,11 @@ const std::vector<std::string> kPages{"GRAPHICS", "SOUND", "GAMEPLAY", "CONTROLS
 
 }  // namespace
 
-TEST_CASE("main menu: during the opening the letters of Options and Campaign do what the buttons do (#913)",
+TEST_CASE("main menu: during the opening the letters of Options, Campaign and Mods do what the buttons do (#913)",
           "[ui][menus]") {
     for (const auto& [letter, button] :
-         {std::pair{'o', ui::MenuButton::options}, std::pair{'a', ui::MenuButton::campaign}}) {
+         {std::pair{'o', ui::MenuButton::options}, std::pair{'a', ui::MenuButton::campaign},
+          std::pair{'d', ui::MenuButton::mods}}) {
         CAPTURE(letter);
         for (const bool remake : {true, false}) {
             CAPTURE(remake);
