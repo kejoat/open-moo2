@@ -1067,9 +1067,9 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
             OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
             return Unexpected<std::string>{newer_save_text(session, content::from_utf8(options.load))};
         }
-        if (save_read.error().code == save::SaveErrorCode::held) {
+        if (std::string told = refused_load_text(session, load_path, save_read.error().code); !told.empty()) {
             OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
-            return Unexpected<std::string>{held_save_text(session, load_path)};
+            return Unexpected<std::string>{std::move(told)};
         }
         return damaged(save_read.error());
     }
@@ -6486,15 +6486,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
     bool close_asked = false;                  // the X was clicked; waits for the end of a fade
     // A folder of the saves that the player has named and that is not there: the Remake says so once at its start.
-    const bool named_saves =
-        !classic_mode && !run_by_machine(options) && !(options.save_dir.empty() && comfort.save_dir.empty());
-    // A path that is only too long comes first: Windows calls such a folder not there (#2150).
-    std::string lost_folder = named_saves ? long_save_folder_text(session.save_dir, session.language) : std::string{};
-    if (lost_folder.empty() && named_saves) {
-        lost_folder = lost_save_folder_text(session.save_dir, session.language);
-    }
+    std::string lost_folder =
+        classic_mode || run_by_machine(options) || (options.save_dir.empty() && comfort.save_dir.empty())
+            ? std::string{}
+            : lost_save_folder_text(session.save_dir, session.language);
     if (lost_folder.empty() && !classic_mode && !run_by_machine(options)) {
         lost_folder = unread_save_folder_text(session.save_dir, session.language);
+    }
+    // A path that is only too long says more than "not there": Windows calls such a folder so (#2150).
+    if (!classic_mode && !run_by_machine(options)) {
+        if (std::string long_path = long_save_folder_text(session.save_dir, session.language); !long_path.empty()) {
+            lost_folder = std::move(long_path);
+        }
     }
     // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
     note_rules_in_part(settings_mistakes, classic_mode ? sim::RuleMode::classic : sim::RuleMode::remake,

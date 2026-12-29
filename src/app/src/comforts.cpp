@@ -700,10 +700,8 @@ void Comforts::ask_quick_load() {
                                : Unexpected<std::string>{std::string{"no data folder is open"}};
     if (!state || !art || !fonts()) {
         OPENMOO2_LOG_WARN("app", "quick load: {}", !state ? state.error().message : !art ? art.error() : "no fonts");
-        const bool held = !loaded && loaded.error().code == save::SaveErrorCode::held;
-        const std::string words = held     ? held_save_text(session_, path)
-                                  : !state ? damaged_save_text(session_, path)
-                                           : std::string{};
+        const std::string told = loaded ? std::string{} : refused_load_text(session_, path, loaded.error().code);
+        const std::string words = !told.empty() ? told : !state ? damaged_save_text(session_, path) : std::string{};
         message("quick save not readable",
                 !words.empty() ? words : "The quick save cannot be loaded (see the log file)",
                 !words.empty() ? words : "Der Schnellspeicherstand lässt sich nicht laden (siehe Logdatei)");

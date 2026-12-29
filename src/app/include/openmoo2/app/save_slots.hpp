@@ -99,6 +99,12 @@ struct SaveSlot {
 
 // What is wrong with a `damaged` slot and what helps, without the name of the file but for `held`; as above (#1057).
 [[nodiscard]] std::string unreadable_save_text(const Session& session, const SaveSlot& slot);
+// For a save that is whole and whose companion's path is too long to open (#2150), with what the player can do.
+[[nodiscard]] std::string companion_too_long_text(const Session& session, const std::filesystem::path& save);
+// What quick load and --load say about a save that was not read for another reason than its content; empty = it is
+// damaged.
+[[nodiscard]] std::string refused_load_text(const Session& session, const std::filesystem::path& save,
+                                            save::SaveErrorCode code);
 
 // Which list of the load dialog.
 enum class SaveListKind : std::uint8_t {
