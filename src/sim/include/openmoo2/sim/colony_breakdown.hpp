@@ -29,6 +29,8 @@ struct MoraleBreakdown {
         return government + no_capital + mixed_races + building2 + building22 + low_government_tech + building20 +
                tech + building31 + leader;
     }
+    // What the turn counts: the total in one signed byte; only a mod goes past its ends (#2260).
+    [[nodiscard]] int counted() const noexcept { return total() < -128 ? -128 : (total() > 127 ? 127 : total()); }
 };
 
 // The parts of a colony's BC.

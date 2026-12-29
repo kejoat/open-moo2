@@ -209,7 +209,7 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
         REQUIRE(save);
         REQUIRE(colony < save->colonies.size());
         const std::uint8_t owner = save->colonies[colony].owner;
-        auto view = save::to_colony_view(*save, static_cast<std::uint16_t>(colony), owner);
+        auto view = save::to_colony_view(*save, static_cast<std::uint16_t>(colony), owner, {});
         REQUIRE(view);
         auto colony_art = ui::load_colony_screen_art(assets, *view);
         REQUIRE(colony_art);
