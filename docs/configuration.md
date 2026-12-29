@@ -380,6 +380,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.ai.strong_ships: Very strong ships count in full
 ##  * fix.colony.base_needs_place: Settlement base only with a free planet
 ##  * fix.colony.bought_item_locked: Nothing goes before a bought item
+##    fix.colony.conquered_purchase: No bought production for a conqueror
 ##  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost
 ##  - fix.colony.garrison_limit: Trained troops stay in a full colony
 ##    fix.colony.lost_refit_officer: Leader of a ship lost with its yard is free
@@ -461,6 +462,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.events.pirate_loot: Pirates never bring money
 ##    fix.events.supernova_no_research: A star does not save itself
 ##    fix.events.waste_for_all: Monsters lay every world waste
+##    fix.fleets.captured_not_relocated: Captured ships stay where they are
 ##  * fix.fleets.chain_bounds: No crash of the list of fleets
 ##  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
 ##  * fix.fleets.settlers_together: Colony and outpost ships do not block each other

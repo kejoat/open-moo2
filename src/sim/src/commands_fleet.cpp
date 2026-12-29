@@ -565,6 +565,12 @@ int send_new_ships(TurnState& ts, const TurnRules& rules, PlayerId player) {
             }
             m.ships.w8(s, kShNew, 0);
             any = true;
+            // Won or taken over in the turn it was built, it is no new ship of this empire and waits where it is.
+            if (rules.small.fix_captured_not_relocated && m.ships.i8(s, kShBuilder) != static_cast<int>(player)) {
+                OPENMOO2_LOG_DEBUG("sim", "empire {}: ship {} was built by empire {} and stays", player, s,
+                                   m.ships.i8(s, kShBuilder));
+                continue;
+            }
             const int star = m.ships.i16(s, mov::kShTrip);
             if (m.ships.u8(s, mov::kShMode) != kModeOrbit || star < 0 || star >= m.num_stars) {
                 continue;

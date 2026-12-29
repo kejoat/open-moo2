@@ -1,7 +1,7 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 12
+number 15
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.better_shield
 recommended fix.ai.character_picks
@@ -16,6 +16,7 @@ recommended fix.ai.spy_groups
 recommended fix.ai.strong_ships
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
+recommended fix.colony.conquered_purchase
 recommended fix.colony.lost_refit_officer
 recommended fix.colony.refit_taken_back
 recommended fix.colony.repeat_cancel_after_purchase
@@ -92,6 +93,7 @@ recommended fix.events.no_research_field
 recommended fix.events.pirate_loot
 recommended fix.events.supernova_no_research
 recommended fix.events.waste_for_all
+recommended fix.fleets.captured_not_relocated
 recommended fix.fleets.chain_bounds
 recommended fix.fleets.consumed_ship_revive
 recommended fix.fleets.settlers_together
@@ -192,6 +194,7 @@ none -fix.ai.spy_groups
 none -fix.ai.strong_ships
 none -fix.colony.base_needs_place
 none -fix.colony.bought_item_locked
+none -fix.colony.conquered_purchase
 none -fix.colony.lost_refit_officer
 none -fix.colony.refit_taken_back
 none -fix.colony.repeat_cancel_after_purchase
@@ -268,6 +271,7 @@ none -fix.events.no_research_field
 none -fix.events.pirate_loot
 none -fix.events.supernova_no_research
 none -fix.events.waste_for_all
+none -fix.fleets.captured_not_relocated
 none -fix.fleets.chain_bounds
 none -fix.fleets.consumed_ship_revive
 none -fix.fleets.settlers_together

@@ -137,6 +137,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Nimmst du eine Zeile der Bauliste auf, kaufst den ersten Auftrag und fügst einen weiteren hinzu, steht "
      "dieser vorn und bekommt die bezahlte Produktion. Behoben: Der gekaufte Auftrag bleibt vorn.",
      true},
+    {"fix.colony.conquered_purchase", F, false, true, "No bought production for a conqueror",
+     "Gekaufte Produktion geht nicht an Eroberer",
+     "1.31: production that was bought stays in a colony when the bought item can no longer be built, for example "
+     "because its yard was sold. Whoever conquers the colony then gets it for their first item. Fix: it is lost, like "
+     "the production of the item in work.",
+     "1.31: Gekaufte Produktion bleibt in einer Kolonie liegen, wenn der gekaufte Auftrag wegfällt, etwa weil die "
+     "Werft verkauft wurde. Wer die Kolonie dann erobert, bekommt sie für den ersten eigenen Auftrag. Behoben: Sie "
+     "verfällt, wie die Produktion des begonnenen Auftrags."},
     {"fix.colony.foreign_outpost_safe", F, false, true, "No settling on a foreign outpost",
      "Kein Siedeln auf fremden Außenposten",
      "1.31: a settlement base or a colony ship may be put on a planet with another empire's outpost; the outpost "
@@ -733,6 +741,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "yours, never that of a computer player. Fix: all alike.",
      "1.31: Eine Art von Monstern macht aus dem Planeten einer Kolonie, die ihren Angriff überlebt, einen toten "
      "Felsen, aber nur aus deinem, nie aus dem eines Computergegners. Behoben: alle gleich."},
+    {"fix.fleets.captured_not_relocated", F, false, true, "Captured ships stay where they are",
+     "Gekaperte Schiffe bleiben, wo sie sind",
+     "1.31: a ship you capture or take over in the turn it was built counts as your new ship. If you have set a "
+     "destination for new ships at that star, it leaves by itself, damaged and alone. Fix: it waits for your order.",
+     "1.31: Ein Schiff, das du im Spielzug seiner Fertigstellung kaperst oder übernimmst, gilt als dein neues Schiff. "
+     "Hast du bei diesem Stern ein Ziel für neue Schiffe gesetzt, fliegt es von selbst ab, beschädigt und allein. "
+     "Behoben: Es wartet auf deinen Befehl."},
     {"fix.fleets.chain_bounds", F, true, true, "No crash of the list of fleets", "Kein Absturz der Flottenliste",
      "1.31: the screen with the list of fleets can crash. This cannot happen in OpenMOO2, so the switch changes "
      "nothing.",

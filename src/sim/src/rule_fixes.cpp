@@ -143,6 +143,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_bought_item_locked = on("fix.colony.bought_item_locked");
     rules.small.fix_refit_taken_back = on("fix.colony.refit_taken_back");
     rules.small.fix_settlers_together = on("fix.fleets.settlers_together");
+    rules.small.fix_captured_not_relocated = on("fix.fleets.captured_not_relocated");
     rules.small.fix_settlers_lost = on("fix.ui.settlers_lost");
     rules.small.fix_base_needs_place = on("fix.colony.base_needs_place");
     rules.small.fix_foreign_outpost_safe = on("fix.colony.foreign_outpost_safe");
@@ -155,6 +156,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.economy.fix_food_from_production = on("fix.economy.food_from_production");
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.economy.fix_spy_without_room = on("fix.colony.spy_without_room");
+    rules.economy.fix_conquered_purchase = on("fix.colony.conquered_purchase");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
     rules.small.fix_refit_value = on("fix.design.refit_value");
     apply_rule_fixes(rules.endgame, enabled);

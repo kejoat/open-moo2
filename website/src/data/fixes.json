@@ -1367,6 +1367,62 @@
 			]
 		},
 		{
+			"id": "fix.colony.conquered_purchase",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "No bought production for a conqueror",
+				"de": "Gekaufte Produktion geht nicht an Eroberer"
+			},
+			"sees": {
+				"en": "You conquer a colony, and your first item there starts with production you never paid for. Or it is your colony: what you paid for works for the enemy.",
+				"de": "Du eroberst eine Kolonie, und dein erster Auftrag dort beginnt mit Produktion, die du nie bezahlt hast. Oder es ist deine Kolonie: Was du bezahlt hast, arbeitet für den Feind."
+			},
+			"when": {
+				"en": "When bought production was left over: the bought item left the build queue because its yard was sold, or an event stopped the production. Rare.",
+				"de": "Wenn gekaufte Produktion übrig war: Der gekaufte Auftrag fiel aus der Bauliste, weil seine Werft verkauft wurde, oder ein Ereignis hielt die Produktion an. Selten."
+			},
+			"right": {
+				"en": "A conquered colony starts from nothing. The production of the item in work is lost, too.",
+				"de": "Eine eroberte Kolonie fängt von vorn an. Auch die Produktion des begonnenen Auftrags ist verloren."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Clears the bought production when a colony is conquered. A system handed over by treaty keeps it.",
+				"de": "Löscht die gekaufte Produktion, wenn eine Kolonie erobert wird. Ein per Vertrag übergebenes System behält sie."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R221"
+			},
+			"issue": 2266,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2247
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2266,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.colony.base_needs_place",
 			"state": "switch",
 			"group": "colonies",
@@ -2681,6 +2737,67 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 767,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.fleets.captured_not_relocated",
+			"state": "switch",
+			"group": "fleets",
+			"title": {
+				"en": "Captured ships stay where they are",
+				"de": "Gekaperte Schiffe bleiben, wo sie sind"
+			},
+			"sees": {
+				"en": "You capture an enemy ship, and after the reports it leaves by itself for the star where you gather your new ships.",
+				"de": "Du kaperst ein feindliches Schiff, und nach den Meldungen fliegt es von selbst zu dem Stern, an dem du deine neuen Schiffe sammelst."
+			},
+			"when": {
+				"en": "When the ship was built in the same turn, at a star for which you have set a destination for new ships. Rare. Also for ships of an empire that joins yours.",
+				"de": "Wenn das Schiff im selben Spielzug gebaut wurde, bei einem Stern, für den du ein Ziel für neue Schiffe gesetzt hast. Selten. Auch bei Schiffen eines Reichs, das sich dir anschließt."
+			},
+			"right": {
+				"en": "The destination is for ships you build. A captured ship may be damaged and alone, so it should wait for your order.",
+				"de": "Das Ziel gilt für Schiffe, die du baust. Ein gekapertes Schiff ist vielleicht beschädigt und allein, es sollte auf deinen Befehl warten."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Sends only ships that your own empire built.",
+				"de": "Schickt nur Schiffe los, die dein eigenes Reich gebaut hat."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R220",
+				"note": {
+					"en": "The sending was run with the original's own routine. That a captured ship keeps its mark was only read.",
+					"de": "Das Losschicken lief mit der eigenen Routine des Originals. Dass ein gekapertes Schiff seine Markierung behält, wurde nur gelesen."
+				}
+			},
+			"issue": 2265,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2247
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2265,
 					"commit": null
 				}
 			]
