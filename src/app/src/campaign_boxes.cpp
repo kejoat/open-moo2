@@ -481,6 +481,15 @@ std::string saved_map_words(const Session& session, const save::LoadedSave& save
     return out;
 }
 
+// Here, with the other words that name the key of the goals: it is named only while it is free.
+std::string play_on_key_note(const Session& session) {
+    if (!goals_key_free(session.keys)) {
+        return {};
+    }
+    return "\n\n" + std::string{campaign_words(session, "While you play on, the key O on the map asks again.",
+                                               "Während du weiterspielst, fragt die Taste O auf der Karte wieder.")};
+}
+
 // Whether O on the map still shows the goals: the player may have given it to another action (#892).
 bool goals_key_free(const KeyBindings& keys) {
     ui::InputEvent press;
