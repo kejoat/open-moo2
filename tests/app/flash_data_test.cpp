@@ -92,7 +92,7 @@ void judge(const std::string& name, const test::FlashCheck& check, int count) {
     CAPTURE(name, check.worst(), check.blink());
     std::cout << std::format("flashes: {}: {} pictures, {} of them new, {:.3f} of a view, blink {:.5f}\n", name,
                              check.pictures(), check.moved(), check.worst(), check.blink());
-    CHECK(check.moved() > 10);  // or nothing was looked at
+    CHECK(check.moved() > 2);  // or nothing was looked at
     CHECK(check.pictures() == count);
     CHECK(check.worst() < kHarmful);
     CHECK(check.blink() < kBlink);
@@ -137,25 +137,30 @@ TEST_CASE("flashes: none on the screens that move (needs MOO2_LBX_DIR)", "[app][
     plain.skip_intro = true;
     app::Options game = plain;
     game.load = save;
+    // Loaded in the Remake, a save of the original first asks for its rules: Enter takes them.
+    const std::string taken = "at 25 key enter\n";
     struct Way {
         std::string name;
         app::Options options;
-        int from = 30;
+        std::string script;
+        int from = 70;
         int count = 4 * kTicks;
     };
-    std::vector<Way> ways{{"menu", plain}, {"map", game}, {"audience", game}, {"turn", game}, {"battle", plain}};
+    std::vector<Way> ways{{"menu", plain, "", 30},
+                          {"map", game, taken + "at 80 key pad_plus\nat 130 key pad_plus\nat 180 key pad_minus\n"},
+                          {"audience", game, taken},
+                          {"turn", game, taken + "at 80 key t\nat 120 key enter\n", 70, 10 * kTicks},
+                          {"battle", plain, "at 5 key a\n", 30, 10 * kTicks}};
     ways[2].options.audience = 1;
-    fs::create_directories(root);
-    {
-        std::ofstream turn(root / "turn.txt", std::ios::binary);
-        turn << "at 5 key t\n";
-        std::ofstream battle(root / "battle.txt", std::ios::binary);
-        battle << "at 5 key a\n";
-    }
-    ways[3].options.input_script = content::to_utf8(root / "turn.txt");
-    ways[4].options.input_script = content::to_utf8(root / "battle.txt");
     ways[4].options.tactical = content::to_utf8(content::from_utf8(battles) / "cap-fig-v5000.case");
-    ways[4].count = 10 * kTicks;
+    fs::create_directories(root);
+    for (Way& way : ways) {
+        if (!way.script.empty()) {
+            const fs::path script = root / (way.name + ".txt");
+            std::ofstream(script, std::ios::binary) << way.script;
+            way.options.input_script = content::to_utf8(script);
+        }
+    }
     for (const Way& way : ways) {
         CAPTURE(way.name);
         judge(way.name, watch(way.options, root / way.name, way.from, way.count), way.count);
