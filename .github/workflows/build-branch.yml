@@ -74,7 +74,7 @@ jobs:
           PRESETS: ${{ inputs.presets || 'windows-checked,windows-debug,linux-gcc-debug,linux-gcc-release,linux-clang-sanitize' }}
         run: |
           matrix="$(jq -cn --arg presets "$PRESETS" '
-            ["windows-debug", "windows-checked", "linux-gcc-debug", "linux-gcc-release", "linux-clang-sanitize"] as $known
+            ["windows-debug", "windows-checked", "linux-gcc-debug", "linux-gcc-release", "linux-clang-sanitize", "linux-clang-thread"] as $known
             | ($presets | split(",") | map(gsub("\\s"; "")) | map(select(. != "")) | unique) as $wanted
             | if ($wanted | length) == 0 or ($wanted - $known | length) > 0 then error("unknown preset in: " + $presets + "; known: " + ($known | join(", "))) else . end
             | {include: [$wanted[] | {preset: ., os: (if startswith("windows") then "windows-latest" else "ubuntu-24.04" end)}]}')"
