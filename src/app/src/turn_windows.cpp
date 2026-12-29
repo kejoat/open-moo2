@@ -22,6 +22,7 @@
 #include "leader_offers.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -33,6 +34,7 @@
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
@@ -891,6 +893,70 @@ void show_ships_leaving(Session& session) {
         session.new_ships_unread.leaving.clear();
         ++session.revision;
     }
+    release_held_map(session);
+}
+
+// The slots of the ships of others that the viewer sees in a turn that is being worked out; nullopt: the state could
+// not be read (the log says why).
+static std::optional<std::vector<std::uint16_t>> foreign_ships_in_sight(const Session& session,
+                                                                        const sim::TurnState& now) {
+    const auto game = std::make_unique<save::SaveFile>(*session.save);  // not on the turn thread's small stack
+    if (const auto err = save::apply_turn_state(*game, now, session.save_name)) {
+        OPENMOO2_LOG_WARN("app", "the map behind the windows of the turn is not held: {}", err->message);
+        return std::nullopt;
+    }
+    const auto state = save::to_game_state(*game, session.save_name);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "the map behind the windows of the turn is not held: {}", state.error().message);
+        return std::nullopt;
+    }
+    std::vector<std::uint16_t> out;
+    for (const sim::FleetSight& f : sim::galaxy_view(*state, session.viewer, session_view_options(session)).fleets) {
+        for (const std::uint16_t member : f.members) {
+            if (f.owner != session.viewer) {
+                out.push_back(state->ships.at(member).slot);
+            }
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+std::shared_ptr<sim::HeldMap> watch_held_map(const Session& session, sim::TurnHooks& hooks) {
+    if (!session.program_is_classic() || !session.save || hotseat_game(session)) {
+        return nullptr;
+    }
+    auto held = std::make_shared<sim::HeldMap>();
+    // The original lists the fleets of the map anew at the end of step 29, and once more when an empire joins another
+    // one in the council (docs/re/galaxy-map.md "Behind the windows of a turn").
+    hooks.after_step = [&session, held, inner = hooks.after_step](sim::TurnState& now, const sim::StepRun& run) {
+        if (inner) {
+            inner(now, run);
+        }
+        const auto joins = [&run](const sim::TurnEffect& e) {
+            return e.step == run.step && e.source == "council" && !e.v.empty() &&
+                   e.v.front() == static_cast<std::int64_t>(sim::CouncilEffectKind::absorb);
+        };
+        if (run.step == sim::kStepSupplyRecallPass ||
+            (run.step == sim::kStepCouncilTrigger && std::ranges::any_of(now.effects, joins))) {
+            held->ships = foreign_ships_in_sight(session, now);
+        }
+    };
+    return held;
+}
+
+void release_held_map(Session& session) {
+    if (session.new_ships_unread.map) {
+        OPENMOO2_LOG_DEBUG("app", "the map shows the owners of the stars and all fleets in sight again");
+        session.new_ships_unread.map.reset();
+        ++session.revision;
+    }
+}
+
+sim::ViewOptions map_view_options(const Session& session) {
+    sim::ViewOptions out = session_view_options(session);
+    out.held = session.new_ships_unread.map;
+    return out;
 }
 
 void hold_new_ships(Session& session, const ShipsAndEmpires& before, const ShipsAndEmpires& after) {
