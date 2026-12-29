@@ -660,6 +660,7 @@ void Window::set_vsync(bool on) {
         return;
     }
     impl_->vsync = on;
+    impl_->rounds_to_refresh = 0;  // the pace hears of it at once
     if (!SDL_SetRenderVSync(impl_->renderer.get(), on ? 1 : 0)) {
         detail::warn_sdl_error("SDL_SetRenderVSync", on ? "1" : "0");
     }
@@ -1490,6 +1491,9 @@ void Window::note_state() {
               .shown = impl_->shown.kind != Shown::nothing};
     if (now.output != impl_->noted.output || now.monitor != impl_->noted.monitor) {
         impl_->even.begin_anew();
+    }
+    if (now.in_front && !impl_->noted.in_front) {
+        impl_->even.look_again();
     }
     const std::scoped_lock lock(impl_->noted_mutex);
     impl_->noted = now;

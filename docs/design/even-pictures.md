@@ -28,7 +28,7 @@ Runs without a window (`--headless`) have one thread and one picture for every t
 ## The pace
 
 `platform/even_pace.hpp`. A new picture goes out at once, and the monitor makes it wait for its turn. When none has come shortly before the turn, the last one is
-shown again. Where nothing makes the program wait (`vsync = false`, or a system that does not do it) the clock keeps the same pace.
+shown again. Where nothing makes the program wait (`vsync = false`, or a system that does not do it, as for a covered window) the clock keeps the same pace; in front again the monitor is asked anew.
 
 - **A still screen has the same pace as a moving one.** A change of the pace is what is seen. Showing the same picture again costs one textured rectangle; the game itself draws only after a tick or an input.
 - **A graphics card that cannot keep up** (a fifth of 240 pictures late) gets every second or third turn: slower, but even, and never below 48 pictures a second. That is chosen once and
