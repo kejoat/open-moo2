@@ -36,16 +36,4 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q140-1.webp | The encyclopedia at 21:9: A: Silver, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-2.webp | The encyclopedia at 21:9: B: Sand, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-3.webp | The encyclopedia at 21:9: C: Steel blue, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-4.webp | The encyclopedia at 21:9: D: Soft green, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-5.webp | The technology tree at 21:9: A: Silver, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-6.webp | The technology tree at 21:9: B: Sand, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-7.webp | The technology tree at 21:9: C: Steel blue, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-8.webp | The technology tree at 21:9: D: Soft green, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-9.webp | The list from near: A: Silver, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-10.webp | The list from near: B: Sand, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-11.webp | The list from near: C: Steel blue, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q140-12.webp | The list from near: D: Soft green, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
 | decisions/q141-1.webp | The 13 sets: All sets, for question Q141 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |

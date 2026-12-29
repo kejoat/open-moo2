@@ -19,45 +19,10 @@
 			],
 			"recommend": "A",
 			"why": "Each game then looks like its race without any setting, and you can still keep a favourite."
-		},
-		{
-			"id": "Q140",
-			"when": "now",
-			"issue": 2417,
-			"title": "Remake: which calm colours shall the encyclopedia have?",
-			"asked": "2026-12-29",
-			"about": "The encyclopedia gets the kind of menu you like in the Tech Review: the line under the pointer lights up. Its orange and green letters give way to calmer ones. All four choices have the same light: the letters become bright, and a soft band lies behind the line. The page that is open has a small bar beside it, so nobody needs the colours to find it. The technology tree gets the same colours. Classic does not change.",
-			"pictures": [
-				{ "title": "The encyclopedia at 21:9", "note": "Test pictures of the running program at the size of your screen. The pointer is on a line of the list, the last page of the list in sight is open. The row at the top will be spread over the whole width.", "images": [
-					{ "file": "q140-1.webp", "label": "A: Silver", "alt": "Encyclopedia in the colours silver: silver names, the light is ice blue", "width": 1280, "height": 540 },
-					{ "file": "q140-2.webp", "label": "B: Sand", "alt": "Encyclopedia in the colours sand: warm sand, the light is a soft yellow", "width": 1280, "height": 540 },
-					{ "file": "q140-3.webp", "label": "C: Steel blue", "alt": "Encyclopedia in the colours steel blue: blue-grey names, the light is almost white", "width": 1280, "height": 540 },
-					{ "file": "q140-4.webp", "label": "D: Soft green", "alt": "Encyclopedia in the colours soft green: a gentle green for the names, grey for the text", "width": 1280, "height": 540 }
-				] },
-				{ "title": "The technology tree at 21:9", "note": "The same colours. The signs before the names say the state as before.", "images": [
-					{ "file": "q140-5.webp", "label": "A: Silver", "alt": "Technology tree in the colours silver: silver names, the light is ice blue", "width": 1280, "height": 540 },
-					{ "file": "q140-6.webp", "label": "B: Sand", "alt": "Technology tree in the colours sand: warm sand, the light is a soft yellow", "width": 1280, "height": 540 },
-					{ "file": "q140-7.webp", "label": "C: Steel blue", "alt": "Technology tree in the colours steel blue: blue-grey names, the light is almost white", "width": 1280, "height": 540 },
-					{ "file": "q140-8.webp", "label": "D: Soft green", "alt": "Technology tree in the colours soft green: a gentle green for the names, grey for the text", "width": 1280, "height": 540 }
-				] },
-				{ "title": "The list from near", "note": "Three times as large: the line under the pointer, and at the bottom the open page with its small bar.", "images": [
-					{ "file": "q140-9.webp", "label": "A: Silver", "alt": "Part of the list in the colours silver: silver names, the light is ice blue", "width": 750, "height": 714 },
-					{ "file": "q140-10.webp", "label": "B: Sand", "alt": "Part of the list in the colours sand: warm sand, the light is a soft yellow", "width": 750, "height": 714 },
-					{ "file": "q140-11.webp", "label": "C: Steel blue", "alt": "Part of the list in the colours steel blue: blue-grey names, the light is almost white", "width": 750, "height": 714 },
-					{ "file": "q140-12.webp", "label": "D: Soft green", "alt": "Part of the list in the colours soft green: a gentle green for the names, grey for the text", "width": 750, "height": 714 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "Silver, light in ice blue", "means": "Names and text in soft silver, as the metal around them. The line under the pointer and the open page are ice blue. In the tree the white field names and the silver technologies are close to each other." },
-				{ "key": "B", "name": "Sand, warm light", "means": "Warm and dim like an old lamp, nearest to the orange of today. In the tree the technologies stand out well from the white field names." },
-				{ "key": "C", "name": "Steel blue, almost white light", "means": "Cool and dark. The names stand back the most, the line under the pointer stands out the most." },
-				{ "key": "D", "name": "Soft green", "means": "Nearest to the green of the original, but gentler. It is still the strongest colour of the four. The text is grey." }
-			],
-			"recommend": "A",
-			"why": "It fits the metal frame best and has no strong colour that tires. The light is told from the names by its brightness and its band, also by players who see red and green alike. B is a good second choice."
 		}
 	],
 	"solved": [
+		{ "id": "S184", "issue": 2417, "date": "2026-12-29", "title": "The encyclopedia is soft green", "decision": "D: soft green, with two additions: where technologies are shown that the player does not have yet (#2418), their text is a bit darker, and the technology tree does the same, clearly darker than today.", "effect": "Remake only: the encyclopedia and the technology tree take the green colours, entries not yet available are darker in both (#2417, #2418). Classic does not change." },
 		{ "id": "S183", "issue": 2426, "date": "2026-12-29", "title": "Which new mouse pointers shall the Remake get?", "decision": "The new pointers follow your own sample sheet: a set for each of the 13 races with the normal pointer, attack, scan, boarding, ship direction, not possible and waiting. The question pointers come later.", "effect": "These sets are redrawn as pixel art that fits the game, with small animations (issue 2440). The earlier 160 proposals are not used. The question pointers stay as they are for now." },
 		{ "id": "S182", "issue": 2416, "date": "2026-12-29", "title": "The Information screen of the Remake gets two new pages: your empire over time, and this game and your wars", "decision": "Your empire over time (curves), and This game and your wars.", "effect": "They take the places of Tech Review and Reference, which move into the encyclopedia. The save notes a few numbers of your own empire each turn; running games start with empty curves. Only what you know anyway is shown. Classic keeps its five pages." },
 		{ "id": "S181", "issue": 2281, "date": "2026-12-29", "title": "Gifts and the council: every gift counts, and a rule for whoever wants it otherwise", "decision": "A gameplay option, off at first: worthless technologies are worth less for diplomacy matters.", "effect": "New games of the Remake stay as built: every gift counts, also many small ones. Whoever switches the option on needs gifts that are really worth something to an empire. Classic is not concerned." },
