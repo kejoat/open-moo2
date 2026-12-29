@@ -232,32 +232,8 @@ Language language_without_data(std::optional<Language> chosen) {
     return content::ui_language_from_environment() == content::UiLanguage::de ? Language::german : Language::english;
 }
 
-std::optional<std::string> no_data_screen_text(const Options& options, Language language) {
-    if (run_by_machine(options)) {
-        return std::nullopt;
-    }
-    std::string folder = "?";
-    try {
-        folder = content::to_utf8(data_folder(options));
-    } catch (const content::ImportError& e) {
-        OPENMOO2_LOG_DEBUG("app", "no data folder to name: {}", e.what());
-    }
-    return language == Language::german
-               ? std::format(
-                     "Das Spiel kann nicht starten. In diesem Ordner sind keine Spieldaten, oder er ist gerade nicht "
-                     "da: {}\n\nLiegt er auf einem Stick oder Netzlaufwerk, verbinde es und starte neu. Sonst starte "
-                     "das Programm zusätzlich mit --import-screen und importiere dein Spiel.",
-                     folder)
-               : std::format(
-                     "The game cannot start. There are no game data in this folder, or it is not there now: {}\n\n"
-                     "If it is on a stick or a network drive, connect it and start again. Else start the program with "
-                     "--import-screen added and import your game.",
-                     folder);
-}
-
-// A folder's name for a text of four lines: a very long one keeps its end.
-static std::string folder_in_a_sentence(const std::filesystem::path& folder) {
-    constexpr std::size_t kMost = 140;
+// A folder's name for a text of few lines: a very long one keeps its end, at most `kMost` bytes of it.
+static std::string folder_in_a_sentence(const std::filesystem::path& folder, std::size_t kMost = 140) {
     std::string text = path_to_text(folder);
     if (text.size() > kMost) {
         std::size_t from = text.size() - kMost;
@@ -267,6 +243,31 @@ static std::string folder_in_a_sentence(const std::filesystem::path& folder) {
         text = "..." + text.substr(from);
     }
     return text;
+}
+
+std::optional<std::string> no_data_screen_text(const Options& options, Language language) {
+    if (run_by_machine(options)) {
+        return std::nullopt;
+    }
+    std::string folder = "?";
+    try {
+        folder = folder_in_a_sentence(data_folder(options), 100);  // the hint below stays free
+    } catch (const content::ImportError& e) {
+        OPENMOO2_LOG_DEBUG("app", "no data folder to name: {}", e.what());
+    }
+    return language == Language::german
+               ? std::format(
+                     "Das Spiel kann nicht starten. In diesem Ordner sind keine Spieldaten, oder er ist gerade nicht "
+                     "da oder lässt sich nicht öffnen: {}\n\nLiegt er auf einem Stick oder Netzlaufwerk, verbinde es "
+                     "und starte neu. Sonst starte "
+                     "das Programm zusätzlich mit --import-screen und importiere dein Spiel.",
+                     folder)
+               : std::format(
+                     "The game cannot start. There are no game data in this folder, or it is not there or cannot be "
+                     "opened now: {}\n\n"
+                     "If it is on a stick or a network drive, connect it and start again. Else start the program with "
+                     "--import-screen added and import your game.",
+                     folder);
 }
 
 std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language) {

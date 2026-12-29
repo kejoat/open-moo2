@@ -173,6 +173,14 @@ TEST_CASE("start without data: a person reads which folder has none, a run by a 
         const auto lines = render::plain_wrap(*text, 560, 2).size();
         CHECK(120 + static_cast<int>(lines) * render::kPlainLineHeight * 2 <= 400);
         CHECK_FALSE(app::no_data_screen_text(machine, language));
+        // A folder with a very long name keeps its end and leaves the hint free.
+        app::Options deep = person;
+        deep.data_dir = "Q:/" + std::string(250, 'm') + "/the last folder";
+        const auto long_text = app::no_data_screen_text(deep, language);
+        REQUIRE(long_text);
+        CHECK(long_text->find("the last folder") != std::string::npos);
+        CHECK(120 + static_cast<int>(render::plain_wrap(*long_text, 560, 2).size()) * render::kPlainLineHeight * 2 <=
+              400);
     }
 }
 
