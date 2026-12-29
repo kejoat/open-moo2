@@ -12,6 +12,7 @@
 //   it
 //                is empty and to the window's thread while it is full, so no picture is ever half old and half new;
 //   ask_loop()   the window's thread needs something done by the loop (the system ends the session).
+// Between two pictures the window's thread may read the last one again in its place (read_again), while nobody writes.
 // Without SDL, so tests run it without a window.
 #include <chrono>
 #include <condition_variable>
@@ -20,6 +21,7 @@
 #include <deque>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -66,12 +68,25 @@ public:
     void await_picture();
 
     // --- for the window's side ---
-    // Has `work` done by the loop's thread at its next call that answers, and waits. Calls are served meanwhile.
-    void ask_loop(const Work& work);
+    // Has `work` done by the loop's thread at its next call that answers, and waits. Calls are served meanwhile. After
+    // `patience` any call of the loop will do, also one this thread is just serving, for else both could wait for ever.
+    // Has the loop not begun after `most`, this returns false; the work is still done when the loop comes by.
+    bool ask_loop(Work work, std::chrono::milliseconds patience = kPatience, std::chrono::milliseconds most = kMost);
+    static constexpr std::chrono::milliseconds kPatience{500};
+    static constexpr std::chrono::milliseconds kMost{8000};  // Windows ends a program that keeps it waiting
+    // Runs `read` on the place while the loop writes nothing there. False = it is writing now, nothing has run.
+    bool read_again(const Work& read);
 
 private:
     struct Call {
         const Work* work = nullptr;
+        bool done = false;
+        std::exception_ptr thrown{};
+    };
+    // What the loop is asked for; it may outlive the question.
+    struct Asked {
+        Work work{};
+        bool begun = false;
         bool done = false;
         std::exception_ptr thrown{};
     };
@@ -86,11 +101,14 @@ private:
     std::condition_variable to_loop_;
     std::thread::id window_thread_{};
     bool running_ = false;
-    bool ended_ = false;  // the loop
-    bool full_ = false;   // the place
+    bool ended_ = false;       // the loop
+    bool full_ = false;        // the place
+    bool filled_now_ = false;  // the loop writes there
+    bool read_now_ = false;    // the window's thread reads there without having been given it
     std::uint64_t shown_ = 0;
     std::deque<Call*> calls_;
-    Call* asked_ = nullptr;
+    std::shared_ptr<Asked> asked_{};
+    bool urgent_ = false;          // any call answers it
     std::exception_ptr failed_{};  // what show() has thrown
 };
 

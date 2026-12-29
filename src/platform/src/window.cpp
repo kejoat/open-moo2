@@ -748,7 +748,7 @@ void Window::on_session_end(std::function<void()> ended) {
     impl_->session_end.reset();
     impl_->session_end = std::make_unique<SessionEndWatch>(native, [this, ended = std::move(ended)] {
         if (ended) {
-            impl_->side.ask_loop(ended);  // the loop works on what it saves
+            static_cast<void>(impl_->side.ask_loop(ended));  // the loop works on what it saves
         }
     });
 }
