@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -186,13 +185,13 @@ TEST_CASE("empire records: a load that fails leaves the running game its records
     fs::create_directories(g.root);
     const fs::path file = g.root / "SAVE3.GAM";
     REQUIRE(save::write_original_save_file(file, test::saves::synthetic_game(21, 35040)).has_value());
-    {  // it can be read, but its map has a scale no galaxy has
-        std::fstream out(file, std::ios::binary | std::ios::in | std::ios::out);
-        out.seekp(static_cast<std::streamoff>(save::kWholeGalaxyScaleOffset));
-        out.put('\x0B');
-        out.put('\0');
-    }
-    REQUIRE_FALSE(app::load_game(g.options, g.session, file).has_value());
+    // It can be read and takes the place of the running game, but then its map cannot be drawn.
+    g.session.assets.reset();
+    g.session.files = std::make_unique<content::DataFiles>(g.data);
+    test::rename_when_free(g.data / "BUFFER0.LBX", g.data / "away");
+    const auto loaded = app::load_game(g.options, g.session, file);
+    test::rename_when_free(g.data / "away", g.data / "BUFFER0.LBX");
+    REQUIRE_FALSE(loaded.has_value());
     CHECK(g.session.records == before);
     CHECK_FALSE(app::make_sidecar(g.session).statistics.empty());  // the next save still has them
 }
