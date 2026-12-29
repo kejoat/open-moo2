@@ -53,6 +53,7 @@ constexpr std::uint16_t kPlanetFirst = 339, kPlanetLast = 342;
 constexpr std::uint16_t kClimateRecord = 339, kMineralRecord = 341, kSizeRecord = 342;
 constexpr std::uint16_t kStatFirst = 443, kAbilityFirst = 452, kGovernmentFirst = 474, kPickLast = 477;
 constexpr std::uint16_t kRaceFirst = 630, kRaceLast = 642;
+constexpr std::size_t kCategoryNames = 660;  // E string of the first category
 constexpr std::size_t kHelpCategories = 14;  // the category lists of the help archive that hold technologies
 constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
 constexpr std::size_t kAppNameBase = 83;
@@ -197,7 +198,18 @@ private:
         return book_.pages.size() - 1;
     }
 
-    // The technologies the original's own reference lists (the category lists of the help archive).
+    // A new heading of the lists; what belongs to none stands below the last one.
+    int add_group(std::string name) {
+        book_.groups.push_back(std::move(name));
+        return static_cast<int>(book_.groups.size()) - 1;
+    }
+    [[nodiscard]] int group_of(int app) const {
+        const auto found = app_group_.find(app);
+        return found == app_group_.end() ? other_ : found->second;
+    }
+
+    // The technologies the original's own reference lists (the category lists of the help archive), with its names for
+    // the categories; one that stands in two of them belongs to the first (#2469).
     [[nodiscard]] std::set<int> listed_apps() {
         std::set<int> out;
         for (std::size_t k = 1; k <= kHelpCategories; ++k) {
@@ -205,14 +217,18 @@ private:
             if (!bytes) {
                 continue;
             }
+            std::string name = word(kCategoryNames + k - 1);
+            const int group = add_group(name.empty() ? tr("Other", "Weitere") : std::move(name));
             for (std::size_t at = kTableHeader; at + kListRecord <= bytes->size(); at += kListRecord) {
                 const std::span<const std::uint8_t> raw = bytes->subspan(at + kListTitle, 3);
                 const auto index = static_cast<int>(raw[0] | (raw[1] << 8U) | (raw[2] << 16U));
                 if (index > 0 && index < sim::kResearchApps) {
                     out.insert(index);
+                    app_group_.try_emplace(index, group);
                 }
             }
         }
+        other_ = add_group(tr("Other", "Weitere"));
         return out;
     }
 
@@ -227,6 +243,7 @@ private:
             picture(page, "APP_PICS.LBX", static_cast<std::size_t>(app));
             research_facts(page, app);
             page.state = state_of(session_, r, own_, app);
+            page.group = group_of(app);
             tech_page_[app] = add(std::move(page));
         }
         for (const auto& [app, at] : tech_page_) {
@@ -297,6 +314,7 @@ private:
         for (std::size_t id = 1; id < sim::kEconomyBuildingIds - 1; ++id) {
             const std::uint16_t record = sim::kBuildingHelpRecord[id];
             BookPage page{.area = BookArea::buildings, .name = name_at(sim::kBuildingNameBase + id)};
+            page.group = other_;
             if (record == 0 || page.name.empty() || !record_page(page, record)) {
                 continue;
             }
@@ -312,6 +330,7 @@ private:
             const int tech = id < rules_.ai.building_tech.size() ? rules_.ai.building_tech[id] : 0;
             if (tech > 0 && tech < sim::kResearchApps) {
                 page.state = state_of(session_, rules_.research, own_, tech);
+                page.group = group_of(tech);
                 research_facts(page, tech);
                 picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
             }
@@ -334,7 +353,7 @@ private:
     }
 
     // One part of a ship: named after its technology, described by that technology's record.
-    void part(int tech, std::string_view english, std::string_view german, std::vector<ui::BookFact> facts) {
+    void part(int tech, std::string_view english, std::string_view german, std::vector<ui::BookFact> facts, int group) {
         if (tech <= 0 || tech >= sim::kResearchApps) {
             return;
         }
@@ -343,6 +362,7 @@ private:
             return;
         }
         page.record = 0;  // the help record belongs to the technology's page
+        page.group = group;
         page.state = state_of(session_, rules_.research, own_, tech);
         picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
         page.facts.push_back({tr("Kind:", "Art:"), tr(english, german)});
@@ -379,6 +399,24 @@ private:
              {"bomb", "Bombe"},
              {"fighters", "Jäger"},
              {"special weapon", "Sonderwaffe"}}};
+        // The headings of their list, in this order.
+        std::array<int, 6> weapons{};
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kWeapons{
+            {{"Beam weapons", "Strahlenwaffen"},
+             {"Missiles", "Raketen"},
+             {"Torpedoes", "Torpedos"},
+             {"Bombs", "Bomben"},
+             {"Fighters", "Jäger"},
+             {"Special weapons", "Sonderwaffen"}}};
+        std::ranges::transform(kWeapons, weapons.begin(),
+                               [this](const auto& name) { return add_group(tr(name.first, name.second)); });
+        const int modifications = add_group(tr("Weapon modifications", "Waffenumbauten"));
+        const int armours = add_group(tr("Armour", "Panzerung"));
+        const int shields = add_group(tr("Shields", "Schilde"));
+        const int computers = add_group(tr("Battle computers", "Kampfcomputer"));
+        const int drives = add_group(tr("Drives", "Antriebe"));
+        const int fuels = add_group(tr("Fuel cells", "Treibstoffzellen"));
+        const int systems = add_group(tr("Special systems", "Sondersysteme"));
         for (std::size_t row = 1; row < sim::kDesignWeapons; ++row) {
             const auto& w = d.weapon[row];
             const auto kind = static_cast<std::size_t>(std::clamp<std::int32_t>(w[1], 0, 5));
@@ -394,46 +432,50 @@ private:
             if (w[5] > 0) {
                 facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});
             }
-            part(w[0], kKinds[kind].first, kKinds[kind].second, std::move(facts));
+            part(w[0], kKinds[kind].first, kKinds[kind].second, std::move(facts), weapons.at(kind));
         }
         std::set<int> specials;  // two rows of the table share a technology and so a name: one page
         for (std::size_t row = 0; row < sim::kDesignSpecials; ++row) {
             const std::span<const std::int32_t> values{d.special[row].data(), d.special[row].size()};
             if (specials.insert(values[0]).second) {
-                part(values[0], "special system", "Sondersystem", hull_sizes(values));
+                part(values[0], "special system", "Sondersystem", hull_sizes(values), systems);
             }
         }
         for (std::size_t row = 0; row < sim::kDesignShields; ++row) {
             const std::span<const std::int32_t> values{d.shield[row].data(), d.shield[row].size()};
-            part(values[0], "shield", "Schild", hull_sizes(values));
+            part(values[0], "shield", "Schild", hull_sizes(values), shields);
         }
         for (std::size_t row = 0; row < sim::kDesignComputers; ++row) {
             const std::span<const std::int32_t> s{d.computer[row].data(), d.computer[row].size()};
             part(s[0], "computer", "Computer",
                  {{tr("Attack:", "Angriff:"), std::format("+{} %", s[7])},
-                  {tr("Cost:", "Kosten:"), industry(by_hull(s.subspan(1, 6)))}});
+                  {tr("Cost:", "Kosten:"), industry(by_hull(s.subspan(1, 6)))}},
+                 computers);
         }
         for (std::size_t row = 0; row < sim::kDesignDrives; ++row) {
             const std::span<const std::int32_t> s{d.drive[row].data(), d.drive[row].size()};
             part(s[0], "drive", "Antrieb",
-                 {{tr("Speed:", "Tempo:"), std::format("{} ", s[25]) + tr("parsecs per turn", "Parsec je Spielzug")}});
+                 {{tr("Speed:", "Tempo:"), std::format("{} ", s[25]) + tr("parsecs per turn", "Parsec je Spielzug")}},
+                 drives);
         }
         for (std::size_t row = 0; row < sim::kDesignArmours; ++row) {
             const auto& a = d.armour[row];
-            part(a[0], "armour", "Panzerung", {{tr("Hit points:", "Trefferpunkte:"), std::format("+{} %", a[1])}});
+            part(a[0], "armour", "Panzerung", {{tr("Hit points:", "Trefferpunkte:"), std::format("+{} %", a[1])}},
+                 armours);
         }
         constexpr std::int32_t kNoLimit = 255;  // the table's mark for a range without end
         for (std::size_t row = 0; row < sim::kDesignFuels; ++row) {
             const auto& f = d.fuel[row];
-            part(
-                f[0], "fuel cells", "Treibstoffzellen",
-                {{tr("Range:", "Reichweite:"), f[1] >= kNoLimit ? tr("unlimited", "unbegrenzt")
-                                                                : std::format("{} ", f[1]) + tr("parsecs", "Parsec")}});
+            part(f[0], "fuel cells", "Treibstoffzellen",
+                 {{tr("Range:", "Reichweite:"), f[1] >= kNoLimit ? tr("unlimited", "unbegrenzt")
+                                                                 : std::format("{} ", f[1]) + tr("parsecs", "Parsec")}},
+                 fuels);
         }
         for (std::uint16_t record = kModFirst; record <= kModLast; ++record) {
             BookPage page{.area = BookArea::ship_parts};
             if (record_page(page, record)) {
                 page.facts.push_back({tr("Kind:", "Art:"), tr("weapon modification", "Waffenumbau")});
+                page.group = modifications;
                 add(std::move(page));
             }
         }
@@ -717,6 +759,8 @@ private:
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::optional<sim::ResearchState> own_{};  // of whoever sits at the computer
     std::map<int, std::size_t> tech_page_{};
+    std::map<int, int> app_group_{};  // technology -> its category
+    int other_ = -1;
     std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
     ui::Book book_{};
 };
