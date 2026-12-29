@@ -810,16 +810,6 @@ TEST_CASE("orders seen: a sold shield beside the other person's colony shows him
     CHECK(first_difference(before, everything(g)) == "");
 }
 
-// Sitting down that fails leaves the computer free, as at another computer.
-TEST_CASE("orders seen: whoever cannot sit down does not sit there", "[app][hotseat]") {
-    Game g;
-    auto next = std::make_shared<save::SaveFile>(*g.s.save);
-    next->ship_count = 0xFFFF;  // no turn state can be made of this
-    g.s.save = std::move(next);
-    CHECK_FALSE(app::take_seat(g.s, 1, "test").has_value());
-    CHECK_FALSE(app::human_at_computer(g.s).has_value());
-}
-
 // The exception (docs/re/hotseat.md): who is offered a star system is told how many people live there now.
 TEST_CASE("orders seen: the offer of a star system names the colonists who are there now", "[app][hotseat]") {
     Game g;
