@@ -94,11 +94,6 @@
 			"issues": [
 				2281
 			],
-			"coming": true,
-			"title": {
-				"en": "A yes wins votes in the council",
-				"de": "Ein Ja bringt Stimmen im Rat"
-			},
 			"does": {
 				"en": "Computer players who remember a yes or a gift from you vote for you more often. In the original they do so less often.",
 				"de": "Computergegner, die sich ein Ja oder ein Geschenk von dir merken, stimmen öfter für dich. Im Original tun sie es seltener."
@@ -188,11 +183,6 @@
 			"issues": [
 				2116
 			],
-			"coming": true,
-			"title": {
-				"en": "Invaders never stop attacking",
-				"de": "Invasoren hören nie auf anzugreifen"
-			},
 			"does": {
 				"en": "In very long games the invaders go on attacking. In the original they stay away for some thousand turns.",
 				"de": "In sehr langen Partien greifen die Invasoren weiter an. Im Original bleiben sie einige tausend Spielzüge lang weg."
@@ -277,11 +267,6 @@
 			"issues": [
 				2299
 			],
-			"coming": true,
-			"title": {
-				"en": "Strong ships stay with their target",
-				"de": "Starke Schiffe bleiben bei ihrem Ziel"
-			},
 			"does": {
 				"en": "The very strongest ships, yours on AUTO too, finish one enemy before they shoot at the next.",
 				"de": "Die allerstärksten Schiffe, auch deine auf AUTO, zerstören erst einen Gegner, bevor sie auf den nächsten schießen."
