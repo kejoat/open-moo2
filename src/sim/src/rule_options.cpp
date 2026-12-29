@@ -591,6 +591,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: In einigen Schritten entwerfen Computergegner ihre Schiffe nach den Technologien des ersten Spielers. "
      "Behoben: nach ihren eigenen, oder nach denen des Rivalen, wo es um ihn geht. Computergegner bauen dadurch andere "
      "Schiffe."},
+    {"fix.diplomacy.council_memory", F, false, true, "A yes wins votes in the council", "Ein Ja bringt Stimmen im Rat",
+     "1.31: a computer player remembers when you say yes to it or give it something. In an exchange of technologies "
+     "that helps you, but in the council it makes its vote for you less likely, and a refusal more likely. Probably a "
+     "slip; nobody can prove it. Fix: it counts for you in the council, too. Winning by votes gets easier for "
+     "whoever is kind to the others.",
+     "1.31: Ein Computergegner merkt sich, wenn du ihm Ja sagst oder etwas schenkst. Beim Tausch von Technologien "
+     "hilft dir das, im Rat aber stimmt er dann seltener für dich und nach einer Ablehnung eher. Vermutlich ein "
+     "Versehen, beweisen lässt es sich nicht. Behoben: Es zählt auch im Rat für dich. Ein Sieg durch Stimmen wird "
+     "leichter, wenn du freundlich zu den anderen bist."},
     {"fix.diplomacy.counter_overflow", F, false, true, "Trust and protection stop at their limits",
      "Vertrauen und Schutz enden an ihrer Grenze",
      "1.31: when treaties with some empires add up, their protection jumps to its other end: it is gone, and a truce "
@@ -618,12 +627,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Ein angenommener Tausch zählt als Ja",
      "1.31: when a computer player asks for a technology and you choose one of its own for it, it remembers a yes "
      "only for the first line of the list. With any other line both technologies change hands, but it remembers a "
-     "refusal. Fix: every line is a yes. Your own exchanges with it get cheaper, but it votes for you less often in "
-     "the council, as after every yes.",
+     "refusal. Fix: every line is a yes. Your own exchanges with it get cheaper, and in the council it counts like "
+     "every other yes.",
      "1.31: Will ein Computergegner eine Technologie und du suchst dir dafür eine von seinen aus, merkt er sich nur "
      "bei der ersten Zeile der Liste ein Ja. Bei jeder anderen wechseln beide Technologien den Besitzer, aber er "
-     "merkt sich eine Ablehnung. Behoben: Jede Zeile ist ein Ja. Tauschen mit ihm wird für dich billiger, aber im "
-     "Rat stimmt er seltener für dich, wie nach jedem Ja."},
+     "merkt sich eine Ablehnung. Behoben: Jede Zeile ist ein Ja. Tauschen mit ihm wird für dich billiger, und im "
+     "Rat zählt es wie jedes andere Ja."},
     {"fix.diplomacy.growth_after_350", F, false, true, "Growth is still judged right after 350 turns",
      "Wachstum auch nach 350 Spielzügen richtig",
      "1.31: computer players make demands of a people that grows faster than theirs. After 350 turns they take the "
@@ -925,14 +934,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: the invaders attack only while their fleet is worth a quarter of all they own, points not spent included. "
      "In very long games the fleet has its largest size, the points pile up, and no attack comes for some thousand "
      "turns: from about turn 500 to 1,050 on, earlier on the harder levels. Fix: points for which nothing is left to "
-     "buy do not count. "
-     "Games beyond that turn get harder. Not recommended for now in either mode.",
+     "buy do not count. Games beyond that turn get harder.",
      "1.31: Die Invasoren greifen nur an, solange ihre Flotte ein Viertel ihres ganzen Besitzes wert ist, nicht "
      "ausgegebene Punkte mitgezählt. In sehr langen Spielen hat die Flotte ihre volle Größe, die Punkte häufen sich, "
      "und einige tausend Spielzüge lang kommt kein Angriff: etwa ab Spielzug 500 bis 1.050, auf schwereren Stufen "
-     "früher. Behoben: Punkte, "
-     "für die es nichts mehr zu kaufen gibt, zählen nicht. Spiele über diesen Spielzug hinaus werden schwerer. Vorerst "
-     "in keinem Modus empfohlen."},
+     "früher. Behoben: Punkte, für die es nichts mehr zu kaufen gibt, zählen nicht. Spiele über diesen Spielzug hinaus "
+     "werden schwerer."},
     {"fix.leaders.captured_on_the_way", F, true, true, "No leader for a captured ship",
      "Kein Anführer für ein gekapertes Schiff",
      "1.31: a leader still on the way to a ship that the enemy captures travels on, arrives there and serves the "
@@ -1896,7 +1903,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 8> kHeldBack{
+constexpr std::array<std::string_view, 7> kHeldBack{
     "fix.ai.ships_on_order",            // the computer players end with a third fewer warships (#1737)
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
@@ -1904,7 +1911,6 @@ constexpr std::array<std::string_view, 8> kHeldBack{
     "fix.combat.keep_target",           // missile fleets on AUTO win more: the owner's decision (#2299)
     "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
     "fix.invaders.home_fighters",       // the last battle gets harder: the owner's decision (#739)
-    "fix.invaders.waves_go_on",         // very long games get harder: the owner has to decide (#2116)
 };
 
 // Repairs of what only Classic does; the Remake has nothing to repair there. The register's check reads this list too.

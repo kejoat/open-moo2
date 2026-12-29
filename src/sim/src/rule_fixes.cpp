@@ -201,6 +201,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_artifact_technologies = on("fix.ui.artifact_technologies");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     rules.council.as_early_as_usual = on("opt.council.as_early_as_usual");
+    rules.council.fix_memory_counts_for = on("fix.diplomacy.council_memory");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }
 
