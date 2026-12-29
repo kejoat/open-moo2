@@ -306,8 +306,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.colony.garrison_limit"));
     std::erase(remake_recommended, "fix.combat.bombing_loads");
     CHECK(held_back("fix.combat.bombing_loads"));
-    std::erase(remake_recommended, "fix.combat.keep_target");  // missile fleets on AUTO win more (#2299)
-    CHECK(held_back("fix.combat.keep_target"));
+    CHECK_FALSE(held_back("fix.combat.keep_target"));  // on in new games of the Remake (#2299, S180), not in Classic
     CHECK_FALSE(find_rule_option(reg, "fix.combat.keep_target")->recommended);
     std::erase(remake_recommended, "fix.events.monster_leaves_once");
     CHECK(held_back("fix.events.monster_leaves_once"));
