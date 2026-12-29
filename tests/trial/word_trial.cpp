@@ -74,9 +74,9 @@ struct Room {
         }
     }
     // Somebody types a word; his line, or null.
-    Connection* join(WordGuest& guest, std::string_view word) {
-        REQUIRE(guest.use(word));
-        out.push_back(guest.connect(kPlace));
+    Connection* join(WordGuest& who, std::string_view word) {
+        REQUIRE(who.use(word));
+        out.push_back(who.connect(kPlace));
         look();
         return out.back().get();
     }
@@ -650,7 +650,7 @@ TEST_CASE("nonsense at every step of the proof: nobody gets in, nothing breaks")
     };
     const auto nonsense = [&roll] {
         constexpr std::array<std::size_t, 10> kSizes{0, 1, 2, 3, 18, 33, 58, 65, 89, 1024};
-        Bytes out(kSizes[roll(kSizes.size())]);
+        Bytes out(kSizes[roll(static_cast<std::uint32_t>(kSizes.size()))]);
         for (auto& b : out) {
             b = static_cast<std::uint8_t>(roll(256));
         }
