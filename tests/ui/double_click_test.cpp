@@ -308,6 +308,10 @@ TEST_CASE("a double click on RETREAT sends one ship away, on DONE it ends two tu
     CAPTURE(classic, retreat);
     test::WaitBattle p;
     const ui::TacticalScreen& screen = *p.screen;
+    for (int i = 1; i < p.state->combat.count; ++i) {  // every ship can flee
+        p.state->combat.ships.w8(i, test::sf::drive, 2);
+        p.state->combat.ships.w16(i, test::sf::speed, 10);
+    }
     ui::ScreenStack stack;
     stack.set_original_keys([classic] { return classic; });
     stack.set_fade_speed(0);
