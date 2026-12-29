@@ -190,11 +190,11 @@ TEST_CASE("mission talks: the variables of the briefing are those behind the las
     CHECK(p.state.briefed.empty());  // it still asks
     REQUIRE(p.answer(0, 3).empty());
     scene_heard(p.mission, p.state);
-    CHECK(p.state.briefed == std::vector<std::int64_t>{1, 0, 1});
+    REQUIRE(p.state.briefed == std::vector<std::int64_t>{1, 0, 1});
     scene_heard(p.mission, p.state);  // the one behind the briefing
     (void)p.turn();
     CHECK(p.state.variables == std::vector<std::int64_t>{1, 1, 1});
-    CHECK(p.state.briefed == std::vector<std::int64_t>{1, 0, 1});
+    REQUIRE(p.state.briefed == std::vector<std::int64_t>{1, 0, 1});
     CHECK(fits_mission(p.mission, p.state));
     p.state.briefed.pop_back();
     CHECK_FALSE(fits_mission(p.mission, p.state));
