@@ -53,5 +53,6 @@ A renamed id goes into `former`. A switch that is taken out of the program gets 
 `scripts/ci/check_fix_register.py` runs in both server workflows (`ci.yml`, `pages.yml`) and with the Python tests of `scripts/ci`. It refuses a switch
 without an entry and an entry whose switch is gone, another name, group or default than in the program, missing texts, gaps that are not named, issues,
 decisions, commits and documents that do not exist, a fix recommended in Classic that changes every game, links of `comparison.json` into nothing, and
-(with `--base`) lost entries or changed lines of a history. An issue newer than the copy in `issues.json` is only named. Commits are checked only where the
-git history is there, so not on the server.
+(with `--base`) lost entries or changed lines of a history. It also refuses a repair text that says "only before a new game" for a switch that can be changed in a running
+game. An issue newer than the copy in `issues.json` is only named. Commits are checked only where the whole git history is there: on the server in
+`pages.yml` (by the clock or by hand), not in `ci.yml`.

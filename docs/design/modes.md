@@ -24,7 +24,8 @@ function, so one more question in a large function is seen. The start parameter 
 | Remake | of the Remake | a Remake game |
 
 The program's mode is set once at the start and never changes while it runs. A new game always gets the program's mode. Classic refuses a game for
-more than 8 empires and one of a campaign.
+more than 8 empires, one of a campaign, one whose map is not one of the original's four (more stars, a wide shape; not when the player's own rule
+tables are in use), one with room for more than 500 ships, and one with the numbers of mods.
 
 ## A Remake game in Classic
 

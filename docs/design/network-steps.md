@@ -17,8 +17,8 @@ In short:
 
 | Decided | There today | Missing |
 |---|---|---|
-| **S46** one computer decides, the others send orders | every order goes through one function, `issue_command` (`app/src/app.cpp`), checked by the rules, all or nothing; text form both ways (`sim/src/commands.cpp`); the turn is one function on one game (`end_turn`, `app.cpp`); several humans take part in it (`app/src/hotseat.cpp`) | a way to send; a game for the guest: the screens read the **whole** game, `session.save` stands at 440 places in 42 files of `app/src` |
-| S46 "receive what they may see" | the map is made through a view of one empire (`sim/player_view.hpp`); a test says that another human's orders do not change it (`tests/save/seats_test.cpp`, "a human's map shows nothing ...") | the other 14 views (`save/*.hpp`, `to_..._view`) take the whole game and leave out what they do not show |
+| **S46** one computer decides, the others send orders | every order goes through one function, `issue_command` (`app/src/app.cpp`), checked by the rules, all or nothing; text form both ways (`sim/src/commands.cpp`); the turn is one function on one game (`end_turn`, `app.cpp`); several humans take part in it (`app/src/hotseat.cpp`) | a way to send; a game for the guest: the screens read the **whole** game, `session.save` stands at hundreds of places in `app/src` |
+| S46 "receive what they may see" | the map is made through a view of one empire (`sim/player_view.hpp`); a test says that another human's orders do not change it (`tests/save/seats_test.cpp`, "a human's map shows nothing ...") | the other views (`save/*.hpp`, `to_..._view`) take the whole game and leave out what they do not show |
 | **S47** turns at different times and live | hotseat: any order of the humans, a mark for who is done, a save at any moment, his windows wait for each | more than one human at work at once: the game has **one** current player, and the owner marks of the stars are those of whoever sits there (`sim/src/turn.cpp`, `take_seat`) |
 | **S48** short codes, the project's server passes data on | nothing | all of it (steps 4 and 10) |
 | **S50** battles live, with or without a time limit, or all calculated; save and leave | calculated: the rule "Tactical Combat off" exists and works with several humans. Saving: the turn is written down as answers and moves and played again (`app/turn_record.hpp`, section `TURN`, [`battle-save.md`](battle-save.md)). AUTO for each side, also switched off again | a limit of time; the battle screen steps the battle itself (`app/src/turn_run.cpp`), so a second computer cannot watch it yet |
@@ -48,7 +48,7 @@ What is left. "Now" = before the first public version, because recordings, hotse
 | 4 | `app/src/turn_reports.cpp` | **the date of the computer**: on 1 April one message more, in the local time zone | a turn at midnight | the computer that decides asks once, the others get the message | with step 2 |
 | 5 | `app/src/game_inputs.cpp` (`fill_effect_pictures`, `fill_nebulae`) | sizes of the explosion pictures and the cells of the nebulae come from the player's **data files** and count in battles and travel | another edition or changed files | **done:** a number over exactly these values is in the list that is compared (`counted_data_number`, #1971); the host's count | done |
 | 6 | `app/src/game_inputs.cpp` | **words of the data** are written into the game: names of ships, monsters, designs, titles of leaders. A check number over a whole game differs by language | recordings refuse data of another language (`app/src/replay_player.cpp`) | names are left out of every check number, as the battle's does (`app/src/turn_run.cpp`); a mixed game shows such names in the host's language | step 1 |
-| 7 | `sim/src/turn_windows.cpp`, `sim/commands.hpp` | **how many wordings** a message has in the player's data is part of the order "read", and that many are drawn from | another edition or language draws otherwise | allowed as it is while one computer decides; a guest's number is never used, the host takes its own | step 2 |
+| 7 | `sim/src/turn_windows.cpp`, `sim/commands.hpp` | **how many wordings** a message has in the player's data is part of the order "read", and that many are drawn from | another edition or language draws otherwise | allowed as it is while one computer decides; a guest's number is never used, the host takes its own | done |
 | 8 | `app/src/app.cpp` (`invader_prices`, `council_winner`) | two values live only in the program's memory, unless `fix.invaders.tables_in_save` is on | a game that is loaded goes on differently from one that is not | that fix is on in every network game; the second value only occurs with one human | step 5 |
 | 9 | `app::take_seat` | **sitting down is no order**, but changes marks. The news draw no luck of the game any more (`fix.turn.order_of_people`). **Left: orders that draw** (talks, a technology out of a scrapped ship, a message read) take from one common luck, so what they bring depends on which of two people gives such an order first. **Also left:** when all people lose their last colony in the same turn, the score page and the line in the hall of fame belong to whoever ended the turn last (`council.cpp`, `end_check`; the original does the same) | nobody, one computer | right for one computer that decides: who comes first at the host is first. Luck of his own for each person would need a new value in the save; not before step 6 | with step 6, if at all |
 | 10 | `save/src/remake_save.cpp` (#670) | **the list of orders loses its oldest lines** in a very long game | whoever believes it is whole (task 700) | the network never uses it as the truth: the game itself is sent, orders carry numbers of their own | known |
@@ -141,7 +141,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 10 | **Codes and passing on** (S48): the project's server swaps the addresses, tries the direct way, else passes the data on | playing from home without touching the router | M, and the server in its own repository (S16) | 5 |
 | 11 | **Different times:** the host need not be open all the time; "it is your turn" at the next start; a turn as a file | a long game with one turn a day | M | 6, 8 |
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
-| 13 | Mods and campaigns in the compared list | S51 is whole | S | 3, the common file of the sister plans |
+| 13 | Campaigns in the compared list (mods are compared already) | S51 is whole | S | 3, the common file of the sister plans |
 
 **Order:** 0 to 3 are done. 4 is next. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
@@ -252,11 +252,11 @@ If his time was over, AUTO or "nothing" has answered, and his log says so. Nobod
 
 **The stranger with broken packets.** Before the code word is right (steps 4 and 5) nothing larger than 1 KiB is read and no game is touched, and five wrong tries from one address end it for ten minutes. Until then nothing above 64 KiB is read before somebody has a seat ([`network-messages.md`](network-messages.md)). Sizes are checked before memory is taken. After an unreadable message the connection ends, the game does not. At most
 50 orders in a second, 2000 in a turn, for each player. Texts (names of stars, ships, rulers) go through the checks of the orders and are never used as a format or a file name. The reader of orders
-and recordings gets fixed limits before step 3 (#942). The program never opens a port by itself, only while somebody hosts. Before players get it: a security check by an agent that has not built it.
+and recordings has fixed limits (#942). The program never opens a port by itself, only while somebody hosts. Before players get it: a security check by an agent that has not built it.
 
 ## 11. Risks, the largest first
 
-1. **The player's copy.** 440 places read a whole game; a field that is missing in the list makes a screen wrong, one too many gives a secret away. Answer: the list is short of everything at first, and the tests of step 1 compare all views, not some.
+1. **The player's copy.** Hundreds of places read a whole game; a field that is missing in the list makes a screen wrong, one too many gives a secret away. Answer: the list is short of everything at first, and the tests of step 1 compare all views, not some.
 2. **The battle screen is the engine** (step 9). It can become larger than all steps before it. That is why battles are calculated first.
 3. **Foreign code that strangers can reach** from the internet: the library with OpenSSL and protobuf. Each hole there means a release of ours. It stands behind an interface; the reader of our own messages is small and tested with random data.
 4. **Who is at the other end** (section 9). If the library offers no clean way, step 5 stays in the home network until there is one.
@@ -279,6 +279,6 @@ All three questions of this plan are answered; none is open.
 2. **Somebody is slow or gone** (S97): the group sets a time or none; after three missed turns in a row the computer plays until the person is back; the host can give more time.
 3. **A talk between two people** (S96): a letter that the other one answers when he has time.
 
-The steps, their order and their sizes stay a proposal. Building starts only when the owner says so.
+The steps, their order and their sizes were proposed here; steps 0 to 3 are built (section 7).
 
 Not looked at: how the original behaves in a running network game (no two linked instances were run; what is said about it comes from #655), whether the build machines allow connections inside one computer, macOS.

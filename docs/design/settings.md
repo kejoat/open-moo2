@@ -81,6 +81,9 @@ a rule option.**
 | `build_lists` | true/false | true | key Q: the player's build lists, #295, [`build-lists.md`](build-lists.md); forced off in Classic | `app::open_build_lists`, `app::bring_in_waiting` |
 | `build_list` | one line per list, at most 30 | none | the lists: which new colonies get it, the items, the name; kept in Classic and by **Defaults** | `Session::build_lists`, `core/build_lists.hpp` |
 | `find_by_name` | true/false | true | key J: find a star, colony, fleet or leader by name, #298, [`find-and-notes.md`](find-and-notes.md); forced off in Classic | `ui::comfort_action`, `app::open_find` |
+| `undo_orders` | true/false | true | key U takes back the orders of the turn, #302, [`undo.md`](undo.md); forced off in Classic | `app::Comforts`, `UndoHistory` |
+| `replays` | true/false | true | the game is recorded in its save and can be watched again (key V on the map), #300, [`replay.md`](replay.md); off: no new recording begins; forced off in Classic | `Session::replay` |
+| `encyclopedia` | true/false | true | key H: the encyclopedia and the technology tree, #305, [`encyclopedia.md`](encyclopedia.md); forced off in Classic | `app::Comforts` |
 | `scouts` | true/false | true | key E on the fleet panel and the fleets screen: the marked warships explore by themselves, #301, [`scouts.md`](scouts.md); forced off in Classic | `ui::comfort_action`, `app::toggle_scouts` |
 | `design_fill` | true/false | true | F and FILL fill the ship on the design screen, Shift + D on the build screen the free design slots, #700, #1053, [`design-fill.md`](design-fill.md); forced off in Classic | `app::Comforts::look`, `sim::fill_ship`, `app::fill_free_designs` |
 | `show_tips` | true/false | true | a tip that comes once, for a key that is switched on, #1053, [`comfort-features.md`](comfort-features.md) "Where a key is shown"; forced off in Classic | `app::Comforts::show_tip` |
@@ -95,7 +98,7 @@ a rule option.**
 | `autosave_slots` | 1..10 | 1 | how many files `auto_save_every_turn` keeps: `AUTOSAVE`, `AUTOSAVE2`, ... (#234) | `app::write_turn_save` |
 | `save_dir` | a folder, empty = the default | empty | where the player's saves go and come from; `--save-dir` overrides it ([`save-games.md`](save-games.md)); kept in Classic and by **Defaults** | `app::save_folder` |
 | `new_game_*` (9 values) | numbers; true/false | the original's first choices | the page before a new game as it was accepted last, in both modes (#952); the page opens with them, Classic with 8 empires at most (a higher number stays kept while its page is left at 8, and so does the random number, which Classic does not offer); written at ACCEPT, no row on the pages | `Session::options`, `LastNewGame` in `core/game_options.hpp` |
-| `game_*` (12 switches), `game_last_slot` | true/false; 0..10 | as the original | the other switches of the original's own settings page in the GAME menu and the slot used last ([`save-games.md`](save-games.md)); kept in Classic; in the Remake rows of the pages since #540, so **Defaults** of their page sets them back (not the slot) | `Session::options`, `core/game_options.hpp` |
+| `game_*` (12 switches), `game_last_slot` | true/false; 0..10 | as the original | the other switches of the original's own settings page in the GAME menu and the slot used last ([`save-games.md`](save-games.md)); kept in Classic; in the Remake rows of the pages since #540 (all but `game_enemy_moves`, which does nothing), so **Defaults** of their page sets them back (not the slot) | `Session::options`, `core/game_options.hpp` |
 | `game_declined_states` | written by the program, up to ten entries | empty | which states of a game *Continue* is not to offer again ([`kept-games.md`](kept-games.md)); Remake only |
 | `game_load_folder` | a folder | empty | the folder chosen last on the page LOAD ([`load-page.md`](load-page.md)); written by the program, Remake only |
 | `campaign_scripts_allowed` | written by the program, up to 40 check numbers | empty | the scripts of campaigns the player has allowed ([`scripting.md`](scripting.md) section 9); a changed script asks again; Remake only |
@@ -154,7 +157,7 @@ The settings are part of the configuration file `openmoo2.ini` (#318). For playe
 
 Six dialogs over the running screen that look like the original's own settings dialog and are built from its parts at run time (#233,
 [`native-look.md`](native-look.md)): Graphics, Sound, Gameplay, Controls, Interface, Accessibility. What stands where, and where a new setting goes:
-[`menus.md`](menus.md) "Pages". The way there: `Session::settings_page(page)` from any screen, **F10** in the game (Modern, not during a video or fade;
+[`menus.md`](menus.md) "Pages". The way there: `Session::settings_page(page)` from any screen; **F10** in the game opens the game menu, which leads to them (Modern, not during a video or fade;
 also from an input script), `--settings-screen` or `--settings-page NAME` at the start (they need the data folder).
 
 | Part | What |
@@ -171,7 +174,7 @@ The explanation of the row under the pointer stands below the list; the right bu
 Mouse: a click switches a switch, takes the next value of a choice, or sets a volume (drag; left of the bar = silent); wheel and
 scroll bar move the list; a right click beside the lines cancels, a left click beside the dialog closes it while nothing is changed. Keys: Up/Down choose a row, Left/Right step its value,
 Space does what a click does, Page Up/Down, Home and End scroll, F1 lists the keys, Enter accepts, Escape and F10 cancel. Volumes step by 10, speeds choose from
-Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live, also the original's own switches; skipping
+Off/Slow/Normal/Fast for the fades and Slow/Normal/Fast/Faster for the animations (a hand-edited value in between steps to the next listed one). Changes apply live, also the original's own switches; skipping
 the intro applies at the next start. A row that cannot be changed now is dimmed and says why. **Default** restores the values of the shown page,
 except the own keys, the language, the rules and the window, and is dimmed when there is nothing to restore. **Accept** keeps,
 **Cancel** takes everything back ([`menus.md`](menus.md) "Pages"). More languages follow with the translation files (C5).
