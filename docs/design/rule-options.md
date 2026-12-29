@@ -316,6 +316,10 @@ the table below). A ninth was ours: the colonies of an empire in reach of a star
 - `better_shield` alone (72 pairs, tactical battles): 5 % fewer people (chance 2), 4 % fewer colonies (2), 10 % fewer warships (6). That is at the edge of what chance gives, and it is gone with the others on.
 - `strong_ships`, `settlers_when_behind`, `spy_groups` and `heavy_mount` alone gave the same game to the last value in all 18 pairs, the first three also in three games with 213 stars: what they mend is rare. That they work is shown by the tests.
 - Not measured: a person against the computer, more than 8 empires, the two easiest levels.
+- `spy_targets` (#2215, 2026-12-29, 400 games of 300 turns, 2 to 13 empires, all levels, half of them with a person): the same game to the last value in all 400, added to the original's rules
+  and to the recommended ones. No empire's defence passed 100 there. With the first empire's defence raised above 100 by hand from turn 1 on (another 400), 6 of 10 games go another way; at turn 300 the
+  computer empires' people change by +0.5 % (± 1.9) under the original's rules and -0.1 % (± 2.2) under the recommended ones, their production by -0.5 % (± 6.0) and +5.4 % (± 5.8), what their technologies are worth
+  by +2.5 % (± 3.5) and +4.4 % (± 3.9): they rob each other again instead of losing their spies at one place.
 
 **Person's side:** `better_shield` also decides which warship an empire without money scraps first, `shortage_as_wealth` what colonies build that build automatically and whom roaming monsters visit.
 
