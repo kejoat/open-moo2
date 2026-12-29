@@ -1247,6 +1247,14 @@ void PlanetsListScreen::store_choices() const {
     }
 }
 
+PressUse PlanetsListScreen::press_use(render::Point at, MouseButton button) const {
+    render::Rect bar = kPlanetBarField;
+    bar.x += layout_.extra();
+    bar.h += layout_.down();
+    const bool on_bar = button == MouseButton::left && bar.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
     if (state_.warning_open) {
         return {held_everywhere()};  // the click that closes the box presses nothing below it

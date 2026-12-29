@@ -1229,6 +1229,11 @@ bool TacticalBoardScreen::drag_from(render::Point press) const {
     return kSliderField.contains(press);
 }
 
+PressUse TacticalBoardScreen::press_use(render::Point at, MouseButton button) const {
+    const bool on_bar = button == MouseButton::left && kSliderField.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 std::vector<HeldButton> TacticalBoardScreen::held_buttons() const {
     std::vector<HeldButton> out;
     for (std::size_t k = 0; k < kBoardFields.size(); ++k) {

@@ -265,6 +265,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "tactical-board"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // Classic: the slider follows the button.
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override;
     void press_lost() override { sliding_ = false; }
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }  // raid or capture
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
