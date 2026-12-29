@@ -7,6 +7,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/research.hpp"
 
 namespace openmoo2::save {
@@ -51,6 +52,7 @@ Expected<sim::MapValues, SaveError> to_map_values(const SaveFile& save, sim::Pla
     out.food = static_cast<std::int16_t>(p.i16(viewer, kFoodNet));
     out.freighters = static_cast<std::int16_t>(p.i16(viewer, kFreighters));
     out.freighters_free = static_cast<std::int16_t>(p.i16(viewer, kFreightersFree));
+    out.freighters_to_scrap = sim::freighters_to_scrap(p, viewer);
     out.research = static_cast<std::int16_t>(p.i16(viewer, kResearch));
     out.research_pending = p.u8(viewer, kResearchPending) != 0;
     const int field = p.u8(viewer, kTargetField);

@@ -31,6 +31,7 @@ save::SaveFile small_save() {
     put16(p + 0x34, 0xFFFF);  // treasury -1234
     put16(p + 0x36, 12);
     put16(p + 0x38, 0xFFFD);
+    put16(p + 0x40, 2);  // settlers on their way, five freighters each
     put16(p + 0x3A, 7);
     put16(p + 0x3C, 9);
     put16(p + 0xAC, 99);
@@ -58,6 +59,7 @@ TEST_CASE("map values: the sums of the player record", "[save][galaxy][values]")
     CHECK(v->food == -11);
     CHECK(v->freighters == 12);
     CHECK(v->freighters_free == -3);
+    CHECK(v->freighters_to_scrap == 2);
     CHECK(v->research == 99);
     CHECK_FALSE(v->has_target);
     CHECK_FALSE(v->research_pending);

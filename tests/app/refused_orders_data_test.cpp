@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated (#1500, #1503): what the player is told after an order the game did not or only partly carry out.
 // Transports sent to full barracks stay in orbit and the Remake says so; in a game in which no order is possible at
-// all, the planets list and the colonies list give no reason of their own beside the program's notice. Runs when
-// MOO2_LBX_DIR names the data folder and OPENMOO2_HOTSEAT_BATTLE_SAVE a save of two humans.
+// all, the planets list and the colonies list give no reason of their own beside the program's notice; a war that is on
+// already (#2383). Runs when MOO2_LBX_DIR names the data folder and, but for the last, OPENMOO2_HOTSEAT_BATTLE_SAVE a
+// save of two humans.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -13,11 +14,18 @@
 #include <string>
 
 #include "../../src/app/src/planets_undo.hpp"
+#include "../new_game_input.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 #include "seat_table.hpp"
 
 using namespace openmoo2;
@@ -194,4 +202,57 @@ TEST_CASE("refused orders: no second reason when no order is possible at all (#1
     }
     CHECK_FALSE(s.data_notice.empty());  // the order was tried
     CHECK(stack.empty());
+}
+
+// DECLARE WAR and a click on the portrait: at peace the question, at war already a notice in the Remake and nothing in
+// Classic, as in the original (docs/re/diplomacy-screen.md); no order is given.
+TEST_CASE("refused orders: a war that is on already is named in the Remake (#2383)", "[app][orders][races][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        for (const auto language : {Language::english, Language::german}) {
+            for (const std::uint8_t treaty : {std::uint8_t{0}, std::uint8_t{4}, std::uint8_t{5}, std::uint8_t{6}}) {
+                CAPTURE(mode == save::SidecarMode::classic, language == Language::german, treaty);
+                auto built = save::build_new_game_save(test::make_input(2, 1, 1, 0x13572468), "test");
+                REQUIRE(built.has_value());
+                built->players[0].raw[save::kPlayerContactOffset + 1] = 1;
+                built->players[0].raw[save::kPlayerTreatyOffset + 1] = treaty;
+                app::Session s;
+                s.rules = std::make_shared<const content::GameRules>(test::rules());
+                s.save = std::make_shared<const save::SaveFile>(std::move(*built));
+                s.save_name = "test";
+                s.game_mode = mode;
+                s.program_mode = mode;
+                s.language = language;
+                s.language_chosen = true;
+                s.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
+                app::open_assets(s);
+                auto screen = app::open_diplomacy_screen(s);
+                INFO((screen ? std::string{} : screen.error()));
+                REQUIRE(screen);
+                ui::InputEvent press;
+                press.type = ui::InputEvent::Type::mouse_down;
+                press.button = ui::MouseButton::left;
+                press.pos = middle(ui::kRacesButtons[2]);
+                (void)(*screen)->handle(press);
+                REQUIRE(dynamic_cast<const ui::RacesScreen&>(**screen).state().mode == ui::RacesMode::declare_war);
+                press.pos = middle(ui::races_portrait_rect(0));
+                const ui::Transition next = (*screen)->handle(press);
+                CHECK(s.journal.empty());
+                if (treaty == 0) {
+                    REQUIRE(next.next != nullptr);
+                    CHECK(next.next->name() == "confirm-box");
+                } else if (mode == save::SidecarMode::classic) {
+                    CHECK(next.next == nullptr);
+                } else {
+                    REQUIRE(next.next != nullptr);
+                    REQUIRE(next.next->name() == "notice-box");
+                    const std::string& said = dynamic_cast<const ui::NoticeBoxScreen&>(*next.next).text();
+                    CHECK(said.starts_with(language == Language::german ? "Mit diesem Reich" : "You are already"));
+                }
+            }
+        }
+    }
 }
