@@ -105,6 +105,13 @@ std::optional<Words> put(const fs::path& folder, const std::string& name, const 
     return problem ? std::optional{why(name, *problem, text->size())} : std::nullopt;
 }
 
+// Why the files of the folder are not read, in both languages: `en` was said just now, for the German words it is asked
+// again. When it can be read by then, the English ones stay.
+Words not_read(const fs::path& folder, const std::string& en) {
+    const auto again = campaign::read_parts(folder, true);
+    return {.en = en, .de = again ? en : again.error()};
+}
+
 // Notes what a file holds now.
 void note(PackageFiles& files, const std::string& name, const std::string* text) {
     std::erase_if(files.files, [&](const auto& f) { return f.first == name; });
@@ -136,7 +143,8 @@ Expected<Storage::Opened, std::vector<Problem>> Storage::open(const fs::path& fo
     // This very folder: read_folder() would look beside a name that is none.
     auto files = campaign::read_parts(folder);
     if (!files) {
-        return refuse(files.error(), std::format("Die Kampagne lässt sich nicht lesen ({}).", files.error()));
+        const Words fault = not_read(folder, files.error());
+        return refuse(fault.en, std::format("Die Kampagne lässt sich nicht lesen ({}).", fault.de));
     }
     auto document = Document::open(*files);
     if (!document) {
@@ -156,7 +164,7 @@ Words Storage::finish_writing() {
     // by taking away one that was there.
     const auto there = campaign::read_parts(folder_);
     if (!there) {
-        return {.en = there.error(), .de = there.error()};
+        return not_read(folder_, there.error());
     }
     std::set<std::string> names;
     for (const auto& [name, text] : there->files) {
@@ -234,9 +242,9 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     const PackageFiles after = document.files();
     const FolderLock alone{folder_};
     if (const auto there = campaign::read_parts(folder_); !there) {
-        return {.state = SaveResult::State::failed,
-                .why = {.en = there.error(),
-                        .de = std::format("Die Dateien lassen sich gerade nicht lesen ({}).", there.error())}};
+        Words fault = not_read(folder_, there.error());
+        fault.de = std::format("Die Dateien lassen sich gerade nicht lesen ({}).", fault.de);
+        return {.state = SaveResult::State::failed, .why = std::move(fault)};
     } else if (!differing(known_, *there).empty()) {
         return {.state = SaveResult::State::changed,
                 .why = {.en = "The files were changed by another program.",
@@ -300,14 +308,14 @@ PackageFiles Storage::complete(PackageFiles files) const {
     return files;
 }
 
-ChangeResult Storage::take_outside(Document& document, const Moment& when) {
-    auto there = campaign::read_parts(folder_);
+ChangeResult Storage::take_outside(Document& document, const Moment& when, bool german) {
+    auto there = campaign::read_parts(folder_, german);
     if (!there) {
         return Unexpected{there.error()};
     }
     // Is it a campaign at all? Asked before anything is kept or changed.
     if (const auto other = Document::open(*there); !other) {
-        return Unexpected{campaign::sentences_of(other.error())};
+        return Unexpected{campaign::sentences_of(other.error(), german)};
     }
     if (copies_) {
         if (const auto kept = copies_->keep(document.files(), CopyKind::outside, when); !kept) {
@@ -321,8 +329,8 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when) {
     return std::monostate{};
 }
 
-ChangeResult Storage::keep_mine(const Moment& when) {
-    auto there = campaign::read_parts(folder_);
+ChangeResult Storage::keep_mine(const Moment& when, bool german) {
+    auto there = campaign::read_parts(folder_, german);
     if (!there) {
         return Unexpected{there.error()};  // it is there and cannot be kept, so it is not written over
     }
@@ -335,7 +343,8 @@ ChangeResult Storage::keep_mine(const Moment& when) {
         return mine == nullptr || *mine != f.second;
     });
     if (theirs && !copies_) {
-        return Unexpected<std::string>{"there is no folder for a copy of the other files"};
+        return Unexpected<std::string>{german ? "es gibt keinen Ordner für eine Kopie der anderen Dateien"
+                                              : "there is no folder for a copy of the other files"};
     }
     if (theirs) {
         if (const auto kept = copies_->keep(complete(*there), CopyKind::outside, when); !kept) {

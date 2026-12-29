@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -122,6 +123,11 @@ struct Choices {
 // Why the run cannot be played with these files (as the author wrote them); empty = it can. Asked by whoever begins a
 // run and by whoever loads one.
 [[nodiscard]] std::string check_run(const Package& package, const Run& run);
+// The ids of the stations a way from the start leads to; they live in the campaign. Whoever checks many runs of one
+// campaign gathers them once.
+using StationsOfStory = std::set<std::string_view>;
+[[nodiscard]] StationsOfStory stations_of_story(const Campaign& campaign);
+[[nodiscard]] std::string check_run(const Package& package, const Run& run, const StationsOfStory& story);
 // The same before a run begins, and more: what a save would refuse, or what no window lets anybody choose, never
 // begins.
 [[nodiscard]] std::string check_new_run(const Package& package, const Run& run);

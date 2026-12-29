@@ -1033,7 +1033,7 @@ std::string Work::take_outside() {
     leave_rules(false);
     same_field_ = {};
     naming_ = false;
-    if (const auto taken = storage_->take_outside(document_, now()); !taken) {
+    if (const auto taken = storage_->take_outside(document_, now(), german()); !taken) {
         return taken.error();
     }
     own_words_ = {};
@@ -1046,11 +1046,11 @@ std::string Work::keep_mine() {
     if (!storage_) {
         return {};
     }
-    if (const auto kept = storage_->keep_mine(now()); !kept) {
+    if (const auto kept = storage_->keep_mine(now(), german()); !kept) {
         return kept.error();
     }
     lamp_ = Lamp::saving;
-    return save_now() ? std::string{} : why_.en;
+    return save_now() ? std::string{} : german() ? why_.de : why_.en;
 }
 
 }  // namespace openmoo2::editor
