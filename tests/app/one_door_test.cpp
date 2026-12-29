@@ -853,7 +853,7 @@ TEST_CASE("one door: TURN goes on after the line broke at a request of an empire
         sim::PlayerId{1});
     auto map = app::take_far_seat(guest, "one door");
     REQUIRE(map.has_value());
-    const auto turn = [&guest](ui::Screen& screen) {
+    const auto turn = [](ui::Screen& screen) {
         auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(&screen);
         REQUIRE(shown != nullptr);
         shown->set_start_prompt({});  // the windows before are not what this is about
