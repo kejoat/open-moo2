@@ -76,8 +76,17 @@ void forget_way(Session& session);
 
 // ---- going on ----
 
-// The save with which the run goes on, when it stands at a map that has one; empty = there is none. `patient`: waits a
-// moment for one that another program holds.
+// The saves with which the run may go on, when it stands at a map that has any, the furthest first: the newest one, and
+// after a wrong clock every one that may be it. `patient`: waits a moment for one that another program holds.
+struct SaveOfRun {
+    std::filesystem::path file{};
+    WrittenAt written{};
+    std::int64_t attempt = 0;
+    std::int64_t stardate = 0;  // x 10
+};
+[[nodiscard]] std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run,
+                                                  bool patient = false);
+// The first of them, empty = there is none.
 [[nodiscard]] std::filesystem::path save_of_run(const Session& session, const campaign::RunFile& run,
                                                 bool patient = false);
 // The story goes on where the run stands: its map is loaded, or its station is entered.
@@ -102,7 +111,8 @@ struct RunToContinue {
 [[nodiscard]] std::optional<StoredRun> run_behind(const Session& session, const std::filesystem::path& save,
                                                   std::string_view answers = {});
 // His answer about a run (kept_games.hpp, "answers"). A NO counts as every other one, when he has played on. A YES is
-// settled at once: the saves and the other runs it was compared with are not asked about again beside this run.
+// settled at once, with what he has answered before it: the saves and the other runs it was compared with are not asked
+// about again beside this run.
 [[nodiscard]] std::string no_to_run(const StoredRun& run);
 void yes_to_run(Session& session, const StoredRun& run, const ContinueStep& step);
 [[nodiscard]] std::string run_question(const Session& session, const StoredRun& run);

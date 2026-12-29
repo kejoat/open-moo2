@@ -79,6 +79,10 @@ TEST_CASE(
 namespace {
 
 enum class Clock { right, ahead, behind };
+// The clock while the second run is played, and after that, when the first one goes on.
+struct Clocks {
+    Clock second = Clock::right, then = Clock::right;
+};
 
 // The folder of the saves as the program leaves it when it ends right after one of its writes.
 struct Snap {
@@ -102,7 +106,11 @@ void copy_folder(const fs::path& from, const fs::path& to) {
 struct Place {
     campaign::Run run{};
     bool ended = false;
+    int turns = 0;  // of its map
 };
+int turns_of(const save::SaveFile& game) {
+    return static_cast<int>(game.header.stardate_x10) - 35000;
+}
 std::optional<Place> place_in(const fs::path& file) {
     if (file.extension() == campaign::kRunSuffix) {
         std::ifstream in(file, std::ios::binary);
@@ -119,15 +127,18 @@ std::optional<Place> place_in(const fs::path& file) {
     }
     const auto run = campaign::parse_run(save->sidecar->campaign_run);
     const auto map = campaign::parse_mission(save->sidecar->campaign_map);
-    return run && map ? std::optional{Place{.run = *run, .ended = !map->result.empty()}} : std::nullopt;
+    return run && map ? std::optional{Place{.run = *run, .ended = !map->result.empty(), .turns = turns_of(save->save)}}
+                      : std::nullopt;
 }
 
-// How far along the way of this test: letter, lamps, retreat, crossing, storm, dawn, tower.
+// How far along the way of this test: letter, lamps, retreat, crossing, storm, dawn, tower, and the turns of a map.
 int rank_of(const Place& p) {
     const std::vector<std::string> way{"letter", "lamps", "retreat", "crossing", "storm", "dawn", "tower"};
     const auto at = std::ranges::find(way, p.run.station);
     REQUIRE(at != way.end());
-    return 2 * static_cast<int>(at - way.begin()) + (p.ended ? 1 : 0);
+    constexpr int kMostTurns = 50;
+    REQUIRE(p.turns < kMostTurns);
+    return kMostTurns * (2 * static_cast<int>(at - way.begin()) + (p.ended ? 1 : 0)) + p.turns;
 }
 int furthest(const fs::path& folder, std::uint32_t run) {
     int out = -1;
@@ -142,7 +153,9 @@ int furthest(const fs::path& folder, std::uint32_t run) {
 // Where the program stands after CONTINUE.
 std::optional<Place> stands(test::StoryProgram& p) {
     if (p.session.campaign) {
-        return Place{.run = p.session.campaign->run, .ended = p.session.campaign->map_ended()};
+        return Place{.run = p.session.campaign->run,
+                     .ended = p.session.campaign->map_ended(),
+                     .turns = turns_of(*p.session.save)};
     }
     return p.session.campaign_way ? std::optional{Place{.run = p.session.campaign_way->file.last()}} : std::nullopt;
 }
@@ -150,12 +163,10 @@ std::optional<Place> stands(test::StoryProgram& p) {
 struct Went {
     std::optional<Place> place{};
     std::vector<std::string> asked{};
-    std::string declined{};  // what the program remembers
 };
 // Starts a program on the folder and presses CONTINUE; `yes` = at which question he says YES, from 0.
-Went go_on_in(const std::string& dir, const fs::path& folder, std::size_t yes, const std::string& declined = {}) {
+Went go_on_in(const std::string& dir, const fs::path& folder, std::size_t yes) {
     test::StoryProgram p{dir, folder};
-    p.session.options.declined_states = declined;
     Went out;
     if (!app::main_menu_saves(p.session).can_continue) {
         return out;
@@ -173,17 +184,18 @@ Went go_on_in(const std::string& dir, const fs::path& folder, std::size_t yes, c
         }
     }
     out.place = stands(p);
-    out.declined = p.session.options.declined_states;
     return out;
 }
 
 // Plays two runs in turn and takes a picture of the folder after every write. The first part is written with a right
-// clock, long ago; the rest with this one.
-std::vector<Snap> play_two(const std::string& dir, const fs::path& root, Clock clock) {
+// clock, long ago; the rest with these. The second map of the first run has three saves: its start, one of the player's
+// own, and the one of the program.
+std::vector<Snap> play_two(const std::string& dir, const fs::path& root, Clocks clocks) {
     const fs::path saves = root / "saves";
     std::vector<Snap> out;
     std::uint32_t played = 0;
     bool recorded = false;
+    Clock clock = clocks.second;
     int written = 0;
     const AfterEachWrite watch([&](const fs::path& file) {
         if (file.parent_path() != saves) {
@@ -202,7 +214,8 @@ std::vector<Snap> play_two(const std::string& dir, const fs::path& root, Clock c
         if (const auto place = place_in(file); place && !file.filename().string().starts_with("KEPT")) {
             played = place->run.again;
         }
-        if (recorded) {
+        // Between his answers and the file they are about he may stand at either run.
+        if (recorded && file.extension() != ".ini") {
             const fs::path to = root / "snaps" / std::to_string(out.size());
             copy_folder(saves, to);
             out.push_back({to, played, file.filename().string()});
@@ -230,13 +243,16 @@ std::vector<Snap> play_two(const std::string& dir, const fs::path& root, Clock c
         p.choose(2);
         p.read();
         REQUIRE(p.session.campaign);
+        REQUIRE(app::write_auto_save(p.session).empty());
         turn(p);
+        REQUIRE(app::save_to_slot(p.session, 3, "mine").empty());
     }
     recorded = true;
     {  // the second one, up to the choice; the same seed, so it gets a number of its own
         test::StoryProgram p{dir, saves};
         to_choice(p);
     }
+    clock = clocks.then;
     {  // the first one again, to the last words of its ending
         test::StoryProgram p{dir, saves};
         auto runs = app::stored_runs(p.session);
@@ -246,7 +262,11 @@ std::vector<Snap> play_two(const std::string& dir, const fs::path& root, Clock c
         p.read();
         REQUIRE(p.session.campaign);
         REQUIRE(p.session.campaign->run.station == "storm");
+        REQUIRE(turns_of(*p.session.save) == 1);
         turn(p);
+        REQUIRE(app::write_auto_save(p.session).empty());
+        turn(p);
+        REQUIRE(app::write_auto_save(p.session).empty());
         p.end_map("won");
         while (p.top() == "titled-box" && p.session.campaign_way->file.last().station != "tower") {
             p.read(1);
@@ -264,18 +284,20 @@ TEST_CASE("campaign crash: after any write Continue and Go on lead to the furthe
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    for (const Clock clock : {Clock::right, Clock::ahead, Clock::behind}) {
+    using enum Clock;
+    for (const Clocks clocks : {Clocks{right, right}, Clocks{ahead, ahead}, Clocks{behind, behind},
+                                Clocks{ahead, right}, Clocks{behind, right}, Clocks{right, behind}}) {
         const fs::path root = test::unique_root("campaign-crash-any");
         fs::remove_all(root);
-        const std::vector<Snap> snaps = play_two(dir, root, clock);
-        CHECK(snaps.size() >= 12);
+        const std::vector<Snap> snaps = play_two(dir, root, clocks);
+        CHECK(snaps.size() >= 13);
         std::set<std::uint32_t> seen;
         for (std::size_t i = 0; i < snaps.size(); ++i) {
             const Snap& snap = snaps[i];
             seen.insert(snap.played);
             const int far = furthest(snap.folder, snap.played);
-            INFO("clock " << static_cast<int>(clock) << ", write " << i << " " << snap.file << ", run " << snap.played
-                          << ", furthest " << far);
+            INFO("clock " << static_cast<int>(clocks.second) << static_cast<int>(clocks.then) << ", write " << i << " "
+                          << snap.file << ", run " << snap.played << ", furthest " << far);
             const auto arrived = [&](const Went& went) {
                 return went.place && went.place->run.again == snap.played && rank_of(*went.place) >= far;
             };
@@ -287,8 +309,12 @@ TEST_CASE("campaign crash: after any write Continue and Go on lead to the furthe
             };
             fs::path folder = copy();
             Went went = go_on_in(dir, folder, 0);
-            if (clock == Clock::right) {
-                CHECK(went.asked.empty());
+            if (clocks.second == right && clocks.then == right) {
+                // Only about his own save, which is further than slot 10, as in every game.
+                for (const std::string& text : went.asked) {
+                    INFO("asked: " << text);
+                    CHECK(text.find("clock") == std::string::npos);
+                }
             }
             // After a wrong clock the player answers; one of the questions, or the last NO, leads there.
             std::vector<std::string> named = went.asked;
@@ -304,7 +330,7 @@ TEST_CASE("campaign crash: after any write Continue and Go on lead to the furthe
             // The program ends hard once more: the same place, and the run he said YES to is not asked about again. A
             // NO counts only once he has played on, as with the saves.
             const bool agreed = named.size() == yes + 1;
-            const Went again = go_on_in(dir, folder, 0, went.declined);
+            const Went again = go_on_in(dir, folder, 0);
             for (const std::string& text : again.asked) {
                 INFO("again: " << text);
                 const bool about_run = text.find("The clock was wrong once") != std::string::npos;

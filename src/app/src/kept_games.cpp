@@ -1109,6 +1109,11 @@ bool answered_about(const Session& session, std::string_view answers, std::strin
     return answered(session.options.declined_states, what, stamp) || answered(answers, what, stamp);
 }
 
+bool on_the_way_to(const fs::path& file, const fs::path& further) {
+    const SavedState a = look_at(file), b = look_at(further);
+    return a.known && b.known && a.game == b.game && on_the_way(a, b);
+}
+
 std::string settled_by(const Session& session, const fs::path& file, bool named) {
     const SavedState state = look_at(file);
     std::string others, own;
