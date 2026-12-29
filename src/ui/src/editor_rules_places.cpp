@@ -248,8 +248,10 @@ int MapRulesScreen::turns_shown() const {
     for (const Rule& r : rules()) {
         last = std::max({last, r.turn, r.until});
     }
-    constexpr int kFewest = 40;
-    return std::max(kFewest, (last * 11 / 10 + 9) / 10 * 10);
+    // A turn far beyond every game (only by hand) has its mark at the end of the line, with its number beside it
+    // (#2202).
+    constexpr int kFewest = 40, kMost = 9999;
+    return std::max(kFewest, (std::min(last, kMost) * 11 / 10 + 9) / 10 * 10);
 }
 
 namespace {
