@@ -5,6 +5,8 @@
 #include "openmoo2/ui/leaders_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
+#include <vector>
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
@@ -515,5 +517,34 @@ TEST_CASE("leader offer: Classic's keys", "[ui][leaders][classic]") {
         walk.letter(close);
         CHECK(answers == 1);
         CHECK(walk.stack.finished());
+    }
+}
+
+// Seen in the original (2026-12-29, #2349): from Average on the box after a turn closes with HIRE or REJECT, on Tutor
+// and Easy it stays with the answer until a click. The Remake always shows the answer.
+TEST_CASE("leader offer: Classic closes the box with the answer from Average on", "[ui][leaders][classic]") {
+    CHECK(ui::leader_answer_stays(true, 0));
+    CHECK(ui::leader_answer_stays(true, 1));
+    for (int difficulty = 2; difficulty <= 4; ++difficulty) {
+        CHECK_FALSE(ui::leader_answer_stays(true, difficulty));
+        CHECK(ui::leader_answer_stays(false, difficulty));
+    }
+    for (const bool stays : {true, false}) {
+        for (const auto& [at, hires] : {std::pair{render::Point{400, 345}, true}, {render::Point{257, 346}, false}}) {
+            CAPTURE(stays, hires);
+            std::vector<bool> answers;
+            ui::LeaderOfferScreen screen(nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::after_turn, 100, "",
+                                         [&](bool hire) { answers.push_back(hire); });
+            screen.set_shows_answer(stays);
+            ui::InputEvent click;
+            click.type = ui::InputEvent::Type::mouse_down;
+            click.pos = at;
+            CHECK(screen.handle(click).kind == (stays ? ui::Transition::Kind::stay : ui::Transition::Kind::pop));
+            if (stays) {
+                CHECK(answers.empty());
+                CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
+            }
+            CHECK(answers == std::vector<bool>{hires});
+        }
     }
 }
