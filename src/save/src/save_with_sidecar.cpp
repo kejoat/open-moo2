@@ -381,6 +381,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
         }
         out.sidecar = std::move(**sidecar);
         if (out.sidecar->mode == SidecarMode::modern) {
+            out.exported = true;
             out.sidecar->newer_options = sim::newer_options(sim::rule_option_registry(), out.sidecar->options);
             out.sidecar->options = sim::read_saved_options(sim::rule_option_registry(), out.sidecar->options);
         }
@@ -476,7 +477,7 @@ namespace {
 // Whether invader ships that left the map may still count as sent out in this game.
 bool counts_from_before(const LoadedSave& loaded) {
     constexpr std::uint32_t kCountedHomeSince = 9;  // sim::kTurnCalculation of the repair (#1766)
-    return loaded.remake && loaded.mode() == SidecarMode::modern &&
+    return (loaded.remake || loaded.exported) && loaded.mode() == SidecarMode::modern &&
            loaded.sidecar->turn_calculation < kCountedHomeSince;
 }
 
