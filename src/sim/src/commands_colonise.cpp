@@ -393,6 +393,13 @@ CommandResult settlers_wait(TurnState& ts, const TurnRules& rules, PlayerId play
             std::format("empire {} has a free colony slot: the settlers of star {} need an answer", player, star));
     }
     set_star_done(ts, star);
+    // A base that waits keeps its mark, so the next one of a repeat would be built over it and lost (#2282).
+    for (int c = 0; rules.economy.repeat_settlement_base && c < ts.num_colonies; ++c) {
+        if (ts.colonies.i8(c, 0) == static_cast<int>(player) && ts.colonies.u8(c, kColonyBase) != 0 &&
+            ts.planets.u8(ts.colonies.i16(c, 2), 2) == star) {
+            end_base_repeat(ts.colonies, c);
+        }
+    }
     return {.message = std::format("the settlers at star {} wait for a free colony slot", star)};
 }
 

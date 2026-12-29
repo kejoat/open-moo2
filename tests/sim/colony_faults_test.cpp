@@ -1054,6 +1054,23 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
             }
         }
     }
+    SECTION("a base that waits for a free colony record ends the repeat: no second one is built over it") {
+        for (const bool with_option : {false, true}) {
+            CAPTURE(with_option);
+            TurnState s = system({3, 3, 3, 3});  // no record is kept for the empire
+            start_queue(s);
+            const CommandResult no = settle(s, *option, 1);
+            REQUIRE(no.refusal == CommandRefusal::no_free_colony);
+            const CommandResult r = apply_command(
+                s, with_option ? *option : *none,
+                Command{.player = kPlayer, .order = ReadReport{.kind = ReadReport::Kind::no_room, .number = 0}});
+            INFO(r.message);
+            REQUIRE(r.ok());
+            CHECK(s.colonies.u8(0, kBaseReady) == 1);  // it waits for the next turn
+            CHECK(s.colonies.i16(0, kQueue) == (with_option ? kBehind : kColonyBaseBuilding));
+            CHECK(s.colonies.i16(0, kQueue + 2) == (with_option ? -1 : kQueueRepeat));
+        }
+    }
     SECTION("without the mark one base is one base") {
         TurnState s = system({3, 3, 3});
         CHECK(finish(s, *option, {kColonyBaseBuilding, kBehind}) == Queue{kBehind});
