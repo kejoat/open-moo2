@@ -185,6 +185,20 @@ TEST_CASE("name letters: a game keeps its names with data of another language, t
         const app::SaveSlot slot = app::read_save_slot(file, 1, app::names_shown(other->session));
         CHECK(app::data_name(other->session, slot.name) == c.words);
         CHECK(app::data_name(other->session, slot.owner) == c.words + ", " + c.words);
+        // The page LOAD has the file among the others.
+        other->session.save_dir = data;
+        bool listed = false;
+        for (const app::SaveList& list : app::list_saves(other->session)) {
+            for (const app::SaveSlot& one : list.slots) {
+                if (one.file.filename() == file.filename()) {
+                    listed = true;
+                    CHECK(list.kind == app::SaveListKind::others);
+                    CHECK(app::data_name(other->session, one.name) == c.words);
+                }
+            }
+        }
+        CHECK(listed);
+        other->session.save_dir.clear();
         // What the program keeps beside the game follows.
         REQUIRE(other->session.scouts.size() == 1);
         CHECK(other->session.scouts[0].name == scout_name(other->session.save->ships[kShip].name));
@@ -364,7 +378,9 @@ TEST_CASE("name letters: names as long as their fields are turned whole, and not
     bytes[ship + 0x64] = 0;  // a ship there is
     auto game = save::parse_save(bytes, "full");
     REQUIRE(game.has_value());
+    game->before_orders.ships = {{.slot = kShip, .record = game->ships[kShip]}};  // a ship an order took off the map
     app::turn_names(*game, german, english);
+    CHECK(game->before_orders.ships[0].record.name == std::string(16, '\xFC'));
     const auto turned = save::serialize_save(*game, "full");
     INFO((turned ? std::string{} : turned.error().message));
     REQUIRE(turned.has_value());
