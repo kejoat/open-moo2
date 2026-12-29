@@ -69,8 +69,13 @@ Windows and 31 to 33 min instead of 41 to 44 on Linux.
 
 A test that takes many minutes by itself is split into cases that ctest runs side by side (`TEMPLATE_TEST_CASE_SIG` with the
 number of the part, #2337): the end of a run then does not wait for one core. The parts walk exactly what the one case walked.
-Done for the four longest of the run 52431470487 (wrong clocks, the tall colony screen, mods switched on, the rules windows; up
-to 46 min in one case under the sanitizers).
+Done for eight long ones of the run 52431470487 (#2337, #2397: wrong clocks, the tall colony screen, mods switched on, the rules
+windows, wide galaxies, many empires, the two walks of the kept games; up to 46 min in one case under the sanitizers).
+
+The list goes stale with every new long test: it starts last. In that run the sanitizer job took 98 min, 8 of them to build
+(99.9 % from the compiler cache) and 89.5 to test, 16 side by side, 1073 min of test time; at most two tests ran in the last
+23 min, because three long new tests had no line and started 51 to 64 min late. Longest first, the same tests take 67 min, and
+about 61 with the split cases. Then the sum counts: 19 tests of 10 min and more are two fifths of it.
 
 The Windows job builds with 16 compilers (`CMAKE_BUILD_PARALLEL_LEVEL`, was 10): one job of ours runs there at a time, and one compiler
 takes 0.25 GB, the largest seen 0.53 GB, with 24 GB free during a run. The Linux machine has its own setting.
