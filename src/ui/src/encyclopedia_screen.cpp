@@ -26,7 +26,7 @@ constexpr std::int32_t kGutter = 24;     // between two columns, with a line in 
 constexpr std::int32_t kMostText = 560;  // about 90 letters: a longer line is hard to follow
 // A third column needs so much for the picture and the links, and leaves so much for the text.
 constexpr std::int32_t kLeastSide = 200;
-constexpr std::int32_t kLeastText = 300;
+constexpr std::int32_t kLeastText = 290;
 constexpr std::int32_t kSidePercent = 36;     // of what the list leaves
 constexpr std::int32_t kMostPicture = 2;      // times its size
 constexpr std::int32_t kLinkIndent = 14;      // of a link behind its sign
@@ -674,9 +674,11 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     look_at_language();
     look_at_hides();
     if (e.type == InputEvent::Type::key_down) {
+        by_pointer_ = false;
         return key(e);
     }
     if (e.type != InputEvent::Type::mouse_move || e.pos != mouse_) {
+        by_pointer_ = true;
         part_ = BookPart::list;  // the mouse takes the light away, and Enter must not press what is not lit
     }
     mouse_ = e.pos;
@@ -967,7 +969,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     for (std::size_t a = 0; a < kBookAreaCount; ++a) {
         const bool chosen = query_.empty() && a == static_cast<std::size_t>(area_);
         const render::Rect& place = layout_.areas[a];
-        const bool glowing = area_at(mouse_) == static_cast<BookArea>(a);
+        const bool glowing = area_at(pointed()) == static_cast<BookArea>(a);
         if (glowing) {
             book_look::draw_glow(painter, {place.x + 2, place.y - 1, place.w - 4, place.h + 2});
         }
@@ -994,7 +996,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
         // The line under the pointer glows; the open page is lit and has a bar beside it.
         const render::Rect line = list_line(v);
         const bool open_page = shown_[i] == page_;
-        const bool glowing = list_row_at(mouse_) == i;
+        const bool glowing = list_row_at(pointed()) == i;
         if (glowing) {
             book_look::draw_glow(painter, line);
         }
@@ -1024,7 +1026,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 
     draw_picture(surface);
-    const auto link = link_at(mouse_);
+    const auto link = link_at(pointed());
     for (std::size_t v = 0; v < layout_.page_rows; ++v) {
         const std::size_t i = page_scroll_.first() + v;
         const std::int32_t y = layout_.page.y + static_cast<std::int32_t>(v) * kBookLine;

@@ -434,12 +434,13 @@ void TechTreeScreen::draw(Surface& surface) {
             const std::int32_t y = layout_.body.y + static_cast<std::int32_t>(v) * kTreeLine;
             const std::int32_t indent = line.kind == TreeLineKind::field ? 0 : 12;
             // The line under the pointer glows if it leads to a page; its sign still says the state.
-            const bool glowing = open_page_ && line.page && line_at(mouse_) == &line;
+            const bool held = buttons_.active() || scroll_.dragging() || scroll_.pressed_arrow();
+            const bool glowing = !held && open_page_ && line.page && line_at(mouse_) == &line;
             if (glowing) {
                 book_look::draw_glow(painter, {x - 2, y - 1, layout_.column_width - 4, kTreeLine});
             }
             if (!style.mark.empty()) {
-                painter.text(*style.look, {x + 2, y}, style.mark);
+                painter.text(glowing ? book_look::kGlowing : *style.look, {x + 2, y}, style.mark);
             }
             painter.line(glowing ? book_look::kGlowing : *style.look, {x + indent, y},
                          fitted(*style.look, line.text, layout_.column_width - indent - 6));
