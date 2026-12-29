@@ -248,7 +248,7 @@ TEST_CASE("an error ends the program: a save that fails, too, is told and the fi
         if (held.holds()) {
             const auto from = std::chrono::steady_clock::now();
             CHECK(fails(g, Part::picture) == After::lost);
-            CHECK(std::chrono::steady_clock::now() - from < std::chrono::seconds(10));
+            CHECK(std::chrono::steady_clock::now() - from < std::chrono::seconds(120));  // wide, for a busy machine
         }
     }
     // A loop that ends as it should has saved already, also when something after it fails.

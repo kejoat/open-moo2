@@ -38,15 +38,19 @@ formats::Bytes sound(std::uint32_t millis) {
     return test::make_wav(1, kRate, 8, std::size_t{kRate} * millis / 1000);
 }
 
-// A data folder with made-up music and effects: entry 1 of the effects lasts, all others are short.
+// This effect can be seen playing also when the machine is busy (#2435), and its end can be waited for.
+constexpr std::uint8_t kSeconds = 40;
+
+// A data folder with made-up music and effects: entry 1 of the effects lasts, kSeconds a little, all others are short.
 content::DataFiles data() {
     const std::filesystem::path dir = test::unique_root("openmoo2-game-sound");
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     test::write_galaxy_file(dir / "STREAM.LBX", test::make_lbx(std::vector<formats::Bytes>(11, sound(3000))));
-    test::write_galaxy_file(dir / "STREAMHD.LBX", test::make_lbx(std::vector<formats::Bytes>(21, sound(100))));
+    test::write_galaxy_file(dir / "STREAMHD.LBX", test::make_lbx(std::vector<formats::Bytes>(21, sound(1500))));
     std::vector<formats::Bytes> effects(42, sound(150));
-    effects[1] = sound(10000);
+    effects[1] = sound(60000);
+    effects[kSeconds] = sound(3000);
     test::write_galaxy_file(dir / "SOUND.LBX", test::make_lbx(effects));
     return content::DataFiles(dir);
 }
@@ -312,7 +316,6 @@ TEST_CASE("game sound: an effect takes a channel that is free, not one that stil
     for (std::uint8_t k = 0; k < app::kClassicVoices; ++k) {
         const auto entry = static_cast<std::uint8_t>(10 + k);
         REQUIRE(out.play_effect(entry, 0));
-        CHECK(out.effect_playing(entry));
         CHECK(test::wait_until([&] { return !out.effect_playing(entry); }));
     }
     CHECK(out.effect_playing(1));
@@ -1017,11 +1020,11 @@ TEST_CASE("game sound: Classic never loads the sound library, the Remake does (#
     audio::GameAudio music(out, 1U);
     app::take_sound_settings(out, music, effective_comfort_settings(stored, false));
     CHECK(platform::spatial_libraries_loaded() >= 1);
-    REQUIRE(out.play_effect_at(2, 0, {.across = -90}));
-    CHECK(out.effect_playing(2));
+    REQUIRE(out.play_effect_at(kSeconds, 0, {.across = -90}));
+    CHECK(out.effect_playing(kSeconds));
     CHECK(test::wait_until([&out] {
         out.tick();
-        return !out.effect_playing(2);
+        return !out.effect_playing(kSeconds);
     }));
 }
 

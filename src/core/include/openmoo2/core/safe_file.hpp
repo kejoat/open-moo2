@@ -99,7 +99,10 @@ private:
 // patiently) calls `next` instead; false = the patience is over. So a test counts tries and does not depend on a clock.
 class InsteadOfWaiting {
 public:
+    using Until = std::chrono::steady_clock::time_point;
     explicit InsteadOfWaiting(std::function<bool()> next);
+    // `next` also hears until when the program would have waited: whoever has no patience names a moment that is over.
+    explicit InsteadOfWaiting(std::function<bool(Until)> next);
     ~InsteadOfWaiting();
     InsteadOfWaiting(const InsteadOfWaiting&) = delete;
     InsteadOfWaiting& operator=(const InsteadOfWaiting&) = delete;
@@ -107,7 +110,7 @@ public:
     InsteadOfWaiting& operator=(InsteadOfWaiting&&) = delete;
 
 private:
-    std::function<bool()> next_;
+    std::function<bool(Until)> next_;
 };
 
 // For tests only: as long as one lives, `then` is called each time a file has got its new content, with its name. So a

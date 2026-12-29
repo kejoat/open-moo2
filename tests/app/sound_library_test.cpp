@@ -36,14 +36,15 @@ namespace {
 constexpr std::uint32_t kRate = 22050;
 constexpr std::uint32_t kTone = 200;  // waves a second
 
-// Effects of one second: a loud, low tone.
-content::DataFiles tones() {
+// Effects of so many seconds: a loud, low tone.
+content::DataFiles tones(std::uint32_t seconds = 1) {
     const std::filesystem::path dir = test::unique_root("openmoo2-sound-library");
     std::filesystem::create_directories(dir);
-    formats::Bytes wave = test::make_wav(1, kRate, 8, kRate);
-    for (std::size_t i = 0; i < kRate; ++i) {
+    const std::size_t count = std::size_t{kRate} * seconds;
+    formats::Bytes wave = test::make_wav(1, kRate, 8, count);
+    for (std::size_t i = 0; i < count; ++i) {
         const double at = 2.0 * std::numbers::pi * kTone * static_cast<double>(i) / kRate;
-        wave[wave.size() - kRate + i] = static_cast<std::uint8_t>(std::lround(128.0 + 100.0 * std::sin(at)));
+        wave[wave.size() - count + i] = static_cast<std::uint8_t>(std::lround(128.0 + 100.0 * std::sin(at)));
     }
     test::write_galaxy_file(dir / "SOUND.LBX", test::make_lbx(std::vector<formats::Bytes>(42, wave)));
     return content::DataFiles(dir);
@@ -133,7 +134,7 @@ TEST_CASE("sound library: silent in the background, the echo that still rings, t
     }
     const std::filesystem::path dir = test::unique_root("openmoo2-echo-away");
     std::filesystem::create_directories(dir);
-    content::DataFiles files = tones();
+    content::DataFiles files = tones(20);  // it still sounds when it is stopped, also on a busy machine
     REQUIRE(files.error().empty());
     for (const bool away : {false, true}) {
         CAPTURE(away);
@@ -207,7 +208,7 @@ TEST_CASE("sound library: one that refuses is given up, and the next sound has o
         SKIP("the stand-in is not beside this program");
     }
     const test::SilentDevice device;
-    content::DataFiles files = tones();
+    content::DataFiles files = tones(3);
     REQUIRE(files.error().empty());
     const audio::PcmFormat point{kRate, 1, audio::SampleKind::f32};
     const audio::EffectPlace left{.across = -70};

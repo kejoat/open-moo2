@@ -7,11 +7,11 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "../work_time.hpp"
 #include "openmoo2/core/log.hpp"
 
 using namespace openmoo2::sim;
@@ -465,9 +465,7 @@ TEST_CASE("mission: goals that reach each other are looked at once before the fi
     m.triggers.push_back({.when = is(Kind::turn_reached, -1, 0),
                           .then = {{.kind = Order::end_goal, .index = 0, .state = GoalState::reached}}});
     MissionState state = start_mission(m, {});
-    const auto start = std::chrono::steady_clock::now();
-    (void)begin_mission(*s, m, state, nullptr);
-    CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 5.0);
+    CHECK(openmoo2::test::worked_seconds_of([&] { (void)begin_mission(*s, m, state, nullptr); }) < 5.0);
     CHECK(state.result.empty());
     CHECK(state.triggers[0].times == 1);  // it does not end the map, so it happens at once
     CHECK(state.goals.back().state == GoalState::reached);

@@ -214,7 +214,7 @@ TEST_CASE("safe file: whoever makes a file first has it, the others leave it (#1
                 }
                 if (!create_file(file, bytes_of(content))) {
                     // As the program reads it: Windows holds a file for a moment while it gets its name.
-                    if (auto text = read_file_text(file, 100'000, kPatience)) {
+                    if (auto text = read_file_text(file, 100'000, std::chrono::seconds{60})) {
                         seen[static_cast<std::size_t>(p)] = std::move(*text);
                     }
                 }

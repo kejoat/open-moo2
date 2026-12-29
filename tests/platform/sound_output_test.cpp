@@ -39,6 +39,9 @@ std::vector<std::uint8_t> loud(std::uint32_t rate, std::uint32_t pitch) {
     return out;
 }
 
+// Two minutes: it plays on while the test does something else, and on a busy machine that can take a while (#2435).
+constexpr std::size_t kLong = std::size_t{22050} * 120;
+
 }  // namespace
 
 TEST_CASE("sound output: 33 loud streams reach the card without being cut off", "[platform][audio]") {
@@ -86,12 +89,12 @@ TEST_CASE("sound output: a stream alone, its volume and its end, and the connect
     CHECK_FALSE(music->is_clock());
     REQUIRE(music->open({22050, 1}));
     CHECK(music->set_gain(40));
-    music->queue(std::vector<std::uint8_t>(22050 * 20, 0x80));
+    music->queue(std::vector<std::uint8_t>(kLong, 0x80));
     REQUIRE(effect->open({11025, 2}));
     effect->queue(std::vector<std::uint8_t>(2205, 0x80));
     CHECK(test::wait_until([&] { return effect->queued_bytes() == 0; }));  // it has been played
-    CHECK(music->queued_bytes() > 22050 * 10);
-    CHECK(test::wait_until([&] { return music->queued_bytes() < 22050 * 20; }));
+    CHECK(music->queued_bytes() > kLong / 2);
+    CHECK(test::wait_until([&] { return music->queued_bytes() < kLong; }));
     effect->close();
     CHECK_FALSE(effect->is_clock());
     CHECK(music->is_clock());
@@ -113,7 +116,7 @@ TEST_CASE("sound output: another device is taken while something plays, and one 
     CHECK_FALSE(output.lost());
     REQUIRE(music->open({22050, 1}));  // the default
     CHECK_FALSE(output.lost());        // it was never on the chosen one, so nothing is lost when any device goes
-    music->queue(std::vector<std::uint8_t>(22050 * 20, 0x80));
+    music->queue(std::vector<std::uint8_t>(kLong, 0x80));
     const auto effect = output.stream();
     REQUIRE(effect->open({22050, 1}));
     effect->queue(std::vector<std::uint8_t>(22050, 0x80));
@@ -125,12 +128,12 @@ TEST_CASE("sound output: another device is taken while something plays, and one 
         CHECK(music->is_clock());
         CHECK(effect->is_clock());
         CHECK_FALSE(output.lost());
-        CHECK(music->queued_bytes() > before - 11025);  // nothing is lost
+        CHECK(music->queued_bytes() > before - kLong / 12);  // nothing is lost
         const std::size_t there = music->queued_bytes();
         CHECK(test::wait_until([&] { return music->queued_bytes() < there; }));  // and it goes on
     }
     CHECK(test::wait_until([&] { return effect->queued_bytes() == 0; }));
-    CHECK(music->queued_bytes() > 22050 * 10);
+    CHECK(music->queued_bytes() > kLong / 2);
 }
 
 TEST_CASE("sound output: a sound with a place reaches the card as loud as it should, at every volume (#1878)",
