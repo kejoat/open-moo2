@@ -9,6 +9,7 @@ openmoo2_add_module(platform
         src/audio_device.cpp
         src/audio_stream.cpp
         src/sound_trial.cpp
+        src/changed_parts.cpp
         src/dialogs.cpp
         src/display_control.cpp
         src/display_plan.cpp

@@ -9,7 +9,7 @@ namespace {
 
 constexpr double kUsual = 60;                            // a monitor that tells no rate
 constexpr std::chrono::milliseconds kStall{250};         // longer = the PC slept or the window stood still
-constexpr std::chrono::microseconds kMostMargin{2'000};  // for the drawing itself
+constexpr std::chrono::microseconds kMostMargin{3'000};  // for the drawing, and for a clock that wakes late
 
 }  // namespace
 
@@ -34,7 +34,7 @@ EvenPace::Clock::time_point EvenPace::due() const noexcept {
     if (by_clock()) {
         return slot_ + (turns_ * turn_);
     }
-    return last_ + (turns_ * turn_) - std::min<Clock::duration>(kMostMargin, turn_ / 3);
+    return last_ + (turns_ * turn_) - std::min<Clock::duration>(kMostMargin, turn_ / 2);
 }
 
 EvenPace::Clock::time_point EvenPace::not_before() const noexcept {

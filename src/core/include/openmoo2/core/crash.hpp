@@ -16,11 +16,13 @@
 // Limits (best effort): the report is written from inside the crashing process. The safe sections (header, scopes,
 // raw stack addresses, log lines) use no heap and no blocking locks and are written first, unbuffered, so they
 // survive if a later step fails; symbol resolution (cpptrace) and the app info callback allocate and may fail after
-// heap corruption. POSIX stack overflows are only caught on threads that called install() (sigaltstack is
-// per-thread). Under AddressSanitizer, ASan reports memory faults itself before this handler runs.
+// heap corruption. Stack overflows are only caught on the thread that called install() and on those with a
+// ThreadCover (the room for the report is per thread). Under AddressSanitizer, ASan reports memory faults itself before
+// this handler runs.
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -44,6 +46,21 @@ struct Options {
 // Installs the handlers (once per process) or replaces the options of an earlier install(). Returns false and
 // logs an ERROR if neither the report directory nor the spare one can be created.
 bool install(const Options& options, std::string* error = nullptr);
+
+// Keeps room for a report about an overflow of the calling thread's stack, for as long as it lives there.
+class ThreadCover {
+public:
+    ThreadCover();
+    ThreadCover(const ThreadCover&) = delete;
+    ThreadCover& operator=(const ThreadCover&) = delete;
+    ThreadCover(ThreadCover&&) = delete;
+    ThreadCover& operator=(ThreadCover&&) = delete;
+    ~ThreadCover();
+
+private:
+    struct Room;
+    std::unique_ptr<Room> room_;  // the handler's own stack; Windows keeps a part of the thread's
+};
 
 // Writes a report now without terminating (e.g. after a FATAL error). Returns the report path, empty on failure. No
 // minidump: the error was caught, so the stack it would show is gone, and it holds the player's folders.

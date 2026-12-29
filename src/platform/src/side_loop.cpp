@@ -6,6 +6,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/run_on_stack.hpp"
 
@@ -192,7 +193,10 @@ bool SideLoop::run(const Work& loop, const Window& window) {
     try {
         thread = std::thread([&] {
             try {
-                why = run_on_stack(kLoopStack, loop);
+                why = run_on_stack(kLoopStack, [&] {
+                    const crash::ThreadCover cover;
+                    loop();
+                });
             } catch (...) {
                 thrown = std::current_exception();
             }
