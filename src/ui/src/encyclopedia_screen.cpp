@@ -12,6 +12,7 @@
 #include "metal_list.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/book_buttons.hpp"
 #include "openmoo2/ui/text_input.hpp"
 #include "text_edit_draw.hpp"
 
@@ -21,7 +22,6 @@ namespace {
 // Sizes of the window.
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
-constexpr std::int32_t kButtonWidth = 130;
 constexpr std::int32_t kGutter = 24;     // between two columns, with a line in its middle
 constexpr std::int32_t kMostText = 560;  // about 90 letters: a longer line is hard to follow
 // A third column needs so much for the picture and the links, and leaves so much for the text.
@@ -212,10 +212,10 @@ EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& 
     if (text >= kLeastText) {
         l.side = {page_x + text + kGutter, top, width - text - kGutter, page_h};
     }
-    const std::int32_t middle = l.panel.rect().w / 2;
-    l.back = l.panel.button(middle - kButtonWidth - 30, kButtonWidth);
-    l.tree = l.panel.button(middle, kButtonWidth);
-    l.close = l.panel.button(middle + kButtonWidth + 30, kButtonWidth);
+    const BookButtons buttons = book_buttons(l.panel);
+    l.back = buttons.back;
+    l.tree = buttons.centre;
+    l.close = buttons.close;
     return l;
 }
 

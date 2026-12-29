@@ -3,6 +3,7 @@
 // The encyclopedia (#305): the book's lists and search, the window's links, history and keys, the key and the switch.
 // No game data: without pictures the window works the same and draws nothing.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
@@ -483,6 +484,42 @@ TEST_CASE("technology tree: Close closes it and the window below, a page over it
     CHECK(*flag);
 }
 
+TEST_CASE(
+    "encyclopedia and tree: the button to and fro stands in the middle, Back and Close at the same places (#2413)",
+    "[ui][book][wide]") {
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{854, 480}, render::Size{1280, 540}}) {
+        CAPTURE(canvas.w);
+        const ui::EncyclopediaLayout book = ui::encyclopedia_layout(canvas);
+        const ui::TreeLayout tree = ui::tree_layout(canvas, 8);
+        CHECK(book.tree == tree.pages);
+        CHECK(book.back == tree.back);
+        CHECK(book.close == tree.close);
+        CHECK(2 * tree.pages.x + tree.pages.w == canvas.w);
+        // In a row with room between them, and the same room at both sides.
+        const std::array row{tree.back, tree.left, tree.pages, tree.right, tree.close};
+        CHECK(row.front().x >= 20);
+        for (std::size_t b = 1; b < row.size(); ++b) {
+            CHECK(row[b].x - (row[b - 1].x + row[b - 1].w) >= 14);  // two recesses of 6 pixels fit
+        }
+        CHECK(row.front().x + row.back().x + row.back().w == canvas.w);
+        CHECK(row[1].x + row[3].x + row[3].w == canvas.w);
+        CHECK(row[1].w < row[2].w / 2);
+    }
+}
+
+TEST_CASE("technology tree: Back goes one step back and closes nothing else (#2413)", "[ui][book]") {
+    const auto flag = std::make_shared<bool>(false);
+    ui::TechTreeScreen tree(nullptr, std::vector<ui::TreeBranch>(8), Language::english, {}, flag);
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.pos = {tree.layout().back.x + 3, tree.layout().back.y + 3};
+    e.type = ui::InputEvent::Type::mouse_down;
+    CHECK(tree.handle(e).kind == Kind::stay);
+    e.type = ui::InputEvent::Type::mouse_up;
+    CHECK(tree.handle(e).kind == Kind::pop);
+    CHECK_FALSE(*flag);
+}
+
 TEST_CASE("encyclopedia: the keys of the German umlauts type into the search", "[ui][book]") {
     ui::EncyclopediaScreen s(nullptr, book(), Language::german);
     ui::InputEvent e = key(ui::Key::other, static_cast<char>(0xFC));
@@ -666,9 +703,9 @@ TEST_CASE("technology tree with keys: every line with a page, the buttons (#1970
     CHECK(tree.first_branch() == 0);  // round the end
     walk.press({Key::end, Key::enter});
     CHECK(opened == 39);
-    // RIGHT stays lit at the end of the tree, and nothing else happens there.
+    // > stays lit at the end of the tree, and nothing else happens there.
     walk.to_area(1);
-    walk.press({Key::right, Key::right});
+    walk.press({Key::right, Key::right, Key::right});  // from Back over < and Pages
     for (int n = 0; n < 12; ++n) {
         walk.press_quickly(Key::enter);
     }
