@@ -416,6 +416,84 @@ TEST_CASE("editor, goals and events: the same with the keys alone, in the extend
     }
 }
 
+TEST_CASE("editor, goals and events: the search of a list takes the umlauts", "[ui][editor][rules]") {
+    RulesDesk d({1280, 720}, Language::german);
+    d.hit(kAddCondition);
+    const auto umlaut = [&](int latin1, bool shift) {
+        InputEvent e;
+        e.key = Key::other;
+        e.character = static_cast<char>(latin1);
+        e.shift = shift;
+        d.fields.stack.handle(e);
+    };
+    const auto offers = [&](std::string_view title) {
+        const auto& all = d.page->rows();
+        return std::ranges::find(all, title, &MapRulesScreen::Row::text) != all.end();
+    };
+    for (const bool capital : {false, true}) {
+        d.fields.type("f");
+        umlaut(0xFC, capital);
+        d.fields.type("hren");
+        CHECK(offers("Zwei Reiche führen Krieg"));
+        for (int n = 0; n < 4; ++n) {
+            d.fields.key(Key::backspace);
+        }
+        d.fields.key(Key::backspace);  // the umlaut goes whole
+        d.fields.type("hr");
+        CHECK_FALSE(offers("Zwei Reiche führen Krieg"));  // "fhr" stands in none
+        for (int n = 0; n < 3; ++n) {
+            d.fields.key(Key::backspace);
+        }
+        CHECK(offers("Zwei Reiche führen Krieg"));
+    }
+}
+
+TEST_CASE("editor, goals and events: what the simple view cannot change is closed for the mouse, too",
+          "[ui][editor][rules]") {
+    RulesDesk d({1280, 720});
+    auto& work = *d.desk->work;
+    const editor::Form& colonies = *editor::condition_form("colonies");
+    const editor::Path when{std::string{"goals"}, std::size_t{1}, std::string{"when"}};
+    const auto change = [&](const auto& make) { REQUIRE(work.change_rules("s", "map", make).fault.en.empty()); };
+    change([&](const editor::RuleEdit& e) { return e.add_goal(colonies); });
+    change([&](const editor::RuleEdit& e) { return e.add_field(when, *colonies.slot("place")); });
+    d.take(d.short_of(1));
+    const auto word = [&](std::string_view member) {
+        for (const editor::RuleLine& line : d.rules().at(1).lines) {
+            for (const editor::RulePiece& p : line.pieces) {
+                if (p.slot != nullptr && p.slot->member == member) {
+                    return p.text;
+                }
+            }
+        }
+        FAIL_CHECK("no field " << member);
+        return std::string{};
+    };
+    const std::size_t steps = work.document().steps();
+    d.hit(d.field(word("place")));
+    CHECK_FALSE(d.shows(kOpenList));
+    CHECK_FALSE(d.shows(kDropField));
+    d.fields.click(star_map_at(work.galaxy(), d.at(kMap).rect, 11));
+    CHECK(work.document().steps() == steps);
+    // A number for each level: only the way back to one number.
+    change([&](const editor::RuleEdit& e) { return e.set_levels(when, *colonies.slot("count"), true); });
+    d.hit(d.field(word("count")));
+    CHECK_FALSE(d.shows(kLess));
+    CHECK_FALSE(d.shows(kMore));
+    CHECK(d.shows(kByLevel));
+}
+
+TEST_CASE("editor, goals and events: Delete on a word of the head takes no condition", "[ui][editor][rules]") {
+    RulesDesk d({1280, 720});
+    d.hit(kExtended);
+    d.take(d.short_of(0));
+    const std::size_t rules = d.rules().size(), steps = d.desk->work->document().steps();
+    d.to(d.field("must"));
+    d.fields.key(Key::del);
+    CHECK(d.rules().size() == rules);
+    CHECK(d.desk->work->document().steps() == steps);
+}
+
 TEST_CASE("editor, goals and events: a mark is pulled to another turn, in one step, and let go",
           "[ui][editor][rules]") {
     using Type = InputEvent::Type;

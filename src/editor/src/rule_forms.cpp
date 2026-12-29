@@ -176,18 +176,18 @@ std::vector<Form> make_conditions() {
     add({.name = "contact",
          .group = empires,
          .title = {"Two empires know each other", "Zwei Reiche kennen sich"},
-         .sentence = {"{who} has met {whom}", "{who} kennt dieses Reich: {whom}"},
+         .sentence = {"{who} has met {whom}", "{who} kennt dieses Reich: {whom:a}"},
          .slots = {who(), whom()}});
     add({.name = "treaty",
          .group = empires,
          .title = {"Two empires have a treaty", "Zwei Reiche haben einen Vertrag"},
-         .sentence = {"{who} has {treaty} with {whom}", "{who} hat {treaty} mit: {whom}"},
+         .sentence = {"{who} has {treaty} with {whom}", "{who} hat {treaty} mit {whom:d}"},
          .slots = {who(), treaty(false), whom()},
          .simple = true});
     add({.name = "war",
          .group = empires,
          .title = {"Two empires are at war", "Zwei Reiche führen Krieg"},
-         .sentence = {"{who} is at war with {whom}", "{who} führt Krieg gegen: {whom}"},
+         .sentence = {"{who} is at war with {whom}", "{who} führt Krieg gegen {whom:a}"},
          .slots = {who(), whom()},
          .simple = true});
     add({.name = "eliminated",
@@ -288,13 +288,13 @@ std::vector<Form> make_conditions() {
          .group = battles,
          .title = {"Somebody loses ships", "Jemand verliert Schiffe"},
          .sentence = {"{who} has lost {count}[ to {whom}][, {hull}]",
-                      "{who} hat verloren: {count}[, an: {whom}][, {hull}]"},
+                      "{who} hat verloren: {count}[, an {whom:d}][, {hull}]"},
          .slots = {who(), count(kShip, kShips), against({"to whom", "an wen"}), hull()}});
     add({.name = "ships_destroyed",
          .group = battles,
          .title = {"Somebody destroys ships", "Jemand zerstört Schiffe"},
          .sentence = {"{who} has destroyed {count}[ of {whom}][, {hull}]",
-                      "{who} hat zerstört: {count}[, von: {whom}][, {hull}]"},
+                      "{who} hat zerstört: {count}[, von {whom:d}][, {hull}]"},
          .slots = {who(), count(kShip, kShips), against({"whose", "wessen"}), hull()}});
     add({.name = "beat_guardian",
          .group = battles,
@@ -350,7 +350,7 @@ std::vector<Form> make_conditions() {
         add(std::move(form));
     };
     spying("thefts", {"Somebody steals knowledge", "Jemand stiehlt Wissen"},
-           {"{who} has stolen {count}[ from {whom}]", "{who} hat gestohlen: {count}[, von: {whom}]"},
+           {"{who} has stolen {count}[ from {whom}]", "{who} hat gestohlen: {count}[, von {whom:d}]"},
            {"technology", "Technologie"}, {"technologies", "Technologien"}, true);
     spying("spies_lost", {"Somebody loses spies", "Jemand verliert Spione"},
            {"{who} has lost {count}", "{who} hat verloren: {count}"}, kSpy, kSpies, false);
@@ -405,7 +405,7 @@ std::vector<Form> make_effects() {
     add({.name = "message",
          .group = story,
          .title = {"The player reads something", "Der Spieler liest etwas"},
-         .sentence = {"the player reads[, from {from}]: {text}", "der Spieler liest[, von {from}]: {text}"},
+         .sentence = {"the player reads[, from {from}]: {text}", "der Spieler liest[, von {from:d}]: {text}"},
          .slots = {{.member = "from",
                     .kind = SlotKind::empire,
                     .ask = {"Who writes it?", "Wer schreibt es?"},
@@ -569,13 +569,13 @@ std::vector<Form> make_effects() {
     add({.name = "set_treaty",
          .group = empires,
          .title = {"Two empires sign a treaty", "Zwei Reiche schließen Verträge"},
-         .sentence = {"{who} has {treaty} with {whom} from now on", "{who} hat ab jetzt {treaty} mit: {whom}"},
+         .sentence = {"{who} has {treaty} with {whom} from now on", "{who} hat ab jetzt {treaty} mit {whom:d}"},
          .slots = {who(), treaty(true), whom()},
          .simple = true});
     add({.name = "declare_war",
          .group = empires,
          .title = {"Somebody declares war", "Jemand erklärt Krieg"},
-         .sentence = {"{who} declares war on {whom}", "{who} erklärt Krieg gegen: {whom}"},
+         .sentence = {"{who} declares war on {whom}", "{who} erklärt {whom:d} den Krieg"},
          .slots = {who(), whom()},
          .about = About::rival,
          .simple = true});
@@ -583,7 +583,7 @@ std::vector<Form> make_effects() {
          .group = empires,
          .title = {"War or peace stays", "Krieg oder Frieden bleibt"},
          .sentence = {"between {who} and {whom} nothing changes for {turns}",
-                      "zwischen {who} und {whom} ändert sich nichts, {turns} lang"},
+                      "zwischen {who:d} und {whom:d} ändert sich nichts, {turns} lang"},
          .slots = {who(), whom(), amount("turns", kTurn, kTurns, 20, {"For how long?", "Wie lange?"})}});
     add({.name = "change_relation",
          .group = empires,

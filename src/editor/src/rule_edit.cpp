@@ -768,6 +768,8 @@ RuleResult RuleEdit::add_event(EventCard card) const {
     const auto at_home = [&](JsonValue& ships) {
         if (std::string place = step.place_at(home); !place.empty()) {
             put(ships, "place", text_value(place));
+        } else {
+            take(ships, "place");  // the home is not known here: the author says where, not the first place of the list
         }
     };
     switch (card) {
@@ -955,7 +957,8 @@ RuleResult RuleEdit::remove(const Path& outer) const {
     }
     const auto at = number_at_end(outer);
     if (!at) {  // the only condition: the whole goes with it
-        return outer.size() == 3 ? remove(parent_of(outer, 1)) : not_there();
+        // So does what a "not" turns round: it cannot stand without it.
+        return outer.size() == 3 || is_named(outer.back(), "not") ? remove(parent_of(outer, 1)) : not_there();
     }
     const Path list = parent_of(outer, 1);
     JsonValue& items = *inside(step.map, list);

@@ -469,6 +469,74 @@ TEST_CASE("rules: the guide and the page work on the same map", "[editor][rules]
     CHECK(work->plan().rivals.back().home == home);
 }
 
+TEST_CASE("rules: a place at a home follows that opponent when another one is taken away", "[editor][rules]") {
+    const auto work = new_work();
+    Plan to = work->plan();
+    to.rivals.push_back({.id = "rival_2", .race = 3});
+    REQUIRE(work->change("two", to).empty());
+    const Slot& seen = *effect_form("reveal_star")->slot("place");
+    const auto sees = [](std::size_t n) {
+        return Path{std::string{"triggers"}, n, std::string{"then"}, std::size_t{0}};
+    };
+    for (const std::size_t seat : {std::size_t{1}, std::size_t{2}}) {
+        step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("reveal_star")); });
+        const int home = home_of(work->galaxy(), static_cast<int>(seat));
+        step(*work, [&](const RuleEdit& e) { return e.set_star(sees(seat - 1), seen, home); });
+    }
+    const auto star = [&](std::size_t n) {
+        const std::string id = work->document().find(in_file(*work, sees(n)))->find("place")->string;
+        const auto& places = work->plan().places;
+        const auto at = std::ranges::find(places, id, &Site::id);
+        REQUIRE(at != places.end());
+        return at->star;
+    };
+    to = work->plan();
+    to.rivals.erase(to.rivals.begin());  // the second one moves up to the seat of the first
+    REQUIRE(work->change("one", to).empty());
+    CHECK(star(1) == home_of(work->galaxy(), 1));  // still at the second one's home
+    CHECK(star(0) != home_of(work->galaxy(), 1));  // the home that went is an ordinary star, not the other one's
+    CHECK(work->galaxy().stars[static_cast<std::size_t>(star(0))].home < 0);
+    playable(work->document());
+}
+
+TEST_CASE("rules: an attack or help on a galaxy that is not known leaves its place to the author", "[editor][rules]") {
+    for (const EventCard card : {EventCard::attack, EventCard::help}) {
+        const auto work = new_work();
+        step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("reveal_star")); });  // a first place
+        step(*work, [&](const RuleEdit&) { return RuleEdit{work->document(), kMap, nullptr}.add_event(card); });
+        const std::size_t ships = card == EventCard::attack ? 1 : 0;
+        const Path made{std::string{"triggers"}, std::size_t{1}, std::string{"then"}, ships};
+        const JsonValue* part = work->document().find(in_file(*work, made));
+        REQUIRE(part != nullptr);
+        CHECK(part->find("do")->string == "create_ships");
+        CHECK(part->find("place") == nullptr);
+    }
+}
+
+TEST_CASE("rules: German sentences put the player into their case", "[editor][rules]") {
+    const auto work = new_work("de");
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::attack); });
+    const std::string attack = said(rules(*work, true).back());
+    INFO(attack);
+    CHECK(attack.find("erklärt dem Spieler den Krieg") != std::string::npos);
+}
+
+TEST_CASE("rules: what a \"not\" turns round goes with its line, inside a group of one, too", "[editor][rules]") {
+    const auto work = new_work();
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const Path when{std::string{"triggers"}, std::size_t{0}, std::string{"when"}};
+    step(*work, [&](const RuleEdit& e) { return e.turn_round(when); });
+    const Path turned{when[0], when[1], when[2], std::string{"not"}};
+    step(*work, [&](const RuleEdit& e) { return e.group(turned); });
+    const Rule event = rules(*work).back();
+    const auto line = std::ranges::find(event.lines, LineKind::condition, &RuleLine::kind);
+    REQUIRE(line != event.lines.end());
+    const std::size_t before = rules(*work).size();
+    step(*work, [&](const RuleEdit& e) { return e.remove(line->outer); });
+    CHECK(rules(*work).size() == before - 1);  // it was the only condition: the event goes with it
+    playable(work->document());
+}
+
 TEST_CASE("rules: an event that wins the map is enough for a victory, a goal there must be", "[editor][rules]") {
     const auto work = new_work();
     Plan to = work->plan();
