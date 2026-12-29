@@ -1080,3 +1080,43 @@ TEST_CASE("campaign runs: two players at one computer see whose run it is (#2367
         CHECK(named[i] == (i < named.size() / 2 ? "Ada, " : "Bo, ") + alone[i]);
     }
 }
+
+TEST_CASE("campaign runs: a run that is refused is not promised an end in the list (#2429, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-refused");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());  // not in the folder of the campaigns
+        p.read();
+        p.end_map("won");
+        p.read();
+    }
+    const std::vector<fs::path> files = run_files(folder.saves());
+    REQUIRE(files.size() == 1);
+    const auto summary = [&](Language language) {
+        StoryProgram p{dir, folder.saves(), language};
+        const auto& rows = list_of(p).rows();
+        REQUIRE(rows.size() == 1);
+        return rows.front().summary;
+    };
+    CHECK(summary(Language::english).find("to its end") != std::string::npos);
+    CHECK(summary(Language::german).find("zu Ende spielen") != std::string::npos);
+    // The same run with files that are no campaign.
+    const std::string bytes = content_of(files.front());
+    auto run = campaign::read_run_file(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+    REQUIRE(run.has_value());
+    run->files = {1, 2, 3};
+    const std::vector<std::uint8_t> refused = campaign::write_run_file(*run);
+    std::ofstream(files.front(), std::ios::binary) << std::string(refused.begin(), refused.end());
+    CHECK(summary(Language::english).find("cannot play the campaign of this run") != std::string::npos);
+    CHECK(summary(Language::german).find("nicht mehr spielen") != std::string::npos);
+    // Beside another run of it that can go on the promise is right, whichever was played last.
+    std::ofstream(folder.saves() / "RUN-OTHER.omrun", std::ios::binary) << bytes;
+    CHECK(summary(Language::english).find("to its end") != std::string::npos);
+    test::make_older(folder.saves() / "RUN-OTHER.omrun", std::chrono::minutes{5});
+    CHECK(summary(Language::english).find("to its end") != std::string::npos);
+}
