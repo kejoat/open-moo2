@@ -190,6 +190,11 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
     if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt || pressed.none()) {
         return event;
     }
+    // F1 on a settings page explains the page, whatever the player has put on the key: it must not save over the
+    // quick save there.
+    if (screen == "settings" && event.key == Key::function && event.number == 1 && !event.shift) {
+        return event;
+    }
     const bool shifted = pressed.kind == KeyChord::Kind::character && pressed.shift;
     const bool typed = pressed.kind == KeyChord::Kind::character || pressed.kind == KeyChord::Kind::space;
     const std::string_view closes = window_action(screen);

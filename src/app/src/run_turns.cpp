@@ -289,7 +289,7 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     }
     auto jump = [&session, &map](const TurnEvent& event) { return jump_to_place(session, map, event); };
     auto changed = [&session](std::uint8_t mask) { session.log_filter = mask; };
-    std::vector<TurnEvent> events = session.log.newest_first(kFilterAll);
+    std::vector<TurnEvent> events = logged_messages(session);
     const auto view = session_galaxy_view(session);
     for (TurnEvent& event : events) {
         if (view) {

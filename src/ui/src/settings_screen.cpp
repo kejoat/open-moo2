@@ -216,6 +216,7 @@ void SettingsScreen::changed() {
 void SettingsScreen::restore_defaults() {
     OPENMOO2_LOG_DEBUG("ui", "settings: defaults restored");
     values_ = defaults();
+    values_ = defaults();  // once more: a default may have unlocked a row of this page (speakers, music from behind)
     for (const SettingRow& row : list_.rows) {
         if (row.standard && !locked(row) && row.get(values_) != *row.standard) {
             row.set(values_, *row.standard);

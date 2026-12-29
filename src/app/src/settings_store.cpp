@@ -100,6 +100,18 @@ fs::path behind_links(const fs::path& file) {
     return file;
 }
 
+// The folder whose lock stands for `file`: that of the file which is written, so that a program that names a link and
+// one that names its target wait for each other.
+fs::path lock_folder(const fs::path& file) {
+    std::error_code ec;
+    const fs::path target = behind_links(file);
+    const fs::path whole = fs::absolute(target, ec);  // a bare name has no folder of its own
+    return (ec ? target : whole).parent_path();
+}
+
+// Why nothing is written while another still has the folder: it would be made from what was read beside its writing.
+constexpr std::string_view kBusy = "another OpenMOO2 is still writing there";
+
 // Replaces `file` through a temporary file; the error text, empty on success.
 std::string write_text(const fs::path& file, const std::string& text) {
     std::error_code ec;
@@ -262,7 +274,7 @@ std::string file_beside(const ConfigLocation& at) {
 // Reads a configuration file; what is not understood becomes a warning.
 LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patience) {
     LoadedConfig out;
-    const FolderLock lock(file.parent_path());  // an open file could not be exchanged by another program
+    const FolderLock lock(lock_folder(file));  // an open file could not be exchanged by another program
     const auto text = read_file_text(file, kMostSettingsBytes, patience);
     if (!text) {
         const ReadError& error = text.error();
@@ -304,7 +316,18 @@ ConfigCreation create_config(const ConfigLocation& at) {
     if (at.file.empty()) {
         return out;
     }
-    const FolderLock lock(at.file.parent_path());
+    const FolderLock lock(lock_folder(at.file));
+    if (lock.busy()) {  // another program may be making this very file; an older one counts for this run
+        std::error_code missing;
+        for (const fs::path& older : at.older) {
+            if (fs::exists(older, missing)) {
+                out.waiting = older;
+                break;
+            }
+        }
+        out.problems.push_back(std::format("'{}' is not written yet: {}", content::to_utf8(at.file), kBusy));
+        return out;
+    }
     if (const auto there = read_file_text(at.file, 0); there || there.error().why != ReadError::Why::missing) {
         return out;
     }
@@ -385,7 +408,10 @@ ConfigCreation refresh_file(const fs::path& file) {
             std::format("'{}' is not brought up to date and stays as it is; all its settings count: {}", name, why));
         return out;
     };
-    const FolderLock lock(file.parent_path());  // two programs that start at once bring it up to date one by one
+    const FolderLock lock(lock_folder(file));  // two programs that start at once bring it up to date one by one
+    if (lock.busy()) {
+        return leave(kBusy);
+    }
     const std::optional<std::string> bytes = read_text(file, kPatience);
     const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
     if (!text) {
@@ -456,7 +482,10 @@ std::string change_program_settings(const fs::path& file, const std::function<vo
     if (file.empty() || !fs::exists(file, ec)) {
         return {};
     }
-    const FolderLock lock(file.parent_path());
+    const FolderLock lock(lock_folder(file));
+    if (lock.busy()) {
+        return std::format("'{}': {}; the choice is not saved", content::to_utf8(file), kBusy);
+    }
     const std::optional<std::string> text = read_text(file);
     if (!text) {
         return std::format("cannot read '{}'; the choice is not saved", content::to_utf8(file));
@@ -480,7 +509,7 @@ std::vector<std::string> SettingsFile::typed_defaults() const {
     if (file_.empty()) {
         return {};
     }
-    const FolderLock lock(file_.parent_path());
+    const FolderLock lock(lock_folder(file_));
     const std::optional<std::string> bytes = read_text(file_);
     const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
     return text ? openmoo2::typed_defaults(*text) : std::vector<std::string>{};
@@ -526,7 +555,10 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
         }
         older_.clear();
     }
-    const FolderLock lock(file_.parent_path());  // what another program writes comes before this look or after it
+    const FolderLock lock(lock_folder(file_));  // what another program writes comes before this look or after it
+    if (lock.busy()) {
+        return std::format("'{}': {}; the settings are not saved", content::to_utf8(file_), kBusy);
+    }
     auto text = read_file_text(file_, kMostSettingsBytes, patience);
     std::string error;
     fs::path aside;
