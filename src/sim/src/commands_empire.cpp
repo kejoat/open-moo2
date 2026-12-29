@@ -38,10 +38,12 @@ void recalculate(TurnState& ts, const TurnRules& rules, PlayerId player) {
 }  // namespace
 
 // Freighters that no transported colonist occupies.
+int freighters_to_scrap(const RecordTable& players, PlayerId player) {
+    return std::max(0, players.i16(player, kFreighters) - players.i16(player, kTransports) * kTransportFreighters);
+}
+
 int freighters_to_scrap(const TurnState& ts, PlayerId player) {
-    return plays(ts, player) ? std::max(0, ts.players.i16(player, kFreighters) -
-                                               ts.players.i16(player, kTransports) * kTransportFreighters)
-                             : 0;
+    return plays(ts, player) ? freighters_to_scrap(ts.players, player) : 0;
 }
 
 bool is_empire_order(const Command& command) {

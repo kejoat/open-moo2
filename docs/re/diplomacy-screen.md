@@ -157,7 +157,7 @@ lit: sections "Spies on the way" and "Click fields". Other hovers show nothing b
   empire's technologies with its portrait, name, a personality title, the active spies line, the alliances and wars lists and four
   tabs) *verified (run)*; in the remake since #189 with the left panel pixel-equal and the technology lists since then complete
   ([`diplomacy-report.md`](diplomacy-report.md)).
-- **DECLARE WAR**: at war already nothing is asked (*verified* 2026-12-27, 1.31 English, headless, treaty byte 5). Else the mode and a portrait click ask for confirmation (BILLTEX2 message 0x1A with the leader name: the war starts
+- **DECLARE WAR**: at war already nothing is asked (*verified* 2026-12-27, 1.31 English, headless, treaty byte 5); the Remake says that the war is on already, Classic stays silent (#2383). Else the mode and a portrait click ask for confirmation (BILLTEX2 message 0x1A with the leader name: the war starts
   at the next turn change); on yes, and only while the treaty byte is below 4, `war_pending[o]` (+0x897 + o) is set to 0, the war
   begins at the turn end (diplomacy.md section 4.6) *verified (run)* in #67, and again byte for byte in #190 (the remake's
   `DeclareWar{at_once = false}`).
