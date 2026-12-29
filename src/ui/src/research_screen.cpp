@@ -459,6 +459,9 @@ void ResearchBoxScreen::press_lost() {
 
 // Escape closes the list or the screen; hover, press, release, help.
 Transition ResearchBoxScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_up && event.button == MouseButton::left) {
+        left_down_ = false;  // also while a list closes, which takes nothing else
+    }
     if (pick_ticks_ > 0 || list_close_ticks_ > 0 || !art_) {
         return Transition::stay();  // the dialog only plays the end of the last click
     }
