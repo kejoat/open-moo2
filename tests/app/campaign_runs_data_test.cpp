@@ -1306,3 +1306,66 @@ TEST_CASE("campaign runs: whether a won map offers to stay is what its author sa
         }
     }
 }
+
+TEST_CASE("campaign runs: Continue asks nothing of a campaign that was read to its end (#2445, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // Slot 10 holds the map in the middle, or the question behind its end.
+    for (const bool asked : {false, true}) {
+        CAPTURE(asked);
+        const Folder folder("campaign-runs-over");
+        const auto question = [](StoryProgram& p) {
+            REQUIRE(p.top() == "main-menu");
+            REQUIRE(app::main_menu_saves(p.session).can_continue);
+            p.stack.request(app::continue_game(p.options, p.session));
+            const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+            INFO(p.top());
+            REQUIRE(box != nullptr);
+            return box->text();
+        };
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        REQUIRE(app::write_auto_save(p.session).empty());
+        test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{2});
+        p.end_map_as([asked](sim::MissionState& state) {
+            state.result = "won";
+            state.goals[0].state = sim::GoalState::reached;
+            state.play_on = asked ? sim::PlayOn::offered : sim::PlayOn::none;
+        });
+        p.read();
+        if (asked) {
+            p.choose(0);  // on with the story
+            p.read();
+        }
+        p.choose(0);
+        p.read();
+        REQUIRE(p.top() == "main-menu");
+        REQUIRE(app::stored_runs(p.session).front().file.finished);
+        // In the same program, and a NO leads back to the menu.
+        CHECK(question(p).find("to its end") != std::string::npos);
+        p.press(ui::Key::character, 'n');
+        CHECK(p.top() == "main-menu");
+        // In a new one, in German; a YES loads the map.
+        StoryProgram q{dir, folder.saves(), Language::german};
+        CHECK(question(q).find("zu Ende") != std::string::npos);
+        q.press(ui::Key::character, 'y');
+        REQUIRE(q.session.campaign);
+        CHECK(q.session.campaign->run.station == "lamps");
+        // Played on there the run is not over any more, and nothing is asked.
+        if (!asked) {
+            q.read();
+            const std::string error = app::end_turn(q.session);
+            INFO(error);
+            REQUIRE(error.empty());
+            REQUIRE(app::write_closing_save(q.session).empty());
+            StoryProgram r{dir, folder.saves()};
+            r.go_on();
+            CHECK(r.top() != "confirm-box");
+            CHECK(r.session.campaign);
+        }
+    }
+}
