@@ -42,7 +42,8 @@ openmoo2-tool mod check my-mod      welche Dateien zählen, wie lang sie sind un
 
 In einem Mod ist eine Datei mit beschädigtem Anfang oder eine von anderer Art ein Fehler, und nichts an dem Mod zählt, bis er behoben ist. Schäden
 weiter hinten findet `mod check`, das die ganze Datei liest; das Spiel merkt sie erst beim Abspielen, dann hörst du den Ton des Spiels, und der Rest
-des Mods gilt. Eine Datei mit einem unbekannten Namen bleibt nur mit einem Hinweis weg. In deinen eigenen Ordnern steht jede Datei für sich: Eine, die
+des Mods gilt. Eine WAV-Datei ist die Ausnahme: Beschädigter Ton in einer, die in einem Ordner liegt oder von `mod pack` gepackt wurde, fällt beim
+Abspielen nicht auf, du hörst also den Schaden, auch bei einer eigenen WAV-Datei. Eine Datei mit einem unbekannten Namen bleibt nur mit einem Hinweis weg. In deinen eigenen Ordnern steht jede Datei für sich: Eine, die
 sich nicht abspielen lässt, bleibt weg, das Spiel sagt es einmal, und du hörst den Ton des Spiels. Das gilt auch für eine eigene Datei, die sich erst
 beim Abspielen als beschädigt erweist: Keine andere von dir oder aus einem Mod springt ein, bis sie repariert oder entfernt ist.
 
