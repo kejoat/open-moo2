@@ -128,9 +128,11 @@ private:
 
 namespace {
 
-// How far below the tip a box starts, for a pointer of this size in percent.
+// How far below the tip a box starts, for a pointer of this size in percent: lower by what the 24 rows of the
+// original's picture grow. Our own arrow is never higher.
 std::int32_t pointer_gap(int pointer) noexcept {
-    return std::max(kPointerGap, kPointerGap * pointer / 100);
+    constexpr std::int32_t kRows = 24;
+    return kPointerGap + std::max(0, kRows * (pointer - 100) / 100);
 }
 
 }  // namespace
