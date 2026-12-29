@@ -305,7 +305,7 @@ std::int32_t shown_build_time(const sim::BuildScreenView& view, std::int32_t cos
 std::int32_t shown_turns_left(const sim::BuildScreenView& view, std::int32_t cost) noexcept {
     // 1.31 counts a bought item as paid in full. With the rule it is what stands stored and paid, as for production
     // left over from a gone item: a building whose older one was sold since costs more again (#2022).
-    if (view.blackout) {
+    if (view.blackout && cost > 0) {
         return sim::kNoTurns;  // as every item there that is not bought
     }
     if (view.bought != 0 && !view.bought_locked) {

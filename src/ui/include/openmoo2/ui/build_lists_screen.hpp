@@ -101,7 +101,8 @@ private:
     ButtonRow buttons_;
     std::optional<std::size_t> selected_{};
     std::optional<std::size_t> hover_{};
-    bool sure_ = false;  // DELETE was pressed once: the next press deletes
+    bool sure_ = false;                     // DELETE was pressed once: the next press deletes
+    std::optional<std::size_t> clicked_{};  // the row of the last click on a name: a double click is two on one row
 };
 
 // The editor of one list: all items left, the list's order right.

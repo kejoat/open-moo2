@@ -6291,7 +6291,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "Takes the industry upkeep off and rounds up only when something is left over. At a blackout a bought project counts like any other there.",
-				"de": "Zieht den Industrieverbrauch ab und rundet nur auf, wenn ein Rest bleibt."
+				"de": "Zieht den Industrieverbrauch ab und rundet nur auf, wenn ein Rest bleibt. Bei einem Produktionsausfall zählt ein gekaufter Auftrag dort wie jeder andere."
 			},
 			"play": "no",
 			"default": {

@@ -732,6 +732,36 @@ TEST_CASE("fleets screen: after scrapping with a filter a fleet with ships that 
     CHECK(screen.state().icon == (original ? 0 : 1));  // the remaining warship is icon 1 now
 }
 
+TEST_CASE("fleets screen: after a move the Remake does not stay at a fleet its filters hide (#2207)", "[ui][fleets]") {
+    const bool original = GENERATE(false, true);
+    INFO("original " << original);
+    ui::FleetsHooks hooks;
+    hooks.original_fields = original;
+    std::uint64_t revision = 1;
+    hooks.revision = [&] { return revision; };
+    hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 1}; };
+    hooks.order = [&](const sim::Command&) {
+        ++revision;
+        return sim::CommandResult{};
+    };
+    // The order leaves a fleet of support ships at the place of the moved one in the list.
+    hooks.load = [&]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
+        sim::FleetsView v = order_view();
+        v.ships[0] = {ship(4, 0, 1)};
+        v.ships[0][0].slot = 9;
+        return std::pair{v, screen_art()};
+    };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    screen.set_filters(false, true);
+    screen.handle(press_at(ui::kFleetsAllAt));
+    const render::Rect f = ui::fleets_star_field(screen.view(), 2);
+    ui::InputEvent e = press_at({f.x, f.y});
+    e.pos = {f.x + 2, f.y + 2};
+    screen.handle(e);
+    screen.tick();
+    CHECK(screen.state().icon == (original ? 0 : 1));
+}
+
 TEST_CASE("fleets: the blinking icon and the lines step once a timer tick, 18.2 a second (#277)", "[ui][fleets]") {
     ui::FleetsScreen screen(order_view(), screen_art());
     for (int t = 0; t < 600; ++t) {  // ten seconds of the screen clock
