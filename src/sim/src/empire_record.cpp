@@ -4,17 +4,16 @@
 #include "openmoo2/sim/empire_record.hpp"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <format>
-#include <iterator>
+#include <map>
 #include <string_view>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -23,7 +22,8 @@ constexpr std::int64_t kFirstStardate = 35000;
 // Player record fields (docs/re/economy.md "Empire sums and upkeep").
 constexpr int kCommandPoints = 0x3A, kCommandUsed = 0x3C, kPopulation = 0xA6, kIndustry = 0xAA, kResearch = 0xAC,
               kFoodNet = 0xB0, kNetBc = 0xB2;
-constexpr int kMet = 0x584;  // + empire
+constexpr int kMet = 0x584;  // + empire: in contact now; the turn end breaks it with an empire that has no colony left
+constexpr int kEverMet = 0x60F;  // + empire: set for a person at the first meeting, only a new game clears it
 // Colony record fields.
 constexpr int kColonyOwner = 0x00, kColonyPlanet = 0x02;
 constexpr std::size_t kPlanetsPerLine = 40;
@@ -57,7 +57,8 @@ WarRow& row_of(EmpireRecord& record, int foe) {
 int foe_of(const TurnState& game, int empire, int side) {
     const EmpireLayout& layout = layout_of(game.players);
     if (layout.empire(side)) {
-        return side != empire && game.players.u8_of(empire, kMet, side) != 0 ? side : kFoeUnknown;
+        const bool met = game.players.u8_of(empire, kMet, side) != 0 || game.players.u8_of(empire, kEverMet, side) != 0;
+        return side != empire && met ? side : kFoeUnknown;
     }
     if (!layout.special(side)) {
         return kFoeUnknown;
@@ -70,18 +71,19 @@ struct Report {
     MapCountKind kind = MapCountKind::battle_won;
     int who = -1;
     int whom = -1;
-    [[nodiscard]] bool battle() const noexcept {
-        return kind == MapCountKind::battle_won || kind == MapCountKind::battle_drawn;
-    }
+    int planet = -1;
+    bool fought = true;  // else ships that were caught without a battle
 };
 
 std::vector<Report> reports_about(const TurnState& game, int empire) {
     std::vector<Report> out;
     for (const TurnEffect& e : game.effects) {
-        if (std::string_view{e.source} == kMapCountEffect && e.v.size() == 4) {
+        if (std::string_view{e.source} == kMapCountEffect && e.v.size() == 6) {
             const Report r{.kind = static_cast<MapCountKind>(e.v[0]),
                            .who = static_cast<int>(e.v[1]),
-                           .whom = static_cast<int>(e.v[2])};
+                           .whom = static_cast<int>(e.v[2]),
+                           .planet = static_cast<int>(e.v[4]),
+                           .fought = e.v[5] != 0};
             if (r.who == empire || r.whom == empire) {
                 out.push_back(r);
             }
@@ -90,33 +92,78 @@ std::vector<Report> reports_about(const TurnState& game, int empire) {
     return out;
 }
 
-// Adds battles and ships to the wars. Returns how many colonies the empire has taken from others.
-int count_wars(EmpireRecord& record, const TurnState& game, int empire) {
-    const std::vector<Report> reports = reports_about(game, empire);
-    int conquered = 0;
+// Adds battles and ships to the wars.
+void count_wars(EmpireRecord& record, const TurnState& game, int empire, const std::vector<Report>& reports) {
     for (const Report& r : reports) {
         const bool own = r.who == empire;
-        const int other = own ? r.whom : r.who;
+        const int foe = foe_of(game, empire, own ? r.whom : r.who);
         if (r.kind == MapCountKind::battle_won) {
-            WarRow& row = row_of(record, foe_of(game, empire, other));
+            WarRow& row = row_of(record, foe);
             std::int32_t& battles = own ? row.won : row.lost;
             battles = added(battles, 1);
         } else if (r.kind == MapCountKind::battle_drawn) {
-            WarRow& row = row_of(record, foe_of(game, empire, other));
+            WarRow& row = row_of(record, foe);
             row.drawn = added(row.drawn, 1);
         } else if (r.kind == MapCountKind::ship_lost) {
             // Unarmed ships that were caught without a battle: the window says "an attacker", so no name here.
-            const bool told = !own || std::ranges::any_of(reports, [other](const Report& b) {
-                return b.battle() && (b.who == other || b.whom == other);
-            });
-            WarRow& row = row_of(record, told ? foe_of(game, empire, other) : kFoeUnknown);
+            WarRow& row = row_of(record, own && !r.fought ? kFoeUnknown : foe);
             std::int32_t& ships = own ? row.ships_lost : row.destroyed;
             ships = added(ships, 1);
-        } else if (r.kind == MapCountKind::colony_lost && !own) {
-            ++conquered;
         }
     }
-    return conquered;
+}
+
+// Colonies and outposts founded, conquered and lost. A planet can change hands more than once in a turn, so each has a
+// sum of its own: held before + conquered + founded = held now + lost.
+void count_colonies(EmpireRecord& record, const TurnState& game, int empire, const std::vector<Report>& reports) {
+    struct Planet {
+        int before = 0, now = 0;
+        int conquered = 0, told_lost = 0;  // as the turn has reported it
+    };
+    std::map<int, Planet> planets;
+    int conquered = 0;
+    for (const Report& r : reports) {
+        if (r.kind == MapCountKind::colony_lost) {
+            Planet& p = planets[r.planet];
+            (r.who == empire ? p.told_lost : p.conquered) += 1;
+            conquered += r.who == empire ? 0 : 1;
+        }
+    }
+    record.conquered = added(record.conquered, conquered);
+    if (!record.has_planets) {
+        return;
+    }
+    std::vector<std::uint16_t> held = planets_of(game, empire);
+    for (const std::uint16_t p : record.planets) {
+        planets[p].before = 1;
+    }
+    for (const std::uint16_t p : held) {
+        planets[p].now = 1;
+    }
+    for (const auto& [number, p] : planets) {
+        if (number >= 0) {
+            const int founded = std::max(p.now + p.told_lost - p.before - p.conquered, 0);
+            record.founded = added(record.founded, founded);
+            record.colonies_lost = added(record.colonies_lost, p.before + p.conquered + founded - p.now);
+        }
+    }
+    record.planets = std::move(held);
+}
+
+// Ships the empire's colonies have finished: the messages about it name the builder of that moment, and a refit has its
+// mark. After the turn the colony may be somebody else's.
+bool is_new_ship(const TurnEffect& e, int empire) {
+    constexpr int kNote = 3, kItem = 4, kFirstShipItem = -100;
+    const auto told = message_of(e);
+    return told && told->first == empire && told->second.kind == static_cast<int>(MessageKind::colony) &&
+           told->second.u8(kNote) == static_cast<int>(ColonyNote::produced) &&
+           told->second.i16(kItem) <= kFirstShipItem && (told->second.u8(kColonyExtra) & kRefitMark) == 0;
+}
+
+// A ship the empire had to give up because it could not pay for it.
+bool is_ship_sold_for_debt(const TurnEffect& e, int empire) {
+    return std::string_view{e.source} == "deficit" && e.v.size() >= 2 && e.v[0] == empire &&
+           e.v[1] == static_cast<std::int64_t>(MessageKind::ship_scrapped);
 }
 
 // ---- lines ----
@@ -185,6 +232,7 @@ bool take_line(EmpireRecord& record, std::string_view line) {
                                     .destroyed = n->at(4),
                                     .ships_lost = n->at(5)};
     } else if (word == "planets" && std::ranges::all_of(*n, [](std::int32_t p) { return p <= 0xFFFF; })) {
+        record.has_planets = true;
         for (const std::int32_t planet : *n) {
             record.planets.push_back(static_cast<std::uint16_t>(planet));
         }
@@ -223,6 +271,7 @@ void begin_record(EmpireRecord& record, const TurnState& game, int empire) {
     record.turns.push_back(turn_numbers(game, empire));
     record.since = record.turns.front().turn;
     record.planets = planets_of(game, empire);
+    record.has_planets = true;
     OPENMOO2_LOG_DEBUG("sim", "record of empire {} begins at turn {} with {} planets", empire, *record.since,
                        record.planets.size());
 }
@@ -236,28 +285,14 @@ void note_turn(EmpireRecord& record, const TurnState& game, int empire, int scra
     record.turns.push_back(now);
     cut(record);
 
-    const int conquered = count_wars(record, game, empire);
-    record.conquered = added(record.conquered, conquered);
-    if (!record.planets.empty()) {  // else it is a copy that does not have them (is_planets_line)
-        std::vector<std::uint16_t> planets = planets_of(game, empire);
-        std::vector<std::uint16_t> fresh;
-        std::vector<std::uint16_t> gone;
-        std::ranges::set_difference(planets, record.planets, std::back_inserter(fresh));
-        std::ranges::set_difference(record.planets, planets, std::back_inserter(gone));
-        record.founded = added(record.founded, std::max<std::int64_t>(std::ssize(fresh) - conquered, 0));
-        record.colonies_lost = added(record.colonies_lost, std::ssize(gone));
-        if (!planets.empty()) {
-            record.planets = std::move(planets);
-        }
-    }
-
-    const auto built = std::ranges::count_if(game.effects, [&game, empire](const TurnEffect& e) {
-        return std::string_view{e.source} == "economy" && e.v.size() == 3 &&
-               e.v[0] == static_cast<std::int64_t>(EffectKind::ship_completion) && e.v[1] >= 0 &&
-               e.v[1] < game.colonies.count() && game.colonies.i8(static_cast<int>(e.v[1]), kColonyOwner) == empire;
-    });
-    record.ships_built = added(record.ships_built, built);
-    record.ships_scrapped = added(record.ships_scrapped, scrapped);
+    const std::vector<Report> reports = reports_about(game, empire);
+    count_wars(record, game, empire, reports);
+    count_colonies(record, game, empire, reports);
+    const auto counted = [&game, empire](bool (*what)(const TurnEffect&, int)) {
+        return std::ranges::count_if(game.effects, [&](const TurnEffect& e) { return what(e, empire); });
+    };
+    record.ships_built = added(record.ships_built, counted(is_new_ship));
+    record.ships_scrapped = added(record.ships_scrapped, scrapped + counted(is_ship_sold_for_debt));
 }
 
 std::vector<std::string> record_lines(const EmpireRecords& records) {
@@ -278,6 +313,9 @@ std::vector<std::string> record_lines(const EmpireRecords& records) {
         for (const WarRow& w : r.wars) {
             out.push_back(
                 std::format("war {} {} {} {} {} {}", w.foe, w.won, w.lost, w.drawn, w.destroyed, w.ships_lost));
+        }
+        if (r.has_planets && r.planets.empty()) {
+            out.emplace_back("planets");
         }
         for (std::size_t k = 0; k < r.planets.size(); k += kPlanetsPerLine) {
             std::string line = "planets";

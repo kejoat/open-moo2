@@ -8,15 +8,18 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/empire_record.hpp"
+#include "running_game.hpp"
 #include "two_tables.hpp"
 
 using two_tables::TwoTables;
@@ -86,6 +89,7 @@ TEST_CASE("empire records: two people, one of them elsewhere, each with his own 
         sim::EmpireRecord mine = all[1];
         CHECK_FALSE(mine.planets.empty());
         mine.planets.clear();
+        mine.has_planets = false;
         CHECK(guest.records->at(1) == mine);
         // Both pages show him the same as at one computer, but for the save, which lies elsewhere.
         const auto far = app::own_info_pages(guest, two_tables::state_of(*guest.save));
@@ -170,4 +174,42 @@ TEST_CASE("empire records: scrapped ships are counted once and only when the ord
     REQUIRE(app::end_turn(*g).empty());
     CHECK(g->records->at(0).ships_scrapped == 2);
     CHECK(scrapped() == "2");
+}
+
+TEST_CASE("empire records: a load that fails leaves the running game its records (#2416)", "[app][record][slots]") {
+    auto g = test::saves::running_game("openmoo2-record-late", save::SidecarMode::modern);
+    sim::EmpireRecords some;
+    some[0].since = 3;
+    some[0].turns = {{.turn = 3, .income = 5}};
+    g.session.records = std::make_shared<const sim::EmpireRecords>(some);
+    const auto before = g.session.records;
+    fs::create_directories(g.root);
+    const fs::path file = g.root / "SAVE3.GAM";
+    REQUIRE(save::write_original_save_file(file, test::saves::synthetic_game(21, 35040)).has_value());
+    {  // it can be read, but its map has a scale no galaxy has
+        std::fstream out(file, std::ios::binary | std::ios::in | std::ios::out);
+        out.seekp(static_cast<std::streamoff>(save::kWholeGalaxyScaleOffset));
+        out.put('\x0B');
+        out.put('\0');
+    }
+    REQUIRE_FALSE(app::load_game(g.options, g.session, file).has_value());
+    CHECK(g.session.records == before);
+    CHECK_FALSE(app::make_sidecar(g.session).statistics.empty());  // the next save still has them
+}
+
+TEST_CASE("empire records: an opponent has the name of the other pages, in the letters of the fonts (#2416)",
+          "[app][record]") {
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-name");
+    const std::string race{'K', '\x84', 'f', 'e', 'r'};  // a race of one's own with an umlaut, as a save holds it
+    auto game = std::make_shared<save::SaveFile>(*g->save);
+    game->players[1].race = race;
+    g->save = game;
+    sim::EmpireRecords some;
+    some[0].since = 0;
+    some[0].wars = {{.foe = 1, .won = 2}};
+    g->records = std::make_shared<const sim::EmpireRecords>(some);
+    const auto shown = app::own_info_pages(*g, two_tables::state_of(*g->save));
+    REQUIRE(shown);
+    REQUIRE(shown->wars.size() == 1);
+    CHECK(shown->wars[0].name == race);
 }

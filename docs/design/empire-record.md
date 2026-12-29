@@ -17,11 +17,12 @@ Both show only the own empire and what its player knows anyway. An empire he has
 |---|---|
 | six numbers of every turn | the sums in the player's record, the same the galaxy map shows |
 | battles, ships destroyed and lost, colonies conquered | the reports of the turn that the map of a campaign counts, too (`sim/map_counts.hpp`, `TurnState::counts_for_campaign`); they are switched on for every game of the Remake |
-| colonies founded and lost | the planets the empire holds, compared with those of the turn before. Outposts count, and so do natives that join and systems given to the empire |
-| ships built | the reports of the economy step |
-| ships scrapped | the orders of this turn in the journal, so an order that is taken back does not count |
+| colonies founded and lost | the planets the empire holds, compared with those of the turn before, and the reports about colonies, summed up for each planet, because one can change hands twice in a turn. Outposts count, and so do natives that join and systems given to the empire |
+| ships built | the messages about finished items, which name the builder of that moment; a refit has its mark there and does not count |
+| ships scrapped | the orders of this turn in the journal, so an order that is taken back does not count, and the ships the empire had to give up for a debt (the report `deficit`) |
 
 - **Whom a loss is told of:** a ship lost to an empire without a battle (unarmed ships that were caught) stands under "Others", because the window of the turn names no attacker either.
+- **Everything is taken from the moment it happens,** never asked of the tables after the turn: a colony or a contact may be another one by then. Whom the empire knows says the mark of the first meeting (+0x60F), which stays when an empire falls and the contact ends.
 - **A game that was running before** begins its record with its next turn. The page says so, the curves are empty, and the table names the turn from which it counts.
 - **An older program that plays on** keeps the section and notes nothing: those turns are missing, and the curves have a gap there.
 - **A turn that fails or is given up** adds nothing. A turn saved in the middle is noted once, when it has ended (`app::RecordedTurn`).
@@ -38,7 +39,7 @@ Section `stat` of the Remake save ([`remake-save.md`](remake-save.md)), printabl
 | `colonies <founded> <conquered> <lost>` | |
 | `ships <built> <scrapped>` | |
 | `war <opponent> <won> <lost> <undecided> <destroyed> <lost ships>` | the opponent: an empire 0 to 12, 100 = monsters, 101 = invaders, 102 = others |
-| `planets <planet> ...` | those the empire held at the last turn end, 40 in a line |
+| `planets <planet> ...` | those the empire held at the last turn end, 40 in a line; without a number when it had none |
 
 A line that is none of these is left out, and the log says how many. A person at another computer gets the lines of his own empire without `planets`: these are the numbers of the game, which he must not see ([`one-door.md`](one-door.md)).
 A recording plays the same as before; the record is no part of it.
