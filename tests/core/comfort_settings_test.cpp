@@ -314,6 +314,22 @@ TEST_CASE("comfort settings: the technology tree goes round only when the player
     CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.tree_round);
 }
 
+TEST_CASE("comfort settings: the encyclopedia hides future technology at first and nothing in Classic (#2418)",
+          "[core][settings][comforts]") {
+    CHECK(default_comfort_settings().comforts.book_hide == BookHide::future);
+    for (const BookHideChoice& choice : kBookHides) {
+        INFO("choice " << choice.word);
+        ComfortSettings s;
+        s.comforts.book_hide = choice.hide;
+        const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+        CHECK(p.warnings.empty());
+        CHECK(p.settings.comforts.book_hide == choice.hide);
+        CHECK(effective_comfort_settings(p.settings, false).comforts.book_hide == choice.hide);
+        CHECK(effective_comfort_settings(p.settings, true).comforts.book_hide == BookHide::nothing);
+    }
+    CHECK(parse_comfort_settings("encyclopedia_hides = everything\n").warnings.size() == 1);
+}
+
 TEST_CASE("comfort settings: every style of the areas is kept, an unknown one is off with a warning (#698)",
           "[core][settings][overlay]") {
     for (const MapAreaStyleChoice& choice : kMapAreaStyles) {

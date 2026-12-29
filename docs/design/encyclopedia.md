@@ -52,6 +52,19 @@ money; the few buildings whose price changes (in place of a smaller one, or buil
 only the own race or government cannot have is not said there. The own texts say only what [`docs/re`](../re) marks as verified. Names, texts and pictures of
 the game always come from the player's data; none are stored in the repository.
 
+**What is hidden (#2418):** the setting `encyclopedia_hides` (page Gameplay, always "nothing" in Classic) with three choices:
+
+| Choice | Leaves out |
+|---|---|
+| `nothing` | nothing |
+| `unknown` | every technology the empire does not have |
+| `future` (at first) | what it does not have and cannot research yet: the field is neither open nor finished |
+
+"Has" means from wherever: research, trade, spies, a captured colony. It holds for technologies, buildings and ship parts, in the lists, the search, the links, the
+button under a help box and the tree, where `...` at the end of a branch says that it goes on. Nothing tells the name or the price of what is hidden. General pages always stay, and the forms of
+government count as such. The state is that of whoever sits at the computer; without a game, or while nobody has sat down, nothing is hidden. The choice counts at once in an open window: a page that is
+hidden now gives way to the first of the list. What is shown but not there yet has darker letters (S184). Code: `sim::tech_reach`, `ui::BookState`, `ui::book_hidden`.
+
 Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Links lead to related pages; Left (or
 Backspace with nothing typed) goes back.
 

@@ -15,7 +15,7 @@ namespace {
 constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffTargetField = 0x321,
               kOffTargetApp = 0x322, kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5;
 constexpr int kNotOffered = 0, kSelectable = 1, kKnown = 3;
-constexpr int kFieldDone = 3;
+constexpr int kFieldOpen = 2, kFieldDone = 3;
 constexpr int kGovernmentField = 6;  // its technologies are the next forms of the four governments
 
 }  // namespace
@@ -81,6 +81,20 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
     }
     OPENMOO2_LOG_TRACE("sim", "tech tree: built for empire {} (with its state: {})", player, own);
     return out;
+}
+
+TechReach tech_reach(const ResearchRules& rules, const ResearchState& state, int player, int app) {
+    if (player < 0 || player >= state.num_players || app <= 0 || app >= kResearchApps) {
+        return TechReach::future;
+    }
+    const int field = rules.app_field[static_cast<std::size_t>(app)];
+    const bool real = field > 0 && field < kResearchFields;
+    if (field == 0 || state.players.u8(player, kOffAppState + app) == kKnown ||
+        (real && field >= kFirstRepeatField && state.players.u8(player, kOffCompletions + field) > 0)) {
+        return TechReach::have;
+    }
+    const bool open = real && state.players.u8(player, kOffFieldState + field) >= kFieldOpen;
+    return open || field == kGovernmentField ? TechReach::reachable : TechReach::future;
 }
 
 }  // namespace openmoo2::sim

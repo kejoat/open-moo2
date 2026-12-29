@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/book_hide.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -25,6 +26,18 @@ inline constexpr std::size_t kBookAreaCount = 8;
 [[nodiscard]] std::string_view book_area_word(BookArea area, Language language) noexcept;
 // The areas whose pages stand in the order of their names; the others keep the order of the data.
 [[nodiscard]] bool book_area_sorted(BookArea area) noexcept;
+
+// How the empire of whoever reads stands to the technology of a page (#2418).
+enum class BookState : std::uint8_t {
+    general,    // no technology, or nobody whose empire counts
+    have,       // the empire has it, from wherever
+    reachable,  // it does not, but its field is open or was passed
+    future,     // its field cannot be researched yet
+};
+[[nodiscard]] constexpr bool book_hidden(BookState state, BookHide hide) noexcept {
+    return (hide == BookHide::unknown && (state == BookState::reachable || state == BookState::future)) ||
+           (hide == BookHide::future && state == BookState::future);
+}
 
 struct BookFact {
     std::string label{};
@@ -45,14 +58,15 @@ struct BookPage {
     std::optional<formats::PalettePart> palette{};  // the picture's own colours
     std::uint16_t record = 0;                       // the help record it shows, 0 = none
     std::string also{};                             // UTF-8, another spelling of the name, searched too (#1051)
+    BookState state = BookState::general;
 };
 
 struct Book {
     std::vector<BookPage> pages{};
     // The pages of an area in the order the list shows them.
-    [[nodiscard]] std::vector<std::size_t> in_area(BookArea area) const;
+    [[nodiscard]] std::vector<std::size_t> in_area(BookArea area, BookHide hide = BookHide::nothing) const;
     // The pages whose name holds `query` (UTF-8): those that begin with it first, then by name.
-    [[nodiscard]] std::vector<std::size_t> matches(std::string_view query) const;
+    [[nodiscard]] std::vector<std::size_t> matches(std::string_view query, BookHide hide = BookHide::nothing) const;
     // The page of a help record; the first one in the order of the areas.
     [[nodiscard]] std::optional<std::size_t> page_of_record(std::uint16_t record) const noexcept;
 };
