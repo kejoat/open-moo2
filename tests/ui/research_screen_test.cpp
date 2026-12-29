@@ -636,3 +636,39 @@ TEST_CASE("research box: Classic's click is one of the place it ends on", "[ui][
         CHECK(slid(kLine, kLine) == "picked ");
     }
 }
+
+// The release that comes while a list closes ends the hold: nothing looks pressed under the pointer afterwards (#2437).
+TEST_CASE("research box: a button let go while the list closes is not held any more", "[ui][research][classic]") {
+    Box box("research-list-held");
+    box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}});
+    box.load();
+    ui::ResearchBoxScreen screen(box.art, box.view);  // asked directly: Classic's rules
+    const auto send = [&screen](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        (void)screen.handle(e);
+    };
+    using Type = ui::InputEvent::Type;
+    constexpr render::Point kHeader{103, 31}, kBeside{20, 200};
+    send(Type::mouse_down, kHeader);
+    send(Type::mouse_up, kHeader);
+    for (int t = 0; t < 60; ++t) {
+        (void)screen.tick();
+    }
+    REQUIRE(screen.state().list);
+    send(Type::mouse_down, kBeside);
+    ui::InputEvent escape;
+    escape.type = Type::key_down;
+    escape.key = ui::Key::escape;
+    (void)screen.handle(escape);
+    send(Type::mouse_up, kBeside);
+    for (int t = 0; t < 60; ++t) {
+        (void)screen.tick();
+    }
+    REQUIRE_FALSE(screen.state().list);
+    send(Type::mouse_move, kHeader);
+    CHECK_FALSE(screen.state().header_pressed);
+    send(Type::mouse_move, {ui::kResearchCancelRect.x + 5, ui::kResearchCancelRect.y + 5});
+    CHECK_FALSE(screen.state().cancel_pressed);
+}
