@@ -285,7 +285,7 @@ TEST_CASE("research edges: the design screen of a refit names what the queue cha
 
 namespace {
 
-constexpr int kTargetApp = 0x322, kRandomResearch = 0x8B4, kStarTech = 0xB4;
+constexpr int kRandomResearch = 0x8B4, kStarTech = 0xB4;
 
 // A yard with a stored design of the weapon whose price falls when `field` is finished, and that field open again.
 DesignState before_closing(const DesignRules& rules, int field, const std::vector<int>& unknown) {
