@@ -148,7 +148,8 @@ home, so two rounds of films, page, box and table:
 | the table is closed, the films of the next empire | unchanged | unchanged |
 | the box of the next empire is closed | its score, too | the same; the table was loaded in between, so the lowest entry drops now |
 
-After a cheat code nothing is written (without a file the made-up table is, when the page opens). So whoever ends the program in a film, at the page or at the box has no line in the
+A score below every entry (a lost game) and a cheat code write nothing; without a file the made-up table still is, when the page opens. The page of the table then shows the ten made-up entries in
+order, the highest on row 1. With two winners of whom the first enters nothing, the score of the second drops the **lowest** entry (both seen 2026-12-29: 415 went, 1535 stayed). So whoever ends the program in a film, at the page or at the box has no line in the
 table; seen with the emulator ended at the page and at the box, with a file and without.
 Classic does the same (`app::HallAtTheEnd`: `page_opens`, `place`, `save`), but its file holds the first score's table already in rank order, where the original leaves
 that to the next load. In the **Remake** the score stands in the file as soon as its page is seen: closing the window there does not lose it, and in a film nobody finds a score that no page has shown.

@@ -528,7 +528,7 @@ TEST_CASE("colony popup: its contents and buttons", "[sim][colony]") {
 
 TEST_CASE("colony loss: the count of captured people does not begin again in the Remake (#2183)",
           "[sim][colony][limits]") {
-    constexpr int kCaptured = 0x202, kPops = 8;
+    constexpr int kCaptured = 0x202, kPopulation = 0x0A;
     for (const bool remake : {false, true}) {
         INFO("remake " << remake);
         CombatRules combat = rules().combat;
@@ -536,11 +536,13 @@ TEST_CASE("colony loss: the count of captured people does not begin again in the
         ColonyAttackRules r = attack_rules();
         r.combat = &combat;
         const ColonyAttackEnv env;
-        for (const int before : {100, 65530}) {
-            EconomyState s = world(kPops);
+        for (const int before : {100, 65534}) {
+            EconomyState s = world(8);
             s.players.w16(0, kCaptured, before);
             ColonyLoss(s, r, env).change_owner(kColony, 0, nullptr);
-            const int sum = before + kPops;
+            const int people = s.colonies.u8(kColony, kPopulation);  // as many as find room under the new owner
+            REQUIRE(people > 1);
+            const int sum = before + people;
             CHECK(s.players.u16(0, kCaptured) == (sum <= 65535 ? sum : remake ? 65535 : sum - 65536));
         }
     }
