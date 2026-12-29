@@ -21,14 +21,55 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/info_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/info_own_pages.hpp"
 #include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_info.hpp"
 
 namespace openmoo2::ui {
 
-// The five pages of the information screen.
-enum class InfoPage : std::uint8_t { history, technology, races, summary, reference };
+// The pages of the information screen: the five of the original, whose numbers a save keeps, and two of the Remake.
+enum class InfoPage : std::uint8_t { history, technology, races, summary, reference, over_time, game_wars };
+inline constexpr std::size_t kAllInfoPages = 7;
+[[nodiscard]] constexpr bool is_own_page(InfoPage page) noexcept {
+    return page == InfoPage::over_time || page == InfoPage::game_wars;
+}
+
+// The menu: five places, each with one page or two; a click on the lit place turns to its other page.
+struct InfoMenuPlace {
+    InfoPage first = InfoPage::history;
+    std::optional<InfoPage> second{};
+    [[nodiscard]] constexpr bool has(InfoPage page) const noexcept { return page == first || page == second; }
+};
+using InfoMenu = std::array<InfoMenuPlace, sim::kInfoPages>;
+// `own`: with the pages of the Remake (#2416). This is the only list of what the menu has.
+[[nodiscard]] constexpr InfoMenu info_menu(bool own) noexcept {
+    InfoMenu menu{{{InfoPage::history, {}},
+                   {InfoPage::technology, {}},
+                   {InfoPage::races, {}},
+                   {InfoPage::summary, {}},
+                   {InfoPage::reference, {}}}};
+    if (own) {
+        menu[1] = {InfoPage::technology, InfoPage::over_time};
+        menu[4] = {InfoPage::reference, InfoPage::game_wars};
+    }
+    return menu;
+}
+// The place of a page in the menu, whether or not the menu has it, 0..4.
+[[nodiscard]] constexpr std::size_t info_place(InfoPage page) noexcept {
+    return static_cast<std::size_t>(page == InfoPage::over_time   ? InfoPage::technology
+                                    : page == InfoPage::game_wars ? InfoPage::reference
+                                                                  : page);
+}
+// What a save keeps for a page: the original's page of the same place, so that every program knows it.
+[[nodiscard]] constexpr InfoPage kept_page(InfoPage page) noexcept {
+    return static_cast<InfoPage>(info_place(page));
+}
+// The page to open for a kept or wanted one: itself, or the first page of its place when the menu does not have it.
+[[nodiscard]] constexpr InfoPage page_in_menu(const InfoMenu& menu, InfoPage page) noexcept {
+    const InfoMenuPlace& place = menu.at(info_place(page));
+    return place.has(page) ? page : place.first;
+}
 
 using InfoSprite = std::shared_ptr<const render::Sprite>;
 
@@ -84,7 +125,7 @@ struct InfoArt {
     std::optional<formats::PalettePart> palette{};                  // the screen's 256 colours
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the screen's own pointer picture
     InfoSprite background{};
-    std::array<std::array<InfoSprite, 2>, sim::kInfoPages> page_buttons{};  // normal, chosen
+    std::array<std::array<InfoSprite, 2>, kAllInfoPages> page_buttons{};  // normal, chosen
     std::array<std::array<InfoSprite, 2>, sim::kHistoryGraphs> graph_buttons{};
     std::array<InfoSprite, 2> more_button{};
     InfoSprite return_pressed{};  // INFO.LBX 2, second frame
@@ -96,7 +137,7 @@ struct InfoArt {
     std::shared_ptr<const render::FontSet> fonts{};
     bool german = false;        // the language of our own words
     char date_separator = '.';  // between the year and its tenth
-    std::array<std::string, sim::kInfoPages> titles{};
+    std::array<std::string, kAllInfoPages> titles{};
     std::string income_label{};
     std::string maintenance_label{};
     std::array<std::string, sim::kInfoChartValues> value_names{};
@@ -169,6 +210,9 @@ struct InfoState {
     int hovered = -1;  // main page: the category under the pointer, or kInfoTopicHover + the topic
     std::size_t category_page = 0;
     std::size_t chosen_entry = 0;  // of the open category
+    // The Remake's own pages (#2416); null = they are not in the menu (Classic).
+    std::shared_ptr<const OwnPages> own{};
+    std::optional<std::size_t> looked_turn{};  // the turn whose values the curves show, a place in OwnPages::turns
     // A canvas larger than 640x480: where the parts stand, and the frame in that size. The places of the technology
     // lists are in `technology`.
     InfoPlaces places{};
@@ -200,6 +244,8 @@ public:
     // Remake: the income line stands like the lines below it (#1890) and no bar is lost with an income of 0 (#2297);
     // Classic keeps the original's chart.
     void set_income_in_column() noexcept { state_.income_in_column = true; }
+    // Remake: the two own pages come into the menu, and the page the screen opens on is looked up in it again.
+    void set_own_pages(std::shared_ptr<const OwnPages> own);
     void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
@@ -228,6 +274,7 @@ private:
     void scroll(bool up);
     Transition leave();
     void turn_to(InfoPage page);
+    void look_at_turn(std::int32_t steps);  // from the turn that is shown, or from now
     void turn_race_page(int step);
     void light(int empire);
     void add_list(MarkFields& out) const;  // the places of what the page lists

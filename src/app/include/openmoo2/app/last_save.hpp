@@ -55,6 +55,7 @@ private:
         std::shared_ptr<const CampaignGame> campaign{};
         std::vector<BuildWait> build_waits{};
         std::vector<Scout> scouts{};
+        std::shared_ptr<const sim::EmpireRecords> records{};
         std::optional<sim::InvaderPrices> invader_prices{};
         int council_winner = -1;
         std::uint16_t viewer = 0;
