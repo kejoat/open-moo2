@@ -57,7 +57,7 @@ Still offered without an effect: the structural ids of 1.40b23 in the last row o
   `fix.popup.colony_numbers`, `fix.popup.colony_ship_count`, `fix.popup.freighter_box`, `fix.ui.*`,
   `fix.specials.claimed_system_keeps_planets`, `fix.fleets.*`, `fix.colony.repeat_cancel_after_purchase`,
   `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum`. Which fix is in Classic's "Recommended" says its row, and in
-  the code the flag `recommended`; in the Remake every fix is in "Recommended" but the six held back. `fix.economy.wide_counters` (Remake only in that list) is not registered.
+  the code the flag `recommended`; in the Remake every fix is in "Recommended" but those held back (`kHeldBack`). `fix.economy.wide_counters` (Remake only in that list) is not registered.
 - **Remake rule changes** (owner, open-decisions 0.1 items 1-3 and 9, so not `fix.*` as the bug list proposes for
   B6-B8): `opt.view.cloaked_ships_stay_hidden`, `opt.tech.cloak_expires_for_all_players`,
   `opt.combat.special_destroys_with_initiative`; the former `opt.newgame.extra_tech_age_and_cluster_size` is now two
@@ -1000,7 +1000,7 @@ older games and players take it over: [`settings.md`](settings.md) "A setting be
 Which fix is in Classic's "Recommended" says its row, and in the code the flag `recommended` (no gameplay change in a game
 played without the bug). `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8)
 change the results of every game, so in Classic they are only in "All". In the Remake every fix is in "Recommended" but the
-six held back.
+ones held back (`kHeldBack`).
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` removes the Orion score entry. A galaxy made with the option has no such star, so only the second case shows it: an original
 game taken over, whose player switches the option on, has the star, but it gives neither the bonus nor the points (#1176).
