@@ -222,12 +222,12 @@ def read(folder):
 
 
 def played_switches(folder, arm):
-    """The switches the program itself says it played ARM with."""
+    """The switches the program itself says it played ARM with. A line with a minus is a mark of the game, no switch."""
     found = set()
     for f in Path(folder).glob("*.out"):
         for w in map(str.split, f.read_text(encoding="utf-8").splitlines()):
             if w[0] == "rules" and w[2] == arm:
-                found.add(frozenset(i for i in (w[3].split(",") if len(w) > 3 else []) if i and not i.startswith("opt.galaxy.")))
+                found.add(frozenset(i for i in (w[3].split(",") if len(w) > 3 else []) if i and not i.startswith(("opt.galaxy.", "-"))))
     if len(found) != 1:
         raise SystemExit(f"{folder}: the games of {arm} were played with {len(found)} different lists of switches")
     return sorted(found.pop())
