@@ -143,11 +143,13 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
 | 13 | Campaigns in the compared list (mods are compared already) | S51 is whole | S | 3, the common file of the sister plans |
 
-**Order:** 0 to 3 are done. 4 is tried out and decided (S189); 5 is begun beside it. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
+**Order:** 0 to 3 are done, 4 is tried out and decided (S189), and 5 is begun. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
 **Step 4** has a `net::Connector` over the library (`net/library_line.hpp`, #2483), which works inside one computer only until the home network opens. **Step 5** has a plan of its own, [`network-step-5.md`](network-step-5.md): `NetHost` and `NetGuest` (`app/net_play.hpp`) play a whole game over any line that gives packets,
 and the running program can hold such a game (`app/net_game.hpp`).
+Network play stays behind the game and its faults (S16: low priority).
+
 
 ## 7. The first playable step (5)
 
