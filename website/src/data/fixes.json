@@ -6335,7 +6335,10 @@
 					"date": "2026-12-29",
 					"event": "changed",
 					"issue": 2204,
-					"note": { "en": "Also: no turns for a bought project at a production blackout.", "de": "Jetzt auch: keine Spielzüge für einen gekauften Auftrag bei einem Produktionsausfall." }
+					"note": {
+						"en": "Also: no turns for a bought project at a production blackout.",
+						"de": "Jetzt auch: keine Spielzüge für einen gekauften Auftrag bei einem Produktionsausfall."
+					}
 				}
 			]
 		},
