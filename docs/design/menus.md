@@ -170,7 +170,7 @@ A rule option needs none of this: it appears in the Rules window by itself. No s
 |---|---|
 | everywhere | arrows move from button to button, Enter presses, Escape goes back one step, F1 lists the keys |
 | game menu | S, L, N, Q as in the original; G Graphics, U Sound, P Gameplay, C Controls, I Interface, A Accessibility, M Mods, R or Escape back; O (the old settings page) opens Gameplay |
-| main menu | as in the original, O for the options, A for the campaigns, both also while the monitor still moves in; D for Mods (M is the original's key for several players) |
+| main menu | as in the original, O for the options, A for the campaigns, D for Mods (M is the original's key for several players), all three also while the monitor still moves in |
 | a page of the settings | A, D, C (German U, S, A): Accept, Default, Cancel, the first letters of the words shown; Enter is Accept, Escape and F10 are Cancel; arrows, Space, Page Up and Down, Home, End as before |
 | options screen | the same letters as in the game menu, without M; Escape is Cancel |
 | F10 | main menu and the steps of a new game: options screen. In a game: the game menu, over any screen; away from the map its first four buttons are dimmed. Pressed again it closes |
