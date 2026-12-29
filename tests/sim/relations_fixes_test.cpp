@@ -849,7 +849,8 @@ TEST_CASE("relations: small technologies count less in diplomacy, a wanted one c
     CHECK(exchange(*on, near) == exchange(*off, near));
     // What an empire asks for itself is a whole yes, however small.
     auto t = start(far, 2, 3);
-    constexpr std::uint16_t kOffered = 101;
+    constexpr std::uint16_t kOffered = 71;
+    t->players.w8(0, dip::kAppState + kOffered, 0);  // the person does not know it here
     ask_exchange(*t, 1, kGifts.front(), {kOffered});
     REQUIRE(answer(*t, *on, 1, true, kOffered).ok());
     CHECK(t->players.i16_of(1, kMemory, 0) == 4);
