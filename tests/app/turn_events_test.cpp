@@ -431,6 +431,60 @@ TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269
     CHECK(s.loaded_windows.empty());
 }
 
+TEST_CASE("lost leaders: the Remake tells the employer alone that his leader died with the colony (#2192)",
+          "[app][log][reports]") {
+    app::Session s = game();
+    s.game_mode = save::SidecarMode::modern;
+    auto state = save::to_turn_state(*s.save);
+    REQUIRE(state.has_value());
+    constexpr int kLeader = 7;
+    constexpr std::string_view kName = "Somebody";
+    for (std::size_t k = 0; k <= kName.size(); ++k) {
+        state->leaders.w8(kLeader, static_cast<int>(k), k < kName.size() ? static_cast<unsigned char>(kName[k]) : 0);
+    }
+    state->effects.push_back({25, sim::kLeaderLost, {9, 0, kLeader}});  // a leader of the human
+    state->effects.push_back({25, sim::kLeaderLost, {9, 1, 8}});        // one of a computer empire
+    app::tell_mind_control(s, *state);
+    app::tell_destroyed_planets(s, *state);
+    CHECK(s.pending_reports.empty());
+    app::tell_lost_leaders(s, *state);
+    REQUIRE(s.pending_reports.size() == 1);
+    CHECK(s.pending_reports[0].ends_with(" is lost. Your leader Somebody died there."));
+    s.pending_reports.clear();
+    s.language = Language::german;
+    app::tell_lost_leaders(s, *state);
+    REQUIRE(s.pending_reports.size() == 1);
+    CHECK(s.pending_reports[0].find(" ist verloren. Von deinen Anf") != std::string::npos);
+    CHECK(s.pending_reports[0].ends_with("hrern starb dort Somebody."));
+    s.language = Language::english;
+    s.pending_reports.clear();
+    // Classic is silent, as the original.
+    s.game_mode = save::SidecarMode::classic;
+    app::tell_lost_leaders(s, *state);
+    CHECK(s.pending_reports.empty());
+    // Several people: it waits for his employer; for one at another computer as numbers and names.
+    s.game_mode = save::SidecarMode::modern;
+    auto seats = std::make_shared<save::SaveFile>(*s.save);
+    save::set_game_mode(*seats, save::GameMode::hotseat);
+    s.save = std::move(seats);
+    for (const bool far : {false, true}) {
+        INFO("at another computer " << far);
+        if (far) {
+            s.far_people.insert(std::uint16_t{0});
+        }
+        app::tell_lost_leaders(s, *state);
+        CHECK(s.pending_reports.empty());
+        REQUIRE(s.loaded_windows.size() == 1);
+        CHECK(s.loaded_windows[0].empire == 0);
+        REQUIRE(s.loaded_windows[0].reports.size() == 1);
+        CHECK(app::is_lost_planet_box(s.loaded_windows[0].reports[0]) == far);
+        app::restore_waiting_windows(s);
+        REQUIRE(s.pending_reports.size() == 1);
+        CHECK(s.pending_reports[0].ends_with(" is lost. Your leader Somebody died there."));
+        s.pending_reports.clear();
+    }
+}
+
 // A save of a version before holds a long message as one cut line: the message is known by it and not told again
 // (#1843).
 TEST_CASE("turn events: the cut line of an older save stands for the long message", "[app][log]") {

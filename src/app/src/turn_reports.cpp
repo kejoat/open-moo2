@@ -488,7 +488,11 @@ WaitingWindows& waiting_block(Session& session, std::uint16_t empire) {
     return own != session.loaded_windows.end() ? *own : session.loaded_windows.emplace_back(WaitingWindows{empire});
 }
 
-// The words of such a box in one language: between the planet's name and the other empire's race, and behind it.
+// What a box about a lost planet tells; the numbers stand in the line for a person at another computer.
+enum class Loss : std::uint8_t { destroyed, taken, leader };
+
+// The words of such a box in one language: between the planet's name and the other empire's race (or the leader's
+// name), and behind it.
 struct LossWords {
     std::string_view between{};
     std::string_view after{};
@@ -502,18 +506,22 @@ constexpr LossWords kDestroyedEnglish{.between = " is destroyed: the weapon of a
 constexpr LossWords kDestroyedGerman{
     .between = " ist zerstört: Die Waffe eines Computergegners (",
     .after = ") hat den ganzen Planeten zerbrochen. Nur ein Asteroidenfeld ist übrig."};
+constexpr LossWords kLeaderEnglish{.between = " is lost. Your leader ", .after = " died there."};
+constexpr LossWords kLeaderGerman{.between = " ist verloren. Von deinen Anführern starb dort ", .after = "."};
 
 // The box in the language of the program. The names are in the letters of the game's fonts already.
-std::string loss_text(Session& session, bool taken, const std::string& planet, const std::string& race) {
-    const bool german = session.language == Language::german;
+std::string loss_text(Session& session, Loss loss, const std::string& planet, const std::string& name) {
+    static constexpr std::array<std::array<const LossWords*, 2>, 3> kWords{
+        {{&kDestroyedEnglish, &kDestroyedGerman}, {&kTakenEnglish, &kTakenGerman}, {&kLeaderEnglish, &kLeaderGerman}}};
     const LossWords& words =
-        taken ? (german ? kTakenGerman : kTakenEnglish) : (german ? kDestroyedGerman : kDestroyedEnglish);
-    return planet + render::utf8_to_font_text(words.between) + shown_text(session, race, false) +
-           render::utf8_to_font_text(words.after);
+        *kWords.at(static_cast<std::size_t>(loss)).at(session.language == Language::german ? 1 : 0);
+    return planet + render::utf8_to_font_text(words.between) +
+           (loss == Loss::leader ? name : shown_text(session, name, false)) + render::utf8_to_font_text(words.after);
 }
 
-// A box for every human who lost a planet by an effect of this source (planet, former owner, the other empire).
-void tell_lost_planets(Session& session, const sim::TurnState& state, std::string_view source, bool taken) {
+// A box for every human who lost a planet by an effect of this source (planet, former owner, the other empire or the
+// leader who died).
+void tell_lost_planets(Session& session, const sim::TurnState& state, std::string_view source, Loss loss) {
     if (session.program_is_classic() || !session.save) {
         return;
     }
@@ -524,24 +532,25 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
         }
         const int planet = static_cast<int>(e.v[0]), before = static_cast<int>(e.v[1]),
                   other = static_cast<int>(e.v[2]);
-        if (before < 0 || before >= state.num_players || other < 0 || other >= state.num_players ||
+        const int others = loss == Loss::leader ? state.leaders.count() : state.num_players;
+        if (before < 0 || before >= state.num_players || other < 0 || other >= others ||
             state.players.u8(before, kControl) != kHuman || state.players.u8(before, kEliminated) != 0) {
             continue;
         }
-        const std::string& race = session.save->players[static_cast<std::size_t>(other)].race;
+        const std::string name = loss == Loss::leader ? leader_name(state.leaders, other)
+                                                      : session.save->players[static_cast<std::size_t>(other)].race;
         std::string text;
         if (session.far_people.contains(static_cast<std::uint16_t>(before)) && planet >= 0 &&
             planet < state.planets.count()) {
             const auto star = static_cast<std::uint16_t>(state.planets.u8(planet, 2));
-            // Numbers and names, for a person at another computer: "<mark><taken 0|1>|<place>|<star>|<race>".
-            text = std::format("{}{}|{}|{}|{}", kLostPlanetMark, taken ? 1 : 0,
+            // Numbers and names, for a person at another computer: "<mark><Loss>|<place>|<star>|<name>".
+            text = std::format("{}{}|{}|{}|{}", kLostPlanetMark, static_cast<int>(loss),
                                place_of_planet(session, star, static_cast<std::uint16_t>(planet)),
-                               star_name(session, star), race);
+                               star_name(session, star), name);
         } else {
-            text = loss_text(session, taken, planet_name(session, state, planet), race);
+            text = loss_text(session, loss, planet_name(session, state, planet), name);
         }
-        OPENMOO2_LOG_DEBUG("app", "empire {} is told that empire {} took planet {} from it ({})", before, other, planet,
-                           source);
+        OPENMOO2_LOG_DEBUG("app", "empire {} is told of planet {} ({}, number {})", before, planet, source, other);
         if (!hotseat_game(session)) {
             session.pending_reports.push_back(lost_planet_words(session, text));  // it is shown here
             continue;
@@ -568,13 +577,17 @@ void keep_for_news(Session& session, const save::SaveFile& next, const sim::Turn
 }
 
 void tell_mind_control(Session& session, const sim::TurnState& state) {
-    tell_lost_planets(session, state, sim::kMindTaken, true);
+    tell_lost_planets(session, state, sim::kMindTaken, Loss::taken);
+}
+
+void tell_lost_leaders(Session& session, const sim::TurnState& state) {
+    tell_lost_planets(session, state, sim::kLeaderLost, Loss::leader);
 }
 
 bool is_lost_planet_box(std::string_view report) noexcept {
-    // "<mark><0|1>|<digit>|" and two names with a sign between them.
+    // "<mark><0..2>|<digit>|" and two names with a sign between them.
     constexpr std::size_t kNames = 5;
-    return report.size() > kNames && report[0] == kLostPlanetMark && (report[1] == '0' || report[1] == '1') &&
+    return report.size() > kNames && report[0] == kLostPlanetMark && report[1] >= '0' && report[1] <= '2' &&
            report[2] == '|' && report[3] >= '0' && report[3] <= '9' && report[4] == '|' &&
            report.find('|', kNames) != std::string_view::npos;
 }
@@ -583,7 +596,7 @@ std::string lost_planet_words(Session& session, const std::string& report) {
     if (report.empty() || report.front() != kLostPlanetMark) {
         return report;
     }
-    std::array<std::string, 4> part;  // taken, place, star, race
+    std::array<std::string, 4> part;  // Loss, place, star, race or leader
     std::size_t n = 0;
     for (const char c : std::string_view{report}.substr(1)) {
         if (c == '|' && n + 1 < part.size()) {
@@ -593,11 +606,12 @@ std::string lost_planet_words(Session& session, const std::string& report) {
         }
     }
     const int place = part[1].size() == 1 && part[1][0] >= '0' && part[1][0] <= '9' ? part[1][0] - '0' : 0;
-    return loss_text(session, part[0] == "1", planet_label(session, part[2], place), part[3]);
+    const Loss loss = part[0] == "2" ? Loss::leader : part[0] == "1" ? Loss::taken : Loss::destroyed;
+    return loss_text(session, loss, planet_label(session, part[2], place), part[3]);
 }
 
 void tell_destroyed_planets(Session& session, const sim::TurnState& state) {
-    tell_lost_planets(session, state, sim::kPlanetDestroyed, false);
+    tell_lost_planets(session, state, sim::kPlanetDestroyed, Loss::destroyed);
 }
 
 // Puts the turn's messages into the save's queue and decides whether the summary opens.

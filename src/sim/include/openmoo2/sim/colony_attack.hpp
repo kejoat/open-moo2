@@ -113,6 +113,9 @@ struct ColonyAttackEnv {
     std::function<void(const InvasionResult&)> ground_replay{};
     // A colony was taken by mind control. The original tells its former owner nothing; the Remake does (#1269).
     std::function<void(int colony, int before, int after)> mind_taken = [](int, int, int) {};
+    // The leader of a star died because its owner's last colony there went to another empire. The original says
+    // nothing; the Remake does (#2192). A destroyed colony names him in `message`.
+    std::function<void(int leader, int owner, int planet)> leader_lost = [](int, int, int) {};
     // opt.combat.computer_destroys_planets: a computer player destroyed the planet of a colony, too (#1499).
     std::function<void(int planet, int owner, int attacker)> planet_destroyed = [](int, int, int) {};
     // Just before the "bombing" screen: the record the results box lists (#278).
