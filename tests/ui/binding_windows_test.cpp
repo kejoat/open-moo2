@@ -424,8 +424,10 @@ Made advisor(const Log& log, bool /*classic*/, bool list) {
         REQUIRE(made->state().list.has_value());
     }
     const ui::ResearchBoxScreen& screen = *made;
-    return {.screen = std::move(made),
-            .touched = [&screen] { return std::format("list {}", screen.state().list.has_value()); }};
+    return {.screen = std::move(made), .touched = [&screen] {
+                return std::format("list {}",
+                                   screen.state().list ? static_cast<int>(screen.state().list->page) + 1 : 0);
+            }};
 }
 
 Made yes_or_no(const Log& log, bool /*classic*/, bool weighs) {
@@ -546,10 +548,10 @@ Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
 
 const std::vector<Window>& windows() {
     static const std::vector<Window> list{
-        WINDOW(AudienceScreen, "the first menu", 0, audience(log, classic, Talk::menu)),
-        WINDOW(AudienceScreen, "the demands", 4, audience(log, classic, Talk::demand)),
-        WINDOW(AudienceScreen, "a list", 11, audience(log, classic, Talk::first_page)),
-        WINDOW(AudienceScreen, "the second page of a list", 2, audience(log, classic, Talk::second_page)),
+        WINDOW(AudienceScreen, "the first menu", 6, audience(log, classic, Talk::menu)),
+        WINDOW(AudienceScreen, "the demands", 10, audience(log, classic, Talk::demand)),
+        WINDOW(AudienceScreen, "a list", 12, audience(log, classic, Talk::first_page)),
+        WINDOW(AudienceScreen, "the second page of a list", 3, audience(log, classic, Talk::second_page)),
         WINDOW(AudienceScreen, "a request", 2, audience(log, classic, Talk::request)),
         WINDOW(AudienceScreen, "a request for one of nine", 9, audience(log, classic, Talk::exchange)),
         WINDOW(TargetDialog, "the target of an attack", 4, target(log, classic)),
@@ -566,8 +568,8 @@ const std::vector<Window>& windows() {
         WINDOW(MonsterDemandScreen, "pay or not", 2, monster(log, classic, false)),
         WINDOW(MonsterDemandScreen, "the star", 3, monster(log, classic, true)),
         WINDOW(PicksAgainScreen, "the picks", 1, picks_again(log, classic)),
-        WINDOW(ResearchBoxScreen, "the advisor", 1, advisor(log, classic, false)),
-        WINDOW(ResearchBoxScreen, "the advisor's list", 0, advisor(log, classic, true)),
+        WINDOW(ResearchBoxScreen, "the advisor", 9, advisor(log, classic, false)),
+        WINDOW(ResearchBoxScreen, "the advisor's list", 1, advisor(log, classic, true)),
         WINDOW(ConfirmBoxScreen, "a question", 2, yes_or_no(log, classic, false)),
         WINDOW(ConfirmBoxScreen, "a question that weighs", 2, yes_or_no(log, classic, true)),
         WINDOW(ChoiceBoxScreen, "a choice", 3, choice(log, classic)),
