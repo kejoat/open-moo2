@@ -149,7 +149,8 @@ void crew_training(TurnState& state, const TurnSmallRules& rules, const LeaderRu
 // (colony bases refunded), the reservation of the free colony slots for the empires by their free planets, in
 // turn order of `state.stardate` modulo the number of empires. `base_refund` = half the cost of building 11.
 // `settlers_together`: fix.fleets.settlers_together.
-void star_controller_pass(TurnState& state, int base_refund, bool settlers_together = false);
+void star_controller_pass(TurnState& state, int base_refund, bool settlers_together = false,
+                          bool end_base_repeats = false);
 
 // Half the smaller of two empires' citizens (counter +0x5A2): what a trade treaty between them is worth before the
 // percentages (0x101B3C). Half of that again while pirates (event slot 14, state 2, 4 or 6) are at a star where one of

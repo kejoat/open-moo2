@@ -110,7 +110,7 @@ int settleable_planets(const TurnState& ts, int star, int empire) {
 
 // The controller byte pass: which empire holds a star alone for the AI's settling (step 15), by its colony ships,
 // outposts and bases there; an enemy warship or a star without settleable planets takes it away.
-void controller_pass(TurnState& ts, int base_refund, bool together) {
+void controller_pass(TurnState& ts, int base_refund, bool together, bool end_repeats) {
     const int stars = ts.num_stars;
     const EmpireLayout& lay = layout_of(ts.players);
     // The controller byte while no empire claimed the star in the pass: the first code that is no empire.
@@ -202,6 +202,9 @@ void controller_pass(TurnState& ts, int base_refund, bool together) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: colony {} of empire {}: building 11 scrapped, {} BC back",
                                turn_text(ts.stardate), c, owner, base_refund);
             ts.colonies.w8(c, kCoFlags + kColonyBaseId, 0);
+            if (end_repeats) {
+                end_base_repeat(ts.colonies, c);
+            }
             ts.players.w32(
                 owner, kPlTreasury,
                 static_cast<std::int64_t>(static_cast<std::int32_t>(ts.players.u32(owner, kPlTreasury))) + base_refund);
@@ -609,8 +612,8 @@ void hand_out_ship_slots(TurnState& ts, const TurnSmallRules& rules, int viewer,
     }
 }
 
-void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together) {
-    controller_pass(ts, base_refund, settlers_together);
+void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together, bool end_base_repeats) {
+    controller_pass(ts, base_refund, settlers_together, end_base_repeats);
     // Per empire the number of free planets at the stars it controls.
     PerEmpire<int> quota{};
     for (int s = ts.num_stars - 1; s >= 0; --s) {

@@ -807,7 +807,9 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
 one. 1.31 sets the building's byte and then asks whether the colony can build it again, so the answer is always no ([`../re/economy.md`](../re/economy.md), oracle 2026-12-29).
 
 - **A place** is what `fix.colony.base_needs_place` counts, whether that switch is on or not (`free_planets_at_star`): planets without a colony and own outposts, less the bases that are finished (the new one too) or ordered in the star's
-  other own colonies. Nothing left: item and marker go, as in 1.31.
+  other own colonies or stand further back in the same queue. Nothing left: item and marker go, as in 1.31.
+- **A base that finds no place ends the repeat** (`end_base_repeat`): scrapped in the turn (an enemy warship or a monster at the star, settlers of two empires there) or given back by the player (NO, or no free colony record). Item and marker leave the
+  queue, so only one base is lost, as in 1.31. A bought one stays.
 - **Computer empires** never set the marker, and neither does the automatic builder: their strength does not change.
 - **Running games:** open. It is read when a base is finished and leaves nothing behind. **Recordings:** the switch stands in their list of options; without it no byte differs, so `kTurnCalculation` stays.
 - Tests: `tests/sim/colony_faults_test.cpp` ("a settlement base set to repeat"), whole turns.

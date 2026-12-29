@@ -30,7 +30,7 @@ constexpr std::uint32_t kPopWorking = 0x200;
 constexpr std::uint32_t kPopFlagged = 0x400;
 // Queue codes: 1..48 a building, below -99 the ship in slot -(code + 100), -10 (0xFFF6) "repeat the item before".
 constexpr int kQueueNone = 0xFFFF;
-constexpr int kQueueHousing = 0xFFFD;
+constexpr int kHousingWord = 0xFFFD;
 constexpr int kPlayerDesign0 = 0x326, kDesignBytes = 99, kPlayerNameCounts = 0x578;
 // Fields of the ship record, its modes, fields of the star record.
 constexpr int kShipOwner = 0x63, kShipOwnerCopy = 0x5D, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67,
@@ -522,6 +522,18 @@ void queue_delete_item(RecordTable& colonies, int c, int item) {
     }
 }
 
+void end_base_repeat(RecordTable& colonies, int c) {
+    constexpr int kSlots = 7, kRepeat = -10;
+    if (colonies.i16(c, cQueue0) != kColonyBaseBuilding || colonies.i16(c, cQueue1) != kRepeat ||
+        colonies.u16(c, cCarry) != 0) {
+        return;
+    }
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: its base found no place, the repeat ends", c);
+    for (int k = 0; k < kSlots; ++k) {
+        colonies.w16(c, cQueue0 + 2 * k, k + 2 < kSlots ? colonies.u16(c, cQueue0 + 2 * (k + 2)) : 0xFFFF);
+    }
+}
+
 // One bit per empire in each mask: who has a colony here, and which of them have certain buildings and technologies.
 // Not logged: it runs for every star at once, and the values follow from the colonies.
 void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const RecordTable& colonies,
@@ -891,9 +903,16 @@ void Economy::building_completed(int c, int id) {
             queue_routines_.step_and_shipping(c);
         }
         player_stats(owner(c));
-        // The places without those of the bases that are finished or ordered in the star's other own colonies.
-        const bool next_base =
-            r_.repeat_settlement_base && id == kColonyBaseBuilding && cmd::free_planets_at_star(s_, c, true) > 0;
+        // The places without those of the bases that are finished, ordered in the star's other own colonies or further
+        // back in this queue.
+        bool next_base = false;
+        if (r_.repeat_settlement_base && id == kColonyBaseBuilding) {
+            int ordered = 0;
+            for (int k = 2; k < 7; ++k) {
+                ordered += col.i16(c, cQueue0 + 2 * k) == kColonyBaseBuilding ? 1 : 0;
+            }
+            next_base = cmd::free_planets_at_star(s_, c, true) > ordered;
+        }
         if (!next_base && queue_routines_.can_build(c, col.i16(c, cQueue0)) == 0) {
             col.w16(c, cQueue0, kQueueNone);
         }
@@ -938,22 +957,22 @@ void Economy::apply_production(int c, bool spy_added) {
         return;
     }
     const int own = owner(c);
-    if (col.u8(c, cAutobuild) != 0 && col.u16(c, cQueue0) >= kQueueHousing) {
+    if (col.u8(c, cAutobuild) != 0 && col.u16(c, cQueue0) >= kHousingWord) {
         autobuild(c);
     }
     const int q = col.u16(c, cQueue0);
     const int cost = s16(product_cost(c, col.i16(c, cQueue0)));
     col.w16(c, cBuilt, 0xFFFF);
     // Nothing to build, trade goods or housing; housing ends when the planet is full.
-    if (q >= kQueueHousing) {
-        if (q > kQueueHousing) {
+    if (q >= kHousingWord) {
+        if (q > kHousingWord) {
             return;
         }
         if (col.u8(c, cPops) != (s16(max_pop_for_player(planet_of(c), own)) & 0xFFFF)) {
             return;
         }
         OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: full, housing ends", c, own);
-        col.w16(c, cBuilt, kQueueHousing);
+        col.w16(c, cBuilt, kHousingWord);
         col.w16(c, cQueue0, kQueueNone);
         s_.effects.push_back({EffectKind::fix_queue, c, 0});
         if (building_routines_) {
