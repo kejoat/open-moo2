@@ -126,6 +126,9 @@ struct Sidecar {
     std::vector<std::string> build_waits{};
     // The ships that explore by themselves (#301, core/scouts.hpp); section `xplr`, as above.
     std::vector<std::string> scouts{};
+    // The record of each person's empire (#2416, sim/empire_record.hpp): groups that begin with `@<empire>`. Section
+    // `stat` of the Remake save, as above.
+    std::vector<std::string> statistics{};
     // The numbers by which people at other computers know the records of the game (#1722, person_numbers.hpp); section
     // `nums`, as above. None in a game at one computer.
     std::vector<std::string> person_numbers{};

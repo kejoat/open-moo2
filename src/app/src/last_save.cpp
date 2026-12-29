@@ -70,6 +70,7 @@ void LastSave::game_is_whole() {
     whole_.campaign = session_.campaign;
     whole_.build_waits = session_.build_waits;
     whole_.scouts = session_.scouts;
+    whole_.records = session_.records;
     whole_.invader_prices = session_.invader_prices;
     whole_.council_winner = session_.council_winner;
     whole_.viewer = session_.viewer;
@@ -85,6 +86,7 @@ bool LastSave::put_back() {
     session_.campaign = whole_.campaign;
     session_.build_waits = whole_.build_waits;
     session_.scouts = whole_.scouts;
+    session_.records = whole_.records;
     session_.invader_prices = whole_.invader_prices;
     session_.council_winner = whole_.council_winner;
     session_.viewer = whole_.viewer;
