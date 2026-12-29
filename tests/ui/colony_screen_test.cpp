@@ -248,6 +248,41 @@ TEST_CASE("production rows: spent part, pollution, a gap, then the left-over par
     CHECK(ui::production_icons(v, 1).slots == cat(times(7, produced(1)), {gap}));
 }
 
+TEST_CASE("production rows: a surplus above 128 is drawn once with the whole value, twice by its low byte (#2254)",
+          "[ui][colony]") {
+    // The icons a row stands for: a ten icon counts ten.
+    const auto value = [](const ui::ProductionIcons& icons) {
+        int sum = 0;
+        for (const ui::IconSlot& slot : icons.slots) {
+            sum += slot.style == ui::IconStyle::gap ? 0 : (slot.ten ? 10 : 1);
+        }
+        return sum;
+    };
+    struct Row {
+        std::size_t kind;
+        int total;
+        int kept;
+        bool doubled;  // by the low byte: the whole output, then the surplus once more
+    };
+    for (const Row r : {Row{0, 200, 128, false}, Row{0, 200, 129, true}, Row{0, 200, 180, true}, Row{0, 300, 256, true},
+                        Row{0, 300, 257, false}, Row{3, 160, 150, true}}) {
+        CAPTURE(r.kind, r.total, r.kept);
+        sim::ColonyView v;
+        v.production[r.kind] = {.total = static_cast<std::uint16_t>(r.total),
+                                .spent = static_cast<std::uint8_t>(r.total - r.kept > 255 ? 255 : r.total - r.kept),
+                                .net = static_cast<std::int16_t>(-r.kept)};
+        CHECK(value(ui::production_icons(v, r.kind)) == (r.doubled ? r.total + r.kept : r.total));
+        v.whole_net = true;
+        CHECK(value(ui::production_icons(v, r.kind)) == r.total);
+    }
+    // The squeeze counts the icons that are drawn: 2 tens eaten, 18 tens kept, one for the gap.
+    sim::ColonyView v;
+    v.production[0] = {.total = 200, .spent = 20, .net = -180};
+    CHECK(ui::production_icons(v, 0).squeeze_count == 20 + 18 + 1);
+    v.whole_net = true;
+    CHECK(ui::production_icons(v, 0).squeeze_count == 2 + 18 + 1);
+}
+
 namespace {
 
 // A colony with a bit of everything the screen draws.

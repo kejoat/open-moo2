@@ -5979,21 +5979,21 @@
 				"de": "Erklärte Zahlen auf dem Koloniebildschirm"
 			},
 			"sees": {
-				"en": "The box that explains a colony's research can show too high a total, and small parts lose their zero: 0.05 reads .5.",
-				"de": "Das Fenster, das die Forschung einer Kolonie erklärt, kann eine zu hohe Summe zeigen, und kleine Anteile verlieren ihre Null: Aus 0,05 wird .5."
+				"en": "The box that explains a colony's research can show too high a total, and small parts lose their zero: 0.05 reads .5. A very large surplus of food or money is drawn twice in the colony's icon row.",
+				"de": "Das Fenster, das die Forschung einer Kolonie erklärt, kann eine zu hohe Summe zeigen, und kleine Anteile verlieren ihre Null: Aus 0,05 wird .5. Ein sehr großer Überschuss an Nahrung oder Geld steht in der Symbolzeile der Kolonie doppelt."
 			},
 			"when": {
-				"en": "On the colony screen; the total only on a planet with a special find.",
-				"de": "Auf dem Koloniebildschirm; die Summe nur auf einem Planeten mit einem besonderen Fund."
+				"en": "On the colony screen; the total only on a planet with a special find, the icons with a surplus of 129 to 256.",
+				"de": "Auf dem Koloniebildschirm; die Summe nur auf einem Planeten mit einem besonderen Fund, die Symbole bei einem Überschuss von 129 bis 256."
 			},
 			"right": {
-				"en": "The box shows what the turn really counts.",
-				"de": "Das Fenster zeigt, was der Spielzug wirklich zählt."
+				"en": "The box and the icons show what the turn really counts.",
+				"de": "Fenster und Symbole zeigen, was der Spielzug wirklich zählt."
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Shows the right total and the right parts. The game itself counted right all along.",
-				"de": "Zeigt die richtige Summe und die richtigen Anteile. Das Spiel selbst hat immer richtig gerechnet."
+				"en": "Shows the right total and the right parts, and draws the surplus once. The game itself counted right all along.",
+				"de": "Zeigt die richtige Summe und die richtigen Anteile und zeichnet den Überschuss einmal. Das Spiel selbst hat immer richtig gerechnet."
 			},
 			"play": "no",
 			"default": {
@@ -6027,6 +6027,15 @@
 					"note": {
 						"en": "Takes the place of fix.ui.colony_text_double_count.",
 						"de": "Tritt an die Stelle von fix.ui.colony_text_double_count."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2254,
+					"note": {
+						"en": "The icon rows with a surplus of 129 to 256 belong to it as well.",
+						"de": "Die Symbolzeilen mit einem Überschuss von 129 bis 256 gehören nun dazu."
 					}
 				}
 			]
@@ -8747,12 +8756,12 @@
 				"de": "Zeichen brauner Sterne und winziger Planeten"
 			},
 			"sees": {
-				"en": "A brown star with a colony looks empty, and a tiny planet looks like one of another climate.",
-				"de": "Ein brauner Stern mit einer Kolonie sieht leer aus, und ein winziger Planet sieht aus wie einer mit anderem Klima."
+				"en": "A brown star with a colony looks empty, and a tiny planet, or one built where an outpost stood, looks like one of another climate.",
+				"de": "Ein brauner Stern mit einer Kolonie sieht leer aus, und ein winziger oder dort gebauter Planet, wo ein Außenposten stand, sieht aus wie einer mit anderem Klima."
 			},
 			"when": {
-				"en": "With a colony at a brown star, and with a tiny planet of the three most hostile climates in the system.",
-				"de": "Bei einer Kolonie an einem braunen Stern und bei einem winzigen Planeten der drei feindlichsten Klimata im System."
+				"en": "With a colony at a brown star, and with a tiny planet of the three most hostile climates in the system, or a planet built where an outpost stood.",
+				"de": "Bei einer Kolonie an einem braunen Stern und bei einem winzigen Planeten der drei feindlichsten Klimata im System oder einem Planeten, der an der Stelle eines Außenpostens gebaut wurde."
 			},
 			"right": {
 				"en": "As at the other stars and with the other four sizes.",
@@ -8760,8 +8769,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Looks for the owner at brown stars too, and takes the three small pictures in the right order.",
-				"de": "Sucht den Besitzer auch bei braunen Sternen und nimmt die drei kleinen Bilder in der richtigen Reihenfolge."
+				"en": "Looks for the owner at brown stars too, takes the three small pictures in the right order, and draws the built planet as it is.",
+				"de": "Sucht den Besitzer auch bei braunen Sternen nimmt die drei kleinen Bilder in der richtigen Reihenfolge und zeichnet den gebauten Planeten, wie er ist."
 			},
 			"play": "no",
 			"default": {
@@ -8805,6 +8814,15 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 862
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2256,
+					"note": {
+						"en": "The picture of a planet built where an outpost stood belongs to it as well.",
+						"de": "Das Bild eines Planeten, der an der Stelle eines Außenpostens gebaut wurde, gehört nun dazu."
+					}
 				}
 			]
 		},

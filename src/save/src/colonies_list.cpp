@@ -192,6 +192,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         if (!view) {
             return Unexpected{view.error()};
         }
+        view->whole_net = options.whole_net;
         const Planet& planet = save.planets[colony.planet];
         if (planet.star >= save.stars.size()) {
             return Unexpected{SaveError{.code = SaveErrorCode::count_out_of_range,

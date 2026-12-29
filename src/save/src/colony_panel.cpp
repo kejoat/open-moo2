@@ -235,7 +235,11 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
         if (p.colony < save.colonies.size() && save.colonies[p.colony].used()) {
             const Colony& other = save.colonies[p.colony];
             line.colony = p.colony;
-            line.planet_type = other.raw[kColonyPlanetTypeOffset];
+            // An outpost keeps the climate of the day it was founded, also when its body has become a planet since;
+            // 1.31 shows that one (fix.ui.star_and_planet_icons: the planet's own, #2256).
+            if (other.raw[kOutpost] == 0 || !options.owners_at_brown_stars) {
+                line.planet_type = other.raw[kColonyPlanetTypeOffset];
+            }
             line.owner = other.owner;
             line.own = other.owner == viewer;
             line.outpost = other.raw[kOutpost] != 0;
