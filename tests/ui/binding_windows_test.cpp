@@ -184,7 +184,7 @@ Made target(const Log& log, bool /*classic*/) {
     ui::PopupIcon fleet;
     fleet.owner = 4;
     fleet.field = {40, 240, 16, 16};
-    art->icons.push_back(fleet);
+    art->ships.push_back(fleet);
     return {.screen = std::make_unique<ui::TargetDialog>(art, [log](const ui::TargetPick& p) {
                 log->push_back(std::format("target {} {}", static_cast<int>(p.kind), p.value));
                 return ui::Transition::pop();
@@ -261,8 +261,8 @@ Made battle_options(const Log& /*log*/, bool classic) {
                 [state] {
                     std::string out = std::format("ship {}", state->current);
                     for (int i = 1; i < state->combat.count; ++i) {
-                        out += std::format(" {},{}", state->combat.ships.s16(i, test::sf::x),
-                                           state->combat.ships.s16(i, test::sf::y));
+                        out += std::format(" {},{}", state->combat.ships.u8(i, test::sf::grid_x),
+                                           state->combat.ships.u8(i, test::sf::grid_y));
                     }
                     return out;
                 },
@@ -389,7 +389,7 @@ Made advisor(const Log& log, bool /*classic*/, bool list) {
     sim::ResearchBoxView view;
     view.columns = {3, 2, 1, 4, 5, 6, 7, 8};
     for (std::uint8_t i = 0; i < 6; ++i) {
-        sim::ResearchFieldGroup group;
+        sim::ResearchListGroup group;
         group.field = static_cast<std::uint8_t>(10 + i);
         group.state = i == 0 ? sim::ResearchListState::target : sim::ResearchListState::open;
         for (std::uint16_t k = 0; k < 4; ++k) {
