@@ -14,6 +14,7 @@ recommended fix.ai.secret_attacks
 recommended fix.ai.settlers_when_behind
 recommended fix.ai.shortage_as_wealth
 recommended fix.ai.spy_groups
+recommended fix.ai.spy_targets
 recommended fix.ai.strong_ships
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
@@ -192,6 +193,7 @@ none -fix.ai.secret_attacks
 none -fix.ai.settlers_when_behind
 none -fix.ai.shortage_as_wealth
 none -fix.ai.spy_groups
+none -fix.ai.spy_targets
 none -fix.ai.strong_ships
 none -fix.colony.base_needs_place
 none -fix.colony.bought_item_locked
