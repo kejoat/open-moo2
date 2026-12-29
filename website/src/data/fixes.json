@@ -15342,7 +15342,7 @@
 				"de": "Die Stimmung des Computerreichs ändert sich, wo immer es steht. Ein Bündnis mit dir endet nicht mehr wortlos. In den Krieg seines anderen Verbündeten gegen dich kann das Reich weiterhin eintreten, sagt es dann aber."
 			},
 			"play": "only_then",
-			"difficulty": "same",
+			"difficulty": "unknown",
 			"default": {
 				"remake": "on",
 				"classic": "off"
