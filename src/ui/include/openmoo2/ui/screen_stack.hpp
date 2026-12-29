@@ -320,7 +320,14 @@ private:
     // The fields of every button that a click can reach now.
     [[nodiscard]] std::vector<render::Rect> button_fields() const;
     const Screen* slide_screen_ = nullptr;
-    bool swallow_release_ = false;   // the release of a press that was not passed on
+    bool swallow_release_ = false;  // the release of a press that was not passed on
+    const Screen* right_from_ =
+        nullptr;           // Classic: the right button went down on this screen and waits for its release
+    bool on_bar_ = false;  // Classic: the held left button has taken hold of a bar
+    // Classic: whether the held button comes onto a bar now, which then follows it.
+    [[nodiscard]] bool takes_bar(const InputEvent& moved);
+    // Classic: the right button counts when it is let go, too; true when the event was used up.
+    [[nodiscard]] bool right_waits(const InputEvent& event);
     std::array<bool, 3> dropped_{};  // per button: its press was dropped, so is its release
     // What the top screen asked at the first click of the last series: window, page, question (binding_question).
     struct Asked {
