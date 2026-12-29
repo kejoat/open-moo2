@@ -124,6 +124,7 @@ private:
     TreeLayout layout_;
     ButtonRow buttons_;
     ListScroller scroll_;
+    render::Point mouse_{-1, -1};  // the line there glows
     std::size_t first_ = 0;
     std::size_t kept_ = 0;  // the branch whose page is shown: it stays in sight in a window of another size
 };

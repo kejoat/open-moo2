@@ -141,6 +141,8 @@
 {"theme": "comfort", "issues": [2412, 2413], "en": "Turn the technology tree page by page, with buttons that stay in their place", "de": "Den Forschungsbaum seitenweise blättern, mit Knöpfen, die an ihrem Platz bleiben"},
 {"theme": "comfort", "issues": [2425], "en": "Choose how large the mouse pointer is", "de": "Wähle, wie groß der Mauszeiger ist"},
 {"theme": "comfort", "issues": [2426], "en": "New mouse pointers to choose from, for the map, the menus and the battles", "de": "Neue Mauszeiger zur Auswahl, für Karte, Menüs und Schlachten"},
-{"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"}
+{"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"},
+{"theme": "comfort", "issues": [2411, 2412, 2413], "en": "Encyclopedia for wide windows: larger pictures, links beside the text, and a technology tree that turns whole pages", "de": "Enzyklopädie für breite Fenster: größere Bilder, Verweise neben dem Text und ein Forschungsbaum, der ganze Seiten blättert"},
+{"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"}
 ]
 }
