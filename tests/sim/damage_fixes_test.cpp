@@ -834,8 +834,8 @@ TEST_CASE("damage repairs: the worth of a target grows with its volley and the s
             const int twice = worth(2 * kMostInRange + 1);
             CAPTURE(in_range, one_more, twice);
             CHECK(in_range > 0);
-            CHECK((one_more - in_range < in_range / 100) == repaired);  // 1.31: a jump
-            CHECK((twice > in_range) == repaired);                      // 1.31: next to nothing
+            CHECK((one_more > in_range && one_more - in_range < in_range / 100) == repaired);  // 1.31: a jump
+            CHECK((twice > in_range) == repaired);                                             // 1.31: next to nothing
         }
         // Both volleys: the product passes 32 bits as well.
         Arena a(id);
