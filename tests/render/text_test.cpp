@@ -238,6 +238,36 @@ TEST_CASE("text: French, Spanish and Italian letters come back from the signs of
     CHECK(render::font_text_to_utf8(once, DataLanguage::spanish) == once);
 }
 
+// Classic: what the original has on such a code stays, and nothing comes where only names of the Remake have one.
+TEST_CASE("text: in Classic our own signs take free codes only (#2149)", "[render][text]") {
+    render::FontSet original, english;
+    constexpr std::uint8_t kFree = 0xCB, kTaken = 0xCA, kEmptyButWide = 0xCC, kOlder = 0xA4;
+    for (std::size_t f = 0; f < original.faces.size(); ++f) {
+        for (const char sign : std::string_view{"#$&"}) {
+            english.faces[f].glyphs[static_cast<std::uint8_t>(sign)] = {{1, 1, 2}};
+            english.faces[f].advance[static_cast<std::uint8_t>(sign)] = 4;
+        }
+        original.faces[f].glyphs[kTaken] = {{0, 0, 1}, {1, 0, 1}};
+        original.faces[f].advance[kTaken] = 7;
+        original.faces[f].advance[kEmptyButWide] = 5;  // a blank of the original
+    }
+    const render::FontSet classic = render::with_own_signs(original, english, true);
+    const render::FontSet remake = render::with_own_signs(original, english);
+    for (std::size_t f = 0; f < original.faces.size(); ++f) {
+        INFO("font " << f);
+        CHECK(classic.faces[f].advance[kTaken] == 7);
+        CHECK(classic.faces[f].glyphs[kTaken].size() == 2);
+        CHECK(classic.faces[f].advance[kEmptyButWide] == 5);
+        CHECK(classic.faces[f].glyphs[kEmptyButWide].empty());
+        CHECK(classic.faces[f].advance[kOlder] == 0);
+        CHECK(classic.faces[f].advance[kFree] == 4);
+        CHECK(classic.faces[f].glyphs[kFree].size() == 1);
+        for (const std::uint8_t code : {kFree, kTaken, kEmptyButWide, kOlder}) {
+            CHECK(remake.faces[f].advance[code] == 4);
+        }
+    }
+}
+
 TEST_CASE("text: our own signs keep their picture in fonts that show letters there (#1565)", "[render][text]") {
     render::FontSet french;
     render::FontSet english;
