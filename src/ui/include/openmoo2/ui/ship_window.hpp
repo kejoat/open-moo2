@@ -42,7 +42,8 @@ struct ShipWindowArt {
 inline constexpr render::Rect kShipNameField{0x106, 0x32, 0x67, 0x0C};
 
 // `typing` = the text of the name field while a name is typed, with the blinking line when `cursor`. `centred_name`:
-// the name in the middle of its dark field, and that in the middle of the box (Remake, #1888, #2430).
+// the name in the middle of its dark field, and that and the headings below in the middle of the box (Remake, #1888,
+// #2430).
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
                       const std::optional<std::string>& typing = std::nullopt, bool cursor = false,
                       const TextEdit& edit = {}, bool centred_name = false);
