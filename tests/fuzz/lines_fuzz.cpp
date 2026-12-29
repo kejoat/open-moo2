@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target for the readers of lines and small files (#1045): what waits in a save (turn, windows, notes, log,
-// build items, exploring ships), the sidecar, and the program's own small files. The first byte chooses the reader.
-// What a reader takes, its writer writes so that it reads the same again.
+// build items, exploring ships, what an order of this turn has changed), the sidecar, and the program's own small
+// files. The first byte chooses the reader. What a reader takes, its writer writes so that it reads the same again.
 // Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_lines <corpus dir>
 // Seeds: py -3 -I tests/fuzz/make_reader_seeds.py
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -24,6 +25,7 @@
 #include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/person_numbers.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
@@ -127,6 +129,37 @@ void person_numbers(const Lines& lines) {
     must(save::parse_number_lines(save::number_lines(1, read), 1, game) == read);
 }
 
+// What the orders of this turn have changed at once (#2355): one note of a kind for each ship and colony, and
+// the turns of the whole table are those of every single ship. The game has date 0, two empires and ships off the map.
+void before_orders(const Lines& lines) {
+    constexpr std::size_t kColonies = 4, kShips = 6;
+    save::SaveFile game;
+    game.star_count = 3;
+    game.player_count = 2;
+    game.stars.resize(game.star_count);
+    game.planets.resize(3);
+    game.colonies.resize(kColonies);
+    game.ships.resize(kShips);
+    for (std::size_t k = 0; k < kShips; ++k) {
+        game.ships[k].mode = k % 2 == 0 ? std::uint8_t{1} : save::kShipFreeMode;
+    }
+    save::read_before_orders(game, lines);
+    must(game.before_orders.ships.size() <= kShips && game.before_orders.colonies.size() <= kColonies &&
+         game.before_orders.turns.size() <= kShips * (game.player_count + std::size_t{1}));
+    const Lines written = save::before_orders_lines(game);
+    save::SaveFile again = game;
+    save::read_before_orders(again, written);
+    must(save::before_orders_lines(again) == written);
+    for (const int viewer : {0, 1, 2}) {
+        std::optional<save::SaveFile> copy;
+        const save::SaveFile& seen = save::with_held_turns(game, viewer, copy);
+        for (std::size_t k = 0; k < kShips; ++k) {
+            must(seen.ships[k].trip_turns_left == save::shown_turns(game, k, viewer));
+        }
+        (void)save::as_seen_by(game, viewer);
+    }
+}
+
 void sidecar(std::string_view text) {
     const auto read = save::parse_sidecar(text, "fuzz.openmoo2");
     if (!read) {
@@ -161,7 +194,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const std::span<const std::uint8_t> bytes(data + 1, size - 1);
     const std::string text(bytes.begin(), bytes.end());
-    switch (data[0] % 9) {
+    switch (data[0] % 10) {
         case 0:
             waiting_turn(lines_of(text));
             break;
@@ -186,8 +219,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         case 7:
             (void)RuleFile::parse(text, "fuzz.rules");
             break;
-        default:
+        case 8:
             person_numbers(lines_of(text));
+            break;
+        default:
+            before_orders(lines_of(text));
             break;
     }
     return 0;

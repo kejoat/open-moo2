@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -234,6 +235,39 @@ void tell(const campaign::Package& package, const campaign::Campaign& c, campaig
     __builtin_trap();  // it went round
 }
 
+// Whether the ways from the station lead round in a circle.
+bool goes_round(const campaign::Campaign& c, const std::string& from) {
+    std::set<std::string> done, open;
+    const auto walk = [&](const auto& self, const std::string& id) -> bool {
+        if (open.contains(id)) {
+            return true;
+        }
+        if (!done.insert(id).second) {
+            return false;
+        }
+        open.insert(id);
+        bool round = false;
+        if (const campaign::Station* const station = c.station(id)) {
+            for (const campaign::Way& way : campaign::ways_of(*station)) {
+                round = round || self(self, std::string{way.to});
+            }
+        }
+        open.erase(id);
+        return round;
+    };
+    return walk(walk, from);
+}
+
+// A run of somebody else may stand at any station: from every one that is let through the story comes to an end.
+void stand_anywhere(const campaign::Package& package, campaign::Run run) {
+    for (const campaign::Station& s : package.campaign.stations) {
+        run.station = s.id;
+        if (campaign::check_run(package, run).empty() && goes_round(package.campaign, s.id)) {
+            __builtin_trap();
+        }
+    }
+}
+
 void play_all(const campaign::Campaign& c, std::span<const std::uint8_t> data) {
     for (const campaign::Station& s : c.stations) {
         if (s.kind == campaign::StationKind::map) {
@@ -309,6 +343,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             package.campaign = *read.campaign;
             package.sha256 = "0";
             tell(package, *read.campaign, campaign::start_run(package, campaign::Level::normal, data[0]), bytes);
+            stand_anywhere(package, campaign::start_run(package, campaign::Level::normal, data[0]));
         }
         // What is open at the start (#994): the first answers and, for every option, another one of its values.
         campaign::Choices choices = campaign::first_choices(*read.campaign);
@@ -328,6 +363,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             play_all(now, bytes);
             tell(package, now, run, bytes);
             tell(package, now, run, bytes.subspan(size / 2));  // other choices
+            stand_anywhere(package, run);
             for (std::size_t k = 0; k < campaign::kStartOptions; ++k) {
                 const auto& values = read.campaign->open.options[k].values;
                 const auto option = static_cast<campaign::StartOption>(k);
