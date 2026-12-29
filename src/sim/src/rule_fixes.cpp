@@ -163,6 +163,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.economy.fix_spy_without_room = on("fix.colony.spy_without_room");
     rules.economy.fix_conquered_purchase = on("fix.colony.conquered_purchase");
+    rules.economy.repeat_settlement_base = on("opt.colony.repeat_settlement_base");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
     rules.small.fix_refit_value = on("fix.design.refit_value");
     apply_rule_fixes(rules.endgame, enabled);
