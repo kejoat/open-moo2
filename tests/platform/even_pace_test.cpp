@@ -85,9 +85,15 @@ TEST_CASE("without a monitor that makes it wait the clock keeps the pace", "[pla
     // The monitor should make it wait and does not (a hidden window): the clock takes over.
     pace.set(100, true);
     CHECK_FALSE(pace.by_clock());
-    show(pace, now, 2 * EvenPace::kWatched, 100us);
+    show(pace, now, EvenPace::kUnheld, 100us);
     CHECK(pace.by_clock());
     CHECK(pace.turns() == 1);
+    // In front again the monitor is asked once more; a few early pictures at a start are nothing.
+    pace.look_again();
+    CHECK_FALSE(pace.by_clock());
+    show(pace, now, EvenPace::kUnheld / 2, 100us);
+    show(pace, now, 1000, 10ms);
+    CHECK_FALSE(pace.by_clock());
 
     // A monitor that says nothing counts as one with 60.
     pace.set(0, true);
