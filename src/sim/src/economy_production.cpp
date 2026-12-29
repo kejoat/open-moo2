@@ -12,6 +12,7 @@
 #include <string_view>
 #include <tuple>
 
+#include "command_support.hpp"
 #include "economy_internal.hpp"
 #include "leader_service.hpp"
 #include "log_support.hpp"
@@ -884,8 +885,10 @@ bool Economy::autobuild(int c) {
 }
 
 // Building `id` at the head of the queue is done. A repeat marker behind it keeps it there only when the colony can
-// build it again (building 11 while the star has a free planet); 44 leaves the queue when it has nothing left to
-// change, and 48 leaves the queues of the whole star when no planet there can be changed any more (0xE116F).
+// build it again: 44 and 48 while they have something left to change. A building that now stands cannot, and 11 stands
+// until its base is used; opt.colony.repeat_settlement_base goes on with 11 while the star has a place for another
+// base (#2282). 44 leaves the queue when it has nothing left to change, and 48 leaves the queues of the whole star when
+// no planet there can be changed any more (0xE116F).
 void Economy::building_completed(int c, int id) {
     auto& col = s_.colonies;
     if (col.i16(c, cQueue1) != -10) {
@@ -897,7 +900,10 @@ void Economy::building_completed(int c, int id) {
             queue_routines_.step_and_shipping(c);
         }
         player_stats(owner(c));
-        if (queue_routines_.can_build(c, col.i16(c, cQueue0)) == 0) {
+        // The places without those of the bases that are finished or ordered in the star's other own colonies.
+        const bool next_base =
+            r_.repeat_settlement_base && id == kColonyBaseBuilding && cmd::free_planets_at_star(s_, c, true) > 0;
+        if (!next_base && queue_routines_.can_build(c, col.i16(c, cQueue0)) == 0) {
             col.w16(c, cQueue0, kQueueNone);
         }
     }

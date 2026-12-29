@@ -67,6 +67,9 @@ struct EconomyRules {
     // fix.colony.conquered_purchase (set per game, not read from files): what the last owner had bought and not used is
     // lost with a conquered colony, as its progress is (#2266).
     bool fix_conquered_purchase = false;
+    // opt.colony.repeat_settlement_base (set per game, not read from files): a settlement base with a repeat marker
+    // stays in the queue while its star has a place for another one; 1.31 builds one (#2282).
+    bool repeat_settlement_base = false;
     // fix.economy.scrap_count (set per game, not read from files): a ship scrapped for a debt no longer counts when the
     // debt is worked out again (#784).
     bool fix_scrap_count = false;
