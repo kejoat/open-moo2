@@ -328,6 +328,8 @@ inline constexpr const char* kPlanetDestroyed = "planet-destroyed";
 // The same for a leader who died with his employer's last colony at a star, when another empire took it: planet,
 // employer, leader (#2192).
 inline constexpr const char* kLeaderLost = "leader-lost";
+// The same for spies who had to go because an empire had no money: empire, their number.
+inline constexpr const char* kSpiesLeft = "spies-left";
 // First value of the "battles" effect of an empire without a colony that leaves the game; the empire follows.
 inline constexpr int kBattleEffectBeaten = 9;
 // Source of the effects about colonies that went with their star: colony, planet (the news still name the place,

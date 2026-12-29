@@ -1770,7 +1770,7 @@ address,name,comment
 0x000edb1d,deficit_filter_upkeep,"code: (building=EAX) -> upkeep > 0. Static (#192)."
 0x000edb2d,deficit_filter_not_capital,"code: (building=EAX) -> id != 9. Static (#192)."
 0x000edb35,deficit_sell_buildings,"code: (player=EAX, filter=EDX) : while in deficit sells the present building of least worth (ties: rnd(count) == 1 takes the later), half the cost (+ difficulty for an AI), colony_recalc_one, message kind 0. Static 2026-12-17 (#192)."
-0x000edcbf,deficit_spies_home,"code: (player=EAX) : lowers the spy counts (+0xE57 + k, own pool included, living k ascending) until they cover the deficit, then 0xe2d09. Static 2026-12-17 (#192)."
+0x000edcbf,deficit_spies_home,"code: (player=EAX) : lowers the spy counts (+0xE57 + k, own pool included, living k ascending) until they cover the deficit, then 0xe2d09. The spies are gone, no message. Oracle-verified 2026-12-29 (#2216)."
 0x000edd73,ship_scrap_pays,"code: (ship=EAX) -> 1 when the ship (mode 0 / 4 at star +0x65, mode 2 at its point) is at a star whose colonised mask +0x38 has the owner's bit. Static 2026-12-17 (#192)."
 0x000eddd8,ship_scrap_value,"code: (ship=EAX) -> tdiv(cost +0x5E, 4) when ship_scrap_pays, else 0. Static (#192)."
 0x000eddf7,deficit_scrap_ships,"code: (player=EAX, paying=DL, idle=BL, kind=ECX) : while in deficit scraps the empire's ship of that kind (mode < 3; paying: ship_scrap_pays; idle: +0x7F in 0, 3, 7) with the lowest value (s16 of the deficit value table, strict <, highest slot on ties): refund + difficulty for an AI, 0xe2d09, message kind 6, mode 7, officer_return_to_pool. Static 2026-12-17, lockstep-verified (#192)."

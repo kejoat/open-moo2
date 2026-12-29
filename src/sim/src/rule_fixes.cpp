@@ -88,6 +88,7 @@ void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled)
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_spy_groups = on("fix.ai.spy_groups");
+    rules.fix_spy_targets = on("fix.ai.spy_targets");
     rules.fix_spy_hunter = on("fix.leaders.spy_hunter");
     rules.fix_mind_reader_level = on("fix.leaders.mind_reader_level");
 }

@@ -114,6 +114,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Reich tritt an die Stelle der ersten, und bis zu 63 Spione sind weg. Behoben: Ein Reich mit 63 bekommt keine "
      "weitere Gruppe, die anderen gehen woandershin oder bleiben zu Hause. Nur wenn zu Hause und bei jedem "
      "möglichen Reich schon 63 sind, geht der Rest verloren."},
+    {"fix.ai.spy_targets", F, false, true, "Good spy defence does not draw spies",
+     "Gute Spionageabwehr lockt keine Spione an",
+     "1.31: a computer player sends its spies where much can be stolen and little stands in the way. With a spy "
+     "defence "
+     "above 100 this turns round, and nearly all of its spies go to the best protected empire. Fix: the better the "
+     "defence, the fewer spies come.",
+     "1.31: Ein Computergegner schickt seine Spione dorthin, wo viel zu stehlen ist und wenig im Weg steht. Ab einer "
+     "Spionageabwehr über 100 kehrt sich das um, und fast alle seine Spione gehen zum am besten geschützten Reich. "
+     "Behoben: Je besser die Abwehr, desto weniger Spione kommen."},
     {"fix.ai.strong_ships", F, false, true, "Very strong ships count in full", "Sehr starke Schiffe zählen voll",
      "1.31: in the plans of the computer players a ship with a strength above 32767 counts as below zero. They stop "
      "arming against the strongest ships and send colony ships with far too weak an escort. Fix: every strength "

@@ -136,7 +136,8 @@ recalled to zero (modes stay), while the largest spy force **at** it is noted se
    spying, `rnd(50) + rnd(50) + 10` when the AI says yes to that demand, one less per turn; in 1.31 always written for the first player,
    [`original-bugs.md`](original-bugs.md), *verified (oracle)* 2026-12-24, #652) gets a weight (0 when `c` has nothing the AI
    may still get): `tot` = sum of the field costs of the techs `c` knows that the AI may get; if `c` has home spies (`q`): scaled up by
-   `(S + rest) / rest` (`S` = all spies others have at `c`), by `(100 - def[c]) / 100`, by `(125 - def[c]) / 100` more when `def[c] >= 25`, divided by `q`;
+   `(S + rest) / rest` (`S` = all spies others have at `c`), by `(100 - def[c]) / 100`, by `(125 - def[c]) / 100` more when `def[c] >= 25`, divided by `q` (every product and quotient is cut to 32 bits without a sign, so `def[c]` above 100 gives a
+   huge weight: original-bugs Q38, *verified (oracle)* 2026-12-29, #2215);
    times `(rest - q)` when `rest > q`; plus 1. Chunks of at most 63 spies go to the empire drawn by `weighted_pick(weights)` (**the chunk replaces the
    count there, it does not add**, so a second pick of the same target overwrites: with one target 64 spies become 1, original-bugs Q33). Personality 3 puts a chunk on sabotage with `rnd(8) == 1`,
    every other chunk on espionage. When no target has weight the rest goes back to the pool (cap 63).
