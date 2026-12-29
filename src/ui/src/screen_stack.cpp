@@ -206,6 +206,7 @@ void ScreenStack::forget_press() {
     kept_.reset();
     slide_.reset();
     scene_press_.reset();
+    kept_keys_.clear();
     for (const auto& screen : screens_) {
         screen->press_lost();
     }
@@ -345,8 +346,15 @@ void ScreenStack::handle(const InputEvent& event) {
     if (too_soon(event)) {
         return;
     }
+    if (event.type == InputEvent::Type::key_down && keys_wait()) {
+        if (kept_keys_.size() < kKeptKeys) {
+            kept_keys_.push_back(event);
+        }
+        return;
+    }
     if (clicking_ || original()) {
         pass_on(event);
+        give_kept_keys();
         return;
     }
     if (event.type != InputEvent::Type::key_down) {
@@ -463,6 +471,23 @@ void ScreenStack::window_changed() noexcept {
 void ScreenStack::begin_rest() noexcept {
     steps_.reset();
     rest_.begin(ticks_, !screens_.empty() && screens_.back()->reads_on());
+}
+
+bool ScreenStack::keys_wait() const noexcept {
+    return original() && down_[static_cast<std::size_t>(MouseButton::left)];
+}
+
+void ScreenStack::give_kept_keys() {
+    while (!kept_keys_.empty() && !keys_wait() && !finished() && phase_ == Phase::none) {
+        const InputEvent event = kept_keys_.front();
+        kept_keys_.erase(kept_keys_.begin());
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': a key pressed while the button was held counts now",
+                           screens_.back()->name());
+        if (kept_key_) {
+            kept_key_(event);
+        }
+        pass_on(event);
+    }
 }
 
 void ScreenStack::look_again(bool ask) {
@@ -1360,6 +1385,7 @@ void ScreenStack::tick() {
         return;
     }
     walk_on();
+    give_kept_keys();
     if (finished() || phase_ != Phase::none) {
         return;
     }
@@ -1549,7 +1575,7 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
 }
 
 ClickSound ScreenStack::key_sound(const InputEvent& event) const {
-    if (screens_.empty() || phase_ != Phase::none || !original() || screens_.back()->takes_text()) {
+    if (screens_.empty() || phase_ != Phase::none || !original() || keys_wait() || screens_.back()->takes_text()) {
         return ClickSound::none;
     }
     const Screen::KeyUse use = screens_.back()->original_key_use(event);

@@ -1579,6 +1579,79 @@ TEST_CASE("screen stack: every place of Classic waits for the release, but for w
     CHECK(played(false, {{kDown, 200}, {kMove, 550}, {kUp, 550}}) == "downL200 upL550 ");
 }
 
+// Seen in the original on 2026-12-29 (#2473): the click comes first, then the keys in their order, each for the window
+// that is open then; the same in a window that follows the button itself. Ten are kept.
+TEST_CASE("screen stack: Classic's keys wait until the button is let go", "[ui][screens][classic][clicks]") {
+    // Writes down keys and clicks; a click on its right half opens the next one.
+    struct Typed final : ui::Screen {
+        Typed(std::string& to, std::string named, bool follows) : log(&to), title(std::move(named)), own(follows) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return title; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            if (e.type == ui::InputEvent::Type::key_down) {
+                *log += title + ":" + e.character + " ";
+                return e.character == 'x' ? ui::Transition::pop() : ui::Transition::stay();
+            }
+            if (e.type == ui::InputEvent::Type::mouse_up) {
+                *log += title + ":click ";
+                if (e.pos.x > 320) {
+                    return ui::Transition::push(std::make_unique<Typed>(*log, "next", false));
+                }
+            }
+            return ui::Transition::stay();
+        }
+        [[nodiscard]] ui::PressUse press_use(render::Point, ui::MouseButton) const override {
+            return own ? ui::PressUse::own : ui::PressUse::waits;
+        }
+        void draw(ui::Surface& s) override { s.fill(0); }
+        std::string* log;
+        std::string title;
+        bool own;
+    };
+    const auto played = [](bool classic, bool own, std::int32_t x, std::string_view letters) {
+        std::string log;
+        std::string told;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.on_kept_key([&told](const ui::InputEvent& e) { told += e.character; });
+        stack.push(std::make_unique<Typed>(log, "first", own));
+        test::mouse_part(stack, test::MouseType::mouse_down, {x, 100});
+        for (const char c : letters) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = ui::Key::character;
+            e.character = c;
+            stack.handle(e);
+        }
+        stack.tick();
+        log += "| ";
+        test::mouse_part(stack, test::MouseType::mouse_up, {x, 100});
+        stack.tick();
+        return log + "| " + told;
+    };
+    for (const bool own : {false, true}) {
+        CAPTURE(own);
+        CHECK(played(true, own, 100, "ab") == "| first:click first:a first:b | ab");
+        CHECK(played(true, own, 500, "axb") == "| first:click next:a next:x first:b | axb");
+        CHECK(played(false, own, 100, "ab") == "first:a first:b | first:click | ");
+    }
+    const std::string all = played(true, false, 100, "abcdefghijklmnopqrst");
+    CHECK(all.substr(all.rfind(' ') + 1) == "abcdefghij");
+    // The focus is lost: neither the click nor the key counts.
+    std::string log;
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::make_unique<Typed>(log, "first", false));
+    test::mouse_part(stack, test::MouseType::mouse_down, {100, 100});
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = 'a';
+    stack.handle(e);
+    stack.forget_press();
+    stack.tick();
+    CHECK(log.empty());
+}
+
 // A message inside a window that waits elsewhere, opened by a place that follows the button itself, stays as well.
 TEST_CASE("screen stack: Classic's message stays open after the click that brought it",
           "[ui][screens][classic][clicks]") {

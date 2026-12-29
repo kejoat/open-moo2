@@ -311,7 +311,7 @@ TEST_CASE("freighter box: what ends a slide", "[ui][map-boxes]") {
     if (covered) {
         stack.push(
             std::make_unique<ui::FreighterBoxScreen>(nullptr, options, [](int) { return ui::Transition::stay(); }));
-        stack.handle(key(ui::Key::escape));
+        stack.request(ui::Transition::pop());  // a key would wait for the held button in Classic (#2473)
         REQUIRE(stack.size() == 1);
     } else {
         stack.handle(mouse(kDown, {300, 290}, ui::MouseButton::right));
