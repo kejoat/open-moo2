@@ -488,6 +488,7 @@ std::optional<std::int16_t> BuildQueueEditor::keep_item(std::int16_t item, const
     for (Click& c : clicks_) {
         c.code = c.kind == sim::ShipClick::Kind::made && c.code == item ? code : c.code;
     }
+    fit_order();
     kept_.push_back({.code = code, .item = item, .design = before});
     OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: {} items of code {} keep their design", colony_, count_of(code),
                        item);
@@ -496,43 +497,65 @@ std::optional<std::int16_t> BuildQueueEditor::keep_item(std::int16_t item, const
 
 // See the header.
 void BuildQueueEditor::note_made(int slot, std::int16_t code) {
-    // An order has a longest text (sim::kMostOrderText): after hundreds of clicks the oldest ships that were taken out
-    // at once are forgotten. Nobody sees more of them than a lower number in a name.
-    constexpr std::size_t kClickText = 24, kDesignText = 2 * sizeof(sim::DesignRecordBytes);
-    const auto kept = std::ranges::count_if(
-        clicks_, [](const Click& c) { return c.kind == sim::ShipClick::Kind::made && c.code <= kKeptDesignCode; });
-    if (clicks_.size() * kClickText + static_cast<std::size_t>(kept) * kDesignText > sim::kMostOrderText / 2) {
-        drop_oldest_pair();
-    }
     made_[static_cast<std::size_t>(slot)] =
         static_cast<int>(std::ranges::count(clicks_, sim::ShipClick::Kind::made, &Click::kind));
     clicks_.push_back({.kind = sim::ShipClick::Kind::made, .code = code});
+    fit_order();
 }
 
-// The oldest ship whose next click took it out again, with that click.
-void BuildQueueEditor::drop_oldest_pair() {
-    int made = 0;
-    for (std::size_t i = 0; i + 1 < clicks_.size(); ++i) {
-        if (clicks_[i].kind != sim::ShipClick::Kind::made) {
-            continue;
-        }
-        if (clicks_[i + 1].kind == sim::ShipClick::Kind::out && clicks_[i + 1].number == made) {
-            clicks_.erase(clicks_.begin() + static_cast<std::ptrdiff_t>(i),
-                          clicks_.begin() + static_cast<std::ptrdiff_t>(i) + 2);
-            for (Click& c : clicks_) {
-                if (c.kind == sim::ShipClick::Kind::out && c.number > made) {
-                    --c.number;
-                }
-            }
-            for (int& m : made_) {
-                m -= m > made ? 1 : 0;
-            }
-            OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: ship click {} and the one that took it out forgotten",
-                               colony_, i);
-            return;
-        }
-        ++made;
+// An order has a longest text (sim::kMostOrderText), half of it for the clicks. That takes hundreds of them, or about
+// forty with a design of their own; what is forgotten then only makes a number lower.
+void BuildQueueEditor::fit_order() {
+    constexpr std::size_t kClickText = 24, kDesignText = 2 * sizeof(sim::DesignRecordBytes);
+    const auto length = [this] {
+        const auto kept = std::ranges::count_if(
+            clicks_, [](const Click& c) { return c.kind == sim::ShipClick::Kind::made && c.code <= kKeptDesignCode; });
+        return clicks_.size() * kClickText + static_cast<std::size_t>(kept) * kDesignText;
+    };
+    while (length() > sim::kMostOrderText / 2 && forget_click()) {
     }
+}
+
+// First a ship whose next click took it out again: nobody else gets another record without it. Then any that was taken
+// out, then one that was lost behind a moved pair. A ship of the list stays.
+bool BuildQueueEditor::forget_click() {
+    std::vector<std::size_t> made;       // where the `made` clicks stand
+    std::vector<std::size_t> taken_out;  // and the ones that took their ships out, 0 = none
+    for (std::size_t i = 0; i < clicks_.size(); ++i) {
+        if (clicks_[i].kind == sim::ShipClick::Kind::made) {
+            made.push_back(i);
+            taken_out.push_back(0);
+        } else if (clicks_[i].kind == sim::ShipClick::Kind::out) {
+            taken_out[clicks_[i].number] = i;
+        }
+    }
+    std::optional<std::size_t> gone;
+    const auto first = [&](const auto& fits) {
+        for (std::size_t n = 0; n < made.size() && !gone; ++n) {
+            gone = fits(n) ? std::optional{n} : std::nullopt;
+        }
+    };
+    first([&](std::size_t n) { return taken_out[n] == made[n] + 1; });
+    first([&](std::size_t n) { return taken_out[n] != 0; });
+    first([&](std::size_t n) { return std::ranges::find(made_, static_cast<int>(n)) == made_.end(); });
+    if (!gone) {
+        return false;
+    }
+    if (taken_out[*gone] != 0) {
+        clicks_.erase(clicks_.begin() + static_cast<std::ptrdiff_t>(taken_out[*gone]));
+    }
+    clicks_.erase(clicks_.begin() + static_cast<std::ptrdiff_t>(made[*gone]));
+    for (Click& c : clicks_) {
+        if (c.kind == sim::ShipClick::Kind::out && c.number > *gone) {
+            --c.number;
+        }
+    }
+    for (int& m : made_) {
+        m -= m > static_cast<int>(*gone) ? 1 : 0;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: ship click {} forgotten, {} clicks left", colony_, *gone,
+                       clicks_.size());
+    return true;
 }
 
 // See the header.
