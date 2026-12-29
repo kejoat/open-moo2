@@ -48,6 +48,27 @@ bool has_tag(const Bytes& bytes, std::string_view tag) {
 
 }  // namespace
 
+TEST_CASE("remake save: what a briefing was told with stands in a part that older programs pass over (#2365)",
+          "[save][campaign]") {
+    RemakeSave save = game(true);
+    const auto plain = serialize_remake_save(save, "c.omsave");
+    REQUIRE(plain.has_value());
+    CHECK_FALSE(has_tag(*plain, "brif"));
+    save.campaign_briefing = {"map first 2 0", "value -4"};
+    const auto bytes = serialize_remake_save(save, "c.omsave");
+    REQUIRE(bytes.has_value());
+    CHECK(has_tag(*bytes, "brif"));  // a small first letter: who does not know the part keeps it
+    const auto back = parse_remake_save(*bytes, "c.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->campaign_briefing == save.campaign_briefing);
+    CHECK(back->campaign_map == save.campaign_map);
+    CHECK(back->unknown_sections.empty());
+    const Sidecar settings = remake_settings_sidecar(*back);
+    CHECK(settings.campaign_briefing == save.campaign_briefing);
+    save.campaign_briefing = {"value\n"};
+    CHECK_FALSE(serialize_remake_save(save, "c.omsave").has_value());
+}
+
 TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
     const RemakeSave save = game(true);
     const auto bytes = serialize_remake_save(save, "c.omsave");
