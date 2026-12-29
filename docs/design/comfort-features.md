@@ -108,7 +108,7 @@ they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box 
 | H | the encyclopedia, over a help box at its page (#305) |
 | Shift + T | run turns until something wants the player (#294) |
 | U | map, fleet panel, colony, colonies list, planets list, leaders, races: take back the last order of the turn (#302, [`undo.md`](undo.md)) |
-| V | map: watch the game again (#300, [`replay.md`](replay.md)) |
+| V | map: watch the game again; in the replay: back while the game runs, the next view after its end (#2428) (#300, [`replay.md`](replay.md)) |
 | N | the build screen of the next colony that builds nothing; every game and every human begins with the first one (#1452) |
 | Shift + N | the next own fleet that stands at a star without an order; the same |
 | F5 | quick save, wherever closing the window would save: also in the windows of a turn, at the council, between two people (#1133). Where it cannot, a short sentence says why: the campaign forbids it, there is no folder, saving inside a turn is switched off (`save_in_battle`), the game is over, the rules of an imported save are being chosen (#1216), or the player is choosing what to load (the question of F9, the load list): the file he has read about stays. In a film and while turns run by themselves it does what every key does. A letter chosen for it works on the main screens only |
