@@ -28,7 +28,7 @@ std::vector<StarColonies> star_colonies(const ColoniesListView& view, std::size_
         ++s.colonies;
         if (row.item == kNoQueueItem) {
             s.idle = static_cast<std::uint8_t>(s.idle + (row.autobuild ? 0 : 1));
-        } else if (row.item_sort_type != kEndlessItem && row.turns > 0 && row.turns < kNoTurns) {
+        } else if (row.item_sort_type != kEndlessItem && row.shows_turns()) {
             s.turns = s.turns == 0 ? row.turns : std::min(s.turns, row.turns);
         }
         shrinks[row.star] = shrinks[row.star] || row.growth < 0;

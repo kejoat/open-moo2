@@ -111,7 +111,8 @@ sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16
 }
 
 sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony,
-                          bool left_over_counts) {
+                          const sim::ViewOptions& options) {
+    const bool left_over_counts = options.left_over_production;
     const Colony& c = save.colonies[colony];
     sim::QueueHead out = queue_item(save, colony, s16_at(c.raw, kQueue));
     const int q = out.item;
@@ -130,6 +131,10 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
     }
     const int net = static_cast<std::int16_t>(s16_at(c.raw, kIndustry) - c.raw[kIndustryUpkeep]);
     out.turns = static_cast<std::int16_t>(sim::turns_to_build(out.cost, out.progress, net));
+    const bool stopped = options.blackout_stops_turns && economy.production_blackout(colony);
+    if (stopped || (net < 1 && out.cost > out.progress)) {
+        out.turns = options.long_turns ? sim::kStalledTurns : sim::kNoTurns;
+    }
     return out;
 }
 
@@ -206,7 +211,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
         v.officer_turns = static_cast<std::uint8_t>(turns < 128 ? turns : 0);
     }
     v.autobuild = c.raw[kAutobuild] != 0;
-    v.head = queue_head(save, economy, colony, options.left_over_production);
+    v.head = queue_head(save, economy, colony, options);
     const int to_buy = economy.cost_to_buy(colony, v.head.item, v.head.progress);
     const int treasury = static_cast<std::int32_t>(state->players.u32(viewer, static_cast<int>(kPlayerReserveOffset)));
     v.buyable = !v.head.bought && !v.blockaded && to_buy > 0 && to_buy <= treasury;
