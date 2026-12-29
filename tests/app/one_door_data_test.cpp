@@ -287,9 +287,9 @@ struct Questions {
         return std::move(*state);
     }
     // Opens the window of a question over nothing else.
-    static void open(Table& t, const app::BattleQuestion& q, std::shared_ptr<const save::SaveFile> game) {
+    void open(Table& t, const app::BattleQuestion& q, std::shared_ptr<const save::SaveFile> game) {
         show(t, app::battle_question_screen(t.session, q, std::move(game), std::make_shared<app::ConfirmedAttacks>(),
-                                            [](app::BattleAnswer) {}));
+                                            [this](app::BattleAnswer said) { answers.push_back(said); }));
     }
     // The window at one computer; its question is about the tables of the turn.
     void open_here(app::BattleQuestion q) {
@@ -328,6 +328,7 @@ struct Questions {
 
     Visit v;
     app::TurnQuestion asked{};
+    std::vector<app::BattleAnswer> answers{};
     sim::TurnHooks hooks{};
     sim::TurnState turn, his_turn{};
     std::unique_ptr<sim::EconomyState> tables{}, his_tables{};
@@ -416,13 +417,16 @@ TEST_CASE("one door: the windows of a turn's questions show the same at the othe
         sim::CouncilState meeting = a.turn.council;
         meeting.players = a.turn.players;
         meeting.num_players = a.turn.num_players;
-        meeting.players.w8(0, 0x24, 1);  // he is the last person
+        meeting.players.w8(0, 0x24, 1);           // he is the last person
+        meeting.players.w16(kGuest, 0xA6, 2000);  // and can elect himself
         meeting.current = kGuest;
         meeting.stardate = a.turn.stardate;
         const sim::CouncilRules rules = app::play_rules(a.v.host->session)->council;
         sim::Council(meeting, rules).open();
         (void)a.hooks.council_vote(meeting, rules);
-        show(*a.v.one, app::open_council_screen(a.v.one->session, meeting, rules, [](sim::CouncilPlan) {}));
+        int here = 0;
+        show(*a.v.one,
+             app::open_council_screen(a.v.one->session, meeting, rules, [&here](sim::CouncilPlan) { ++here; }));
         a.open_there();
         CHECK(a.v.guest.shown() == "council");
         // Through the opening, the votes of the others and his own menu.
@@ -430,11 +434,28 @@ TEST_CASE("one door: the windows of a turn's questions show the same at the othe
             same_pictures("council");
             for (Table* t : {a.v.one.get(), &a.v.guest}) {
                 const auto* chamber = dynamic_cast<const ui::CouncilScreen*>(t->stack.top());
-                if (chamber != nullptr && chamber->state().stage < ui::CouncilStage::vote_cast) {
+                if (chamber != nullptr && chamber->state().stage < ui::CouncilStage::vote_menu) {
                     t->click({320, 300});
                 }
             }
         }
+        // He votes for himself and accepts. The computer that decides hears of it before the ceremony; at one computer
+        // the turn goes on after it, as always.
+        const char row = meeting.cand[0] == kGuest ? '1' : '2';
+        for (Table* t : {a.v.one.get(), &a.v.guest}) {
+            const auto* chamber = dynamic_cast<const ui::CouncilScreen*>(t->stack.top());
+            REQUIRE(chamber != nullptr);
+            REQUIRE(chamber->state().stage == ui::CouncilStage::vote_menu);
+            same_view::press(*t, ui::Key::character, row);
+            t->click({320, 300});
+            t->click({320, 300});
+            REQUIRE(chamber->state().stage == ui::CouncilStage::answer_menu);
+            CHECK(a.answers.empty());
+            same_view::press(*t, ui::Key::character, '1');
+            CHECK(chamber->state().stage == ui::CouncilStage::ceremony);
+        }
+        CHECK(here == 0);
+        CHECK(a.answers == std::vector{app::BattleAnswer{row - '1', 0}});
     }
 }
 

@@ -122,7 +122,7 @@ His program knows such a question by its number, fields and copy. So the numbers
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place.
 
-**Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set).
+**Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set). The council has 15 minutes, because its statements and votes are read before (#2388).
 
 **Limits of a guest:** 50 requests in a second, the others wait, and lines of his own count as ten; at most eight lines without a seat; and those of a turn, 2000 orders and 10,000 requests, as in step 2.
 

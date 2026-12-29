@@ -726,11 +726,15 @@ Transition CouncilScreen::choose(std::size_t row) {
         OPENMOO2_LOG_DEBUG("ui", "council: vote {}, winner {}", state_.vote, state_.outcome.winner);
         state_.stage = CouncilStage::vote_cast;
         state_.hover = -1;
+        if (state_.outcome.winner < 0) {
+            settle(0);  // there is no ruling to answer
+        }
         return Transition::stay();
     }
     if (state_.stage == CouncilStage::answer_menu) {
         state_.answer = row == 0 ? 0 : 1;
         OPENMOO2_LOG_DEBUG("ui", "council: ruling answered with row {}", row);
+        settle(state_.answer);
         if (state_.answer == 1) {
             state_.stage = CouncilStage::refused;
             return Transition::stay();
@@ -746,8 +750,16 @@ Transition CouncilScreen::choose(std::size_t row) {
     return Transition::stay();
 }
 
+// Tells the vote and the answer once.
+void CouncilScreen::settle(int answer) {
+    if (const auto settled = std::exchange(settled_, {})) {
+        settled(state_.vote, answer);
+    }
+}
+
 // The meeting is over; its last picture stays until the screen is gone.
 Transition CouncilScreen::finish(int answer) {
+    settle(answer);
     last_ = state_;
     state_.stage = CouncilStage::finished;
     return done_ ? done_(state_.vote, answer) : Transition::pop();
