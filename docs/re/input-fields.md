@@ -96,7 +96,6 @@ nothing is seen.
 
 **Open** (nobody has tried it; Classic stays as it was there, #1560):
 - F1 to F10 at a statement of an audience, in its sub-menus, in the answer of another human, the notices and boxes with a heading and during a ground battle. There is no common rule: each window was tried by itself.
-- What follows in the game when a function key ends the council's question about the ruling. Classic takes it as no answer (neither accepted nor refused).
 - What the hidden keys are for: `D` on the load page, `[` in a battle, `Z` and the space bar in the colonies list, the space bar on the races screen. Pressed, nothing is seen; Classic has none of them.
 - The letters of the battle, the race report, the boxes for ships and special systems and the questions in the German, French, Spanish and Italian programs. The other screens were read there: only AUTO BUILD on
   the colony screen differs, `U` in Spanish and Italian.
@@ -219,7 +218,7 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | Screen | Enter | Escape | Space, letter, Up | F1 to F10 |
 |---|---|---|---|---|
 | council, a message | goes on | nothing | nothing | nothing |
-| council, a menu | on a line: takes the line; beside the lines nothing | nothing | nothing (nor a digit) | vote: **abstains**; question about the ruling: leaves the council |
+| council, a menu | on a line: takes the line; beside the lines nothing | nothing | nothing (nor a digit) | vote: **abstains**; question about the ruling: leaves the council without an answer ([`council-screens.md`](council-screens.md) section 6) |
 | score page | document of 2026-12-23: goes on | goes on | nothing | nothing |
 | message box over the score page | document of 2026-12-23: goes on | nothing | nothing | **goes on** |
 | hall of fame | goes on | - | nothing | nothing |
