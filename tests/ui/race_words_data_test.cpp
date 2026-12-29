@@ -341,15 +341,16 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
         bool over = false;                   // the held picture lies over the one at rest
         std::optional<render::Rect> part{};  // the button is this part of a larger picture
         render::Point button{};              // where it begins there
+        render::Rect under_f{};              // right of the foot of the F: metal
     };
     // The limits lie just above what was measured (#2431). With the rows above and below repeated instead, the first
     // four had steps of 12, 54, 42 and 103. The soft edges of the letters of build_fill count as metal here.
     constexpr std::array<Model, 6> kModels{{
         {"BUFFER0.LBX", 2, 0, ui::ButtonWordKind::map_run, 10, 10},
         {"BUFFER0.LBX", 2, 1, ui::ButtonWordKind::map_run_held, 10, 11, true},
-        {"COLBLDG.LBX", 5, 0, ui::ButtonWordKind::build_fill, 7, 40},
-        {"COLBLDG.LBX", 5, 1, ui::ButtonWordKind::build_fill_held, 13, 9, true},
-        {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_fill_held, 28, 25},
+        {"COLBLDG.LBX", 5, 0, ui::ButtonWordKind::build_fill, 7, 40, false, {}, {}, {16, 12, 4, 1}},
+        {"COLBLDG.LBX", 5, 1, ui::ButtonWordKind::build_fill_held, 13, 9, true, {}, {}, {18, 13, 4, 3}},
+        {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_fill_held, 28, 25, false, {}, {}, {24, 16, 3, 2}},
         {"DESIGN.LBX",
          0,
          0,
@@ -358,7 +359,8 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
          22,
          false,
          ui::kDesignFillPart,
-         {ui::kDesignFillButton.x, ui::kDesignFillButton.y}},
+         {ui::kDesignFillButton.x, ui::kDesignFillButton.y},
+         {23, 13, 3, 2}},
     }};
     std::size_t number = 0;
     for (const Model& m : kModels) {
@@ -452,6 +454,14 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
                 }
             }
         }
+        // An F has two arms: beside its foot there is nothing of the letter (#2431).
+        std::int32_t third_arm = 0;
+        for (std::int32_t y = m.under_f.y; y < m.under_f.y + m.under_f.h; ++y) {
+            for (std::int32_t x = m.under_f.x; x < m.under_f.x + m.under_f.w; ++x) {
+                third_arm += is_ink(x + m.button.x, y + m.button.y) ? 1 : 0;
+            }
+        }
+        CHECK(third_arm == 0);
         CHECK(left_over == 0);
         CHECK(step <= m.step);
         CHECK(off <= m.off);
