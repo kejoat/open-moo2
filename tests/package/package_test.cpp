@@ -173,6 +173,11 @@ TEST_CASE("package: a zip of the old Windows PowerShell is taken", "[package]") 
     CHECK((*archive)->read("rules/a.json").value() == "numbers");
     // The names are looked at as before, and two spellings of one name are one name.
     CHECK(says(why(test::build_zip(with({{.name = "..\\evil.json", .data = {}}}))), "does not belong"));
+    for (const char* name :
+         {"./rules/a.json", ".\\rules\\a.json", "\\rules\\a.json", "C:\\rules\\a.json", "rules\\..\\a.json"}) {
+        INFO(name);
+        CHECK(says(why(test::build_zip(with({{.name = name, .data = {}}}))), "does not belong"));
+    }
     CHECK(
         says(why(test::build_zip(with({{.name = "rules\\a.json", .data = {}}, {.name = "rules/a.json", .data = {}}}))),
              "twice"));
