@@ -67,8 +67,9 @@ struct FontLetter {
 
 // French, Spanish and Italian fonts lack `& < = >` and others, which the remake's own windows write (#1565): this fills
 // free codes of `fonts` with those signs out of the English fonts. use_own_signs(true) makes utf8_to_font_text() take
-// them; ui::Assets switches it for the data that are open.
-[[nodiscard]] FontSet with_own_signs(FontSet fonts, const FontSet& english);
+// them; ui::Assets switches it for the data that are open. `only_free`, for Classic: the smallest font has pictures on
+// nearly every code from 0x80 on, and they stay; the codes that only older names of the Remake hold get none either.
+[[nodiscard]] FontSet with_own_signs(FontSet fonts, const FontSet& english, bool only_free = false);
 void use_own_signs(bool on) noexcept;
 
 // A name of a game that went on with data of another language keeps every letter (#2149): one that the fonts lack

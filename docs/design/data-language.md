@@ -35,7 +35,7 @@ It counts **from the next start on**: names, pictures and fonts are read once.
 
 ## What it does to games
 
-- **Saves** can be loaded in every language. Names written into them (empires, rulers, ships, designs, stars) stay as they are; leaders' titles are taken anew at loading.
+- **Saves** can be loaded in every language. Names written into them (empires, rulers, ships, designs, stars) keep their letters ("Names in a game" below); leaders' titles are taken anew at loading.
 - **Recordings** carry the language of every part. Turns calculated in another language are not played, the player is told (`ReplayPlayer::foreign`,
   [`replay.md`](replay.md)); a game that goes on in another language begins a new part.
 

@@ -569,10 +569,12 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             if (!same && save::mend_links(now, false) != 0) {  // put right when it was loaded (#1386)
                 same = start->image == replay_image(now);
             }
-            if (!same && part.language != next.language && part.language < kDataLanguages &&
-                next.language < kDataLanguages) {  // its names were turned over (#2149)
-                turn_names(now, static_cast<DataLanguage>(part.language), static_cast<DataLanguage>(next.language));
-                same = start->image == replay_image(now);
+            // Its names were turned over (#2149). Classic leaves them as they are, so they may be of an earlier part's
+            // language. Only the very same image counts.
+            for (std::uint32_t from = 0; !same && from < kDataLanguages && next.language < kDataLanguages; ++from) {
+                save::SaveFile turned = now;
+                turn_names(turned, static_cast<DataLanguage>(from), static_cast<DataLanguage>(next.language));
+                same = start->image == replay_image(turned);
             }
             if (!same) {
                 if (part.by.turns == sim::kTurnCalculation) {
