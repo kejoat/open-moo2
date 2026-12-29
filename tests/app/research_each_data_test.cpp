@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/turn_windows.hpp"
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
@@ -27,6 +28,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/new_game.hpp"
@@ -91,6 +93,12 @@ void change(app::Session& s, const Change& what) {
 }
 
 }  // namespace
+
+TEST_CASE("research one by one: the scientist's sentence for a field that stays open (#1692)", "[app][research]") {
+    CHECK(app::open_field_sentence("Field", false) == "Breakthrough: Field. The field has more to offer.");
+    CHECK(app::open_field_sentence("Gebiet", true) ==
+          render::utf8_to_font_text("Durchbruch: Gebiet. Das Gebiet hat noch mehr zu bieten."));
+}
 
 TEST_CASE("research one by one: the scientist and the message log name the one new technology (#1692)",
           "[app][reports][data]") {

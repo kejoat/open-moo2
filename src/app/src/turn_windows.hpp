@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,10 @@ namespace openmoo2::app {
 // Marks one report read; false when the game refused. The orders given before can still be taken back (#1229): the
 // mark joins the last of them and is made again after it. Every mark of a window goes through here.
 bool mark_report_read(Session& session, sim::ReadReport::Kind kind, std::uint8_t number = 0, std::uint8_t wordings = 0);
+
+// The scientist's sentence about a breakthrough in a field that is still open (#1692), in the game's letters. `field`
+// is the field's name as the player's data has it.
+[[nodiscard]] std::string open_field_sentence(std::string_view field, bool german);
 
 // Checks 3 and 4: the scene of a finished research field and the choice of the next one.
 [[nodiscard]] std::optional<ui::Transition> research_window(Session& session);
