@@ -67,7 +67,7 @@ TEST_CASE("long paths: a path that is refused for its length is told from one th
 #endif
 }
 
-TEST_CASE("long paths: the whole path counts, and one written with \\?\ takes any length (#2150)",
+TEST_CASE("long paths: the whole path counts, and one written for Windows itself takes any length (#2150)",
           "[core][long-path]") {
     const LongPathsAssumedOff off;
     CHECK_FALSE(path_too_long("saves", kShortFolderPath));
