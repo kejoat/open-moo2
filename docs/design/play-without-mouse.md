@@ -46,7 +46,9 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   Escape are that click.
 - **An answer that binds** (war, the end of a treaty, a trade, a vote in the council, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
   alone never agrees, somebody has to go to the YES. The question before an attack that breaks a treaty and the one about too few freighters do the
-  same (`ConfirmBoxScreen::set_weighs`), and in a battle those about self-destruct and about releasing a stasis; in every other question Enter is YES and Escape NO, as before.
+  same (`ConfirmBoxScreen::set_weighs`), and in a battle those about self-destruct, releasing a stasis, a retreat by a key and a quick load; so do the questions after a save that
+  failed (leave, load, start a new game or read another copy anyway). Where a save would go over a game that could not be kept, Enter does nothing. In every other question
+  Enter is YES and Escape NO, as before.
   While a mouse button is held the mark presses nothing, and Enter and Space do not reach such a window either (#2272): Enter alone agrees there at
   no time.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of
