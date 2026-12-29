@@ -436,7 +436,7 @@ public:
             }
         }
         const JsonValue& file = *document_.find({std::string{kMain}});
-        const std::set<std::string> shown = scenes_shown(file, map);
+        const std::set<std::string> shown = scenes_shown(map, list_in(file, "scenes"));
         for (const JsonValue& s : list_in(file, "scenes")) {
             if (std::string id = text_in(s, "id"); !id.empty() && (script_ || shown.contains(id))) {
                 return {"scene", std::move(id)};
