@@ -78,13 +78,16 @@ $answer = & (Join-Path $dir 'openmoo2-tool.exe') mod check often-council 2>&1 | 
 Pop-Location
 if ($LASTEXITCODE -ne 0 -or -not $answer.Contains('council.interval: 10 instead of')) { throw "the installed tool says about a mod: $answer" }
 
-# ---- update: the folder is found again, the player's files stay, a rule file of an older version goes
+# ---- update: the folder is found again, the player's files stay, files of an older version go
 $settings = Join-Path $dir 'openmoo2.ini'
 Set-Content $settings '# of the player'
 $oldRules = Join-Path $dir 'data\rules\classic-1.31\old.rules'
 Copy-Item (Join-Path $dir 'data\rules\classic-1.31\galaxy.rules') $oldRules
+$oldText = Join-Path $dir 'data\campaigns\tutorial\text\fr.json'
+Copy-Item (Join-Path $dir 'data\campaigns\tutorial\text\en.json') $oldText
 Install-Package 'update without naming the folder' @('/CURRENTUSER')
-if (Test-Path $oldRules) { throw 'the update left a rule file of the older version' }
+foreach ($old in $oldRules, $oldText) { if (Test-Path $old) { throw "the update left a file of the older version: $old" } }
+if (-not (Test-Path (Join-Path $dir 'data\campaigns\tutorial\text\en.json'))) { throw 'the update removed the tutorial' }
 & $exe --headless --mute --frames 3 --window 640x480
 if ($LASTEXITCODE -ne 0) { throw "headless start after the update failed: $LASTEXITCODE" }
 
