@@ -187,6 +187,7 @@ TEST_CASE("rooms: the echo makes neither side louder than the other (#2294)", "[
                              leans[4]));
             CHECK(std::abs(leans[0]) < 0.2);
             CHECK(std::abs(leans[1]) < 0.3);  // it was 1.2 on the bridge
+            CHECK(std::abs(leans[2]) < 0.5);
         }
     }
 }
