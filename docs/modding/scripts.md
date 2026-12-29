@@ -120,7 +120,7 @@ script goes on.
 |---|---|
 | `act.message(text)` | shows a text of the campaign, by its key; "Campaign" and your title stand before it |
 | `act.show_goal(goal)` | shows a hidden goal |
-| `act.end_goal(goal, state)` | ends a goal as `"reached"` or `"failed"`; what the goal has in `then` happens, too |
+| `act.end_goal(goal, state)` | ends a goal as `"reached"` or `"failed"`; what the goal has in `then` happens only when it is reached |
 | `act.set_flag(variable, value)` | sets a flag to `true` or `false` |
 | `act.add(variable, amount)` | adds to a counter, or takes away; it stays inside its limits |
 | `act.end_map(outcome)` | ends the map: `"won"`, `"lost"` or a result for which the map has a link that asks for no flag and no counter. The last order of a function, and not before the first turn is over |

@@ -15,24 +15,25 @@ busy-yards.ommod
 ```
 
 Anything else in the archive is a mistake, not passed over. In a folder other files are left alone, and `mod check`, `mod pack`
-and DETAILS in the window name them.
+and DETAILS in the window name them. `license.txt` may be spelt so, too.
 
 ## mod.json
 
 | Field | | |
 |---|---|---|
 | `format` | needed | `openmoo2-mod` |
+| `$schema` | | accepted for editors; the game does not read it |
 | `format_version` | needed | `1.0`. A file of a newer 1.x is read; what this version of the game does not know is left out with a note |
 | `package.id` | needed | small letters, digits, `-`, at least one dot, at most 80 characters: `your-name.your-title`. Two files with one id are versions of one mod |
 | `package.version` | needed | three numbers, `1.2.0` |
 | `package.title`, `.summary` | title needed | **names of texts** in `text/`. A title has one line of at most 60 characters and is not empty, a summary at most 1000 characters. Signs that the letters of the game do not have (Cyrillic, for example) are a warning: the player sees a question mark, or a letter without its accent. The window shows about nine lines of a text and opens the whole of it on R or a click |
-| `package.authors` | needed | list of `{ "name", "role" }`; `role` may be left out |
+| `package.authors` | needed | list of 1 to 50 `{ "name", "role" }`, each at most 80 characters; `role` may be left out |
 | `package.licence` | needed | under which licence others may use it, for example `CC0-1.0`; any licence you like |
-| `package.languages`, `.default_language` | needed | `en`, `de`, `pt-BR`; texts missing in a language come from the default one |
+| `package.languages`, `.default_language` | needed | 1 to 30, as `en`, `de`, `pt-BR`; texts missing in a language come from the default one |
 | `package.needs_game` | | the oldest version of OpenMOO2 it works with |
 | `package.needs_mods` | | list of `{ "id", "version", "sha256" }`: these must be switched on, at least in this version with the same first number; with `sha256` exactly this file |
-| `package.based_on` | | list of texts: whose work it builds on |
-| `after` | | list of ids: a hint, these come before this one |
+| `package.based_on` | | at most 20 texts of at most 200 characters: whose work it builds on |
+| `after` | | list of at most 50 ids (`needs_mods` and `not_with` too): a hint, these come before this one |
 | `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters; a full stop at its end is not needed |
 
 ## Order
