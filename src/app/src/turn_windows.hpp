@@ -50,6 +50,12 @@ struct ArrivalFind {
 // the viewer as they will be paid (#2135). Only what he is shown: the game itself stays as it is, and so does its
 // recording. A message that nothing is left of is read, as the window at one computer does.
 [[nodiscard]] std::shared_ptr<const save::SaveFile> with_settled_terms(Session& session);
+
+inline constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and offers a choice of others
+// That choice. A copy at another computer lacks what decides (the price the empire has in mind, what the others know),
+// so there the computer that decides is asked (#2292); nullopt = no answer came.
+[[nodiscard]] std::optional<std::vector<std::uint16_t>> techs_to_choose(Session& session, sim::TurnState& state,
+                                                                        int empire);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 

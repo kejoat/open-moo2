@@ -338,6 +338,7 @@ std::string sit_down_far(Session& session) {
     session.pending_summary =
         news.reports_open && !save::messages_shown(*session.save, person) && summary_opens(session, *session.save);
     session.new_ships_unread = news.new_ships;
+    session.windows_held = false;  // whatever a window waited for is asked anew, from this copy
     if (news.first_look) {
         // His program's own orders at the start of a turn, before the reports as at one computer.
         bring_in_waiting(session);
