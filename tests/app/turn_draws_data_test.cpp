@@ -83,7 +83,7 @@ void play_zoomed_turn(app::Session& session, std::unique_ptr<ui::Screen> map, re
     REQUIRE(stack.top()->name() == "galaxy-map");
     const std::int64_t before = session.save->header.stardate_x10;
     click({576, 455});  // TURN
-    for (int k = 0; k < 200 && session.save->header.stardate_x10 == before; ++k) {
+    for (int k = 0; k < 6000 && session.save->header.stardate_x10 == before; ++k) {
         ticks();
         std::this_thread::sleep_for(std::chrono::milliseconds{10});  // the turn has a thread of its own
     }

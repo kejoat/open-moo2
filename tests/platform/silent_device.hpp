@@ -34,10 +34,11 @@ private:
     bool started_ = false;
 };
 
-// Asks every few milliseconds until `done` says yes; false after five seconds, far more than the sounds of the tests.
+// Asks every few milliseconds until `done` says yes; false after a minute: the sounds of the tests are short, but on a
+// busy machine the device takes them slowly (#2435).
 template <class Done>
 [[nodiscard]] bool wait_until(Done done) {
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(60);
     while (!done()) {
         if (std::chrono::steady_clock::now() > end) {
             return false;

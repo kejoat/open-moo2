@@ -1523,13 +1523,25 @@ TEST_CASE("campaign runs: a scanner that has the file open for a moment costs no
     // Others may read it, nobody can put another file in its place.
     std::FILE* held = _wfsopen(run_of_seed(g, 1).path.c_str(), L"rb", _SH_DENYWR);
     REQUIRE(held != nullptr);
-    // By the real clock (InsteadOfWaiting would wait for a writer without patience, too), a tenth of what it waits.
-    std::thread scanner([held] {
-        std::this_thread::sleep_for(kPatience / 10);
+    // It lets go at the first wait, whenever that comes (#2435), but only for a writer that has patience.
+    bool patient = false;
+    {
+        const InsteadOfWaiting wait([&](InsteadOfWaiting::Until until) {
+            const bool more = until > std::chrono::steady_clock::now();
+            patient = patient || more;
+            if (more && held != nullptr) {
+                std::fclose(std::exchange(held, nullptr));
+            } else if (more) {  // still in somebody's way: a virus scanner, for a moment
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            return more;
+        });
+        note(g, at_ending(g, 1), {.unread = true});
+    }
+    CHECK(patient);
+    if (held != nullptr) {
         std::fclose(held);
-    });
-    note(g, at_ending(g, 1), {.unread = true});
-    scanner.join();
+    }
     CHECK(run_of_seed(g, 1).file.last().station == "good");
     CHECK(app::run_is_kept(g.session, at_ending(g, 1)));
 }
