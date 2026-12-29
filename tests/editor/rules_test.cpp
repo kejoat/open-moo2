@@ -130,8 +130,9 @@ TEST_CASE("rules: the table has every condition and effect of the format this ve
         return out;
     };
     // Of the start of the campaign, or not played yet: these stay as somebody has written them.
-    const std::set<std::string> later{"chosen",         "race_pick",     "fleet_strength", "chance", "give_leader",
-                                      "hand_over_star", "spawn_monster", "game_event",     "allow",  "forbid"};
+    const std::set<std::string> later{"chosen",      "race_pick",      "fleet_strength", "chance",
+                                      "give_leader", "hand_over_star", "spawn_monster",  "game_event",
+                                      "allow",       "forbid",         "asked_for",      "after"};
     std::set<std::string> conditions, effects;
     for (const Form& f : condition_forms()) {
         CHECK(conditions.insert(std::string{f.name}).second);
@@ -687,7 +688,8 @@ TEST_CASE("rules: the samples are read in both languages, and every line of them
                     INFO(name << " " << s.id << ": " << said(rule));
                     CHECK_FALSE(rule.short_words.empty());
                     const bool plays = std::string_view{name} != "example" && std::string_view{name} != "three-ways" &&
-                                       std::string_view{name} != "the-count";
+                                       std::string_view{name} != "the-count" &&
+                                       std::string_view{name} != "the-visitors";  // asks for `after` and `asked_for`
                     CHECK((!plays || !rule.by_hand));
                     for (const RuleLine& line : rule.lines) {
                         ++lines;
