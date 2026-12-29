@@ -159,6 +159,9 @@ struct NewerStates {
 [[nodiscard]] std::string answer_about(std::string_view what, const std::filesystem::path& file);
 [[nodiscard]] bool answered_about(const Session& session, std::string_view answers, std::string_view what,
                                   const std::filesystem::path& file);
+// Whether nothing is lost with the game in `file` beside the one in `further`: the same game, and it lies on the way
+// there (docs/design/kept-games.md "On the way").
+[[nodiscard]] bool on_the_way_to(const std::filesystem::path& file, const std::filesystem::path& further);
 // What is settled once `file` was named or opened by Continue: that state, and what is surely older than it or lies on
 // the way to it. Not a further state of its game: that stays a question of its own. Without `named` only the files that
 // cannot be read and are surely older: the next question names `file`.

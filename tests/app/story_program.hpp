@@ -23,6 +23,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
+#include "settings_trip.hpp"
 
 namespace openmoo2::test {
 
@@ -59,6 +60,12 @@ struct StoryProgram {
         session.language = language;
         session.language_chosen = true;
         session.save_dir = saves;
+        // The answers of the player stand in a settings file, here beside the saves: the next program knows them.
+        const std::filesystem::path settings = saves / "openmoo2.ini";
+        session.options.declined_states = read_answers(settings);
+        session.remember_options = [settings](const GameOptions& values) {
+            write_answers(settings, values.declined_states);
+        };
         session.main_menu = [this]() -> ui::Transition {
             auto menu = app::open_main_menu(options, session);
             REQUIRE(menu.has_value());

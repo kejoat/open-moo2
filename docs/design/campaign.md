@@ -856,6 +856,8 @@ For players: "Leave, go on, begin again" on the page about campaigns. The rule: 
 `campaign/run_file.hpp`: magic, version, then `META` (who plays, where he stands, whether the result before it was read, whether a turn was played there, whether the ending was read), `CAMP` (every station he has reached, each with the lines a save has in its `CAMP`, and the names
 of the map before it, for the story may name them), `CDEF` (the author's files) and `SUMS`. It is written beside and renamed; another program that has written there since loses nothing, for the stations of both are joined.
 
+A file of more than 16 MB, which the reader refuses, is not written; the one before stays.
+
 **All stations stay.** The file is no line but a set: an older save that goes another way adds its stations and takes none. `current` says where he stands. Two states are the same visit when they came there with the same results,
 choices and variables (`same_visit`); a later attempt takes the place of an earlier one.
 
@@ -869,13 +871,13 @@ choices and variables (`same_visit`); a later attempt takes the place of an earl
 
 A mere look at an old save (`nothing_played`) adds its stations but moves nothing until he plays or decides something. `"saving": "never"`, a test of the editor and Classic write nothing. The setting for the automatic save does not count here: it is about the slots.
 
-**Going on** (`go_on_with`): a save of the station where the run stands goes before the file, for it holds everything the run knows and more; the newest one is taken, also of an earlier try that was played on. When turns were played on the map and no save of it can be read (held, damaged, gone), the player is asked before it begins anew. Else the result is shown when it was not read, and the station is entered, over the
+**Going on** (`go_on_with`): a save of the station where the run stands goes before the file, for it holds everything the run knows and more; the newest one is taken, also of an earlier try that was played on. After a wrong clock one that lies on the way to a further one is left out; when several stay, each is offered with its name and date, the furthest first (`saves_of_run`). When turns were played on the map and no save of it can be read (held, damaged, gone), the player is asked before it begins anew. Else the result is shown when it was not read, and the station is entered, over the
 main menu. The names of the map before come from the file (`Session::story_names`).
 
-**Continue** of the main menu takes the run instead of a save when it was surely written after everything the usual rule names ([`save-games.md`](save-games.md)), or when that save is the ended map the run went on from. After a wrong clock it asks, by the same rule as for saves ([`kept-games.md`](kept-games.md) "Which one is newer"): each run once, a NO counts once he has played on, a YES at once, also against the other runs (`no_to_run`, `yes_to_run`). A run whose campaign this program cannot open, and a map that would begin anew beside another save, are passed over. A file that cannot be read and was surely written last is named first (`unread_run_after`): a held one ends Continue, after a damaged one or one of a newer program the player may go on with the last save. When he has
+**Continue** of the main menu takes the run instead of a save when it was surely written after everything the usual rule names ([`save-games.md`](save-games.md)), or when that save is the ended map the run went on from. After a wrong clock it asks, by the same rule as for saves ([`kept-games.md`](kept-games.md) "Which one is newer"): each run once, a NO counts once he has played on, a YES at once, with every NO before it and also against the other runs (`no_to_run`, `yes_to_run`). A run he plays is settled in the same way against runs whose file has the time of a wrong clock, so the list has the one played last first. The answers stand with those about the saves (`game_declined_states`). At the same time the run that has more maps behind it counts. A run whose campaign this program cannot open, and a map that would begin anew beside another save, are passed over and hide no older run. A run that was played on from a save of the player's own goes on with it when slot 10 holds another game. A file that cannot be read and was surely written last is named first (`unread_run_after`): a held one ends Continue, after a damaged one or one of a newer program the player may go on with the last save. When he has
 said YES to the state of an ended map whose story went on, he comes to the story, too.
 
-**Begin again** (`begin_again`): a new file with the stations on the way to the chosen one, and a number of its own, one no file has yet (`again <n>`, in a save in a part of its own, `AGIN`, and only when it is not the first run). The seed stays, so the maps have the same stars. For the kept games it is
+**Begin again** (`begin_again`): a new file with the stations on the way to the chosen one, and a number of its own, one that no file and no save has yet (`again <n>`, in a save in a part of its own, `AGIN`, and only when it is not the first run). The seed stays, so the maps have the same stars. For the kept games it is
 another game than the first run, so neither takes a place of the other. A program from before this says of such a save that a newer one wrote it.
 
 **The list** has two buttons for the chosen campaign, "Go on" and "Stations" (`ui/campaign_stations_screen`), with keys W and S. A run whose campaign is not in the folder gets a line of its own; so does a file that is damaged, held or of a newer program,
@@ -883,4 +885,4 @@ with the reason. **Twenty** runs (`kMostRuns`): a finished one goes first, then 
 
 **Not built:** beginning again with the new version of a campaign that was changed; the chart of the run with its unseen stations.
 
-**Tests:** `tests/app/campaign_crash_data_test.cpp` ends the program after every single write of two runs played in turn, with a right clock, one far ahead and one far behind, and looks where Continue and "Go on" lead.
+**Tests:** `tests/app/campaign_crash_data_test.cpp` ends the program after every single write of two runs played in turn, with a right clock, one far ahead and one far behind, also when it changes in between, with three saves of one map, and looks where Continue and "Go on" lead.

@@ -838,6 +838,9 @@ static ui::Transition show_step(const Options& options, Session& session, const 
         }
         // The map in it has ended and the story went on behind it: nothing of that is told or asked twice (#2103).
         if (const auto run = run_behind(session, step.opens.file, step.answers)) {
+            if (!step.answers.empty()) {
+                yes_to_run(session, *run, step);  // he goes on there: what he has said so far counts
+            }
             return go_on_with(options, session, *run);
         }
         ui::Transition game = into_game(load_slot(options, session, step.opens, step.opens.file == step.own));
@@ -890,6 +893,9 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
         return show_step(options, session, first);
     }
     if (!found->ask) {
+        if (!first.answers.empty()) {
+            yes_to_run(session, found->run, first);
+        }
         return go_on_with(options, session, found->run);
     }
     const auto yes = [&options, &session, run = found->run, first] {
