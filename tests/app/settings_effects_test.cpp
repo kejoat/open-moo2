@@ -217,6 +217,9 @@ TEST_CASE("settings: the offer of a leader takes the number of a colony for a pl
     for (save::Colony& c : game.colonies) {
         c.raw[kCapitol] = 0;
     }
+    game.header.colony_slot_high_water = 21;
+    game.colonies[30].owner = static_cast<std::uint8_t>(s.viewer);  // a leftover behind the count does not take part
+    game.colonies[30].raw[kCapitol] = 1;
     for (const Lot& lot : {Lot{0x573771C3, 5, 3}, Lot{0xF1773EA0, 2, 1}, Lot{0x273F9D72, 5, 1}, Lot{0x539B97AF, 7, 1},
                            Lot{0x62C9135E, 4, 0}}) {
         CAPTURE(lot.generator);
