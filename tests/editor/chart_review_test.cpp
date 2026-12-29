@@ -247,6 +247,25 @@ TEST_CASE("chart review: a way with a condition stays open where only a defeat i
     without_end(*other);
     REQUIRE(other->chart().find(second) != nullptr);
     CHECK(other->chart().find(scene)->ways.size() == 1);
+    // Two defeats behind the victory are the author's wish: one of them goes, and the story can still be played.
+    const auto both = links("[{ " + hard + R"(, "to": "end" }, { "to": ")" + sad + "\" }]");
+    REQUIRE(both->change_chart("d", [](const ChartEdit& e) { return e.set_victory("end", false); }).fault.en.empty());
+    REQUIRE(good(both->points()));
+    without_end(*both);
+    CHECK(both->chart().find(scene)->ways.size() == 1);
+    CHECK(good(both->points()));
+    CHECK(plays(both->document()));
+    // The story comes to the scene from a victory and from a defeat: the victory still keeps its way open.
+    const auto mixed = links("[{ " + hard + R"(, "to": "end" }, { "to": ")" + sad + "\" }]");
+    const std::vector<ChartWay> of_map = mixed->chart().find("map")->ways;
+    const auto lost = std::ranges::find(of_map, WayKind::lost, &ChartWay::kind);
+    REQUIRE(lost != of_map.end());
+    const WayRef defeat{"map", static_cast<std::size_t>(lost - of_map.begin())};
+    REQUIRE(mixed->change_chart("l", [&](const ChartEdit& e) { return e.lead(defeat, scene); }).fault.en.empty());
+    without_end(*mixed);
+    REQUIRE(mixed->chart().find(scene)->ways.size() == 2);
+    CHECK(mixed->chart().find(scene)->ways[0].open());
+    CHECK_FALSE(good(mixed->points()));
 }
 
 TEST_CASE("chart review: ways that cover every people need no other one", "[editor][chart][review]") {
