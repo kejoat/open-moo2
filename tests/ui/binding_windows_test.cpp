@@ -478,7 +478,7 @@ Made delete_list(const Log& /*log*/, bool /*classic*/) {
 
 // The campaign editor (its guide or its chart) with work that cannot be saved, after BACK or after PLAY.
 template <class Editor>
-Made editor(const Log& log, bool /*classic*/, int warned) {
+Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
     auto desk = std::make_shared<ui::EditorDesk>();
     auto work = editor::Work::begin("en", std::filesystem::path{std::string(4000, 'x')}, 1, test::made_up_look());
     REQUIRE(work.has_value());
@@ -560,10 +560,14 @@ const std::vector<Window>& windows() {
         WINDOW(ChoiceBoxScreen, "a choice", 0, choice(log, classic)),
         WINDOW(RulesChangeScreen, "the rules of a running game", 0, rules_change(log, classic)),
         WINDOW(BuildListsScreen, "DELETE once more", 0, delete_list(log, classic)),
-        WINDOW(EditorScreen, "once more leaves", 0, editor<ui::EditorScreen>(log, classic, ui::editor_spot::kBack)),
-        WINDOW(EditorScreen, "once more plays", 0, editor<ui::EditorScreen>(log, classic, ui::editor_spot::kPlay)),
-        WINDOW(ChartScreen, "once more leaves", 0, editor<ui::ChartScreen>(log, classic, ui::editor_spot::kBack)),
-        WINDOW(ChartScreen, "once more plays", 0, editor<ui::ChartScreen>(log, classic, ui::editor_spot::kPlay)),
+        WINDOW(EditorScreen, "once more leaves", 0,
+               unsaved_editor<ui::EditorScreen>(log, classic, ui::editor_spot::kBack)),
+        WINDOW(EditorScreen, "once more plays", 0,
+               unsaved_editor<ui::EditorScreen>(log, classic, ui::editor_spot::kPlay)),
+        WINDOW(ChartScreen, "once more leaves", 0,
+               unsaved_editor<ui::ChartScreen>(log, classic, ui::editor_spot::kBack)),
+        WINDOW(ChartScreen, "once more plays", 0,
+               unsaved_editor<ui::ChartScreen>(log, classic, ui::editor_spot::kPlay)),
     };
     return list;
 }
