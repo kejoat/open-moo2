@@ -15,6 +15,19 @@ click on TURN and the free map, and what a save, a key or the closed window does
 The program takes no input while a turn is worked out. Keys and clicks of that time come **all together** with the next picture, when the new screen
 may have had a tick already.
 
+**The sign (Remake, #2121).** A turn that takes longer than a third of a second (`kBusySignAfter`) gets a small box at the upper edge, "Calculating the turn ...",
+in the look of the program's other messages, or at the lower edge where a message stands already. Shorter turns look as ever.
+
+- The screen thread waits for the turn as before, only in steps: every 50 ms `Session::while_turn_runs` (set by `run()`) lets the system hear of the
+  program, so it is never called hanging. The calculation, its random numbers and its result know nothing of it.
+- **No screen is asked meanwhile**, for the turn may be writing what it reads: the box is laid over a copy of the finished picture
+  (`ui::lay_message`). So the picture stands still, as do the original's pointer and the light on a button; the system's pointer moves.
+- No sign where the picture says it already (the box of a run of turns, the note between two turns), in a window nobody sees, and right after a film.
+- Presses wait in the system's queue and fall under the rule below. When Windows signs out in the middle of a turn, saving waits for the turn's thread
+  (`until_it_stands`): at a question the game is saved as with its window open, a turn that has just ended did not happen (`LastSave::take_whole`).
+- **Classic has none of it:** `TurnWorker` waits in one piece, as the original stands still.
+- To see it: `--headless --test-slow-turn 900 --busy-shot sign.png` with a script that presses T (hidden test options).
+
 **One rule for all early presses (Remake, #1504): a press counts only for what the player can have seen.**
 
 - What is pressed while the program works on a turn or loads a game (`Session::stood_still`) is dropped by the main loop: keys, clicks and the wheel, on

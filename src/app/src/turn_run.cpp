@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -631,6 +632,8 @@ private:
     }
 
     Session& session_;
+    // A copy of Session::while_turn_runs: read while the turn works on the session.
+    std::function<void(const std::function<bool()>&)> meanwhile_{};
     std::shared_ptr<const PlayRules> rules_{};  // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
