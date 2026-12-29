@@ -1136,6 +1136,27 @@ static bool surely_later(const fs::path& a, const fs::path& b) {
     return written_order(written_at(a), written_at(b)) > 0;
 }
 
+std::string companion_too_long_text(const Session& session, const fs::path& save) {
+    const bool de = session.language == Language::german;
+    const std::string name = content::to_utf8(save.filename());
+    const std::string_view system = kNamesAreText ? (de ? "Windows" : "this Windows") : (de ? "System" : "this system");
+    return std::format("{} {}",
+                       de ? std::format("Der Pfad der Begleitdatei von {} ist zu lang für dieses {}.", name, system)
+                          : std::format("The path of the companion file of {} is too long for {}.", name, system),
+                       long_path_advice(session.language));
+}
+
+std::string refused_load_text(const Session& session, const fs::path& save, save::SaveErrorCode code) {
+    if (code == save::SaveErrorCode::held) {
+        return held_save_text(session, save);
+    }
+    // Classic keeps its sentence.
+    if (code == save::SaveErrorCode::path_too_long && !session.program_is_classic()) {
+        return companion_too_long_text(session, save);
+    }
+    return {};
+}
+
 std::string older_game_question(const Session& session, const ContinueGame& found) {
     const bool de = session.language == Language::german;
     const SaveSlot& newer = found.instead_of ? *found.instead_of : found.slot;
@@ -1145,6 +1166,8 @@ std::string older_game_question(const Session& session, const ContinueGame& foun
         why = newer_save_text(session, newer.file);
     } else if (!newer.needs[0].empty()) {
         why = newer.needs.at(static_cast<std::size_t>(session.language));
+    } else if (newer.trouble == SaveTrouble::too_long) {
+        why = companion_too_long_text(session, newer.file);
     } else if (newer.trouble == SaveTrouble::other_version) {
         why = de ? std::format("Eine andere Version des Spiels hat {} geschrieben.", name)
                  : std::format("Another version of the game wrote {}.", name);
