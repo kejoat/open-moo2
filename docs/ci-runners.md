@@ -124,8 +124,10 @@ of CI, holds nothing up and does not replace the run of an integration batch.
   compiles about 50 of 1400 files, one that changes a header of the rules (`sim/economy_rules.hpp` stands in 790 of them) more than 1100.
 - **Branches that stand on a joined branch** (`join-*`, several branches put together before a batch) all have such changed headers (#2396).
   Build the joined branch once, started on itself (`--ref join-NAME -f branch=join-NAME -f presets=windows-checked,linux-gcc-debug`); it
-  keeps its results of these two presets. Start the others on it, too (`--ref join-NAME -f branch=OTHER`), and they read them: the same
-  commit took 54 minutes to compile before and 6 after. GitHub shows them to no other branch, so neither `main` nor a package can get them.
+  keeps its results of these two presets. Start the others on it, too (`--ref join-NAME -f branch=OTHER`), and they read them.
+  GitHub shows them to no other branch, so neither `main` nor a package can get them. How much it saves depends on the branch (measured on
+  2026-12-29, `windows-checked`, the time to compile): one small change took 6 minutes instead of 54, a changed header of one screen 39 and
+  another branch 49, where 54 to 85 are usual; one that changes headers of the rules itself took 68 minutes with and without.
   One joined branch takes about 2 GB of the 10, so have one at a time, and remove its results when it is on `main` or dropped, or they
   push out those of `main`: `gh cache delete --all --ref refs/heads/join-NAME`.
 - **Costs:** standard runners are
