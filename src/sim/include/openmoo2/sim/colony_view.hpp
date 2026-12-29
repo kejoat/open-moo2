@@ -67,6 +67,9 @@ struct ColonyView {
     // Economy::industry_to_tax): the tooltip adds them up again (#1701).
     std::uint8_t replicated = 0;      // colony +0x114: food made from industry, 2 industry each
     std::int16_t industry_taxed = 0;  // colony +0x127: industry the tax rate turned into money
+    // fix.popup.colony_numbers: the icon rows are split by the whole net value; off, by its low byte as in 1.31
+    // (#2254).
+    bool whole_net = false;
 };
 
 // One orbit slot of a star as the star system popup lists it (docs/re/star-system-popup.md).

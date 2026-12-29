@@ -994,11 +994,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.popup.colony_numbers", F, true, true, "Numbers explained on the colony screen",
      "Erklärte Zahlen auf dem Koloniebildschirm",
      "1.31: the box that explains a colony's research can show too high a total on a planet with a special find, and "
-     "small parts lose their zero (0.05 reads .5). Fix: the right total and the right parts. The game itself counts "
-     "right.",
+     "small parts lose their zero (0.05 reads .5); a surplus of 129 to 256 food or BC is drawn twice in the colony's "
+     "icon rows. Fix: the right total, the right parts and the surplus once. The game itself counts right.",
      "1.31: Das Fenster, das die Forschung einer Kolonie erklärt, kann auf einem Planeten mit besonderem Fund eine zu "
      "hohe Summe zeigen, und kleine Anteile verlieren ihre Null (aus 0,05 wird .5). Behoben: richtige Summe und "
-     "richtige Anteile. Das Spiel selbst rechnet richtig."},
+     "richtige Anteile. Ein Überschuss von 129 bis 256 Nahrung oder BC steht in den Symbolzeilen der Kolonie "
+     "doppelt. Behoben: Er steht einmal da."},
     {"fix.popup.colony_ship_count", F, true, true, "Colony ship count in the fleet tooltip",
      "Zahl der Kolonieschiffe einer Flotte",
      "1.31: when a fleet has two or more colony ships, its tooltip shows an absurdly high number of them. Fix: the "
@@ -1355,9 +1356,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ui.star_and_planet_icons", F, true, true, "Marks of brown stars and icons of tiny planets",
      "Zeichen brauner Sterne und winziger Planeten",
      "1.31: on the small maps a brown star never shows its owner, and in the colony's list of planets the smallest "
-     "pictures of three climates are swapped. Fix: the owner's colour and the right pictures.",
+     "pictures of three climates are swapped; a planet built where an outpost stood keeps the old picture there. Fix: "
+     "the owner's colour and the right pictures.",
      "1.31: Auf den kleinen Karten zeigt ein brauner Stern nie seinen Besitzer, und in der Planetenliste der Kolonie "
-     "sind die kleinsten Bilder dreier Klimazonen vertauscht. Behoben: Farbe des Besitzers und richtige Bilder."},
+     "sind die kleinsten Bilder dreier Klimazonen vertauscht, und ein Planet, der dort gebaut wurde, wo ein "
+     "Außenposten stand, behält das alte Bild. Behoben: Farbe des Besitzers und richtige Bilder."},
     {"fix.ui.system_question_side", F, true, true, "The right ambassador offers a system",
      "Der richtige Botschafter bietet ein System an",
      "1.31: two people at one computer talk, and one offers the other a star system. The question whether to take it "

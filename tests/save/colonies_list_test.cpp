@@ -322,6 +322,23 @@ TEST_CASE("colonies list: half units of food in the planet's note come with thei
     }
 }
 
+TEST_CASE("colonies list: the icon rows split by the whole net value with their switch only (#2254)",
+          "[save][colonies]") {
+    const auto file = save::parse_save(crafted_save(), "crafted");
+    REQUIRE(file);
+    for (const bool on : {false, true}) {
+        const auto options = sim::view_options_from(on ? std::vector<std::string>{"fix.popup.colony_numbers"}
+                                                       : std::vector<std::string>{});
+        CHECK(options.whole_net == on);
+        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", options);
+        REQUIRE(view);
+        REQUIRE_FALSE(view->rows.empty());
+        for (const auto& row : view->rows) {
+            CHECK(row.view.whole_net == on);
+        }
+    }
+}
+
 TEST_CASE("colonies list: a planet's note counts the viewer's race as the facts box does, with its switch (#1705)",
           "[save][colonies]") {
     constexpr std::uint16_t kPlanet = 2;  // of colony 0, which has no building
