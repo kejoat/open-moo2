@@ -112,7 +112,8 @@ std::vector<PopSight> people_row(const EndgameState& es, int empire, int people,
 
 // The colonists row: each icon's race drawn by lot among the other empires, 5 parts for an eliminated one, 2 for one
 // this empire declared war on.
-std::vector<std::uint8_t> captured_row(const EndgameState& es, int empire, Rng rng, bool fixed) {
+// `captured`: how many, as far as the rules can count them.
+std::vector<std::uint8_t> captured_row(const EndgameState& es, int empire, int captured, Rng rng, bool fixed) {
     PerEmpire<std::uint32_t> weights{};
     std::uint32_t sum = 0;
     for (int k = 0; k < layout_of(es.players).slots; ++k) {
@@ -125,7 +126,7 @@ std::vector<std::uint8_t> captured_row(const EndgameState& es, int empire, Rng r
         }
         sum += w;
     }
-    const int icons = std::min<int>(kScoreMaxIcons, es.players.i16(empire, pCaptured));
+    const int icons = std::min(kScoreMaxIcons, captured);
     if (sum == 0 || icons <= 0) {
         return {};
     }
@@ -198,6 +199,11 @@ ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
     ScoreView v;
     v.empire = empire;
     v.parts = g.final_score(empire);
+    if (!rules.whole_numbers) {  // the original's words, read as it prints them
+        for (int* part : {&v.parts.time, &v.parts.total, &v.parts.score}) {
+            *part = static_cast<std::int16_t>(*part);
+        }
+    }
     v.turns = static_cast<int>(state.stardate - rules.start_stardate);
     v.people = v.parts.people;
     v.captured_colonists = es.players.u16(empire, pCaptured);
@@ -208,7 +214,10 @@ ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
     v.leader = text_at(es.players, empire, pLeaderName);
     v.race_name = text_at(es.players, empire, pRaceName);
     v.people_icons = people_row(es, empire, v.people, state.rng, fix_icon_rows);
-    v.captured_icons = captured_row(es, empire, state.rng, fix_icon_rows);
+    // The original reads the word with a sign here: from 32,768 on its row is empty.
+    v.captured_icons =
+        captured_row(es, empire, rules.whole_numbers ? v.captured_colonists : es.players.i16(empire, pCaptured),
+                     state.rng, fix_icon_rows);
     for (int k = 0; k < std::min(state.num_players, layout_of(es.players).slots); ++k) {
         if (k != empire && es.players.u16_of(empire, pConquered, k) != 0) {
             v.eliminated.push_back({k, es.players.u8(k, pRaceId), es.players.u16_of(empire, pConquered, k),

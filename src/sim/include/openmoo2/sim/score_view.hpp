@@ -30,7 +30,7 @@ struct ScoreEliminated {
 // Everything the final score screen shows.
 struct ScoreView {
     int empire = 0;
-    FinalScore parts{};
+    FinalScore parts{};                        // time, total and score with their sign, whatever the rules keep
     int turns = 0;                             // stardate counter minus the start stardate
     int people = 0;                            // inhabitants of the empire's colonies
     int captured_colonists = 0;                // the word of the player record (shown before scaling)

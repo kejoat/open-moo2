@@ -321,8 +321,9 @@ TEST_CASE("large sums: the score of a very large empire is not negative (#1764)"
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
     REQUIRE(file.has_value());
-    const auto rules = EndgameRules::from_rule_file(*file);
+    auto rules = EndgameRules::from_rule_file(*file);
     REQUIRE(rules.has_value());
+    rules->whole_numbers = true;  // the longer tables are the Remake's
     EndgameState es;
     es.num_players = 1;
     es.ships = RecordTable(kShipRecord, kMostShipSlots);
@@ -334,8 +335,8 @@ TEST_CASE("large sums: the score of a very large empire is not negative (#1764)"
     }
     const FinalScore score = Endgame(es, *rules).final_score(0);
     CHECK(score.people == 33600);
-    CHECK(static_cast<std::int16_t>(score.total) == 32767);
-    CHECK(static_cast<std::int16_t>(score.score) > 0);
+    CHECK(score.total == score.people + score.time);  // in full, and the score stops at what the hall can hold
+    CHECK(score.score == 32767);
 }
 
 TEST_CASE("mod numbers: a price below what a building replaces is no price (#1764)", "[economy][mods]") {

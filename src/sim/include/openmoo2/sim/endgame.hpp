@@ -37,7 +37,9 @@ struct EndEffect {
     friend bool operator==(const EndEffect&, const EndEffect&) = default;
 };
 
-// The parts of one empire's final score (all words 16 bits wide like the original's).
+// The parts of one empire's final score: words of 16 bits like the original's, a negative time as its bits. With
+// EndgameRules::whole_numbers the parts and the sum are kept in full, with their sign, and only the score itself stops
+// at the ends of 16 bits, because the hall of fame's file has no more room for it.
 struct FinalScore {
     int conquest = 0, tech = 0, antares = 0, orion = 0, council = 0, captured = 0, people = 0, time = 0, total = 0,
         percent = 0, score = 0;

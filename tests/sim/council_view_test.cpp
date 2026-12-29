@@ -5,6 +5,7 @@
 #include "openmoo2/sim/council_view.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
@@ -257,4 +258,67 @@ TEST_CASE("council view: with more voters than seats the human comes last, every
         }
         CHECK(order == wanted);
     }
+}
+
+TEST_CASE("council: very large empires are elected by the votes they really have (#2176)",
+          "[sim][council][view][limits]") {
+    CouncilRules rules = classic_rules();
+    rules.vote_divisor = 1;  // a mod: a vote for every inhabitant
+    constexpr int kAlliance = 2, kWar = 5;
+    // The human 0 and empire 1 stand. Empire 2 is at war with empire 1 and stands to the human as given.
+    const auto meeting = [&rules](const std::array<int, 3>& people, int to_human) {
+        CouncilState s = world();
+        s.num_players = 3;
+        for (int p = 0; p < 3; ++p) {
+            s.players.w16(p, 0xA6, people[static_cast<std::size_t>(p)]);
+        }
+        s.players.w8_of(2, 0x627, 0, to_human);
+        s.players.w8_of(2, 0x627, 1, kWar);
+        Council(s, rules).open();
+        return s;
+    };
+    constexpr int kAbstains = 2;
+    SECTION("nobody wins without votes") {
+        CouncilState s = meeting({12000, 12000, 12000}, kWar);
+        CHECK(council_outcome(s, rules, kAbstains).winner == 0);  // the original: 36,000 votes are below 0
+        rules.whole_numbers = true;
+        s = meeting({12000, 12000, 12000}, kWar);
+        const CouncilView v = council_view(s, rules);
+        CHECK(v.total == 36000);
+        CHECK(v.needed == 24000);
+        const CouncilOutcome shown = council_outcome(s, rules, kAbstains);
+        CHECK(shown.winner == -1);
+        CHECK(shown.tally == std::array<int, 2>{0, 12000});
+        Council(s, rules).finish(kAbstains, 0);  // what the turn does
+        CHECK(s.tally == shown.tally);
+        CHECK(s.winner == -1);
+    }
+    SECTION("a tally above 32,767 wins") {
+        rules.whole_numbers = true;
+        CouncilState s = meeting({30000, 12000, 10000}, kAlliance);
+        const CouncilView v = council_view(s, rules);
+        CHECK(v.tally == std::array<int, 2>{10000, 12000});
+        CHECK(v.human_votes == 30000);
+        CHECK(v.needed == 34667);  // two thirds of 52,000, rounded up
+        const CouncilOutcome shown = council_outcome(s, rules, 0);
+        CHECK(shown.tally == std::array<int, 2>{40000, 12000});
+        CHECK(shown.human_wins);
+        Council(s, rules).finish(0, 0);
+        CHECK(s.tally == shown.tally);
+        CHECK(s.winner == 0);
+    }
+}
+
+TEST_CASE("council: what a voter thinks keeps its sign with large numbers of a mod (#2176)", "[sim][council][limits]") {
+    CouncilRules rules = classic_rules();
+    CouncilState s = world();
+    s.players.w8_of(3, 0x7EE, 1, 100);  // a very good opinion of empire 1
+    const int usual = Council(s, rules).leaning_score(1, 3, 2);
+    CHECK(usual > 0);
+    rules.whole_numbers = true;
+    CHECK(Council(s, rules).leaning_score(1, 3, 2) == usual);
+    rules.opinion_weight = 400;
+    CHECK(Council(s, rules).leaning_score(1, 3, 2) >= 40000);
+    rules.whole_numbers = false;
+    CHECK(Council(s, rules).leaning_score(1, 3, 2) < 0);
 }

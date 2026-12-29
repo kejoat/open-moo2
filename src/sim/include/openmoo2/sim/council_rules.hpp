@@ -39,7 +39,8 @@ struct CouncilRules {
     bool no_orion = false;
     // opt.council.as_early_as_usual (set per game, #1430): a galaxy with more stars needs no more settled ones.
     bool as_early_as_usual = false;
-    bool whole_numbers = false;  // use_whole_numbers: the turn of the next meeting goes on beyond 32,767
+    // use_whole_numbers: the turn of the next meeting, the votes and what a voter thinks go on beyond 32,767.
+    bool whole_numbers = false;
     std::int32_t charm_bonus = 0;
     std::int32_t pick_malus = 0;
     std::int32_t government_bonus = 0;
@@ -67,6 +68,7 @@ struct EndgameRules {
     bool fix_gone_stays_gone = false;
     // fix.leaders.no_offers_to_fallen: who was only on offer does not die with the empire (#1447).
     bool fix_no_offers_to_fallen = false;
+    bool whole_numbers = false;  // use_whole_numbers: the parts and the sum of the score go on beyond 16 bits
     std::int32_t council_points = 0;
     std::int32_t time_base = 0;
     std::int32_t time_per_size = 0;

@@ -199,6 +199,7 @@ void use_whole_numbers(TurnRules& rules) noexcept {
     rules.research.whole_numbers = true;
     rules.combat.whole_numbers = true;
     rules.ai.whole_numbers = true;
+    rules.endgame.whole_numbers = true;
 }
 
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept {
