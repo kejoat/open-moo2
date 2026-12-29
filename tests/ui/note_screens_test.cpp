@@ -244,7 +244,7 @@ TEST_CASE("note editor: empty lines are typed as fast as letters", "[ui][notes][
     CHECK_FALSE(stored);
 }
 
-TEST_CASE("note editor: Delete takes letters, and the note only when there never was one", "[ui][notes][text-edit]") {
+TEST_CASE("note editor: Delete takes letters, and the note only when pressed anew", "[ui][notes][text-edit]") {
     int erased = 0;
     test::FieldStack f(false);
     auto& note = f.open<ui::NoteEditScreen>(letters(), Language::english, "Alnor", MapNote{.star = 3, .text = "ab"},
