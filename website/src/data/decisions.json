@@ -20,20 +20,6 @@
 			"why": "It is a plain slip of the original, and the computer players practically never build ships strong enough for it, so the difficulty stays. Not measured: a person's giant missile ships on AUTO with the repair against the computer's fleets."
 		},
 		{
-			"id": "Q134",
-			"when": "later",
-			"issue": 2116,
-			"title": "Very long games: should the invaders go on attacking?",
-			"asked": "2026-12-28",
-			"about": "When the invaders are switched on, they send fleets again and again. In the original this pauses by itself at some point, for longer than any normal game lasts: their attack fleet has a largest size, afterwards they only save up points they cannot spend, and those points stop the next attack. The last fleet comes at about turn 510 to 1,050: at the two hardest levels between about 510 and 840, on the others between about 750 and 1,050. Then no fleet comes for about 2,700 to 3,800 turns, although the invaders are stronger than ever. We can repair this with a switch for the Remake. It is built and switched off. Classic stays as the original either way. What it means, worked out with a model of the rules (not played): up to about turn 500 nothing changes at all. After that another fleet of up to four large ships comes about every 30 to 50 turns if you destroy them, and about every 18 turns if they get home. They choose their victim as before, large empires more often, people and computer players alike.",
-			"options": [
-				{ "key": "A", "name": "Leave it off, as a switch for whoever wants it", "means": "Long games end as in the original: quiet in the last part. Whoever wants the danger to go on switches it on in the rules." },
-				{ "key": "B", "name": "On in new games of the Remake", "means": "The invaders stay a danger to the end. Games beyond about turn 500 to 1,000 get harder for everybody, also for computer players. Shorter games do not change." }
-			],
-			"recommend": "A",
-			"why": "The difficulty should stay that of the original, and this makes long games harder. Hardly any game lasts that long, so little is lost by leaving it off."
-		},
-		{
 			"id": "Q131",
 			"when": "now",
 			"issue": 2069,
@@ -54,6 +40,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S178", "issue": 2116, "date": "2026-12-29", "title": "In very long games the invaders go on attacking", "decision": "On in new games of the Remake.", "effect": "Games beyond about turn 500 to 1,000 get harder for everybody, also for computer players. Shorter games do not change. Classic keeps the original's way; running games keep their rules." },
 		{ "id": "S177", "issue": 2281, "date": "2026-12-29", "title": "In the council friendly answers win votes in the Remake", "decision": "A switch, on in new games of the Remake.", "effect": "Whoever says yes to the computer empires and gives them gifts is more likely to get their votes. A victory by votes gets easier for a good diplomat. Classic keeps the original's way; running games keep their rules." },
 		{ "id": "S176", "issue": 1682, "date": "2026-12-29", "title": "Our letters on the painted buttons get a little harder", "decision": "Step B for all buttons: two thirds of the way to soft.", "effect": "Race buttons, game menu and options screen get the same step: the same letters and distances, the edges a little clearer. The letter A, whose hole in the middle runs together, is looked at on its own." },
 		{ "id": "S175", "issue": 2069, "date": "2026-12-29", "title": "On the two easiest levels the invaders go for the computer empires, as it was probably meant", "decision": "The repair 'Invaders choose who counts less more seldom' stays in the recommended rules.", "effect": "Late in long games the two easiest levels are kinder to a person than in the original (measured: 31 percent more people at turn 300). The page about the difficulty and the details of the switch say so. Classic is not concerned." },
