@@ -4,7 +4,7 @@
 recordings in the form of docs/design/replay.md and a few broken variants. Run: py -3 -I tests/fuzz/make_replay_seeds.py"""
 from pathlib import Path
 
-ORDER, TURN, TAKEN, CHANGE, JOBS, PROGRAM = range(6)
+ORDER, TURN, TAKEN, CHANGE, JOBS, PROGRAM, HIDDEN = range(7)
 
 
 def number(value):
@@ -61,6 +61,8 @@ SEEDS = {
     "orders.seed": record([entry(ORDER, b"buy 0 2"), entry(ORDER, b"agreed propose 0 1 7 0"),
                            entry(ORDER, b"agreed declined buy 0 2"), entry(ORDER, b"move 0 12 -1 7 8")]),
     "longer-tables.seed": record([entry(PROGRAM, part((365, 73, 0, 250, 500, 80))), entry(TURN, b"", True)]),
+    "hidden.seed": record([entry(HIDDEN, b"35000 ship 3 00ff\n35000 people 1 8 3"), entry(ORDER, b"buy 0 2"),
+                           entry(CHANGE, patch(60, b"cd")), entry(HIDDEN, b""), entry(TURN, b"", True)]),
     "packed.seed": packed(record([entry(ORDER, b"buy 0 2"), entry(TURN, b"", True)])[:-32], 32),
     "packed-too-short.seed": packed(record([])[:-32], 31),
     "field-too-large.seed": record([entry(TURN, b"", True, winner=(1 << 63) - 1)]),
