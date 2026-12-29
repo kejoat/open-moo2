@@ -705,6 +705,35 @@ TEST_CASE("commands: with the clicks of the visit new ships get the numbers of t
     }
 }
 
+// Seen in the original (2026-12-29): the line of the largest hull class is dim without a yard, unless its slot holds a
+// ship that needs none.
+TEST_CASE("build screen view: the largest hull class is dim where the colony has no yard (#2128)", "[commands]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kSlot = 0x326 + 5 * 99, kYard = 0x15E;
+    TurnState s = small_state();
+    s.options.tactical_combat_off = 1;
+    s.players.w16(kPlayer, 0x324, 1);
+    s.players.w8(kPlayer, 0x5A0, 1);
+    s.players.w8(kPlayer, 0x14E, 3);
+    s.players.w8(kPlayer, 0x140, 3);
+    s.players.w8(kPlayer, kSlot + 0x10, 5);
+    const auto dim = [&] {
+        const auto view = build_screen_view(s, rules, kPlayer, kColony);
+        REQUIRE(view.has_value());
+        const auto line = std::ranges::find(view->ships, kQueueLargestHull, &BuildListEntry::code);
+        REQUIRE(line != view->ships.end());
+        return line->dim;
+    };
+    CHECK(dim());
+    s.players.w8(kPlayer, kSlot + 0x10, 0);
+    s.players.w8(kPlayer, kSlot + 0x11, 1);  // a colony ship
+    CHECK_FALSE(dim());
+    s.players.w8(kPlayer, kSlot + 0x10, 5);
+    s.players.w8(kPlayer, kSlot + 0x11, 0);
+    s.colonies.w8(kColony, kYard, 1);
+    CHECK_FALSE(dim());
+}
+
 TEST_CASE("commands: buying pays the cost to buy and stores the missing production as carry", "[commands]") {
     const TurnRules rules = classic_rules();
     TurnState s = small_state();
