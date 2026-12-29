@@ -964,7 +964,8 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
         TurnState s = one_star(kinds);
         put_colony(s, 0, 0, kPlayer, false);
         for (const PlayerId p : {kPlayer, kOther}) {
-            s.players.w8(p, 0xE72, kNobody);  // nobody's vassal: a hand-over in the turn would empty the queue
+            s.players.w8(p, 0xE72, kNobody);  // nobody's vassal, no hand-over mark of the star: both empty the queue
+            s.stars.w8(0, 0x67 + p, kNobody);
         }
         for (const int id : {static_cast<int>(kColonyBaseBuilding), kBehind, 48}) {
             s.players.w8(kPlayer, 0x117 + none->ai.building_tech[static_cast<std::size_t>(id)], 3);
