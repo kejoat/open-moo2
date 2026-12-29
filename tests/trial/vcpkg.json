@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "openmoo2-network-trial",
+  "description": "Trial of the network library (#2457). The game itself does not use it: its own list is the vcpkg.json of the root",
+  "license": "AGPL-3.0-only",
+  "builtin-baseline": "bfef7b7805d1437faf4c3acca14a4f096d573f67",
+  "vcpkg-configuration": {
+    "overlay-ports": ["./ports", "../../cmake/vcpkg-ports"]
+  },
+  "dependencies": ["catch2"],
+  "features": {
+    "sodium": {
+      "description": "The network library with libsodium, and libsodium for the code word",
+      "dependencies": ["libsodium", { "name": "openmoo2-gns", "features": ["sodium"] }]
+    },
+    "openssl": {
+      "description": "The network library with OpenSSL, only to compare the sizes",
+      "dependencies": [{ "name": "openmoo2-gns", "features": ["openssl"] }]
+    },
+    "game": {
+      "description": "Everything the game needs (the list of the root)",
+      "dependencies": [
+        "spdlog",
+        "cpptrace",
+        "openmoo2-flac",
+        "openmoo2-inter",
+        "openmoo2-lua",
+        "openmoo2-openal",
+        "openmoo2-wuffs",
+        "sdl3",
+        { "name": "sdl3", "features": ["vulkan", "wayland-libdecor"], "platform": "linux" }
+      ]
+    }
+  }
+}
