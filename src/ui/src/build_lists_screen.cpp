@@ -322,6 +322,7 @@ Transition BuildListsScreen::press(std::size_t button) {
             if (!sure) {
                 OPENMOO2_LOG_DEBUG("ui", "build lists: DELETE of list {} asks again", *selected_);
                 sure_ = true;
+                ++asked_;
                 break;
             }
             OPENMOO2_LOG_DEBUG("ui", "build lists: list {} deleted", *selected_);
