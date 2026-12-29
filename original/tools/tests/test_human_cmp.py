@@ -82,6 +82,12 @@ class HumanCmpTest(unittest.TestCase):
         self.assertEqual(C.unexplained(ended, named), [])
         self.assertEqual(C.unexplained(ended, set()), [(1, 'orders')])
 
+    def test_a_record_without_its_turn_is_an_error_unless_meant_so(self):
+        """Nothing was compared after the turn: it must not count as equal."""
+        records = [{'t': 2, 'orders': 'EQUAL', 'turn': C.NO_TURN}, {'t': 4, 'orders': 'star3:1', 'turn': C.NO_TURN}]
+        self.assertEqual(C.unexplained(records, set()), [(2, 'turn'), (4, 'orders'), (4, 'turn')])
+        self.assertEqual(C.unexplained(records, set(), orders_only=True), [(4, 'orders')])
+
     def test_a_crash_is_told_also_when_the_save_was_written(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / '006' / 'orders'
