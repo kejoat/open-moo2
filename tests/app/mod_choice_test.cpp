@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
@@ -869,10 +870,8 @@ void walk(std::array<Subject, 2>& mods, bool folder_held) {
     }
 }
 
-}  // namespace
-
-TEST_CASE("mod choice: what is switched on stays on until the player ends it, in every state of two mods (#1728)",
-          "[app][mods][files]") {
+// The part `part` of `parts` of every state of two mods: each `parts`th walk of all of them.
+void walk_every_state(int part, int parts) {
     {
         Player p;
         p.add("try.ommod", mod_files("test.try", R"("council.interval": 20)"));
@@ -893,7 +892,7 @@ TEST_CASE("mod choice: what is switched on stays on until the player ends it, in
         }
         return out;
     };
-    int walked = 0;
+    int walked = 0;  // all states, also those of the other parts
     // Two files, two folders, and one of each.
     for (const auto& [a_folder, b_folder] : {std::pair{false, false}, std::pair{true, true}, std::pair{true, false}}) {
         for (const Fate a : fates(a_folder)) {
@@ -913,8 +912,9 @@ TEST_CASE("mod choice: what is switched on stays on until the player ends it, in
                     INFO("a: " << (a_folder ? "folder " : "file ") << static_cast<int>(a) << ", on " << mods[0].on
                                << "; b: " << (b_folder ? "folder " : "file ") << static_cast<int>(b) << ", on "
                                << mods[1].on);
-                    walk(mods, false);
-                    ++walked;
+                    if (walked++ % parts == part) {
+                        walk(mods, false);
+                    }
                 }
             }
         }
@@ -932,12 +932,22 @@ TEST_CASE("mod choice: what is switched on stays on until the player ends it, in
                 mods[1].on = (on & 2) != 0;
                 INFO("the folder is held; a: " << static_cast<int>(a) << ", on " << mods[0].on << "; b on "
                                                << mods[1].on);
-                walk(mods, true);
-                ++walked;
+                if (walked++ % parts == part) {
+                    walk(mods, true);
+                }
             }
         }
     }
     CHECK(walked == 4 * (100 + 64 + 80 + 10 + 8 + 8));
+}
+
+}  // namespace
+
+// In ten cases (#2337), so that ctest walks the states side by side.
+TEMPLATE_TEST_CASE_SIG(
+    "mod choice: what is switched on stays on until the player ends it, in every state of two mods (#1728)",
+    "[app][mods][files]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9) {
+    walk_every_state(Part, 10);
 }
 
 TEST_CASE("mod choice: a look into the window makes no empty folder in the place of one that is away (#1728)",

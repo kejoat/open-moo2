@@ -7,6 +7,7 @@
 // windows, settings page, keeper and file; no game data.
 #include <algorithm>
 #include <array>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -734,9 +735,11 @@ std::string go(const ComfortSettings& begin, const fs::path& ini, const std::vec
 }
 
 // Every order up to so many steps; two that lead to the same state count as one from there on. The first length with
-// `most_states` or more is the last one.
-void every_order(std::size_t most_states, std::size_t at_least) {
+// `most_states` or more is the last one. `part` of `parts`: the model finds all the orders, and only each `parts`th of
+// them goes through the program, so that several test cases share them.
+void every_order(std::size_t most_states, std::size_t at_least, std::size_t part = 0, std::size_t parts = 1) {
     const std::vector<ComfortSettings> begins = beginnings();
+    std::size_t order = 0;
     for (std::size_t b = 0; b < begins.size(); ++b) {
         std::set<std::string> known;
         std::vector<std::vector<std::size_t>> edge{{}};
@@ -754,10 +757,14 @@ void every_order(std::size_t most_states, std::size_t at_least) {
                     }
                     std::vector<std::size_t> longer = walk;
                     longer.push_back(step);
-                    Model model;
-                    const std::string wrong = go(begins[b], {}, longer, model, false);
-                    INFO("beginning " << b << ", steps " << letters(longer) << ": " << wrong);
-                    REQUIRE(wrong.empty());
+                    if (order++ % parts == part) {
+                        Model walked;
+                        const std::string wrong = go(begins[b], {}, longer, walked, false);
+                        INFO("beginning " << b << ", steps " << letters(longer) << ": " << wrong);
+                        REQUIRE(wrong.empty());
+                    }
+                    Model model = here;  // the model alone says which state this order leads to
+                    model.take(kSteps[step]);
                     if (known.insert(model.key()).second) {
                         next.push_back(std::move(longer));
                     }
@@ -772,9 +779,11 @@ void every_order(std::size_t most_states, std::size_t at_least) {
 
 }  // namespace
 
-TEST_CASE("rules walk: every order of the player's steps keeps what it should and nothing else (#1686, #1687, #1690)",
-          "[app][rules][settings]") {
-    every_order(300, 4);
+// In ten cases (#2337), so that ctest walks the orders side by side.
+TEMPLATE_TEST_CASE_SIG(
+    "rules walk: every order of the player's steps keeps what it should and nothing else (#1686, #1687, #1690)",
+    "[app][rules][settings]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9) {
+    every_order(300, 4, Part, 10);
 }
 
 // The same further, some minutes: after a change of what the windows keep.
