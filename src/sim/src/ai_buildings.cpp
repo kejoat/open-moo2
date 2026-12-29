@@ -737,9 +737,10 @@ int Ai::can_build(int c, int item_in) const {
     return 0;
 }
 
-// The answers 0 of can_build that no later turn changes; what may become possible is false.
+// The answers 0 of can_build that no later turn changes; what may become possible is false. Nothing makes a toxic
+// climate milder; a radiated one becomes barren under a shield, so there the work waits.
 bool Ai::never_buildable(int c, int item) const {
-    constexpr int kFormsWithoutMorale = 3, kBestClimate = 9, kMildestWorked = 8, kSoilDone = 2;
+    constexpr int kFormsWithoutMorale = 3, kBestClimate = 9, kMildestWorked = 8, kSoilDone = 2, kToxic = 0;
     const int climate = s_.colonies.u8(c, 0xE2);
     switch (item) {
         case 9:
@@ -747,11 +748,11 @@ bool Ai::never_buildable(int c, int item) const {
         case 0x1F:
             return tdiv(s_.players.i8(s_.colonies.i8(c, 0), kPGovernment), 2) == kFormsWithoutMorale;
         case 0x11:
-            return climate == kBestClimate;
+            return climate == kToxic || climate == kBestClimate;
         case 0x25:
-            return (s_.planets.u8(s_.colonies.i16(c, 2), 0x10) & kSoilDone) != 0;
+            return climate == kToxic || (s_.planets.u8(s_.colonies.i16(c, 2), 0x10) & kSoilDone) != 0;
         case 0x2C:
-            return climate == kMildestWorked || climate == kBestClimate;
+            return climate == kToxic || climate == kMildestWorked || climate == kBestClimate;
         default:
             return false;
     }
