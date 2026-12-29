@@ -67,6 +67,15 @@ constexpr unsigned kGateFirstBuilding = 3, kGateSecondBuilding = 14, kZoneBuildi
 constexpr std::uint64_t kShieldBuildings =
     (std::uint64_t{1} << 23) | (std::uint64_t{1} << 24) | (std::uint64_t{1} << 28);
 constexpr std::size_t kStarZoneMask = 0x39;
+// The bases that give orders to ships under way near their star, once their owner has one of two technologies; each
+// has a mask of its own there (sim::ship_takes_orders).
+constexpr std::uint64_t kBaseBuildings = (std::uint64_t{1} << 8) | (std::uint64_t{1} << 40) | (std::uint64_t{1} << 41);
+struct BaseReach {
+    std::size_t technology = 0;  // its state in the player record
+    std::size_t mask = 0;        // of the star
+};
+constexpr std::array<BaseReach, 2> kBaseReach{{{0x1CB, 0x3B}, {0x1C7, 0x3C}}};
+constexpr std::uint8_t kKnownTechnology = 3;
 constexpr std::uint8_t kRadiated = 1, kBarren = 2;
 
 constexpr std::size_t kMostPeople = 42;  // places of a colony's list
@@ -133,6 +142,26 @@ void mark_star(SaveFile& save, std::size_t colony, std::size_t offset) {
     }
     auto& raw = save.stars[save.planets[planet].star].raw;
     sim::set_empire_mask(raw, offset, sim::empire_mask(raw, offset) | (1 << save.colonies[colony].owner));
+}
+
+// Calls `mark(star, mask, empire)` for every mask that the bases sold in this turn had set.
+template <class Mark>
+void each_sold_reach(const SaveFile& save, Mark mark) {
+    for (const ColonyBefore& c : save.before_orders.colonies) {
+        if ((c.buildings & kBaseBuildings) == 0 || c.slot >= save.colonies.size()) {
+            continue;
+        }
+        const Colony& colony = save.colonies[c.slot];
+        if (colony.planet >= save.planets.size() || colony.owner >= save.players.size() ||
+            save.planets[colony.planet].star >= save.stars.size()) {
+            continue;
+        }
+        for (const BaseReach& reach : kBaseReach) {
+            if (save.players[colony.owner].raw[reach.technology] == kKnownTechnology) {
+                mark(std::size_t{save.planets[colony.planet].star}, reach.mask, int{colony.owner});
+            }
+        }
+    }
 }
 
 // The next number of a line and the blank behind it; nothing when there is none.
@@ -266,6 +295,9 @@ void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command
     for (std::size_t i = 0; i < ships; ++i) {
         const Ship& was = before.ships[i];
         const Ship& now = next.ships[i];
+        if (gone_ship(next, i) != nullptr) {
+            continue;  // the others still see it fly, with the turns they have read so far
+        }
         if (was.star_or_trip != now.star_or_trip || was.mode != now.mode || was.owner != now.owner) {
             std::erase_if(held, [i](const HeldTurns& h) { return h.slot == i; });  // another trip: nothing old counts
         } else if (now.owner == command.player && (now.mode == 1 || now.mode == 2) &&
@@ -303,21 +335,26 @@ void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command
             if (ship.owner == command.player || ship.trip_turns_left == before.ships[i].trip_turns_left) {
                 continue;
             }
+            const std::uint8_t now = ship.trip_turns_left;
+            ship.trip_turns_left = before.ships[i].trip_turns_left;
+            ship.raw[kShipTripTurnsLeft] = before.ships[i].raw[kShipTripTurnsLeft];
+            // Its owner has changed its speed in this turn: the new count would tell the seller, so he keeps the old.
+            if (std::ranges::any_of(held, [i](const HeldTurns& h) { return h.slot == i && h.others; })) {
+                continue;
+            }
             std::erase_if(held,
                           [&](const HeldTurns& h) { return h.slot == i && !h.others && h.empire == command.player; });
             held.push_back({.slot = static_cast<std::uint16_t>(i),
                             .empire = static_cast<std::uint8_t>(command.player),
-                            .turns = ship.trip_turns_left,
+                            .turns = now,
                             .others = false});
-            ship.trip_turns_left = before.ships[i].trip_turns_left;
-            ship.raw[kShipTripTurnsLeft] = before.ships[i].raw[kShipTripTurnsLeft];
         }
         OPENMOO2_LOG_DEBUG("save", "colony {}: the sold building slows the others' ships until the turn runs", c.slot);
     }
 }
 
 std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer) {
-    std::uint8_t out = save.ships.at(slot).trip_turns_left;
+    std::uint8_t out = shown_ship(save, slot).trip_turns_left;
     for (const HeldTurns& h : save.before_orders.turns) {
         if (h.slot != slot) {
             continue;
@@ -334,14 +371,29 @@ std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer) {
 
 const SaveFile& with_held_turns(const SaveFile& save, int viewer, std::optional<SaveFile>& copy) {
     for (const HeldTurns& h : save.before_orders.turns) {
-        if (h.slot >= save.ships.size() || shown_turns(save, h.slot, viewer) == save.ships[h.slot].trip_turns_left) {
+        if (h.slot >= save.ships.size()) {
+            continue;
+        }
+        const std::uint8_t turns = shown_turns(save, h.slot, viewer);
+        if (turns == shown_ship(save, h.slot).trip_turns_left) {
             continue;
         }
         if (!copy) {
             copy = save;
         }
-        copy->ships[h.slot].trip_turns_left = shown_turns(save, h.slot, viewer);
-        copy->ships[h.slot].raw[kShipTripTurnsLeft] = copy->ships[h.slot].trip_turns_left;
+        const auto put = [turns](Ship& ship) {
+            ship.trip_turns_left = turns;
+            ship.raw[kShipTripTurnsLeft] = turns;
+        };
+        if (gone_ship(save, h.slot) == nullptr) {
+            put(copy->ships[h.slot]);
+            continue;
+        }
+        for (GoneShip& g : copy->before_orders.ships) {  // the slot is free or has a new ship in work
+            if (g.slot == h.slot) {
+                put(g.record);
+            }
+        }
     }
     return copy ? *copy : save;
 }
@@ -443,6 +495,14 @@ void show_gone_ships(const SaveFile& save, sim::RecordTable& ships, int viewer) 
     }
 }
 
+void show_sold_bases(const SaveFile& save, sim::RecordTable& stars) {
+    each_sold_reach(save, [&stars](std::size_t star, std::size_t mask, int empire) {
+        if (star < static_cast<std::size_t>(stars.count())) {
+            stars.add_to_mask(static_cast<int>(star), static_cast<int>(mask), 1 << empire);
+        }
+    });
+}
+
 const ColonyBefore* colony_before(const SaveFile& save, std::size_t slot) {
     const auto& notes = save.before_orders.colonies;
     const auto found = std::ranges::find_if(notes, [slot](const ColonyBefore& c) { return c.slot == slot; });
@@ -482,7 +542,7 @@ SaveFile as_seen_by(SaveFile save, int viewer) {
     {
         std::optional<SaveFile> with;
         if (&with_held_turns(save, viewer, with) != &save) {
-            save.ships = std::move(with->ships);
+            save = std::move(*with);
         }
     }
     std::vector<GoneShip> ships;
@@ -505,6 +565,12 @@ SaveFile as_seen_by(SaveFile save, int viewer) {
             }
         }
     }
+    each_sold_reach(save, [&save, viewer](std::size_t star, std::size_t mask, int empire) {
+        if (empire != viewer) {
+            auto& raw = save.stars[star].raw;
+            sim::set_empire_mask(raw, mask, sim::empire_mask(raw, mask) | (1 << empire));
+        }
+    });
     save.before_orders = {};
     return save;
 }
