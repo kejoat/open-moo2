@@ -263,6 +263,17 @@ TEST_CASE("campaign script: a goal it reaches wins the map, with its own orders"
     CHECK(p.run.state.turn == 2);  // no turn begins on a map that is over
 }
 
+TEST_CASE("campaign script: a goal ended by its own order in a battle is not told back (#2336)", "[campaign][script]") {
+    Played p(R"lua(
+        on("battle_start", function() act.end_goal("hold", "reached") end)
+        on("goal_reached", function() error("its own order is told back") end))lua");
+    (void)p.begin();
+    const sim::MissionStep step = p.turn({1});
+    CHECK_FALSE(stopped(step));
+    REQUIRE_FALSE(p.state.goals.empty());
+    CHECK(p.state.goals.front().state == sim::GoalState::reached);
+}
+
 TEST_CASE("campaign script: end_map only with a result that leads somewhere", "[campaign][script]") {
     Played p(R"lua(
         on("turn_end", function(e)
