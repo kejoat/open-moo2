@@ -511,6 +511,30 @@ TEST_CASE("settings pages: the line for music from behind comes and goes with th
     CHECK(found == 3);
 }
 
+// #2223: "Default" puts Speakers back, which frees the line of the music from behind: it goes back with the same press.
+TEST_CASE("settings pages: one Default puts back a line it has just unlocked (#2223)", "[app][settings]") {
+    app::Session session;
+    app::SettingsHost host;
+    host.sound_channels = [] { return 6; };
+    ComfortSettings chosen;
+    chosen.speakers = Speakers::headphones;
+    chosen.music_rear = true;
+    ui::SettingsScreen page(
+        nullptr, chosen, nullptr,
+        {.rows = ui::page_rows(ui::SettingsPage::sound, app::all_setting_rows(session, host, nullptr))});
+    page.set_lock([&page](const ui::SettingRow& row) { return app::lock_by_setting(page.values(), row); });
+    std::vector<std::string> released;
+    page.set_released([&released](const std::vector<std::string>& keys) { released = keys; });
+    ui::InputEvent standard;
+    standard.type = ui::InputEvent::Type::key_down;
+    standard.key = ui::Key::character;
+    standard.character = 'd';
+    static_cast<void>(page.handle(standard));
+    CHECK(page.values().speakers == Speakers::automatic);
+    CHECK_FALSE(page.values().music_rear);
+    CHECK(std::ranges::find(released, "music_rear") != released.end());
+}
+
 TEST_CASE("settings pages: the echo of rooms is only offered where it works (#1880)", "[app][settings]") {
     app::Session session;
     app::SettingsHost host;

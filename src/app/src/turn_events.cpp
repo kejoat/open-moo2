@@ -486,6 +486,12 @@ std::size_t message_limit(const Session& session, std::size_t has) noexcept {
     return session.comforts.message_log ? chosen : std::max(chosen, has);
 }
 
+std::vector<TurnEvent> logged_messages(const Session& session) {
+    std::vector<TurnEvent> out = session.log.newest_first(kFilterAll);
+    out.resize(std::min(out.size(), message_limit(session, out.size())));
+    return out;
+}
+
 // Every event of the turn just ended: the program's own, the summary records, then the windows that would open.
 CollectedTurn collect_turn_events(Session& session) {
     Sink sink{session};

@@ -5,19 +5,23 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <iterator>
 #include <optional>
 #include <thread>
+#include <vector>
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "../variable.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
@@ -130,6 +134,66 @@ TEST_CASE("configuration store: a file that is a link stays one, and its target 
     CHECK(save_settings(file, now).empty());
     CHECK_FALSE(fs::is_symlink(file));
     CHECK(app::load_config(file).config.comfort.music_volume == 33);
+}
+
+// #2223: the same file under two names, and a writer that stays longer than the others wait.
+TEST_CASE("configuration store: nothing is written while another has the folder of the written file (#2223)",
+          "[app][config]") {
+    const fs::path root = test::unique_root("config-busy");
+    const fs::path target = root / "synced" / "openmoo2.ini";
+    const fs::path link = root / "config" / "openmoo2.ini";
+    fs::create_directories(link.parent_path());
+    const std::string before = "[sound]\n# mine\nmusic_volume = 7\n";
+    write(target, before);
+    std::error_code ec;
+    fs::create_symlink(fs::path("..") / "synced" / "openmoo2.ini", link, ec);
+    const bool linked = !ec;
+    std::vector<fs::path> names{target};
+    if (linked) {
+        names.push_back(link);
+    }
+    std::vector<app::SettingsFile> runs;
+    std::vector<ComfortSettings> chosen;
+    for (const fs::path& name : names) {
+        runs.emplace_back(name);
+        chosen.push_back(runs.back().load().config.comfort);
+        chosen.back().effects_volume = 33;
+    }
+
+    std::atomic<bool> held{false};
+    std::atomic<bool> done{false};
+    std::thread other([&] {  // the other copy of the program, in the middle of its own writing
+        const FolderLock lock(target.parent_path());
+        held = lock.held();
+        while (!done) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{20});
+        }
+    });
+    while (!held) {
+        std::this_thread::yield();
+    }
+    for (std::size_t i = 0; i < runs.size(); ++i) {
+        INFO(names[i]);
+        CHECK_FALSE(runs[i].save(chosen[i]).empty());
+        CHECK(runs[i].misses(chosen[i]));
+        CHECK_FALSE(app::change_program_settings(names[i], [](ProgramSettings& p) { p.vsync = false; }).empty());
+        CHECK(read(target) == before);
+    }
+    done = true;
+    other.join();
+    // The next try writes it.
+    for (std::size_t i = 0; i < runs.size(); ++i) {
+        CHECK(runs[i].save(chosen[i]).empty());
+    }
+    const ComfortSettings now = app::load_config(target).config.comfort;
+    CHECK(now.music_volume == 7);
+    CHECK(now.effects_volume == 33);
+    CHECK(read(target).find("# mine\n") != std::string::npos);
+    if (linked) {
+        CHECK(fs::is_symlink(link));
+    } else {
+        WARN("no link could be made here: only the file's own name was tried");
+    }
 }
 
 TEST_CASE("configuration store: variables of another AppImage and a relative XDG folder change no place (#1580, #1583)",

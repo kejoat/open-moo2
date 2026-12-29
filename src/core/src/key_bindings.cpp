@@ -104,6 +104,10 @@ bool parse_key_line(std::string_view name, std::string_view value, KeyBindings& 
         keys[slot] = *chord;
         rest = comma == std::string_view::npos ? std::string_view{} : trimmed(rest.substr(comma + 1));
     }
+    if (!rest.empty()) {  // a third key would be dropped without a word
+        error = "more than two keys: " + std::string{rest};
+        return true;
+    }
     into.keys[static_cast<std::size_t>(it - kKeyActions.begin())] = keys;
     return true;
 }
