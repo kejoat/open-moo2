@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <format>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -18,7 +19,10 @@
 
 #include "monitor_gpu.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/even_pace.hpp"
+#include "openmoo2/platform/frame_pace.hpp"
 #include "openmoo2/platform/session_end.hpp"
+#include "openmoo2/platform/side_loop.hpp"
 #include "openmoo2/render/monitor_look.hpp"
 #include "sdl_error.hpp"
 
@@ -79,11 +83,47 @@ std::vector<Monitor> list_monitors() {
 // The window as the display control moves it.
 class SdlDisplay final : public DisplayDevice {
 public:
-    explicit SdlDisplay(SDL_Window* window) : window_(window) {}
+    // `side`: a loop beside the window asks its thread for every one of these.
+    SdlDisplay(SDL_Window* window, SideLoop& side) : window_(window), side_(side) {}
 
-    [[nodiscard]] std::vector<Monitor> monitors() const override { return list_monitors(); }
+    [[nodiscard]] std::vector<Monitor> monitors() const override {
+        std::vector<Monitor> out;
+        on_window([&] { out = list_monitors(); });
+        return out;
+    }
 
     [[nodiscard]] Placement placement() const override {
+        Placement p;
+        on_window([&] { p = place_now(); });
+        return p;
+    }
+
+    bool fill_monitor(std::uint32_t monitor) override {
+        bool done = false;
+        on_window([&] { done = fill_now(monitor); });
+        return done;
+    }
+
+    bool leave_full_screen() override {
+        bool done = false;
+        on_window([&] { done = switch_to(false); });
+        return done;
+    }
+
+    void place(render::Rect r, bool maximized) override {
+        on_window([&] { put(r, maximized); });
+    }
+
+private:
+    void on_window(const std::function<void()>& work) const {
+        if (side_.aside()) {
+            side_.call(work);
+        } else {
+            work();
+        }
+    }
+
+    [[nodiscard]] Placement place_now() const {
         Placement p;
         SDL_GetWindowPosition(window_, &p.window.x, &p.window.y);
         SDL_GetWindowSize(window_, &p.window.w, &p.window.h);
@@ -97,7 +137,7 @@ public:
         return p;
     }
 
-    bool fill_monitor(std::uint32_t monitor) override {
+    bool fill_now(std::uint32_t monitor) {
         // SDL takes the monitor of the last position asked for. No mode is set, so the desktop keeps its resolution.
         if (monitor != 0 && ((SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0 ||
                              SDL_GetDisplayForWindow(window_) != monitor)) {
@@ -109,9 +149,7 @@ public:
         return switch_to(true);
     }
 
-    bool leave_full_screen() override { return switch_to(false); }
-
-    void place(render::Rect r, bool maximized) override {
+    void put(render::Rect r, bool maximized) {
         if ((SDL_GetWindowFlags(window_) & SDL_WINDOW_MAXIMIZED) != 0 && !SDL_RestoreWindow(window_)) {
             detail::warn_sdl_error("SDL_RestoreWindow", "");
         }
@@ -129,7 +167,6 @@ public:
         SDL_SyncWindow(window_);
     }
 
-private:
     bool switch_to(bool full_screen) {
         if (!SDL_SetWindowFullscreen(window_, full_screen)) {
             detail::warn_sdl_error("SDL_SetWindowFullscreen", full_screen ? "true" : "false");
@@ -140,6 +177,42 @@ private:
     }
 
     SDL_Window* window_;
+    SideLoop& side_;
+};
+
+// How many pictures a second the window's monitor shows at most; 0 = it does not say.
+double refresh_of(SDL_Window* window) {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+    return mode != nullptr ? static_cast<double>(mode->refresh_rate) : 0;
+}
+
+// What a picture in the window is.
+enum class Shown : std::uint8_t { nothing, screen, black, film, scene };
+
+// Where a picture stands and what it belongs to.
+struct Frame {
+    Shown kind = Shown::nothing;
+    render::Presentation on{};  // of a screen, or of the one a scene stands for
+    render::Rect place{};       // of a film or a scene
+    std::string screen{};       // its name, for the log
+};
+
+// The one place where the game's loop leaves its finished picture (SideLoop::hand_over).
+struct HandedOver {
+    Frame frame{};
+    render::Rgba32Image picture{};
+    bool fresh = false;  // another picture than the last one
+};
+
+// What the loop reads without asking for it: noted by the window's thread in every round and after every call.
+struct Noted {
+    render::Size output{};
+    std::int32_t curve = 0;
+    MonitorState monitor = MonitorState::off;
+    bool unseen = false;
+    bool in_front = false;
+    bool shift = false;
+    bool shown = false;
 };
 
 std::int64_t now_ms() {
@@ -221,6 +294,17 @@ struct Window::Impl {
     render::Size film_window_size{};
     render::Rgba32Image rgba;
     std::string renderer_name;
+    // The game's loop beside the window (#2408).
+    mutable SideLoop side;
+    HandedOver handed{};
+    Frame shown{};            // what the textures hold now; the window's thread only
+    bool lost = false;        // the textures were made anew: the next picture goes to them whatever has changed
+    std::string next_screen;  // the loop's thread only
+    EvenPace even;
+    FramePace pace;
+    int rounds_to_refresh = 0;  // until the monitor is asked again
+    mutable std::mutex noted_mutex;
+    Noted noted{};
     std::unique_ptr<SdlDisplay> device;
     // The last key or mouse of the player: a scene that only waits keeps the screen on for so long (#1850).
     std::chrono::steady_clock::time_point last_input = std::chrono::steady_clock::now();
@@ -246,12 +330,41 @@ struct Window::Impl {
     std::function<void(const render::Rgba32Image&)> grab;
     std::unique_ptr<SessionEndWatch> session_end;  // after the window: goes first
 
+    [[nodiscard]] Noted note() const {
+        const std::scoped_lock lock(noted_mutex);
+        return noted;
+    }
+    // A film or a scene goes to the loop's place; one that is not fresh lies there already.
+    void hand_over_film(const render::Rgba32Image* picture, bool fresh, Frame frame) {
+        side.hand_over([&] {
+            HandedOver& to = handed;
+            const bool there = to.frame.kind == Shown::film || to.frame.kind == Shown::scene;
+            to.fresh = picture != nullptr && (fresh || !there || to.picture.size != picture->size);
+            if (to.fresh) {
+                to.picture = *picture;
+            }
+            to.frame = std::move(frame);
+            to.frame.screen = next_screen;
+        });
+    }
+    // A scene may only wait for a click, unlike a film: then the screen's own idle time counts after a while.
+    [[nodiscard]] bool scene_keeps_awake() const {
+        constexpr std::chrono::minutes kScene{5};
+        return std::chrono::steady_clock::now() - last_input < kScene;
+    }
+    void log_pace(const std::optional<FramePace::Report>& report) const {
+        if (report) {
+            OPENMOO2_LOG_DEBUG("platform", "{}", pace_text(*report));
+        }
+    }
+
     // The look of an old monitor is wanted and was not given up.
     [[nodiscard]] bool monitor_wanted() const noexcept {
         return monitor.enabled() && monitor_state != MonitorState::unavailable &&
                monitor_state != MonitorState::failed && monitor_state != MonitorState::too_slow;
     }
     [[nodiscard]] bool monitor_drawn() const noexcept { return monitor_wanted() && passes.ready(); }
+    [[nodiscard]] std::int32_t curve() const noexcept { return monitor_drawn() && !cheap ? monitor.curve : 0; }
     // The time between two presents is the frame time the player sees. `out`: the window's size in pixels.
     void watch_frame_time(render::Size out) {
         const auto now = std::chrono::steady_clock::now();
@@ -331,7 +444,7 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
                                   std::min(kSmallestWindow.h, size.h))) {
         detail::warn_sdl_error("SDL_SetWindowMinimumSize", std::format("{}x{}", kSmallestWindow.w, kSmallestWindow.h));
     }
-    impl_->device = std::make_unique<SdlDisplay>(impl_->window.get());
+    impl_->device = std::make_unique<SdlDisplay>(impl_->window.get(), impl_->side);
     const render::Size resolution = options.resolution.w > 0 ? options.resolution
                                     : options.memory         ? options.memory->resolution
                                                              : render::Size{};
@@ -386,6 +499,7 @@ void Window::forget_textures() noexcept {
     impl_->film_window_size = {};
     impl_->texture.reset();
     impl_->texture_size = {};
+    impl_->lost = true;
 }
 
 // The renderer comes back with the look of an old monitor, unless that was given up before.
@@ -418,19 +532,32 @@ void keep_screen_awake(bool on) {
 }  // namespace
 
 bool Window::unseen() const noexcept {
+    if (impl_->side.aside()) {
+        return impl_->note().unseen;
+    }
     return impl_->minimised_unseen ||
            (SDL_GetWindowFlags(impl_->window.get()) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED)) != 0;
 }
 
-bool Window::keeps_screen_awake() const noexcept {
-    return !SDL_ScreenSaverEnabled();
+bool Window::keeps_screen_awake() const {
+    bool awake = false;
+    on_window_thread([&] { awake = !SDL_ScreenSaverEnabled(); });
+    return awake;
 }
 
 void Window::idle_unseen(std::chrono::seconds by) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { idle_unseen(by); });
+        return;
+    }
     impl_->last_input -= by;
 }
 
 void Window::rest() {
+    if (impl_->side.aside()) {  // the window's thread has seen it, too, and lets the screen sleep
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        return;
+    }
     keep_screen_awake(false);
     // Nobody sees it, and a minimised window does not wait for the screen on every system: the program would run as
     // fast as it can.
@@ -467,14 +594,26 @@ void Window::upload(SDL_Texture* texture, const render::Rgba32Image& picture, co
 }
 
 void Window::fail_uploads_unseen(int count) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { fail_uploads_unseen(count); });
+        return;
+    }
     impl_->failing_uploads = count;
 }
 
 void Window::minimise_unseen(bool on) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { minimise_unseen(on); });
+        return;
+    }
     impl_->minimised_unseen = on;
 }
 
 void Window::set_vsync(bool on) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { set_vsync(on); });
+        return;
+    }
     if (on == impl_->vsync) {
         return;
     }
@@ -487,6 +626,10 @@ void Window::set_vsync(bool on) {
 
 // Takes new settings of the old monitor look (#307).
 void Window::set_monitor_look(const MonitorValues& values) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { set_monitor_look(values); });
+        return;
+    }
     if (values == impl_->monitor) {
         return;
     }
@@ -540,19 +683,31 @@ bool Window::load_monitor_look() {
 }
 
 MonitorState Window::monitor_state() const noexcept {
-    return impl_->monitor_state;
+    return impl_->side.aside() ? impl_->note().monitor : impl_->monitor_state;
 }
 
 void Window::grab_next_frame(std::function<void(const render::Rgba32Image&)> sink) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { grab_next_frame(std::move(sink)); });
+        return;
+    }
     impl_->grab = std::move(sink);
 }
 
 void Window::on_session_end(std::function<void()> ended) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { on_session_end(std::move(ended)); });
+        return;
+    }
     void* native =
         SDL_GetPointerProperty(SDL_GetWindowProperties(impl_->window.get()), SDL_PROP_WINDOW_WIN32_HWND_POINTER,
                                nullptr);  // null: not on Windows, headless
     impl_->session_end.reset();
-    impl_->session_end = std::make_unique<SessionEndWatch>(native, std::move(ended));
+    impl_->session_end = std::make_unique<SessionEndWatch>(native, [this, ended = std::move(ended)] {
+        if (ended) {
+            impl_->side.ask_loop(ended);  // the loop works on what it saves
+        }
+    });
 }
 
 Window::~Window() = default;
@@ -563,12 +718,25 @@ const std::string& Window::renderer_name() const noexcept {
 
 // SDL keeps the events in its queue.
 void Window::answer_system() {
+    if (impl_->side.aside()) {  // the window's thread answers all the time; what it wants of the loop is done here
+        impl_->side.call([] { SDL_PumpEvents(); }, true);
+        return;
+    }
     SDL_PumpEvents();
 }
 
 // SDL's events as the program's own.
 std::vector<Event> Window::poll_events() {
     std::vector<Event> events;
+    if (impl_->side.aside()) {
+        impl_->side.call(
+            [&] {
+                events = poll_events();
+                note_state();
+            },
+            true);
+        return events;
+    }
     bool monitors_changed = false;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -721,10 +889,16 @@ std::vector<Event> Window::poll_events() {
 }
 
 bool Window::shift_held() const noexcept {
+    if (impl_->side.aside()) {
+        return impl_->note().shift;
+    }
     return SDL_GetKeyboardFocus() == impl_->window.get() && (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
 }
 
 bool Window::in_front() const noexcept {
+    if (impl_->side.aside()) {
+        return impl_->note().in_front;
+    }
     if (impl_->never_seen) {
         return !impl_->minimised_unseen;
     }
@@ -734,6 +908,10 @@ bool Window::in_front() const noexcept {
 
 // The next poll_events() reports it, as after a drag.
 void Window::resize_unseen(render::Size size) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { resize_unseen(size); });
+        return;
+    }
     OPENMOO2_LOG_INFO("platform", "window size {}x{} set by a test run", size.w, size.h);
     impl_->device->place({0, 0, std::max(size.w, kSmallestWindow.w), std::max(size.h, kSmallestWindow.h)}, false);
 }
@@ -741,6 +919,10 @@ void Window::resize_unseen(render::Size size) {
 // Asked before every round of events; only a change does something.
 void Window::take_text(bool on) {
     if (on == impl_->text.on || (on && impl_->text.refused)) {
+        return;
+    }
+    if (impl_->side.aside()) {
+        on_window_thread([&] { take_text(on); });
         return;
     }
     if (!(on ? SDL_StartTextInput(impl_->window.get()) : SDL_StopTextInput(impl_->window.get()))) {
@@ -756,6 +938,11 @@ void Window::take_text(bool on) {
 }
 
 std::string Window::copied_text(std::size_t most) const {
+    if (impl_->side.aside()) {
+        std::string out;
+        on_window_thread([&] { out = copied_text(most); });
+        return out;
+    }
     if (!SDL_HasClipboardText()) {
         return {};
     }
@@ -764,6 +951,10 @@ std::string Window::copied_text(std::size_t most) const {
 }
 
 void Window::copy_text(const std::string& utf8) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { copy_text(utf8); });
+        return;
+    }
     if (!SDL_SetClipboardText(utf8.c_str())) {
         detail::warn_sdl_error("SDL_SetClipboardText", std::format("{} bytes", utf8.size()));
     }
@@ -771,6 +962,10 @@ void Window::copy_text(const std::string& utf8) {
 
 // The next poll_events() reports it.
 void Window::type_unseen(std::uint32_t character) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { type_unseen(character); });
+        return;
+    }
     if (!impl_->text.on) {
         OPENMOO2_LOG_DEBUG("platform", "a character of a test run without an open text field: ignored");
         return;
@@ -788,6 +983,10 @@ void Window::type_unseen(std::uint32_t character) {
 
 // The next poll_events() reports it, as after a press on the keyboard.
 void Window::press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lock) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { press_unseen(key, modifiers, num_lock); });
+        return;
+    }
     SDL_Event e{};
     e.type = SDL_EVENT_KEY_DOWN;
     e.key.windowID = SDL_GetWindowID(impl_->window.get());
@@ -811,6 +1010,10 @@ void Window::press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lo
 
 // The next poll_events() reports it, as after a click with the mouse.
 void Window::click_unseen(render::Point at) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { click_unseen(at); });
+        return;
+    }
     const SDL_WindowID id = SDL_GetWindowID(impl_->window.get());
     SDL_Event e{};
     e.type = SDL_EVENT_MOUSE_MOTION;
@@ -836,6 +1039,9 @@ void Window::click_unseen(render::Point at) {
 
 // The drawing area in pixels.
 render::Size Window::output_size() const {
+    if (impl_->side.aside()) {
+        return impl_->note().output;
+    }
     int w = 0;
     int h = 0;
     if (!SDL_GetCurrentRenderOutputSize(impl_->renderer.get(), &w, &h)) {
@@ -847,7 +1053,7 @@ render::Size Window::output_size() const {
 // Where the picture goes in the window, with the curve the look bends it by.
 render::Presentation Window::layout(const render::ScalingSettings& settings, render::Size resolution) const {
     render::Presentation p = render::present_at(resolution, output_size(), settings);
-    p.curve = impl_->monitor_drawn() && !impl_->cheap ? impl_->monitor.curve : 0;
+    p.curve = impl_->side.aside() ? impl_->note().curve : impl_->curve();
     return p;
 }
 
@@ -871,11 +1077,27 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
                            size.h, presentation.logical.w, presentation.logical.h);
         throw PlatformError("Window::present", "", "picture size does not match the presentation");
     }
+    if (impl_->side.aside()) {
+        impl_->side.hand_over([&] {
+            HandedOver& to = impl_->handed;
+            to.fresh = to.frame.kind != Shown::screen || to.picture.size != size || to.picture.bytes != picture.bytes;
+            if (to.fresh) {
+                to.picture = picture;
+            }
+            to.frame = {.kind = Shown::screen, .on = presentation, .screen = impl_->next_screen};
+        });
+        return;
+    }
     try_look_again();
-    show([&] { draw_frame(picture, presentation); }, false);
+    show(
+        [&] {
+            take_frame(picture);
+            draw_frame(presentation);
+        },
+        false);
 }
 
-void Window::draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation) {
+void Window::take_frame(const render::Rgba32Image& picture) {
     const render::Size size = picture.size;
     SDL_Renderer* renderer = impl_->renderer.get();
     if (!impl_->texture || impl_->texture_size != size) {
@@ -888,6 +1110,9 @@ void Window::draw_frame(const render::Rgba32Image& picture, const render::Presen
         impl_->texture_size = size;
     }
     upload(impl_->texture.get(), picture, "picture");
+}
+
+void Window::draw_frame(const render::Presentation& presentation) {
     if (!SDL_SetTextureScaleMode(impl_->texture.get(),
                                  presentation.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)) {
         detail::warn_sdl_error("SDL_SetTextureScaleMode", presentation.smooth ? "linear" : "nearest");
@@ -963,21 +1188,33 @@ void Window::finish_frame() {
 
 // Shows a film with the window's own pixels.
 void Window::present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh) {
+    if (impl_->side.aside()) {
+        const render::Size out = output_size();
+        const bool black = picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0;
+        impl_->hand_over_film(black ? nullptr : picture, fresh,
+                              {.kind = black ? Shown::black : Shown::film, .place = place});
+        return;
+    }
     try_look_again();
     const render::Size out = output_size();
     impl_->watch_frame_time(out);
     if (picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0) {
-        show(
-            [this] {
-                SDL_Renderer* renderer = impl_->renderer.get();
-                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-                SDL_RenderClear(renderer);
-                finish_frame();
-            },
-            true);
+        show([this] { draw_black(); }, true);
         return;
     }
-    show([&] { draw_film(*picture, place, out, fresh, nullptr); }, true);
+    show(
+        [&] {
+            take_film(*picture, fresh);
+            draw_film(place, out, nullptr);
+        },
+        true);
+}
+
+void Window::draw_black() {
+    SDL_Renderer* renderer = impl_->renderer.get();
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    finish_frame();
 }
 
 // A scene in true colours, bent and lined as the screens before and after it.
@@ -987,18 +1224,23 @@ void Window::present_scene(const render::Rgba32Image& picture, render::Rect plac
         present_film(nullptr, {}, false);
         return;
     }
+    if (impl_->side.aside()) {
+        impl_->hand_over_film(&picture, fresh, {.kind = Shown::scene, .on = on, .place = place});
+        return;
+    }
     try_look_again();
     const render::Size out = output_size();
     impl_->watch_frame_time(out);
-    // A scene may only wait for a click, unlike a film: then the screen's own idle time counts after a while.
-    constexpr std::chrono::minutes kScene{5};
-    show([&] { draw_film(picture, place, out, fresh, &on); },
-         std::chrono::steady_clock::now() - impl_->last_input < kScene);
+    show(
+        [&] {
+            take_film(picture, fresh);
+            draw_film(place, out, &on);
+        },
+        impl_->scene_keeps_awake());
 }
 
 // A new texture takes the picture in any case, so a film goes on where it is.
-void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh,
-                       const render::Presentation* on) {
+void Window::take_film(const render::Rgba32Image& picture, bool fresh) {
     SDL_Renderer* renderer = impl_->renderer.get();
     const render::Size size = picture.size;
     if (!impl_->film || impl_->film_size != size) {
@@ -1017,6 +1259,10 @@ void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, r
     if (fresh) {
         upload(impl_->film.get(), picture, "film");
     }
+}
+
+void Window::draw_film(render::Rect place, render::Size out, const render::Presentation* on) {
+    SDL_Renderer* renderer = impl_->renderer.get();
     // The old monitor is the whole window for a film, the screen's own place for a scene.
     render::Presentation tube = on != nullptr ? *on : layout({.mode = render::AspectMode::wide, .fill = true});
     if (on == nullptr) {
@@ -1107,12 +1353,177 @@ void Window::set_system_pointer_visible(bool visible) {
     if (visible == impl_->pointer_visible) {
         return;
     }
+    if (impl_->side.aside()) {
+        on_window_thread([&] { set_system_pointer_visible(visible); });
+        return;
+    }
     const bool ok = visible ? SDL_ShowCursor() : SDL_HideCursor();
     if (ok) {
         OPENMOO2_LOG_DEBUG("platform", "system pointer visible={}", visible);
         impl_->pointer_visible = visible;
     } else {
         detail::warn_sdl_error(visible ? "SDL_ShowCursor" : "SDL_HideCursor", "");
+    }
+}
+
+// --- the game's loop beside the window (#2408) ---
+
+void Window::on_window_thread(const std::function<void()>& work) const {
+    if (!impl_->side.aside()) {
+        work();
+        return;
+    }
+    impl_->side.call([&] {
+        work();
+        const_cast<Window*>(this)->note_state();  // NOLINT(cppcoreguidelines-pro-type-const-cast): only a note
+    });
+}
+
+void Window::await_picture() {
+    if (impl_->side.aside()) {
+        impl_->side.await_picture();
+    } else {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+bool Window::has_shown() const noexcept {
+    return !impl_->side.aside() || impl_->note().shown;
+}
+
+void Window::set_screen_name(std::string_view name) {
+    impl_->next_screen = name;
+}
+
+void Window::note_state() {
+    Noted now{.output = output_size(),
+              .curve = impl_->curve(),
+              .monitor = impl_->monitor_state,
+              .unseen = unseen(),
+              .in_front = in_front(),
+              .shift = shift_held(),
+              .shown = impl_->shown.kind != Shown::nothing};
+    if (now.output != impl_->noted.output || now.monitor != impl_->noted.monitor) {
+        impl_->even.begin_anew();
+    }
+    const std::scoped_lock lock(impl_->noted_mutex);
+    impl_->noted = now;
+}
+
+// Draws what the textures hold.
+void Window::draw_shown() {
+    const Frame& f = impl_->shown;
+    const render::Size out = output_size();
+    switch (f.kind) {
+        case Shown::nothing:
+            break;
+        case Shown::black:
+            draw_black();
+            break;
+        case Shown::screen:
+            if (impl_->texture) {  // gone with the driver: the next picture brings it back
+                draw_frame(f.on);
+            }
+            break;
+        case Shown::film:
+        case Shown::scene:
+            if (impl_->film) {
+                impl_->watch_frame_time(out);
+                draw_film(f.place, out, f.kind == Shown::scene ? &f.on : nullptr);
+            }
+            break;
+    }
+}
+
+// The window's thread: the next picture, new or once more the last one.
+bool Window::show_next(bool full) {
+    if (unseen()) {
+        if (full) {  // its textures do not get it, so the next one goes to them in any case
+            impl_->lost = true;
+        }
+        keep_screen_awake(false);
+        impl_->pace.pause();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        return true;
+    }
+    if (const auto until = impl_->even.not_before(); until > EvenPace::Clock::now()) {
+        const auto wait = std::chrono::duration_cast<std::chrono::nanoseconds>(until - EvenPace::Clock::now());
+        if (wait.count() > 0) {
+            SDL_DelayPrecise(static_cast<Uint64>(wait.count()));
+        }
+    }
+    impl_->pace.ended(ShowPart::before, FramePace::Clock::now());
+    try_look_again();
+    const Shown kind = full ? impl_->handed.frame.kind : impl_->shown.kind;
+    show(
+        [&] {
+            if (full) {
+                HandedOver& from = impl_->handed;
+                const bool fresh = from.fresh || impl_->lost;
+                if (from.frame.kind == Shown::screen && fresh) {
+                    take_frame(from.picture);
+                } else if (from.frame.kind == Shown::film || from.frame.kind == Shown::scene) {
+                    take_film(from.picture, fresh);
+                }
+                impl_->lost = false;
+                impl_->shown = from.frame;
+                impl_->pace.ended(ShowPart::send, FramePace::Clock::now());
+            }
+            draw_shown();
+        },
+        kind == Shown::film || kind == Shown::black || (kind == Shown::scene && impl_->scene_keeps_awake()));
+    const auto now = EvenPace::Clock::now();
+    const int turns = impl_->even.turns();
+    const bool by_clock = impl_->even.by_clock();
+    impl_->even.shown(now);
+    if (impl_->even.turns() != turns || impl_->even.by_clock() != by_clock) {
+        OPENMOO2_LOG_INFO("platform", "a picture comes with every turn {} of the monitor from now on, by {}",
+                          impl_->even.turns(), impl_->even.by_clock() ? "the clock" : "the monitor");
+    }
+    impl_->pace.ended(ShowPart::show, now);
+    if (impl_->shown.kind != Shown::nothing) {
+        impl_->log_pace(impl_->pace.shown(impl_->shown.screen, now));
+    }
+    return true;
+}
+
+void Window::run_beside(const std::function<void()>& loop) {
+    impl_->handed = {};
+    impl_->shown = {};
+    impl_->rounds_to_refresh = 0;
+    note_state();
+    impl_->pace.begin(FramePace::Clock::now());
+    bool first = true;
+    const auto look = [this, &first] {
+        // The monitor must get its picture also while everything else on this PC is busy; this thread needs little.
+        // Not before the loop's thread is there, which would inherit it on Linux.
+        if (std::exchange(first, false) && !SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH)) {
+            OPENMOO2_LOG_DEBUG("platform", "the window's thread keeps its priority: {}", SDL_GetError());
+        }
+        SDL_PumpEvents();
+        if (--impl_->rounds_to_refresh < 0) {  // the window may have moved to another monitor
+            impl_->rounds_to_refresh = 100;
+            impl_->even.set(refresh_of(impl_->window.get()), impl_->vsync);
+            impl_->pace.set_turn(impl_->even.turn());
+        }
+        note_state();
+    };
+    bool ran = false;
+    const auto after = [this] {
+        static_cast<void>(SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_NORMAL));
+        impl_->log_pace(impl_->pace.finish());
+    };
+    try {
+        ran = impl_->side.run(loop, {.look = look,
+                                     .due = [this] { return impl_->even.due(); },
+                                     .show = [this](bool full) { return show_next(full); }});
+    } catch (...) {
+        after();
+        throw;
+    }
+    after();
+    if (!ran) {
+        loop();
     }
 }
 

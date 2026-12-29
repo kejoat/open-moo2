@@ -105,6 +105,9 @@ struct Options {
     // Test runs: PNG of the window itself, with the look of an old monitor, after tick N. Uses the real video driver
     // with a window that is never shown (--headless still: no sound, no dialogs).
     std::vector<std::pair<std::int64_t, std::string>> window_shot{};
+    // --real-time: test runs: the screens' clock is the real one and pictures go through the real video driver, with a
+    // window that is never shown; the log then tells how evenly they came (#2408).
+    bool real_time = false;
     std::optional<MonitorPreset> monitor_look{};  // --monitor-look: over the settings file, both modes (#307)
     bool mute = false;                            // no sound (headless runs are always silent)
     bool skip_intro = false;                      // no start-up videos, as the original's /skipintro
