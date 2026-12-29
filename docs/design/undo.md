@@ -28,9 +28,11 @@ most 1.3 MB in the largest Remake game).
 | a loaded or new game, a change no order made | it is another game |
 | more orders than are kept (200) | only the last ones are kept |
 
-The orders given in the windows after a turn (the research choice, the lists of the colonies without a project) can be taken back on the map (#1229). The windows that only
+The orders given in the windows after a turn (the research choice, the lists of the colonies without a project, the fate of conquered people) can be taken back on the map (#1229). The windows that only
 tell something (arrivals, a leader's new level, spies, the end of the reports) end nothing: their marks are made once more after the order before them went back. One that drew a
-number ends the chain, as every draw. When the choice after a finished research field was taken back, the button TURN asks for it again before it ends the turn.
+number ends the chain, as every draw. When the choice after a finished research field (#1229) or the answer about conquered people (#2255) was taken back, the button TURN asks for it
+again before it ends the turn, also when undo was switched off meanwhile; until then the page of the rules names what it waits for. An answer given on another screen instead (the
+research box, the colony) counts as well: back on the map the reports of the turn are read (`close_answered_reports()`).
 
 Nothing crosses a hand-over between players at one computer. A network game (later) allows it only until the turn is
 handed in: the same rule.
@@ -48,15 +50,19 @@ Exploring: **E**, STOP and the order by hand that ends it are one step each, wit
 orders the program gives the exploring ships at the start of a turn (or of a seat) belong to the turn and are not taken
 back; they are recorded for the replay like the player's own orders.
 
-`app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event
-and tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
-what the program does by itself (the design of the build screen, of which only the last one counts; marks of the screens; the trade goods given to an empty build list on leaving a
+`app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event, the comfort keys among them (#2257),
+and every tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
+what the program does by itself (the design of the build screen, of which only the last one counts; marks of the screens, each once however often the player looked (#2268); the trade goods given to an empty build list on leaving a
 colony; the marks of the windows after a turn, `mark_report_read()` in `turn_windows.cpp`; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
 order goes back. Every order type is named in `app/src/undo.cpp`; a new one does not compile without a rule. Steps live in
 memory only (at most 200) and are never saved.
 
+Colonists left in hand in the colonies list (`fix.ui.list_put_back` off) are such a mark, too: made again, it looks for the colonists themselves, not for their old place in the
+list, which the order taken back may have changed (#2259).
+
 ## Tests
 
+`tests/app/undo_answers_test.cpp`: answers taken back and asked again, a comfort key as a step, colonists in hand, the time of 100 steps with many looks between them.
 `tests/app/undo_test.cpp`: every order type sorted in; bytes, journal and generator after taking back; the ends of the
 chain; `tests/app/undo_windows_data_test.cpp`: orders in the windows after turns of real games; with `MOO2_SAVE_DIR` real orders on real games. `tests/app/undo_scouts_test.cpp` (`MOO2_LBX_DIR`,
 `OPENMOO2_SCOUT_SAVES`): E, STOP, an order by hand and the turns' automatic orders, taken back and replayed.

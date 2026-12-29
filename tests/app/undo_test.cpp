@@ -368,10 +368,17 @@ TEST_CASE("undo: a research choice taken back is known until the turn ends (#122
     s.undo.observe(s);
     CHECK(s.undo.take_back(s) == app::UndoWhat::research);
     CHECK(s.undo.research_back());
+    CHECK_FALSE(s.undo.conquered_back());
+    change(s, {.player = 0, .order = sim::TreatConquered{}});  // the same for conquered people (#2255)
+    s.undo.observe(s);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::conquered);
+    CHECK(s.undo.conquered_back());
     s.undo.end_chain(app::UndoEnd::settled);
     CHECK(s.undo.research_back());
+    CHECK(s.undo.conquered_back());
     s.undo.end_chain(app::UndoEnd::turn);
     CHECK_FALSE(s.undo.research_back());
+    CHECK_FALSE(s.undo.conquered_back());
 }
 
 // Without fix.economy.job_memory the next calculation begins with the values of the colony calculated last: after an

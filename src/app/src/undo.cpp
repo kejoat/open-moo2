@@ -185,7 +185,16 @@ void UndoHistory::reset() noexcept {
     noted_.reset();
     ended_ = false;
     end_ = UndoEnd::nothing;
-    research_back_ = false;
+    answered_again();
+}
+
+// The player has switched the comfort off, or it is Classic: no steps. What he took back before is asked again all the
+// same.
+void UndoHistory::switched_off() noexcept {
+    const bool research = research_back_, conquered = conquered_back_;
+    reset();
+    research_back_ = research;
+    conquered_back_ = conquered;
 }
 
 // Notes an order; one that cannot be taken back, or that drew, ends the chain.
@@ -208,7 +217,9 @@ void UndoHistory::end_chain(UndoEnd why) noexcept {
     }
     steps_.clear();
     ended_ = true;
-    research_back_ = research_back_ && why != UndoEnd::turn;
+    if (why == UndoEnd::turn) {
+        answered_again();
+    }
 }
 
 // The parts of the session a step restores.
@@ -243,7 +254,7 @@ void UndoHistory::go_to(Session& session, const Point& point) {
 // Once per tick: a change of the game made by an order becomes a step that can be taken back.
 void UndoHistory::observe(const Session& session) {
     if (!session.comforts.undo_orders || !session.save) {
-        reset();
+        switched_off();
         return;
     }
     if (base_ && base_->viewer != session.viewer) {
@@ -282,22 +293,22 @@ void UndoHistory::observe(const Session& session) {
 
 // One of which only the last counts takes the place of the one before it.
 void UndoHistory::Step::add(After next) {
-    if (next.own != Own::each) {
-        std::erase_if(after, [&next](const After& a) { return a.own == next.own; });
+    if (next.same.own != Own::each) {
+        std::erase_if(after, [&next](const After& a) { return a.same == next.same; });
     }
     after.push_back(std::move(next));
 }
 
 // A change that belongs to the last step (the program's own follow-up), done again after an undo.
-void UndoHistory::absorb(const Session& session, Again again, Own own) {
+void UndoHistory::absorb(const Session& session, Again again, Same same) {
     if (!session.comforts.undo_orders || !session.save) {
-        reset();
+        switched_off();
         return;
     }
     base_ = point_of(session);
     noted_.reset();
     if (again && !steps_.empty()) {
-        steps_.back().add({.own = own, .again = std::move(again)});
+        steps_.back().add({.same = same, .again = std::move(again)});
     }
 }
 
@@ -330,6 +341,7 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     base_ = point_of(session);
     noted_.reset();
     research_back_ = research_back_ || step.what == UndoWhat::research;
+    conquered_back_ = conquered_back_ || step.what == UndoWhat::conquered;
     OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());
     return step.what;
 }

@@ -749,6 +749,7 @@ Window conquered_window(Session& session) {
     }
     session.idle_colony_shown = *colony;
     if (!screen) {
+        session.undo.answered_again();  // it cannot be asked: TURN does not wait for it for ever
         return skip("colony with conquered people", screen.error());
     }
     return ui::Transition::push(std::move(*screen));
@@ -760,6 +761,34 @@ bool research_choice_waits(const Session& session) {
     }
     const auto state = open_reports(session);
     return state && sim::next_breakthrough(*state, play_rules(session)->research, session.viewer).has_value();
+}
+
+bool conquered_answer_taken_back(const Session& session) {
+    if (!session.undo.conquered_back()) {
+        return false;
+    }
+    const auto state = open_reports(session);
+    return state && sim::next_conquered_colony(*state, session.viewer).has_value();
+}
+
+bool answer_taken_back(const Session& session) {
+    return (session.undo.research_back() && research_choice_waits(session)) || conquered_answer_taken_back(session);
+}
+
+void close_answered_reports(Session& session) {
+    if ((!session.undo.research_back() && !session.undo.conquered_back()) || session.windows_held ||
+        needs_first_field(session)) {
+        return;
+    }
+    const auto state = open_reports(session);
+    if (state && sim::turn_window_waits(*state, session.viewer)) {
+        return;
+    }
+    session.undo.answered_again();  // before the mark: it is made once
+    if (state) {
+        OPENMOO2_LOG_DEBUG("app", "the answer that was taken back is given again: reports marked read");
+        (void)mark_report_read(session, Read::all);
+    }
 }
 
 bool turn_windows_wait(const Session& session) {

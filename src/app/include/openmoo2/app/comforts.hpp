@@ -99,6 +99,7 @@ public:
     [[nodiscard]] std::shared_ptr<const render::FontSet> fonts();
 
 private:
+    bool take_key(const ui::InputEvent& event);
     // The action a key or button asked for.
     void run(ui::ComfortAction action);
     // Closes the main screens above the galaxy map as Escape does; null when the map is not reached.
