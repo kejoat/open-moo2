@@ -115,6 +115,9 @@ struct RunToContinue {
 // said NO to is none.
 [[nodiscard]] std::optional<StoredRun> run_behind(const Session& session, const std::filesystem::path& save,
                                                   std::string_view answers = {});
+// What Continue asks before it opens this save: the player has read its campaign to the end on the way behind it, so
+// the save would ask and tell again what he has answered and read (#2445). Empty = it is opened without a word.
+[[nodiscard]] std::string finished_run_question(const Session& session, const std::filesystem::path& save);
 // His answer about a run (kept_games.hpp, "answers"). A NO counts as every other one, when he has played on. A YES is
 // settled at once, with what he has answered before it: the saves and the other runs it was compared with are not asked
 // about again beside this run.

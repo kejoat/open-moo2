@@ -867,6 +867,31 @@ std::optional<StoredRun> run_behind(const Session& session, const fs::path& save
     return std::nullopt;
 }
 
+std::string finished_run_question(const Session& session, const fs::path& save) {
+    const auto saved = session.program_is_remake() ? run_in_save(save) : std::nullopt;
+    if (!saved) {
+        return {};
+    }
+    for (const StoredRun& run : stored_runs(session)) {
+        if (!run.file.finished || !is_behind(*saved, run.file.last())) {
+            continue;
+        }
+        const auto package = campaign_of_run(run.file);
+        const std::string title = package ? campaign_title(session, **package) : run.file.last().campaign;
+        OPENMOO2_LOG_INFO("app", "continue: {} is of a run that is over, the player is asked", log::path_str(save));
+        return session.language == Language::german
+                   ? std::format(
+                         "Du hast die Kampagne \"{}\" zu Ende gespielt. Willst du trotzdem deinen letzten "
+                         "Spielstand davon laden?",
+                         title)
+                   : std::format(
+                         "You have played the campaign \"{}\" to its end. Do you want to load your last save "
+                         "of it all the same?",
+                         title);
+    }
+    return {};
+}
+
 std::string run_question(const Session& session, const StoredRun& run) {
     const auto package = campaign_of_run(run.file);
     const std::string where =
