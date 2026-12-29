@@ -46,6 +46,8 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 - **An answer that binds** (war, the end of a treaty, a trade, a vote in the council, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
   alone never agrees, somebody has to go to the YES. The question before an attack that breaks a treaty and the one about too few freighters do the
   same (`ConfirmBoxScreen::set_weighs`); in every other question Enter is YES and Escape NO, as before.
+  While a mouse button is held the mark presses nothing, and Enter and Space do not reach such a window either (#2272): Enter alone agrees there at
+  no time.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of
   the first four lines; its letters stay its own.
 - **A press is a click.** The program sends the window a movement, a press and a release at the middle of the place, with the
@@ -215,6 +217,9 @@ the arrow keys they had.
 ## The battle (#2052)
 
 Way A of #1970, decided by the owner on 2026-12-28: a light on the field. Remake only; the mouse works as before.
+
+**A double click with the mouse (#2272):** only RETREAT is kept from it. Its second half does not send the next ship away, too
+(`TacticalScreen::retreat_by_mouse`; a click of its own does). DONE and WAIT take both clicks, because players click them quickly on purpose.
 
 | Key | What it does |
 |---|---|

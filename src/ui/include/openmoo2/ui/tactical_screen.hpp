@@ -428,6 +428,7 @@ private:
     Transition press_fast();  // the key Z
     [[nodiscard]] int auto_side() const noexcept;
     Transition press(TacticalButton button);
+    Transition retreat_by_mouse();
     Transition click_options(const TacticalOptionsHit& hit);
     Transition self_destruct();
     void flip(TacticalSwitch which);
@@ -468,6 +469,8 @@ private:
     void aim_at_ships();        // SCAN or BOARD was lit by a key
     [[nodiscard]] bool pressed_too_soon(const InputEvent& event);
     Transition ask_retreat();
+    int series_clicks_ = 1;    // of the last press of a mouse button: 2 and more = a double click
+    int retreated_ship_ = -1;  // the ship this series of clicks has sent away with RETREAT
     void add_weapon_places(MarkFields& out) const;
     void add_button_places(MarkFields& out) const;
     void add_option_places(MarkFields& out) const;

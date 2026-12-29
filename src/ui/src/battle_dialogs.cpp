@@ -434,6 +434,16 @@ std::optional<ColonyPopupButton> ColonyPopup::button_at(render::Point at) const 
     return std::nullopt;
 }
 
+// The buttons that are there, as one number.
+std::optional<std::int64_t> ColonyPopup::binding_question() const {
+    std::int64_t asked = 0;
+    const sim::ColonyPopupButtons list = buttons();
+    for (int k = 0; k < list.count; ++k) {
+        asked = (asked * 8) + static_cast<std::int64_t>(list.list.at(static_cast<std::size_t>(k))) + 1;
+    }
+    return asked;
+}
+
 std::vector<HeldButton> ColonyPopup::held_buttons() const {
     std::vector<HeldButton> out;
     const sim::ColonyPopupButtons list = buttons();

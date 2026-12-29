@@ -672,6 +672,12 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     const bool ends = plain && (event.key == Key::home || event.key == Key::end);
     const bool pages = ends || (plain && (event.key == Key::page_up || event.key == Key::page_down));
     const bool back = plain && event.key == Key::escape;
+    // While a mouse button is held the mark presses nothing. A window that binds must not get the key either: it would
+    // take a choice of its own where the mark stands on the refusal (#2272).
+    if (presses && (holding_ || slide_) && mark_allowed_ && !original() && top.binding_question() &&
+        !top.mark_fields().places.empty()) {
+        return true;
+    }
     if (!(step || presses || explains || pages || back) || !mark_allowed_ || holding_ || slide_) {
         return false;
     }

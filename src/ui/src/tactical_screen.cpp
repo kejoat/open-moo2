@@ -1530,7 +1530,7 @@ Transition TacticalScreen::press(TacticalButton button) {
             return t;
         }
         case TacticalButton::retreat:
-            return remake_input() && by_key_ ? ask_retreat() : order({Kind::retreat});
+            return remake_input() && by_key_ ? ask_retreat() : retreat_by_mouse();
         case TacticalButton::wait:
             single_waits_ += waiting() ? 1 : 0;
             return order({Kind::wait});
@@ -1545,6 +1545,22 @@ Transition TacticalScreen::press(TacticalButton button) {
             break;
     }
     return Transition::stay();
+}
+
+// RETREAT by the mouse asks nothing. In the Remake the second half of a double click does not send the next ship away,
+// too (#2272); DONE and WAIT take it, players click them quickly on purpose.
+Transition TacticalScreen::retreat_by_mouse() {
+    const sim::TacticalOrder retreat{sim::TacticalOrder::Kind::retreat};
+    const int ship = waiting() ? run_->state.current : -1;
+    if (remake_input() && series_clicks_ > 1 && retreated_ship_ >= 0 && ship != retreated_ship_) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: a double click has sent ship {} away, not ship {} too",
+                           retreated_ship_, ship);
+        return Transition::stay();
+    }
+    if (ship >= 0 && battle_->order_check(retreat) == sim::TacticalRefusal::none) {
+        retreated_ship_ = ship;
+    }
+    return order(retreat);
 }
 
 // SELF DESTRUCT of the options panel, after a question.
@@ -2012,6 +2028,10 @@ ClickSound TacticalScreen::key_sound(const InputEvent& event) const {
 Transition TacticalScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     using Kind = sim::TacticalOrder::Kind;
+    if (event.type == Type::mouse_down) {
+        series_clicks_ = event.clicks;
+        retreated_ship_ = event.clicks > 1 ? retreated_ship_ : -1;
+    }
     const bool locked = run_ && run_->in_turn && !ended_;  // a battle of the turn must be fought to its end
     if (!note_hand(event)) {
         return Transition::stay();
