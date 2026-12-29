@@ -143,6 +143,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Auch sehr große Flotten an einer Kolonie stehen ganz auf dem Kampffeld."},
     {"fix.combat.sphere_reach", "A weapon that strikes all round can be aimed at exactly the ships it hits.",
      "Rundum wirkende Waffen lassen sich genau auf die Schiffe richten, die sie treffen."},
+    {"fix.combat.strong_volleys", "Computer players no longer take the very heaviest volleys for harmless.",
+     "Computergegner halten die allerstärksten Salven nicht mehr für harmlos."},
     {"fix.combat.system_exact_damage", "A device breaks when a hit takes exactly its last points.",
      "Ein Gerät geht kaputt, wenn ein Treffer genau seine letzten Punkte nimmt."},
     {"fix.combat.turn_missile_warning", "The missile warning also comes when a ship only turns on the spot.",

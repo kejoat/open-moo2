@@ -787,3 +787,139 @@ TEST_CASE("damage repairs: the box after a raid names the device that broke (#19
         }
     });
 }
+
+namespace {
+constexpr int kHeavyMissile = 0x11, kFourfold = 0x200;  // 30 points a missile, 120 with the modification
+constexpr int kMostInRange = 273;                       // of them: 32,760 damage, one more passes 32,767
+
+// Ship i carries `units` of one weapon and nothing else, 99 in a slot.
+void carry(Arena& a, int i, int weapon, int units, int mods) {
+    for (int slot = 0; slot < 8; ++slot) {
+        const int here = std::min(units, 99);
+        a.weapon(i, slot, here > 0 ? weapon : 0, here);
+        a.ships().w16(i, sf::weapon(slot, sf::w_mods), mods);
+        units -= here;
+    }
+    REQUIRE(units == 0);
+}
+
+// kMe against kFoe, two large ships in the open; the third one is gone.
+void large_ships(Arena& a) {
+    for (const int i : {kMe, kFoe}) {
+        a.ships().w8(i, sf::hull_class, 5);
+        a.ships().w16(i, sf::structure_max, 4500);
+        a.ships().w16(i, sf::armour, 4500);
+        a.ships().w16(i, sf::missile_defence, 0);
+        carry(a, i, kHeavyMissile, 50, kFourfold);
+    }
+    a.ships().w8(kOther, sf::removed, 5);
+    a.state().combat.ordnance.fill(100);
+}
+
+const std::string kStrongVolleys = "fix.combat.strong_volleys";
+}  // namespace
+
+TEST_CASE("damage repairs: the worth of a target grows with its volley and the shooter's (#2034)", "[tactical]") {
+    both(kStrongVolleys, [](const std::string& id, bool repaired) {
+        for (const int strong : {kMe, kFoe}) {
+            CAPTURE(strong);
+            Arena a(id);
+            large_ships(a);
+            const auto worth = [&](int units) {
+                carry(a, strong, kHeavyMissile, units, kFourfold);
+                return a.battle().target_value(kMe, kFoe, 0);
+            };
+            const int in_range = worth(kMostInRange);
+            const int one_more = worth(kMostInRange + 1);
+            const int twice = worth(2 * kMostInRange + 1);
+            CAPTURE(in_range, one_more, twice);
+            CHECK(in_range > 0);
+            CHECK((one_more - in_range < in_range / 100) == repaired);  // 1.31: a jump
+            CHECK((twice > in_range) == repaired);                      // 1.31: next to nothing
+        }
+        // Both volleys: the product passes 32 bits as well.
+        Arena a(id);
+        large_ships(a);
+        carry(a, kMe, kHeavyMissile, 420, kFourfold);
+        carry(a, kFoe, kHeavyMissile, 420, kFourfold);
+        const std::int64_t volley = 420 * 120;
+        const std::int64_t whole = volley * volley * 3 / a.battle().total_hits(kFoe) + volley * 5;
+        CHECK((a.battle().target_value(kMe, kFoe, 0) == whole) == repaired);
+    });
+}
+
+TEST_CASE("damage repairs: a computer player gives up against a ship that destroys it at once (#2034)", "[tactical]") {
+    both(kStrongVolleys, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        large_ships(a);
+        const int side = a.ships().u8(kFoe, sf::owner);
+        a.state().combat.players.w8(side, pf::control, 3);
+        a.state().ai_retreat = 1;
+        carry(a, kFoe, kHeavyMissile, 5, kFourfold);
+        carry(a, kMe, kHeavyMissile, kMostInRange, kFourfold);
+        CHECK(a.battle().retreat_check(side) == 1);
+        carry(a, kMe, kHeavyMissile, kMostInRange + 1, kFourfold);
+        CHECK(a.battle().retreat_check(side) == (repaired ? 1 : 0));
+    });
+}
+
+TEST_CASE("damage repairs: missiles on their way, the wanted distance and shots at missiles (#2034)", "[tactical]") {
+    both(kStrongVolleys, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        large_ships(a);
+        // Three full stacks fly at a ship: it is as good as destroyed, as with two.
+        for (int m = 0; m < 3; ++m) {
+            a.stack(kHeavyMissile, kMe, kFoe, 99);
+            a.stacks().w16(0, mf::mods, kFourfold);
+            for (int field = 0; m > 0 && field < kCombatStackRecord; ++field) {
+                a.stacks().w8(m, field, a.stacks().u8(0, field));
+            }
+            if (m > 0) {
+                CHECK(Access::overkill(a.battle(), kFoe) == (m == 1 || repaired ? 1 : 0));
+            }
+        }
+        for (int m = 0; m < 3; ++m) {
+            a.stacks().w16(m, mf::weapon, 0);
+        }
+        // Shuttles have to come close, also when there are many. The side wants to fight close by, so they count twice.
+        a.state().side_mode.fill(0);
+        for (const int bays : {60, 84}) {
+            carry(a, kMe, kShuttles, bays, 0);
+            CHECK(a.battle().role(kMe, kFoe) == (bays == 60 || repaired ? 0 : 2));
+        }
+        // Six hundred strong beams see the missiles that come as well as three hundred do.
+        a.ships().w16(kMe, sf::beam_attack, 500);
+        a.stack(kHeavyMissile, kFoe, kMe, 50);
+        for (const int beams : {300, 600}) {
+            carry(a, kMe, 0x0B, beams, 0);
+            CHECK((Access::stack_aimed_at(a.battle(), kMe) == 0) == (beams == 300 || repaired));
+        }
+    });
+}
+
+TEST_CASE("damage repairs: up to 32,767 damage nothing changes with full volleys (#2034)", "[tactical]") {
+    Arena before("");
+    Arena after(kStrongVolleys);
+    large_ships(before);
+    large_ships(after);
+    const auto all = [](Arena& a) {
+        const int side = a.ships().u8(kFoe, sf::owner);
+        a.state().combat.players.w8(side, pf::control, 3);
+        a.state().ai_retreat = 1;
+        std::vector<int> out;
+        for (const int units : {1, 7, 60, 150, kMostInRange}) {
+            for (const int strong : {kMe, kFoe}) {
+                carry(a, strong, kHeavyMissile, units, kFourfold);
+                for (const int with_range : {0, 1}) {
+                    out.push_back(a.battle().target_value(kMe, kFoe, with_range));
+                    out.push_back(a.battle().target_value(kFoe, kMe, with_range));
+                }
+                out.push_back(a.battle().role(kMe, kFoe));
+                out.push_back(a.battle().retreat_check(side));
+                out.push_back(a.battle().side_mode(side));
+            }
+        }
+        return out;
+    };
+    CHECK(all(before) == all(after));
+}
