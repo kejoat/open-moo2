@@ -192,6 +192,7 @@ TEST_CASE("tactical options: the speed has a third place in the Remake, two in C
         CHECK(remake.options().switches[TacticalSwitch::speed] == (fast == 1));
         CHECK(remake.options().switches.half_speed == half);
         CHECK(remake.tooltip(lamp).starts_with(word));
+        CHECK(remake.half_pace_told() == ui::TacticalScreen::HalfPace{.steps = half, .pictures = half});
     };
     stands(0, true, "Half");
     click(remake, lamp);

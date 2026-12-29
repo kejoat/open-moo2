@@ -3731,7 +3731,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // The tactical battles of step 25 (#187): the rule options, and the switches the last battle left, which are the
     // player's and in no save. Ship initiative is the player's in Classic and the game's in the Remake (#940). The pace
     // between normal and fast is only of the pictures: always the player's of now, also in a loaded turn (#2427).
-    const bool half_before = session.options.battle.half_fast;
+    const bool half_before = session.program_is_remake() && session.options.battle.half_fast;
     {
         const BattleSwitches& on = switches.battle;
         state->tactical_settings = {.speed = on.fast ? 1 : 0,
@@ -3740,7 +3740,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                                     .shields = on.shields ? 1 : 0,
                                     .grid = on.grid ? 1 : 0,
                                     .initiative = switches.ship_initiative ? 1 : 0,
-                                    .half_pace = session.program_is_remake() && half_before ? 1 : 0};
+                                    .half_pace = half_before ? 1 : 0};
         state->tactical_options = prepared->rules->battle;
     }
     state->people_equal = session.game_is_remake() && hotseat_game(session);
@@ -3766,16 +3766,11 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                              .moves = left.legal_boxes != 0,
                              .missile_warning = left.impact_warning != 0,
                              .shields = left.shields != 0,
-                             .grid = left.grid != 0};
-    BattleSwitches kept = session.options.battle;
-    for (const auto& field : kBattleSwitchFields) {
-        if (now.*field.field != switches.battle.*field.field) {
-            kept.*field.field = now.*field.field;
-        }
-    }
-    if (session.program_is_remake() && (left.half_pace != 0) != half_before) {
-        kept.half_fast = left.half_pace != 0;
-    }
+                             .grid = left.grid != 0,
+                             .half_fast = left.half_pace != 0};
+    BattleSwitches began = switches.battle;
+    began.half_fast = half_before;
+    const BattleSwitches kept = switches_after(session.options.battle, began, now);
     if (kept != session.options.battle) {
         session.options.battle = kept;
         if (session.remember_options) {

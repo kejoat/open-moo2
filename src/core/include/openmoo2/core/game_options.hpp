@@ -41,6 +41,25 @@ inline constexpr std::array<BattleSwitchField, 5> kBattleSwitchFields{{
     {"battle_grid", &BattleSwitches::grid},
 }};
 
+// The player's switches after a turn: only what a battle has changed from `began` to `left` is taken over. A turn that
+// goes on after loading began with the switches of the save and not with the player's; so the fast animations and the
+// pace between can come from two places, and then what the battle left counts (#2427).
+[[nodiscard]] constexpr BattleSwitches switches_after(BattleSwitches player, const BattleSwitches& began,
+                                                      const BattleSwitches& left) noexcept {
+    for (const BattleSwitchField& f : kBattleSwitchFields) {
+        if (left.*f.field != began.*f.field) {
+            player.*f.field = left.*f.field;
+        }
+    }
+    if (left.half_fast != began.half_fast) {
+        player.half_fast = left.half_fast;
+    }
+    if (player.fast && player.half_fast) {
+        (left.fast ? player.half_fast : player.fast) = false;
+    }
+    return player;
+}
+
 // The choices of the page before a new game, as the player accepted them last (#952): the original keeps them in the
 // same settings file, and its page opens with them (docs/re/new-game.md "New game options"). The numbers are those of
 // sim::NewGameSettings.

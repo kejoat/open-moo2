@@ -140,7 +140,11 @@ void SettingsKeeper::write(std::chrono::milliseconds patience) {
 }
 
 void note_options(ComfortSettings& stored, ComfortSettings& comfort, const GameOptions& values) {
+    // Classic has no pace between (#2427), so it is in the file but not in use there. It stays until somebody switches
+    // the fast animations on.
+    const bool half = stored.game.battle.half_fast && !comfort.game.battle.half_fast && !values.battle.fast;
     stored.game = comfort.game = values;
+    stored.game.battle.half_fast = stored.game.battle.half_fast || half;
 }
 
 void note_own_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, const OwnRuleSets& sets) {
