@@ -771,7 +771,7 @@ TEST_CASE("keys: F1 stays the help of a settings page when another action has th
     CHECK_FALSE(meant("settings", f(1)));
     CHECK(meant("galaxy-map", f(1)) == ui::ComfortAction::quick_save);
     // Shift + F1 is not the help key: it does what the player has put on it.
-    keys.keys[action("quick_save")] = {key_f(1, true), KeyChord{}};
+    keys.keys[action("quick_save")] = {*parse_key_chord("Shift+F1"), KeyChord{}};
     ui::InputEvent shifted = f(1);
     shifted.shift = true;
     CHECK(meant("settings", shifted) == ui::ComfortAction::quick_save);
