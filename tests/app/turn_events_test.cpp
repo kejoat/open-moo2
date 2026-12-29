@@ -474,9 +474,8 @@ TEST_CASE("lost planets: the box for another computer keeps a star's name with a
     s.game_mode = save::SidecarMode::modern;
     auto seats = std::make_shared<save::SaveFile>(*s.save);
     save::set_game_mode(*seats, save::GameMode::hotseat);
-    for (auto& star : seats->stars) {
-        star.name = "Espa|a";
-    }
+    seats->stars[kHome].name = "Espa|a";
+    seats->planets[9].star = seats->planets[9].raw[2] = kHome;
     s.save = std::move(seats);
     s.far_people.insert(std::uint16_t{0});
     auto state = save::to_turn_state(*s.save);
