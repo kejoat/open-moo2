@@ -100,7 +100,11 @@ ArrivalReportScreen::ArrivalReportScreen(std::shared_ptr<const StarSystemPopupAr
 // The first notice, then the find box, then the star's box take the input.
 Transition ArrivalReportScreen::handle(const InputEvent& event) {
     if (first_) {
-        if (first_->handle(event).kind == Transition::Kind::pop) {
+        Transition next = first_->handle(event);
+        if (next.kind == Transition::Kind::push) {
+            return next;  // the help of a skill
+        }
+        if (next.kind == Transition::Kind::pop) {
             first_.reset();
             OPENMOO2_LOG_DEBUG("ui", "arrival report: first notice closed");
         }
