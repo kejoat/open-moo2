@@ -79,7 +79,7 @@ TEST_CASE("encyclopedia: a divided word has one hyphen, at the end of its line (
     }
     auto b = std::make_shared<ui::Book>();
     b->pages = {{.area = Area::rules, .name = "A", .key = "A", .text = marked}};
-    b->pages[0].name.assign(30, 'A');  // it makes the list so wide that a line of the page does not end with a word
+    b->pages[0].name.assign(21, 'A');  // it makes the list so wide that a line of the page does not end with a word
     ui::EncyclopediaScreen s(art, b, Language::german, 0);
     for (const std::int32_t width : {640, 960, 1280}) {
         s.set_canvas_width(width);
