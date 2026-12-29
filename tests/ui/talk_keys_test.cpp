@@ -359,7 +359,18 @@ TEST_CASE("answer to another human with keys: the mark begins on a refusal (#178
         auto walk = open(answers, false);
         walk->press({Key::down});
         REQUIRE(walk->stack.marked_place());
-        CHECK(openmoo2::test::arrows_reach_all(walk->stack.top()->mark_fields()));
+        const ui::MarkFields fields = walk->stack.top()->mark_fields();
+        CHECK(openmoo2::test::arrows_reach_all(fields));
+        // The capitals stand in the middle of the light: the first line begins at row 139, each is 21 rows below
+        // (#2432).
+        REQUIRE_FALSE(fields.lit_rows.empty());
+        for (std::size_t i = 0; i < fields.lit_rows.size(); ++i) {
+            constexpr std::int32_t kFirstText = 139, kPitch = 21, kCapitals = 12;
+            CAPTURE(i);
+            const render::Rect& lit = fields.lit_rows[i];
+            const std::int32_t above = kFirstText + kPitch * static_cast<std::int32_t>(i) - lit.y;
+            CHECK(std::abs(above - (lit.h - above - kCapitals)) <= 1);
+        }
         SECTION(picker ? "the refusal of the list" : "the refusal") {
             walk->press({Key::enter});
             CHECK(answers == std::vector<int>{picker ? -1 : 1});
