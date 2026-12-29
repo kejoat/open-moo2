@@ -511,6 +511,10 @@ TEST_CASE("battle light: weapons that are switched off are named, one and many",
     CHECK(f.screen->light_words() == "weapons switched off");
     ships.w16(ship, sf::weapon(1, sf::w_id), 0);  // only the beam is left
     CHECK(f.screen->light_words() == "weapon switched off");
+    set(0, 0xFE);  // off against missiles and fighters, too
+    CHECK(f.screen->light_words() == "weapon switched off");
+    set(0, 0);  // only held, it comes back by itself
+    CHECK(f.screen->light_words() == "held for one volley");
     set(0, 1);
     CHECK(f.screen->light_words().find("fire: 1 weapon reaches") == 0);
     ships.w8(ship, sf::weapon(0, sf::w_shots), 0);  // on, but empty

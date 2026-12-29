@@ -1341,7 +1341,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Die Karte zeigt eine Chance von 100 % neben etwa 2 Spielzügen, weil der Spielzug, in dem die Punkte die "
      "Kosten übersteigen, doppelt zählt. Behoben: Er zählt einmal. Nur die Anzeige."},
     {"fix.ui.right_button_after_load", F, true, true, "Right button after loading the automatic save",
-     "Rechtsklick nach Laden des Autospielstands",
+     "Rechtsklick nach Laden des automatischen Spielstands",
      "1.31: with several people at one computer, a battle right after loading the automatic save ignores the right "
      "mouse button: ships cannot be turned with it. Fix: it works in every battle. Only in Classic: in the Remake it "
      "always works.",
