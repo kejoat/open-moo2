@@ -111,13 +111,17 @@ std::string fill_ship_texts(const Session& session, sim::TurnState& state) {
         return std::format("{} has {} names, the game needs {}", ui::kTechNameArchive, (*tech)->size(), kLastName + 1);
     }
     state.hull_names.clear();
-    // Entries of the technology name table: the six hull classes, then colony ship, outpost ship, transport.
+    // Entries of the technology name table: the six hull classes.
     for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
         state.hull_names.push_back((**tech)[k]);
     }
-    state.colony_ship_name = (**tech)[124];
-    state.outpost_ship_name = (**tech)[192];
-    state.transport_name = (**tech)[272];
+    auto support = session.assets->support_ship_names();
+    if (!support) {
+        return counted(session, support.error());
+    }
+    state.colony_ship_name = std::move(support->colony);
+    state.outpost_ship_name = std::move(support->outpost);
+    state.transport_name = std::move(support->transport);
     constexpr std::size_t kScoutNameMessage = 4;
     if (auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage)) {
         state.scout_name = std::move(*scout);

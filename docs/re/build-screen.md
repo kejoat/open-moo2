@@ -218,8 +218,10 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
   it again only behind the keys (0xB2542; *verified* 2026-12-29 with BUY, Escape with a refit in the list and REFIT without its technologies, #2348). The notice of a click on a
   line belongs to that line.
 - **REPEAT BUILD without a free ship record** (E 0x21A): the mode ends, but its pointer (picture 16) stays, over the whole screen, also behind further notices, until a line of the
-  list is clicked, REPEAT BUILD or DESIGN begins, or the screen closes (0xB1715; *verified* 2026-12-29, #2348). With a picked line it goes, as the line is put down. Classic does
+  list is clicked, REPEAT BUILD or DESIGN begins, the choice of a ship to refit opens, the notice about the bought item follows a click in the **building list** (behind a click on
+  its line of the queue the pointer stays), or the screen closes (0xB1715, 0xB2542; *verified* 2026-12-29, #2348). With a picked line it goes, as the line is put down. Classic does
   the same; the Remake shows the normal pointer.
+- **A full list is told first** (E 0x188), before a missing ship record and a missing yard (0xB1715 looks for the free place before anything else; *verified* 2026-12-29, #2423).
 - **DESIGN mode:** the design under the pointer blinks, 30 ticks of the 18.2 Hz timer bright and 30 dim.
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
@@ -362,6 +364,12 @@ afterwards (DESIGN, BUILD) does not reach it. A design queued, its slot given ot
 equipment for the first and the new one for the second, and the saved ship records hold both. A refit ordered with a slot that then gets another
 hull class keeps design and price; OK takes it, and CANCEL asks E 0x1DC as ever. The program makes the ships at OK, so its order brings
 the design of the click along when the slot has another one by then ([`../design/commands.md`](../design/commands.md) "Order type 1").
+
+**Names of the support ships** (0x564CD colony ship, 0x5663E transport, 0x56586 outpost ship; *read* 2026-12-29, #2423): the original writes them from tables of its program, 16 bytes for
+each of six languages, not from the technology names. English and Italian have the same words there. The colony ship is E string 0xE6 in every language, the transport technology name 272.
+The outpost ship differs: in German it is the first half of the long word (technology name 192 up to its soft hyphen), in Spanish H string 353. The French word stands nowhere in the data (it is
+misspelt by one letter there); OpenMOO2 takes H string 311, which is spelt right. `ui::Assets::support_ship_names`. A routine for a change of the language (0x56484) gives every support ship the
+plain word of the new language, without its number; loading a save changes no name.
 
 **Release:** deleting a ship item (queue slot click twice, or a repeat marker's item) sets mode 5 and destination
 0xFFFF when the ship is not part of the colony's committed queue; for a ship that is in it (and dropped), the commit

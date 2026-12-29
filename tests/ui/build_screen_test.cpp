@@ -1797,11 +1797,9 @@ int differing(const std::vector<std::uint8_t>& a, const std::vector<std::uint8_t
 
 // Seen in the original (2026-12-29): the line of the largest hull class shows the design in its slot like any other.
 TEST_CASE("build screen: the panel tells about the largest hull class as about a design (#2346)", "[ui][build]") {
-    constexpr std::size_t kCost = 0xF2, kTime = 0xD3, kLargest = 0x10F, kColonyName = 124;
+    constexpr std::size_t kCost = 0xF2, kTime = 0xD3, kLargest = 0x10F;
     const auto art = panel_art({{kCost, "C %d"}, {kTime, "T %d"}, {kLargest, "Qf"}});
-    auto tech = std::make_shared<std::vector<std::string>>(400, "bld");
-    (*tech)[kColonyName] = "Qf";
-    art->texts.tech = tech;
+    art->texts.support.colony = "Qf";
     sim::BuildScreenView v = view();
     v.queue.fill(sim::kQueueEmpty);
     v.free_ship_records = 5;
@@ -1842,7 +1840,7 @@ TEST_CASE("build screen: the panel tells about the largest hull class as about a
         CHECK(differing(drawn(screen, line(screen, 1)), design, kPanel) == 0);
     }
     // With a name of its own: 1.31 prints it over the name of the class, the repaired screen names the class only.
-    (*tech)[kColonyName] = "Xy";
+    art->texts.support.colony = "Xy";
     for (const bool from_slot : {true, false}) {
         CAPTURE(from_slot);
         v.largest_from_slot = from_slot;
@@ -1962,6 +1960,92 @@ TEST_CASE("build screen: without a free record Classic keeps the pointer of REPE
         ship(0);
         CHECK(pointer() == ui::kPointerNormal);
     }
+}
+
+// Seen in the original (2026-12-29): the notice about the bought item ends the pointer behind a click in the building
+// list, not behind one on its line of the queue; REFIT ends it, too.
+TEST_CASE("build screen: what else ends the kept pointer of REPEAT BUILD in Classic (#2348)", "[ui][build]") {
+    enum class By { building, line, refit };
+    for (const By by : {By::building, By::line, By::refit}) {
+        CAPTURE(static_cast<int>(by));
+        sim::BuildScreenView v = view();
+        v.queue.fill(sim::kQueueEmpty);
+        v.queue[0] = 5;
+        v.bought = 40;
+        v.ships = {{-50, false}};
+        v.ships_at_click = true;
+        v.design_buttons = true;
+        v.refit_known = true;
+        auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+        art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+        ui::BuildScreen screen(v, art, nullptr);
+        const auto at = [](render::Point p) { return click(p.x + 5, p.y + 5); };
+        (void)screen.handle(key('e'));
+        (void)screen.handle(at(screen.layout().ships(1).at(0)));
+        REQUIRE(screen.pointer_cursor({400, 250}) == 16);
+        if (by == By::building) {
+            (void)screen.handle(at(screen.layout().buildings(4).at(2)));  // behind trade goods and housing
+        } else if (by == By::line) {
+            (void)screen.handle(click(300, 340));
+        } else {
+            (void)screen.handle(key('r'));
+        }
+        REQUIRE(screen.editor().in_queue(5));
+        CHECK(screen.pointer_cursor({400, 250}) == (by == By::line ? 16 : ui::kPointerNormal));
+    }
+}
+
+// Seen in the original (2026-12-29): with seven items the list is "full" for a ship without a record or a yard, too.
+TEST_CASE("build screen: a full list is told before every other refusal (#2423)", "[ui][build]") {
+    for (const bool classic : {true, false}) {
+        for (const bool dim : {true, false}) {
+            CAPTURE(classic, dim);
+            sim::BuildScreenView v = view();
+            v.queue.fill(sim::kQueueSpy);
+            v.free_ship_records = 0;
+            v.ships = {{-50, dim}};
+            v.ships_at_click = classic;
+            ui::BuildQueueEditor editor(v);
+            editor.start_repeat();
+            CHECK(editor.click_ship(-50) == ui::BuildNotice::queue_full);
+            CHECK_FALSE(editor.repeat_mode());
+            CHECK(editor.queue() == v.queue);
+        }
+    }
+}
+
+// Read in the original (0xB2542): the refit is added in the next pass, before the line under the pointer is looked for.
+TEST_CASE("build screen: the notice about a refit without room is over the panel of the first item (#2423)",
+          "[ui][build][refit]") {
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    ui::BuildScreen screen(view(), art, nullptr);
+    screen.tell_refused(0x189);
+    const render::Point building = screen.layout().buildings(4).at(2);
+    screen.look_back({building.x + 5, building.y + 5});  // the popup is gone
+    REQUIRE(screen.state().hover_code == 5);
+    REQUIRE(screen.tick().kind == ui::Transition::Kind::push);
+    CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
+    CHECK(screen.state().queue_slot == -1);
+}
+
+TEST_CASE("build screen: a new ship is called as the texts of the data say, the largest one by its class (#2423)",
+          "[ui][build]") {
+    constexpr std::size_t kLargestClass = 547;
+    ui::BuildScreenTexts texts;
+    texts.support = {.colony = "C", .outpost = "O", .transport = "T"};
+    auto tech = std::make_shared<std::vector<std::string>>(600, "list");
+    (*tech)[kLargestClass] = "Largest";
+    texts.tech = tech;
+    const auto name = [&](std::int16_t code) { return texts.record_name({.code = code}); };
+    CHECK(name(sim::kQueueColonyShip) == "C");
+    CHECK(name(sim::kQueueOutpostShip) == "O");
+    CHECK(name(sim::kQueueTransport) == "T");
+    CHECK(name(sim::kQueueLargestHull) == "Largest");  // the view's own simple design has no name
+    sim::QueueShip named{.code = sim::kQueueLargestHull};
+    named.design[0] = 'W';
+    CHECK(texts.record_name(named) == "W");
 }
 
 // Seen in the original (2026-12-29): after BUY and NO the picked line under the pointer still offers to be deleted.

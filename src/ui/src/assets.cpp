@@ -189,6 +189,43 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::t
     return tech_names_;
 }
 
+// See the header. Only the words that differ from the list's are looked for elsewhere.
+Expected<Assets::SupportShipNames, std::string> Assets::support_ship_names() {
+    constexpr std::size_t kColony = 124, kOutpost = 192, kTransport = 272;  // of the technology names
+    constexpr std::size_t kColonyWord = 230;                                // E string
+    constexpr std::size_t kFrenchOutpost = 311, kSpanishOutpost = 353;      // H strings
+    constexpr char kSoftHyphen = '\x08';
+    const auto tech = tech_names();
+    if (!tech) {
+        return Unexpected<std::string>{tech.error()};
+    }
+    const auto name = [&](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
+    SupportShipNames out{.colony = name(kColony), .outpost = name(kOutpost), .transport = name(kTransport)};
+    const auto take = [](std::string& word, const auto& strings, std::size_t number) {
+        if (!strings) {
+            return;
+        }
+        if (const auto text = (*strings)->at(number); text && !text->empty()) {
+            word = std::string{*text};
+        }
+    };
+    switch (static_cast<DataLanguage>(language())) {
+        case DataLanguage::german:  // the first half of the long word
+            out.outpost = out.outpost.substr(0, out.outpost.find(kSoftHyphen));
+            break;
+        case DataLanguage::french:
+            take(out.colony, data_e_strings(), kColonyWord);
+            take(out.outpost, h_strings(), kFrenchOutpost);
+            break;
+        case DataLanguage::spanish:
+            take(out.outpost, h_strings(), kSpanishOutpost);
+            break;
+        default:
+            break;
+    }
+    return out;
+}
+
 namespace {
 // The descriptions of the design screen: entry 1 the special systems, entry 3 the weapons (0 and 2 are their names).
 // Every language has its own archive, in the order of language(); one without the archive gets the English texts.

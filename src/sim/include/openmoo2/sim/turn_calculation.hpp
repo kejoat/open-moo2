@@ -66,10 +66,12 @@
 //     order (#2128). An order without them, from the Remake or from before, does what it did. Under a switch which
 //     older recordings may hold (fix.design.largest_class_simple): the largest hull class needs a yard whatever stands
 //     in the sixth design slot, and only that.
+//  17 2026-12-29, with German, French and Spanish data: new colony ships and outpost ships have the names the original
+//     gives them (#2423). With English and Italian data every turn is as before.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 16;
+inline constexpr std::uint32_t kTurnCalculation = 17;
 
 }  // namespace openmoo2::sim

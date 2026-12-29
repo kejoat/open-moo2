@@ -92,6 +92,15 @@ public:
     // The tech / building name list of the data's language (TECHNAME.LBX, entry = language number; the building with id
     // k has the name at index 295 + k, docs/re/star-system-popup.md). Names are the player's own data.
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
+    // What a new colony ship, outpost ship and transport are called. 1.31 has these words in tables of its program, one
+    // for each language, not in the list above (0x56484, docs/re/build-screen.md "Names of the support ships"); here
+    // they come from the texts of the data that say the same.
+    struct SupportShipNames {
+        std::string colony{};
+        std::string outpost{};
+        std::string transport{};
+    };
+    [[nodiscard]] Expected<SupportShipNames, std::string> support_ship_names();
     // The short descriptions of the ship special systems by special id (TECHDESC.LBX entry 1 or the archive of the
     // installed language) and of the weapons by weapon id (entry 3; the notes of the design screen's weapon list).
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> special_descriptions();
