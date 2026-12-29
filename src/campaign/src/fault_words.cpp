@@ -58,6 +58,8 @@ constexpr std::array kWords{
           "the ids in \"places\"", "die ids in \"places\""},
     Words{Fault::no_such_goal, "There is no goal \"%1\" on this map.", "Auf dieser Karte gibt es kein Ziel \"%1\".",
           "the ids in \"goals\"", "die ids in \"goals\""},
+    Words{Fault::no_such_event, "There is no event \"%1\" on this map.",
+          "Auf dieser Karte gibt es kein Ereignis \"%1\".", "the ids in \"triggers\"", "die ids in \"triggers\""},
     Words{Fault::no_such_variable, "The campaign remembers nothing with the name \"%1\".",
           "Die Kampagne merkt sich nichts mit dem Namen \"%1\".", "the ids in \"variables\", at the top of the file",
           "die ids in \"variables\", oben in der Datei"},
