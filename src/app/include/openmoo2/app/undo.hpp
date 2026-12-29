@@ -30,6 +30,7 @@ enum class UndoEnd : std::uint8_t {
     turn,      // the turn ended or was handed in
     settled,   // a colony or outpost was founded, or the question about one answered
     answered,  // another empire was dealt with
+    said,      // somebody of a campaign got an answer, who need not be of another empire (#2368)
     report,    // another empire's message after a turn was heard, or a report that drew something was read
     chance,    // something was drawn
     choice,    // an offer or a choice that is asked only once was answered

@@ -151,6 +151,7 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const std::vector<SpokenPage>& pages() const noexcept { return pages_; }
+    [[nodiscard]] const std::string& title() const noexcept { return title_; }
     [[nodiscard]] std::size_t page() const noexcept { return page_; }
 
 private:

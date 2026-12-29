@@ -784,12 +784,15 @@ bool fits_mission(const Mission& mission, const MissionState& state) noexcept {
     if (state.goals.size() != mission.goals.size() || state.failures_held.size() != mission.failures.size() ||
         state.triggers.size() != mission.triggers.size() || state.variables.size() != mission.variables.size() ||
         state.groups.size() != static_cast<std::size_t>(std::max(mission.groups, 0)) ||
-        state.bases.size() != mission.bases.size()) {
+        state.bases.size() != mission.bases.size() ||
+        (!state.briefed.empty() && state.briefed.size() != mission.variables.size())) {
         return false;
     }
-    for (std::size_t i = 0; i < state.variables.size(); ++i) {
-        if (state.variables[i] < mission.variables[i].min || state.variables[i] > mission.variables[i].max) {
-            return false;
+    for (const std::vector<std::int64_t>* values : {&state.variables, &state.briefed}) {
+        for (std::size_t i = 0; i < values->size(); ++i) {
+            if ((*values)[i] < mission.variables[i].min || (*values)[i] > mission.variables[i].max) {
+                return false;
+            }
         }
     }
     for (auto s = state.scenes.begin(); s != state.scenes.end(); ++s) {
@@ -830,6 +833,14 @@ void scene_heard(const Mission& mission, MissionState& state) {
         }
     }
     state.scenes.erase(state.scenes.begin());
+    note_briefed(mission, state);
+}
+
+void note_briefed(const Mission& mission, MissionState& state) {
+    if (mission.first_scene >= 0 && state.briefed.empty() &&
+        std::ranges::none_of(state.scenes, &WaitingScene::before)) {
+        state.briefed = state.variables;
+    }
 }
 
 const MissionTalk* question_of(const Mission& mission, int scene) noexcept {
@@ -884,6 +895,7 @@ std::string answer_scene(TurnState& game, const Mission& mission, MissionState& 
     std::size_t done = 0;
     carry_out(game, mission, state, given->then, step, done, rules);
     drop_gone(game, mission, state);
+    note_briefed(mission, state);
     return {};
 }
 
@@ -1022,6 +1034,7 @@ MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState&
     }
     run_triggers(game, mission, state, step, done, rules, true);
     drop_gone(game, mission, state);
+    note_briefed(mission, state);
     return step;
 }
 
