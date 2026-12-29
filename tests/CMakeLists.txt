@@ -66,7 +66,7 @@ foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_sound_thread_
     string(REPLACE "${open}" "[" name "${name}")
     string(REPLACE "${close}" "]" name "${name}")
     set_tests_properties("${name}" PROPERTIES ENVIRONMENT_MODIFICATION
-        "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=@CMAKE_CURRENT_SOURCE_DIR@/lsan.supp:print_suppressions=0")
+        "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=@CMAKE_CURRENT_SOURCE_DIR@/lsan.supp:print_suppressions=0;TSAN_OPTIONS=set:suppressions=@CMAKE_CURRENT_SOURCE_DIR@/tsan.supp")
     string(MD5 key "${name}")
     if(DEFINED openmoo2_cost_${key})
         set_tests_properties("${name}" PROPERTIES COST "${openmoo2_cost_${key}}")
