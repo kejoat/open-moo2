@@ -485,16 +485,37 @@ public:
     }
 
     // The results the answers can give in the scenes this map still shows: a way of the map waits for no other one.
+    // A map shows the scene of its briefing and those of its effects, and a talk leads on to others (scenes_on() of the
+    // game's check); a scene a condition asks about ("after") is not shown by that.
     [[nodiscard]] std::set<std::string> results_heard() const {
-        std::set<std::string> shown = named_by(map, {"scene"}), out;
+        std::set<std::string> shown, out;
+        const auto effects = [&](const JsonValue& part, std::string_view list) {
+            for (const JsonValue& e : list_in(part, list)) {
+                if (text_in(e, "do") == "scene") {
+                    shown.insert(text_in(e, "scene"));
+                }
+            }
+        };
+        if (const JsonValue* briefing = map.find("briefing")) {
+            shown.insert(text_in(*briefing, "scene"));
+        }
+        effects(map, "at_start");
+        for (const std::string_view list : {"goals", "triggers"}) {
+            for (const JsonValue& v : list_in(map, list)) {
+                effects(v, "then");
+            }
+        }
         const JsonValue* scenes = document_.find({std::string{kMain}, std::string{"scenes"}});
         for (std::size_t seen = 0; scenes != nullptr && seen != shown.size();) {
             seen = shown.size();
             for (const JsonValue& s : scenes->items) {
-                const JsonValue* answers = shown.contains(text_in(s, "id")) ? s.find("answers") : nullptr;
-                if (answers != nullptr) {
-                    shown.merge(named_by(*answers, {"to", "scene"}));
-                    out.merge(named_by(*answers, {"outcome"}));
+                if (!shown.contains(text_in(s, "id"))) {
+                    continue;
+                }
+                for (const JsonValue& answer : list_in(s, "answers")) {
+                    shown.insert(text_in(answer, "to"));
+                    effects(answer, "then");
+                    out.merge(named_by(answer, {"outcome"}));
                 }
             }
         }
