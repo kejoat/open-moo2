@@ -106,7 +106,9 @@ Text archive: entry = `4 x (kind + 2) + variant` (152 entries, a placeholder tex
 the archive letter follows the language of the data (E, F, G, I, S, P). 
 
 **Look of the pages** (*verified* 2026-12-19, #259: eight captures equal but for the row named below): palette `EVENTS.LBX` 0; the studio runs at 9.1
-pictures a second, its first picture is shown once; the story's picture stands at (320, 14) and brings its own colours; text in font 4, colour slots
+pictures a second, its first picture is shown once and then the other 30 go round until the news are over (*verified* 2026-12-29, #2407: a page left alone for 42 s,
+24 captures with pictures of the whole animation; its header names the last picture as the one to go on with, which with flag 0x20 means from the beginning,
+[`formats/lbx-images.md`](formats/lbx-images.md) "Frames and animation"; the first and the last picture are equal); the story's picture stands at (320, 14) and brings its own colours; text in font 4, colour slots
 0xF8, 0xFE, 0xFD with a black outline, centred on x 331 in 550 pixels; top row = 445 - h / 2 with h = 17 x rows - 1, less 4 above 18, plus 14 above 60 (one to four rows *verified* 2026-12-19, #272, German data). The
 first picture of every page but the first one shows the studio alone (*static*). From the second page on the original does not redraw the pixel row above the text: the top
 outline is missing there and the row of the first page stays, until a page whose text begins higher draws over it, and then only as far to the right as that text reaches (row 436 of the
