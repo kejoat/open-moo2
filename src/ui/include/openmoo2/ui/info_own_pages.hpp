@@ -36,6 +36,7 @@ struct OwnPages {
     std::vector<OwnFact> counts{};
     std::vector<OwnWar> wars{};
     std::int32_t since = 0;  // the turn from which was counted, as the pages number them
+    bool book = true;        // the encyclopedia is there: the menu leaves out what it holds (#2415)
 };
 
 // The curves in the order of the page.
