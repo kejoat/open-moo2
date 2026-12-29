@@ -147,6 +147,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.events.monster_news",
          [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
         {"fix.events.no_research_field", [](const TurnRules& r) { return r.events.fix_no_research_field; }},
+        {"opt.diplomacy.small_technologies_less",
+         [](const TurnRules& r) { return r.diplomacy.small_technologies_less; }},
         {"opt.events.come_again", [](const TurnRules& r) { return r.events.come_again; }},
         {"fix.turn.order_of_people", [](const TurnRules& r) { return r.events.fix_order_of_people; }},
         {"fix.events.monster_leaves_once", [](const TurnRules& r) { return r.movement.fix_monster_leaves_once; }},

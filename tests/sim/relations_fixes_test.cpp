@@ -20,6 +20,7 @@
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -37,6 +38,7 @@ constexpr const char* kIsYes = "fix.diplomacy.exchange_is_yes";
 constexpr const char* kCouncilMemory = "fix.diplomacy.council_memory";
 constexpr const char* kRightNames = "fix.diplomacy.right_names";
 constexpr const char* kPersonAnywhere = "fix.diplomacy.person_after_computer";
+constexpr const char* kSmallLess = "opt.diplomacy.small_technologies_less";
 
 constexpr int kKnown = 3, kHumanControl = 100, kMessage = 0x657, kThird = 0x787;
 constexpr int kGoodsTech = 0x767, kGoodsMoney = 0x777;
@@ -870,4 +872,119 @@ TEST_CASE("relations: no alliance with a person ends because of two others' war 
             CHECK(p.u8_of(0, dip::kTreaty, 2) == left);
         }
     }
+}
+
+// opt.diplomacy.small_technologies_less (S181): what an empire hardly needs no longer adds up.
+TEST_CASE("relations: small technologies count less in diplomacy, a wanted one counts whole (#2433)",
+          "[diplomacy][commands][council][options]") {
+    const auto off = with({kCouncilMemory}), on = with({kCouncilMemory, kSmallLess});
+    constexpr std::array<int, 6> kGifts{20, 25, 44, 50, 71, 90};
+    constexpr int kFieldState = 0xC4, kOpen = 2, kSelectable = 1, kLastField = 0x4B;
+    // The technology of the highest tier (`best`) or of the lowest one that an empire can research.
+    const auto wanted = [&](bool best) {
+        int found = 0, tier = best ? 0 : 99;
+        for (int app = 1; app < kResearchApps; ++app) {
+            const auto a = static_cast<std::size_t>(app);
+            const int field = on->research.app_field[a];
+            if (field <= 0 || field >= kLastField || std::ranges::find(kGifts, app) != kGifts.end() ||
+                on->research.kind_weight[static_cast<std::size_t>(on->research.app_kind[a])] < 20) {
+                continue;
+            }
+            const int here = on->research.field_tier[static_cast<std::size_t>(field)];
+            if (here > 0 && (best ? here > tier : here < tier)) {
+                found = app;
+                tier = here;
+            }
+        }
+        REQUIRE(found != 0);
+        return found;
+    };
+    // Empire 1 can begin to research `next`; the person knows all gifts.
+    const auto start = [&](int next, int character, int memory) {
+        auto t = game();
+        t->players.w8(1, dip::kPers, character);
+        t->players.w16_of(1, kMemory, 0, memory);
+        t->players.w16_of(0, kMemory, 1, memory);
+        t->players.w8(1, dip::kAppState + next, kSelectable);
+        t->players.w8(1, kFieldState + on->research.app_field[static_cast<std::size_t>(next)], kOpen);
+        for (const int tech : kGifts) {
+            t->players.w8(0, dip::kAppState + tech, kKnown);
+        }
+        return t;
+    };
+    struct End {
+        int memory = 0, mood = 0;
+        std::uint32_t draws = 0;
+    };
+    // All six gifts in one audience.
+    const auto give = [&](const TurnRules& rules, int next, int character, int memory) {
+        auto t = start(next, character, memory);
+        for (const int tech : kGifts) {
+            const Command gift{.player = 0,
+                               .order = OfferGift{.other = 1, .kind = 2, .amount = static_cast<std::uint16_t>(tech)}};
+            REQUIRE(apply_command(*t, rules, gift).ok());
+            CHECK(t->players.u8(1, dip::kAppState + tech) == kKnown);
+        }
+        CHECK(t->players.i16_of(0, kMemory, 1) == t->players.i16_of(1, kMemory, 0));
+        return End{t->players.i16_of(1, kMemory, 0), t->players.i8_of(1, dip::kAtt, 0), t->rng.seed()};
+    };
+    const int far = wanted(true), near = wanted(false);
+    for (int character = 0; character < 6; ++character) {
+        for (const int memory : {-3, 0, 4}) {
+            CAPTURE(character, memory);
+            const End plain = give(*off, far, character, memory);
+            const End small = give(*on, far, character, memory);
+            CHECK(plain.memory > std::max(1, memory));
+            CHECK(small.memory == std::max(1, memory));  // six of them make up for refusals and count as one gift
+            CHECK(small.mood >= 0);
+            CHECK(small.mood < plain.mood);
+            CHECK(small.draws == plain.draws);
+            // What it wants counts as before.
+            const End whole = give(*off, near, character, memory), same = give(*on, near, character, memory);
+            CHECK(same.memory == whole.memory);
+            CHECK(same.mood == whole.mood);
+        }
+    }
+    // An exchange: the mood of the empire gains less from a small technology.
+    const auto exchange = [&](const TurnRules& rules, int next) {
+        auto t = start(next, 2, 0);
+        constexpr int kTake = 101;
+        t->players.w8(1, dip::kAppState + kTake, kKnown);
+        const Command trade{
+            .player = 0,
+            .order = ExchangeTech{.other = 1, .give = static_cast<std::uint16_t>(kGifts.front()), .take = kTake}};
+        const CommandResult r = apply_command(*t, rules, trade);
+        REQUIRE(r.ok());
+        CHECK(r.answer == 1);
+        return static_cast<int>(t->players.i8_of(1, dip::kAtt, 0));
+    };
+    CHECK(exchange(*on, far) > 0);
+    CHECK(exchange(*on, far) < exchange(*off, far));
+    CHECK(exchange(*on, near) == exchange(*off, near));
+    // What an empire asks for itself is a whole yes, however small.
+    auto t = start(far, 2, 3);
+    ask_exchange(*t, 1, kGifts.front(), {71});
+    REQUIRE(answer(*t, *on, 1, true, 71).ok());
+    CHECK(t->players.i16_of(1, kMemory, 0) == 4);
+}
+
+TEST_CASE("relations: a small technology is one below a quarter of the best an empire could research (#2433)",
+          "[diplomacy][options]") {
+    const auto off = with({}), on = with({kSmallLess});
+    constexpr int kApp = 71, kFieldState = 0xC4;
+    auto s = talks(3, {0});
+    s->core.players.w8(1, dip::kAppState + kApp, 1);
+    const Diplomacy without(*s, off->diplomacy, off->research), dip(*s, on->diplomacy, on->research);
+    CHECK_FALSE(dip.small_technology(1, 0));  // nothing to research is no measure: everything counts whole
+    s->core.players.w8(1, kFieldState + on->research.app_field[kApp], 2);
+    const Research research(s->core, on->research);
+    const auto best = static_cast<std::int64_t>(research.tech_value(1, kApp, research.rival_tiers(1)));
+    REQUIRE(best >= 8);
+    CHECK(dip.small_technology(1, (best - 1) / 4));
+    CHECK_FALSE(dip.small_technology(1, (best + 3) / 4));
+    CHECK_FALSE(dip.small_technology(1, best));
+    CHECK_FALSE(without.small_technology(1, 0));  // without the option
+    s->core.players.w8(0, dip::kAppState + kApp, 1);
+    s->core.players.w8(0, kFieldState + on->research.app_field[kApp], 2);
+    CHECK_FALSE(dip.small_technology(0, 0));  // a person judges for themselves
 }
