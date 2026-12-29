@@ -3,12 +3,13 @@
 // Which font archive the assets use: the data's language decides (issue #220); synthetic folders, no game data.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <cstdlib>
 #include <fstream>
 #include <set>
 #include <string>
 
 #include "../test_tmp.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/font.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -52,14 +53,14 @@ TEST_CASE("assets: the other languages and a missing language font file", "[ui][
 // Classic looks as the original: whatever its font file draws or leaves blank stays, in every language the data have.
 TEST_CASE("assets: Classic keeps every picture of the original's fonts (#2149, needs MOO2_LBX_DIR)",
           "[ui][native][assets][data]") {
-    const char* dir = std::getenv("MOO2_LBX_DIR");
-    if (dir == nullptr) {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
     std::set<std::string> seen;
     for (const DataLanguage language : {DataLanguage::english, DataLanguage::german, DataLanguage::french,
                                         DataLanguage::spanish, DataLanguage::italian}) {
-        content::DataFiles files(dir);
+        content::DataFiles files(content::from_utf8(dir));
         files.choose_language(language);
         ui::Assets classic(files, true);
         const std::string archive = classic.font_archive_name();
