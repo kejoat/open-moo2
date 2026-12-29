@@ -938,10 +938,13 @@ TEST_CASE(
     REQUIRE(q.top() == "choice-box");
     q.answers = {0};  // go on with the story
     q.answered = 0;
+    q.words.clear();
     q.input(ui::Key::enter);
     q.listen("choice-box");
     REQUIRE(q.top() == "choice-box");
     CHECK(app::question_waits(q.session));
+    CHECK(q.heard("guest.one"));
+    CHECK_FALSE(q.heard("farewell.one"));  // the next station asks something, too
 }
 
 TEST_CASE("campaign talks: with no goal left open the victory does not offer to play on (needs MOO2_LBX_DIR)",
@@ -967,6 +970,21 @@ TEST_CASE("campaign talks: with no goal left open the victory does not offer to 
     p.words.clear();
     p.listen();
     CHECK(p.words.find("The map is won, nothing") == std::string::npos);
+    // While he plays on, the key O still offers to go on; the sentence about what is left stays away.
+    auto on = std::make_shared<app::CampaignGame>(*game);
+    on->state.result.clear();
+    on->state.play_on = sim::PlayOn::chosen;
+    p.session.campaign = on;
+    auto map = app::build_galaxy_map(p.session, "test");
+    REQUIRE(map.has_value());
+    p.stack.reset(std::move(*map));
+    p.words.clear();
+    p.stack.request(app::open_campaign_goals(p.session, p.stack.top()));
+    p.listen("choice-box");
+    REQUIRE(p.top() == "choice-box");
+    p.read_top();
+    CHECK(p.words.find("The map is won, nothing") != std::string::npos);
+    CHECK(p.words.find("This can still be reached") == std::string::npos);
 }
 
 TEST_CASE("campaign talks: Classic knows none of it", "[app][campaign][classic]") {
