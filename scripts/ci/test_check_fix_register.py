@@ -56,6 +56,12 @@ class Entries(unittest.TestCase):
     def test_missing_german(self):
         self.assertIn("'sees' needs", self.faults(sees={"en": "s", "de": " "}))
 
+    def test_reason_of_no_switch(self):
+        kept = dict(id="none.ui.one", state="kept")
+        self.assertEqual(self.faults(**kept, reason=text("Its own entry has the switch.")), "")
+        for reason in ({"en": "Repaired by a switch of its own.", "de": "x"}, {"en": "x", "de": "Von einem eigenen Schalter behoben."}):
+            self.assertIn("Why no switch", self.faults(**kept, reason=reason))
+
     def test_unknown_must_be_named(self):
         evidence = {"mark": "static", "how": ["reading"], "date": None, "doc": "d"}
         self.assertIn("gaps", self.faults(evidence=evidence))

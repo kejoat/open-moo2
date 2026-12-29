@@ -482,8 +482,8 @@ TEST_CASE("keys: the page warns of a key that hides a letter of a screen (#1298)
     };
     CHECK(hidden("fleet_armed", 0, key_of('s')) == Names{"fleets screen"});
     CHECK(hidden("colonies", 1, key_of('o')) == Names{"goals of a campaign", "list of planets"});
-    CHECK(hidden("undo", 0, key_of('d')) == Names{"list of colonies", "leaders screen", "races screen"});
-    CHECK(hidden("quick_load", 0, key_of('n')) == Names{"main menu", "list of colonies", "leaders screen"});
+    CHECK(hidden("undo", 0, key_of('d')) == Names{"colonies list", "leaders screen", "races screen"});
+    CHECK(hidden("quick_load", 0, key_of('n')) == Names{"main menu", "colonies list", "leaders screen"});
     // The screen still gets the letter alone, or never sees this key.
     CHECK(hidden("fleet_armed", 0, key_of('s', true)).empty());
     CHECK(hidden("colonies", 0, key_of('s')).empty());  // on the map only

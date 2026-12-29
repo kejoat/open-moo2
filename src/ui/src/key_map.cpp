@@ -40,7 +40,7 @@ struct ScreenLetters {
 constexpr std::array<ScreenLetters, 11> kScreenLetters{{
     {"galaxy-map", "o", "goals of a campaign", "Ziele einer Kampagne"},
     {"main-menu", "clnmhqaod", "main menu", "Hauptmenü"},
-    {"colonies-list", "npfisrbmgdv+-", "list of colonies", "Kolonienliste"},
+    {"colonies-list", "npfisrbmgdv+-", "colonies list", "Kolonieliste"},
     {"planets-list", "12345co+-", "list of planets", "Planetenliste"},
     {"fleets", "sarluc+-,.", "fleets screen", "Flottenseite"},
     {"leaders", "pdhscxnk+-,.", "leaders screen", "Anführerseite"},

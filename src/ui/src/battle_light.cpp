@@ -250,6 +250,16 @@ std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalSta
                 return german ? "kein Schuss mehr übrig" : "no shot left";
             }
         }
+        int off = 0;  // those that would reach, but are not switched on
+        for (int k = 0; k < 8; ++k) {
+            off += battle.slot_reaches(state.current, k, target, stack) && !battle.slot_bears(k, target, stack) ? 1 : 0;
+        }
+        if (off == 1) {
+            return german ? "Waffe ausgeschaltet" : "weapon switched off";
+        }
+        if (off > 1) {
+            return german ? "Waffen ausgeschaltet" : "weapons switched off";
+        }
         return german ? "keine Waffe reicht hin" : "no weapon reaches";
     }
     if (weapons == 1) {
@@ -269,6 +279,9 @@ std::string ship_words(const sim::TacticalBattle& battle, const sim::TacticalSta
     if (state.boarding != 0) {
         if (battle.order_check({Kind::capture, ship, 0}) != Refusal::none) {
             return german ? "kann nicht geentert werden" : "cannot be boarded";
+        }
+        if (battle.boarders_max() == 1) {
+            return german ? "entern: 1 Soldat" : "board: 1 marine";
         }
         return german ? std::format("entern: bis zu {} Soldaten", battle.boarders_max())
                       : std::format("board: up to {} marines", battle.boarders_max());

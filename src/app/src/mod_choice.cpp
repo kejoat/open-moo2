@@ -742,13 +742,13 @@ std::string take_mods(const Options& options, Session& session) {
     }
     if (decide) {
         out += german ? "\nDas kommt vor jedem neuen Spiel, bis du im Fenster Mods entscheidest: Schalte einen "
-                        "geänderten Mod ein, damit er zählt, und wieder aus, wenn du ihn nicht willst."
+                        "geänderten Mod ein, damit er gilt, und wieder aus, wenn du ihn nicht willst."
                       : "\nThis comes before every new game until you decide in the window Mods: switch a changed mod "
                         "on to use it, and off again to do without it.";
     }
     if (again && !shelf.fixed) {
-        out += german ? "\nWas nicht zählt, nennt jedes neue Spiel, bis du es im Fenster Mods ausschaltest."
-                      : "\nEvery new game names what does not count until you switch it off in the window Mods.";
+        out += german ? "\nWas ohne Wirkung ist, nennt jedes neue Spiel, bis du es im Fenster Mods ausschaltest."
+                      : "\nEvery new game names what has no effect until you switch it off in the window Mods.";
     }
     if (!out.empty()) {
         out +=
@@ -820,7 +820,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         if (!row.on && changed) {
             line(own(
                 "This is no longer the file you switched on. Switch it on to use it, and off again to do without it.",
-                "Das ist nicht mehr die Datei, die du eingeschaltet hast. Schalte sie ein, damit sie zählt, und wieder "
+                "Das ist nicht mehr die Datei, die du eingeschaltet hast. Schalte sie ein, damit sie gilt, und wieder "
                 "aus, wenn du sie nicht willst."));
         }
         if (f.folder && std::ranges::count_if(shelf.files, [&](const ModFile& other) {
@@ -830,7 +830,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                         : std::format("Two folders have the id {}: give each mod one of its own.", head.id));
         }
         if (!shelf.left_out[i].en.empty()) {
-            line(own("Switched on, but does not count: ", "Eingeschaltet, zählt aber nicht: ") +
+            line(own("Switched on, but has no effect: ", "Eingeschaltet, aber ohne Wirkung: ") +
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
@@ -838,16 +838,16 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             line(own("Changes nothing in this version of OpenMOO2.", "Ändert in dieser Version von OpenMOO2 nichts."));
         } else if (!mod.numbers.empty()) {
             line(own("Changes ", "Ändert ") + numbers_text(mod, german) + ". " +
-                 (session.in_game ? own("Counts from the next new game on; this game goes on with its own rules.",
-                                        "Zählt ab dem nächsten neuen Spiel; dieses Spiel geht mit seinen eigenen "
+                 (session.in_game ? own("Applies from the next new game on; this game goes on with its own rules.",
+                                        "Gilt ab dem nächsten neuen Spiel; dieses Spiel geht mit seinen eigenen "
                                         "Regeln weiter.")
-                                  : own("Counts from the next new game on.", "Zählt ab dem nächsten neuen Spiel.")));
+                                  : own("Applies from the next new game on.", "Gilt ab dem nächsten neuen Spiel.")));
         }
         if (!mod.sounds.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
             line(sounds_text(mod, german) + " " +
                  (session.comforts.own_sounds
-                      ? own("Sounds count at once, as soon as this window is closed.",
-                            "Töne zählen sofort, sobald dieses Fenster geschlossen ist.")
+                      ? own("Sounds take effect as soon as this window is closed.",
+                            "Töne gelten, sobald dieses Fenster geschlossen ist.")
                       : own("But \"Own sounds\" is off on the page Sound of the options.",
                             "Aber \"Eigene Töne\" ist in den Optionen auf der Seite Audio aus.")));
         }

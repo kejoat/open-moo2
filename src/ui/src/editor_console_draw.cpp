@@ -61,9 +61,10 @@ void EditorScreen::draw_goals(NativePainter& painter, NativePainter& metal, cons
     }
     if (plan().tasks.empty()) {
         ReadingInk quiet(painter, *at.font, kWords);
-        quiet.lines({left + 4, at.sentences.y},
-                    say({"There is nothing to do yet. Take a card.", "Noch gibt es nichts zu tun. Nimm eine Karte."}),
-                    width - 8, 3);
+        quiet.lines(
+            {left + 4, at.sentences.y},
+            say({"There is nothing to do yet. Take a card.", "Noch gibt es nichts zu tun. Nimm eine Zielkarte."}),
+            width - 8, 3);
     }
 }
 

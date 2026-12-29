@@ -107,7 +107,7 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
                             name)
                       : std::format(
                             "{} cannot be read now. Perhaps another program has the file open. The default settings "
-                            "and the usual folder of the saves count until the next start. Your file stays as it is.",
+                            "and the usual folder of the saves apply until the next start. Your file stays as it is.",
                             name);
         case FileNotice::Kind::settings_not_saved:
             return not_written(de ? "Deine Einstellungen konnten nicht gespeichert werden."
@@ -161,7 +161,7 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
                             name)
                       : std::format(
                             "{} is empty, damaged or no text file. So the default settings and the usual folder of "
-                            "the saves count. OpenMOO2 never writes over a damaged file without keeping it, with -old "
+                            "the saves apply. OpenMOO2 never writes over a damaged file without keeping it, with -old "
                             "in its name. Change any setting, and it writes a new one.",
                             name);
         case FileNotice::Kind::hall_damaged:

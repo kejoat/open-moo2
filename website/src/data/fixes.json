@@ -665,7 +665,7 @@
 					"issue": 654,
 					"note": {
 						"en": "Games do reach it. The running original froze in the second of two ordinary turns after such a colony had risen, and its own turn routines did the same from 8 of 600 starting points.",
-						"de": "Partien erreichen sie doch. Das laufende Original blieb in der zweiten von zwei gewöhnlichen Spielzügen hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Routinen für den Spielzug taten dasselbe bei 8 von 600 Ausgangslagen."
+						"de": "Partien erreichen sie doch. Das laufende Original blieb im zweiten von zwei gewöhnlichen Spielzügen hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Routinen für den Spielzug taten dasselbe bei 8 von 600 Ausgangslagen."
 					}
 				},
 				{
@@ -1138,7 +1138,7 @@
 					"issue": 777,
 					"note": {
 						"en": "Looked at again: the money is more than the production was worth, 101 BC for 100 production.",
-						"de": "Noch einmal angesehen: Das Geld ist mehr, als die Produktion wert war, 101 BC für 100 Produktion."
+						"de": "Noch einmal angesehen: Das Geld ist mehr, als die Produktion wert war, 101 MC für 100 Produktion."
 					}
 				},
 				{
@@ -1162,7 +1162,7 @@
 					"issue": 1149,
 					"note": {
 						"en": "An empire whose race gets 1 BC for every point of trade goods gets as much for such a spy, no longer half of it.",
-						"de": "Ein Reich, dessen Volk für jeden Punkt Handelswaren 1 BC bekommt, erhält für einen solchen Spion ebenso viel, nicht mehr nur die Hälfte."
+						"de": "Ein Reich, dessen Volk für jeden Punkt Handelswaren 1 MC bekommt, erhält für einen solchen Spion ebenso viel, nicht mehr nur die Hälfte."
 					}
 				},
 				{
@@ -1313,8 +1313,8 @@
 				"de": "Du kaufst den ersten Auftrag der Bauliste und fügst einen weiteren hinzu. Der neue steht vorn und bekommt die Produktion, die du bezahlt hast."
 			},
 			"when": {
-				"en": "When the first line was picked up before the purchase with the key B.",
-				"de": "Wenn die erste Zeile vor dem Kauf mit der Taste B aufgenommen war."
+				"en": "When you pick up the first line and then buy with the key B.",
+				"de": "Wenn du die erste Zeile aufnimmst und dann mit der Taste B kaufst."
 			},
 			"right": {
 				"en": "A bought item can no longer be changed in that turn; the original has this rule and forgets the line that is still picked up.",
@@ -1531,7 +1531,7 @@
 					"event": "default",
 					"issue": 1062,
 					"note": {
-						"en": "A switch of its own and off in both modes: the owner decided so, because it changes the game. Games already running lose the rule, unless the player had ticked the old switch himself.",
+						"en": "A switch of its own and off in both modes, because it changes the game. Games already running lose the rule, unless the player had ticked the old switch himself.",
 						"de": "Ein eigener Schalter und in beiden Modi aus: Der Besitzer hat es so entschieden, weil es das Spiel ändert. Laufende Spiele verlieren die Regel, außer der Spieler hatte den alten Schalter selbst angehakt."
 					}
 				}
@@ -1663,7 +1663,7 @@
 					"issue": 1147,
 					"note": {
 						"en": "Colonists who farm already are checked, too, when you put them onto the farmers of another colony, and refused when there is no field for them. Before, they went to a world without fields and became scientists.",
-						"de": "Auch Kolonisten, die schon Bauern sind, werden geprüft, wenn du sie zu den Bauern einer anderen Kolonie setzt, und abgelehnt, wenn es dort kein Feld für sie gibt. Bisher flogen sie auf eine Welt ohne Felder und wurden dort Wissenschaftler."
+						"de": "Auch Kolonisten, die schon Farmer sind, werden geprüft, wenn du sie zu den Farmern einer anderen Kolonie setzt, und abgelehnt, wenn es dort kein Feld für sie gibt. Bisher flogen sie auf eine Welt ohne Felder und wurden dort Wissenschaftler."
 					}
 				}
 			]
@@ -2392,7 +2392,7 @@
 			"basis": "patch140",
 			"repair": {
 				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
-				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Fenster der Regeln und ändert nichts."
 			},
 			"play": "no",
 			"default": {
@@ -2476,7 +2476,7 @@
 			"basis": "patch140",
 			"repair": {
 				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
-				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Fenster der Regeln und ändert nichts."
 			},
 			"play": "no",
 			"default": {
@@ -3447,7 +3447,7 @@
 			},
 			"when": {
 				"en": "Boarding: only by the player, not by the computer. The devices: jammer for the fleet, block against retreats, and the scanner bonus against monsters.",
-				"de": "Entern: nur durch dich, nicht durch den Computergegner. Die Geräte: Störsender für die Flotte, Rückzugssperre und der Bonus gegen Monster."
+				"de": "Entern: nur durch dich, nicht durch den Computergegner. Die Geräte: Störsender für die Flotte, Rückzugssperre und der Scannerbonus gegen Monster."
 			},
 			"right": {
 				"en": "The manual says that such a ship is removed from the battle entirely; the computer player never boards it.",
@@ -3573,7 +3573,7 @@
 			},
 			"when": {
 				"en": "When one of the ships cannot move: it was built with tactical combat off and the option was switched later, it has no drive (possible early in a game with a race of fast ships), or, very rarely, enemy beams still hold it at the last round.",
-				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktischen Kampf gebaut und die Option später umgestellt, es hat keinen Antrieb (früh in einer Partie mit einem Volk schneller Schiffe möglich), oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
+				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktische Kämpfe gebaut und die Option später umgestellt, es hat keinen Antrieb (früh in einer Partie mit einem Volk schneller Schiffe möglich), oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
 			},
 			"right": {
 				"en": "The battle ends, and the ship keeps its drive as it is.",
@@ -3581,8 +3581,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "The beams let go, and such a ship goes back unchanged. OpenMOO2 never hangs here, also without the switch; it then notes the ship.",
-				"de": "Die Strahlen lassen los, und ein solches Schiff kehrt unverändert zurück. OpenMOO2 hängt hier nie, auch nicht ohne den Schalter; es vermerkt dann das Schiff."
+				"en": "The beams let go, and such a ship goes back unchanged. OpenMOO2 never hangs here, also without the switch; it then writes the ship into the log file.",
+				"de": "Die Strahlen lassen los, und ein solches Schiff kehrt unverändert zurück. OpenMOO2 hängt hier nie, auch nicht ohne den Schalter; es schreibt das Schiff dann in die Logdatei."
 			},
 			"play": "only_then",
 			"default": {
@@ -3891,7 +3891,7 @@
 					"issue": 1835,
 					"note": {
 						"en": "Text corrected: the computer player of a battle by hand reads a ship for a group of missiles as before.",
-						"de": "Text berichtigt: Der Computergegner im selbst geführten Kampf liest für eine Raketengruppe wie zuvor ein Schiff."
+						"de": "Text berichtigt: In einem selbst geführten Kampf bewertet der Computergegner eine Raketengruppe weiter nach den Daten eines Schiffs."
 					}
 				}
 			]
@@ -5414,7 +5414,7 @@
 			},
 			"when": {
 				"en": "When a fleet of about 490 warships attacks the invaders' home, or nearly 500 a colony with an orbital base, without Tactical Combat.",
-				"de": "Wenn eine Flotte von etwa 490 Kriegsschiffen die Heimat der Invasoren angreift oder fast 500 eine Kolonie mit Raumbasis, ohne taktischen Kampf."
+				"de": "Wenn eine Flotte von etwa 490 Kriegsschiffen die Heimat der Invasoren angreift oder fast 500 eine Kolonie mit Orbitalbasis, ohne taktische Kämpfe."
 			},
 			"right": {
 				"en": "Everybody takes part, and who is destroyed is gone.",
@@ -6272,7 +6272,7 @@
 					"commit": "fdd4a855",
 					"note": {
 						"en": "OpenMOO2 did not have these boxes yet, so the switch did nothing. The food part turned out to be wrong.",
-						"de": "OpenMOO2 hatte diese Boxen noch nicht, der Schalter bewirkte also nichts. Der Teil über die Nahrung stellte sich als falsch heraus."
+						"de": "OpenMOO2 hatte diese Fenster noch nicht, der Schalter bewirkte also nichts. Der Teil über die Nahrung stellte sich als falsch heraus."
 					}
 				}
 			]
@@ -6421,7 +6421,7 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Starts every fleet at the top and places the bar for its number of ships. On the leaders' screen the bar gets the blue of the fleet screen.",
+				"en": "Starts every fleet at the top and places the bar for its number of ships. On the leaders' screen the bar gets the blue of the fleets screen.",
 				"de": "Beginnt jede Flotte oben und stellt die Leiste nach ihrer Zahl der Schiffe. Auf dem Bildschirm der Anführer bekommt sie das Blau des Flottenbildschirms."
 			},
 			"play": "no",
@@ -6890,7 +6890,7 @@
 			"basis": "patch140",
 			"repair": {
 				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
-				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Fenster der Regeln und ändert nichts."
 			},
 			"play": "no",
 			"default": {
@@ -7166,7 +7166,7 @@
 				"de": "Dein umgerüstetes Schiff ist mehr oder weniger wert, als es sollte: Verschrotten bringt eine andere Summe, und das nächste Umrüsten hat einen anderen Preis."
 			},
 			"when": {
-				"en": "Only with several people at one computer: when somebody else sits there while your refit is finished at the end of the round.",
+				"en": "Only with several people at one computer: when somebody else sits there while your refit is finished at the end of the turn.",
 				"de": "Nur bei mehreren Spielern an einem Computer: wenn jemand anderes dort sitzt, während dein Schiff am Ende des Spielzugs fertig umgerüstet wird."
 			},
 			"right": {
@@ -7208,7 +7208,7 @@
 					"commit": null,
 					"note": {
 						"en": "On in the Remake, which always did it so; Classic keeps the original's way, its bug-fix menu offers it.",
-						"de": "Im Remake an, dort war es immer so; Classic behält die Art des Originals, sein Menü der Fehlerkorrekturen bietet es an."
+						"de": "Im Remake an, dort war es immer so; Classic behält die Art des Originals, sein Fenster der Regeln bietet es an."
 					}
 				}
 			]
@@ -7268,7 +7268,7 @@
 					"commit": null,
 					"note": {
 						"en": "On in the Remake; Classic stays silent like the original, its bug-fix menu offers it.",
-						"de": "Im Remake an; Classic schweigt wie das Original, sein Menü der Fehlerkorrekturen bietet es an."
+						"de": "Im Remake an; Classic schweigt wie das Original, sein Fenster der Regeln bietet es an."
 					}
 				}
 			]
@@ -7295,8 +7295,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "The map does not move. A window whose star is not to be seen opens at once.",
-				"de": "Die Karte bewegt sich nicht. Ein Fenster, dessen Stern nicht zu sehen ist, geht sofort auf."
+				"en": "The map does not move. A window whose star is not to be seen opens at once. In the Remake the map never moved, so there the switch does nothing.",
+				"de": "Die Karte bewegt sich nicht. Ein Fenster, dessen Stern nicht zu sehen ist, geht sofort auf. Im Remake hat sich die Karte nie bewegt, dort tut der Schalter nichts."
 			},
 			"play": "no",
 			"default": {
@@ -7551,7 +7551,7 @@
 				"doc": "docs/re/original-bugs.md",
 				"ref": "V172",
 				"note": {
-					"en": "The upkeep is line V174 and the gravity line V175 of the same list.",
+					"en": "The upkeep is line V174 and the gravity line V175 of our list of the original's faults.",
 					"de": "Der Unterhalt ist Zeile V174, die Schwerkraft Zeile V175 derselben Liste."
 				}
 			},
@@ -7933,7 +7933,7 @@
 			"basis": "patch140",
 			"repair": {
 				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
-				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Fenster der Regeln und ändert nichts."
 			},
 			"play": "no",
 			"default": {
@@ -8003,8 +8003,8 @@
 				"de": "Eine Meldung nennt den Namen eines Sterns, den das Reich nie besucht hat, und die Schiffe fliegen hin."
 			},
 			"when": {
-				"en": "When F5 is pressed on the fleet screen, or F4 on the map, and an unexplored star is clicked.",
-				"de": "Wenn auf dem Flottenbildschirm F5 oder auf der Karte F4 gedrückt und ein unerforschter Stern angeklickt wird."
+				"en": "When F5 is pressed on the fleets screen, or F4 on the map, and an unexplored star is clicked. In the Remake F5 is the quick save.",
+				"de": "Wenn auf dem Flottenbildschirm F5 oder auf der Karte F4 gedrückt und ein unerforschter Stern angeklickt wird. Im Remake ist F5 das Schnellspeichern."
 			},
 			"right": {
 				"en": "The same refusal as with the button for one star.",
@@ -8065,7 +8065,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Right button after loading the automatic save",
-				"de": "Rechte Maustaste nach dem Laden"
+				"de": "Rechtsklick nach Laden des Autospielstands"
 			},
 			"sees": {
 				"en": "The right mouse button does not turn the ship.",
@@ -8506,7 +8506,7 @@
 			"basis": "judgement",
 			"reason": {
 				"en": "OpenMOO2 does not copy this in either mode, like crashes and endless loops of the original. The natives wait: a ship at their star finds them as soon as a place is free. Until 2026-12-27 they were told as joined and were lost.",
-				"de": "OpenMOO2 macht das in keinem Modus nach, wie Abstürze und Endlosschleifen des Originals. Die Eingeborenen warten: Ein Schiff an ihrem Stern findet sie, sobald ein Platz frei ist. Bis zum 27.12.2026 wurden sie als angeschlossen gemeldet und waren verloren."
+				"de": "OpenMOO2 macht das in keinem Modus nach, wie Abstürze und Endlosschleifen des Originals. Die Eingeborenen warten: Ein Schiff an ihrem Stern findet sie, sobald ein Platz frei ist. Bis zum 2026-12-27 wurden sie als angeschlossen gemeldet und waren verloren."
 			},
 			"play": "only_then",
 			"evidence": {
@@ -8597,7 +8597,7 @@
 			},
 			"when": {
 				"en": "With a design that has one of the two devices, a race with a trait for ship defence, a race with fast ships, damaged ships without Tactical Combat, and planets with a shield but no defences.",
-				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, einem Volk mit schnellen Schiffen, beschädigten Schiffen ohne taktischen Kampf und Planeten mit Schild, aber ohne Verteidigung."
+				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, einem Volk mit schnellen Schiffen, beschädigten Schiffen ohne taktische Kämpfe und Planeten mit Schild, aber ohne Verteidigung."
 			},
 			"right": {
 				"en": "What the battle counts with.",
@@ -8606,7 +8606,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "Takes every number from the rules of the battle; damage without Tactical Combat goes off the armour first.",
-				"de": "Nimmt jede Zahl aus den Regeln des Kampfes; Schaden ohne taktischen Kampf geht zuerst von der Panzerung ab."
+				"de": "Nimmt jede Zahl aus den Regeln des Kampfes; Schaden ohne taktische Kämpfe geht zuerst von der Panzerung ab."
 			},
 			"play": "no",
 			"default": {
@@ -8623,7 +8623,7 @@
 				"doc": "docs/re/original-bugs.md",
 				"ref": "V176",
 				"note": {
-					"en": "The other parts are lines V177, V178 and V179 of the same list.",
+					"en": "The other parts are lines V177, V178 and V179 of our list of the original's faults.",
 					"de": "Die anderen Teile sind die Zeilen V177, V178 und V179 derselben Liste."
 				}
 			},
@@ -8704,7 +8704,7 @@
 				"de": "Der Bonus der Spione sieht wie ein Anteil aus, als wären 50 Prozent um die Hälfte besser."
 			},
 			"when": {
-				"en": "Always, on the screen of the races and with a leader who knows spying.",
+				"en": "Always, on the races screen and with a leader who knows spying.",
 				"de": "Immer, auf dem Bildschirm der Völker und bei einem Anführer mit Spionagekenntnis."
 			},
 			"right": {
@@ -8787,7 +8787,7 @@
 				"doc": "docs/re/original-bugs.md",
 				"ref": "V186",
 				"note": {
-					"en": "The pictures of the tiny planets are line V189 of the same list.",
+					"en": "The pictures of the tiny planets are line V189 of our list of the original's faults.",
 					"de": "Die Bilder der winzigen Planeten sind Zeile V189 derselben Liste."
 				}
 			},
@@ -8857,7 +8857,7 @@
 				"doc": "docs/re/original-bugs.md",
 				"ref": "V180",
 				"note": {
-					"en": "The second fault, the governor, is line V181 of the same list.",
+					"en": "The second fault, the governor, is line V181 of our list of the original's faults.",
 					"de": "Der zweite Fehler, der Gouverneur, ist Zeile V181 derselben Liste."
 				}
 			},
@@ -8943,7 +8943,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "Names the guard in the list, in the box of the star, in the question before a ship is sent and in the one before new ships are relocated.",
-				"de": "Nennt den Wächter in der Liste, im Fenster des Sterns, in der Frage vor dem Losschicken eines Schiffs und in der beim Umleiten neuer Schiffe."
+				"de": "Nennt den Wächter in der Liste, im Fenster des Sterns, in der Frage vor dem Losschicken eines Schiffs und in der beim Verlegen neuer Schiffe."
 			},
 			"play": "no",
 			"default": {
@@ -8980,7 +8980,7 @@
 					"issue": 1511,
 					"note": {
 						"en": "The question before new ships are relocated follows the switch, too. Without it the guard is no longer named there, as in the original.",
-						"de": "Auch die Frage beim Umleiten neuer Schiffe richtet sich nach dem Schalter. Ohne ihn nennt sie den Wächter nicht mehr, wie im Original."
+						"de": "Auch die Frage beim Verlegen neuer Schiffe richtet sich nach dem Schalter. Ohne ihn nennt sie den Wächter nicht mehr, wie im Original."
 					}
 				},
 				{
@@ -9008,7 +9008,7 @@
 			},
 			"when": {
 				"en": "Only with Spanish or Italian texts: scrapping a ship with an officer (both), settlers for a full planet (Spanish), the size of a new galaxy and the invaders' answer without money (Italian).",
-				"de": "Nur mit spanischen oder italienischen Texten: ein Schiff mit Offizier verschrotten (beide), Siedler für einen vollen Planeten (Spanisch), die Größe einer neuen Galaxie und die Antwort der Angreifer, wenn Geld fehlt (Italienisch)."
+				"de": "Nur mit spanischen oder italienischen Texten: ein Schiff mit Offizier verschrotten (beide), Siedler für einen vollen Planeten (Spanisch), die Größe einer neuen Galaxie und die Antwort der Invasoren, wenn Geld fehlt (Italienisch)."
 			},
 			"right": {
 				"en": "Every place of a sentence gets what the sentence names there.",
@@ -9164,7 +9164,7 @@
 			},
 			"sees": {
 				"en": "Someone is offered a star system, and their own ambassador asks whether they want it.",
-				"de": "Jemandem wird ein Sternensystem angeboten, und der eigene Botschafter fragt, ob er es haben will."
+				"de": "Jemandem wird ein Sternsystem angeboten, und der eigene Botschafter fragt, ob er es haben will."
 			},
 			"when": {
 				"en": "In talks of two people at one computer.",
@@ -9228,7 +9228,7 @@
 			},
 			"right": {
 				"en": "The box is right.",
-				"de": "Die Box stimmt."
+				"de": "Das Fenster stimmt."
 			},
 			"basis": "program",
 			"reason": {
@@ -9286,8 +9286,8 @@
 			},
 			"basis": "program",
 			"reason": {
-				"en": "Repaired since 2026-12-25 by the switch for the numbers of a planet (fix.ui.planet_numbers), which holds the same half in another box.",
-				"de": "Seit 2026-12-25 vom Schalter für die Zahlen eines Planeten behoben (fix.ui.planet_numbers), der dieselbe Hälfte in einem anderen Fenster zeigt."
+				"en": "No switch here, because the repair belongs to another entry: fix.ui.planet_numbers, which shows the same half in another box.",
+				"de": "Hier kein Schalter, weil die Korrektur zu einem anderen Eintrag gehört: fix.ui.planet_numbers, der dieselbe Hälfte in einem anderen Fenster zeigt."
 			},
 			"play": "no",
 			"evidence": {
@@ -9976,8 +9976,8 @@
 				"de": "Wenn ein Computergegner mit Krieg antwortet oder einen anderen Vertrag beendet."
 			},
 			"right": {
-				"en": "The program prepares the fitting answer and then replaces it with the ordinary one.",
-				"de": "Das Programm bereitet die passende Antwort vor und ersetzt sie dann durch die gewöhnliche."
+				"en": "The answer says that the empire strikes back. The program prepares it and then replaces it with the ordinary one.",
+				"de": "Die Antwort sagt, dass das Reich zurückschlägt. Das Programm bereitet sie vor und ersetzt sie dann durch die gewöhnliche."
 			},
 			"basis": "program",
 			"reason": null,
@@ -10759,8 +10759,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The colony is no longer counted. During a hyperspace flux the ships are lost, as after every lost battle.",
-				"de": "Die Kolonie wird nicht mehr mitgezählt. Während eines Hyperraumsturms gehen die Schiffe verloren, wie nach jedem verlorenen Kampf."
+				"en": "The colony is no longer counted. During a disturbance of hyperspace the ships are lost, as after every lost battle.",
+				"de": "Die Kolonie wird nicht mehr mitgezählt. Während einer Störung des Hyperraums gehen die Schiffe verloren, wie nach jedem verlorenen Kampf."
 			},
 			"play": "only_then",
 			"default": {
@@ -11556,8 +11556,8 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "Repaired since 2026-12-25 by a switch of its own (fix.combat.initiative_fraction): the whole attack counts. On in the Remake, off in Classic.",
-				"de": "Seit 2026-12-25 von einem eigenen Schalter behoben (fix.combat.initiative_fraction): der ganze Angriff zählt. Im Remake an, in Classic aus."
+				"en": "No switch here, because the repair has its own entry: fix.combat.initiative_fraction. On in the Remake, off in Classic.",
+				"de": "Hier kein Schalter, weil die Korrektur einen eigenen Eintrag hat: fix.combat.initiative_fraction. Im Remake an, in Classic aus."
 			},
 			"play": "yes",
 			"evidence": {
@@ -11773,8 +11773,8 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "Repaired since 2026-12-25 by a switch of its own (fix.combat.point_defence_off): a second click switches a weapon off completely. On in the Remake, off in Classic.",
-				"de": "Seit 2026-12-25 von einem eigenen Schalter behoben (fix.combat.point_defence_off): ein zweiter Klick schaltet eine Waffe ganz ab. Im Remake an, in Classic aus."
+				"en": "No switch here, because the repair has its own entry: fix.combat.point_defence_off. On in the Remake, off in Classic.",
+				"de": "Hier kein Schalter, weil die Korrektur einen eigenen Eintrag hat: fix.combat.point_defence_off. Im Remake an, in Classic aus."
 			},
 			"play": "yes",
 			"evidence": {
@@ -12395,7 +12395,7 @@
 			},
 			"sees": {
 				"en": "You hire a leader who is good against spies, and he never catches one.",
-				"de": "Du stellst einen Anführer ein, der gut gegen Spione ist, und er fängt nie einen."
+				"de": "Du heuerst einen Anführer an, der gut gegen Spione ist, und er fängt nie einen."
 			},
 			"when": {
 				"en": "With the plain form of the skill, always. The better form works.",
@@ -12507,7 +12507,7 @@
 				"de": "Gedankenleser geben, was der Bildschirm zeigt"
 			},
 			"sees": {
-				"en": "The leaders screen promises a mind reader's bonus against spies, but the number on the diplomacy screen rises by less, or not at all.",
+				"en": "The leaders screen promises a mind reader's bonus against spies, but the number on the races screen rises by less, or not at all.",
 				"de": "Der Bildschirm der Anführer verspricht den Bonus eines Gedankenlesers gegen Spione, aber die Zahl auf dem Bildschirm der Völker steigt um weniger oder gar nicht."
 			},
 			"when": {
@@ -13095,8 +13095,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Picks among all empires the other one knows, and counts the mood of the computer player. Two people at one computer are never named together.",
-				"de": "Wählt unter allen Reichen, die das andere kennt, und zählt die Stimmung des Computergegners. Zwei Personen an einem Computer trifft es nie gemeinsam."
+				"en": "Any two empires that know each other, and their relation changes as the news says. An incident can bring a war. Two people at one computer are never named together.",
+				"de": "Zwei beliebige Reiche, die sich kennen, und ihre Beziehung ändert sich, wie die Nachricht es sagt. Ein Zwischenfall kann zum Krieg führen. Zwei Personen an einem Computer trifft es nie gemeinsam."
 			},
 			"play": "yes",
 			"default": {
@@ -13448,8 +13448,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Turns the test round.",
-				"de": "Dreht die Prüfung um."
+				"en": "Comets come from turn 200 on, except during such a disturbance. Monsters do not set out during one.",
+				"de": "Kometen kommen ab Spielzug 200, außer während einer solchen Störung. Monster brechen währenddessen nicht auf."
 			},
 			"play": "yes",
 			"default": {
@@ -13686,7 +13686,7 @@
 			},
 			"when": {
 				"en": "When a monster or a wave of invaders sets out while the map is zoomed in.",
-				"de": "Wenn ein Monster oder eine Welle von Eindringlingen aufbricht, während die Karte vergrößert ist."
+				"de": "Wenn ein Monster oder eine Welle von Invasoren aufbricht, während die Karte vergrößert ist."
 			},
 			"right": {
 				"en": "What you look at must not change what happens. For replays and for playing together it must not.",
@@ -13817,8 +13817,8 @@
 				"de": "Du zerstörst ohne Krieg eine Flotte eines befreundeten Reiches, und es stört sich kaum daran."
 			},
 			"when": {
-				"en": "When a single battle destroys about six points of ships of an empire you get on with, or when war and peace repeat.",
-				"de": "Wenn ein einziger Kampf etwa sechs Punkte an Schiffen eines Reiches zerstört, mit dem du gut stehst, oder wenn sich Krieg und Frieden wiederholen."
+				"en": "When one battle destroys many ships of an empire you get on with, or when war and peace repeat.",
+				"de": "Wenn ein Kampf viele Schiffe eines Reiches zerstört, mit dem du gut stehst, oder wenn sich Krieg und Frieden wiederholen."
 			},
 			"right": {
 				"en": "Four ships already make it hate you, so more must not help.",
@@ -14216,7 +14216,7 @@
 			},
 			"when": {
 				"en": "Protection: with empires of one certain character, when a tribute follows a peace or an alliance follows a pact. Trust: after 13 broken pacts, alliances or truces, whoever broke them.",
-				"de": "Schutz: bei Reichen mit einem bestimmten Charakter, wenn auf einen Frieden ein Tribut folgt oder auf einen Pakt ein Bündnis. Vertrauen: nach 13 gebrochenen Pakten, Bündnissen oder Waffenstillständen."
+				"de": "Schutz: bei Reichen mit einem bestimmten Charakter, wenn auf einen Frieden ein Tribut folgt oder auf einen Pakt ein Bündnis. Vertrauen: nach 13 gebrochenen Pakten, Bündnissen oder Waffenstillständen, egal wer sie gebrochen hat."
 			},
 			"right": {
 				"en": "More treaties mean longer protection and more broken ones less trust: that is how the program reckons, until the number gets too large for its place.",
@@ -14805,7 +14805,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "An old shield takes off 10 per cent for each level, a better one nothing. So warships with old shields are scrapped earlier. Invaders and space monsters count as before.",
-				"de": "Ein alter Schild kostet 10 Prozent je Stufe, ein besserer nichts. Kriegsschiffe mit altem Schild werden also früher verschrottet. Angreifer von außen und Weltraummonster zählen wie bisher."
+				"de": "Ein alter Schild kostet 10 Prozent je Stufe, ein besserer nichts. Kriegsschiffe mit altem Schild werden also früher verschrottet. Invasoren und Weltraummonster zählen wie bisher."
 			},
 			"play": "yes",
 			"default": {
@@ -15075,7 +15075,7 @@
 					"commit": null,
 					"note": {
 						"en": "Ordered ships above 32767 lower the wish for warships without the switch for very strong ships, too. Before, each order raised it.",
-						"de": "Bestellte Schiffe über 32767 senken den Wunsch nach Kriegsschiffen auch ohne den Schalter für sehr starke Schiffe. Vorher hob jede Bestellung ihn an."
+						"de": "Bestellte Schiffe über 32.767 senken den Wunsch nach Kriegsschiffen auch ohne den Schalter für sehr starke Schiffe. Vorher hob jede Bestellung ihn an."
 					}
 				}
 			]
@@ -15094,7 +15094,7 @@
 			},
 			"when": {
 				"en": "For colonies with at least 5 people and less than 15 industry once the building is known, and for empires with 1500 BC that lose 64 or more a turn: computer players, and your colonies that build automatically.",
-				"de": "Bei Kolonien mit mindestens 5 Einwohnern und weniger als 15 Industrie, sobald das Gebäude bekannt ist, und bei Reichen mit 1500 MC, die 64 oder mehr je Spielzug verlieren: bei Computergegnern und in deinen Kolonien, die automatisch bauen."
+				"de": "Bei Kolonien mit mindestens 5 Einwohnern und weniger als 15 Industrie, sobald das Gebäude bekannt ist, und bei Reichen mit 1.500 MC, die 64 oder mehr je Spielzug verlieren: bei Computergegnern und in deinen Kolonien, die automatisch bauen."
 			},
 			"right": {
 				"en": "More industry and more income are to give more weight; below zero there is nothing to give.",
@@ -15216,11 +15216,11 @@
 			},
 			"when": {
 				"en": "Late in the game, when a single ship is stronger than 32767 against that empire, or very large fleets threaten its stars.",
-				"de": "Spät in der Partie, wenn ein einzelnes Schiff gegen dieses Reich stärker ist als 32767 oder sehr große Flotten seine Sterne bedrohen."
+				"de": "Spät in der Partie, wenn ein einzelnes Schiff gegen dieses Reich stärker ist als 32.767 oder sehr große Flotten seine Sterne bedrohen."
 			},
 			"right": {
 				"en": "The program itself lets a strength go up to 64000; other places read it in full.",
-				"de": "Das Programm lässt selbst Stärken bis 64000 zu; andere Stellen lesen sie voll."
+				"de": "Das Programm lässt selbst Stärken bis 64.000 zu; andere Stellen lesen sie voll."
 			},
 			"basis": "program",
 			"repair": {
@@ -15291,7 +15291,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "The fighters take the space of the kind that was chosen, so fewer other weapons fit. These ships become weaker: at equal price they won about one battle in six against the same ships without the repair.",
-				"de": "Die Jäger nehmen den Platz der gewählten Art, daher passen weniger andere Waffen hinein. Diese Schiffe werden schwächer: Bei gleichem Preis gewannen sie etwa einen von sechs Kämpfen gegen dieselben Schiffe ohne die Reparatur."
+				"de": "Die Jäger nehmen den Platz der gewählten Art, daher passen weniger andere Waffen hinein. Diese Schiffe werden schwächer: Bei gleichem Preis gewannen sie etwa einen von sechs Kämpfen gegen dieselben Schiffe ohne die Korrektur."
 			},
 			"play": "only_then",
 			"default": {
@@ -15322,7 +15322,7 @@
 					"issue": 1032,
 					"note": {
 						"en": "Measured: 512 of 3,200 battles won with the repair. In 20 test games of 150 turns no such ship was designed, in the same games over 300 turns 58 of 14,476 designs.",
-						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Reparatur gewonnen. In 20 Testpartien von 150 Spielzügen wurde kein solches Schiff entworfen, in denselben Partien über 300 Spielzüge 58 von 14.476 Entwürfen."
+						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Korrektur gewonnen. In 20 Testpartien von 150 Spielzügen wurde kein solches Schiff entworfen, in denselben Partien über 300 Spielzüge 58 von 14.476 Entwürfen."
 					}
 				},
 				{
@@ -15393,7 +15393,7 @@
 					"issue": 1105,
 					"note": {
 						"en": "Measured with one person: 25 of 26 pairs of games were the same with and without the repair.",
-						"de": "Gemessen mit einem Spieler: 25 von 26 Spielpaaren waren mit und ohne Reparatur gleich."
+						"de": "Gemessen mit einem Spieler: 25 von 26 Spielpaaren waren mit und ohne Korrektur gleich."
 					}
 				},
 				{

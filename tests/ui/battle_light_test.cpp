@@ -483,6 +483,44 @@ TEST_CASE("battle light: SCAN and BOARD take it to the ships, Escape ends both",
     CHECK(f.orders() == std::vector<std::string>{"scan-mode", "scan-mode", "board-mode", "board-mode"});
 }
 
+TEST_CASE("battle light: weapons that are switched off are named, one and many", "[ui][tactical][mark]") {
+    Fight f;
+    sim::RecordTable& ships = f.state->combat.ships;
+    const int ship = f.ship();
+    f.press(Key::right);
+    f.press(Key::page_down);
+    REQUIRE(f.screen->light_words().find("fire: ") == 0);
+    const auto set = [&](int slot, int state) { ships.w8(ship, sf::weapon(slot, sf::w_state), state); };
+    for (int k = 0; k < 8; ++k) {
+        set(k, 0xFF);
+    }
+    CHECK(f.screen->light_words() == "weapons switched off");
+    ships.w16(ship, sf::weapon(1, sf::w_id), 0);  // only the beam is left
+    CHECK(f.screen->light_words() == "weapon switched off");
+    set(0, 1);
+    CHECK(f.screen->light_words().find("fire: 1 weapon reaches") == 0);
+    ships.w8(ship, sf::weapon(0, sf::w_shots), 0);  // on, but empty
+    CHECK(f.screen->light_words() == "no shot left");
+}
+
+TEST_CASE("battle light: BOARD counts one marine as one", "[ui][tactical][mark]") {
+    Fight f;
+    sim::RecordTable& ships = f.state->combat.ships;
+    f.press(Key::right);
+    f.press(Key::page_down);
+    f.screen->order({Order::board_mode});
+    REQUIRE(f.state->boarding == 1);
+    f.press(Key::home);
+    f.press(Key::page_down);
+    REQUIRE(f.screen->light_aim().what == What::ship);
+    // Half of the marines, rounded up.
+    for (const auto& [marines, words] :
+         {std::pair{1, "board: 1 marine"}, std::pair{2, "board: 1 marine"}, std::pair{3, "board: up to 2 marines"}}) {
+        ships.w8(f.ship(), sf::marines, marines);
+        CHECK(f.screen->light_words() == words);
+    }
+}
+
 TEST_CASE("battle light: RETREAT by a key asks first and begins on NO, by the mouse it does not ask",
           "[ui][tactical][mark]") {
     const auto speed = [](Fight& f) {  // whoever has no speed may not go

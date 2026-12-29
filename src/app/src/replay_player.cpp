@@ -135,8 +135,9 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
             break;
         case Foreign::version:
             return Unexpected<std::string>{std::format(
-                "{} {}{} {}.", german ? "Die Aufzeichnung stammt von Version" : "The recording was made by version",
-                recorder, german ? "; dies ist Version" : "; this is version", full_version())};
+                "{} {} {} {}{}", german ? "Die Aufzeichnung stammt von Version" : "The recording was made by version",
+                recorder, german ? "und kann mit dieser (Version" : "and cannot be played again with this one (version",
+                full_version(), german ? ") nicht noch einmal abgespielt werden." : ").")};
         case Foreign::rules:
             return refuse("The recording was made with other rules and cannot be played again.",
                           "Die Aufzeichnung entstand mit anderen Regeln und kann nicht noch einmal abgespielt werden.");
@@ -407,7 +408,7 @@ bool ReplayPlayer::step() {
                 ? std::format(
                       "Dieser Spielzug lässt sich nicht noch einmal abspielen ({}). Näheres steht in der Logdatei.",
                       where(entry.stardate))
-                : std::format("This turn cannot be played again ({}). The log has the details.",
+                : std::format("This turn cannot be played again ({}). The log file has the details.",
                               where(entry.stardate)));
     }
     ++next_;

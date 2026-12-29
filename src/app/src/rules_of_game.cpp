@@ -349,7 +349,7 @@ std::string limited_numbers_text(std::span<const sim::KeptNumber> limited, Langu
     }
     if (limited.size() > kShown) {
         text += german ? std::format("\nUnd {} weitere, siehe Logdatei.", limited.size() - kShown)
-                       : std::format("\nAnd {} more, see the log.", limited.size() - kShown);
+                       : std::format("\nAnd {} more, see the log file.", limited.size() - kShown);
     }
     return text;
 }

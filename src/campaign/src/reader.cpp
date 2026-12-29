@@ -1044,7 +1044,7 @@ private:
             if (!f->is_string() || !is_fingerprint(f->string)) {
                 both(f->line,
                      std::format("\"fingerprint\" must be 64 digits 0-9 a-f, with \"2-\" or \"3-\" before them or not, "
-                                 "not {} (copy it from the log of the program)",
+                                 "not {} (copy it from the log file of the program)",
                                  json_excerpt(*f)),
                      std::format(
                          "\"fingerprint\" muss 64 Ziffern 0-9 a-f haben, mit oder ohne \"2-\" oder \"3-\" davor, "

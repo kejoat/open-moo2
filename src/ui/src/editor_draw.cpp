@@ -292,7 +292,7 @@ void EditorScreen::draw_tasks(NativePainter& painter) {
         lines(painter, kLabel, {kSentences.x, kSentences.y},
               say({"There is nothing to do yet. Take a card below.",
                    "Noch gibt es nichts zu tun. Nimm unten eine "
-                   "Karte."}),
+                   "Zielkarte."}),
               kSentences.w, 3);
     }
     // What is open, below the map.

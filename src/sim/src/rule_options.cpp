@@ -115,7 +115,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "weitere Gruppe, die anderen gehen woandershin oder bleiben zu Hause. Nur wenn zu Hause und bei jedem "
      "möglichen Reich schon 63 sind, geht der Rest verloren."},
     {"fix.ai.strong_ships", F, false, true, "Very strong ships count in full", "Sehr starke Schiffe zählen voll",
-     "1.31: in the plans of the computer players a ship with a strength above 32767 counts as below zero. They stop "
+     "1.31: in the plans of the computer players a ship with a strength above 32,767 counts as below zero. They stop "
      "arming against the strongest ships and send colony ships with far too weak an escort. Fix: every strength "
      "counts as it is.",
      "1.31: In den Plänen der Computergegner zählt ein Schiff mit einer Stärke über 32.767 als weniger als nichts. "
@@ -219,8 +219,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.combat.bombing_loads", F, false, true, "Bombing drops every bomb", "Die Bombardierung wirft jede Bombe ab",
      "1.31, tactical battles on: a bombardment has ten rounds, but each round takes two loads, so bombs fall in five "
      "of them and fighters never fly. The forecast shows just that. Fix: one load a round, and fighters bomb once. "
-     "Bombing gets twice as strong, for the computer players too. That is why it is not recommended for now, in "
-     "neither mode.",
+     "Bombing gets twice as strong, for the computer players too. That is why it is not recommended for now in "
+     "either mode.",
      "1.31, mit taktischen Kämpfen: Eine Bombardierung hat zehn Runden, aber jede kostet zwei Ladungen, so fallen "
      "Bomben nur in fünf, und Jäger fliegen nie. Die Vorschau zeigt genau das. Behoben: eine Ladung je Runde, und "
      "Jäger werfen einmal Bomben. Bombardieren wird doppelt so stark, auch für die Computergegner. Darum ist es "
@@ -383,12 +383,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Schiffe verlassen eine zerstörte Kolonie",
      "1.31: when a battle, or the bombs after it, destroy the last colony of a side at a star, its ships that got "
      "away stay there all the same and may attack again in the same turn. Fix: they withdraw to another star. During a "
-     "hyperspace flux they "
+     "disturbance of hyperspace they "
      "are lost, as after every lost battle.",
      "1.31: Zerstört ein Kampf oder das Bombardement danach die letzte Kolonie einer Seite bei einem Stern, bleiben "
      "ihre entkommenen Schiffe trotzdem dort und können im selben Spielzug noch einmal angreifen. Behoben: Sie ziehen "
      "sich zu einem anderen "
-     "Stern zurück. Während eines Hyperraumsturms gehen sie verloren, wie nach jedem verlorenen Kampf."},
+     "Stern zurück. Während einer Störung des Hyperraums gehen sie verloren, wie nach jedem verlorenen Kampf."},
     {"fix.combat.minefield_winner", F, false, true, "Whoever survives a minefield can win",
      "Wer nach dem Minenfeld übrig ist, siegt",
      "1.31, computed battles: attackers who lose a ship to a minefield and then destroy every defender still lose "
@@ -545,16 +545,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "zuvor. Behoben: Diese Zahlen bleiben an ihrer Grenze stehen."},
     {"fix.diplomacy.demand_dear_tech", F, false, true, "No valuable technology just for the asking",
      "Wertvolle Technologie nicht auf bloße Forderung",
-     "1.31: demand a very valuable technology from a computer player and he may hand it over although he hates you, "
+     "1.31: demand a very valuable technology from a computer player and it may hand it over although it hates you, "
      "because the number for its value is too large and jumps to its other end. A cheaper one means war. Fix: the "
-     "number stops at its limit, so he refuses the valuable one, too.",
+     "number stops at its limit, so it refuses the valuable one, too.",
      "1.31: Forderst du von einem Computergegner eine sehr wertvolle Technologie, gibt er sie dir vielleicht, obwohl "
      "er dich hasst, denn die Zahl für ihren Wert ist zu groß und springt ans andere Ende. Bei einer billigeren ist "
      "Krieg. Behoben: Die Zahl bleibt an ihrer Grenze stehen, und er verweigert auch die wertvolle."},
     {"fix.diplomacy.exchange_demanded_tech", F, false, true, "No exchange for what you already got",
      "Kein Tausch für schon Erhaltenes",
      "1.31: a computer player gives you a technology because you demanded it. In the same audience the list of the "
-     "exchange still offers it. If you agree, he takes your technology and you get nothing. Fix: the line is gone.",
+     "exchange still offers it. If you agree, it takes your technology and you get nothing. Fix: the line is gone.",
      "1.31: Ein Computergegner gibt dir eine Technologie, weil du sie gefordert hast. In derselben Audienz steht sie "
      "noch in der Tauschliste. Stimmst du zu, bekommt er deine Technologie und du nichts. Behoben: Die Zeile ist weg.",
      true},
@@ -654,7 +654,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Der Kartenausschnitt entscheidet keine Ankunft",
      "1.31: where wandering monsters and invaders appear, when they arrive and all luck after that depend on how far "
      "you have zoomed the map. Fix: always as on the map of the whole galaxy.",
-     "1.31: Wo wandernde Monster und Eindringlinge auftauchen, wann sie ankommen und alles Glück danach hängen davon "
+     "1.31: Wo wandernde Monster und Invasoren auftauchen, wann sie ankommen und alles Glück danach hängen davon "
      "ab, wie weit du in die Karte hineingezoomt hast. Behoben: immer wie auf der Karte der ganzen Galaxie."},
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
@@ -713,7 +713,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.events.no_research_field", F, false, true, "No research event without research",
      "Kein Forschungsereignis ohne Forschung",
      "1.31: a random event can finish or damage your research although you have not chosen a field yet. The news then "
-     "name no real field, and points saved up are lost. Fix: these two events only come to somebody who has a field.",
+     "names no real field, and points saved up are lost. Fix: these two events only come to somebody who has a field.",
      "1.31: Ein Zufallsereignis kann deine Forschung abschließen oder beschädigen, obwohl du noch kein Gebiet gewählt "
      "hast. Die Nachrichten nennen dann kein richtiges Gebiet, und gesammelte Punkte sind verloren. Behoben: Diese "
      "beiden Ereignisse treffen nur, wer ein Gebiet erforscht."},
@@ -801,7 +801,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.invaders.bomb_arc", F, false, true, "Bombs of the invaders in every direction",
      "Bomben der Invasoren in alle Richtungen",
      "1.31: the two largest ships that the invaders send can drop their bombs only straight ahead, their smaller ships "
-     "in every direction. Fix: all of them in every direction. It counts for ships built from then on. Changes such "
+     "in every direction. Fix: all of them in every direction. It applies to ships built from then on. Changes such "
      "battles.",
      "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
      "kleineren in alle Richtungen. Behoben: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. "
@@ -924,7 +924,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: when you choose race picks again, a better step of a trait you have can stay closed although your picks "
      "are enough, because the price already paid is read from the wrong line. Fix: the right price counts.",
      "1.31: Wählst du Volkseigenschaften neu, kann die bessere Stufe einer Eigenschaft gesperrt bleiben, obwohl deine "
-     "Punkte reichen, weil der schon bezahlte Preis in der falschen Zeile gelesen wird. Behoben: Es zählt der richtige "
+     "Picks reichen, weil der schon bezahlte Preis in der falschen Zeile gelesen wird. Behoben: Es zählt der richtige "
      "Preis.",
      true},
     {"fix.popup.colony_numbers", F, true, true, "Numbers explained on the colony screen",
@@ -1001,13 +1001,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Frachter kosten und bringen im ersten Spielzug nichts. Ändert die Ergebnisse jedes Spiels."},
     {"fix.turn.order_of_people", F, false, true, "The order of the players does not count",
      "Die Reihenfolge der Spieler zählt nicht",
-     "1.31: with several people at one computer, whether some random events come and which star they hit depends on "
-     "what the last one knows who ended the turn or was asked something, and all later luck on who looks at the news "
-     "first. Fix: neither counts. No effect with one player.",
-     "1.31: Bei mehreren Spielern an einem Computer hängt es davon ab, was der kennt, der zuletzt den Spielzug beendet "
-     "hat oder etwas gefragt wurde, ob manche Zufallsereignisse kommen und welchen Stern sie treffen, und alles "
-     "spätere "
-     "Glück davon, wer zuerst die Nachrichten sieht. Behoben: Beides zählt nicht. Bei einem Spieler ohne Wirkung."},
+     "1.31: with several people at one computer, random events depend on who ended the turn last or was asked "
+     "something last, and all later luck on who looks at the news first. Fix: neither matters. No effect with one "
+     "player.",
+     "1.31: Bei mehreren Spielern an einem Computer hängen Zufallsereignisse davon ab, wer den Spielzug zuletzt "
+     "beendet hat oder zuletzt etwas gefragt wurde, und alles spätere Glück davon, wer die Nachrichten zuerst sieht. "
+     "Behoben: Beides spielt keine Rolle. Bei einem Spieler ohne Wirkung."},
     {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report", "Monsternamen im Kampfbericht",
      "1.31: the report of a computed battle names monsters and invaders in English in every language. Fix: the names "
      "of the game's language. No effect with English game data.",
@@ -1046,7 +1045,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Anführer mitbringt. Behoben: auch diese. Nur Anzeige."},
     {"fix.ui.hidden_ship_counts", F, true, true, "Hidden ships in the counts of a fleet",
      "Verborgene Schiffe in der Zählung einer Flotte",
-     "1.31: the box of a star and the fleet screen count all ships of a foreign fleet, also those your scanners do"
+     "1.31: the box of a star and the fleets screen count all ships of a foreign fleet, also those your scanners do"
      " not see. Fix: they count the ships you see.",
      "1.31: Das Fenster eines Sterns und der Flottenbildschirm zählen alle Schiffe einer fremden Flotte, auch die, die "
      "deine Scanner nicht sehen. Behoben: Sie zählen die Schiffe, die du siehst."},
@@ -1213,15 +1212,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      true},
     {"fix.ui.relocate_unexplored", F, true, true, "No relocation to an unexplored star",
      "Keine Verlegung zu einem unerforschten Stern",
-     "1.31: F5 on the fleet screen and F4 on the map take an unexplored star as the goal of all new ships and tell "
+     "1.31: F5 on the fleets screen and F4 on the map take an unexplored star as the goal of all new ships and tell "
      "its name, F5 a black hole, too; the normal way refuses them. Fix: refused there, too. Takes away one order.",
      "1.31: F5 auf dem Flottenbildschirm und F4 auf der Karte nehmen einen unerforschten Stern als Ziel aller neuen "
      "Schiffe und nennen den Namen, F5 auch ein Schwarzes Loch; der normale Weg lehnt sie ab. Behoben: Auch dort "
      "abgelehnt. Nimmt einen Befehl weg."},
     {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
      "Richtige Kosten wiederholbarer Forschung",
-     "1.31: the research window shows 10000 points too many for every research field that can be repeated: 25000 for "
-     "the first level, which needs 15000. Fix: the window shows what is needed. Only the display.",
+     "1.31: the research window shows 10,000 points too many for every research field that can be repeated: 25,000 for "
+     "the first level, which needs 15,000. Fix: the window shows what is needed. Only the display.",
      "1.31: Das Forschungsfenster zeigt für jedes wiederholbare Forschungsgebiet 10.000 Punkte zu viel: 25.000 für die "
      "erste Stufe, die 15.000 braucht. Behoben: Das Fenster zeigt, was gebraucht wird. Nur die Anzeige."},
     {"fix.ui.research_turns", F, true, true, "Right number of turns until a breakthrough",
@@ -1231,7 +1230,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Die Karte zeigt eine Chance von 100 % neben etwa 2 Spielzügen, weil der Spielzug, in dem die Punkte die "
      "Kosten übersteigen, doppelt zählt. Behoben: Er zählt einmal. Nur die Anzeige."},
     {"fix.ui.right_button_after_load", F, true, true, "Right button after loading the automatic save",
-     "Rechte Maustaste nach dem Laden",
+     "Rechtsklick nach Laden des Autospielstands",
      "1.31: with several people at one computer, a battle right after loading the automatic save ignores the right "
      "mouse button: ships cannot be turned with it. Fix: it works in every battle. Only in Classic: in the Remake it "
      "always works.",
@@ -1272,7 +1271,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "structure with Tactical Combat off, and adds a ship's shield to that of a planet. Fix: the real values.",
      "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
      "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, lässt die zusätzlichen Parsec eines Volkes mit "
-     "schnellen Schiffen weg, zeigt ohne taktischen Kampf negative Struktur und zählt den Schild eines Schiffs zu dem "
+     "schnellen Schiffen weg, zeigt ohne taktische Kämpfe negative Struktur und zählt den Schild eines Schiffs zu dem "
      "eines Planeten. Behoben: die wirklichen Werte."},
     {"fix.ui.spy_points", F, true, true, "Spy bonuses in points", "Spionageboni in Punkten",
      "1.31: bonuses of spies have a percent sign, but they are points added to a roll of 1 to 100. Fix: a plus "
@@ -1290,7 +1289,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: two people at one computer talk, and one offers the other a star system. The question whether to take it "
      "comes from the second person's own ambassador. Fix: the ambassador of the one who offers it asks. Only the "
      "picture changes.",
-     "1.31: Zwei Personen an einem Computer verhandeln, und eine bietet der anderen ein Sternensystem an. Die Frage, "
+     "1.31: Zwei Personen an einem Computer verhandeln, und eine bietet der anderen ein Sternsystem an. Die Frage, "
      "ob "
      "sie es nimmt, stellt ihr eigener Botschafter. Behoben: Es fragt der Botschafter dessen, der es anbietet. Nur das "
      "Bild ändert sich."},
@@ -1322,7 +1321,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "ships are relocated.",
      "1.31: Mit einem Anführer, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne ihren "
      "Wächter. Behoben: Der Wächter wird genannt, auch im Fenster des Sterns, in den Fragen vor dem Losschicken "
-     "eines Schiffs und beim Umleiten neuer Schiffe."},
+     "eines Schiffs und beim Verlegen neuer Schiffe."},
     {"fix.ui.values_in_sentences", F, true, true, "Values in translated sentences", "Werte in übersetzten Sätzen",
      "1.31, Spanish and Italian: some sentences name other things than the English ones but get the same values, so a "
      "ship stands where its officer belongs, turns where settlers belong, and the smallest galaxy is called medium. "
@@ -1336,22 +1335,22 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "retreat. "
      "Option: yours retreat too, by the same rule, if you own another colony; then also a ship without ammunition. Not "
      "while a "
-     "hyperspace flux would destroy them.",
+     "disturbance of hyperspace would destroy them.",
      "1.31: Spielt AUTO deine Schiffe, kämpfen sie einen aussichtslosen Kampf zu Ende; die der Computergegner fliehen. "
      "Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt; ebenso ein Schiff ohne "
-     "Munition. Nicht, solange ein Hyperraumsturm sie zerstören würde."},
+     "Munition. Nicht, solange eine Störung des Hyperraums sie zerstören würde."},
     {"opt.combat.black_holes_all_lost", O, false, true, "Black holes: both ships are lost",
      "Schwarze Löcher: beide Schiffe verloren",
      "1.31: when two ships hold each other in black holes and both are due in the same round, the attacker's ship is "
      "lost and the defender's is free. Option: both are lost.",
-     "1.31: Halten zwei Schiffe einander in schwarzen Löchern und sind beide in derselben Runde fällig, geht das "
+     "1.31: Halten zwei Schiffe einander in Schwarzen Löchern und sind beide in derselben Runde fällig, geht das "
      "Schiff "
      "des Angreifers verloren und das des Verteidigers ist frei. Option: Beide gehen verloren."},
     {"opt.combat.black_holes_defender_lost", O, false, true, "Black holes: the defender's ship is lost",
      "Schwarze Löcher: Verteidiger verliert",
      "1.31: when two ships hold each other in black holes and both are due in the same round, the attacker's ship is "
      "lost and the defender's is free. Option: the defender's ship is lost and the attacker's is free.",
-     "1.31: Halten zwei Schiffe einander in schwarzen Löchern und sind beide in derselben Runde fällig, geht das "
+     "1.31: Halten zwei Schiffe einander in Schwarzen Löchern und sind beide in derselben Runde fällig, geht das "
      "Schiff "
      "des Angreifers verloren und das des Verteidigers ist frei. Option: Das Schiff des Verteidigers geht verloren und "
      "das des Angreifers ist frei."},
@@ -1424,7 +1423,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Der Rat tagt, wenn die Hälfte aller Sterne besiedelt ist. In einer Galaxie mit mehr Sternen als im "
      "Original "
      "dauert das sehr lange. Option: Es genügen so viele wie in der gleich großen Galaxie des Originals (10, 18, 27 "
-     "oder 35), egal wie breit sie ist und wie viele Sterne gewählt wurden. Mit der Sternzahl des Originals oder "
+     "oder 35), egal wie breit sie ist und wie viele Sterne gewählt wurden. Mit der Sternenzahl des Originals oder "
      "weniger ändert sich nichts."},
     {"opt.events.come_again", O, true, true, "Events can come again", "Ereignisse kommen wieder",
      "1.31: every kind of random event comes at most once in a game. So long games grow quiet, and a lucky race runs "
@@ -1712,8 +1711,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "manche kleinere Galaxie mit mehr Sternen als im Original (25, 35, 45 oder 67). Alle anderen bleiben, wie sie "
      "sind. Nur Remake-Spielstände."},
     {"opt.research.dearer_late_fields", O, false, true, "Late technologies cost more", "Teurere späte Technologien",
-     "1.31: the last field of a branch can be researched again and again, for 15000 points and 10000 more each time. "
-     "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",
+     "1.31: the last field of a branch can be researched again and again, for 15,000 points and 10,000 more each time. "
+     "Option: every level costs 10,000 more, so 25,000 for the first, for every empire. Late games get longer.",
      "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15.000 Punkte und jedes Mal 10.000 "
      "mehr. Option: Jede Stufe kostet 10.000 mehr, die erste also 25.000, bei jedem Reich. Späte Spiele dauern "
      "länger."},
@@ -1819,7 +1818,7 @@ constexpr std::array<RuleChoice, 4> kChoices{{
      "Two ships hold each other in black holes, and both are due in the same round. Original: the attacker's ship is "
      "lost and the defender's is free (at the invaders' home the other way round). Both: both are lost. Defender: his "
      "ship is lost and the attacker's is free. Not in computed battles. Click for the next way.",
-     "Zwei Schiffe halten einander in schwarzen Löchern, und beide sind in derselben Runde fällig. Original: Der "
+     "Zwei Schiffe halten einander in Schwarzen Löchern, und beide sind in derselben Runde fällig. Original: Der "
      "Angreifer verliert sein Schiff, das des Verteidigers ist frei (in der Heimat der Invasoren umgekehrt). Beide: "
      "Beide gehen verloren. Verteidiger: Er verliert sein Schiff, das des Angreifers ist frei. Nicht in berechneten "
      "Kämpfen. Ein Klick wählt die nächste Möglichkeit.",
@@ -1838,12 +1837,14 @@ constexpr std::array<RuleChoice, 4> kChoices{{
      "wirkt es nicht. Ein Klick wählt die nächste Stufe.",
      kDistanceWays},
     {"Every technology of a field", "Alle Technologien eines Gebiets",
-     "Original: a race gets one technology of a field and can no longer research the others. Full price or half price: "
+     "Off, as in the original: a race gets one technology of a field and can no longer research the others. Full "
+     "price or half price: "
      "the field stays open until the race has all of them. Every breakthrough gives one, then you choose anew. The "
      "first "
      "costs as much as the whole field, every further one the same or half of it. A race that cannot choose gets the "
      "next one at random. Races that get everything at once stay as they are. Click for the next way.",
-     "Original: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Voller "
+     "Aus, wie im Original: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr "
+     "erforschen. Voller "
      "oder "
      "halber Preis: Das Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine, danach wählst du neu. "
      "Die erste kostet so viel wie das ganze Gebiet, jede weitere gleich viel oder die Hälfte. Ein Volk, das nicht "

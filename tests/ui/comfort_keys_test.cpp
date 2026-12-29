@@ -227,7 +227,7 @@ TEST_CASE("comfort keys: without the quick save the list promises F5 and F9 nowh
 TEST_CASE("comfort keys: the list names the sorts of the colonies list as their buttons do (#1373)", "[ui][comforts]") {
     const auto line = std::ranges::find(ui::key_help(), "M G D V", &ui::KeyHelp::keys_english);
     REQUIRE(line != ui::key_help().end());
-    CHECK(line->english == "List: morale, growth, distance, people");
+    CHECK(line->english == "List: morale, growth, distance, race");
     CHECK(line->german == "Liste: Moral, Wachstum, Entfernung, Volk");
 }
 

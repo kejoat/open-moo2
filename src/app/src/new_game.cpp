@@ -148,7 +148,7 @@ std::string refuse_new_game(Session& session, std::string_view english, std::str
 // the shipped tables nobody has seen this; the player's own can ask for a galaxy that cannot be.
 std::string refuse_tables(Session& session, const std::string& error) {
     if (session.rules.identity().own) {
-        refuse_new_game(session, "No game can begin with your rule tables. The log names the table to look at.",
+        refuse_new_game(session, "No game can begin with your rule tables. The log file names the table to look at.",
                         "Mit deinen Regeltabellen kann kein Spiel beginnen. Die Logdatei nennt die Tabelle, um die "
                         "es geht.");
     } else if (!session.new_game_mods.changes.empty()) {
@@ -760,7 +760,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             refuse_new_game(session, "The new game could not be saved: " + why,
                             "Das neue Spiel ließ sich nicht speichern: " + why);
         } else {
-            refuse_new_game(session, "The new game could not be opened. The log says why.",
+            refuse_new_game(session, "The new game could not be opened. The log file says why.",
                             "Das neue Spiel ließ sich nicht öffnen. Die Logdatei nennt den Grund.");
         }
         return Unexpected<std::string>{why};

@@ -1078,22 +1078,30 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     }
     if (!damaged_need.empty()) {
         std::set<std::string> names = damaged_need;
+        const bool one = names.size() == 1;
         if (!options.allow_unknown && std::ranges::includes(not_there, names)) {
             throw ImportError(
                 "damaged-files",
-                std::format("'{}': {} file(s) are missing without which the game does not run ({}) and no other source "
-                            "has them; add a second source that does (for example the disc or another install) with "
-                            "--source",
-                            primary.label, names.size(), join_names(names)),
-                "needed-files-missing", {primary.label, std::to_string(names.size()), join_names(names)});
+                std::format(
+                    "'{}': {} without which the game does not run ({}) and no other source has {}; add a "
+                    "second source that does (for example the disc or another install) with --source",
+                    primary.label,
+                    one ? std::string{"one file is missing"} : std::format("{} files are missing", names.size()),
+                    join_names(names), one ? "it" : "them"),
+                one ? "needed-files-missing-one" : "needed-files-missing",
+                {primary.label, std::to_string(names.size()), join_names(names)});
         }
         if (!options.allow_unknown) {
             throw ImportError(
                 "damaged-files",
-                std::format("'{}': {} data file(s) are damaged ({}) and no other source has a good copy; add a "
-                            "second source that has them (for example the disc or another install) with --source",
-                            primary.label, names.size(), join_names(names)),
-                "damaged-files", {primary.label, std::to_string(names.size()), join_names(names)});
+                std::format("'{}': {} ({}) and no other source has a good copy; add a second source that has {} (for "
+                            "example the disc or another install) with --source",
+                            primary.label,
+                            one ? std::string{"one data file is damaged"}
+                                : std::format("{} data files are damaged", names.size()),
+                            join_names(names), one ? "it" : "them"),
+                one ? "damaged-files-one" : "damaged-files",
+                {primary.label, std::to_string(names.size()), join_names(names)});
         }
         for (const SourceFile& f : d.files) {  // allowed by the caller: take them as they are
             if (names.contains(f.name)) {
@@ -1117,11 +1125,13 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             names += (names.empty() ? "" : ", ") + n;
         }
         names += absent.size() > kMostNames ? ", ..." : "";
-        add_note({"note-files-missing",
+        const bool one = absent.size() == 1;
+        add_note({one ? "note-files-missing-one" : "note-files-missing",
                   {std::to_string(absent.size()), names},
-                  std::format("{} file(s) of the game are missing in your copy: {}. What is in them (pictures, sounds "
-                              "or texts) is missing in the game too",
-                              absent.size(), names)});
+                  std::format("{} of the game {} missing in your copy: {}. What is in {} (pictures, sounds or texts) "
+                              "is missing in the game too",
+                              one ? std::string{"one file"} : std::format("{} files", absent.size()),
+                              one ? "is" : "are", names, one ? "it" : "them")});
     }
     // What the texts of the result are, and the notes that say so.
     std::ranges::sort(r.text_files_replaced);
@@ -1164,11 +1174,13 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     if (lacking_english.empty() && r.text_files_replaced.empty()) {
         r.english_texts_message = {"en-texts-ok", {}, "the English texts are the official 1.31 ones"};
     } else if (lacking_english.empty()) {
-        r.english_texts_message = {"en-texts-ok-from",
-                                   {std::to_string(r.text_files_replaced.size()), r.text_source},
-                                   std::format("the English texts are the official 1.31 ones; {} file(s) were taken "
-                                               "from {} because the main source has older ones",
-                                               r.text_files_replaced.size(), r.text_source)};
+        const bool one = r.text_files_replaced.size() == 1;
+        r.english_texts_message = {
+            one ? "en-texts-ok-from-one" : "en-texts-ok-from",
+            {std::to_string(r.text_files_replaced.size()), r.text_source},
+            std::format("the English texts are the official 1.31 ones; {} taken from {} because the main source has {}",
+                        one ? std::string{"one file was"} : std::format("{} files were", r.text_files_replaced.size()),
+                        r.text_source, one ? "an older one" : "older ones")};
     } else if (patch_given) {
         // #95: do not suggest the patch archive again; what is missing is in no source given so far.
         r.english_texts_message = {"en-texts-missing-patch",

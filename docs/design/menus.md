@@ -392,7 +392,7 @@ For the texts that the program and the website write themselves. Names that come
 | the setting with Tactical Combat off | ohne taktische Kämpfe | without tactical battles | einfache Kämpfe |
 | the Enter key | Enter | Enter | Eingabe |
 | the file the program writes about itself | Logdatei | log file | Protokoll |
-| the list of the game's messages | Protokoll | message log | |
+| the list of the game's messages | Protokoll, Meldungsprotokoll | message log | |
 | the window where rules and repairs are switched | Fenster der Regeln | rules window | Menü der Korrekturen, Fehlermenü |
 | weapons that fire at missiles and fighters | Punktabwehr | point defence | Nahabwehr |
 | to take a leader into service | anheuern | hire | anwerben |
@@ -403,6 +403,7 @@ For the texts that the program and the website write themselves. Names that come
 | the leader that speeds a fleet | Navigator | navigator | pilot (Fighter Pilot is another skill) |
 | a repair of a fault of the original | Korrektur | bug fix | correction, mistake |
 | a choice the player made himself | eigene Auswahl | custom (a choice of your own) | own choice |
+| the points of a race of your own | Picks | picks | Punkte |
 | what a colony builds next | Bauliste | build queue ("build list" is the Remake's template) | building list, building queue |
 | taking a colony by mind | Gedankenkontrolle | mind control | take over the minds |
 | what a planet's industry gives off | Verschmutzung | pollution | dirt |
