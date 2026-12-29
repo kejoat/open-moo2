@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +21,8 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_record.hpp"
 #include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -630,6 +633,134 @@ TEST_CASE("map counts: long games, counted a second time from the tables (#1814)
                                         << seen["thefts"] << " thefts, " << seen["hungry"] << " hungry turns");
     CHECK(battles > 0);
     CHECK(destroyed > 0);
+    for (const auto& [what, count] : seen) {
+        INFO(what);
+        CHECK(count > 0);
+    }
+}
+
+namespace {
+
+// What a turn does to colonies and ships, seen from outside: the tables before and after each step.
+class SeenFromOutside {
+public:
+    sim::PerEmpire<int> built{}, refits{}, gained_from_others{}, away{};
+    static constexpr int kQueue = 0x115, kRefit = 4;  // the first item of a colony; a ship that is being refitted
+
+    void before(const sim::TurnState& s) {
+        owners_ = owners(s);
+        refit_.clear();
+        for (int c = 0; c < s.num_colonies; ++c) {
+            const int item = s.colonies.i16(c, kQueue);
+            if (item < -99 && s.ships.u8(-(item + 100), kMode) == kRefit) {
+                refit_.insert(c);
+            }
+        }
+        effects_ = s.effects.size();
+    }
+    void after(const sim::TurnState& s) {
+        const std::map<int, int> now = owners(s);
+        for (const auto& [planet, owner] : owners_) {
+            const auto found = now.find(planet);
+            const int next = found == now.end() ? -1 : found->second;
+            if (next != owner) {
+                ++away.at(static_cast<std::size_t>(owner));
+                if (next >= 0) {
+                    ++gained_from_others.at(static_cast<std::size_t>(next));
+                }
+            }
+        }
+        // Who holds the colony at this very step has built the ship.
+        for (std::size_t i = effects_; i < s.effects.size(); ++i) {
+            const sim::TurnEffect& e = s.effects[i];
+            if (e.source == "economy" && e.v.at(0) == static_cast<std::int64_t>(sim::EffectKind::ship_completion)) {
+                const int colony = static_cast<int>(e.v.at(1));
+                auto& ships = refit_.contains(colony) ? refits : built;
+                ++ships.at(static_cast<std::size_t>(s.colonies.i8(colony, 0)));
+            }
+        }
+    }
+
+private:
+    static std::map<int, int> owners(const sim::TurnState& s) {  // planet -> empire, outposts, too
+        std::map<int, int> out;
+        for (int c = 0; c < s.num_colonies; ++c) {
+            if (s.colonies.i8(c, 0) >= 0 && s.colonies.i8(c, 0) < s.num_players && s.colonies.i16(c, 2) >= 0) {
+                out[s.colonies.i16(c, 2)] = s.colonies.i8(c, 0);
+            }
+        }
+        return out;
+    }
+    std::map<int, int> owners_{};
+    std::set<int> refit_{};
+    std::size_t effects_ = 0;
+};
+
+}  // namespace
+
+TEST_CASE("empire records: long games, counted a second time from the tables (#2416)", "[save][record][counts]") {
+    std::map<std::string, std::int64_t> seen;
+    for (std::uint32_t n = 0; n < 3; ++n) {
+        const std::uint32_t seed = 4242U + n * 7919U;
+        INFO("seed " << seed);
+        auto game = new_game(seed, static_cast<std::uint8_t>(6 + n), 4, false, 1);
+        sim::EmpireRecords records;
+        for (int turn = 1; turn <= 150; ++turn) {
+            INFO("turn " << turn);
+            SeenFromOutside outside;
+            sim::TurnHooks hooks;
+            hooks.before_step = [&outside](sim::TurnState& s, int) { outside.before(s); };
+            hooks.after_step = [&outside](sim::TurnState& s, const sim::StepRun&) { outside.after(s); };
+            for (int e = 0; e < game->num_players; ++e) {
+                sim::begin_record(records.at(static_cast<std::size_t>(e)), *game, e);
+            }
+            const sim::EmpireRecords before = records;
+            if (!sim::run_turn(*game, all_rules(), hooks).ok) {
+                break;  // the rules without repairs know turns the original never ends (#166)
+            }
+            sim::MapCounts now;
+            sim::count_turn(*game, now);
+            for (int e = 0; e < game->num_players; ++e) {
+                const auto at = static_cast<std::size_t>(e);
+                INFO("empire " << e);
+                const sim::EmpireRecord& old = before.at(at);
+                sim::EmpireRecord& r = records.at(at);
+                sim::note_turn(r, *game, e, 0);
+                CHECK(r.ships_built - old.ships_built == outside.built.at(at));
+                // A step can change a planet more than once, so from outside there may be less to see, never more.
+                CHECK(r.conquered - old.conquered >= outside.gained_from_others.at(at));
+                CHECK(r.colonies_lost - old.colonies_lost >= outside.away.at(at));
+                if (game->players.u8(e, kEliminated) == 0) {
+                    CHECK(static_cast<int>(old.planets.size()) + (r.founded - old.founded) +
+                              (r.conquered - old.conquered) - (r.colonies_lost - old.colonies_lost) ==
+                          static_cast<int>(r.planets.size()));
+                }
+                // Every battle and every ship stands in one row, named or not.
+                std::int64_t won = 0, lost = 0, destroyed = 0, ships = 0;
+                const auto add = [&](const sim::EmpireRecord& one, int sign) {
+                    for (const sim::WarRow& w : one.wars) {
+                        won += sign * w.won;
+                        lost += sign * w.lost;
+                        destroyed += sign * w.destroyed;
+                        ships += sign * w.ships_lost;
+                    }
+                };
+                add(r, 1);
+                add(old, -1);
+                CHECK(won == now.sum(Count::battle_won, e, -1));
+                CHECK(lost == now.sum(Count::battle_won, -1, e));
+                CHECK(destroyed == now.sum(Count::ship_lost, -1, e));
+                CHECK(ships == now.sum(Count::ship_lost, e, -1));
+                seen["built"] += outside.built.at(at);
+                seen["refits"] += outside.refits.at(at);
+                seen["conquered"] += outside.gained_from_others.at(at);
+                seen["lost"] += outside.away.at(at);
+                seen["battles"] += won;
+            }
+            game->effects.clear();
+            game->notes.clear();
+        }
+    }
     for (const auto& [what, count] : seen) {
         INFO(what);
         CHECK(count > 0);

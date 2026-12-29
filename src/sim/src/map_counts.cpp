@@ -107,7 +107,7 @@ void count_turn(const TurnState& game, MapCounts& counts) {
     std::set<int> hungry;
     for (const TurnEffect& e : game.effects) {
         const std::string_view source = e.source;
-        if (source == kMapCountEffect && e.v.size() == 4) {
+        if (source == kMapCountEffect && e.v.size() >= 4) {
             counts.add(static_cast<MapCountKind>(e.v[0]), static_cast<int>(e.v[1]), static_cast<int>(e.v[2]),
                        static_cast<int>(e.v[3]));
         } else if (source == "espionage" && !e.v.empty()) {

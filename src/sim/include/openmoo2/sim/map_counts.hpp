@@ -54,7 +54,9 @@ private:
     std::vector<MapCount> rows_{};
 };
 
-// Source of the turn effects that exist only for these counts: the values are kind, who, whom, detail.
+// Source of the turn effects that exist only for these counts and the records of the empires: the values are kind, who,
+// whom, detail, the planet of a colony (else -1), and 1 or 0: a ship was lost in a battle or after one. All of them are
+// taken at the moment it happens; after the turn an owner or a contact may be another one.
 inline constexpr const char* kMapCountEffect = "campaign";
 
 // Adds what the turn has reported, once after every turn: TurnState::effects must be those of this turn alone, and
