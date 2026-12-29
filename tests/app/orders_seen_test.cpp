@@ -6,12 +6,14 @@
 // leader was hired, two empires have agreed on something. No game data.
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -501,13 +503,13 @@ void build(Game& g, int building) {
     });
 }
 
-// A ship of the first person on its way to the home of the second one, 3 parsecs out; its box says 6 turns.
-int under_way(Game& g) {
+// A ship of an empire on its way to the home of the second person, 3 parsecs out; its box says 6 turns.
+int under_way(Game& g, int owner = 0) {
     constexpr int kShipTrip = 500;
     int ship = -1;
     g.edit([&](sim::TurnState& t) {
         for (int i = 0; i < t.num_ships && ship < 0; ++i) {
-            ship = t.ships.i8(i, kShipOwner) == 0 && t.ships.u8(i, kShipMode) == 0 ? i : -1;
+            ship = t.ships.i8(i, kShipOwner) == owner && t.ships.u8(i, kShipMode) == 0 ? i : -1;
         }
         REQUIRE(ship >= 0);
         const int x = t.stars.u16(g.own, kStarX);
@@ -615,7 +617,7 @@ struct Sold {
     }
 };
 
-// The turns of the first person's ship in the map that `viewer` gets.
+// The turns of a ship in flight in the map that `viewer` gets.
 int on_the_map_of(Game& g, int viewer, int ship) {
     g.edit([](sim::TurnState& t) { t.players.w8(1, kSeesAll, 1); });
     g.s.viewer = static_cast<std::uint16_t>(viewer);
@@ -624,7 +626,7 @@ int on_the_map_of(Game& g, int viewer, int ship) {
     for (const sim::FleetSight& f : map->fleets) {
         const auto slot = save::slot_of_fleet(*g.s.save, f);
         if (slot && static_cast<int>(*slot) == ship) {
-            return int{f.eta};
+            return int{f.route_eta};
         }
     }
     return -1;
@@ -652,13 +654,40 @@ TEST_CASE("orders seen: a sold building stops slowing the others' ships when the
     CHECK(int{save::shown_turns(*games.held.s.save, ship, 0)} == games.slowed);
     CHECK(int{save::as_seen_by(*games.held.s.save, 1).ships[ship].trip_turns_left} == free);
     CHECK(int{save::as_seen_by(*games.held.s.save, 0).ships[ship].trip_turns_left} == games.slowed);
-    const int seen = on_the_map_of(games.held, 1, games.ship);
-    CHECK(seen == free);
-    on_the_map_of(games.at_once, 1, games.ship);  // the same change in the other game
-    games.held.save_and_load();                   // a save between the seats keeps it held
+    games.held.save_and_load();  // a save between the seats keeps it held
     CHECK(games.turns(games.held) == games.slowed);
     CHECK(int{save::shown_turns(*games.held.s.save, ship, 1)} == free);
     games.same_after_the_turn();
+}
+
+// What the seller plans his defence with (#2110): the map and the fleet's box of a computer empire that flies to him.
+TEST_CASE("orders seen: the seller reads the new turns of a fleet that comes, the other person the old ones",
+          "[app][hotseat]") {
+    Game g;
+    build(g, 45);
+    const int ship = under_way(g, 2);
+    CHECK(on_the_map_of(g, 1, ship) == 6);
+    g.give(sim::SellBuilding{.colony = g.colony, .building = 45});
+    const int now = int{save::shown_turns(*g.s.save, static_cast<std::size_t>(ship), 1)};
+    CHECK(now != 6);
+    CHECK(on_the_map_of(g, 1, ship) == now);
+    CHECK(on_the_map_of(g, 0, ship) == 6);
+    for (const int viewer : {0, 1}) {
+        const auto who = static_cast<std::uint16_t>(viewer);
+        const auto options = app::session_view_options(g.s);
+        const auto fleets = save::to_fleets_view(*g.s.save, who, "test", options);
+        REQUIRE(fleets.has_value());
+        bool found = false;
+        for (std::size_t icon = 0; icon < fleets->icons.size(); ++icon) {
+            const auto box = save::to_fleet_panel_view(*g.s.save, who, icon, "test", options);
+            REQUIRE(box.has_value());
+            if (!box->ships.empty() && int{box->ships.front().slot} == ship) {
+                found = true;
+                CHECK(int{box->transit_eta} == (viewer == 1 ? now : 6));
+            }
+        }
+        CHECK(found);
+    }
 }
 
 TEST_CASE("orders seen: a held sale is taken back with the order, and runs without its notes", "[app][hotseat]") {
@@ -718,8 +747,9 @@ TEST_CASE("orders seen: the export to the original's file lets a held sale take 
     const std::vector<std::string_view> args{"save", "convert", from, to};
     std::ostringstream said;
     std::ostringstream err;
-    INFO(err.str());
-    REQUIRE(cli::Tool{}.run(args, said, err) == 0);
+    const int code = cli::Tool{}.run(args, said, err);
+    INFO(said.str() << err.str());
+    REQUIRE(code == 0);
     const auto exported = save::read_save_file(out);
     REQUIRE(exported.has_value());
     CHECK(int{exported->ships[static_cast<std::size_t>(games.ship)].trip_turns_left} == games.turns(games.at_once));
