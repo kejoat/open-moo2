@@ -415,6 +415,7 @@ void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
         OPENMOO2_LOG_DEBUG("ui", "reference page: category {}", state.hovered);
         state.category_page = 0;
         state.chosen_entry = 0;
+        hover_reference(art, state, at);  // the pointer rests on an entry of the new list already (#2424)
     }
 }
 
