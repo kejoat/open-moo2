@@ -94,7 +94,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
     distances. The third joint of a side is a painted one once more. A joint that moved leans a column more or less
     over its height, so they still lean more the farther they are from ZOOM. No part is stretched.
   - The metal between two joints is laid anew, so no piece is seen twice (#2422): the ribs and the slots at the top are the mean of all of the painted button, at one distance that
-    fits a whole number of times between the painted ribs beside both joints; plain rows go evenly from joint to joint; the lamps of a button that is down stand at even distances.
+    fits a whole number of times between the painted ribs beside both joints; plain rows go evenly from joint to joint; the lamps of a button that is down keep their shape and stand at even distances, never closer than painted.
   - All eight words are written in one set of capitals, our own drawing after the painted ones, and stand in the middle of their plates (#2421): the painted letters stand too close to
     be cut apart whole. Each word has one slant, the right side as the left one in a mirror. On wide buttons the space between the letters grows by up to four columns.
     The words are English in every language, like the painted ones.

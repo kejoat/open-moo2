@@ -1289,8 +1289,20 @@ bool GalaxyMapScreen::lacks_icons(const sim::GalaxyView& view) const noexcept {
            });
 }
 
+// This map draws the frame with a whole Z in ZOOM (#2421); the art itself is shared and stays.
+void GalaxyMapScreen::mend_frame() {
+    if (!art_ || !art_->frame || !bar_buttons_.shown) {
+        return;
+    }
+    auto mended = std::make_shared<GalaxyMapArt>(*art_);
+    mended->frame = std::make_shared<const render::Sprite>(with_whole_z(*art_->frame));
+    art_ = std::move(mended);
+    wide_frame_.reset();
+}
+
 void GalaxyMapScreen::set_art(std::shared_ptr<const GalaxyMapArt> art) {
     art_ = std::move(art);
+    mend_frame();
     painter_ = {};
     star_most_old_ = true;
 }
@@ -1585,13 +1597,7 @@ void GalaxyMapScreen::set_bar_buttons(BarButtons buttons) {
     bar_buttons_ = std::move(buttons);
     bar_parts_.reset();
     if (art_ && bar_buttons_.shown) {
-        if (art_->frame) {
-            // This map draws the frame with a whole Z in ZOOM (#2421); the art itself is shared and stays.
-            auto mended = std::make_shared<GalaxyMapArt>(*art_);
-            mended->frame = std::make_shared<const render::Sprite>(with_whole_z(*art_->frame));
-            art_ = std::move(mended);
-            wide_frame_.reset();
-        }
+        mend_frame();
         constexpr std::array<std::size_t, kPaintedBar> kPainted{2, 3, 4, 7, 8, 9};  // of kMapButtonFields
         std::array<std::shared_ptr<const render::Sprite>, kPaintedBar> pressed;
         std::array<render::Point, kPaintedBar> at;

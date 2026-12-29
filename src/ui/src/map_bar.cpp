@@ -372,16 +372,23 @@ void lay_ribs(PixelImage& out, std::int32_t y, const Side& l, const Side& r, dou
     }
 }
 
-// One row of lamps from the first of the left side to the last of the right one, at even distances. They are no greys,
-// so the painted columns from one lamp to the next are taken as they are.
+// One row of lamps from the first of the left side to the last of the right one, at even distances, never closer than
+// painted. They are no greys, so the painted columns are taken as they are: each lamp keeps its shape, only the dark
+// metal between two grows.
 void lay_lamps(PixelImage& out, std::int32_t y, const Side& l, const Side& r) {
     const std::int32_t from = l.pattern->from + l.shift;
-    const std::int32_t to = r.pattern->to + r.shift;
-    const auto lamps = static_cast<std::int32_t>(std::round((to - from) / l.pattern->step));
-    for (std::int32_t x = from; x < to; ++x) {
-        const std::int32_t in_lamp = (x - from) * lamps % (to - from);
-        const double column = l.pattern->step * in_lamp / (to - from);
-        out.set(x, y, l.picture->at(l.pattern->from + static_cast<std::int32_t>(column), y));
+    const std::int32_t wide = r.pattern->to + r.shift - from;
+    const auto gaps = std::max(static_cast<std::int32_t>(wide / l.pattern->step), 1);
+    const auto reach = static_cast<std::int32_t>(l.pattern->step / 2);  // from a lamp to the darkest place
+    for (std::int32_t i = 0; i < gaps; ++i) {
+        const std::int32_t lamp = i * wide / gaps;
+        const std::int32_t next = (i + 1) * wide / gaps;
+        for (std::int32_t x = lamp; x < next; ++x) {
+            const bool behind = x - lamp <= next - x;  // nearer to the lamp on the left
+            out.set(from + x, y,
+                    behind ? l.picture->at(l.pattern->from + std::min(x - lamp, reach), y)
+                           : r.picture->at(r.pattern->to - std::min(next - x, reach), y));
+        }
     }
 }
 
