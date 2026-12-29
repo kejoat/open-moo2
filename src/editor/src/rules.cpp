@@ -23,7 +23,7 @@ using namespace rule_parts;
 
 namespace {
 
-constexpr std::int64_t kMostShownTurn = 9999;
+constexpr std::int64_t kMostTurn = 1'000'000'000;  // the game's reader takes no larger one (#2202)
 
 std::string pick(bool german, Said said) {
     return std::string{german ? said.de : said.en};
@@ -320,7 +320,7 @@ private:
         r.hidden = hidden != nullptr && hidden->is_bool() && hidden->boolean;
         if (v.find("until_turn") != nullptr) {
             const std::int64_t until = number_in(v, *form.slot("until_turn")).values[1];
-            r.until = static_cast<int>(std::clamp<std::int64_t>(until, 0, kMostShownTurn));
+            r.until = static_cast<int>(std::clamp<std::int64_t>(until, 0, kMostTurn));
         }
     }
 
@@ -344,7 +344,7 @@ private:
                 return;
             }
             const RuleNumber n = number_in(v, *condition_form("turn_reached")->slot("turn"));
-            r.turn = n.there ? static_cast<int>(std::clamp<std::int64_t>(n.values[1], 0, kMostShownTurn)) : 0;
+            r.turn = n.there ? static_cast<int>(std::clamp<std::int64_t>(n.values[1], 0, kMostTurn)) : 0;
             if (!n.levels && r.turn > 0) {
                 r.turn_at = where;
             }
