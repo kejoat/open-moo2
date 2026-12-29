@@ -1859,6 +1859,28 @@ For a player:
 - A colony whose build list runs empty makes trade goods in the same turn (*verified* for one turn). Computer empires come to live on it: in our own games with the original's rules a third of their booked
   money at turn 200, 62 percent at turn 300 (measured in OpenMOO2, not in the original).
 
+### What batch 158 added (2026-12-29, English 1.31)
+
+*oracle* = the original's own routines run by our tools; *read* = read in the program only. Nothing of this was watched in the running original.
+
+- **Spies of the computer empires** (#2215, *oracle*): the weight of a target is cut to 32 bits without a sign, so a spy defence above 100 draws nearly all of them
+  ([`docs/re/original-bugs.md`](../docs/re/original-bugs.md) Q38, [`docs/re/espionage.md`](../docs/re/espionage.md)).
+- **Spies in a debt** (#2216, *oracle*): 0xEDCBF takes the empire's record, not its number, and dismisses one spy for each BC that is missing, empires from 0 up, the pool at home at its own place in that order.
+  They do not come home, and no message is written ([`docs/re/economy.md`](../docs/re/economy.md)).
+- **Damage sums of the battle plans** (#2034, *oracle*, captured battles with changed ships): signed 16-bit words, so a volley of 32,768 to 65,535 damage counts as less than none (Q39,
+  [`docs/re/tactical-ai.md`](../docs/re/tactical-ai.md) "Widths").
+- **The previous target of a ship** (#2299, *oracle*): it counts ten times, but at most 60,000 (0x2ACF9). Above that worth the factor lowers it, and a ship of about 11,000 damage a volley changes between two equal targets.
+- **Bought item at a production blackout** (#2204, *hypothesis*, read only): it reads 1 turn, though nothing is built in that turn (R152).
+- **Fleet box at an unexplored star** (#2232, *read*): the line names the star without asking whether you have been there ([`docs/re/fleet-panel.md`](../docs/re/fleet-panel.md)).
+
+For a player:
+
+- A spy defence up to 100 keeps computer spies away, but only with at least one spy at home. In the original stop at 100: above it nearly all of them come to you (*oracle*). It takes both race picks for spies,
+  all five technologies, a strict government and a good leader to get there.
+- In a debt every missing BC costs a spy for good, after the ships and buildings with upkeep and before the last warships and the leaders. Nothing tells you (*oracle*).
+- Only the largest hull at the very end of a game does more than 32,767 damage in one volley: 84 shuttle bays, or the best missiles in their fourfold form after several levels of the last missile field
+  (calculated from the design rules). The computer players do not flee from it, and your own ships on AUTO choose badly with it (*oracle* for the routines, not played).
+
 ### What batch 156 added (2026-12-28, English 1.31)
 
 *verified* = seen in the running original; *read* = read in the program only.
