@@ -3313,7 +3313,12 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     if (rep.ok) {
         ++ts.stardate;
         if (!c.hooks.battles_alone) {
-            refresh_owner_marks(c);  // 0x8B7A5: the map comes back; step 41 may have changed whom the viewer has met
+            for (int s = 0; s < ts.num_stars; ++s) {
+                rep.marks_before_reports.push_back(static_cast<std::uint8_t>(ts.stars.u8(s, kStarMarkOwner)));
+            }
+            // The original does this when the free map comes back (0x86188, 0x8A84B): step 41 may have changed whom the
+            // viewer has met.
+            refresh_owner_marks(c);
         }
         rep.players_before_reports = ts.players;
         rep.ships_before_reports = ts.ships;
