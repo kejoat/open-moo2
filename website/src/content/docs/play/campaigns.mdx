@@ -6,6 +6,7 @@ sidebar:
 ---
 
 import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
 
 A campaign is a story of one map or of several, one after another, with goals of its own. **Only in the Remake:** Classic is the original
 game and has none.
@@ -60,6 +61,7 @@ What you choose here counts for this campaign only. Your next normal game begins
   files, no network, no other program. You are asked before it runs for the first time, and again when it has changed. When it
   makes a mistake, the game says so and goes on without it, and the map can then also be won like a normal game. Put a campaign of
   somebody else into the folder `campaigns`: a start with `--campaign` on the command line counts as your yes and does not ask.
+- **The stardate** a map begins with can be another one than usual, for a story that goes on for years. Only the date you see is another one.
 - **After a defeat** you may try the map again from its start, as often as you like, with the same choices.
 - **Another way through a campaign, or a new try,** does not write over your earlier one: that save is
   [kept](/open-moo2/play/saving/#kept-games). A medal and points for speed are only for a map you have won.
@@ -151,18 +153,21 @@ In a small window the picture is a list of the stations. What you have written i
 
 ### Goals and events
 
+<Screenshot shot="campaign-events" alt="Star map of an own campaign with marks for goals and events, a time line below it, and one event in sentences at the right" caption="Goals and events of a map of your own. Every word in a box can be changed." />
+
 **Events, more** on the page of the goals, **Events** on the large page and **Goals** on a map of the story open everything that is to be done and that happens on a map.
 
 - **The list** has all goals and events. Choose one, and it stands below in sentences. Click a bright word to change it: a number, an empire, a technology, the words the player reads.
 - **Event** adds a ready-made one: a message, ships that come to help, an attack, a new goal, money, knowledge, war, or the end of the time. **Condition** and **What happens** add more to it.
 - **For a star,** click its word in the sentence, then the star on the map, and give it a name if you like. Marks on the map show what speaks of a star; a click on the star goes through them.
 - **The time line** below the map has a mark for every event that waits for a turn. Pull it to another turn.
-- **Extended** at the bottom offers everything a map can do: every condition, groups with "and", "or" and "not", hidden goals, points, numbers for each level of difficulty, ways to lose, what is
+- **Extended** at the bottom offers nearly everything a map can do: conditions of all kinds, groups with "and", "or" and "not", hidden goals, points, numbers for each level of difficulty, ways to lose, what is
   there at the start, and things the story remembers. **Simple** leads back. Both show the same map.
 - **An end of its own:** an event can end the map as a victory, a defeat or another end. That one gets a line of its own in the story.
 - **With the keys:** arrows in the list, Enter for the sentences, Left and Right for another value, Delete; in a list with choices, type a few letters of the word.
 
-**With a text editor you can do more today:** ways between the stations that depend on what has happened, and characters who speak in the rooms of the game. [Your first campaign in half an hour](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.md) leads from an empty folder to a
+**With a text editor you can do more today:** ways between the stations that depend on what has happened, characters who speak in the rooms of the game and ask the player something,
+a stardate of its own for a map, and two more conditions: how many turns ago something happened, and whether the player has opened a talk with an empire. What you write so stays when you go on in the editor. [Your first campaign in half an hour](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.md) leads from an empty folder to a
 story of two maps; no programming needed. `openmoo2-tool campaign check` names every mistake with file and line.
 
-<PageNotes checked="in OpenMOO2 (2026-12-28)." words="campaign, story, continue, go on, leave, stations, start again, run, omrun, crash, chart, several maps, choice, ending, scene, mission, map, goals, briefing, choose race, own race, set by the campaign, difficulty, start, folder, editor, make a campaign, build a map, test, events, event, time line, goals of a map" />
+<PageNotes checked="in OpenMOO2 (2026-12-29)." words="campaign, story, continue, go on, leave, stations, start again, run, omrun, crash, chart, several maps, choice, ending, scene, mission, map, goals, briefing, choose race, own race, set by the campaign, difficulty, start, folder, editor, make a campaign, build a map, test, events, event, time line, goals of a map" />

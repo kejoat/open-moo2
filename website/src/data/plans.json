@@ -11,11 +11,11 @@
 {"id": "import", "en": "Installing and importing", "de": "Installation und Import"}
 ],
 "reviewed": 636,
-"left_out": [227, 1779, 1804, 1808, 1812, 1894, 1895, 1965, 1971, 1986, 2069, 2092, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1105, 1106, 1112, 1158, 1241, 1262, 1664, 1748, 1749],
+"left_out": [227, 2225, 2334, 2337, 1779, 1804, 1808, 1812, 1894, 1895, 1965, 1971, 1986, 2069, 2092, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1105, 1106, 1112, 1158, 1241, 1262, 1664, 1748, 1749],
 "plans": [
 {"theme": "campaign", "issues": [287, 620, 621], "en": "Campaigns: linked maps with goals and a final score", "de": "Kampagnen: verbundene Karten mit Zielen und einer Schlusswertung"},
 {"theme": "campaign", "issues": [289], "en": "A first campaign with a story of its own", "de": "Eine erste Kampagne mit eigener Geschichte"},
-{"theme": "campaign", "issues": [288, 1498, 1638, 1726], "en": "A campaign editor that everybody can use", "de": "Ein Kampagnen-Editor, den jeder bedienen kann"},
+{"theme": "campaign", "issues": [288, 1498, 1638, 1726, 2321], "en": "A campaign editor that everybody can use", "de": "Ein Kampagnen-Editor, den jeder bedienen kann"},
 {"theme": "campaign", "issues": [465, 464], "en": "A list of your campaigns, and adding one by a link", "de": "Eine Liste deiner Kampagnen, und neue über einen Link hinzufügen"},
 {"theme": "campaign", "issues": [1814], "en": "Campaigns count battles, losses, spies and hunger, and goals show the numbers", "de": "Kampagnen zählen Kämpfe, Verluste, Spione und Hunger, und Ziele zeigen die Zahlen"},
 {"theme": "campaign", "issues": [1937], "en": "Campaigns: people speak in the rooms of the game", "de": "Kampagnen: In den Räumen des Spiels wird gesprochen"},

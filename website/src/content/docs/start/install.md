@@ -53,7 +53,8 @@ The project status on the [home page](/open-moo2/) shows how far each part is.
 Sometimes the import has to unpack something first, for example the archive of a patch. It then checks whether the disk has
 enough room. If not, it says how much is needed and how much is free, and writes nothing.
 
-A different folder can be given with `--data-dir` (for the game itself `--data`) or the environment variable `OPENMOO2_DATA_DIR`. Running the import
+A different folder can be given with `--data-dir` (for the game itself `--data`) or the environment variable `OPENMOO2_DATA_DIR`; write its full path.
+When that folder is empty, gone or cannot be opened, the game names it and says so. Running the import
 a second time skips every file that is already there and correct, and `openmoo2-tool import verify` checks the folder
 against the list written during the import. The full reference of the import command, with all options and messages,
 is [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md) in the repository.
