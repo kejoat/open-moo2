@@ -22,6 +22,7 @@
 
 #include "../campaign/campaign_support.hpp"
 #include "../held_file.hpp"
+#include "../held_folder.hpp"
 #include "../long_folder.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
@@ -803,4 +804,196 @@ TEST_CASE("load page: an original save whose companion's path is too long is not
     const app::SaveSlot slot = app::read_save_slot(file, 1);
     CHECK(slot.state == app::SlotState::damaged);
     CHECK(slot.trouble == app::SaveTrouble::too_long);
+}
+
+TEST_CASE("load page: no place calls a folder empty that does not say what is in it (#2238)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-closed");
+    const fs::path original = g.root.parent_path() / "original", automatic = g.root.parent_path() / "automatic";
+    for (const fs::path& dir : {original, automatic}) {
+        put(dir / "SAVE1.GAM", 7, 35001, 1);
+    }
+    put(g.root / "SAVE2.GAM", 7, 35002, 2);
+    put(g.root / "KEPT1.GAM", 7, 35003, 3);
+    g.session.original_save_dirs = {original};
+    const auto note = [&g](const std::string& english, const std::string& german, bool german_words) {
+        g.session.language = german_words ? Language::german : Language::english;
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, german_words ? german : english));
+        return std::pair{host->saves().note, host->saves().lines.size()};
+    };
+    const std::pair<std::string, std::string> places[] = {{"Current Saves", "Aktuelle Spielst\xC3\xA4nde"},
+                                                          {"Backups", "Sicherungen"},
+                                                          {"Original Game", "Originalspiel"}};
+    using Told = std::pair<std::string, std::size_t>;
+    {
+        const test::HeldFolder own(g.root), other(original);
+        if (!own.holds()) {
+            SKIP("this user may read everything");
+        }
+        for (const auto& [english, german] : places) {
+            INFO(english);
+            CHECK(note(english, german, false) == Told{"This folder cannot be opened.", 0});
+            CHECK(note(english, german, true) == Told{"Dieser Ordner l\xC3\xA4sst sich nicht \xC3\xB6"
+                                                      "ffnen.",
+                                                      0});
+        }
+    }
+    // One of two folders: what was found stays, and the line says that it is not all.
+    g.session.auto_save_dir = automatic;
+    {
+        const test::HeldFolder held(automatic);
+        for (std::size_t i = 0; i < 2; ++i) {
+            INFO(places[i].first);
+            CHECK(note(places[i].first, places[i].second, false) ==
+                  Told{"Not all saves are shown: a folder cannot be opened.", 1});
+            CHECK(note(places[i].first, places[i].second, true).first.starts_with("Nicht alle Spielst"));
+        }
+    }
+    CHECK(note("Current Saves", "", false) == Told{"", 2});
+    // The folder of the original game went with its stick.
+    fs::remove_all(original);
+    CHECK(note("Original Game", "", false).first.starts_with("This folder is not there."));
+}
+
+TEST_CASE(
+    "load page: an own folder that waits for the first save is empty, one on a drive that is gone is not there "
+    "(#2238)",
+    "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-no-drive");
+    g.session.save_dir = g.root / "new" / "saves";
+    for (const char* place : {"Current Saves", "Backups"}) {
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, place));
+        CHECK(host->saves().note.starts_with("There are no saved games here."));
+    }
+    CHECK_FALSE(fs::exists(g.root / "new"));
+    fs::path gone{"/no-such-stick/saves"};
+#if defined(_WIN32)
+    gone.clear();
+    for (char letter = 'Z'; letter > 'C' && gone.empty(); --letter) {
+        std::error_code ec;
+        if (const fs::path drive = std::string{letter} + ":\\"; !fs::exists(drive, ec)) {
+            gone = drive / "saves";
+        }
+    }
+#endif
+    if (gone.empty() || app::lost_save_folder_text(gone, Language::english).empty()) {
+        SKIP("every drive is there, or this user may write everywhere");
+    }
+    g.session.save_dir = gone;
+    for (const char* place : {"Current Saves", "Backups"}) {
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, place));
+        CHECK(host->saves().note.starts_with("This folder is not there."));
+    }
+}
+
+TEST_CASE("load page: a save that is there in two letter cases has two lines (#2237)",
+          "[app][load-page][letter-case]") {
+    Game g = quiet_game("openmoo2-shelf-twins");
+    const fs::path original = g.root.parent_path() / "original";
+    for (const fs::path& dir : {g.root, original}) {
+        put(dir / "save1.gam", 7, 35001, 1);
+        put(dir / "SAVE1.GAM", 7, 35002, 9);
+    }
+    if (std::distance(fs::directory_iterator(g.root), fs::directory_iterator{}) == 1) {
+        SKIP("this disk takes both names for one");
+    }
+    g.session.original_save_dirs = {original};
+    for (const char* place : {"Current Saves", "Original Game"}) {
+        INFO(place);
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, place));
+        CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 1", "SAVE1.GAM"});
+        CHECK(host->saves().lines.at(0).row.stardate.find("3500.1") != std::string::npos);
+    }
+}
+
+TEST_CASE("load page: the open page follows a language chosen over it (#2240)", "[app][load-page][language]") {
+    Game g = quiet_game("openmoo2-shelf-language");
+    put(g.root / "SAVE3.GAM", 7, 35001, 1);
+    put(g.root / "QUICKSAVE.GAM", 8, 35002, 2);
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    const auto english = [&] {
+        CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 5", "Slot 3", "Quick"});
+        CHECK(host->saves().title == "Current Saves");
+        CHECK(host->games().note == "2 playthroughs found");
+    };
+    CHECK_FALSE(host->changed());
+    english();
+    g.session.language = Language::german;
+    CHECK(host->changed());
+    CHECK_FALSE(host->changed());
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Platz 5", "Platz 3", "Schnell"});
+    CHECK(host->saves().title == "Aktuelle Spielst\xC3\xA4nde");
+    CHECK(host->games().note == "2 Partien gefunden");
+    CHECK(host->games().games.back().title == "Andere Dateien");
+    g.session.language = Language::english;
+    CHECK(host->changed());
+    english();
+}
+
+TEST_CASE("load page: a save without a name that stands in no slot has words without a number (#2241)",
+          "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-unnamed");
+    const fs::path stick = g.root.parent_path() / "stick";
+    put(stick / "SAVE10.GAM", 7, 35000, 1);
+    put(g.root / "SAVE10.GAM", 7, 35000, 1);
+    g.session.options.load_folder = content::to_utf8(stick);
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const std::string words = language == Language::german ? "Spielstand ohne Namen" : "Saved game without a name";
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        REQUIRE(host->saves().lines.size() == 1);
+        CHECK(host->saves().lines[0].tag.ends_with(" 10"));
+        CHECK(host->saves().lines[0].row.name != words);  // in a slot the original's, with its number
+        (void)host->take_place(place_named(*host, language == Language::german ? "Letzter Ordner" : "Last Folder"));
+        REQUIRE(host->saves().lines.size() == 1);
+        CHECK(host->saves().lines[0].row.name == words);
+    }
+}
+
+TEST_CASE("playthroughs: none, one and several have their own words (#2242)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-games-count");
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    const auto notes = [&g] {
+        std::vector<std::string> out;
+        for (const Language language : {Language::english, Language::german}) {
+            g.session.language = language;
+            out.push_back(app::make_load_host(g.options, g.session, false, true)->games().note);
+        }
+        return out;
+    };
+    CHECK(notes() == std::vector<std::string>{"No playthrough found", "Keine Partie gefunden"});
+    put(g.root / "SAVE1.GAM", 7, 35001, 1);
+    CHECK(notes() == std::vector<std::string>{"1 playthrough found", "1 Partie gefunden"});
+    put(g.root / "SAVE2.GAM", 8, 35001, 1);
+    CHECK(notes() == std::vector<std::string>{"2 playthroughs found", "2 Partien gefunden"});
+}
+
+TEST_CASE("load page: UP leads one folder up however the save folder is written (#2243)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-up");
+    fs::create_directories(g.root / "inner");
+    const std::string above = content::to_utf8(g.root.parent_path());
+    for (const fs::path& written :
+         {g.root, g.root / "", g.root / ".", g.root / "." / "", g.root.parent_path() / "." / "saves",
+          g.root / "inner" / "..", g.root / "inner" / ".." / ""}) {
+        INFO(content::to_utf8(written));
+        g.session.save_dir = written;
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        REQUIRE(host->take_place(host->places().size() - 1) == ui::LoadPage::folders);
+        CHECK(fs::equivalent(content::from_utf8(host->folder().path), g.root));
+        CHECK(host->folder().path.ends_with("saves"));
+        host->leave_folder();
+        CHECK(fs::equivalent(content::from_utf8(host->folder().path), content::from_utf8(above)));
+        CHECK(line_named(host->folder(), "saves") < host->folder().lines.size());
+    }
+    // From a drive the places of the computer follow, as before.
+    g.session.save_dir = g.root.root_path();
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->take_place(host->places().size() - 1);
+    CHECK(host->folder().path == content::to_utf8(g.root.root_path()));
+    host->leave_folder();
+    CHECK(host->folder().path.empty());
 }

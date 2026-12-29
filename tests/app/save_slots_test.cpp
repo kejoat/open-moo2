@@ -1757,3 +1757,116 @@ TEST_CASE("saves: one other byte anywhere in the own file is noticed (#580, #195
     overwrite(slot, own);
     CHECK(app::still_holds(g.session, slot));
 }
+
+namespace {
+// Whether the disk takes "a" and "A" for two files (#2237): Linux, not Windows.
+bool two_letter_cases(const fs::path& dir) {
+    fs::create_directories(dir);
+    std::ofstream(dir / "probe") << "x";
+    const bool two = !fs::exists(dir / "PROBE");
+    fs::remove(dir / "probe");
+    return two;
+}
+// A save of the original, or of the Remake, written so many hours ago.
+void put_aged(const fs::path& file, std::uint16_t stardate, int hours) {
+    const auto game = synthetic_game(7, stardate);
+    if (file.extension() == ".gam" || file.extension() == ".GAM") {
+        REQUIRE(save::write_original_save_file(file, game).has_value());
+    } else {
+        save::Sidecar settings;
+        settings.mode = save::SidecarMode::modern;
+        REQUIRE(save::write_remake_game(file, game, settings, save::kOriginNewGame, {}).empty());
+    }
+    fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hours));
+}
+// In which list a file stands; -1 = in none.
+int list_of(const std::vector<app::SaveList>& lists, const fs::path& file) {
+    for (std::size_t l = 0; l < lists.size(); ++l) {
+        if (std::ranges::any_of(lists[l].slots, [&](const app::SaveSlot& s) { return s.file == file; })) {
+            return static_cast<int>(l);
+        }
+    }
+    return -1;
+}
+}  // namespace
+
+TEST_CASE("saves: a slot that is there in two letter cases holds the newer game, and the other has a line (#2237)",
+          "[app][saves][letter-case]") {
+    if (!two_letter_cases(test::unique_root("openmoo2-letter-case"))) {
+        SKIP("this disk takes both names for one");
+    }
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        for (const char* suffix : {".gam", ".omsave"}) {
+            const std::string capital = std::string{suffix} == ".gam" ? ".GAM" : ".omsave";
+            Game g = running_game(classic ? "openmoo2-twins-c" : "openmoo2-twins", mode);
+            fs::create_directories(g.root);
+            const fs::path small_ten = g.root / (std::string{"save10"} + suffix), ten = g.root / ("SAVE10" + capital);
+            const fs::path small_one = g.root / (std::string{"save1"} + suffix), one = g.root / ("SAVE1" + capital);
+            // Hours ago: the small one newer, the large one newer, both at one time.
+            for (const auto& [small_age, age] : {std::pair{2, 9}, std::pair{9, 2}, std::pair{5, 5}}) {
+                INFO((classic ? "Classic " : "Remake ") << suffix << ' ' << small_age << " and " << age);
+                put_aged(small_ten, 35100, small_age);
+                put_aged(ten, 35200, age);
+                fs::copy_file(small_ten, small_one, fs::copy_options::overwrite_existing);
+                fs::copy_file(ten, one, fs::copy_options::overwrite_existing);
+                fs::last_write_time(small_one, fs::last_write_time(small_ten));
+                fs::last_write_time(one, small_age == age ? fs::last_write_time(small_one) : fs::last_write_time(ten));
+                if (small_age == age) {
+                    fs::last_write_time(ten, fs::last_write_time(small_ten));
+                }
+                const bool small_newer = small_age < age;
+                const auto lists = app::list_saves(g.session);
+                CHECK(lists.front().slots[9].file == (small_newer ? small_ten : ten));
+                CHECK(lists.front().slots[0].file == (small_newer ? small_one : one));
+                CHECK(lists.front().slots[9].stardate_x10 == (small_newer ? 35100U : 35200U));
+                for (const fs::path& other : {small_newer ? ten : small_ten, small_newer ? one : small_one}) {
+                    INFO(other);
+                    const int at = list_of(lists, other);
+                    REQUIRE(at > 0);
+                    CHECK(lists[static_cast<std::size_t>(at)].kind == app::SaveListKind::others);
+                }
+                CHECK(app::own_slots(g.session).slots[9].file == (small_newer ? small_ten : ten));
+                const app::ContinueStep step = app::first_step(g.session);
+                CHECK(step.opens.file == (small_newer ? small_ten : ten));
+            }
+            // Saving writes the program's own name, and the save in small letters stays as it is.
+            const std::string before = bytes_of(small_one);
+            REQUIRE(app::save_to_slot(g.session, 1, "new").empty());
+            CHECK(bytes_of(small_one) == before);
+            const auto lists = app::list_saves(g.session);
+            CHECK(lists.front().slots[0].name == "new");
+            CHECK(list_of(lists, small_one) > 0);
+        }
+    }
+}
+
+TEST_CASE("saves: the second place and the original's folder in two letter cases (#2237)",
+          "[app][saves][letter-case]") {
+    if (!two_letter_cases(test::unique_root("openmoo2-letter-case"))) {
+        SKIP("this disk takes both names for one");
+    }
+    Game g = running_game("openmoo2-twins-closed", save::SidecarMode::modern);
+    fs::create_directories(g.root);
+    for (const bool small_newer : {true, false}) {
+        INFO("the small one is the newer one: " << small_newer);
+        put_aged(g.root / "closed.omsave", 35100, small_newer ? 2 : 9);
+        put_aged(g.root / "CLOSED.omsave", 35200, small_newer ? 9 : 2);
+        CHECK(app::continue_slot(g.session, {}).slot.stardate_x10 == (small_newer ? 35100U : 35200U));
+    }
+    // Loading only: whatever the folder of the original game holds has a line.
+    const fs::path original = g.root.parent_path() / "original";
+    fs::create_directories(original);
+    put_aged(original / "save4.gam", 35300, 9);
+    put_aged(original / "SAVE4.GAM", 35400, 2);
+    g.session.original_save_dirs = {original};
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        g.session.program_mode = mode;
+        const auto lists = app::list_saves(g.session);
+        const int newer = list_of(lists, original / "SAVE4.GAM"), older = list_of(lists, original / "save4.gam");
+        REQUIRE(newer > 0);
+        CHECK(lists[static_cast<std::size_t>(newer)].slots[3].stardate_x10 == 35400);
+        CHECK(older == newer + 1);
+        CHECK(lists.back().kind == app::SaveListKind::original);
+    }
+}
