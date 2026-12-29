@@ -14,6 +14,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -199,6 +200,39 @@ TEST_CASE("colony attack: four troops per transport; a won invasion changes the 
     CHECK(s.colonies.i8(kColony, 0) == 0);
     CHECK(s.colonies.i16(kColony, 0x130) > 0);  // the troops left landed
     CHECK(s.players.i16(0, 0x29) == kPlanet);   // the new owner had no home planet
+}
+
+TEST_CASE("colony attack: what the last owner had bought is lost with the colony (#2266)", "[sim][colony]") {
+    constexpr int kProgress = 0x125, kBought = 0x12C;
+    for (const bool fixed : {false, true}) {
+        for (const bool by_mind : {false, true}) {
+            INFO("switch " << fixed << ", mind control " << by_mind);
+            TurnRules with = rules();
+            apply_rule_fixes(
+                with, fixed ? std::vector<std::string>{"fix.colony.conquered_purchase"} : std::vector<std::string>{});
+            EconomyState s = world(2);
+            s.players.w8(0, 0x28, 0x64);  // a human attacks
+            s.players.w8(0, 0x8B8, by_mind ? 1 : 0);
+            s.colonies.w16(kColony, kProgress, 50);
+            s.colonies.w16(kColony, kBought, 200);
+            ship(s, 0, 0, 2, 0);
+            ship(s, 1, 0, 2, 0);
+            ship(s, 2, 0, 0, 2);
+            ColonyAttackEnv env;
+            env.human_choice = [by_mind](const ColonyChoice&) { return by_mind ? 4 : 3; };
+            const CampaignCombatEnv combat;
+            const ColonyAttackRules attack{&with.economy, &with.combat, &with.design, &with.ai, &with.leaders};
+            ColonyAttack raid(s, attack, env, combat, 6, 0);
+            BattlePresence presence;
+            presence.player.resize(6);
+            presence.nonplayer.resize(6);
+            presence.needs.resize(6);
+            raid.run({0, 1, 2}, 3, kColony, presence, kStar);
+            REQUIRE(s.colonies.i8(kColony, 0) == 0);
+            CHECK(s.colonies.i16(kColony, kProgress) == 0);
+            CHECK(s.colonies.i16(kColony, kBought) == (fixed ? 0 : 200));
+        }
+    }
 }
 
 TEST_CASE("colony attack: mind control needs the race pick and a ship of hull class 2", "[sim][colony]") {

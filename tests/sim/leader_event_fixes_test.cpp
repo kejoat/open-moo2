@@ -105,6 +105,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.diplomacy.treaty_end_penalty", [](const TurnRules& r) { return r.diplomacy.fix_treaty_end_penalty; }},
         {"opt.council.as_early_as_usual", [](const TurnRules& r) { return r.council.as_early_as_usual; }},
         {"opt.combat.computer_destroys_planets", [](const TurnRules& r) { return r.combat.computer_destroys_planets; }},
+        {"fix.fleets.captured_not_relocated", [](const TurnRules& r) { return r.small.fix_captured_not_relocated; }},
+        {"fix.colony.conquered_purchase", [](const TurnRules& r) { return r.economy.fix_conquered_purchase; }},
         {"fix.ui.settlers_lost", [](const TurnRules& r) { return r.small.fix_settlers_lost; }},
         {"opt.turn.beaten_at_once", [](const TurnRules& r) { return r.small.beaten_at_once; }},
         {"fix.turn.economy_step_first",

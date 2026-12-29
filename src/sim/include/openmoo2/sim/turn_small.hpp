@@ -82,6 +82,9 @@ struct TurnSmallRules {
     // fix.fleets.settlers_together: every waiting settler ship and base counts for the right to settle, and one
     // that finds no place does not hold up the others (#767).
     bool fix_settlers_together = false;
+    // fix.fleets.captured_not_relocated: a ship built by somebody else does not leave along the relocation of the
+    // empire that took it in the turn it was built (#2265).
+    bool fix_captured_not_relocated = false;
     // fix.ui.settlers_lost: the summary says so when a closed star or a lost colony cost the settlers their lives
     // (#1301)
     bool fix_settlers_lost = false;

@@ -5,12 +5,15 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <string>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -329,6 +332,30 @@ TEST_CASE("fleet orders: new ships of a star without a relocation only lose thei
     CHECK(s.ships.u8(1, kShipNew) == 0);
     CHECK(s.ships.u8(3, kShipNew) == 1);  // the other empire's report comes at its own turn
     CHECK(s.ships.u8(1, 0x64) == 0);
+}
+
+TEST_CASE("fleet orders: a ship won in the turn it was built does not leave along the relocation (#2265)",
+          "[commands][fleet-orders]") {
+    for (const bool fixed : {false, true}) {
+        for (const int builder : {0, 1}) {
+            INFO("switch " << fixed << ", built by empire " << builder);
+            TurnRules rules = classic_rules();
+            apply_rule_fixes(rules, fixed ? std::vector<std::string>{"fix.fleets.captured_not_relocated"}
+                                          : std::vector<std::string>{});
+            TurnState s = fleet_state();
+            s.stardate = 35010;
+            s.ships.w8(1, kShipNew, 1);
+            s.ships.w8(1, kShipBuilder, builder);
+            s.players.w16(0, 0x324, 10);  // ship range
+            s.players.w8(0, 0x5A0, 3);    // parsecs per turn
+            s.players.w8(0, 0x59F, 1);
+            s.stars.w16(0, 0x54, 1);  // star 0 sends its new ships to star 1
+            const bool stays = fixed && builder == 1;
+            CHECK(send_new_ships(s, rules, 0) == (stays ? 0 : 1));
+            CHECK(s.ships.u8(1, kShipNew) == 0);
+            CHECK(s.ships.u8(1, 0x64) == (stays ? 0 : 2));
+        }
+    }
 }
 
 TEST_CASE("fleet orders: new ships wait for the messages of other empires", "[commands][fleet-orders]") {

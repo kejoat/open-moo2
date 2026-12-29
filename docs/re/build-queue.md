@@ -100,6 +100,8 @@ order (*static*, the results *verified* as marked):
 
 A bought item that leaves the queue by itself (its yard, barracks or shield is sold or destroyed, another colony finishes the same single building) leaves the carry
 behind (*static*, 0x145EA and 0xB1E19 do not touch +0x12C): the next item gets it, and with an empty queue, trade goods or housing it stays for later turns.
+It also stays when the colony is conquered: the change of the owner (0xECBF7) clears the queue and the progress, not the carry (*verified*, routine oracle, 15 colonies of five saves, 2026-12-29), so the
+conqueror's first item gets it. Repair in the Remake: `fix.colony.conquered_purchase` (#2266).
 
 At the end of the turn the carry is added to the progress and cleared ([`economy.md`](economy.md) "Production")
 (*verified*: the bought spy completed in the next turn with progress 0 + 100 + 6 industry - 100 = 6 left).
