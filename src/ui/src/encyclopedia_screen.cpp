@@ -4,6 +4,8 @@
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <numeric>
 #include <tuple>
 #include <utility>
 
@@ -20,29 +22,74 @@ namespace {
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
 constexpr std::int32_t kButtonWidth = 130;
-constexpr std::int32_t kGutter = 14;  // between the two halves
-constexpr std::int32_t kMostText = 430;
+constexpr std::int32_t kGutter = 24;     // between two columns, with a line in its middle
+constexpr std::int32_t kMostText = 560;  // about 90 letters: a longer line is hard to follow
+// A third column needs so much for the picture and the links, and leaves so much for the text.
+constexpr std::int32_t kLeastSide = 200;
+constexpr std::int32_t kLeastText = 300;
+constexpr std::int32_t kSidePercent = 36;     // of what the list leaves
+constexpr std::int32_t kMostPicture = 2;      // times its size
+constexpr std::int32_t kLinkIndent = 14;      // of a link behind its sign
+constexpr std::int32_t kLeastAreaSpace = 10;  // between the words of two areas
+constexpr std::int32_t kMostAreaSpace = 100;
 constexpr std::size_t kQueryMax = 30;
 constexpr std::int32_t kWheelStep = 3;
 
 constexpr TextLook kTitle{
     .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
 
+// The open page and area: as wide as the other lines, so that nothing moves when another one is opened.
+constexpr TextLook kOpen{.font = 2,
+                         .shade = {0, 14, 0},
+                         .body = {18, 36, 14},
+                         .outline = 4,
+                         .shade_outline = formats::Vga6{0, 14, 0},
+                         .hspace = 1};
+
 constexpr std::int32_t kValueGap = 8;      // between a label and its value, and between a value and the picture
 constexpr std::int32_t kValueIndent = 16;  // of a value's further lines
 constexpr char kDivision = '\b';           // the data's mark: a word may be divided here
 
-// The empty columns at the left of a picture; its visible part starts behind them.
-std::int32_t clear_columns(const render::Sprite& sprite) {
-    const PixelImage image = to_pixels(sprite);
-    for (std::int32_t x = 0; x < image.size.w; ++x) {
-        for (std::int32_t y = 0; y < image.size.h; ++y) {
+// The part of a picture that shows something; an empty picture = nothing.
+render::Rect visible_part(const PixelImage& image) {
+    std::int32_t left = image.size.w;
+    std::int32_t top = image.size.h;
+    std::int32_t right = 0;
+    std::int32_t bottom = 0;
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        for (std::int32_t x = 0; x < image.size.w; ++x) {
             if (image.at(x, y) != PixelImage::kClear) {
-                return x;
+                left = std::min(left, x);
+                right = std::max(right, x + 1);
+                top = std::min(top, y);
+                bottom = y + 1;
             }
         }
     }
-    return 0;
+    return right > left ? render::Rect{left, top, right - left, bottom - top} : render::Rect{};
+}
+
+// The rows of a page that so many pixels cover.
+constexpr std::int32_t rows_of(std::int32_t pixels) noexcept {
+    return (pixels + kBookLine - 1) / kBookLine;
+}
+
+// The line between two columns: the metal rule of the panel, upright.
+void draw_upright_rule(NativePainter& painter, const MetalArt& art, std::int32_t x, std::int32_t top,
+                       std::int32_t bottom) {
+    if (art.rule.empty()) {
+        return;
+    }
+    PixelImage upright({art.rule.size.h, art.rule.size.w});
+    for (std::int32_t y = 0; y < upright.size.h; ++y) {
+        for (std::int32_t i = 0; i < upright.size.w; ++i) {
+            upright.set(i, y, art.rule.at(y, i));
+        }
+    }
+    const render::ClipRect clip{x, top, x + upright.size.w - 1, bottom - 1};
+    for (std::int32_t y = top; y < bottom; y += upright.size.h) {
+        painter.image(upright, {x, y}, &clip);
+    }
 }
 
 // The text without the marks.
@@ -122,25 +169,49 @@ std::vector<std::string> value_lines(std::string_view value, std::int32_t first,
 }
 
 // The places of every part for a canvas.
-EncyclopediaLayout encyclopedia_layout(render::Size canvas) noexcept {
+EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& words) noexcept {
     EncyclopediaLayout l;
     l.panel = {{kMargin, kPanelTop},
                {canvas.w - 2 * kMargin - kMetalPanelSize.w, canvas.h - 2 * kPanelTop - kMetalPanelSize.h}};
     const render::Rect field = l.panel.list();
-    const std::int32_t left = std::clamp(field.w / 3, 184, 240);
-    l.search = {field.x + 6, field.y + 6, left - 12, kBookRow};
-    l.areas = {field.x + 6, l.search.y + kBookRow + 6, left - 12, kBookRow * static_cast<std::int32_t>(kBookAreaCount)};
-    const std::int32_t list_top = l.areas.y + l.areas.h + 10;
-    l.list_rows = static_cast<std::size_t>((field.y + field.h - 4 - list_top) / kBookRow);
-    const std::int32_t list_h = static_cast<std::int32_t>(l.list_rows) * kBookRow;
-    l.list = {field.x + 6, list_top, left - 12 - kScrollBarWidth - 2, list_h};
-    l.entry_bar = {l.list.x + l.list.w + 2, list_top, kScrollBarWidth, list_h};
-    const std::int32_t page_x = field.x + left + kGutter;
-    const std::int32_t page_right = field.x + field.w - kScrollBarWidth - 6;
-    l.page_rows = static_cast<std::size_t>((field.h - 12) / kBookLine);
+    const std::int32_t right = field.x + field.w;
+    const std::int32_t bottom = field.y + field.h;
+    // The areas in a row over the whole width; words that find no room go on in another row.
+    const std::int32_t room = field.w - 16;
+    const std::int32_t space = std::clamp(
+        (room - std::accumulate(words.areas.begin(), words.areas.end(), 0)) / static_cast<std::int32_t>(kBookAreaCount),
+        kLeastAreaSpace, kMostAreaSpace);
+    render::Point at{field.x + 8, field.y + 5};
+    for (std::size_t a = 0; a < kBookAreaCount; ++a) {
+        const std::int32_t width = words.areas[a] + space;
+        if (at.x > field.x + 8 && at.x + width > field.x + 8 + room) {
+            at = {field.x + 8, at.y + kBookRow};
+        }
+        l.areas[a] = {at.x, at.y, width, kBookRow};
+        at.x += width;
+    }
+    l.rule_y = at.y + kBookRow + 4;
+    const std::int32_t top = l.rule_y + 10;
+    // The search and the list over the whole height, the scroll bar at the outer edge.
+    l.entry_bar = {field.x + 4, 0, kScrollBarWidth, 0};
+    l.search = {l.entry_bar.x + kScrollBarWidth + 6, top, std::clamp(words.name + 2, 100, std::max(field.w / 4, 168)),
+                kBookRow};
+    const std::int32_t list_top = l.search.y + kBookRow + 7;
+    l.list_rows = static_cast<std::size_t>((bottom - 4 - list_top) / kBookRow);
+    l.list = {l.search.x, list_top, l.search.w, static_cast<std::int32_t>(l.list_rows) * kBookRow};
+    l.entry_bar.y = l.list.y;
+    l.entry_bar.h = l.list.h;
+    // The page; the rest of a wide canvas is the third column.
+    l.page_rows = static_cast<std::size_t>((bottom - 6 - top) / kBookLine);
     const std::int32_t page_h = static_cast<std::int32_t>(l.page_rows) * kBookLine;
-    l.page = {page_x, field.y + 6, std::min(page_right - page_x - 8, kMostText), page_h};
-    l.page_bar = {page_right, field.y + 6, kScrollBarWidth, page_h};
+    l.page_bar = {right - kScrollBarWidth - 4, top, kScrollBarWidth, page_h};
+    const std::int32_t page_x = l.list.x + l.list.w + kGutter;
+    const std::int32_t width = l.page_bar.x - 8 - page_x;
+    const std::int32_t text = std::min(width - std::max(width * kSidePercent / 100, kLeastSide) - kGutter, kMostText);
+    l.page = {page_x, top, text >= kLeastText ? text : width, page_h};
+    if (text >= kLeastText) {
+        l.side = {page_x + text + kGutter, top, width - text - kGutter, page_h};
+    }
     const std::int32_t middle = l.panel.rect().w / 2;
     l.back = l.panel.button(middle - kButtonWidth - 30, kButtonWidth);
     l.tree = l.panel.button(middle, kButtonWidth);
@@ -161,8 +232,8 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
       buttons_({layout_.back, layout_.tree, layout_.close}),
       list_scroll_(layout_.entry_bar, layout_.list_rows),
       page_scroll_(layout_.page_bar, layout_.page_rows) {
-    buttons_.enable(1, static_cast<bool>(tree_));
-    buttons_.enable(0, false);
+    measure();
+    place_parts();
     if (start && *start < book_->pages.size()) {
         area_ = book_->pages[*start].area;
     }
@@ -176,9 +247,32 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
                        start.value_or(book_->pages.size()), static_cast<bool>(tree_));
 }
 
-// New size: places anew and keeps the scroll places.
+// The names of all areas, so that nothing moves when another one is chosen.
+void EncyclopediaScreen::measure() {
+    measures_ = {};
+    if (!art_ || !art_->fonts) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = kOpen.font;
+    style.hspace = kOpen.hspace;
+    measures_.name = 0;
+    for (const BookPage& page : book_->pages) {
+        measures_.name = std::max(measures_.name, render::text_width(*art_->fonts, style, page.name));
+    }
+    const TextWidth width = look_width(art_->fonts.get(), kOpen);
+    for (std::size_t a = 0; a < kBookAreaCount; ++a) {
+        measures_.areas[a] = width(book_area_word(static_cast<BookArea>(a), language_));
+    }
+}
+
 void EncyclopediaScreen::canvas_changed() {
-    layout_ = encyclopedia_layout(frame_size());
+    place_parts();
+}
+
+// New size or other words: places anew and keeps the scroll places.
+void EncyclopediaScreen::place_parts() {
+    layout_ = encyclopedia_layout(frame_size(), measures_);
     const std::size_t first = list_scroll_.first();
     const std::size_t line = page_scroll_.first();
     buttons_ = ButtonRow{{layout_.back, layout_.tree, layout_.close}};
@@ -209,11 +303,16 @@ void EncyclopediaScreen::look_at_language() {
     shown_language_ = language_;
     stale_ = true;
     auto again = source_ ? source_() : nullptr;
-    if (!again || again->pages.size() != book_->pages.size()) {
+    const bool other = again && again->pages.size() == book_->pages.size();
+    if (other) {
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the book again in another language");
+        book_ = std::move(again);
+    }
+    measure();
+    place_parts();
+    if (!other) {
         return;
     }
-    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the book again in another language");
-    book_ = std::move(again);
     refilter();  // the names have another order
     mark_open_page();
 }
@@ -341,9 +440,10 @@ std::optional<std::size_t> EncyclopediaScreen::link_row() const {
     if (part_ != BookPart::links) {
         return std::nullopt;
     }
+    const std::vector<Row>& rows = link_rows();
     const auto at = std::ranges::find_if(
-        rows_, [this](const Row& row) { return row.kind == Row::Kind::link && row.link == part_at_; });
-    return at == rows_.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - rows_.begin())};
+        rows, [this](const Row& row) { return row.kind == Row::Kind::link && row.link == part_at_; });
+    return at == rows.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - rows.begin())};
 }
 
 // Enter: what is lit. Something that was scrolled out of sight only comes back.
@@ -397,13 +497,13 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: escape");
             return Transition::pop();
         case Key::right:
-            if (part_ == BookPart::buttons) {
+            if (part_ == BookPart::buttons || part_ == BookPart::chapters) {
                 (void)step_part(1);
                 return Transition::stay();
             }
             break;
         case Key::left:
-            if (part_ == BookPart::buttons) {
+            if (part_ == BookPart::buttons || part_ == BookPart::chapters) {
                 (void)step_part(-1);
                 return Transition::stay();
             }
@@ -473,33 +573,42 @@ std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) con
 }
 
 std::optional<BookArea> EncyclopediaScreen::area_at(render::Point at) const noexcept {
-    if (!layout_.areas.contains(at)) {
-        return std::nullopt;
-    }
-    return static_cast<BookArea>((at.y - layout_.areas.y) / kBookRow);
-}
-
-render::Rect EncyclopediaScreen::row_rect(std::size_t visible) const noexcept {
-    return {layout_.page.x, layout_.page.y + static_cast<std::int32_t>(visible) * kBookLine, layout_.page.w, kBookLine};
-}
-
-std::optional<render::Rect> EncyclopediaScreen::link_rect(std::size_t n) const {
-    for (std::size_t v = 0; v < layout_.page_rows && page_scroll_.first() + v < rows_.size(); ++v) {
-        const Row& row = rows_[page_scroll_.first() + v];
-        if (row.kind == Row::Kind::link && row.link == n) {
-            return row_rect(v);
+    for (std::size_t a = 0; a < kBookAreaCount; ++a) {
+        if (layout_.areas[a].contains(at)) {
+            return static_cast<BookArea>(a);
         }
     }
     return std::nullopt;
 }
 
+// A long link takes more than one row.
+std::optional<render::Rect> EncyclopediaScreen::link_rect(std::size_t n) const {
+    const std::vector<Row>& rows = link_rows();
+    const render::Rect& column = link_column();
+    std::optional<render::Rect> out;
+    for (std::size_t v = 0; v < layout_.page_rows && page_scroll_.first() + v < rows.size(); ++v) {
+        const Row& row = rows[page_scroll_.first() + v];
+        if (row.kind != Row::Kind::link || row.link != n) {
+            continue;
+        }
+        if (out) {
+            out->h += kBookLine;
+        } else {
+            out = {column.x, column.y + static_cast<std::int32_t>(v) * kBookLine, column.w, kBookLine};
+        }
+    }
+    return out;
+}
+
 std::optional<std::size_t> EncyclopediaScreen::link_at(render::Point at) const noexcept {
-    if (!layout_.page.contains(at)) {
+    const std::vector<Row>& rows = link_rows();
+    const render::Rect& column = link_column();
+    if (!column.contains(at)) {
         return std::nullopt;
     }
-    const std::size_t i = page_scroll_.first() + static_cast<std::size_t>((at.y - layout_.page.y) / kBookLine);
-    if (i < rows_.size() && rows_[i].kind == Row::Kind::link) {
-        return rows_[i].link;
+    const std::size_t i = page_scroll_.first() + static_cast<std::size_t>((at.y - column.y) / kBookLine);
+    if (i < rows.size() && rows[i].kind == Row::Kind::link) {
+        return rows[i].link;
     }
     return std::nullopt;
 }
@@ -564,9 +673,37 @@ ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
     return area_at(at) || list_row_at(at) || link_at(at) ? ClickSound::field : ClickSound::none;
 }
 
-// Wraps the page into rows: title, facts beside the picture, text and links.
+// The picture on the page at its right edge, or in the third column in the middle and as large as the links leave room.
+std::int32_t EncyclopediaScreen::layout_picture(const BookPage& page, std::size_t below) {
+    picture_ = {};
+    if (!page.picture) {
+        return 0;
+    }
+    picture_.image = to_pixels(*page.picture);
+    if (!beside()) {
+        picture_.at = {layout_.page.x + layout_.page.w - picture_.image.size.w, layout_.page.y};
+        return rows_of(picture_.image.size.h) + 1;
+    }
+    const render::Rect seen = visible_part(picture_.image);
+    if (seen.w == 0) {
+        picture_ = {};
+        return 0;
+    }
+    picture_.image = cropped(picture_.image, seen);
+    const auto left = static_cast<std::int32_t>(layout_.page_rows) - static_cast<std::int32_t>(below);
+    while (picture_.factor < kMostPicture && seen.w * (picture_.factor + 1) <= layout_.side.w &&
+           rows_of(seen.h * (picture_.factor + 1)) + 1 <= left) {
+        ++picture_.factor;
+    }
+    picture_.at = {layout_.side.x + (layout_.side.w - seen.w * picture_.factor) / 2, layout_.side.y};
+    return rows_of(seen.h * picture_.factor) + 1;
+}
+
+// Wraps the page into rows: title, facts, text; the picture and the links beside them or on the page.
 void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     rows_.clear();
+    side_.clear();
+    picture_ = {};
     stale_ = false;
     if (!page_ || !art_->fonts) {
         page_scroll_.set_total(0);
@@ -574,16 +711,35 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     }
     const BookPage& p = book_->pages[*page_];
     const std::int32_t width = layout_.page.w;
+    // The links first: they say how much room the picture has.
+    std::vector<Row> links;
+    if (!p.links.empty()) {
+        constexpr Bilingual kSee{"See also:", "Siehe auch:"};
+        links.push_back({.kind = Row::Kind::heading, .first = render::utf8_to_font_text(kSee.in(language_))});
+        const std::int32_t room = link_column().w - kLinkIndent;
+        for (std::size_t i = 0; i < p.links.size(); ++i) {
+            bool first = true;  // the sign stands at the first line only
+            for (std::string& line : value_lines(p.links[i].label, room, room, [&](std::string_view text) {
+                     return painter.line_width(metal_list::kLabel, text);
+                 })) {
+                links.push_back({.kind = Row::Kind::link,
+                                 .first = first ? std::string{">"} : std::string{},
+                                 .second = std::move(line),
+                                 .link = i});
+                first = false;
+            }
+        }
+    }
+    const std::int32_t under = layout_picture(p, links.size());  // rows the picture covers
     rows_.push_back({.kind = Row::Kind::title, .first = p.name});
     // Beside the picture the lines are narrower.
-    const std::int32_t beside = p.picture ? width - p.picture->size.w + clear_columns(*p.picture) - kValueGap : width;
-    const std::int32_t under =
-        p.picture ? (p.picture->size.h + kBookLine - 1) / kBookLine + 1 : 1;  // rows the picture covers
+    const std::int32_t room_beside =
+        p.picture && !beside() ? width - picture_.image.size.w + visible_part(picture_.image).x - kValueGap : width;
     rows_.push_back({});
     for (const BookFact& fact : p.facts) {
-        const std::int32_t room = beside - painter.line_width(metal_list::kLabel, fact.label) - kValueGap;
+        const std::int32_t room = room_beside - painter.line_width(metal_list::kLabel, fact.label) - kValueGap;
         bool first = true;
-        for (std::string& line : value_lines(fact.value, room, beside - kValueIndent, [&](std::string_view text) {
+        for (std::string& line : value_lines(fact.value, room, room_beside - kValueIndent, [&](std::string_view text) {
                  return painter.line_width(metal_list::kLit, text);
              })) {
             rows_.push_back(
@@ -591,11 +747,13 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
             first = false;
         }
     }
-    while (static_cast<std::int32_t>(rows_.size()) < under) {
+    while (!beside() && static_cast<std::int32_t>(rows_.size()) < under) {
         rows_.push_back({});
     }
     if (!p.text.empty()) {
-        rows_.push_back({});
+        if (rows_.back().kind != Row::Kind::gap || !beside()) {
+            rows_.push_back({});
+        }
         render::ParagraphStyle style;
         style.font = metal_list::kHint.font;
         style.outline_style = 0;
@@ -607,16 +765,14 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
             rows_.push_back({.kind = Row::Kind::text, .first = words});
         }
     }
-    if (!p.links.empty()) {
+    if (beside()) {
+        side_.resize(static_cast<std::size_t>(under));
+    } else if (!links.empty()) {
         rows_.push_back({});
-        constexpr Bilingual kSee{"See also:", "Siehe auch:"};
-        rows_.push_back({.kind = Row::Kind::heading, .first = render::utf8_to_font_text(kSee.in(language_))});
-        for (std::size_t i = 0; i < p.links.size(); ++i) {
-            rows_.push_back({.kind = Row::Kind::link, .first = p.links[i].label, .link = i});
-        }
     }
+    std::ranges::move(links, std::back_inserter(beside() ? side_ : rows_));
     const std::size_t first = page_scroll_.first();
-    page_scroll_.set_total(rows_.size());
+    page_scroll_.set_total(std::max(rows_.size(), side_.size()));
     page_scroll_.scroll_to(first);
 }
 
@@ -655,8 +811,7 @@ MarkFields EncyclopediaScreen::mark_fields() const {
         return out;
     }
     if (part_ == BookPart::chapters) {
-        const render::Rect& all = layout_.areas;
-        out.chosen = render::Rect{all.x, all.y + static_cast<std::int32_t>(part_at_) * kBookRow, all.w, kBookRow};
+        out.chosen = layout_.areas.at(part_at_);
         return out;
     }
     if (part_ == BookPart::buttons) {
@@ -664,14 +819,57 @@ MarkFields EncyclopediaScreen::mark_fields() const {
         return out;
     }
     if (focus_ < shown_.size() && focus_ >= list_scroll_.first() && focus_ - list_scroll_.first() < layout_.list_rows) {
-        const render::Rect& bar = layout_.entry_bar;
-        render::Rect line{layout_.panel.list().x,
-                          layout_.list.y + static_cast<std::int32_t>(focus_ - list_scroll_.first()) * kBookRow, 0,
-                          kBookRow};
-        line.w = (list_scroll_.scrolls() ? bar_edge(list_scroll_, line) : bar.x + bar.w) - line.x;
-        out.chosen = line;
+        out.chosen = render::Rect{layout_.list.x - 4,
+                                  layout_.list.y + static_cast<std::int32_t>(focus_ - list_scroll_.first()) * kBookRow,
+                                  layout_.list.w + 8, kBookRow};
     }
     return out;
+}
+
+// A row of the page or of the column beside it.
+void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, render::Point at) {
+    switch (row.kind) {
+        case Row::Kind::title:
+            painter.line(kTitle, at, row.first);
+            break;
+        case Row::Kind::fact: {
+            painter.line(metal_list::kLabel, at, row.first);
+            const std::int32_t label =
+                row.first.empty() ? kValueIndent : painter.line_width(metal_list::kLabel, row.first) + kValueGap;
+            painter.line(metal_list::kLit, {at.x + label, at.y}, row.second);
+            break;
+        }
+        case Row::Kind::text:
+            painter.line(metal_list::kHint, at, row.first);
+            break;
+        case Row::Kind::heading:
+            painter.line(metal_list::kDim, at, row.first);
+            break;
+        case Row::Kind::link:
+            painter.line(metal_list::kLabel, {at.x + 2, at.y}, row.first);
+            painter.line(metal_list::kLabel, {at.x + kLinkIndent, at.y}, row.second);
+            break;
+        case Row::Kind::gap:
+            break;
+    }
+}
+
+// The picture moves with the rows of the page; what leaves the page is cut off.
+void EncyclopediaScreen::draw_picture(Surface& surface) const {
+    const PixelImage& image = picture_.image;
+    const std::int32_t up = static_cast<std::int32_t>(page_scroll_.first()) * kBookLine;
+    const std::int32_t top = layout_.page.y;
+    const std::int32_t bottom = top + layout_.page.h;
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        const std::int32_t from = std::max(picture_.at.y + y * picture_.factor - up, top);
+        const std::int32_t to = std::min(picture_.at.y + (y + 1) * picture_.factor - up, bottom);
+        for (std::int32_t x = 0; x < image.size.w && from < to; ++x) {
+            if (const std::int16_t colour = image.at(x, y); colour != PixelImage::kClear) {
+                surface.pixels().fill_rect({picture_.at.x + x * picture_.factor, from, picture_.factor, to - from},
+                                           static_cast<std::uint8_t>(colour));
+            }
+        }
+    }
 }
 
 // Draws the window.
@@ -701,25 +899,31 @@ void EncyclopediaScreen::draw(Surface& surface) {
     query_at_ = {typed + 4, layout_.search.y};
     draw_typed_line(painter, metal_list::kLit, {query_at_, layout_.search.x + layout_.search.w - query_at_.x}, query_,
                     edit_);
+    // The chosen area is lit and has a line below its word, so that it is seen without its colour, too.
     for (std::size_t a = 0; a < kBookAreaCount; ++a) {
         const bool chosen = query_.empty() && a == static_cast<std::size_t>(area_);
-        painter.text(chosen ? metal_list::kLit : metal_list::kLabel,
-                     {layout_.areas.x + 8, layout_.areas.y + static_cast<std::int32_t>(a) * kBookRow + 2},
-                     book_area_word(static_cast<BookArea>(a), language_));
+        const render::Rect& place = layout_.areas[a];
+        const std::int32_t width =
+            painter.text(chosen ? kOpen : metal_list::kLabel, {place.x + place.w / 2, place.y + 2},
+                         book_area_word(static_cast<BookArea>(a), language_), TextPlace::centre);
         if (chosen) {
-            painter.text(metal_list::kLit,
-                         {layout_.areas.x, layout_.areas.y + static_cast<std::int32_t>(a) * kBookRow + 2}, ">");
+            surface.pixels().fill_rect({place.x + (place.w - width) / 2, place.y + place.h, width, 1},
+                                       painter.colour(kOpen.body));
         }
     }
-    draw_metal_rule(painter, art,
-                    {layout_.panel.at, {layout_.search.w + 12 - (kMetalPanelSize.w - 46), layout_.panel.extra.h}},
-                    layout_.list.y - 8);
+    draw_metal_rule(painter, art, layout_.panel, layout_.rule_y);
+    const render::Rect field = layout_.panel.list();
+    for (const render::Rect& column : {layout_.page, layout_.side}) {
+        if (column.w > 0) {
+            draw_upright_rule(painter, art, column.x - kGutter / 2 - 1, layout_.rule_y + 3, field.y + field.h);
+        }
+    }
     for (std::size_t v = 0; v < layout_.list_rows; ++v) {
         const std::size_t i = list_scroll_.first() + v;
         if (i >= shown_.size()) {
             break;
         }
-        const TextLook& look = shown_[i] == page_ ? metal_list::kLit : metal_list::kLabel;
+        const TextLook& look = shown_[i] == page_ ? kOpen : metal_list::kLabel;
         const BookPage& entry = book_->pages[shown_[i]];
         std::string name = entry.name;
         if (painter.line_width(look, name) > layout_.list.w) {  // dots say that the name goes on (#1843)
@@ -736,41 +940,16 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 
+    draw_picture(surface);
     for (std::size_t v = 0; v < layout_.page_rows; ++v) {
         const std::size_t i = page_scroll_.first() + v;
-        if (i >= rows_.size()) {
-            break;
+        const std::int32_t y = layout_.page.y + static_cast<std::int32_t>(v) * kBookLine;
+        if (i < rows_.size()) {
+            draw_row(painter, rows_[i], {layout_.page.x, y});
         }
-        const Row& row = rows_[i];
-        const render::Rect r = row_rect(v);
-        switch (row.kind) {
-            case Row::Kind::title:
-                painter.line(kTitle, {r.x, r.y}, row.first);
-                break;
-            case Row::Kind::fact: {
-                painter.line(metal_list::kLabel, {r.x, r.y}, row.first);
-                const std::int32_t label =
-                    row.first.empty() ? kValueIndent : painter.line_width(metal_list::kLabel, row.first) + kValueGap;
-                painter.line(metal_list::kLit, {r.x + label, r.y}, row.second);
-                break;
-            }
-            case Row::Kind::text:
-                painter.line(metal_list::kHint, {r.x, r.y}, row.first);
-                break;
-            case Row::Kind::heading:
-                painter.line(metal_list::kDim, {r.x, r.y}, row.first);
-                break;
-            case Row::Kind::link:
-                painter.text(metal_list::kLabel, {r.x + 2, r.y}, ">");
-                painter.line(metal_list::kLabel, {r.x + 14, r.y}, row.first);
-                break;
-            case Row::Kind::gap:
-                break;
+        if (i < side_.size()) {
+            draw_row(painter, side_[i], {layout_.side.x, y});
         }
-    }
-    // The picture beside the title and the numbers; it leaves with them when the page is scrolled.
-    if (page != nullptr && page->picture && page_scroll_.first() == 0) {
-        surface.draw(*page->picture, {layout_.page.x + layout_.page.w - page->picture->size.w, layout_.page.y});
     }
     draw_scroll_bar(surface, art.scroll, page_scroll_);
 
