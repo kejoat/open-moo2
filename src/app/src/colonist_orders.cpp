@@ -19,6 +19,7 @@
 #include "openmoo2/ui/titled_box.hpp"
 #include "settings_effects.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 #include "translated_sentences.hpp"
 
 namespace openmoo2::app {
@@ -441,7 +442,7 @@ ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session) {
             .leave =
                 [&session](ui::CarriedColonists c) {
                     OPENMOO2_LOG_DEBUG("app", "colonies list left with colonists of colony {} in hand", c.colony);
-                    if (session.save && session.rules && !rule_option_on(session, "fix.ui.list_put_back")) {
+                    if (session.save && session.rules && list_leaves_hand_behind(session)) {
                         leave_colonists_in_hand(session, c.colony, c.pop);
                     }
                 }};
