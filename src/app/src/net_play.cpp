@@ -411,7 +411,8 @@ void NetHost::tell_stand(Millis now) {
         word.playing = stand.playing;
     }
     word.running = running_ || open_ != nullptr;
-    word.asked = open_ && open_->question.number != 0 ? std::optional{open_->empire} : std::nullopt;
+    word.asked =
+        open_ && open_->question.number != 0 ? std::optional{static_cast<std::uint8_t>(open_->empire)} : std::nullopt;
     if (word == word_) {
         return;
     }

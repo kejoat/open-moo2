@@ -272,14 +272,15 @@ TEST_CASE("network turn: whoever is gone or silent costs the others one question
         CHECK(took().first < 100);
     }
     SECTION("he answers each one in the last moment") {
-        Millis since = -1;
+        Millis since = 0;
+        std::uint32_t number = 0;
         r.joins([&](const app::TurnQuestion&) -> std::optional<std::pair<int, int>> {
-            since = since < 0 ? r.net.now : since;
-            if (r.net.now - since < 115'000) {
-                return std::nullopt;
+            const std::uint32_t now = r.net.guests.at(1)->question()->number;
+            if (now != number) {  // a new one
+                number = now;
+                since = r.net.now;
             }
-            since = -1;
-            return app::kNoBattleAnswer;
+            return r.net.now - since < 115'000 ? std::nullopt : std::optional{app::kNoBattleAnswer};
         });
         host.turn_begins();
         const Millis begin = r.net.now;
