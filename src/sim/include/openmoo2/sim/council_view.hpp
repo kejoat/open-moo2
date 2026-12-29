@@ -26,6 +26,7 @@ struct CouncilVoterView {
     std::string leader{};
     std::string race_name{};  // as the empire's record has it: the messages print this, also for a custom race
     int place = 0;            // from 0 in the original's order, most votes first (see CouncilView::voters)
+    friend bool operator==(const CouncilVoterView&, const CouncilVoterView&) = default;
 };
 
 // Everything the council screen shows.
@@ -49,6 +50,7 @@ struct CouncilView {
     std::string human_race_name{};
     std::int64_t stardate_x10 = 0;  // stardate x 10 of the meeting (the year in the ruling's message)
     bool human_is_candidate = false;
+    friend bool operator==(const CouncilView&, const CouncilView&) = default;
 };
 
 // Builds the screen data from a state; changes nothing.

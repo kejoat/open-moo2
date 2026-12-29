@@ -97,18 +97,24 @@ def messages():
     part = text("example.mod") + text("1.0.0") + text(HASH)
     lines = many([text("3 event none 0 text")]) + many([]) + many([text("w")]) + many([])
     choice = (u32(5) + u32(1) + u32(2) + u32(7) + u32(8) + u8(1) + u32(1) * 8 + u8(2))
+    colony = u32(9) + u32(-1) + u32(2) + u8(1) + u8(0)
+    sides = text("Some Officer") + u8(1) + u32(3) + u8(0) + u8(1) + text("") + u8(0) + u32(0) + u8(1) + u8(0)
+    council = (u32(1) + (u32(2) + u32(9) + u32(12)) + (u32(4) + u32(8) + u32(8)) + u32(30) + u32(4) + u32(35250)
+               + many([u32(3) + u32(3) + u32(1), u32(1) + u32(4) + u32(0)]))
     summary = (u32(12) + u32(1) + u32(3) + u32(6) + u32(9) + u32(-1) + u32(1) * 24 + u32(-1) + u8(1) + u32(3) + u32(1))
     questions = {
-        "target": (0, u32(3) + u32(1)), "choice": (1, choice), "bombing": (2, choice),
-        "invasion": (3, u32(6) + u32(2) + u8(1) + bytes(0x37) * 2 + u32(11)),
+        "target": (0, u32(3) + u32(1)), "choice": (1, choice + maybe(colony)),
+        "bombing": (2, choice + maybe(None)),
+        "invasion": (3, u32(6) + u32(2) + u8(1) + bytes(0x37) * 2 + u32(11) + maybe(sides)),
         "attacked": (4, u32(3) + u32(6) + u32(2) + u32(1)), "report": (5, u32(3) + u32(6) + u8(1) + summary),
         "noncombat": (6, u32(1)), "monster": (7, u32(3) + u32(1)),
         "film": (8, u8(0) + u32(1) + u8(1) + many([u32(5)])), "bombed": (9, u32(6) + u32(2) + bytes(0x4A)),
         "speech": (10, u32(2) + u32(1) + u32(44)), "captured": (11, u32(6) + u32(2) + many([u32(21)])),
+        "council": (12, council),
     }
     out = {
-        "hello": (HELLO, b"OpenMOO2" + u16(2) + text("1.0.0") + text("3f2a91c04d")),
-        "hello-later": (HELLO, b"OpenMOO2" + u16(3) + text("2.0.0") + text("ffff") + b"more"),
+        "hello": (HELLO, b"OpenMOO2" + u16(3) + text("1.0.0") + text("3f2a91c04d")),
+        "hello-later": (HELLO, b"OpenMOO2" + u16(4) + text("2.0.0") + text("ffff") + b"more"),
         "list": (LIST, text("1.0.0") + text("3f2a91c04d") + text("classic-1.31") + text(HASH) + many([part, part])
                  + maybe(part) + text(HASH) + many([text("fix.turn.order_of_people")]) + text(HASH)),
         "seat-new": (SEAT, u8(0) + bytes(16)), "seat": (SEAT, u8(1) + u16(3) + bytes(range(16))),

@@ -21,7 +21,9 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -256,7 +258,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& sessio
     auto choice = std::make_shared<sim::ColonyChoice>(q.choice);
     ui::ColonyPopup::Model model;
     model.halted = q.halted;
-    model.view = [choice, &st, record = q.bombing.record] { return sim::colony_popup_view(st, *choice, record); };
+    model.view = [choice, &st, record = q.bombing.record, told = q.colony_told] {
+        return shown_colony(st, *choice, record, told);
+    };
     if (bombing) {
         model.drop = [choice, &st, drop = q.bombing.drop, before = q.bombing.hits]() mutable {
             const int left = drop();
@@ -315,11 +319,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
                           .race = shown_race(session, game, q.attacker)};
     facts.whole_strength = whole;
     facts.name_first = session.assets->language() == static_cast<unsigned>(DataLanguage::italian);
+    const std::array<GroundTold, 2> told = q.ground_told ? *q.ground_told : ground_told(session, q);
     std::array<ui::GroundSideArt, 2> sides{};
     for (int side = 0; side < 2; ++side) {
         const auto s = static_cast<std::size_t>(side);
-        facts.alt_armour_name[s] = player_byte(side, kPlayerAltArmour) == 3;
-        facts.alt_infantry_name[s] = player_byte(side, kPlayerAltInfantry) == 3;
+        facts.alt_armour_name[s] = told[s].better_tanks;
+        facts.alt_infantry_name[s] = told[s].better_infantry;
         sides[s] = {.colour = sim::empire_colour(player_byte(side, save::kPlayerColourOffset)),
                     .race = static_cast<std::uint8_t>(player_byte(side, kPlayerRacePicture)),
                     .alt_armour = facts.alt_armour_name[s],
@@ -329,18 +334,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    const auto lines_of = [&](const sim::ground::Block& block) {
-        const int record = ui::ground_officer(block, whole);
-        std::string officer;
-        if (record >= 0 && record < st.leaders.count()) {
-            const int level =
-                session.rules ? sim::Economy(*q.tables, play_rules(session)->economy).officer_level(record) : 0;
-            officer = ui::ground_officer_name(**e, st.leaders.u8(record, kLeaderKind) == 0, level,
-                                              leader_name(st.leaders, record));
-        }
+    const auto lines_of = [&](const sim::ground::Block& block, const GroundTold& side) {
+        const std::string officer = side.officer.empty()
+                                        ? std::string{}
+                                        : ui::ground_officer_name(**e, side.ship_officer, side.level, side.officer);
         return ui::ground_item_lines(block, **names, **e, officer, whole);
     };
-    std::array<std::vector<ui::GroundLine>, 2> lines{lines_of(q.replay.attacker), lines_of(q.replay.defender)};
+    std::array<std::vector<ui::GroundLine>, 2> lines{lines_of(q.replay.attacker, told[0]),
+                                                     lines_of(q.replay.defender, told[1])};
     OPENMOO2_LOG_DEBUG("app",
                        "ground combat at colony {}: generator {:08x} before the fight, {:08x} when the screen opens",
                        q.colony, q.replay.seed, q.replay.screen_seed);
@@ -733,6 +734,126 @@ std::string leader_name(const sim::RecordTable& leaders, int record) {
     return name;
 }
 
+ColonyTold colony_told(const sim::EconomyState& tables, const sim::ColonyChoice& choice) {
+    const sim::ColonyPopupView view = sim::colony_popup_view(tables, choice);
+    return {.buildings = view.buildings,
+            .shield = view.shield,
+            .job = view.colonist_job,
+            .better_tanks = view.defender.better_tanks,
+            .better_infantry = view.defender.better_infantry};
+}
+
+sim::ColonyPopupView shown_colony(const sim::EconomyState& tables, const sim::ColonyChoice& choice,
+                                  const sim::BombRecord* record, const std::optional<ColonyTold>& told) {
+    sim::ColonyPopupView view = sim::colony_popup_view(tables, choice, record);
+    if (told) {
+        view.buildings = told->buildings;
+        view.shield = told->shield;
+        view.colonist_job = told->job;
+        view.defender.better_tanks = told->better_tanks;
+        view.defender.better_infantry = told->better_infantry;
+    }
+    return view;
+}
+
+std::array<GroundTold, 2> ground_told(const Session& session, const BattleQuestion& q) {
+    const sim::EconomyState& st = *q.tables;
+    const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
+    const auto side = [&](const sim::ground::Block& block) {
+        GroundTold told;
+        const int empire = sim::ground::word(block, 0);
+        if (sim::layout_of(st.players).empire(empire)) {
+            told.better_tanks = st.players.u8(empire, static_cast<int>(kPlayerAltArmour)) == 3;
+            told.better_infantry = st.players.u8(empire, static_cast<int>(kPlayerAltInfantry)) == 3;
+        }
+        const int record = ui::ground_officer(block, whole);
+        if (record >= 0 && record < st.leaders.count()) {
+            told.officer = leader_name(st.leaders, record);
+            told.ship_officer = st.leaders.u8(record, kLeaderKind) == 0;
+            told.level =
+                session.rules ? sim::Economy(*q.tables, play_rules(session)->economy).officer_level(record) : 0;
+        }
+        return told;
+    };
+    return {side(q.replay.attacker), side(q.replay.defender)};
+}
+
+namespace {
+
+constexpr int kPlayerPopulation = 0xA6;  // s16: the weight of a vote comes from it
+constexpr int kPlayerLastVote = 0xE71;   // the candidate, 0xFF = abstained
+
+}  // namespace
+
+CouncilTold council_told(const sim::CouncilState& meeting, const sim::CouncilRules& rules) {
+    const sim::CouncilView view = sim::council_view(meeting, rules);
+    CouncilTold told{.candidate = view.candidate,
+                     .candidate_votes = view.candidate_votes,
+                     .tally = view.tally,
+                     .total = view.total,
+                     .weight = view.human_votes,
+                     .stardate = static_cast<int>(view.stardate_x10)};
+    for (std::size_t n = 0; n < meeting.voters.size(); ++n) {  // in the meeting's order, which the chamber sorts itself
+        const auto voter = std::ranges::find(view.voters, meeting.voters[n], &sim::CouncilVoterView::empire);
+        if (voter != view.voters.end()) {
+            told.voters.push_back({.empire = voter->empire, .votes = voter->votes, .vote = std::max(voter->vote, 0)});
+        }
+    }
+    return told;
+}
+
+Expected<sim::CouncilState, std::string> council_meeting(const save::SaveFile& copy, const CouncilTold& told, int human,
+                                                         const sim::CouncilRules& rules) {
+    auto state = save::to_turn_state(copy, "copy");
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    sim::CouncilState meeting = state->council;
+    meeting.players = state->players;
+    meeting.num_players = state->num_players;
+    meeting.rng.set_seed(copy.header.rng_seed);  // of a copy: save::luck_for_show()
+    meeting.current = human;
+    meeting.session = sim::council_in_session;
+    meeting.stardate = told.stardate;
+    meeting.cand = told.candidate;
+    meeting.cand_votes = told.candidate_votes;
+    meeting.tally = told.tally;
+    meeting.total = told.total;
+    meeting.voters.clear();
+    meeting.votes.clear();
+    for (const CouncilTold::Voter& voter : told.voters) {
+        meeting.voters.push_back(voter.empire);
+        meeting.votes.push_back(voter.votes);
+        meeting.players.w8(voter.empire, kPlayerLastVote,
+                           voter.vote == 1   ? told.candidate[0]
+                           : voter.vote == 2 ? told.candidate[1]
+                                             : 0xFF);
+    }
+    // People may have been born since his copy was made: his weight is the one of the meeting.
+    meeting.players.w16(human, kPlayerPopulation, std::int64_t{told.weight} * rules.vote_divisor);
+    return meeting;
+}
+
+namespace {
+
+// The council for the person at this computer when another one decides.
+Expected<std::unique_ptr<ui::Screen>, std::string> council_question(Session& session, const BattleQuestion& q,
+                                                                    const save::SaveFile& copy,
+                                                                    std::function<void(BattleAnswer)> reply) {
+    if (!session.rules) {
+        return Unexpected<std::string>{"the council: no rule tables are loaded"};
+    }
+    const sim::CouncilRules rules = play_rules(session)->council;
+    auto meeting = council_meeting(copy, q.council, q.human, rules);
+    if (!meeting) {
+        return Unexpected<std::string>{meeting.error()};
+    }
+    return open_council_screen(session, *meeting, rules,
+                               [reply = std::move(reply)](sim::CouncilPlan plan) { reply({plan.vote, plan.answer}); });
+}
+
+}  // namespace
+
 // The text of the question before an attack on a partner; empty without any agreement.
 std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {
     std::string lines;
@@ -792,6 +913,9 @@ int star_of_colony(const sim::EconomyState& st, int colony) {
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
     std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply, std::string* lost) {
+    if (q.kind == BattleQuestion::Kind::council && session.assets && snapshot) {
+        return council_question(session, q, *snapshot, std::move(reply));  // it has no tables of a turn
+    }
     if (!session.assets || !snapshot || q.tables == nullptr || q.turn == nullptr) {
         return Unexpected<std::string>{"battle question: no game or no pictures are loaded"};
     }
@@ -839,6 +963,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
         case BattleQuestion::Kind::film:
             reply(kNoBattleAnswer);  // the turn goes on when the film is over
             return battle_film_screen(session, film, lost);
+        case BattleQuestion::Kind::council:
+            break;
     }
     return Unexpected<std::string>{"battle question: unknown kind"};
 }
