@@ -1919,7 +1919,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 7> kHeldBack{
+constexpr std::array<std::string_view, 6> kHeldBack{
     "fix.ai.ships_on_order",            // the computer players end with a third fewer warships (#1737)
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
