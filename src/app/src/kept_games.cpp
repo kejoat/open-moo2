@@ -25,6 +25,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/run_file.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -238,7 +239,7 @@ static bool is_ours(const fs::path& file) {
     std::error_code ec;
     const std::string name = content::to_upper_ascii(content::to_utf8(file.filename()));
     return name.find(content::to_upper_ascii(save::kRemakeSuffix)) != std::string::npos ||
-           fs::exists(companion_of(file), ec);
+           name.ends_with(content::to_upper_ascii(campaign::kRunSuffix)) || fs::exists(companion_of(file), ec);
 }
 
 WrittenAt written_at(const fs::path& file, fs::file_time_type now) {
@@ -1097,6 +1098,15 @@ std::string no_to(const fs::path& file, const fs::path& chosen) {
 
 std::string seen_damaged(const fs::path& file) {
     return std::string{kDamaged} + stamp_text(written_at(file));
+}
+
+std::string answer_about(std::string_view what, const fs::path& file) {
+    return std::string{what} + stamp_text(written_at(file));
+}
+
+bool answered_about(const Session& session, std::string_view answers, std::string_view what, const fs::path& file) {
+    const std::string stamp = stamp_text(written_at(file));
+    return answered(session.options.declined_states, what, stamp) || answered(answers, what, stamp);
 }
 
 std::string settled_by(const Session& session, const fs::path& file, bool named) {

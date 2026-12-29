@@ -287,9 +287,6 @@ std::vector<std::string> run_lines(const Run& run) {
         std::format("level {}", to_string(run.level)),
         std::format("station {} {}", run.station, run.attempts),
     };
-    if (run.again != 0) {
-        out.push_back(std::format("again {}", run.again));
-    }
     for (const std::int64_t v : run.variables) {
         out.push_back(std::format("variable {}", v));
     }
@@ -302,6 +299,9 @@ std::vector<std::string> run_lines(const Run& run) {
     }
     for (const Decision& d : run.decisions) {
         out.push_back(std::format("choice {} {}", d.station, d.option));
+    }
+    if (run.again != 0) {  // the last one: a save has it in a part of its own (save/remake_save, `AGIN`)
+        out.push_back(std::format("again {}", run.again));
     }
     return out;
 }

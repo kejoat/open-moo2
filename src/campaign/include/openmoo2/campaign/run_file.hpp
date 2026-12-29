@@ -62,6 +62,7 @@ struct RunFile {
     std::string race_name{};            // of an own race
     bool finished = false;              // the player has read the ending he stands at
     bool result_unread = false;         // the map before this station has ended and its result was not read to the end
+    bool played = false;                // he has ended a turn of the map he stands at
     std::size_t current = 0;            // the entrance where he stands
     std::vector<Entrance> entrances{};  // in the order he reached them, also those of other ways; never empty in a file
     std::vector<std::uint8_t> files{};  // pack_files() of the campaign

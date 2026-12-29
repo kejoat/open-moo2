@@ -13,6 +13,13 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <utility>
+#if defined(_WIN32)
+#include <share.h>
+
+#include <cstdio>
+#endif
 
 #include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/campaign_runs.hpp"
@@ -32,6 +39,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -1197,9 +1205,9 @@ TEST_CASE("campaign runs: twenty are kept, one that is over goes first (#2103)",
             run.results.push_back({.station = "first", .result = "won", .turns = 2});
         }
         app::forget_way(g.session);
-        app::note_station(g.session, package, run, {.ruler = "R"}, {.always = true});
+        app::note_station(g.session, package, run, {.ruler = "R"}, {.turn = true});
         if (finished) {
-            app::note_finished(g.session);
+            app::note_finished(g.session, run);
         }
         const auto runs = app::stored_runs(g.session);
         const auto written =
@@ -1285,4 +1293,264 @@ TEST_CASE("campaign runs: two programs that write into one run lose no station (
     app::note_station(b.session, *b.session.campaign->package, other, {.ruler = "R"}, {.go = false});
     CHECK(app::stored_runs(a.session).front().file.entrances.size() == 4);
     CHECK(app::stored_runs(a.session).front().file.last().results.front().points == 20);
+}
+
+namespace {
+
+// A state of the small campaign with two maps: at the second one, the first one won with these points.
+campaign::Run at_second(const Game& g, std::uint32_t seed, std::int64_t points = 10) {
+    campaign::Run run = g.session.campaign->run;
+    run.seed = seed;
+    run.station = "second";
+    run.results = {{.station = "first", .result = "won", .turns = 2, .points = points}};
+    return run;
+}
+
+// The same campaign with an ending behind each map, for runs that stand between two maps.
+campaign::Run at_ending(const Game& g, std::uint32_t seed) {
+    campaign::Run run = at_second(g, seed);
+    run.station = "good";
+    run.results.push_back({.station = "second", .result = "won", .turns = 5, .points = 1});
+    return run;
+}
+
+void note(Game& g, const campaign::Run& run, app::StationNote how = {}) {
+    app::note_station(g.session, *g.session.campaign->package, run, {.ruler = "R"}, std::move(how));
+}
+
+app::StoredRun run_of_seed(const Game& g, std::uint32_t seed) {
+    const auto runs = app::stored_runs(g.session);
+    const auto found = std::ranges::find_if(runs, [&](const app::StoredRun& r) { return r.file.last().seed == seed; });
+    REQUIRE(found != runs.end());
+    return *found;
+}
+
+void move_time(const fs::path& file, std::chrono::hours by) {
+    fs::last_write_time(file, fs::last_write_time(file) + by);
+}
+
+constexpr std::chrono::hours kYear{24 * 365};
+
+// A game with the campaign and slot 10 beside it, whose time is right.
+Game with_slot(const std::string& name) {
+    Game g = running_game(name, save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    REQUIRE(app::write_auto_save(g.session).empty());
+    return g;
+}
+
+app::ContinueStep slot_step(const Game& g) {
+    app::ContinueStep step;
+    step.opens = app::read_save_slot(g.session.save_dir / "SAVE10.omsave", 10);
+    return step;
+}
+
+}  // namespace
+
+#if defined(_WIN32)
+TEST_CASE("campaign runs: a scanner that has the file open for a moment costs no victory (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-scanner");
+    note(g, at_second(g, 1));
+    // Others may read it, nobody can put another file in its place.
+    std::FILE* held = _wfsopen(run_of_seed(g, 1).path.c_str(), L"rb", _SH_DENYWR);
+    REQUIRE(held != nullptr);
+    // By the real clock (InsteadOfWaiting would wait for a writer without patience, too), a tenth of what it waits.
+    std::thread scanner([held] {
+        std::this_thread::sleep_for(kPatience / 10);
+        std::fclose(held);
+    });
+    note(g, at_ending(g, 1), {.unread = true});
+    scanner.join();
+    CHECK(run_of_seed(g, 1).file.last().station == "good");
+    CHECK(app::run_is_kept(g.session, at_ending(g, 1)));
+}
+#endif
+
+TEST_CASE("campaign runs: a run of a clock far behind is asked about and goes last (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-behind");
+    note(g, at_ending(g, 1));
+    const app::StoredRun run = run_of_seed(g, 1);
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).value_or(app::RunToContinue{.ask = true}).ask);
+    move_time(run.path, -26 * kYear);
+    const auto found = app::run_to_continue(g.session, slot_step(g));
+    REQUIRE(found.has_value());
+    CHECK(found->ask);
+    // Beside twenty others it is not the oldest: it may be the one of just now.
+    for (std::uint32_t seed = 2; seed <= 21; ++seed) {
+        note(g, at_ending(g, seed));
+        if (seed == 2) {
+            move_time(run_of_seed(g, 2).path, -kYear / 12);
+        }
+    }
+    const auto runs = app::stored_runs(g.session);
+    CHECK(runs.size() == 20);
+    CHECK(std::ranges::any_of(runs, [](const app::StoredRun& r) { return r.file.last().seed == 1; }));
+    CHECK(std::ranges::none_of(runs, [](const app::StoredRun& r) { return r.file.last().seed == 2; }));
+}
+
+TEST_CASE("campaign runs: an answer after a wrong clock counts (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-answer");
+    note(g, at_ending(g, 1));
+    const app::StoredRun run = run_of_seed(g, 1);
+    move_time(run.path, kYear);
+    app::ContinueStep step = slot_step(g);
+    REQUIRE(app::run_to_continue(g.session, step).value_or(app::RunToContinue{}).ask);
+    step.answers = app::no_to_run(run_of_seed(g, 1));
+    CHECK_FALSE(app::run_to_continue(g.session, step).has_value());
+    step.answers.clear();
+    // He has played on: from now on it is remembered.
+    g.session.own_files->declined = app::no_to_run(run_of_seed(g, 1));
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
+    // The run is played again: a new question. After a YES it goes on by itself.
+    move_time(run.path, std::chrono::hours{1});
+    step = slot_step(g);
+    REQUIRE(app::run_to_continue(g.session, step).value_or(app::RunToContinue{}).ask);
+    app::yes_to_run(g.session, run_of_seed(g, 1), step);
+    const auto found = app::run_to_continue(g.session, step);
+    REQUIRE(found.has_value());
+    CHECK_FALSE(found->ask);
+}
+
+TEST_CASE("campaign runs: a YES to one run settles the others, too (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-two");
+    note(g, at_ending(g, 1));
+    note(g, at_ending(g, 2));
+    move_time(run_of_seed(g, 2).path, kYear);  // written while the clock was wrong
+    const app::ContinueStep step = slot_step(g);
+    const auto first = app::run_to_continue(g.session, step);
+    REQUIRE(first.has_value());
+    CHECK(first->ask);
+    CHECK(app::run_to_continue(g.session, {}).value_or(app::RunToContinue{}).ask);  // also without a save beside them
+    // Whichever he takes: it goes on by itself from now on, and the other one is not asked about.
+    for (const std::uint32_t seed : {1U, 2U}) {
+        CAPTURE(seed);
+        g.session.options.declined_states.clear();
+        app::yes_to_run(g.session, run_of_seed(g, seed), step);
+        const auto found = app::run_to_continue(g.session, step);
+        REQUIRE(found.has_value());
+        CHECK(found->run.file.last().seed == seed);
+        CHECK_FALSE(found->ask);
+    }
+    // The other one is played on, and the clock was wrong again: a new question.
+    move_time(run_of_seed(g, 1).path, -26 * kYear);
+    const auto again = app::run_to_continue(g.session, step);
+    REQUIRE(again.has_value());
+    CHECK(again->ask);
+}
+
+TEST_CASE("campaign runs: an earlier try at a map that is played on has the save that counts (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-try");
+    campaign::Run second = g.session.campaign->run;
+    second.attempts = 2;
+    note(g, second, {.turn = true});
+    REQUIRE(app::stored_runs(g.session).front().file.last().attempts == 2);
+    CHECK(app::save_of_run(g.session, app::stored_runs(g.session).front().file).empty());
+    REQUIRE(app::end_turn(g.session).empty());  // the first try, loaded and played on
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const app::StoredRun run = app::stored_runs(g.session).front();
+    CHECK(run.file.last().attempts == 1);
+    CHECK(app::save_of_run(g.session, run.file).filename() == "SAVE10.omsave");
+}
+
+TEST_CASE("campaign runs: the run played last goes on, not the one whose file changed last (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-last");
+    REQUIRE(app::end_turn(g.session).empty());  // run A stands at its first map
+    const std::uint32_t a = g.session.campaign->run.seed;
+    move_time(run_of_seed(g, a).path, std::chrono::hours{-3});
+    note(g, at_ending(g, a + 1));  // run B is begun
+    move_time(run_of_seed(g, a + 1).path, std::chrono::hours{-1});
+    REQUIRE(app::stored_runs(g.session).front().file.last().seed == a + 1);
+    app::forget_way(g.session);
+    g.session.own_files = std::make_shared<app::OwnFiles>();  // A is loaded again
+    put_campaign(g.session, patient());                       // as it was, without its end in two turns
+    g.session.campaign = [&] {
+        auto same = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        same->run.sha256 = run_of_seed(g, a).file.last().sha256;
+        return same;
+    }();
+    app::note_played_turn(g.session);
+    CHECK(app::stored_runs(g.session).front().file.last().seed == a);
+    // Once for each game loaded: the turns after it write nothing.
+    const auto time = fs::last_write_time(run_of_seed(g, a).path);
+    app::note_played_turn(g.session);
+    CHECK(fs::last_write_time(run_of_seed(g, a).path) == time);
+}
+
+TEST_CASE("campaign runs: an old ending that is only read again ends no run that goes on (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-old-ending");
+    note(g, at_ending(g, 1));
+    note(g, at_second(g, 1));                 // the last map is played once more
+    note(g, at_ending(g, 1), {.go = false});  // and its old end is read
+    app::note_finished(g.session, at_ending(g, 1));
+    CHECK(app::can_go_on(run_of_seed(g, 1)));
+    CHECK(run_of_seed(g, 1).file.last().station == "second");
+    note(g, at_ending(g, 1));
+    app::note_finished(g.session, at_ending(g, 1));
+    CHECK_FALSE(app::can_go_on(run_of_seed(g, 1)));
+}
+
+TEST_CASE("campaign runs: a map with turns and without a save is no going on beside another save (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-no-save");
+    note(g, at_second(g, 1), {.begins = true});
+    REQUIRE(app::run_to_continue(g.session, slot_step(g)).has_value());  // it has only begun: nothing is lost
+    note(g, at_second(g, 1), {.turn = true});
+    CHECK(run_of_seed(g, 1).file.played);
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
+    CHECK(app::run_to_continue(g.session, {}).has_value());
+    note(g, at_second(g, 1), {.begins = true});
+    CHECK_FALSE(run_of_seed(g, 1).file.played);
+}
+
+TEST_CASE("campaign runs: a full disk takes no old run for a new one (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-full-many");
+    for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+        note(g, at_ending(g, seed));
+    }
+    {
+        const DiskFullAfter disk(100);
+        note(g, at_ending(g, 21));
+    }
+    CHECK(app::stored_runs(g.session).size() == 20);
+    note(g, at_ending(g, 21));
+    CHECK(app::stored_runs(g.session).size() == 20);
+    (void)run_of_seed(g, 21);
+}
+
+TEST_CASE("campaign runs: a new number is one that every reader takes and no file has (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-number");
+    campaign::Run run = at_ending(g, 1);
+    note(g, run);
+    CHECK(app::free_number(g.session, run) == 1);
+    run.again = 2147483647;  // a file of somebody else's
+    note(g, run);
+    run.again = 1;
+    note(g, run);
+    const fs::path first = run_of_seed(g, 1).path;
+    std::ofstream(first, std::ios::binary | std::ios::trunc) << "of a newer program";
+    run.again = 0;
+    const std::uint32_t next = app::free_number(g.session, run);
+    CHECK(next == 2);
+    run.again = next;
+    CHECK(campaign::parse_run(campaign::run_lines(run)).has_value());
+}
+
+TEST_CASE("campaign runs: a run this program cannot play does not stand in the way of a save (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-wall");
+    note(g, at_ending(g, 1));
+    REQUIRE(app::run_to_continue(g.session, slot_step(g)).has_value());
+    app::StoredRun run = run_of_seed(g, 1);
+    run.file.files = {1, 2, 3};
+    const std::vector<std::uint8_t> bytes = campaign::write_run_file(run.file);
+    REQUIRE_FALSE(replace_file(run.path, bytes).has_value());
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
 }

@@ -73,6 +73,7 @@ TEST_CASE("run file: what is written comes back, and writes the same bytes", "[c
     CHECK(*back == file);
     CHECK(write_run_file(*back) == bytes);
     file.finished = true;
+    file.played = true;
     file.result_unread = false;
     file.current = 0;
     CHECK(*read_run_file(write_run_file(file)) == file);
