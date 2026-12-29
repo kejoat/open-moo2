@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -26,7 +27,9 @@ using namespace openmoo2;
 namespace {
 
 // Closes one screen after the other with Enter and notes what came: a clip's name, "score", "hall-of-fame".
-std::vector<std::string> run_to_the_end(app::Session& session) {
+// `look`: called with every one while it is there.
+std::vector<std::string> run_to_the_end(app::Session& session,
+                                        const std::function<void(const std::string&)>& look = {}) {
     bool finished = false;
     session.in_game = true;
     auto flow = app::open_end_of_game(session, [&finished] {
@@ -47,6 +50,9 @@ std::vector<std::string> run_to_the_end(app::Session& session) {
             seen.emplace_back(clips->current() != nullptr ? clips->current()->name() : std::string_view{"no clip"});
         } else {
             seen.emplace_back(chain->name());
+        }
+        if (look) {
+            look(seen.back());
         }
         // A film with fades goes to black before the next one or the next screen comes (#1676). The screen can be gone
         // after the key, so it is looked for anew every time.
@@ -188,6 +194,35 @@ TEST_CASE("app: the screens at the end of a game come in the original's order (n
     session.end_scores = {view(2, 300, false), view(0, 200, false)};
     CHECK(run_to_the_end(session) == Names{"ANWINFIN", "GENWINFN", "score", "score", "hall-of-fame",  //
                                            "ANWINFIN", "GENWINFN", "score", "score", "hall-of-fame"});
+
+    // The file at every step (#2180): Classic writes a score when its message is closed, as the original (seen
+    // 2026-12-29), the Remake when the page opens. During a film nobody's score stands there yet.
+    const std::filesystem::path root = test::unique_root("moo2-hall-steps");
+    for (const bool classic : {true, false}) {
+        INFO("classic " << classic);
+        session.game_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        session.hall_file = app::hall_file_in(root / (classic ? "classic" : "remake"), classic);
+        std::filesystem::create_directories(session.hall_file.parent_path());
+        session.default_hall.reset();
+        end.ending = ui::EndingCase::antaran_homeworld;
+        session.game_end = end;
+        session.end_scores = {view(2, 300, false), view(0, 200, false)};
+        std::vector<std::string> steps;
+        (void)run_to_the_end(session, [&](const std::string& page) {
+            std::string scores;
+            if (std::filesystem::exists(session.hall_file)) {
+                for (const sim::HallEntry& e : app::load_hall(session.hall_file).hall.entries) {
+                    scores += e.score > 0 ? " " + std::to_string(e.score) : "";
+                }
+            }
+            steps.push_back(page + scores);
+        });
+        const std::string first = classic ? "score" : "score 300", second = classic ? "score 300" : "score 200 300";
+        CHECK(steps == Names{"ANWINFIN", "GENWINFN", first, first, "hall-of-fame 300",  //
+                             "ANWINFIN 300", "GENWINFN 300", second, second, "hall-of-fame 200 300"});
+    }
+    session.hall_file.clear();
+    session.game_mode = save::SidecarMode::classic;
 
     // A score below the table has no message box; the table here is empty, so only a negative score is below it.
     end.ending = ui::EndingCase::no_human_left;

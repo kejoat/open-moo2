@@ -5179,9 +5179,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
     const ui::EndPageKeys keys = classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key;
     // One round per empire of the score list: the ending clips (docs/re/videos.md "Endings"), its score screen, the
     // table. Only the invaders' home star can have several, also computer empires (docs/re/hall-of-fame.md section 1).
-    LoadedHall loaded = load_hall(session.hall_file, session.default_hall);
-    sim::HallOfFame& hall = loaded.hall;
-    std::vector<HallScore> entered;
+    // Shared by the pages: a score goes into the file when its page is there, not while a film still runs (#2180).
+    const auto hall = std::make_shared<HallAtTheEnd>(session.hall_file, session.default_hall);
     for (const sim::ScoreView& view : scores) {
         // The clips need a sound sink.
         if (end.ending && session.audio_sink != nullptr) {
@@ -5196,51 +5195,62 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
                 });
             }
         }
-        // The score enters the hall of fame first: the original does it before the message that follows the first
-        // click.
-        sim::HallEntry entry;
-        entry.leader = view.leader;
-        entry.score = static_cast<std::int16_t>(view.parts.score);
-        entry.race = static_cast<std::int16_t>(view.race);
-        entry.difficulty = static_cast<std::uint8_t>(std::clamp(view.difficulty, 0, 4));
-        entry.race_name = view.race_name;
-        const sim::HallOfFame::Outcome outcome = hall.insert(entry, view.cheated);
-        entered.push_back({.entry = entry, .cheated = view.cheated});
-        OPENMOO2_LOG_INFO("app", "hall of fame: empire {} scored {}: {}", view.empire, entry.score,
-                          outcome.inserted ? "entered" : "not entered");
-        std::string message;
-        if (outcome.message == sim::HallMessage::cheated) {
-            message = (*score_art)->cheat_message;
-        } else if (outcome.message != sim::HallMessage::none) {
-            const std::string& format =
-                outcome.message == sim::HallMessage::best ? (*score_art)->best_message : (*score_art)->good_message;
-            message = format_game_text(format, std::array<FormatArg, 1>{std::string_view{view.leader}});
+        const auto outcome = std::make_shared<sim::HallOfFame::Outcome>();
+        const auto enter = [hall, outcome, view, classic, art = *score_art]() -> std::string {
+            sim::HallEntry entry;
+            entry.leader = view.leader;
+            entry.score = static_cast<std::int16_t>(view.parts.score);
+            entry.race = static_cast<std::int16_t>(view.race);
+            entry.difficulty = static_cast<std::uint8_t>(std::clamp(view.difficulty, 0, 4));
+            entry.race_name = view.race_name;
+            const HallScore score{.entry = entry, .cheated = view.cheated};
+            *outcome = classic ? hall->place(score) : hall->enter(score);
+            OPENMOO2_LOG_INFO("app", "hall of fame: empire {} scored {}: {}", view.empire, entry.score,
+                              outcome->inserted ? "entered" : "not entered");
+            if (outcome->message == sim::HallMessage::cheated) {
+                return art->cheat_message;
+            }
+            if (outcome->message == sim::HallMessage::none) {
+                return {};
+            }
+            return format_game_text(outcome->message == sim::HallMessage::best ? art->best_message : art->good_message,
+                                    std::array<FormatArg, 1>{std::string_view{view.leader}});
+        };
+        // The original gives the score its place at the first click and writes the file when the message is closed, so
+        // whoever ends the program before has no line in the table (docs/re/hall-of-fame.md section 4). In the Remake
+        // it stands there as soon as the page shows it.
+        stages.push_back([view, art = *score_art, hall, outcome, enter, keys,
+                          classic]() -> std::unique_ptr<ui::Screen> {
+            hall->page_opens();
+            if (!classic) {
+                return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, enter(), keys);
+            }
+            const auto leave = [hall, outcome] {
+                *outcome = hall->save();
+                return ui::Transition::pop();
+            };
+            auto page = std::make_unique<ui::ScoreScreen>(view, art, leave, std::string{}, keys);
+            page->set_entering(enter);
+            return page;
+        });
+        stages.push_back([&session, hall, outcome, art = *hall_art, keys]() -> std::unique_ptr<ui::Screen> {
+            sim::HallOfFame shown = hall->hall();  // the file keeps the names of the data
+            show_names(session, shown);
+            const ui::HallGlow glow = outcome->inserted ? ui::HallGlow(outcome->place, 0) : ui::HallGlow{};
+            return std::make_unique<ui::HallScreen>(std::move(shown), art, std::function<ui::Transition()>{}, keys,
+                                                    glow);
+        });
+    }
+    // Told when the pages of the end are over: what could not be saved, and why nobody else stands in the table.
+    finish = [&session, hall, finish = std::move(finish)] {
+        if (!hall->finish()) {
+            session.file_notices.add(FileNotice::Kind::hall_not_saved, hall->in_the_way());
         }
-        stages.push_back([view, art = *score_art, message, keys]() -> std::unique_ptr<ui::Screen> {
-            return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, message, keys);
-        });
-        const ui::HallGlow glow = outcome.inserted ? ui::HallGlow(outcome.place, 0) : ui::HallGlow{};
-        sim::HallOfFame shown = hall;  // the file keeps the names of the data
-        show_names(session, shown);
-        stages.push_back([hall = std::move(shown), art = *hall_art, keys, glow]() -> std::unique_ptr<ui::Screen> {
-            return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys, glow);
-        });
-    }
-    // The Remake's first score waits for the HOF.M2 it is copied from: then that is the file somebody holds.
-    const std::filesystem::path in_the_way = loaded.unread ? loaded.held : session.hall_file;
-    if (!loaded.damaged.empty()) {  // why nobody else stands in it; told when the pages of the end are over
-        finish = [&session, damaged = loaded.damaged, finish = std::move(finish)] {
-            session.file_notices.add(FileNotice::Kind::hall_damaged, damaged);
-            return finish ? finish() : ui::Transition::pop();
-        };
-    }
-    if (!save_hall(session.hall_file, std::move(loaded), entered)) {
-        // Told when the pages of the end are over.
-        finish = [&session, in_the_way, finish = std::move(finish)] {
-            session.file_notices.add(FileNotice::Kind::hall_not_saved, in_the_way);
-            return finish ? finish() : ui::Transition::pop();
-        };
-    }
+        if (!hall->damaged().empty()) {
+            session.file_notices.add(FileNotice::Kind::hall_damaged, hall->damaged());
+        }
+        return finish ? finish() : ui::Transition::pop();
+    };
     session.in_game = false;  // slot 10 keeps the game from before its end, as in the original (#1130)
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScreenChain>(std::move(stages), std::move(finish))};
 }

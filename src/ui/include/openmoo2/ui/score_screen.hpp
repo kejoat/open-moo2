@@ -115,6 +115,8 @@ class ScoreScreen final : public Screen {
 public:
     ScoreScreen(sim::ScoreView view, std::shared_ptr<const ScoreArt> art, std::function<Transition()> next = {},
                 std::string message = {}, EndPageKeys keys = EndPageKeys::any_key);
+    // Called once, at the first input that goes on: gives the score its place, and returns the message, empty = none.
+    void set_entering(std::function<std::string()> enter) { enter_ = std::move(enter); }
     [[nodiscard]] std::string_view name() const noexcept override { return "score"; }
     // The message lies over the score.
     [[nodiscard]] std::int64_t shown_page() const override { return message_open_ ? 1 : 0; }
@@ -137,6 +139,7 @@ private:
     ScorePlaces places_{};
     render::Framebuffer8 background_{};  // for a canvas larger than 640x480, made when first drawn
     std::function<Transition()> next_;
+    std::function<std::string()> enter_{};
     std::string message_;
     EndPageKeys keys_ = EndPageKeys::any_key;
     bool message_open_ = false;

@@ -9,7 +9,7 @@ Rules and numbers of the score: [`council.md`](council.md) section 9. Clips: [`v
 
 The turn routine's end check ([`council.md`](council.md) section 6) hits; for the outcome the original plays its
 clips (the remake: `ui::ending_steps`), then runs the score routine for the empire named by the check (`score_screen`
-0x9F712): it builds the score screen, shows it and waits for a click (*live*), enters the score into the hall of fame,
+0x9F712): it builds the score screen, shows it and waits for a click (*live*), gives the score its place in the hall of fame,
 shows one message in a box over the score screen (the box of the planets list's warnings, *live*; a text of seven lines or more stands there in font 3, below) and, after the next
 click, the hall of fame table; a last click ends it and the game returns to the main menu. The box comes only when the score
 enters the table; a score below every entry goes from the page straight to the table. The remake builds the same
@@ -110,7 +110,7 @@ the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text 
 
 ## 4. The file `HOF.M2` (static + live)
 
-452 bytes in the game folder (the original writes it when the score screen ends; it was found there after a run):
+452 bytes in the game folder (when it is written: "When the file changes" below):
 word 0x82 (the marker), 10 leader names (20 bytes each, from +2), 10 score words (+202), 10 race words (+222),
 10 difficulty bytes (+242), 10 race names (20 bytes each, +252). The table is kept in ascending score order
 (a load sorts it through the C library's sort; of two equal scores the one that stood first stays first, because the comparison asks for the old place then, 0x9F47A (*verified* 2026-12-24, oracle, three tables with equal scores); the remake uses a stable
@@ -136,6 +136,23 @@ below every entry changes nothing. The message after the first click is H string
 best entry (a new best), else 40; both take the leader's name. With a set cheat byte (player +0xE69) nothing is entered and the box
 shows H string 23 instead (*live* 2026-12-23). The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
 
+**When the file changes** (*verified* 2026-12-29, English 1.31, prepared saves, the file read twenty times a second through an end of the game; #2180). Two winners at the invaders'
+home, so two rounds of films, page, box and table:
+
+| Moment | With a `HOF.M2` | Without one |
+|---|---|---|
+| the films | unchanged | none |
+| the page opens (the last film is over) | unchanged | the ten made-up entries are written, the highest first |
+| mouse button down and up on the page, the box opens | unchanged | unchanged |
+| **the box is closed, the table opens** | **the score stands in the file** | **the same**, in place of the best made-up entry |
+| the table is closed, the films of the next empire | unchanged | unchanged |
+| the box of the next empire is closed | its score, too | the same; the table was loaded in between, so the lowest entry drops now |
+
+After a cheat code nothing is written (without a file the made-up table is, when the page opens). So whoever ends the program in a film, at the page or at the box has no line in the
+table; seen with the emulator ended at the page and at the box, with a file and without.
+Classic does the same (`app::HallAtTheEnd`: `page_opens`, `place`, `save`), but its file holds the first score's table already in rank order, where the original leaves
+that to the next load. In the **Remake** the score stands in the file as soon as its page is seen: closing the window there does not lose it, and in a film nobody finds a score that no page has shown.
+
 **Our files** (`app/hall_store.*`), in the user's folder, in `userdata` in portable mode, or beside a named configuration file (headless runs without a settings file
 keep the table in memory only). Each mode has its own (S145, #1313):
 
@@ -148,7 +165,8 @@ keep the table in memory only). Each mode has its own (S145, #1313):
   Classic get into the Remake. That the file is there says that it is done; whoever deletes it gets a new copy of `HOF.M2`.
 - When it cannot be made (no room, `HOF.M2` held by another program) the Remake shows what it could read, and it is tried again the next time. Classic writes no made-up table
   until it is done. A score of Classic is written all the same: then it comes into both tables, which is better than losing it.
-- Two programs at once: the file is only made where none is (`create_file`, `core/safe_file.hpp`), so nobody replaces a table the other one has just made.
+- Two programs at once: the file is only made where none is (`create_file`, `core/safe_file.hpp`), so nobody replaces a table the other one has just made. Whoever enters a score holds the folder
+  (`core/folder_lock.hpp`, as with saves and settings) and enters it in the table that is in the file then, so both scores stay when two games end at the same time (#2174).
 - A write of Classic's made-up table that failed is tried again at the next look.
 - The Remake says once a run that its table, or the `HOF.M2` it wants to copy, is damaged (#1729); Classic says nothing, as the original.
 - A damaged `HOF.M2` is not copied; it stays for Classic, which keeps it as `HOF-old.M2`.
