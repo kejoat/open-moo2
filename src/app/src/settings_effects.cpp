@@ -327,9 +327,7 @@ void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_
                 s.door->mark(s, {.kind = ScreenMark::Kind::colonists_back, .number = colony, .value = *now});
                 return;
             }
-            auto next = std::make_shared<save::SaveFile>(*s.save);
-            put_back(*next, *now);
-            s.save = std::move(next);
+            mark_again([put_back, from = *now](save::SaveFile& game) { put_back(game, from); })(s);
         });
 }
 

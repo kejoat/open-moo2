@@ -1222,23 +1222,24 @@ TEST_CASE("one door: the colonists left in hand are found again after an undo (#
     TwoTables t(test::make_galaxy_data("openmoo2-one-door-hand"), 2, {1});
     auto next = std::make_shared<save::SaveFile>(*t.host->save);
     sim::TurnState state = state_of(*next);
-    int colony = 0;
-    while (state.colonies.i8(colony, 0) != 1) {
-        ++colony;
-    }
-    const std::uint32_t kind = state.colonies.u32(colony, kPeopleList) & 0x7FU;
-    state.colonies.w8(colony, kPeople, 3);
-    for (int k = 0; k < 3; ++k) {  // two farmers and a worker
-        state.colonies.w32(colony, kPeopleList + 4 * k, kind | 0x200U | (k == 2 ? 1U << 7 : 0U));
+    for (int colony = 0; colony < state.num_colonies; ++colony) {  // two farmers and a worker in each of his colonies
+        const std::uint32_t kind = state.colonies.u32(colony, kPeopleList) & 0x7FU;
+        for (int k = 0; k < 3 && state.colonies.i8(colony, 0) == 1; ++k) {
+            state.colonies.w8(colony, kPeople, 3);
+            state.colonies.w32(colony, kPeopleList + 4 * k, kind | 0x200U | (k == 2 ? 1U << 7 : 0U));
+        }
     }
     REQUIRE_FALSE(save::apply_turn_state(*next, state, "one door").has_value());
     t.host->save = std::move(next);
-    const auto place = static_cast<std::uint16_t>(colony);
-    app::calculate_colony(*t.host, place);
     const std::uint16_t his = sits_with_colony(t);
     app::Session& guest = t.player(1);
-    const auto left = save::with_colonists_put_back(*t.host->save, *app::play_rules(*t.host), 1, place, 2, "one door");
+    app::calculate_colony(guest, his);
+    // The colony has another number in the game.
+    const std::uint16_t place = save::colony_of_game(t.host->person_numbers.at(1), *t.host->save, his).value();
+    const auto start = t.host->save;
+    const auto left = save::with_colonists_put_back(*start, *app::play_rules(*t.host), 1, place, 2, "one door");
     REQUIRE(left.has_value());
+    REQUIRE(left->colonies[place].raw != start->colonies[place].raw);
     REQUIRE(
         app::issue_command(guest, {.player = 1, .order = sim::MoveColonists{.colony = his, .pop = 0, .job = 1}}).ok());
     guest.undo.observe(guest);
