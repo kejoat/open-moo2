@@ -65,6 +65,7 @@ mkdir -p "$VCPKG_DOWNLOADS" "$VCPKG_DEFAULT_BINARY_CACHE"
 vcpkg_opts="--x-buildtrees-root=$dir/vcpkg-buildtrees;--x-packages-root=$dir/vcpkg-packages"
 
 if [[ "$action" == all || "$action" == configure ]]; then
+    [[ "$(uname -s)" == Linux ]] && bash "$repo/scripts/pipewire_archive.sh" "$VCPKG_DOWNLOADS"  # its server packs it differently now
     preload=()
     # WSL on a Windows drive: Windows (e.g. Defender's on-access scan) briefly holds files vcpkg has just written, so
     # its renames of extracted sources fail at random with "Permission denied". A small LD_PRELOAD shim retries them
