@@ -70,11 +70,12 @@ bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
     });
 }
 
-// With "turn wait" off, a quiet turn goes on by itself.
+// With "turn wait" off, a quiet turn goes on by itself; not one that has just stopped a run, whose note says why.
 void arm_next_turn(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
-    if (session.options.turn_wait || session.game_end || campaign_map_ended(session) || !session.save ||
-        galaxy == nullptr || galaxy->has_start_prompt() || !quiet_turn(session, galaxy->view())) {
+    if (session.options.turn_wait || !session.run.note_english.empty() || session.game_end ||
+        campaign_map_ended(session) || !session.save || galaxy == nullptr || galaxy->has_start_prompt() ||
+        !quiet_turn(session, galaxy->view())) {
         return;
     }
     galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return show_note(session, self); });
