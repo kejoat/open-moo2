@@ -167,7 +167,8 @@ TEST_CASE("remake save: the records of the empires come back, and an older progr
           "[save][remake][record]") {
     const std::vector<std::string> lines{"@0", "since 0", "0 5 10 3 2 8 1 5", "1 6 11 3 2 8 1 5", "planets 4 9"};
     RemakeSave r = game({});
-    CHECK(std::ranges::search(written(r), std::string_view{"stat"}).empty());  // without them no section
+    const Bytes without = written(r);
+    CHECK(std::ranges::search(without, std::string_view{"stat"}).empty());  // without them no section
     r.statistics = lines;
     const auto back = parse_remake_save(written(r), "r.omsave");
     REQUIRE(back.has_value());
