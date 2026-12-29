@@ -202,6 +202,7 @@ Transition AudienceScreen::request_event(const InputEvent& event) {
         if (value == -1 || value == -2) {  // the page before or the next one
             pick_page_ += value == -2 ? 1 : static_cast<std::size_t>(-1);
             fill_pick_page(true);
+            other_line_ += i < page_values_.size() && page_values_[i] == value ? 0 : 1;
             return Transition::stay();
         }
         return answer_request(value >= 0, static_cast<std::uint16_t>(std::max(value, 0)));
