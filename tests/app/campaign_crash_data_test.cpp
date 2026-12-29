@@ -344,8 +344,9 @@ TEST_CASE("campaign crash: after any write Continue and Go on lead to the furthe
             test::StoryProgram p{dir, folder};
             const auto runs = app::stored_runs(p.session);
             const auto open = std::ranges::find_if(runs, app::can_go_on);
-            if (open != runs.end() && snap.file.starts_with("RUN")) {
-                CHECK(open->file.last().again == snap.played);
+            const bool of_played = open != runs.end() && open->file.last().again == snap.played;
+            CHECK((of_played || open == runs.end() || !snap.file.starts_with("RUN")));
+            if (of_played) {  // else the first turn of the new run has not ended, and it has no file yet
                 p.stack.request(app::go_on_with(p.options, p.session, *open));
                 CHECK(p.top() != "confirm-box");
                 const auto place = stands(p);
