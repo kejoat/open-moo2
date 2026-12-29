@@ -1646,9 +1646,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "ihr begannen, behalten sie."},
     {"opt.newgame.post_warp_start", O, false, true, "Start with more technologies", "Start mit mehr Technologien",
      "1.31: at an average start you know six research fields. Option: every empire then also knows the technologies "
-     "that cost up to 250 research points. The other start levels stay as they are.",
+     "that cost up to 250 research points, all but one. The other start levels stay as they are.",
      "1.31: Bei einem durchschnittlichen Start kennst du sechs Forschungsgebiete. Option: Jedes Reich kennt dann auch "
-     "die Technologien, die bis zu 250 Forschungspunkte kosten. Die anderen Startstufen bleiben, wie sie sind."},
+     "die Technologien, die bis zu 250 Forschungspunkte kosten, bis auf eine. Die anderen Startstufen bleiben, "
+     "wie sie sind."},
     {"opt.newgame.race_picks_0", O, false, true, "Picks for your own race: 0", "Picks für das eigene Volk: 0",
      "1.31: a race you put together has 10 picks. Option: it has 0. Weak sides still give at most 10 back. The score "
      "counts as with 10 picks: each of them unspent adds 10 %, spending more costs nothing. Ready-made races and "

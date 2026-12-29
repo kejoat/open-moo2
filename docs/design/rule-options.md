@@ -109,7 +109,7 @@ Every step other than the original's is an `opt.galaxy.*` id of the registry; th
 ordinary switch in the Rules window; while it is on, the row of the monsters is dimmed and keeps its step.
 
 **`opt.newgame.post_warp_start`** (Remake only, in no preset): at an *average* start every empire also knows the
-technologies up to 250 research points, 5 of them only with Tactical Combat on, and four research fields get the state
+technologies up to 250 research points but one (app 66, field 4: the list taken from 1.40b23 lacks it), 5 of those it adds only with Tactical Combat on, and four research fields get the state
 1.40b23 gives them ([`../re/fixes-140b23.md`](../re/fixes-140b23.md), appendix). Code: `post_warp()` in
 `src/save/src/new_game_state.cpp`, after the start fleets; the ship designs are then made once more. No effect on the
 other two levels.
