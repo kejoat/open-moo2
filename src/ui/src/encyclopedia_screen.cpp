@@ -29,6 +29,8 @@ constexpr std::int32_t kLeastSide = 200;
 constexpr std::int32_t kLeastText = 290;
 constexpr std::int32_t kSidePercent = 36;     // of what the list leaves
 constexpr std::int32_t kMostPicture = 2;      // times its size
+constexpr std::int32_t kListEdge = 6;         // from the left edge of the field to the search
+constexpr std::int32_t kListIndent = 21;      // the names of the list behind the arrow
 constexpr std::int32_t kLinkIndent = 14;      // of a link behind its sign
 constexpr std::int32_t kLeastAreaSpace = 10;  // between the words of two areas
 constexpr std::int32_t kMostAreaSpace = 100;
@@ -196,20 +198,24 @@ EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& 
     }
     l.rule_y = at.y + kBookRow + 4;
     const std::int32_t top = l.rule_y + 10;
-    // The search and the list over the whole height, the scroll bar at the outer edge.
-    l.entry_bar = {field.x + 4, 0, kScrollBarWidth, 0};
-    l.search = {l.entry_bar.x + kScrollBarWidth + 6, top, std::clamp(words.name + 2, 100, std::max(field.w / 4, 168)),
-                kBookRow};
+    // The search over the whole width of the column, below it the list with its scroll bar beside the page.
+    const std::int32_t left = field.x + kListEdge;
+    const std::int32_t names = std::clamp(words.name + 2, 100, std::max(field.w / 4, 168));
+    l.list.x = left + kListIndent;
+    l.list.w = names;
+    l.entry_bar.x = l.list.x + l.list.w + 5;
+    l.entry_bar.w = kScrollBarWidth;
+    const std::int32_t divider = l.entry_bar.x + kScrollBarWidth + 3;
+    l.search = {left, top, divider - 6 - left, kBookRow};
     const std::int32_t list_top = l.search.y + kBookRow + 7;
     l.list_rows = static_cast<std::size_t>((bottom - 4 - list_top) / kBookRow);
-    l.list = {l.search.x, list_top, l.search.w, static_cast<std::int32_t>(l.list_rows) * kBookRow};
-    l.entry_bar.y = l.list.y;
-    l.entry_bar.h = l.list.h;
+    l.list.y = l.entry_bar.y = list_top;
+    l.list.h = l.entry_bar.h = static_cast<std::int32_t>(l.list_rows) * kBookRow;
     // The page; the rest of a wide canvas is the third column.
     l.page_rows = static_cast<std::size_t>((bottom - 6 - top) / kBookLine);
     const std::int32_t page_h = static_cast<std::int32_t>(l.page_rows) * kBookLine;
     l.page_bar = {right - kScrollBarWidth - 4, top, kScrollBarWidth, page_h};
-    const std::int32_t page_x = l.list.x + l.list.w + kGutter;
+    const std::int32_t page_x = divider + kGutter / 2 + 1;
     const std::int32_t width = l.page_bar.x - 8 - page_x;
     const std::int32_t text = std::min(width - std::max(width * kSidePercent / 100, kLeastSide) - kGutter, kMostText);
     l.page = {page_x, top, text >= kLeastText ? text : width, page_h};
@@ -622,9 +628,8 @@ std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) con
 }
 
 render::Rect EncyclopediaScreen::list_line(std::size_t visible) const noexcept {
-    const std::int32_t left =
-        list_scroll_.scrolls() ? layout_.entry_bar.x + layout_.entry_bar.w : layout_.panel.list().x;
-    const std::int32_t right = divider_of(layout_.page);
+    const std::int32_t left = layout_.panel.list().x;
+    const std::int32_t right = list_scroll_.scrolls() ? layout_.entry_bar.x : divider_of(layout_.page);
     return {left, layout_.list.y + static_cast<std::int32_t>(visible) * kBookRow, right - left, kBookRow};
 }
 
@@ -963,6 +968,10 @@ void EncyclopediaScreen::draw(Surface& surface) {
     const std::int32_t typed =
         layout_.search.x + painter.text(book_look::kDim, {layout_.search.x, layout_.search.y}, kFind.in(language_));
     query_at_ = {typed + 4, layout_.search.y};
+    // The line of the field shows how much room there is.
+    surface.pixels().fill_rect(
+        {query_at_.x - 1, layout_.search.y + 11, layout_.search.x + layout_.search.w - query_at_.x + 1, 1},
+        painter.colour(book_look::kNotYet.body));
     draw_typed_line(painter, book_look::kValue, {query_at_, layout_.search.x + layout_.search.w - query_at_.x}, query_,
                     edit_);
     // The chosen area is lit and has a line below its word, so that it is seen without its colour, too.
