@@ -857,6 +857,11 @@ For players: "Leave, go on, begin again" on the page about campaigns. The rule: 
 `campaign/run_file.hpp`: magic, version, then `META` (who plays, where he stands, whether the result before it was read, whether a turn was played there, whether the ending was read), `CAMP` (every station he has reached, each with the lines a save has in its `CAMP`, and the names
 of the map before it, for the story may name them), `CDEF` (the author's files) and `SUMS`. It is written beside and renamed; another program that has written there since loses nothing, for the stations of both are joined.
 
+**The letters of its names** (#2149): one line `letters <language>,<language>,...` in `META` says in which data's signs the ruler and the own race are, then the names behind each station
+([`data-language.md`](data-language.md) "Names in a game"). Whoever reads the file (`stored_runs`, `change_way`) turns them into the signs of the open data, so a run goes on with the right letters with other data, also
+at another player's. A file from before this line, one that such a version has written again, and a name whose language is `unknown` stay as they are, and the next map then says `names unknown`, too. The form of the file is the
+same: older versions pass over the line.
+
 A file of more than 16 MB, which the reader refuses, is not written; the one before stays.
 
 **All stations stay.** The file is no line but a set: an older save that goes another way adds its stations and takes none. `current` says where he stands. Two states are the same visit when they came there with the same results,

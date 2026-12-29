@@ -90,6 +90,37 @@ int worth(const StoredRun& run) {
     return run.file.finished ? 0 : campaign::has_history(run.file.last()) ? 2 : 1;
 }
 
+// Every name of a run whose language its file says, in the signs of the open data (#2149). All that reads a file of a
+// run takes it like this, so the names of two states can be joined, shown and given to the next map.
+campaign::RunFile in_open_letters(const Session& session, campaign::RunFile file) {
+    const auto open = names_shown(session);
+    if (!open) {
+        return file;
+    }
+    const auto turn = [&open](std::optional<DataLanguage>& letters, const std::vector<std::string*>& names) {
+        if (!letters || *letters == *open) {
+            return;
+        }
+        for (std::string* name : names) {
+            *name = render::turned_name(*name, *letters, *open);
+        }
+        letters = open;
+    };
+    turn(file.letters, {&file.ruler, &file.race_name});
+    for (campaign::Entrance& e : file.entrances) {
+        std::vector<std::string*> names;
+        for (campaign::NamesBehind::Empire& m : e.behind.empires) {
+            names.push_back(&m.ruler);
+            names.push_back(&m.race);
+        }
+        for (campaign::NamesBehind::Star& s : e.behind.stars) {
+            names.push_back(&s.name);
+        }
+        turn(e.behind.letters, names);
+    }
+    return file;
+}
+
 // `fresh` is there now: with more than kMostRuns the least of the others goes. One that cannot be read never does.
 void make_room(const Session& session, const fs::path& fresh) {
     std::vector<StoredRun> runs = stored_runs(session);
@@ -146,6 +177,7 @@ void change_way(Session& session, campaign::RunFile way, bool write, bool renew,
     bool same = false;
     if (auto bytes = read_file_bytes(file, campaign::kMaxRunFile, kPatience)) {
         if (auto there = campaign::read_run_file(*bytes)) {
+            *there = in_open_letters(session, std::move(*there));  // `way` has them already
             const campaign::RunFile before = *there;
             for (campaign::Entrance& e : way.entrances) {
                 (void)campaign::take_entrance(*there, std::move(e));
@@ -174,7 +206,10 @@ CampaignSeat seat_of_game(const Session& session) {
         return {};
     }
     const save::Player& player = session.save->players.front();
-    return {.ruler = player.leader, .banner = static_cast<int>(player.raw[kBannerByte]), .race_name = player.race};
+    return {.ruler = player.leader,
+            .banner = static_cast<int>(player.raw[kBannerByte]),
+            .race_name = player.race,
+            .names_unknown = session.names_unknown};
 }
 
 bool is_remake_save(const fs::path& file) {
@@ -268,7 +303,9 @@ ui::Transition enter_stored(const Options& options, Session& session, campaign::
     session.new_game_mods = {};
     const campaign::Entrance here = file.entrances.at(file.current);
     const bool unread = file.result_unread;
-    const CampaignSeat seat{.ruler = file.ruler, .banner = file.banner, .race_name = file.race_name};
+    // A run whose letters nobody knows gives the next map names whose letters nobody knows, never a wrong language.
+    const CampaignSeat seat{
+        .ruler = file.ruler, .banner = file.banner, .race_name = file.race_name, .names_unknown = !file.letters};
     session.story_names = names_as_game(here.behind, seat.ruler, date_behind(**package, here.run));
     session.campaign_way = std::make_shared<const CampaignWay>(CampaignWay{std::move(file), on_disk});
     OPENMOO2_LOG_INFO("app", "campaign {}: the run goes on at {}", here.run.campaign, here.run.station);
@@ -358,7 +395,8 @@ std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun
                          : Expected<campaign::RunFile, campaign::RunFileError>{
                                Unexpected<campaign::RunFileError>{{.text = bytes.error().text()}}};
         if (run) {
-            out.push_back({.path = file, .file = std::move(*run), .written = written_at(file)});
+            out.push_back(
+                {.path = file, .file = in_open_letters(session, std::move(*run)), .written = written_at(file)});
             continue;
         }
         OPENMOO2_LOG_WARN("app", "campaign: {} is not read and stays as it is: {}", log::path_str(file),
@@ -383,6 +421,7 @@ campaign::NamesBehind names_of_map(const Session& session, const campaign::Run& 
         run.results.size() <= session.campaign->run.results.size()) {
         return out;
     }
+    out.letters = names_written(session);
     const save::SaveFile& game = *session.save;
     const campaign::Map& map = session.campaign->station().map;
     const std::size_t empires = std::min({map.empires.size(), game.players.size(), campaign::kMostEmpiresBehind});
@@ -447,6 +486,7 @@ void note_station(Session& session, const campaign::Package& package, const camp
     way.ruler = seat.ruler;
     way.banner = seat.banner;
     way.race_name = seat.race_name;
+    way.letters = seat.names_unknown ? std::nullopt : names_shown(session);
     const auto change = [&](campaign::RunFile& file, bool there) {
         const std::size_t at = campaign::take_entrance(file, {.run = run, .behind = note.behind});
         if (!note.go && there && at != file.current) {
