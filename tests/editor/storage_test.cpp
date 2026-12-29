@@ -753,3 +753,41 @@ TEST_CASE("editor storage: the note of a writing never holds the script of an ol
     CHECK(note->after.files == without.files);
     CHECK_FALSE(fs::exists(place.copies / "unfinished" / "script"));
 }
+
+// A campaign folder of somebody else must not lead the program into another folder (#2357).
+TEST_CASE("editor storage: links in the folder of a campaign are not followed", "[editor][campaign][files]") {
+    const Place place("links");
+    const fs::path other = place.folder.parent_path() / "other";
+    write(other / "campaign.json", test::small_campaign());
+    write(other / "text" / "en.json", test::small_texts());
+    CHECK_FALSE(campaign::is_link(place.folder / kMainFile));
+    CHECK_FALSE(campaign::is_link(place.folder / "text"));
+    CHECK_FALSE(campaign::is_link(place.folder / "gone"));
+    auto opened = place.open();
+    change_both(opened.document, 4);
+
+    std::error_code ec;
+    const auto refused = [&](std::string_view name) {
+        INFO(name);
+        for (const bool german : {false, true}) {
+            const auto files = campaign::read_folder(place.folder, german);
+            REQUIRE_FALSE(files);
+            CHECK(files.error().starts_with(name));
+            CHECK(files.error().find(german ? "Verknüpfung" : "is a link") != std::string::npos);
+        }
+        CHECK_FALSE(Storage::open(place.folder, place.copies));
+        CHECK(opened.storage.save(opened.document, kMorning).state == State::failed);
+        CHECK(on_disk(other) == as_disk(test::small_files()));  // nothing was written behind the link
+    };
+    fs::remove_all(place.folder / "text");
+    fs::create_directory_symlink(other / "text", place.folder / "text", ec);
+    if (ec) {
+        SKIP("this system lets the test make no link: " << ec.message());
+    }
+    refused("text");
+    fs::remove(place.folder / "text");
+    write(place.folder / "text" / "en.json", test::small_texts());
+    fs::remove(place.folder / kMainFile);
+    fs::create_symlink(other / kMainFile, place.folder / kMainFile);
+    refused(kMainFile);
+}

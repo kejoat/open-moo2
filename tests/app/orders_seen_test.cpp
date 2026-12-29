@@ -823,6 +823,11 @@ TEST_CASE("orders seen: the others read the old turns of a ship whose officer wa
         CHECK(int{save::shown_turns(both, ship, 0)} == 2);
         CHECK(int{save::shown_turns(both, ship, 1)} == 5);
         CHECK(int{save::shown_turns(both, ship, 2)} == 3);
+        for (const int viewer : {0, 1, 2}) {  // the whole table says the same as the single ship
+            std::optional<save::SaveFile> copy;
+            CHECK(save::with_held_turns(both, viewer, copy).ships[ship].trip_turns_left ==
+                  save::shown_turns(both, ship, viewer));
+        }
     }
 }
 
@@ -1017,6 +1022,27 @@ TEST_CASE("orders seen: a sold base does not show the others the goal of the shi
             CHECK(first_difference(before, everything(g)) == "");
         }
     }
+}
+
+// A save of somebody else can hold tens of thousands of these notes, and every look at the map goes through them
+// (#2355).
+TEST_CASE("orders seen: a second note about the turns of a ship is left out, as the game writes one",
+          "[app][hotseat][saves]") {
+    Game g;
+    save::SaveFile game = *g.s.save;
+    const auto line = [&](int empire, int turns, int others) {
+        return std::format("{} turns {} {} {} {}", save::full_stardate(game), g.ships[1], empire, turns, others);
+    };
+    std::vector<std::string> lines{line(1, 9, 1), line(0, 7, 0), line(1, 5, 0)};
+    const std::vector<std::string> right = lines;
+    for (int n = 0; n < 1000; ++n) {
+        lines.push_back(line(n % 2, n % 100, n % 3 == 0 ? 1 : 0));
+    }
+    save::read_before_orders(game, lines);
+    CHECK(game.before_orders.turns.size() == right.size());
+    CHECK(save::before_orders_lines(game) == right);
+    CHECK(int{save::shown_turns(game, g.ships[1], 0)} == 7);
+    CHECK(int{save::shown_turns(game, g.ships[1], 1)} == 5);
 }
 
 // A free planet of the first person's home, settled by the second one, radiated and shielded: what stands beside the
