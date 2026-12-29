@@ -820,6 +820,75 @@ TEST_CASE("one door: what may be chosen for a technology an empire asks for come
     CHECK_FALSE(app::techs_to_choose(guest, copy, kAsks).has_value());
 }
 
+// The line breaks in front of the window: TURN sits him down anew, or he would never get past the request.
+TEST_CASE("one door: TURN goes on after the line broke at a request of an empire (#2292)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-again");
+    constexpr int kAsks = 2, kWish = 50, kTechState = 0x117, kKnown = 3;
+    TwoTables t(data, 2, {1});
+    t.sit(0);
+    t.end_seat(0);
+    t.sit(1);
+    t.play_seat(1, 7);
+    t.end_seat(1);
+    t.end_turn();  // the first turn has no windows
+    t.sit(0);
+    t.end_seat(0);
+    change_both(t, [](sim::TurnState& state) {
+        state.players.w8(1, kTechState + kWish, kKnown);
+        state.players.w8(kAsks, kTechState + kWish, 0);
+        state.players.w8(1, kTechState + 71, 0);
+        state.players.w8(kAsks, kTechState + 71, kKnown);
+        for (int e = 0; e < state.num_players; ++e) {
+            state.players.w8_of(e, 0x657, 1, e == kAsks ? app::kExchangeRequest : 0);
+        }
+        state.players.w8_of(1, static_cast<int>(kTreaty), kAsks, 0);
+        state.players.w8_of(kAsks, static_cast<int>(kTreaty), 1, 0);
+        state.players.w8_of(kAsks, 0x7AF, 1, kWish);
+        state.players.w32_of(kAsks, 0x78F, 1, 0x7FFFFFFF);
+    });
+    app::Session& guest = t.player(1);
+    bool broken = false;
+    guest.door = std::make_shared<app::Door>(
+        [&](const app::Request& r) { return broken ? std::nullopt : std::optional{t.table.answer(1, r)}; },
+        sim::PlayerId{1});
+    auto map = app::take_far_seat(guest, "one door");
+    REQUIRE(map.has_value());
+    const auto turn = [&guest](ui::Screen& screen) {
+        auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(&screen);
+        REQUIRE(shown != nullptr);
+        shown->set_start_prompt({});  // the windows before are not what this is about
+        return shown->press_turn();
+    };
+    broken = true;
+    CHECK_FALSE(app::message_window(guest).has_value());
+    CHECK(guest.windows_held);
+    CHECK_FALSE(guest.data_notice.empty());
+    // Still nobody there: he is told again and stays.
+    guest.data_notice.clear();
+    CHECK(turn(**map).kind == ui::Transition::Kind::stay);
+    CHECK(guest.windows_held);
+    CHECK_FALSE(guest.data_notice.empty());
+    // The line is back: a new map, on which the windows come, and the list is there.
+    broken = false;
+    ui::Transition again = turn(**map);
+    REQUIRE(again.kind == ui::Transition::Kind::replace);
+    REQUIRE(again.next);
+    CHECK_FALSE(guest.windows_held);
+    CHECK_FALSE(guest.door->lost());
+    sim::TurnState copy = state_of(*guest.save);
+    CHECK_FALSE(app::techs_to_choose(guest, copy, kAsks).value_or(std::vector<std::uint16_t>{}).empty());
+    // The other computer was loaded meanwhile, and somebody else has the turn: the console, not the same box for ever.
+    broken = true;
+    CHECK_FALSE(app::message_window(guest).has_value());
+    broken = false;
+    t.table.take_back(1);
+    ui::Transition over = turn(*again.next);
+    REQUIRE(over.kind == ui::Transition::Kind::replace);
+    REQUIRE(over.next);
+    CHECK(over.next->name() != "galaxy-map");
+    CHECK_FALSE(guest.windows_held);
+}
+
 // The leader who speaks before an attack has no message in the game, and who attacks need not be somebody he has met.
 TEST_CASE("one door: a question of the turn brings the names its window says (#2292)", "[app][one-door]") {
     const fs::path data = test::make_galaxy_data("openmoo2-one-door-names");
@@ -893,6 +962,29 @@ TEST_CASE("one door: a question of the turn brings the names its window says (#2
     REQUIRE(copies.size() == 3);
     CHECK(known(copies[2]));
     CHECK(state_of(copies[2]).players.u8_of(kStranger, kThirdOfIt, 1) == 0);
+
+    // A star he knows nothing of has its name only in words that say it, in a speech as in a message.
+    int hidden = -1;
+    for (int s = 1; s < copies[0].star_count; ++s) {
+        hidden = copies[0].stars[static_cast<std::size_t>(s)].name.empty() ? s : hidden;
+    }
+    REQUIRE(hidden > 0);
+    const auto name_of = [hidden](const save::SaveFile& game) {
+        return game.stars[static_cast<std::size_t>(hidden)].name;
+    };
+    REQUIRE_FALSE(name_of(*t.host->save).empty());
+    constexpr int kSaysStar = 0x92;
+    tables->players.w16_of(kStranger, kStarOfIt, 1, hidden);
+    (void)hooks.battle_speech(turn, *tables, kStranger, 1, kReason);
+    (void)hooks.battle_speech(turn, *tables, kStranger, 1, kSaysStar);
+    REQUIRE(copies.size() == 5);
+    CHECK(name_of(copies[3]).empty());
+    CHECK(name_of(copies[4]) == name_of(*t.host->save));
+    for (const int message : {0x65, kSaysStar}) {
+        tables->players.w8_of(kStranger, kMessage, 1, message);
+        hooks.noncombat_lost(turn, *tables, 1);
+        CHECK(name_of(copies.back()).empty() == (message != kSaysStar));
+    }
 }
 
 // ---- the last person of a game ----
