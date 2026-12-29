@@ -466,41 +466,65 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
             }
         }
         const bool missing = only_missing(check);
-        std::string out =
-            missing
-                ? (de(l) ? std::format("Gefunden: {}, aber {} Datei(en) fehlen, ohne die das Spiel nicht läuft: {}. ",
-                                       d.edition_label, names.size(), file_list(names, 4, l))
-                         : std::format("Found: {}, but {} file(s) are missing without which the game does not run: "
-                                       "{}. ",
-                                       d.edition_label, names.size(), file_list(names, 4, l)))
-            : de(l) ? std::format(
-                          "Gefunden: {}, aber {} Datei(en) sind beschädigt: {}. Das heißt: {}. Diese Kopie ist "
-                          "keine andere Version, sondern kaputt (zum Beispiel ein abgebrochener Download oder "
-                          "eine beschädigte Datei). ",
-                          d.edition_label, names.size(), file_list(names, 4, l), reasons)
-                    : std::format(
-                          "Found: {}, but {} file(s) are damaged: {}. That means: {}. This copy is not another "
-                          "version, it is broken (for example an interrupted download or a damaged file). ",
-                          d.edition_label, names.size(), file_list(names, 4, l), reasons);
+        const bool one = names.size() == 1;
+        const std::string listed = file_list(names, 4, l);
+        std::string out;
+        if (missing && one) {
+            out = de(l) ? std::format("Gefunden: {}, aber eine Datei fehlt, ohne die das Spiel nicht läuft: {}. ",
+                                      d.edition_label, listed)
+                        : std::format("Found: {}, but one file is missing without which the game does not run: {}. ",
+                                      d.edition_label, listed);
+        } else if (missing) {
+            out = de(l) ? std::format("Gefunden: {}, aber {} Dateien fehlen, ohne die das Spiel nicht läuft: {}. ",
+                                      d.edition_label, names.size(), listed)
+                        : std::format("Found: {}, but {} files are missing without which the game does not run: {}. ",
+                                      d.edition_label, names.size(), listed);
+        } else {
+            const std::string what = one     ? std::string{de(l) ? "eine Datei ist beschädigt" : "one file is damaged"}
+                                     : de(l) ? std::format("{} Dateien sind beschädigt", names.size())
+                                             : std::format("{} files are damaged", names.size());
+            out = de(l) ? std::format(
+                              "Gefunden: {}, aber {}: {}. Das heißt: {}. Diese Kopie ist keine andere Version, "
+                              "sondern kaputt (zum Beispiel ein abgebrochener Download oder eine beschädigte "
+                              "Datei). ",
+                              d.edition_label, what, listed, reasons)
+                        : std::format(
+                              "Found: {}, but {}: {}. That means: {}. This copy is not another version, it is broken "
+                              "(for example an interrupted download or a damaged file). ",
+                              d.edition_label, what, listed, reasons);
+        }
         if (repair.complete) {
             std::string from;
             for (const std::string& f : repair.from) {
                 from += (from.empty() ? "" : "; ") + f;
             }
-            out += missing ? (de(l) ? std::format("Jede davon liegt in einer anderen Kopie der Liste ({}); der Import "
-                                                  "nimmt sie von dort.",
-                                                  from)
-                                    : std::format("Each of them is in another copy of the list ({}); the import takes "
-                                                  "them from there.",
-                                                  from))
-                   : de(l) ? std::format(
-                                 "Eine heile Kopie jeder dieser Dateien liegt in der Liste ({}); der Import "
-                                 "nimmt sie von dort. Die beschädigten Dateien werden nicht kopiert.",
-                                 from)
-                           : std::format(
-                                 "A good copy of each of these files is in the list ({}); the import takes "
-                                 "them from there. The damaged files are not copied.",
-                                 from);
+            if (missing) {
+                const std::string_view words =
+                    one ? (de(l) ? "Sie liegt in einer anderen Kopie der Liste ({}); der Import nimmt sie von dort."
+                                 : "It is in another copy of the list ({}); the import takes it from there.")
+                        : (de(l) ? "Jede davon liegt in einer anderen Kopie der Liste ({}); der Import nimmt sie von "
+                                   "dort."
+                                 : "Each of them is in another copy of the list ({}); the import takes them from "
+                                   "there.");
+                out += std::vformat(words, std::make_format_args(from));
+            } else {
+                const std::string_view words =
+                    one ? (de(l) ? "Eine heile Kopie dieser Datei liegt in der Liste ({}); der Import nimmt sie von "
+                                   "dort. Die beschädigte Datei wird nicht kopiert."
+                                 : "A good copy of this file is in the list ({}); the import takes it from there. The "
+                                   "damaged file is not copied.")
+                        : (de(l) ? "Eine heile Kopie jeder dieser Dateien liegt in der Liste ({}); der Import nimmt "
+                                   "sie von dort. Die beschädigten Dateien werden nicht kopiert."
+                                 : "A good copy of each of these files is in the list ({}); the import takes them from "
+                                   "there. The damaged files are not copied.");
+                out += std::vformat(words, std::make_format_args(from));
+            }
+        } else if (one) {
+            out += de(l) ? "Diese Kopie allein lässt sich nicht importieren. Füge eine zweite Quelle hinzu, die diese "
+                           "Datei heil hat (zum Beispiel die Disc oder eine andere Installation); sie wird dann von "
+                           "dort genommen."
+                         : "This copy cannot be imported on its own. Add a second source that has this file in good "
+                           "order (for example the disc or another install); it is then taken from there.";
         } else {
             out += de(l) ? "Diese Kopie allein lässt sich nicht importieren. Füge eine zweite Quelle hinzu, die diese "
                            "Dateien heil hat (zum Beispiel die Disc oder eine andere Installation); sie werden dann "
@@ -535,16 +559,19 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                           "itself.";
         } else if (!check.patches.empty()) {
             const std::vector<std::string>& wrong = check.patches.front().wrong;
+            const std::string what =
+                wrong.size() == 1 ? std::string{de(l) ? "eine Datei fehlt oder ist nicht die offizielle"
+                                                      : "one file is missing or is not the official one"}
+                : de(l)           ? std::format("{} Dateien fehlen oder sind nicht die offiziellen", wrong.size())
+                                  : std::format("{} files are missing or are not the official ones", wrong.size());
             out = de(l) ? std::format(
-                              "Das sieht aus wie ein offizieller Patch 1.31, aber {} Datei(en) fehlen oder sind "
-                              "nicht die offiziellen: {}. Er ist kein Spiel, und der Import legt ihn nicht über "
-                              "deine Kopie. Nimm einen unveränderten Patch.",
-                              wrong.size(), file_list(wrong, 6, l))
+                              "Das sieht aus wie ein offizieller Patch 1.31, aber {}: {}. Er ist kein Spiel, und der "
+                              "Import legt ihn nicht über deine Kopie. Nimm einen unveränderten Patch.",
+                              what, file_list(wrong, 6, l))
                         : std::format(
-                              "This looks like an official 1.31 patch, but {} file(s) are missing or are not the "
-                              "official ones: {}. It is not a game, and the import does not lay it over your "
-                              "copy. Use an unchanged patch.",
-                              wrong.size(), file_list(wrong, 6, l));
+                              "This looks like an official 1.31 patch, but {}: {}. It is not a game, and the import "
+                              "does not lay it over your copy. Use an unchanged patch.",
+                              what, file_list(wrong, 6, l));
         } else {
             out = de(l) ? "Dieses Archiv ist kein Spiel und keiner der offiziellen Patches 1.31, die das Programm an "
                           "ihren Dateien erkennt. Der Import legt es nicht über deine Kopie."
@@ -574,28 +601,43 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                     ? (de(l) ? ", zum Beispiel durch einen Patch oder eine Veränderung."
                              : ", for example from a patch or a modification.")
                     : (de(l) ? ". Fehlende Dateien: " : ". Missing files: ") + missing + " (" + names + ").";
-            out = de(l)
-                      ? std::format(
-                            "Gefunden: {}, mit Abweichungen: {} Datei(en) weichen ab oder kommen dazu{} Sprachen der "
-                            "Texte: {}. Der Import geht trotzdem; das Spiel nimmt, was passt.",
-                            d.edition_label, differ, more, language_names(d.languages, l))
-                      : std::format(
-                            "Found: {}, with differences: {} file(s) differ or are extra{} Languages of the texts: {}. "
-                            "The import still works; the game takes what fits.",
-                            d.edition_label, differ, more, language_names(d.languages, l));
+            const std::string what = differ == 1 ? std::string{de(l) ? "Eine Datei weicht ab oder kommt dazu"
+                                                                     : "one file differs or is extra"}
+                                     : de(l)     ? std::format("{} Dateien weichen ab oder kommen dazu", differ)
+                                                 : std::format("{} files differ or are extra", differ);
+            out = de(l) ? std::format(
+                              "Gefunden: {}, mit Abweichungen: {}{} Sprachen der Texte: {}. Der Import geht trotzdem; "
+                              "das Spiel nimmt, was passt.",
+                              d.edition_label, what, more, language_names(d.languages, l))
+                        : std::format(
+                              "Found: {}, with differences: {}{} Languages of the texts: {}. The import still works; "
+                              "the game takes what fits.",
+                              d.edition_label, what, more, language_names(d.languages, l));
             break;
         }
         case content::Match::incomplete:
-            out = de(l) ? std::format(
-                              "Das sieht nach {} aus, aber {} Datei(en) fehlen: {}. Ohne sie läuft das Spiel "
-                              "nicht. Füge eine weitere Quelle hinzu, die sie hat (zum Beispiel die Disc), "
-                              "oder wähle eine andere Kopie.",
-                              d.edition_label, check.missing.size(), file_list(check.missing, 4, l))
-                        : std::format(
-                              "This looks like {}, but {} file(s) are missing: {}. The game cannot run "
-                              "without them. Add another source that has them (for example the disc), or "
-                              "choose another copy.",
-                              d.edition_label, check.missing.size(), file_list(check.missing, 4, l));
+            if (check.missing.size() == 1) {
+                out = de(l) ? std::format(
+                                  "Das sieht nach {} aus, aber eine Datei fehlt: {}. Ohne sie läuft das Spiel nicht. "
+                                  "Füge eine weitere Quelle hinzu, die sie hat (zum Beispiel die Disc), oder wähle "
+                                  "eine andere Kopie.",
+                                  d.edition_label, file_list(check.missing, 4, l))
+                            : std::format(
+                                  "This looks like {}, but one file is missing: {}. The game cannot run without it. "
+                                  "Add another source that has it (for example the disc), or choose another copy.",
+                                  d.edition_label, file_list(check.missing, 4, l));
+            } else {
+                out = de(l) ? std::format(
+                                  "Das sieht nach {} aus, aber {} Dateien fehlen: {}. Ohne sie läuft das Spiel "
+                                  "nicht. Füge eine weitere Quelle hinzu, die sie hat (zum Beispiel die Disc), "
+                                  "oder wähle eine andere Kopie.",
+                                  d.edition_label, check.missing.size(), file_list(check.missing, 4, l))
+                            : std::format(
+                                  "This looks like {}, but {} files are missing: {}. The game cannot run without "
+                                  "them. Add another source that has them (for example the disc), or choose another "
+                                  "copy.",
+                                  d.edition_label, check.missing.size(), file_list(check.missing, 4, l));
+            }
             break;
         case content::Match::unknown:
             out = de(l) ? std::format(

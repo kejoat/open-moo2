@@ -226,7 +226,7 @@ bool run_after_turn(Session& session, bool turn_ok) {
     }
     if (!turn_ok) {
         stop_run(session, "the turn did not finish", "Run stopped: the turn did not finish.",
-                 "Durchlauf angehalten: der Spielzug ging nicht zu Ende.");
+                 "Durchlauf angehalten: Der Spielzug ging nicht zu Ende.");
         return false;
     }
     const std::string count = std::to_string(run.done);

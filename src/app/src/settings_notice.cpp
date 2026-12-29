@@ -67,17 +67,17 @@ std::string not_understood(std::span<const ConfigMistake> mistakes, const std::s
         const auto known = static_cast<std::size_t>(std::ranges::count(mistakes, true, &ConfigMistake::known_setting));
         const std::string_view then =
             known == mistakes.size()
-                ? (de ? "Für ihre Einstellungen gelten die Standardwerte." : "The defaults count for their settings.")
+                ? (de ? "Für ihre Einstellungen gelten die Standardwerte." : "The defaults apply to their settings.")
             : known == 0 ? (de ? "Sie haben keine Wirkung." : "They have no effect.")
                          : (de ? "Für die Einstellungen darunter gelten die Standardwerte, die übrigen "
                                  "Zeilen haben keine Wirkung."
-                               : "The defaults count for the settings among them, the other lines have no "
+                               : "The defaults apply to the settings among them, the other lines have no "
                                  "effect.");
         return de ? std::format("Die Zeilen {} in {} werden nicht verstanden. {}", numbers(mistakes, true), name, then)
                   : std::format("Lines {} in {} are not understood. {}", numbers(mistakes, false), name, then);
     }
     const ConfigMistake& m = mistakes.front();
-    const std::string_view then = m.known_setting ? (de ? "Es gilt der Standardwert." : "The default counts.")
+    const std::string_view then = m.known_setting ? (de ? "Es gilt der Standardwert." : "The default applies.")
                                                   : (de ? "Sie hat keine Wirkung." : "It has no effect.");
     return de ? std::format("Zeile {} in {} wird nicht verstanden:\n{}\n{}", m.line, name, shown(m), then)
               : std::format("Line {} in {} is not understood:\n{}\n{}", m.line, name, shown(m), then);
@@ -106,8 +106,8 @@ std::string switched_off(std::span<const ConfigMistake> lines, const std::string
                         "sie gelten sollen.",
                         numbers(lines, true), name)
                   : std::format(
-                        "Lines {} in {} have a # in front, so they do not count. Take the # away if they are "
-                        "to count.",
+                        "Lines {} in {} have a # in front, so they do not apply. Take the # away if they are "
+                        "to apply.",
                         numbers(lines, false), name);
     }
     const ConfigMistake& m = lines.front();
@@ -116,8 +116,8 @@ std::string switched_off(std::span<const ConfigMistake> lines, const std::string
                     "sie gelten soll.",
                     m.line, name, shown(m))
               : std::format(
-                    "Line {} in {} has a # in front, so the default counts:\n{}\nTake the # away if it is to "
-                    "count.",
+                    "Line {} in {} has a # in front, so the default applies:\n{}\nTake the # away if it is to "
+                    "apply.",
                     m.line, name, shown(m));
 }
 
@@ -128,7 +128,7 @@ std::string rules_in_part(const std::string& name, bool de) {
                     "Änderungen. Steht \"none\" mit in der Liste, sind nur die genannten Regeln an.",
                     name)
               : std::format(
-                    "last_rules_remake in {} does not name every rule. It counts as the recommended rules with "
+                    "last_rules_remake in {} does not name every rule. It applies as the recommended rules with "
                     "your changes. With \"none\" in the list only the rules you name are on.",
                     name);
 }

@@ -125,6 +125,10 @@ def check_entry(e: dict, groups: dict[str, dict]) -> list[str]:
     else:
         texts.append("reason")
     bad += [f"'{name}' needs a text in English and German" for name in texts if not has_pair(e, name)]
+    # The page prints a reason under "Why no switch": it cannot say there that a switch repairs the fault.
+    said = " ".join((e.get("reason") or {}).values()).lower() if "reason" in texts else ""
+    if state == "kept" and any(words in said for words in ("by a switch of its own", "von einem eigenen schalter")):
+        bad.append("the reason stands under 'Why no switch': name the entry that has the switch instead")
     # evidence
     if evidence.get("mark") == "unknown":
         missing.append("evidence")
