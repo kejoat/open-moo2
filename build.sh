@@ -53,6 +53,7 @@ done
 # vcpkg and all its caches live inside the repository (project rule: nothing outside the repo folder).
 vcpkg="$local_dir/tools/vcpkg-linux"
 [[ -d "$vcpkg/.git" ]] || git clone -q https://github.com/microsoft/vcpkg "$vcpkg"
+bash "$repo/scripts/vcpkg_commit.sh" "$vcpkg" "$repo/vcpkg.json"  # an older clone does not know newer libraries
 [[ -x "$vcpkg/vcpkg" ]] || "$vcpkg/bootstrap-vcpkg.sh" -disableMetrics
 export VCPKG_ROOT="$vcpkg"
 export VCPKG_DOWNLOADS="$local_dir/cache/vcpkg-downloads"
