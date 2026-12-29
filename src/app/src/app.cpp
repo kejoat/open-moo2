@@ -4907,11 +4907,11 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
     if (!view) {
         return Unexpected<std::string>{view.error()};
     }
-    auto colony_view = save::to_colony_view(*session.save, colony, session.viewer, session.save_name);
+    auto colony_view =
+        save::to_colony_view(*session.save, colony, session.viewer, session_view_options(session), session.save_name);
     if (!colony_view) {
         return Unexpected<std::string>{colony_view.error().message};
     }
-    colony_view->whole_net = session_view_options(session).whole_net;
     auto art = ui::load_build_screen_art(*session.assets, *colony_view, *view, from_colonies_list);
     if (!art) {
         return Unexpected<std::string>{art.error()};

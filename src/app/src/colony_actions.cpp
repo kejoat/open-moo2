@@ -145,12 +145,11 @@ bool load_visit(Visit& v, std::string& error) {
         v.hand.reset();
         v.held = 0;
     }
-    auto view = save::to_colony_view(v.game(), v.colony, s.viewer);
+    auto view = save::to_colony_view(v.game(), v.colony, s.viewer, session_view_options(s));
     if (!view) {
         error = view.error().message;
         return false;
     }
-    view->whole_net = session_view_options(s).whole_net;
     const auto rules = play_rules(s);
     auto panel =
         save::to_colony_panel_view(v.game(), rules->economy, v.colony, s.viewer, s.save_name, session_view_options(s));
@@ -198,7 +197,7 @@ void show_half_sent(Visit& v, std::uint16_t to, std::uint8_t sent) {
     if (auto rest = lift(v, game, v.held - std::min<std::size_t>(v.held, sent))) {
         game = std::move(*rest);
     }
-    auto view = save::to_colony_view(game, v.colony, s.viewer);
+    auto view = save::to_colony_view(game, v.colony, s.viewer, session_view_options(s));
     auto panel =
         save::to_colony_panel_view(game, rules->economy, v.colony, s.viewer, s.save_name, session_view_options(s));
     if (!view || !panel) {
@@ -357,7 +356,7 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
             colony_word(game, c, kColonyPlanet) < 0) {
             continue;
         }
-        auto view = save::to_colony_view(game, c, v.session.viewer);
+        auto view = save::to_colony_view(game, c, v.session.viewer, session_view_options(v.session));
         auto panel = save::to_colony_panel_view(game, rules->economy, c, v.session.viewer, v.session.save_name,
                                                 session_view_options(v.session));
         if (!view || !panel) {

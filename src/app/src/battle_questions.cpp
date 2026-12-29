@@ -288,11 +288,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     if (!e || !names) {
         return Unexpected<std::string>{!e ? e.error() : names.error()};
     }
-    auto view = save::to_colony_view(game, static_cast<std::uint16_t>(q.colony), session.viewer, session.save_name);
+    auto view = save::to_colony_view(game, static_cast<std::uint16_t>(q.colony), session.viewer,
+                                     session_view_options(session), session.save_name);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    view->whole_net = session_view_options(session).whole_net;
     auto colony_art = ui::load_colony_screen_art(*session.assets, *view);
     if (!colony_art) {
         return Unexpected<std::string>{colony_art.error()};

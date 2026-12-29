@@ -131,9 +131,9 @@ struct ViewOptions {
     bool name_unseen_guards = false;     // fix.ui.unseen_guard: who knows the galaxy is told of every monster at a star
     bool owners_at_brown_stars = false;  // fix.ui.star_and_planet_icons: brown stars of the small maps, too
     bool planet_numbers = false;         // fix.ui.planet_numbers: food, upkeep and gravity as the economy counts them
+    bool whole_net = false;              // fix.popup.colony_numbers: ColonyView::whole_net
     // fix.colony.bought_item_locked: production left over from a bought item that is gone counts for the first item of
     // the build list instead of showing it as bought (#1180).
-    bool whole_net = false;  // fix.popup.colony_numbers: ColonyView::whole_net
     bool left_over_production = false;
     // Remake, no option: a ship of somebody else that has orders and leaves with the turn still stands in orbit. Only
     // with several humans at one computer there are such ships while somebody looks (#1185). One between two stars that

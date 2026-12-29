@@ -8757,7 +8757,7 @@
 			},
 			"sees": {
 				"en": "A brown star with a colony looks empty, and a tiny planet, or one built where an outpost stood, looks like one of another climate.",
-				"de": "Ein brauner Stern mit einer Kolonie sieht leer aus, und ein winziger oder dort gebauter Planet, wo ein Außenposten stand, sieht aus wie einer mit anderem Klima."
+				"de": "Ein brauner Stern mit einer Kolonie sieht leer aus, und ein winziger Planet oder einer, der an der Stelle eines Außenpostens gebaut wurde, sieht aus wie einer mit anderem Klima."
 			},
 			"when": {
 				"en": "With a colony at a brown star, and with a tiny planet of the three most hostile climates in the system, or a planet built where an outpost stood.",
@@ -8770,7 +8770,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "Looks for the owner at brown stars too, takes the three small pictures in the right order, and draws the built planet as it is.",
-				"de": "Sucht den Besitzer auch bei braunen Sternen nimmt die drei kleinen Bilder in der richtigen Reihenfolge und zeichnet den gebauten Planeten, wie er ist."
+				"de": "Sucht den Besitzer auch bei braunen Sternen, nimmt die drei kleinen Bilder in der richtigen Reihenfolge und zeichnet den gebauten Planeten, wie er ist."
 			},
 			"play": "no",
 			"default": {
