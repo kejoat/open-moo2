@@ -116,7 +116,16 @@ struct NetHost::Open {
 
 NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<SeatSecret()> secret,
                  NetPatience patience)
-    : table_(table), list_(std::move(list)), wait_(std::move(wait)), secret_(std::move(secret)), patience_(patience) {}
+    : table_(table), list_(std::move(list)), wait_(std::move(wait)), secret_(std::move(secret)), patience_(patience) {
+    // Questions count from another number at every start of the program: a guest whose program stayed open would take
+    // a question for the one he has answered to the program before, and say the same again unasked (#2377).
+    const SeatSecret start = secret_();
+    for (std::size_t n = 0; n < 4; ++n) {
+        questions_ = questions_ << 8U | start[n];
+    }
+    questions_ &= 0x7FFFFFFFU;  // room to count
+    before_questions_ = questions_;
+}
 
 NetHost::~NetHost() {
     close();
@@ -283,8 +292,9 @@ void NetHost::take(Line& line, const net::Message& message, Millis now) {
             if (!reply) {
                 return broken(reply.error());
             }
-            if (reply->number > questions_) {
-                return broken(std::format("an answer to question {}, there were {}", reply->number, questions_));
+            if (reply->number <= before_questions_ || reply->number > questions_) {
+                return broken(std::format("an answer to question {}, there were {}", reply->number,
+                                          questions_ - before_questions_));
             }
             if (open_ && open_->empire == line.empire && open_->question.number == reply->number) {
                 open_->reply = reply->answer;

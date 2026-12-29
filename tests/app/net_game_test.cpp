@@ -530,6 +530,35 @@ TEST_CASE("network game: a question waits for him over a cut, and has an end (#1
     CHECK(net.guests[1]->here());
 }
 
+// Whoever was asked by number, stars and copy the same again says the same again (above). The program of the host that
+// was started anew counts anew: its questions are others, even when the game is the same.
+TEST_CASE("network game: a host that was started anew asks no question of before (#2377)", "[app][net]") {
+    Net net({});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-anew"), 2, {});
+    std::vector<std::uint32_t> numbers;
+    for (int run = 0; run < 2; ++run) {
+        net.guests.clear();
+        net.open(t);
+        net.host->give_away(1);
+        const app::GameList own = app::make_game_list(*program(t.data, std::nullopt), {}, false);
+        net.guests[1] = net.make_guest(1, own, [&](const app::TurnQuestion& q) {
+            numbers.push_back(net.guests.at(1)->question()->number);
+            return Asked::attack(q);
+        });
+        REQUIRE(net.guests[1]->join());
+        if (run == 0) {
+            first_is_done_at(*t.host);
+        }
+        Asked question(t);
+        CHECK(question().second >= 0);
+        CHECK(question().second >= 0);
+    }
+    REQUIRE(numbers.size() == 4);
+    CHECK(numbers[1] == numbers[0] + 1);
+    CHECK(std::set(numbers.begin(), numbers.end()).size() == 4);
+    CHECK(net.guests.at(1)->here());  // and his answers are taken
+}
+
 TEST_CASE("network game: he may think as long as the turn waits for him (#1971)", "[app][net]") {
     Net net({.least = 1, .most = 10});
     TwoTables t(test::make_galaxy_data("openmoo2-net-thinks"), 2, {});
