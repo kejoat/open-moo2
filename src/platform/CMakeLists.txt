@@ -8,6 +8,7 @@ openmoo2_add_module(platform
     SOURCES
         src/audio_device.cpp
         src/audio_stream.cpp
+        src/sound_share.cpp
         src/sound_trial.cpp
         src/changed_parts.cpp
         src/dialogs.cpp
