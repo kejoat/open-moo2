@@ -43,7 +43,7 @@ GROUPS = [
     ("computer", ("fix.ai.", "fix.design.", "fix.research.ai_")),
     ("map", ("fix.galaxy.", "fix.specials.", "opt.galaxy.", "opt.newgame.room_for_ships")),
     ("start", ("fix.newgame.", "opt.newgame.", "fix.research.first_turn_points")),
-    ("economy", ("fix.colony.", "fix.economy.", "fix.turn.", "fix.research.", "fix.fleets.", "opt.research.", "opt.turn.")),
+    ("economy", ("fix.colony.", "opt.colony.", "fix.economy.", "fix.turn.", "fix.research.", "fix.fleets.", "opt.research.", "opt.turn.")),
     ("diplomacy", ("fix.diplomacy.", "opt.council.")),
     ("battles", ("fix.combat.", "opt.combat.", "opt.tech.")),
     ("events", ("fix.events.", "fix.invaders.", "opt.events.")),
