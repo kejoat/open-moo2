@@ -491,12 +491,13 @@ CommandResult check_clicks(const TurnState& ts, EconomyState& st, const TurnRule
                 ++free;
                 break;
             case ShipClick::Kind::refit_out:
+            case ShipClick::Kind::refit_lost:
                 if (std::ranges::find(lost, click.number, &RefitOrder::ship) == lost.end() ||
                     std::ranges::find(refits_out, click.number) != refits_out.end()) {
                     return bad(at, std::format("ship {} is no refit that was taken out", click.number));
                 }
                 refits_out.push_back(click.number);
-                ++free;
+                free += click.kind == ShipClick::Kind::refit_out ? 1 : 0;
                 break;
         }
     }
@@ -703,7 +704,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                 if (click.place < kQueueSlots) {
                     items[place[click.place]] = code_of(made.back());
                 }
-            } else {
+            } else if (click.kind != ShipClick::Kind::refit_lost) {
                 // 1.31 forgets the officer of a refit that is taken out: he stays on a ship that is gone (0xB1E77).
                 const int ship = click.kind == ShipClick::Kind::out ? made[click.number] : click.number;
                 if (rules.economy.fix_lost_refit_officer) {
@@ -716,9 +717,12 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         }
         if (!order.clicks.empty()) {
             for (const RefitOrder& r : lost_refits) {
-                // CANCEL; one taken out by a click is free already and may be a new ship by now.
+                // CANCEL; one taken out by a click is free already and may be a new ship by now, and one that fell out
+                // of the list stays under refit (0xB23FA looks at the two lists only).
                 if (std::ranges::none_of(order.clicks, [&](const ShipClick& click) {
-                        return click.kind == ShipClick::Kind::refit_out && click.number == r.ship;
+                        return (click.kind == ShipClick::Kind::refit_out ||
+                                click.kind == ShipClick::Kind::refit_lost) &&
+                               click.number == r.ship;
                     })) {
                     release(r.ship);
                 }
@@ -1431,7 +1435,10 @@ std::string to_text(const Command& command) {
                         out += std::format(" ship-new {} {} {}", click.item, click.place,
                                            click.design ? record_to_text(*click.design) : "-");
                     } else {
-                        out += std::format(" {} {} 0 0", click.kind == ShipClick::Kind::out ? "ship-out" : "refit-out",
+                        out += std::format(" {} {} 0 0",
+                                           click.kind == ShipClick::Kind::out         ? "ship-out"
+                                           : click.kind == ShipClick::Kind::refit_out ? "refit-out"
+                                                                                      : "refit-lost",
                                            click.number);
                     }
                 }
@@ -1967,7 +1974,8 @@ Expected<Command, std::string> read_command(std::string_view text) {
     }
     // What is left is build-queue: the flag, seven codes and groups of four words for the refits and the designs of
     // ships whose slot has got another one since (`ship-kept ITEM 0 BYTES`, `refit-kept SHIP OFFICER BYTES`), and in
-    // Classic for the clicks (`ship-new ITEM PLACE BYTES|-`, `ship-out WHICH 0 0`, `refit-out SHIP 0 0`).
+    // Classic for the clicks (`ship-new ITEM PLACE BYTES|-`, `ship-out WHICH 0 0`, `refit-out SHIP 0 0`, `refit-lost
+    // SHIP 0 0`).
     auto autobuild = number(words[3], "automatic build flag", 0, 1);
     if (!autobuild) {
         return Unexpected<std::string>{autobuild.error()};
@@ -1998,8 +2006,8 @@ Expected<Command, std::string> read_command(std::string_view text) {
                                     .design = design});
             continue;
         }
-        if (words[w] == "ship-out" || words[w] == "refit-out") {
-            const bool refit = words[w] == "refit-out";
+        if (words[w] == "ship-out" || words[w] == "refit-out" || words[w] == "refit-lost") {
+            const bool refit = words[w] != "ship-out";
             auto which = number(words[w + 1], refit ? "refit ship taken out" : "new ship taken out", 0,
                                 refit ? kMostShipSlots - 1 : 0xFFFF);
             auto first = number(words[w + 2], "word behind the ship", 0, 0);
@@ -2007,7 +2015,9 @@ Expected<Command, std::string> read_command(std::string_view text) {
             if (!which || !first || !second) {
                 return Unexpected<std::string>{!which ? which.error() : !first ? first.error() : second.error()};
             }
-            order.clicks.push_back({.kind = refit ? ShipClick::Kind::refit_out : ShipClick::Kind::out,
+            order.clicks.push_back({.kind = !refit                    ? ShipClick::Kind::out
+                                            : words[w] == "refit-out" ? ShipClick::Kind::refit_out
+                                                                      : ShipClick::Kind::refit_lost,
                                     .number = static_cast<std::uint16_t>(*which)});
             continue;
         }

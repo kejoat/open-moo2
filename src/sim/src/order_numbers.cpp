@@ -34,7 +34,7 @@ public:
                 one(map_.ship, refit.ship);
             }
             for (ShipClick& click : o.clicks) {
-                if (click.kind == ShipClick::Kind::refit_out) {
+                if (click.kind == ShipClick::Kind::refit_out || click.kind == ShipClick::Kind::refit_lost) {
                     one(map_.ship, click.number);
                 }
             }

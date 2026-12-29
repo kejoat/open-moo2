@@ -526,6 +526,21 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         CHECK(queue_of(other)[0] == -100 - kOld);
         CHECK(other.ships.u8(kOld, 0x64) == 6);
         CHECK(ship_is(other, kOld, first));
+        // Fallen out of the list behind a moved pair: under refit in no list, its record is not free (2026-12-29).
+        TurnState fallen = other;
+        fallen.ships.w8(kOld, 0x64, 0);
+        fallen.ships.w8(kOld, 0x10, 1);
+        fallen.colonies.w16(kColony, 0x115, static_cast<std::uint16_t>(kQueueSpy));
+        SetBuildQueue gone{.colony = kColony, .items = {-50, -1, -1, -1, -1, -1, -1}};
+        gone.refits = {{.ship = kOld, .design_slot = 0, .kept = first}};
+        gone.clicks = {{.kind = Kind::refit_lost, .number = kOld}, {.item = -50, .place = 0, .design = first}};
+        const Command lost_refit{.player = kPlayer, .order = gone};
+        const auto again = parse_command(to_text(lost_refit));
+        REQUIRE(again.has_value());
+        CHECK(*again == lost_refit);
+        REQUIRE(apply_command(fallen, rules, lost_refit).ok());
+        CHECK(fallen.ships.u8(kOld, 0x64) == 4);
+        CHECK(queue_of(fallen)[0] == -105);
         // An officer who stayed aboard: taken out by a click the original forgets him, CANCEL frees him (2026-12-29).
         constexpr int kLeader = 5, kPost = 0x35, kState = 0x39, kAboard = 0x74;
         for (const bool fixed : {false, true}) {
@@ -707,8 +722,8 @@ TEST_CASE("commands: with the clicks of the visit new ships get the numbers of t
         CHECK_FALSE(apply_command(s, rules, {.player = kPlayer, .order = both}).ok());
         CHECK(same_tables(s, before));
         const std::string head = "build-queue 0 0 0 -12 -1 -1 -1 -1 -1 -1 ";
-        for (const char* bad : {"ship-new -12 8 -", "ship-new -12 0 46", "ship-new x 0 -", "ship-out 0 1 0",
-                                "ship-out -1 0 0", "refit-out 2000 0 0", "ship-new -12 0"}) {
+        for (const char* bad : {"refit-lost 1 0 1", "ship-new -12 8 -", "ship-new -12 0 46", "ship-new x 0 -",
+                                "ship-out 0 1 0", "ship-out -1 0 0", "refit-out 2000 0 0", "ship-new -12 0"}) {
             CHECK_FALSE(parse_command(head + bad).has_value());
         }
     }
