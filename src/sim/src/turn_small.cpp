@@ -216,6 +216,19 @@ void scrap_bases(TurnState& ts, int base_refund) {
     }
 }
 
+int empires_with_settlers(const TurnState& ts) {
+    int out = 0;
+    for (int i = 0; i < ts.num_ships; ++i) {
+        const int star = s16(ts.ships.u16(i, kShTrip));
+        const int owner = ts.ships.i8(i, kShOwner);
+        if (ts.ships.u8(i, kShKind) == 1 && ts.ships.i8(i, kShMode) <= 4 && owner >= 0 && owner < ts.num_players &&
+            star >= 0 && star < ts.num_stars && settleable_planets(ts, star, owner) > 0) {
+            out |= 1 << owner;
+        }
+    }
+    return out;
+}
+
 // Per star: which empires have a ship in orbit, which monster sides are there.
 StarPresence star_presence(const TurnState& ts) {
     const EmpireLayout& lay = layout_of(ts.players);

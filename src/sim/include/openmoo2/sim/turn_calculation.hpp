@@ -64,7 +64,7 @@
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
 //  14 2026-12-29, under a switch which older recordings may hold (opt.turn.beaten_at_once): an empire that falls after
 //     the battles takes its blockades, the income of its treaties and its ship slots with it (#2213), and no base
-//     (building 11) is scrapped because of it (#2214)
+//     (building 11) is scrapped (#2214) and no other beaten empire kept from settling (#2219) because of it
 #include <cstdint>
 
 namespace openmoo2::sim {
