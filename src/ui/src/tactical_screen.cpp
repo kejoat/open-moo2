@@ -1035,6 +1035,7 @@ void TacticalScreen::start() {
         battle_->on_event({});
     }
     r.open_boxes.clear();
+    show_pace();
     if (r.wait_for_auto) {
         r.state.auto_attacker = 1;
         r.state.auto_defender = 1;
@@ -1582,6 +1583,10 @@ Transition TacticalScreen::self_destruct() {
 // A switch of the options panel: the speed, the missile warning and the shields live in the battle state; the grid and
 // the move boxes are drawn from the set-up.
 void TacticalScreen::flip(TacticalSwitch which) {
+    if (which == TacticalSwitch::speed && run_->three_paces) {
+        flip_pace();
+        return;
+    }
     bool& on = options_.switches[which];
     OPENMOO2_LOG_DEBUG("ui", "battle screen: switch {} set to {}", static_cast<int>(which), !options_.switches[which]);
     on = !on;
@@ -1606,6 +1611,32 @@ void TacticalScreen::flip(TacticalSwitch which) {
             break;
     }
     update();
+}
+
+// Normal, half as much faster, fast (Remake). The battle itself knows only the original's switch: at the pace between
+// it is played as at the normal speed.
+void TacticalScreen::flip_pace() {
+    const bool fast = run_->state.super_fast == 1;
+    const bool half = !fast && run_->half_pace;
+    run_->half_pace = !fast && !half;
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: pace: fast {}, half {}", half, run_->half_pace);
+    if (half != fast) {
+        note_move({.kind = sim::TacticalMove::Kind::speed, .value = half ? 1 : 0});
+        sim::set_battle_switch(run_->state, sim::TacticalMove::Kind::speed, half);
+    }
+    show_pace();
+    update();
+}
+
+void TacticalScreen::show_pace() {
+    const bool fast = run_->state.super_fast == 1;
+    const bool half = run_->three_paces && run_->half_pace && !fast;
+    options_.switches[TacticalSwitch::speed] = fast;
+    options_.switches.half_speed = half;
+    battle_->show_half_pace(half);
+    if (player_) {
+        player_->set_half_pace(half);
+    }
 }
 
 // A click in the options panel.
@@ -1717,6 +1748,22 @@ Transition TacticalScreen::click_map(render::Point at) {
 
 // The tooltip of a weapon line, only with fix.combat.point_defence_off: without it the switch is the original's.
 std::string TacticalScreen::tooltip(render::Point canvas_at) const {
+    if (run_ && run_->three_paces && options_.is_open()) {  // the third place of the speed is new (#2427)
+        TacticalOptionsPanel panel = options_;
+        panel.shift = options_shift(box_scale().picture);
+        const render::Point on_boxes = box_scale().to_box(canvas_at);
+        const TacticalOptionsHit hit = panel.hit(options_zoom_ ? zoom_source(*options_zoom_, on_boxes) : on_boxes);
+        if (hit.what == TacticalOptionsHit::What::flip && hit.which == TacticalSwitch::speed) {
+            const bool german = run_->language == Language::german;
+            if (options_.switches[TacticalSwitch::speed]) {
+                return german ? "Schnell. Klick: normal." : "Fast. Click: normal.";
+            }
+            if (options_.switches.half_speed) {
+                return german ? "Halb so viel schneller. Klick: schnell." : "Half as much faster. Click: fast.";
+            }
+            return german ? "Normal. Klick: halb so viel schneller." : "Normal. Click: half as much faster.";
+        }
+    }
     if (!run_ || !run_->options.defence_off || !waiting() || options_.shown()) {
         return {};
     }
