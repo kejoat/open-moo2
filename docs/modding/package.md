@@ -75,6 +75,7 @@ Each names the file and the line. The most common:
 | `mod.json: the file is missing; it must lie at the top and not in a folder` | pack the content of the folder, not the folder |
 | `mod.json: the file is missing; here lies "mod.json.txt"` | Windows hides the real ending: let it be shown and take `.txt` away |
 | `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name |
+| `./mod.json: this file does not belong into the package`, `./: this folder does not belong` | the zip program wrote `./` in front of the names: use `mod pack` |
 | `note: ... is left out` | the same in a folder, where it is no mistake; also a link, which is not followed |
 | `the file is saved as "Unicode" (UTF-16)`, `is not saved as UTF-8` | save the file as UTF-8, with or without BOM |
 | `a comma is missing at the end of this line` | the line named is the one where it is missing. Other slips of the writing (a bracket, a quotation mark) have a sentence that says what to do |

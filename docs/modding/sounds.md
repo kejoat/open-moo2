@@ -41,7 +41,8 @@ openmoo2-tool mod check my-mod      which files count, how long they are, and wh
 
 In a mod a file whose beginning is damaged, or one of another kind, is a mistake, and nothing of the mod counts until it is repaired. Damage further
 inside is found by `mod check`, which reads the whole file; the game notices it only when it plays the file, then you hear the game's own sound and the
-rest of the mod counts. A file with an unknown name is only left out with a note. In your own folders each file stands for itself: one that cannot be
+rest of the mod counts. A WAV is the exception: damaged sound inside one that lies in a folder or was packed by `mod pack` is not noticed while it
+plays, so you hear the damage, also with a WAV of your own. A file with an unknown name is only left out with a note. In your own folders each file stands for itself: one that cannot be
 played is left out, the game says so once, and you hear the game's own sound. That holds too for a file of yours that turns out to be damaged while it is
 played: no other file of yours or of a mod takes its place until it is repaired or removed.
 
