@@ -499,8 +499,22 @@ TEST_CASE("settings: the original's own switches have rows, Defaults keeps folde
         }
     }
     for (const BattleSwitchField& f : kBattleSwitchFields) {
-        check(f.key, v.game.battle.*f.field);
+        if (f.field != &BattleSwitches::fast) {
+            check(f.key, v.game.battle.*f.field);
+        }
     }
+    // The fast animations have a place between (#2427): off, half, on, and off again.
+    const ui::SettingRow& pace = row_of("battle_fast");
+    CHECK(ui::setting_choice_label(v, pace).de == "Aus");
+    CHECK(ui::step_setting(v, pace, 0));
+    CHECK((v.game.battle.half_fast && !v.game.battle.fast));
+    CHECK(ui::setting_choice_label(v, pace).de == "Halb");
+    CHECK(ui::step_setting(v, pace, 0));
+    CHECK((!v.game.battle.half_fast && v.game.battle.fast));
+    CHECK(ui::setting_choice_label(v, pace).en == "On");
+    CHECK(ui::step_setting(v, pace, 0));
+    CHECK((!v.game.battle.half_fast && !v.game.battle.fast));
+    v.game.battle.half_fast = true;  // "Defaults" below takes it back
     for (const std::string_view none : {"game_enemy_moves", "ship_initiative"}) {
         CHECK(std::ranges::find(ui::settings_rows(), none, &ui::SettingRow::key) == ui::settings_rows().end());
     }

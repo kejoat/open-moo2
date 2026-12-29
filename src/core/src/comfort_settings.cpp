@@ -37,7 +37,8 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.save_dir = stored.save_dir;
     s.monitor = stored.monitor;  // only the finished picture: Classic may have it (#307)
     s.game = stored.game;
-    s.overlays = {};  // Classic shows the original's pictures only
+    s.game.battle.half_fast = false;  // Classic has the original's two speeds (#2427)
+    s.overlays = {};                  // Classic shows the original's pictures only
     s.comforts = ComfortFeatures::none();
     return s;
 }

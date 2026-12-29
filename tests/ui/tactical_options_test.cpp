@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "../sim/tactical_cases.inc"
@@ -155,6 +156,78 @@ TEST_CASE("tactical options: the lamps flip the switches the battle and the scre
     CHECK(screen->setup().grid_lines);
     click(*screen, lamp_row(ui::TacticalSwitch::grid));
     CHECK_FALSE(screen->setup().grid_lines);
+}
+
+TEST_CASE("tactical options: the speed has a third place in the Remake, two in Classic (#2427)", "[ui][tactical]") {
+    using ui::TacticalSwitch;
+    auto screen = human_screen();
+    const sim::TacticalState& s = screen->run()->state;
+    REQUIRE(s.super_fast == 0);
+    open_panel(*screen);
+    const render::Point lamp = lamp_row(TacticalSwitch::speed);
+    // Without the third place (Classic): on, off, and nothing is explained.
+    for (const int on : {1, 0}) {
+        click(*screen, lamp);
+        CHECK(s.super_fast == on);
+        CHECK_FALSE(screen->options().switches.half_speed);
+        CHECK(screen->tooltip(lamp).empty());
+    }
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = s;
+    run->combat = &classic().combat;
+    run->rules = &classic().tactical;
+    run->three_paces = true;
+    run->half_pace = true;  // as the player's settings say
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    ui::TacticalScreen remake(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    for (int k = 0; k < 20000 && !remake.waiting() && !remake.ended(); ++k) {
+        remake.tick();
+    }
+    REQUIRE(remake.waiting());
+    CHECK(remake.options().switches.half_speed);
+    open_panel(remake);
+    const auto stands = [&](int fast, bool half, std::string_view word) {
+        CHECK(remake.run()->state.super_fast == fast);
+        CHECK(remake.run()->half_pace == half);
+        CHECK(remake.options().switches[TacticalSwitch::speed] == (fast == 1));
+        CHECK(remake.options().switches.half_speed == half);
+        CHECK(remake.tooltip(lamp).starts_with(word));
+    };
+    stands(0, true, "Half");
+    click(remake, lamp);
+    stands(1, false, "Fast");
+    click(remake, lamp);
+    stands(0, false, "Normal");
+    click(remake, lamp);
+    stands(0, true, "Half");
+}
+
+TEST_CASE("tactical options: the lamp of the third place is lit on one side (#2427)", "[ui][tactical]") {
+    auto art = std::make_shared<ui::TacticalOptionsArt>();
+    for (std::size_t f = 0; f < 2; ++f) {
+        auto lamp = std::make_shared<render::Sprite>();
+        lamp->size = {10, 6};
+        lamp->coding = render::Sprite::Coding::raw;
+        lamp->bytes.assign(60, static_cast<std::uint8_t>(20 + f));
+        art->lamp[f] = lamp;
+    }
+    ui::TacticalOptionsPanel panel;
+    panel.open();
+    while (panel.sliding()) {
+        panel.step();
+    }
+    const std::int32_t y = ui::kOptionsOpenY + ui::kLampFirst + ui::kLampRow + 2;
+    const auto lit = [&](std::int32_t x) {
+        ui::Surface surface;
+        ui::draw_tactical_options(surface, *art, panel);
+        return surface.pixels().at({ui::kLampX + x, y}) == 21;
+    };
+    CHECK_FALSE((lit(1) || lit(8)));
+    panel.switches.half_speed = true;
+    CHECK((lit(1) && !lit(8)));
+    panel.switches.half_speed = false;
+    panel.switches[ui::TacticalSwitch::speed] = true;
+    CHECK((lit(1) && lit(8)));
 }
 
 TEST_CASE("tactical options: the move boxes cover the cells the waiting ship can reach", "[ui][tactical]") {

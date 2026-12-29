@@ -246,6 +246,9 @@ struct TacticalRun {
     sim::TacticalOptions options{};
     bool legal_boxes = false;  // the options panel's switches at the start: the game settings' two screen-only bytes
     bool grid = false;
+    // Remake (#2427): the switch of the speed has a third place between normal and fast, and whether it stands there.
+    bool three_paces = false;
+    bool half_pace = false;
     sim::ColonyHits colony_hits{};  // who applies bomb hits on the colony; without it such a hit stops the battle
     std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
     std::function<Transition(const sim::TacticalState& state, int ship)> scan{};  // a click on a ship in scan mode
@@ -435,6 +438,8 @@ private:
     Transition click_options(const TacticalOptionsHit& hit);
     Transition self_destruct();
     void flip(TacticalSwitch which);
+    void flip_pace();  // the speed with three places
+    void show_pace();  // tells the battle and the animations of it
     void apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const;
     Transition click_map(render::Point at);
     Transition click_panel(render::Point at, bool off_group);

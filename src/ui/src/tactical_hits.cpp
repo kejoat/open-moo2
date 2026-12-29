@@ -30,7 +30,7 @@ constexpr int kNumberFrames = 9;
 constexpr int kAnyCount = 12;  // pictures of an explosion in a test without the player's data
 constexpr int kGone = 5;       // destroyed
 constexpr int kFacings = 16;
-constexpr int kBombStep = 6, kFastBombStep = 12;  // pixels a picture
+constexpr int kBombStep = 6, kHalfFastBombStep = 8, kFastBombStep = 12;  // pixels a picture
 constexpr int kBombMiddle = 0x11, kBombHitMiddle = 0x0C;
 constexpr int kTransportStep = 20, kTransportReach = 60, kTransportFrames = 8;
 constexpr int kNumberAside = 8, kPeopleAside = 10;
@@ -294,7 +294,6 @@ void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim:
     const int owner = S.u8(event.ship, sf::original_owner);
     const int hull = S.u8(event.ship, sf::hull_class);
     const render::Point cell{event.x - state.view_x * kTacticalCell, event.y - state.view_y * kTacticalCell};
-    const int step = fast(state) ? 2 : 1;
     sim::TacticalState after = state;
     after.combat.ships.w8(event.ship, sf::removed, kGone);
     const auto gone = whole(after);
@@ -326,7 +325,7 @@ void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim:
         break_up_sounds(hull, event.roll, pending_);
     }
     // One frame for every picture of the explosion.
-    for (int k = 0; k < count; k += step) {
+    for (int k = 0; k < count; k = next_picture(k, state, 2)) {
         TacticalFrame f = frame_of(state, kTick);
         const bool there = !monster && k < count / 2;
         f.scene = there ? shown : gone;
@@ -426,7 +425,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
     // The bombs fly to the planet.
     const int facing = sim::TacticalBattle::facing16(from.x, from.y, planet.x, planet.y) & (kFacings - 1);
     const int entry = kBombPictures + facing + (people ? kFacings : 0);
-    const int step = fast(state) ? kFastBombStep : kBombStep;
+    const int step = fast(state) ? kFastBombStep : half_pace_ ? kHalfFastBombStep : kBombStep;
     int shown = 0;  // drawing the bombs moves their picture on
     for (render::Point p = from; p != planet; ++shown) {
         std::tie(p.x, p.y) = sim::TacticalBattle::interpolate(p.x, p.y, from.x, from.y, planet.x, planet.y, step);

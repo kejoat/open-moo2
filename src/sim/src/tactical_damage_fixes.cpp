@@ -20,8 +20,12 @@ bool TacticalBattle::fast_steps() const {
     return s_.super_fast == 1 && !options_.screen_independent_rules;
 }
 
-// Whether the screen is told step n: with the switch only every `every`-th at the faster speed, as many as before.
+// Whether the screen is told step n: with the switch only every `every`-th at the faster speed, as many as before; at
+// the pace between (#2427) some more.
 bool TacticalBattle::step_shown(int n, int every) const {
+    if (half_pace_ && s_.super_fast != 1) {
+        return shown_at_half_pace(n, every);
+    }
     return s_.super_fast != 1 || !options_.screen_independent_rules || n % every == every - 1;
 }
 

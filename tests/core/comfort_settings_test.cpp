@@ -51,6 +51,24 @@ TEST_CASE("game options: the battle switches that count in a turn go with its nu
     }
 }
 
+TEST_CASE("battle pace: a third word of battle_fast, normal in Classic (#2427)", "[core][settings][classic]") {
+    const auto read = [](const std::string& word) { return parse_comfort_settings("battle_fast = " + word + "\n"); };
+    // The two words of older files mean what they always did.
+    CHECK(read("true").settings.game.battle == BattleSwitches{.fast = true});
+    CHECK(read("false").settings.game.battle == BattleSwitches{});
+    const ComfortParse half = read("half");
+    CHECK(half.warnings.empty());
+    CHECK(half.settings.game.battle == BattleSwitches{.half_fast = true});
+    CHECK(parse_comfort_settings(format_comfort_settings(half.settings)).settings == half.settings);
+    CHECK(read("quarter").warnings.size() == 1);
+    CHECK(read("quarter").settings.game.battle == BattleSwitches{});
+    CHECK(effective_comfort_settings(half.settings, false).game.battle.half_fast);
+    CHECK(effective_comfort_settings(half.settings, true).game.battle == BattleSwitches{});
+    CHECK(effective_comfort_settings(read("true").settings, true).game.battle.fast);
+    // Neither a save nor a recorded turn knows of it.
+    CHECK(pack_game_options(half.settings.game) == pack_game_options(GameOptions{}));
+}
+
 TEST_CASE("comfort settings: the formatted file parses back to the same values", "[core][settings]") {
     ComfortSettings s;
     s.music_volume = 30;

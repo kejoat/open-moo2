@@ -218,6 +218,23 @@ Key number_key(std::string_view name, std::string_view meaning, int lo, int hi, 
             .write = [field](const PlayerConfig& c) { return Lines{std::to_string(field(c))}; }};
 }
 
+// battle_fast knows a third word beside true and false (#2427).
+void add_half_pace(Key& entry) {
+    constexpr std::string_view kHalf = "half";
+    entry.values = "true, half or false";
+    entry.read = [flag = std::move(entry.read)](PlayerConfig& c, std::string_view text) {
+        const bool half = lower(text) == kHalf;
+        if (!flag(c, half ? std::string_view{"false"} : text)) {
+            return false;
+        }
+        c.comfort.game.battle.half_fast = half;
+        return true;
+    };
+    entry.write = [flag = std::move(entry.write)](const PlayerConfig& c) {
+        return c.comfort.game.battle.half_fast ? Lines{std::string{kHalf}} : flag(c);
+    };
+}
+
 // A volume: a number like the others, or auto as long as the player has set none.
 template <class Field>
 Key volume_key(std::string_view name, std::string_view meaning, int example, Field field) {
@@ -1075,13 +1092,18 @@ void add_other_keys(std::vector<Key>& t) {
     add_new_game_keys(t);
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{
-        "Fast animations in tactical battles, as the last battle left them.", "Show where a ship can move.",
+        "Fast animations in tactical battles, as the last battle left them. half = half as much faster, only in the "
+        "Remake (Classic then plays at the normal speed).",
+        "Show where a ship can move.",
         "Your ships stop before a missile hits them. In Classic this also counts in battles fought with AUTO.",
         "Show the shield sides of the ships.", "Show the grid."};
     for (std::size_t i = 0; i < kBattleSwitchFields.size(); ++i) {
         t.push_back(
             flag_key(kBattleSwitchFields[i].key, kSwitchMeanings[i],
                      [m = kBattleSwitchFields[i].field](auto& c) -> auto& { return c.comfort.game.battle.*m; }));
+        if (kBattleSwitchFields[i].field == &BattleSwitches::fast) {
+            add_half_pace(t.back());
+        }
     }
     t.push_back(rules_key("last_rules_classic", "Classic", &ComfortSettings::last_rules_classic));
     t.push_back(rules_key("last_rules_remake", "Remake", &ComfortSettings::last_rules_remake));

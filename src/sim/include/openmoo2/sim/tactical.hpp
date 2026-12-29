@@ -202,6 +202,13 @@ struct ShotForecast {
 // drawn from, which can be an older one than the state's.
 [[nodiscard]] int stack_facing_shown(const TacticalState& state, const RecordTable& stacks, int stack);
 
+// Which of the pictures 0, 1, 2 ... are shown at the pace between the normal and the fast animations, where the fast
+// ones show every `every`-th: half as many are left out (3 of 4 stay for 2, 2 of 3 for 3). Of the small steps of a
+// flight (6) every second one stays, so that the ship moves evenly.
+[[nodiscard]] constexpr bool shown_at_half_pace(int n, int every) noexcept {
+    return every == 6 ? n % 2 == 1 : n * (every + 1) % (2 * every) <= every;
+}
+
 class TacticalBattle {
 public:
     TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
@@ -266,6 +273,9 @@ public:
     void on_colony_hits(ColonyHits hits) { colony_hits_ = std::move(hits); }
     // Who is told what happens while it happens (the screen's animations); it changes nothing in the battle.
     void on_event(TacticalListener listener) { listener_ = std::move(listener); }
+    // Remake (#2427): at the normal speed the listener is not told of half the steps that the fast animations leave
+    // out. The rules never ask for it.
+    void show_half_pace(bool on) noexcept { half_pace_ = on; }
     // The volleys of a bombardment (0x42781): every record fires everything it has at the planet slot, ten times.
     void bombard_planet();
 
@@ -388,6 +398,7 @@ private:
     [[nodiscard]] bool rules_effects() const;
     [[nodiscard]] bool by_hand(int i) const;  // a person steers ship i: its owner is human and not on AUTO
     [[nodiscard]] bool fast_steps() const;
+    bool half_pace_ = false;
     [[nodiscard]] bool step_shown(int n, int every) const;
     // Repairs of damage and special weapons (tactical_damage_fixes.cpp).
     [[nodiscard]] bool out_of_reach(int i) const;

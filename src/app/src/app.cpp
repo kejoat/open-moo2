@@ -3729,7 +3729,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         }
     }
     // The tactical battles of step 25 (#187): the rule options, and the switches the last battle left, which are the
-    // player's and in no save. Ship initiative is the player's in Classic and the game's in the Remake (#940).
+    // player's and in no save. Ship initiative is the player's in Classic and the game's in the Remake (#940). The pace
+    // between normal and fast is only of the pictures: always the player's of now, also in a loaded turn (#2427).
+    const bool half_before = session.options.battle.half_fast;
     {
         const BattleSwitches& on = switches.battle;
         state->tactical_settings = {.speed = on.fast ? 1 : 0,
@@ -3737,7 +3739,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                                     .impact_warning = on.missile_warning ? 1 : 0,
                                     .shields = on.shields ? 1 : 0,
                                     .grid = on.grid ? 1 : 0,
-                                    .initiative = switches.ship_initiative ? 1 : 0};
+                                    .initiative = switches.ship_initiative ? 1 : 0,
+                                    .half_pace = session.program_is_remake() && half_before ? 1 : 0};
         state->tactical_options = prepared->rules->battle;
     }
     state->people_equal = session.game_is_remake() && hotseat_game(session);
@@ -3769,6 +3772,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         if (now.*field.field != switches.battle.*field.field) {
             kept.*field.field = now.*field.field;
         }
+    }
+    if (session.program_is_remake() && (left.half_pace != 0) != half_before) {
+        kept.half_fast = left.half_pace != 0;
     }
     if (kept != session.options.battle) {
         session.options.battle = kept;
@@ -4354,6 +4360,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->scan = battle_scan(session);
     run->comforts = &session.comforts;
     run->shorten_names = session.program_is_remake();
+    run->three_paces = session.program_is_remake();
+    run->half_pace = run->three_paces && session.options.battle.half_fast;
     run->box_lights_weapons = !rule_option_on(session, "fix.ui.refused_boarding_list");
     run->language = session.language;
     run->super_fast_rules = options.presentation == Presentation::classic;

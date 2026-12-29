@@ -21,6 +21,10 @@ struct BattleSwitches {
     bool missile_warning = true;  // counts in the rules: a ship stops before a missile hits it
     bool shields = false;         // shield arcs
     bool grid = false;
+    // Remake (#2427): the fast animations at half their gain, never together with `fast`. Only the pictures: the battle
+    // is played as at the normal speed, so no save, no recorded turn and no rule knows of it. It has no line in the
+    // table below; the key battle_fast holds both.
+    bool half_fast = false;
 
     friend bool operator==(const BattleSwitches&, const BattleSwitches&) = default;
 };
