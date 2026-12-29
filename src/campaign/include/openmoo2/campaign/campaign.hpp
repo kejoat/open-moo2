@@ -222,7 +222,8 @@ struct Map {
     std::vector<Page> briefing{};
     std::string first_scene{};  // told before the briefing; empty = none
     std::uint32_t first_scene_line = 0;
-    int date = kUsualDate;  // the stardate x 10 its start shows; only shown, the rules know nothing of it
+    std::optional<bool> play_on{};  // as Campaign::play_on, for this map alone; none = as the campaign says
+    int date = kUsualDate;          // the stardate x 10 its start shows; only shown, the rules know nothing of it
     std::vector<Goal> goals{};
     std::vector<std::string> left_out_goals{};  // those that the answers at the start took away (settled())
     std::vector<Failure> failures{};
@@ -291,7 +292,8 @@ struct Campaign {
     StartRules open{};               // what is asked at the start
     bool unsettled = false;          // something waits for the answers: settled() makes the campaign that is played
     Saving saving = Saving::any_time;
-    int race = 0;                          // of an own race the one of its picture
+    bool play_on = true;  // whether the player may stay on a map he has won, as long as a goal is open (#2444)
+    int race = 0;         // of an own race the one of its picture
     std::optional<RacePicks> own_picks{};  // the player's own race; only after settled()
     int banner = 0;
     bool ask_ruler = false;

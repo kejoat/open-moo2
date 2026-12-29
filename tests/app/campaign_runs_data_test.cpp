@@ -1136,3 +1136,50 @@ TEST_CASE("campaign runs: a run that is refused is not promised an end in the li
     CHECK(summary(Language::english).find("You have played it to its end") != std::string::npos);
     CHECK(summary(Language::german).find("Du hast sie zu Ende gespielt") != std::string::npos);
 }
+
+TEST_CASE("campaign runs: whether a won map offers to stay is what its author says (#2444, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const test::Replaced soon{"campaign.json", R"("when": { "is": "owns_systems", "who": "you", "count": 3 },)",
+                              R"("when": { "is": "turn_reached", "turn": 1 },)"};
+    const test::Replaced campaign{"campaign.json", R"("start": "letter",)", R"("start": "letter", "play_on": false,)"};
+    const test::Replaced map{"campaign.json", R"("title": "lamps.title",)",
+                             R"("title": "lamps.title", "play_on": true,)"};
+    struct Case {
+        std::vector<test::Replaced> changes;
+        bool asks;
+    };
+    for (const Case& c : std::vector<Case>{{{soon}, true}, {{soon, campaign}, false}, {{soon, campaign, map}, true}}) {
+        for (const Language language : {Language::english, Language::german}) {
+            CAPTURE(c.asks, c.changes.size(), language == Language::german);
+            const Folder folder("campaign-runs-stay");
+            // The question after the victory, or the choice of the story behind the map.
+            const auto title = [](StoryProgram& p) {
+                p.read();
+                const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
+                INFO(p.top());
+                REQUIRE(box != nullptr);
+                return box->words().title;
+            };
+            const std::string victory = language == Language::german ? "Sieg" : "Victory";
+            {
+                StoryProgram p{dir, folder.saves(), language};
+                p.start(test::sample_campaign("three-endings", c.changes));
+                p.read();
+                const std::string error = app::end_turn(p.session);
+                INFO(error);
+                REQUIRE(error.empty());
+                REQUIRE(app::campaign_map_ended(p.session));
+                p.show_end();
+                CHECK((title(p) == victory) == c.asks);
+            }
+            // It ends hard there; another program goes on.
+            StoryProgram p{dir, folder.saves(), language};
+            p.go_on();
+            CHECK((title(p) == victory) == c.asks);
+        }
+    }
+}

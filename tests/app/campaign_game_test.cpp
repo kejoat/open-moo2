@@ -2010,3 +2010,34 @@ TEST_CASE("campaign runs: the ruler stands before a run only when there are seve
     CHECK(app::ruler_before(session, runs, runs[0].file) == "Ada, ");
     CHECK(app::ruler_before(session, runs, runs[1].file) == "Bo, ");
 }
+
+TEST_CASE("campaign game: the author decides whether the player is asked to stay on a won map (#2444)",
+          "[app][campaign][saves]") {
+    // The map is won after two turns, and the goal of 500 coins is still open.
+    const std::string forbids =
+        test::with(two_maps(), "\"start\": \"first\",", "\"start\": \"first\", \"play_on\": false,");
+    for (const bool allowed : {true, false}) {
+        CAPTURE(allowed);
+        Game g = running_game("campaign-may-stay", save::SidecarMode::modern);
+        set_money(g.session, 100);
+        put_campaign(g.session, allowed ? two_maps() : forbids);
+        g.session.in_game = true;
+        REQUIRE(app::end_turn(g.session).empty());
+        REQUIRE(app::end_turn(g.session).empty());
+        REQUIRE(app::campaign_map_ended(g.session));
+        const auto asked = [&] {
+            const app::CampaignGame& game = *g.session.campaign;
+            REQUIRE(sim::optional_goal_open(game.mission, game.state));
+            return sim::asks_to_play_on(game.mission, game.state);
+        };
+        CHECK(asked() == allowed);
+        // The same after a restart: the save has the files of its campaign.
+        REQUIRE(app::save_to_slot(g.session, 3, "won").empty());
+        const auto map =
+            app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"));
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        REQUIRE(g.session.campaign);
+        CHECK(asked() == allowed);
+    }
+}

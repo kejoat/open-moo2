@@ -60,6 +60,9 @@ public:
     [[nodiscard]] ChartResult add_page(std::string_view station) const;
     [[nodiscard]] ChartResult remove_page(std::string_view station, std::size_t number) const;
     [[nodiscard]] ChartResult set_victory(std::string_view station, bool victory) const;
+    // Whether the player may stay on a map he has won (#2444): `station` = one map, "" = every map that says nothing
+    // itself. What is as it would be anyway does not stand in the file.
+    [[nodiscard]] ChartResult set_play_on(std::string_view station, bool allowed) const;
     // A title of its own for a station that shares its text with the campaign or with another station; with it the
     // place of the text. No commands = it has one.
     struct OwnTitle {

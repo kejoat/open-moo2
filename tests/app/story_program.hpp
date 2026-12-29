@@ -163,6 +163,10 @@ struct StoryProgram {
         auto game = std::make_shared<app::CampaignGame>(*session.campaign);
         end(game->state);
         session.campaign = game;
+        show_end();
+    }
+    // The map has ended: its end is shown as after the last turn.
+    void show_end() {
         auto map = app::build_galaxy_map(session, "test");
         REQUIRE(map.has_value());
         app::arm_campaign_end(session, **map);

@@ -319,8 +319,11 @@ behind a map it is the date of its end, and before the first map there is none.
 
 ### Playing on
 
-Nothing has to be written for it. When the last required goal is reached and an optional one that the player sees is still open, he is asked whether he goes on with the story or plays on. The victory is safe then: no defeat takes it away, silver and the points for a quick
+Nothing has to be written to allow it. When the last required goal is reached and an optional one that the player sees is still open, he is asked whether he goes on with the story or plays on. The victory is safe then: no defeat takes it away, silver and the points for a quick
 victory count from the turn of the victory. He goes on with the key O, or when nothing is left to reach. A map whose guide goes to the end does not ask.
+
+**You decide whether he may.** `"play_on": false` at the top of the file (beside `start`) takes the question away on every map: after the victory the story goes on at once. The same line in a map counts for this map alone, whatever stands at the
+top, so `"play_on": true` allows it on a single one. Without the line it is allowed. In the campaign editor it is the lamp **May stay after the victory**, on the page of the campaign and on that of each map.
 
 ## 11. Fields of the other conditions and effects
 

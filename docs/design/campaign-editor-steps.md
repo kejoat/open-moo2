@@ -236,6 +236,7 @@ to the page of the guide it was opened from as long as there is one map, else to
 | Everything that can be done, each as one step to undo | `editor/chart_edit` |
 | Five ready-made stories: one map, two maps, a choice in the middle, three acts, last stand. The author's first map stays in each | `editor/story` |
 | What is missing, by station, with its repair | `editor/chart_check` |
+| Whether the player may stay on a won map (#2444): a lamp for the campaign and one for each map; a map has a word of its own only where it differs from the campaign | `ChartEdit::set_play_on` |
 | Several maps in one work: the pages of the guide show the one that is chosen (`Work::show_map`) | `editor/plan`, `editor/work` |
 | Where the cards stand and how the lines run: right-angled, in the strips between the cards, never through one | `ui/chart_ways` |
 | The page: places, input, drawing | `ui/editor_chart_places`, `editor_chart`, `editor_chart_draw` |

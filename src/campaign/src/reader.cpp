@@ -1791,9 +1791,9 @@ private:
                 later(m->line, Said{std::format("\"{}\" of a map", key), std::format("\"{}\" einer Karte", key)});
             }
         }
-        only(v, kMap, {"date",     "id",       "kind",   "map_of",        "title",  "at",       "galaxy",   "game",
-                       "empires",  "others",   "places", "designs",       "bring",  "at_start", "briefing", "goals",
-                       "failures", "triggers", "guide",  "usual_victory", "medals", "links"});
+        only(v, kMap, {"date",     "id",       "kind",   "map_of",        "title",   "at",       "galaxy",   "game",
+                       "empires",  "others",   "places", "designs",       "bring",   "at_start", "briefing", "goals",
+                       "failures", "triggers", "guide",  "usual_victory", "play_on", "medals",   "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);
@@ -1829,6 +1829,9 @@ private:
         failures(v, map);
         triggers(v, map);
         guide(v, map.guide);
+        if (const JsonValue* p = v.find("play_on")) {
+            map.play_on = truth(*p, "play_on");
+        }
         map.usual_victory_wins = word_in<bool>(v, "usual_victory", {{"off", false}, {"wins_map", true}}, false);
         if (const JsonValue* m = v.find("medals"); m != nullptr && object(*m, kMedals)) {
             only(*m, kMedals, {"gold_turns", "silver_turns"});
@@ -2229,12 +2232,13 @@ private:
     void whole_file(const JsonValue& v, Campaign& out) {
         format(v);
         only(v, kFile,
-             {"$schema", "format", "format_version", "package", "start", "saving", "player", "difficulty", "rules",
-              "choices", "variables", "script", "scenes", "nodes"});
+             {"$schema", "format", "format_version", "package", "start", "saving", "play_on", "player", "difficulty",
+              "rules", "choices", "variables", "script", "scenes", "nodes"});
         package(v, out);
         start(v, out);
         out.saving =
             word_in<Saving>(v, "saving", {{"any_time", Saving::any_time}, {"never", Saving::never}}, Saving::any_time);
+        out.play_on = truth_in(v, "play_on", true);
         player(v, out);
         difficulty(v, out);
         rules(v, out);

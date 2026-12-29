@@ -64,6 +64,7 @@ struct ChartStation {
     std::vector<ChartWay> ways{};
     std::size_t pages = 0;  // of a scene or an ending
     bool victory = true;    // an ending
+    bool play_on = true;    // a map: the player may stay on it after the victory (its own word, else the campaign's)
     bool by_hand = false;   // it has parts that this page keeps as they are
 };
 
@@ -71,6 +72,7 @@ struct Chart {
     std::vector<ChartStation> stations{};  // in the order of the file
     std::vector<ChartWay> start{};         // one, or several with conditions
     std::size_t maps = 0;
+    bool play_on = true;   // what the campaign says about it, for the maps without a word of their own (#2444)
     bool by_hand = false;  // the campaign has parts of its own that no page shows (a script ...)
     [[nodiscard]] const ChartStation* find(std::string_view id) const noexcept;
 };

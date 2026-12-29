@@ -218,12 +218,13 @@ inline constexpr int kShowMe = 325;
 inline constexpr int kStationTitle = 330, kPage = 331, kResult = 332;  // the text; good or bad end: + 0, + 1
 inline constexpr int kPageBefore = 340, kPageAfter = 341, kPageMore = 342, kPageLess = 343;
 inline constexpr int kAnswerMore = 344, kAnswerLess = 345;
-inline constexpr int kMapPage = 350;  // who plays, the galaxy, goals, words
-inline constexpr int kReply = 360;    // + its number: the words
-inline constexpr int kWay = 370;      // + its number: where it leads
-inline constexpr int kCampaignTitle = 400, kGuide = 401;
-inline constexpr int kStart = 410;       // + its number
-inline constexpr int kReadyStory = 430;  // + its number
+inline constexpr int kMapPage = 350;    // who plays, the galaxy, goals, words
+inline constexpr int kReply = 360;      // + its number: the words
+inline constexpr int kWay = 370;        // + its number: where it leads
+inline constexpr int kMapPlayOn = 354;  // whether the player may stay on the map he has won
+inline constexpr int kCampaignTitle = 400, kGuide = 401, kPlayOn = 402;  // the last: the same for every map
+inline constexpr int kStart = 410;                                       // + its number
+inline constexpr int kReadyStory = 430;                                  // + its number
 }  // namespace chart_spot
 
 }  // namespace openmoo2::ui

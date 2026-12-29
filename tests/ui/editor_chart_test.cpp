@@ -655,3 +655,21 @@ TEST_CASE("chart: lines run round the cards, never through one", "[ui][editor][c
         }
     }
 }
+
+TEST_CASE("editor, chart: the lamps for staying after the victory, by mouse and by keys (#2444)",
+          "[ui][editor][chart]") {
+    Table t({1600, 900});
+    const std::string map = t.of_kind(StationKind::map);
+    t.desk->place.chart.station = map;
+    const auto may = [&] { return std::pair{t.work().chart().play_on, t.work().chart().find(map)->play_on}; };
+    REQUIRE(t.spot(kPlayOn).on);
+    REQUIRE(t.spot(kMapPlayOn).on);
+    t.click(kPlayOn);
+    CHECK(may() == std::pair{false, false});
+    CHECK_FALSE(t.spot(kPlayOn).on);
+    t.press(kMapPlayOn);
+    CHECK(may() == std::pair{false, true});
+    CHECK(t.chart().station() == map);
+    t.press(kPlayOn);
+    CHECK(may() == std::pair{true, true});
+}

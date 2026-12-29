@@ -717,7 +717,7 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
         return refuse();
     }
     if (!only(*p.map, {"id", "kind", "title", "at", "galaxy", "empires", "places", "designs", "at_start", "briefing",
-                       "goals", "links", "failures", "triggers", "usual_victory", "medals"}) ||
+                       "goals", "links", "failures", "triggers", "usual_victory", "play_on", "medals"}) ||
         !only(*galaxy, {"source", "seed", "size", "age", "tech_level", "fingerprint"}) ||
         text_in(*galaxy, "source") != "generated" || whole_in(*galaxy, "age") != 1 ||
         whole_in(*galaxy, "tech_level") != 1 || page_text(briefing_of(*p.map)).empty()) {

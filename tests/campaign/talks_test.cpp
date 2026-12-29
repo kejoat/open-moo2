@@ -393,3 +393,30 @@ TEST_CASE("campaign talks: playing on costs no medal and no points", "[campaign]
     CHECK(too_late.medal == Medal::silver);
     CHECK(too_late.points == at_once.points + 40);
 }
+
+TEST_CASE("campaign talks: the author decides whether the player may stay on a map he has won (#2444)",
+          "[campaign][authors]") {
+    const auto allowed = [](const std::string& json) {
+        const Campaign c = read(json);
+        return make_mission(c, c.station("first")->map, Level::normal).may_play_on;
+    };
+    const auto campaign = [](const std::string& value) {
+        return with(small_campaign(), "\"start\": \"first\",", "\"start\": \"first\", \"play_on\": " + value + ",");
+    };
+    const auto map = [](const std::string& json, const std::string& value) {
+        return with(json, "\"places\": [", "\"play_on\": " + value + ", \"places\": [");
+    };
+    CHECK(allowed(small_campaign()));  // every campaign from before
+    CHECK(allowed(campaign("true")));
+    CHECK_FALSE(allowed(campaign("false")));
+    CHECK_FALSE(allowed(map(small_campaign(), "false")));  // one map alone
+    CHECK(allowed(map(campaign("false"), "true")));
+    CHECK_FALSE(allowed(map(campaign("true"), "false")));
+    for (const std::string& wrong :
+         std::vector<std::string>{campaign("\"no\""), campaign("0"), map(small_campaign(), "\"never\"")}) {
+        const ReadResult r = read_campaign(wrong);
+        CHECK_FALSE(r.campaign.has_value());
+        CHECK(sentences_of(r.problems).find("\"play_on\" must be true or false") != std::string::npos);
+        CHECK(sentences_of(r.problems, true).find("\"play_on\" muss true oder false sein") != std::string::npos);
+    }
+}

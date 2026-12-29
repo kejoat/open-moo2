@@ -529,3 +529,57 @@ TEST_CASE("chart: any steps in any order, then all of them back", "[editor][char
         CHECK(bytes(work->document()) == before);
     }
 }
+
+TEST_CASE("chart: whether the player may stay on a won map, for all and for one (#2444)", "[editor][chart]") {
+    const auto work = new_work();
+    REQUIRE(work->tell_story("s", Story::two_maps).fault.en.empty());
+    std::vector<std::string> maps;
+    for (const ChartStation& s : work->chart().stations) {
+        if (s.kind == StationKind::map) {
+            maps.push_back(s.id);
+        }
+    }
+    REQUIRE(maps.size() == 2);
+    const auto set = [&](const std::string& station, bool allowed) {
+        const auto did =
+            work->change_chart("stay", [&](const ChartEdit& edit) { return edit.set_play_on(station, allowed); });
+        CHECK(did.fault.en.empty());
+    };
+    const auto may = [&] {
+        const Chart& c = work->chart();
+        return std::vector<bool>{c.play_on, c.find(maps[0])->play_on, c.find(maps[1])->play_on};
+    };
+    const auto written = [&] {
+        std::size_t count = 0;
+        for (const auto& [name, text] : work->document().files().files) {
+            for (std::size_t at = text.find("play_on"); at != std::string::npos; at = text.find("play_on", at + 1)) {
+                ++count;
+            }
+        }
+        return count;
+    };
+    CHECK(may() == std::vector<bool>{true, true, true});
+    CHECK(written() == 0);
+    set("", false);
+    CHECK(may() == std::vector<bool>{false, false, false});
+    set(maps[1], true);
+    CHECK(may() == std::vector<bool>{false, false, true});
+    CHECK(written() == 2);
+    // The game reads it so, and the map does not count as one made by hand.
+    const auto package = campaign::open_package(work->document().files());
+    REQUIRE(package.has_value());
+    CHECK_FALSE((*package)->campaign.play_on);
+    CHECK((*package)->campaign.station(maps[1])->map.play_on == std::optional{true});
+    CHECK_FALSE(work->chart().find(maps[1])->by_hand);
+    set(maps[1], false);  // as the campaign says: no word of its own
+    CHECK(written() == 1);
+    set("", true);
+    CHECK(written() == 0);
+    CHECK(may() == std::vector<bool>{true, true, true});
+    // Not for a station that is no map.
+    const auto ending = std::ranges::find(work->chart().stations, StationKind::ending, &ChartStation::kind);
+    REQUIRE(ending != work->chart().stations.end());
+    const std::string end = ending->id;
+    const auto did = work->change_chart("stay", [&](const ChartEdit& edit) { return edit.set_play_on(end, false); });
+    CHECK_FALSE(did.fault.en.empty());
+}
