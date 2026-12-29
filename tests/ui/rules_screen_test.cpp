@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/guide_places.hpp"
@@ -829,5 +830,30 @@ TEST_CASE("rules screen: a guide's box leaves the presets, the first column and 
                 }
             }
         }
+    }
+}
+
+TEST_CASE("rules screen: a running game shows how many picks it was started with (#2461)", "[ui][rules]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const std::vector<std::string> begun{"opt.newgame.race_picks_20"};
+        ui::RulesScreen screen(
+            nullptr, rule_option_registry(), RuleMode::remake, begun,
+            [](const std::vector<std::string>&) { return ui::Transition::stay(); }, language);
+        screen.set_running({});
+        screen.show_page(ui::RulesPage::changes);
+        const auto row = std::ranges::find_if(screen.page_rows(), [](const RuleOptionDef* d) {
+            return std::string_view{d->id}.starts_with("opt.newgame.race_picks");
+        });
+        REQUIRE(row != screen.page_rows().end());
+        CHECK(screen.remark(**row).find("20") != std::string::npos);
+        screen.toggle(**row);  // it was made with the game
+        CHECK(screen.state().enabled == begun);
+        // A rule that is only on or off still says that it is locked.
+        const auto locked = std::ranges::find_if(screen.page_rows(), [](const RuleOptionDef* d) {
+            return running_mark(d->id) != RunningMark::open && rule_choice_of(d->id) == nullptr &&
+                   galaxy_setting_of(d->id) == nullptr;
+        });
+        REQUIRE(locked != screen.page_rows().end());
+        CHECK(screen.remark(**locked) == (language == Language::german ? "fest" : "locked"));
     }
 }
