@@ -9,6 +9,7 @@
 
 #include "metal_list.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/book_buttons.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -25,6 +26,14 @@ constexpr TextLook look_of(formats::Vga6 body, formats::Vga6 shade) {
 constexpr TextLook kField = look_of({52, 52, 55}, {20, 20, 22});
 constexpr TextLook kKnown = look_of({14, 52, 14}, {4, 20, 4});
 constexpr TextLook kRunning = look_of({63, 60, 12}, {26, 22, 0});
+
+// The buttons that are asked for by their number; the order is that of button_places().
+constexpr std::size_t kLeft = 1;
+constexpr std::size_t kRight = 3;
+constexpr std::size_t kClose = 4;
+std::vector<render::Rect> button_places(const TreeLayout& l) {
+    return {l.back, l.left, l.pages, l.right, l.close};
+}
 
 // Look and mark of a line by its state.
 struct Style {
@@ -68,12 +77,12 @@ TreeLayout tree_layout(render::Size canvas, std::size_t branches) noexcept {
     l.body = {l.headings.x, top, inner, static_cast<std::int32_t>(l.rows) * kTreeLine};
     l.bar = {field.x + field.w - kScrollBarWidth - 4, top, kScrollBarWidth, l.body.h};
     l.legend = {l.headings.x, field.y + field.h - 16, field.w - 16, kTreeLine};
-    const std::int32_t middle = l.panel.rect().w / 2;
-    constexpr std::int32_t kWidth = 130;
-    l.left = l.panel.button(middle - 225, kWidth);
-    l.pages = l.panel.button(middle - 75, kWidth);
-    l.right = l.panel.button(middle + 75, kWidth);
-    l.close = l.panel.button(middle + 225, kWidth);
+    const BookButtons buttons = book_buttons(l.panel);
+    l.back = buttons.back;
+    l.left = buttons.previous;
+    l.pages = buttons.centre;
+    l.right = buttons.next;
+    l.close = buttons.close;
     return l;
 }
 
@@ -87,7 +96,7 @@ TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<
       open_page_(std::move(open_page)),
       closing_(std::move(close_all)),
       layout_(tree_layout(kScreenSize, branches_.size())),
-      buttons_({layout_.left, layout_.pages, layout_.right, layout_.close}),
+      buttons_(button_places(layout_)),
       scroll_(layout_.bar, layout_.rows) {
     OPENMOO2_LOG_DEBUG("ui", "technology tree: opened with {} branches", branches_.size());
     measure();
@@ -142,8 +151,8 @@ Transition TechTreeScreen::tick() {
 void TechTreeScreen::turn(std::int32_t step) {
     const auto last = static_cast<std::int32_t>(branches_.size() - std::min(branches_.size(), layout_.columns));
     first_ = static_cast<std::size_t>(std::clamp(static_cast<std::int32_t>(first_) + step, 0, last));
-    buttons_.enable(0, first_ > 0);
-    buttons_.enable(2, static_cast<std::int32_t>(first_) < last);
+    buttons_.enable(kLeft, first_ > 0);
+    buttons_.enable(kRight, static_cast<std::int32_t>(first_) < last);
     OPENMOO2_LOG_DEBUG("ui", "technology tree: branches from {}", first_);
 }
 
@@ -151,7 +160,7 @@ void TechTreeScreen::turn(std::int32_t step) {
 void TechTreeScreen::canvas_changed() {
     const std::size_t row = scroll_.first();
     layout_ = tree_layout(frame_size(), branches_.size());
-    buttons_ = ButtonRow{{layout_.left, layout_.pages, layout_.right, layout_.close}};
+    buttons_ = ButtonRow{button_places(layout_)};
     scroll_ = ListScroller{layout_.bar, layout_.rows};
     measure();
     scroll_.scroll_to(row);
@@ -214,12 +223,12 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
     }
     const bool held = buttons_.active();
     if (const auto button = buttons_.handle(e)) {
-        if (*button == 1 || *button == 3) {
-            OPENMOO2_LOG_DEBUG("ui", "technology tree: closed by a button, all pages {}", *button == 3);
-            *closing_ = *button == 3;
+        if (*button != kLeft && *button != kRight) {  // Back and Pages lead to the page the tree was opened from
+            OPENMOO2_LOG_DEBUG("ui", "technology tree: closed by a button, all pages {}", *button == kClose);
+            *closing_ = *button == kClose;
             return Transition::pop();
         }
-        turn(*button == 0 ? -1 : 1);
+        turn(*button == kLeft ? -1 : 1);
         return Transition::stay();
     }
     if (held || buttons_.active()) {
@@ -280,10 +289,10 @@ MarkFields TechTreeScreen::mark_fields() const {
     }
     out.list = layout_.body;
     out.lines = static_cast<std::int32_t>(layout_.rows);
-    // LEFT and RIGHT stay places at the end of the tree, where they do nothing: the mark must not jump away.
+    // < and > stay places at the end of the tree, where they do nothing: the mark must not jump away.
     out.begin_area();
     for (std::size_t b = 0; b < buttons_.count(); ++b) {
-        if (b == 0 || b == 2) {
+        if (b == kLeft || b == kRight) {
             out.add_step(buttons_.rect(b));
         } else {
             out.add_button(buttons_.rect(b));
@@ -407,8 +416,8 @@ void TechTreeScreen::draw(Surface& surface) {
         x += 12;
         x += painter.text(*style.look, {x, layout_.legend.y}, word.in(language_)) + 18;
     }
-    constexpr std::array<Bilingual, 4> kButtons{
-        {{"Left", "Links"}, {"Pages", "Seiten"}, {"Right", "Rechts"}, {"Close", "Schließen"}}};
+    constexpr std::array<Bilingual, 5> kButtons{
+        {{"Back", "Zurück"}, {"<", "<"}, {"Pages", "Seiten"}, {">", ">"}, {"Close", "Schließen"}}};
     for (std::size_t b = 0; b < kButtons.size(); ++b) {
         draw_socket(painter, art, buttons_.rect(b));
         draw_button(painter, art.button, buttons_.rect(b), kButtons[b].in(language_), buttons_.held() == b,
