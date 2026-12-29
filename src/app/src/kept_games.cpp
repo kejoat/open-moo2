@@ -65,6 +65,20 @@ std::string way_of(const campaign::Run* run) {
     return out;
 }
 
+// A name for the comparison of two saves: every sign that shows a letter with the data of some language is the same
+// one. So a game is the same in a save of each language, also in one that does not say its own (#2149).
+std::string compared_name(std::string name) {
+    constexpr std::string_view kLetterSigns = "#$&<=>[]`{|}";
+    constexpr unsigned char kLastSign = 0x7E;
+    std::ranges::replace_if(
+        name,
+        [](char c) {
+            return static_cast<unsigned char>(c) > kLastSign || kLetterSigns.find(c) != std::string_view::npos;
+        },
+        '#');
+    return name;
+}
+
 GameIdentity identity_of(const save::SaveFile& save, const campaign::Run* run) {
     GameIdentity out;
     if (run != nullptr) {
@@ -78,7 +92,7 @@ GameIdentity identity_of(const save::SaveFile& save, const campaign::Run* run) {
         out.stars.emplace_back(save.stars[i].x, save.stars[i].y);
     }
     for (std::size_t i = 0; i < std::min<std::size_t>(save.player_count, save.players.size()); ++i) {
-        out.empires.emplace_back(save.players[i].leader, save.players[i].race);
+        out.empires.emplace_back(compared_name(save.players[i].leader), compared_name(save.players[i].race));
     }
     return out;
 }
@@ -119,13 +133,16 @@ std::string origin_of(const Session& session) {
 
 // Whose game it is, for a question (UTF-8): the ruler of its person. Of several people only how many they are, for
 // whoever sits at this computer reads it (#572, #1951). Classic keeps the name.
-std::string ruler_of(const Session& session, const save::SaveFile& save) {
+std::string ruler_of(const Session& session, const save::LoadedSave& loaded) {
+    const save::SaveFile& save = loaded.save;
     const auto seats = save::living_seats(save);
     if (seats.size() > 1 && !session.program_is_classic()) {
         return std::format("{} {}", seats.size(), session.language == Language::german ? "Personen" : "people");
     }
     const std::size_t empire = seats.empty() ? 0 : seats.front().empire;
-    return empire < save.players.size() ? data_name(session, save.players[empire].leader) : std::string{};
+    return empire < save.players.size()
+               ? data_name(session, shown_name(save.players[empire].leader, loaded.sidecar, names_shown(session)))
+               : std::string{};
 }
 
 // Whether `file` and its sidecar are still this content; any doubt is a no.
@@ -753,7 +770,7 @@ bool Keeping::make_way(const fs::path& file) {
         return classic_ && who_ == SaveWriter::player;
     }
     const bool first_save = nobody_played(old->save);
-    const std::string ruler = ruler_of(session_, old->save);
+    const std::string ruler = ruler_of(session_, *old);
     const SavedState there = state_of(file, *old);
     const bool same_game = there.game == running_;
     if (!there.known || (first_save && !same_game) || (same_game && classic_)) {
@@ -1198,7 +1215,7 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         const bool rescued = stem == kErrorSaveName;
         const bool automatic = is_automatic(file);
-        const SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
+        const SaveSlot slot = read_save_slot(file, kAutoSaveSlot, names_shown(session));
         if (slot.state != SlotState::ready) {
             const bool held = slot.trouble == SaveTrouble::held;
             if (automatic && slot.state == SlotState::damaged &&
@@ -1232,7 +1249,7 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
                                                            : Kind::same_game;
         const auto ruler = [&session](const fs::path& of) {
             const auto read = save::load_save_with_sidecar(of);
-            return read ? ruler_of(session, read->save) : std::string{};
+            return read ? ruler_of(session, *read) : std::string{};
         };
         out.newest = NewerState{.kind = kind,
                                 .state = {.file = file,

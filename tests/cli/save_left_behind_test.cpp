@@ -55,6 +55,32 @@ TEST_CASE("tool: the export names every part that stays behind (#1824)", "[cli][
     }
 }
 
+// The fonts of the original draw nothing above 0x7E: a letter of a game that went on with other data becomes one of
+// them.
+TEST_CASE("tool: the export has no letter in its names that the original does not have (#2149)", "[cli][save]") {
+    auto game = save::build_new_game_save(test::make_input(2, 0, 1, 7), "letters");
+    REQUIRE(game.has_value());
+    game->stars[0].name = "M\xFCll";
+    const fs::path dir = test::unique_root("openmoo2-export-letters");
+    fs::create_directories(dir);
+    for (const auto& [language, wanted] :
+         {std::pair{DataLanguage::english, "Mull"}, std::pair{DataLanguage::german, "M#ll"}}) {
+        auto remake = save::from_original_save(*game, std::nullopt, save::kOriginNewGame, "", "letters");
+        REQUIRE(remake.has_value());
+        remake->names_language = language;
+        REQUIRE(save::write_remake_save_file(dir / "GAME.omsave", *remake).has_value());
+        const std::string in = (dir / "GAME.omsave").string();
+        const std::string out = (dir / "SAVE1.GAM").string();
+        const std::vector<std::string_view> args{"save", "convert", in, out, "--overwrite"};
+        std::ostringstream said;
+        std::ostringstream err;
+        REQUIRE(cli::Tool{}.run(args, said, err) == 0);
+        const auto given = save::read_save_file(dir / "SAVE1.GAM");
+        REQUIRE(given.has_value());
+        CHECK(given->stars[0].name == wanted);
+    }
+}
+
 // The tool takes a game of the original over as the program does: it goes on the original's way, and what the Remake
 // always did is switched on and said (#1818, #1819).
 TEST_CASE("tool: a converted save of the original goes on the original's way and says what is on (#1819)",

@@ -59,6 +59,8 @@ void tell_turn_news(Session& session, const sim::TurnState& state, const TurnNew
 inline constexpr char kLostPlanetMark = '\x01';
 // Behind the sign: 0 a destroyed planet, 1 one taken over, 2 a leader who died with it (`Loss`), 3 spies who left.
 inline constexpr char kLeftSpies = '3';
+// Characters before the names of a box about a planet: "<mark><0..2>|<digit>|". The spies' box has none, only a number.
+inline constexpr std::size_t kLostPlanetHead = 5;
 [[nodiscard]] bool is_lost_planet_box(std::string_view report) noexcept;
 // Several humans at one computer: keeps the empires that left the game in the turn just ended, and the colonies that
 // went with their star, for every human of `next` until he sits down. Nothing in Classic.

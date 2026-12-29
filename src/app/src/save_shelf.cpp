@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -154,7 +155,7 @@ ReadSave SaveHeads::read(const fs::path& file) {
     }
     ReadSave out;
     std::optional<save::LoadedSave> loaded;
-    out.slot = read_save_slot(file, 0, &loaded);
+    out.slot = read_save_slot(file, 0, names_, &loaded);
     out.written = stamp.time;
     if (loaded) {
         out.head = head_of(*loaded);

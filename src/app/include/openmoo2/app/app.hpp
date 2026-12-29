@@ -380,6 +380,9 @@ struct Session {
     // A game of before #1766, loaded in the middle of a turn: its saves keep this number of the turn's calculation
     // until the invaders have been counted (save::recount_owed).
     std::optional<std::uint32_t> recount_owed{};
+    // The names of `save` are in the signs of the data of this language, not in those of the open data (#2149): only
+    // in Classic, and while a game is loaded. Else nothing.
+    std::optional<DataLanguage> names_in{};
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
     // The announcement of an invader wave, shown before the news: their room or the clip.
@@ -466,6 +469,7 @@ struct Session {
         surplus_gone.clear();
         windows_held = false;
         recount_owed.reset();
+        names_in.reset();
         council_winner = -1;
         pending_effects.clear();
         game_end.reset();

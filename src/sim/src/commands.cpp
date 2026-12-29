@@ -1097,15 +1097,16 @@ CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
                       std::format("star {} has {} colonised bodies, {} of the empire {}: it may not be named", o.star,
                                   colonised, own ? "one" : "none", player));
     }
-    // Spaces at both ends go; only printable ASCII up to the field's length is stored.
+    // Spaces at both ends go; only what the fonts can draw, up to the field's length, is stored. Above 126 stand
+    // letters of a game that went on with data of another language (#2149); the original's own field takes none.
     const std::size_t first = o.name.find_first_not_of(' ');
     const std::size_t last = o.name.find_last_not_of(' ');
     const std::string name = first == std::string::npos ? std::string{} : o.name.substr(first, last - first + 1);
-    const bool printable = std::ranges::all_of(name, [](char c) { return c >= 32 && c < 127; });
+    const bool printable = std::ranges::all_of(name, [](unsigned char c) { return c >= 32 && c != 127; });
     if (name.empty() || name.size() > kStarNameMax || !printable) {
         return refuse(CommandRefusal::bad_name,
-                      std::format("the star name \"{}\" is empty, longer than {} characters or holds a character "
-                                  "outside 32..126",
+                      std::format("the star name \"{}\" is empty, longer than {} characters or holds a control "
+                                  "character",
                                   o.name, kStarNameMax));
     }
     for (int k = 0; k <= static_cast<int>(kStarNameMax); ++k) {
@@ -1510,7 +1511,12 @@ std::string to_text(const Command& command) {
             } else if constexpr (std::is_same_v<T, FoundByShip>) {
                 return std::format("found {} {} {}", command.player, order.ship, order.planet);
             } else if constexpr (std::is_same_v<T, NameStar>) {
-                return std::format("name-star {} {} {}", command.player, order.star, order.name);
+                // A journal holds printable ASCII only: a name with a letter above it goes as the name of a ship does.
+                const bool ascii =
+                    std::ranges::all_of(order.name, [](unsigned char c) { return c >= 0x20 && c <= 0x7E; });
+                return ascii ? std::format("name-star {} {} {}", command.player, order.star, order.name)
+                             : std::format("name-star-signs {} {} {}", command.player, order.star,
+                                           name_to_text(order.name));
             } else if constexpr (std::is_same_v<T, SetTaxRate>) {
                 return std::format("tax {} {}", command.player, order.percent);
             } else if constexpr (std::is_same_v<T, ScrapFreighters>) {
@@ -1665,6 +1671,10 @@ Expected<Command, std::string> read_command(std::string_view text) {
         if (words.size() < 4) {
             return bad_count(3);
         }
+    } else if (kind == "name-star-signs") {
+        if (words.size() != 4) {
+            return bad_count(3);
+        }
     } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange" || kind == "answer" ||
                kind == "spies") {
         if (words.size() != 5 && !(kind == "propose" && words.size() == 7)) {  // (a human's better offer: kind, value)
@@ -1689,7 +1699,7 @@ Expected<Command, std::string> read_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
-            "found, name-star, design, read, answer, talk, race-picks, "
+            "found, name-star, name-star-signs, design, read, answer, talk, race-picks, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, spies, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
@@ -1901,6 +1911,17 @@ Expected<Command, std::string> read_command(std::string_view text) {
         out.order = ReadReport{.kind = static_cast<ReadReport::Kind>(*what),
                                .number = static_cast<std::uint8_t>(*which),
                                .wordings = static_cast<std::uint8_t>(*wordings)};
+        return out;
+    }
+    if (kind == "name-star-signs") {  // every sign but letters and digits as %XX
+        auto star = number(words[2], "star", 0, 254);
+        auto name = name_from_text(words[3]);
+        if (!star || !name) {
+            return Unexpected<std::string>{!star ? star.error()
+                                                 : std::format("command \"{}\": a sign of the name is not %XX", kind)};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = NameStar{.star = static_cast<std::uint8_t>(*star), .name = std::move(*name)};
         return out;
     }
     if (kind == "name-star") {
