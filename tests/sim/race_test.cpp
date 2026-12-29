@@ -134,7 +134,7 @@ TEST_CASE("last custom race: the file's text and what is refused (#844)", "[sim]
     race.name = "M#ll";
     race.letters = openmoo2::DataLanguage::german;
     CHECK(to_text(race).ends_with("\nletters de\n"));
-    CHECK(parse_last_race(to_text(race)) == race);
+    CHECK(parse_last_race(to_text(race)).value() == race);
 }
 
 TEST_CASE("race description: amounts print with a sign and without a trailing .0", "[sim][race]") {

@@ -280,7 +280,8 @@ TEST_CASE("remake save: the language of the names holds for the date beside it (
     };
     // A save without it is written as before.
     const std::string key = "\nnames ";
-    CHECK(std::ranges::search(serialized(of()), key).empty());
+    const Bytes without = serialized(of());
+    CHECK(std::ranges::search(without, key).empty());
     beside.names_language = DataLanguage::french;
     const RemakeSave saved = of();
     const std::uint32_t date = saved.stardate_x10;
