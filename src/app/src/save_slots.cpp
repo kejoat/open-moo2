@@ -33,6 +33,7 @@
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/local_time.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
@@ -745,6 +746,40 @@ std::string original_save_text(const Session& session, const std::string& name) 
                      name);
 }
 
+std::string long_path_advice(Language language) {
+    const bool de = language == Language::german;
+    if (!kNamesAreText) {
+        return de ? "Verschiebe den Ordner weiter nach oben." : "Move the folder higher up.";
+    }
+    return de ? "Verschiebe den Ordner weiter nach oben oder schalte in Windows lange Pfade ein."
+              : "Move the folder higher up, or switch on long paths in Windows.";
+}
+
+// Why the file `file` of `dir` was not written when a path is too long, else empty. Windows then says that there is no
+// such folder or file (#2150).
+static std::string not_saved_too_long(const fs::path& dir, const fs::path& file, Language language) {
+    const bool de = language == Language::german;
+    std::error_code ec;
+    (void)fs::is_directory(dir, ec);
+    std::string what;
+    fs::path written = file;
+    written += ".tmp";  // the longer name under which a save is written first
+    if (path_too_long(dir, kShortFolderPath, ec)) {
+        what = de ? "Der Pfad des Ordners für Spielstände ist zu lang" : "the path of the save folder is too long";
+    } else if (path_too_long(written, kShortFilePath)) {
+        const std::string name = content::to_utf8(file.filename());
+        what = de ? std::format("Der Pfad der Datei {} ist zu lang", name)
+                  : std::format("the path of the file {} is too long", name);
+    } else {
+        return {};
+    }
+    return std::format("{}: {} {}. {}",
+                       de ? "Das Spiel konnte nicht gespeichert werden" : "The game could not be saved", what,
+                       kNamesAreText ? (de ? "für dieses Windows" : "for this Windows")
+                                     : (de ? "für dieses System" : "for this system"),
+                       long_path_advice(language));
+}
+
 // The sentences for a game that did not get to the file `stem` of `dir` (#1084).
 static std::string not_saved_text(const Session& session, const fs::path& dir, std::string_view stem) {
     const bool de = session.language == Language::german;
@@ -759,6 +794,13 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
         return std::format("{}: {}", what,
                            de ? "Der Ordner für Spielstände gehört zum Originalspiel, und dort schreibt OpenMOO2 nie."
                               : "the save folder belongs to the original game, and OpenMOO2 never writes there.");
+    }
+    // Classic keeps the sentences it had.
+    if (std::string long_path = session.program_is_classic()
+                                    ? std::string{}
+                                    : not_saved_too_long(dir, game_save_path(session, dir, stem), session.language);
+        !long_path.empty()) {
+        return long_path;
     }
     if (std::error_code ec; !fs::is_directory(dir, ec)) {  // a stick or a network drive that is gone
         return std::format(
@@ -1507,6 +1549,25 @@ std::string lost_save_folder_text(const fs::path& folder, Language language) {
                                               "is on a stick or a network "
                                               "drive, connect it and start the game again.",
                                               name);
+}
+
+std::string long_save_folder_text(const fs::path& folder, Language language) {
+    std::error_code ec;
+    (void)fs::is_directory(folder, ec);
+    if (folder.empty() || !path_too_long(folder, kShortFolderPath, ec)) {
+        return {};
+    }
+    OPENMOO2_LOG_WARN("app", "the path of the folder of the saves is too long: {}", log::path_str(folder));
+    const bool de = language == Language::german;
+    return std::format(
+        "{} {} {}",
+        de ? (kNamesAreText ? "Der Pfad deines Ordners für Spielstände ist zu lang für dieses Windows. Dort lässt "
+                              "sich nicht speichern."
+                            : "Der Pfad deines Ordners für Spielstände ist zu lang für dieses System. Dort lässt "
+                              "sich nicht speichern.")
+           : (kNamesAreText ? "The path of your save folder is too long for this Windows. Nothing can be saved there."
+                            : "The path of your save folder is too long for this system. Nothing can be saved there."),
+        long_path_advice(language), de ? "Starte dann das Spiel neu." : "Then start the game again.");
 }
 
 std::string unread_save_folder_text(const fs::path& folder, Language language) {
