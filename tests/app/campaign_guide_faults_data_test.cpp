@@ -313,8 +313,8 @@ TEST_CASE("guide faults: a page no box can hold is named (#1088, needs MOO2_LBX_
     if (data_dir().empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    Play play(data_dir(), folder("guide-long"), 0, 0);  // opens the data
-    const fs::path root = folder("guide-long-copy");
+    Play play(data_dir(), folder("guide-long-page"), 0, 0);  // opens the data
+    const fs::path root = folder("guide-long-page-copy");
     const fs::path copy = changed_copy(root, {});
     std::string text;
     {
