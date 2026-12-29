@@ -245,7 +245,9 @@ C division, a negative count draws nothing). **Slots** are drawn left to right, 
 
 1. **Spent part** (icons of kind `k`, tens then units): `s = g` when the low byte of `n` (as a signed byte) is not
    negative and not (`k` = 1 and `u1 > 0`); else `s = g - |n|` (`k` != 1) or `max(0, g - u1)` (`k` = 1). So a food row
-   with a surplus shows the output minus the kept part, a row with no recorded split shows its total.
+   with a surplus shows the output minus the kept part, a row with no recorded split shows its total. Only the low byte
+   counts: a surplus of 129 to 256 reads as none, and the row draws the whole output and the surplus again (V209 in
+   [`original-bugs.md`](original-bugs.md), `fix.popup.colony_numbers`).
 2. **Extra icons** when `k` = 1: `P` as pollution icons (the "shipped in" picture of industry, entry 9 / 13 for tens);
    when `k` = 0: `|n1|` as industry icons (race with industry upkeep). When there are any: one empty slot after them.
 3. **One empty slot, always.**
@@ -325,7 +327,8 @@ are exact (all pixels of rows and pops equal in six captures).
   do not name a colonist under the pointer then. A right click does nothing (*verified*).
 - **System panel:** without colonists in hand a click on an own colony (no outpost) opens it; every other field does nothing. With colonists
   in hand the click sends them there: an own colony asks and reports as the colonies list does ([`colonies-list.md`](colonies-list.md));
-  a body without an own colony gives a refusal (*verified*).
+  a body without an own colony gives a refusal (*verified*). A planet with a colony or an outpost is drawn by the climate in that
+  record; an outpost's stays as on the day of its founding (V210, `fix.ui.star_and_planet_icons`).
 - **Box with the colonies** (button under the panel; COLPUPS pictures 16, 17, 19, 20): six rows 38 pixels apart from y 54, name (15, y), colonists from x 148 with a pitch of 30 or
   283 / n, ordered by kind, conquest and job; one row is every own colony in the order of the records, the open colony included. It shares
   its scroll position with the colonies list ([`colonies-list.md`](colonies-list.md) "Scroll position"), so it opens at the end of the list until one

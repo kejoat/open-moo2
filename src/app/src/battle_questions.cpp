@@ -293,6 +293,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    view->whole_net = session_view_options(session).whole_net;
     auto colony_art = ui::load_colony_screen_art(*session.assets, *view);
     if (!colony_art) {
         return Unexpected<std::string>{colony_art.error()};
