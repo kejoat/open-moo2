@@ -5,11 +5,13 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <deque>
 #include <format>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -19,6 +21,7 @@
 
 #include "monitor_gpu.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/changed_parts.hpp"
 #include "openmoo2/platform/even_pace.hpp"
 #include "openmoo2/platform/frame_pace.hpp"
 #include "openmoo2/platform/session_end.hpp"
@@ -202,6 +205,27 @@ struct HandedOver {
     Frame frame{};
     render::Rgba32Image picture{};
     bool fresh = false;  // another picture than the last one
+    Bands changed{};     // of a film or a scene: where it differs from the one before
+};
+
+// A film or a scene is up to 48 MB large: more than goes to the graphics card between two pictures of the monitor. So
+// there are two textures: one is shown while the other one gets what has changed, a part with every picture, and then
+// they change places.
+struct Twins {
+    static constexpr std::size_t kAtOnce = std::size_t{6} * 1024 * 1024;
+
+    std::array<std::unique_ptr<SDL_Texture, TextureDeleter>, 2> textures{};
+    std::array<PartsToSend, 2> parts{};
+    render::Size size{};
+    std::size_t shown = 0;  // which of the two
+    bool complete = false;  // the shown one holds a picture
+    bool sending = false;   // the other one gets one
+
+    void forget() noexcept {
+        textures = {};
+        size = {};
+        complete = sending = false;
+    }
 };
 
 // What the loop reads without asking for it: noted by the window's thread in every round and after every call.
@@ -290,6 +314,7 @@ struct Window::Impl {
     // The film (#520), and the window as one picture for the look of an old monitor over it.
     std::unique_ptr<SDL_Texture, TextureDeleter> film;
     render::Size film_size{};
+    Twins twins;  // the same beside the game's loop
     std::unique_ptr<SDL_Texture, TextureDeleter> film_window;
     render::Size film_window_size{};
     render::Rgba32Image rgba;
@@ -340,8 +365,12 @@ struct Window::Impl {
             HandedOver& to = handed;
             const bool there = to.frame.kind == Shown::film || to.frame.kind == Shown::scene;
             to.fresh = picture != nullptr && (fresh || !there || to.picture.size != picture->size);
-            if (to.fresh) {
+            to.changed.clear();
+            if (to.fresh && there) {
+                to.changed = take_changes(*picture, to.picture);
+            } else if (to.fresh) {  // what lies there is no film: it says nothing about the textures
                 to.picture = *picture;
+                to.changed = whole_bands(picture->size);
             }
             to.frame = std::move(frame);
             to.frame.screen = next_screen;
@@ -364,6 +393,10 @@ struct Window::Impl {
                monitor_state != MonitorState::failed && monitor_state != MonitorState::too_slow;
     }
     [[nodiscard]] bool monitor_drawn() const noexcept { return monitor_wanted() && passes.ready(); }
+    // The texture with the film or the scene that is shown.
+    [[nodiscard]] SDL_Texture* film_shown() const noexcept {
+        return twins.complete ? twins.textures[twins.shown].get() : film.get();
+    }
     [[nodiscard]] std::int32_t curve() const noexcept { return monitor_drawn() && !cheap ? monitor.curve : 0; }
     // The time between two presents is the frame time the player sees. `out`: the window's size in pixels.
     void watch_frame_time(render::Size out) {
@@ -495,6 +528,7 @@ void Window::forget_textures() noexcept {
     impl_->enlarged_size = {};
     impl_->film.reset();
     impl_->film_size = {};
+    impl_->twins.forget();
     impl_->film_window.reset();
     impl_->film_window_size = {};
     impl_->texture.reset();
@@ -582,13 +616,21 @@ void Window::show(const std::function<void()>& draw, bool moving) {
         [](std::chrono::milliseconds wait) { std::this_thread::sleep_for(wait); });
 }
 
-void Window::upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what) {
+void Window::upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what,
+                    const render::Rect* part) {
     const bool refused = impl_->failing_uploads > 0;
     if (refused) {
         --impl_->failing_uploads;
         SDL_SetError("refused by a test run");
     }
-    if (refused || !SDL_UpdateTexture(texture, nullptr, picture.bytes.data(), static_cast<int>(picture.pitch()))) {
+    SDL_Rect to{};
+    const std::uint8_t* from = picture.bytes.data();
+    if (part != nullptr) {
+        to = {part->x, part->y, part->w, part->h};
+        from += (static_cast<std::size_t>(part->y) * picture.pitch()) + (static_cast<std::size_t>(part->x) * 4);
+    }
+    if (refused ||
+        !SDL_UpdateTexture(texture, part != nullptr ? &to : nullptr, from, static_cast<int>(picture.pitch()))) {
         detail::throw_sdl_error("SDL_UpdateTexture", std::format("{} {}x{}", what, picture.size.w, picture.size.h));
     }
 }
@@ -1241,24 +1283,67 @@ void Window::present_scene(const render::Rgba32Image& picture, render::Rect plac
 
 // A new texture takes the picture in any case, so a film goes on where it is.
 void Window::take_film(const render::Rgba32Image& picture, bool fresh) {
-    SDL_Renderer* renderer = impl_->renderer.get();
     const render::Size size = picture.size;
     if (!impl_->film || impl_->film_size != size) {
-        impl_->film.reset(
-            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, size.w, size.h));
-        if (!impl_->film) {
-            detail::throw_sdl_error("SDL_CreateTexture", std::format("film {}x{}", size.w, size.h));
-        }
+        impl_->film.reset(new_film_texture(size));
         impl_->film_size = size;
         fresh = true;
-        if (!SDL_SetTextureScaleMode(impl_->film.get(), SDL_SCALEMODE_LINEAR) ||
-            !SDL_SetTextureBlendMode(impl_->film.get(), SDL_BLENDMODE_NONE)) {
-            detail::warn_sdl_error("SDL_SetTextureScaleMode", "film, linear");
-        }
     }
     if (fresh) {
         upload(impl_->film.get(), picture, "film");
     }
+}
+
+SDL_Texture* Window::new_film_texture(render::Size size) const {
+    SDL_Texture* const texture =
+        SDL_CreateTexture(impl_->renderer.get(), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, size.w, size.h);
+    if (texture == nullptr) {
+        detail::throw_sdl_error("SDL_CreateTexture", std::format("film {}x{}", size.w, size.h));
+    }
+    if (!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR) ||
+        !SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE)) {
+        detail::warn_sdl_error("SDL_SetTextureScaleMode", "film, linear");
+    }
+    return texture;
+}
+
+// Beside the loop: a part of what has changed goes to the hidden texture. True = that was all, it is shown now.
+bool Window::send_film(const render::Rgba32Image& picture, const Bands& changed) {
+    Twins& two = impl_->twins;
+    std::size_t most = Twins::kAtOnce;
+    if (two.size != picture.size) {
+        if (two.complete && (impl_->shown.kind == Shown::film || impl_->shown.kind == Shown::scene)) {
+            most = std::numeric_limits<std::size_t>::max();  // the textures go that are shown: one longer wait
+        }
+        two.forget();
+        for (std::size_t i = 0; i < two.textures.size(); ++i) {
+            two.textures[i].reset(new_film_texture(picture.size));
+            two.parts[i].all(picture.size);
+        }
+        two.size = picture.size;
+        two.sending = true;
+    } else if (!std::exchange(two.sending, true)) {
+        for (PartsToSend& parts : two.parts) {
+            parts.add(changed);
+        }
+    }
+    const std::size_t hidden = 1 - two.shown;
+    std::size_t sent = 0;
+    while (sent < most) {
+        const std::optional<render::Rect> part = two.parts[hidden].next(most - sent);
+        if (!part) {
+            break;
+        }
+        upload(two.textures[hidden].get(), picture, "film", &*part);
+        sent += static_cast<std::size_t>(part->w) * static_cast<std::size_t>(part->h) * 4;
+    }
+    if (!two.parts[hidden].done()) {
+        return false;
+    }
+    two.shown = hidden;
+    two.complete = true;
+    two.sending = false;
+    return true;
 }
 
 void Window::draw_film(render::Rect place, render::Size out, const render::Presentation* on) {
@@ -1277,7 +1362,7 @@ void Window::draw_film(render::Rect place, render::Size out, const render::Prese
                              static_cast<float>(place.h)};
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        if (!SDL_RenderTexture(renderer, impl_->film.get(), nullptr, &dest)) {
+        if (!SDL_RenderTexture(renderer, impl_->film_shown(), nullptr, &dest)) {
             detail::throw_sdl_error("SDL_RenderTexture",
                                     std::format("film at {},{} {}x{}", place.x, place.y, place.w, place.h));
         }
@@ -1305,8 +1390,8 @@ SDL_Texture* Window::film_on_monitor(render::Rect place, render::Size monitor, b
                          static_cast<float>(place.h)};
     const bool ok = SDL_SetRenderTarget(renderer, impl_->film_window.get()) &&
                     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) && SDL_RenderClear(renderer) &&
-                    (!to_edge || SDL_RenderTexture(renderer, impl_->film.get(), nullptr, nullptr)) &&
-                    SDL_RenderTexture(renderer, impl_->film.get(), nullptr, &dest);
+                    (!to_edge || SDL_RenderTexture(renderer, impl_->film_shown(), nullptr, nullptr)) &&
+                    SDL_RenderTexture(renderer, impl_->film_shown(), nullptr, &dest);
     if (!ok) {
         detail::warn_sdl_error("SDL_SetRenderTarget", std::format("film window {}x{}", monitor.w, monitor.h));
     }
@@ -1427,7 +1512,7 @@ void Window::draw_shown() {
             break;
         case Shown::film:
         case Shown::scene:
-            if (impl_->film) {
+            if (impl_->twins.complete) {
                 impl_->watch_frame_time(out);
                 draw_film(f.place, out, f.kind == Shown::scene ? &f.on : nullptr);
             }
@@ -1435,11 +1520,36 @@ void Window::draw_shown() {
     }
 }
 
+// The picture of the loop goes to its texture; false = only a part of it, the last one is still shown.
+bool Window::take_next() {
+    const HandedOver& from = impl_->handed;
+    switch (from.frame.kind) {
+        case Shown::screen:
+            if (from.fresh || !impl_->texture || impl_->lost) {
+                take_frame(from.picture);
+            }
+            break;
+        case Shown::film:
+        case Shown::scene:
+            if (!send_film(from.picture, impl_->lost ? whole_bands(from.picture.size) : from.changed)) {
+                return false;
+            }
+            break;
+        case Shown::nothing:
+        case Shown::black:
+            break;
+    }
+    impl_->lost = false;
+    impl_->shown = from.frame;
+    return true;
+}
+
 // The window's thread: the next picture, new or once more the last one.
 bool Window::show_next(bool full) {
     if (unseen()) {
         if (full) {  // its textures do not get it, so the next one goes to them in any case
             impl_->lost = true;
+            impl_->twins.sending = false;
         }
         keep_screen_awake(false);
         impl_->pace.pause();
@@ -1454,19 +1564,12 @@ bool Window::show_next(bool full) {
     }
     impl_->pace.ended(ShowPart::before, FramePace::Clock::now());
     try_look_again();
-    const Shown kind = full ? impl_->handed.frame.kind : impl_->shown.kind;
+    const Shown kind = impl_->shown.kind;
+    bool taken = false;
     show(
         [&] {
-            if (full) {
-                HandedOver& from = impl_->handed;
-                const bool fresh = from.fresh || impl_->lost;
-                if (from.frame.kind == Shown::screen && fresh) {
-                    take_frame(from.picture);
-                } else if (from.frame.kind == Shown::film || from.frame.kind == Shown::scene) {
-                    take_film(from.picture, fresh);
-                }
-                impl_->lost = false;
-                impl_->shown = from.frame;
+            if (full && !taken) {
+                taken = take_next();
                 impl_->pace.ended(ShowPart::send, FramePace::Clock::now());
             }
             draw_shown();
@@ -1484,7 +1587,7 @@ bool Window::show_next(bool full) {
     if (impl_->shown.kind != Shown::nothing) {
         impl_->log_pace(impl_->pace.shown(impl_->shown.screen, now));
     }
-    return true;
+    return taken;
 }
 
 void Window::run_beside(const std::function<void()>& loop) {
@@ -1512,6 +1615,7 @@ void Window::run_beside(const std::function<void()>& loop) {
     const auto after = [this] {
         static_cast<void>(SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_NORMAL));
         impl_->log_pace(impl_->pace.finish());
+        impl_->twins.forget();
     };
     try {
         ran = impl_->side.run(loop, {.look = look,

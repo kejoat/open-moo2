@@ -16,6 +16,7 @@
 
 #include "openmoo2/core/monitor_settings.hpp"
 #include "openmoo2/formats/palette.hpp"
+#include "openmoo2/platform/changed_parts.hpp"
 #include "openmoo2/platform/display_control.hpp"
 #include "openmoo2/platform/frame_tries.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -268,6 +269,7 @@ private:
     // The window's thread beside the loop: what it notes for the loop, and the next picture.
     void note_state();
     bool show_next(bool full);
+    bool take_next();
     void draw_shown();
     // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.
     SDL_Texture* enlarge(const render::Presentation& presentation);
@@ -296,10 +298,14 @@ private:
     void take_frame(const render::Rgba32Image& picture);
     void draw_frame(const render::Presentation& presentation);
     // Hands a picture to its texture. Throws PlatformError.
-    void upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what);
+    // `part` = only this of it; null = all.
+    void upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what,
+                const render::Rect* part = nullptr);
     // The same for a film or a scene. `on`: the screen a scene stands for; null = a film, for which the whole window
     // is the monitor.
     void take_film(const render::Rgba32Image& picture, bool fresh);
+    [[nodiscard]] bool send_film(const render::Rgba32Image& picture, const Bands& changed);
+    [[nodiscard]] SDL_Texture* new_film_texture(render::Size size) const;
     void draw_film(render::Rect place, render::Size out, const render::Presentation* on);
     void draw_black();
 
