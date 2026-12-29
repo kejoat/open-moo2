@@ -922,12 +922,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: when the invaders choose a victim, your people count only a tenth or a fifth on the two easiest levels, "
      "a lucky empire's a third on all. But whoever then counts less than the smallest empire is chosen more often. "
      "Fix: it is spared while another counts more, computer players too. That makes long games on the two easiest "
-     "levels easier for you: in test games, after 300 turns you had 31 % more people, the computer players 14 % fewer.",
+     "levels easier for you: in test games, after 300 turns you had 20 % more people, the computer players 7 % fewer.",
      "1.31: Wählen die Invasoren ein Opfer, zählen deine Einwohner auf den zwei leichtesten Stufen nur ein Zehntel "
      "oder ein Fünftel, die eines Reichs mit Glück immer ein Drittel. Wer dann weniger zählt als das kleinste Reich, "
      "wird öfter gewählt. Behoben: Es wird verschont, solange ein anderes mehr zählt, auch Computergegner. So werden "
-     "lange Partien auf den zwei leichtesten Stufen leichter: In Testspielen hattest du nach 300 Spielzügen 31 % "
-     "mehr Einwohner, die Computer 14 % weniger."},
+     "lange Partien auf den zwei leichtesten Stufen leichter: In Testspielen hattest du nach 300 Spielzügen 20 % "
+     "mehr Einwohner, die Computer 7 % weniger."},
     {"fix.invaders.home_fighters", F, false, true, "Fighters at the invaders' home",
      "Jäger in der Heimat der Invasoren",
      "1.31: the invaders' medium ships carry fighters when they attack, but none when they defend their home. Fix: "
