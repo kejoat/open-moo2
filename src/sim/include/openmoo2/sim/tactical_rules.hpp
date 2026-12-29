@@ -133,6 +133,7 @@ struct TacticalSettings {
     int shields = 0;         // the shield pictures (screen only, kept in a word the rules leave alone)
     int grid = 0;            // the grid lines (screen only)
     int initiative = 0;      // the ship initiative option (docs/re/tactical-ai.md section 19)
+    int half_pace = 0;       // Remake: the pace between normal and fast (screen only, #2427)
 };
 
 }  // namespace openmoo2::sim
