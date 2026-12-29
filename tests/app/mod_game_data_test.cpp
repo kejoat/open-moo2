@@ -125,7 +125,8 @@ TEST_CASE("game with a mod: a new game nobody could open again does not begin (n
     s.rules = std::shared_ptr<const content::GameRules>{own};
     s.data_notice.clear();
     CHECK_FALSE(app::start_new_game(game.options, s, {.galaxy_size = 3, .players = 5}, people.front()).has_value());
-    CHECK(s.data_notice.find("mods") != std::string::npos);
+    // The box speaks the language of the data.
+    CHECK(s.data_notice.find(s.language == Language::german ? "Mods" : "mods") != std::string::npos);
     fs::remove_all(root);
 }
 
