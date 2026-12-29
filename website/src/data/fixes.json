@@ -14717,8 +14717,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The mood of the computer empire changes wherever it stands. An empire allied with you and with your enemy keeps both alliances.",
-				"de": "Die Stimmung des Computerreichs ändert sich, wo immer es steht. Ein Reich, das mit dir und mit deinem Feind verbündet ist, behält beide Bündnisse."
+				"en": "The mood of the computer empire changes wherever it stands. An alliance with you no longer ends without a word. The empire can still join its other ally's war against you, and then it says so.",
+				"de": "Die Stimmung des Computerreichs ändert sich, wo immer es steht. Ein Bündnis mit dir endet nicht mehr wortlos. In den Krieg seines anderen Verbündeten gegen dich kann das Reich weiterhin eintreten, sagt es dann aber."
 			},
 			"play": "only_then",
 			"default": {

@@ -183,6 +183,11 @@ TEST_CASE(
             };
             CHECK(count(kPeace, year) == 1);
             CHECK(count(kShipsNearUs, "\x93") > 5);  // the mark the scene fills with the system of the answer
+            for (const auto& [message, wordings] : audience->art().replies) {
+                CAPTURE(message);
+                const bool about_star = message == kShipsNearUs || message == 0x97;
+                CHECK((count(message, "\x93") > 0) == about_star);
+            }
         }
     }
 }
