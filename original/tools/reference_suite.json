@@ -2295,6 +2295,7 @@
   "OPENMOO2_REPLAY_PERF_KEPT": "how many percent of its turns the recording keeps as after a battle by hand",
   "OPENMOO2_REPLAY_PERF_OUT": "a file for the game it has played, so that two programs measure the same one",
   "OPENMOO2_LOOK_DIR": "writes the sheets of the coloured pictures in all 13 empire colours, for looking at them (tests/ui/empire_look_test.cpp)",
+  "OPENMOO2_MARK_PICTURES": "a folder for the pictures of all windows and a list of where the keyboard's light lies in them, for looking at them (tests/app/press_twice_data_test.cpp, #2432)",
   "OPENMOO2_BOOK_DUMP": "a folder for pictures of chosen pages of the encyclopedia and of the technology tree, for looking at them (tests/app/encyclopedia_data_test.cpp)",
   "OPENMOO2_EVENTS_AGAIN": "the game of the hidden count of random events with and without the switch that lets them come again (tests/app/events_again_count_test.cpp)",
   "OPENMOO2_RESEARCH_EACH": "the game of the hidden count of technologies with and without the rule that gives every technology of a field (tests/app/research_each_data_test.cpp)",

@@ -803,7 +803,11 @@ MarkFields FleetPanel::mark_fields() const {
         out.add_button(layout_.all_button());
     }
     for (std::size_t k = 0; k < layout_.buttons.size(); ++k) {
-        out.add_button(layout_.button(k));
+        // The field has the holders at both sides, too; the light covers the button in its ring alone (#2432).
+        const render::Rect field = layout_.button(k);
+        out.parts.push_back(
+            {.place = out.places.size(), .area = {field.x + 10, field.y + 2, field.w - 23, field.h - 3}});
+        out.add_button(field);
     }
     const auto strip = footer_for(std::nullopt);  // once, not for every star: it goes through all ships of the box
     if (strip && strip->first.open) {

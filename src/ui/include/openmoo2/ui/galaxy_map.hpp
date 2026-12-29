@@ -46,6 +46,7 @@ inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's 
 // The buttons of the map: the original's own mouse fields, read from its running program (2026-12-22, English and
 // German 1.31; docs/re/input-fields.md).
 inline constexpr render::Rect kGameButton{249, 5, 59, 17};  // the GAME plate of the upper frame
+inline constexpr render::Rect kGamePlate{254, 7, 50, 12};   // the dark plate round its word, the light's place
 inline constexpr render::Rect kColoniesButton{17, 434, 63, 38};
 inline constexpr render::Rect kPlanetsButton{91, 434, 64, 38};
 inline constexpr render::Rect kFleetsButton{167, 434, 64, 38};
@@ -626,7 +627,11 @@ private:
     std::array<render::Sprite, kBarButtons.size()> bar_pressed_{};
     BarButtons bar_buttons_{};
     std::shared_ptr<const BarParts> bar_parts_{};
-    void mend_frame();   // a whole Z in ZOOM (#2421, Remake)
+    void mend_frame();  // a whole Z in ZOOM (#2421, Remake)
+    // The buttons of the bar as they are painted, for the light; worked out anew for another layout.
+    mutable std::vector<MapLayout::BarShape> bar_shapes_{};
+    mutable MapLayout shapes_of_{};
+    const MapLayout::BarShape& bar_shape(std::size_t k) const;
     void look_at_bar();  // whether it is the long one now
     void make_frame();   // the pictures for a canvas larger than the original's
     IconHit icon_hit_{};

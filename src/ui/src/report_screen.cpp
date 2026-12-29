@@ -720,8 +720,10 @@ void add_technology_entries(const ReportArt& art, const ReportState& state, Mark
         if (static_cast<int>(k) == state.chosen[state.tab]) {
             out.areas.back().first = out.places.size();
         }
-        out.add(all[k].field, static_cast<std::int64_t>(state.tab) * kEntriesPerTab + static_cast<std::int64_t>(k));
-        out.lit_rows.push_back(all[k].field);
+        // The names stand at the head of their fields; the arrow of the chosen one stands before them.
+        constexpr std::int32_t kLettersUp = 2;
+        out.add_line(all[k].field, static_cast<std::int64_t>(state.tab) * kEntriesPerTab + static_cast<std::int64_t>(k),
+                     kLettersUp, kEntryIndent);
     }
     if (page > 1) {
         out.page_up = render::Rect{kArrowUp.x + state.places.list, kArrowUp.y, kArrowUp.w, kArrowUp.h};
@@ -967,6 +969,14 @@ MarkFields ReportScreen::mark_fields() const {
     out.begin_area();
     add_technology_tabs(*art_, state_, out);
     out.areas.back().first = out.places.size();
+    // A click counts in the corner of the window, the light covers the plate with the ring round it (#2432). The plate
+    // is white already, so the ring lights up the more, as on the information screen.
+    constexpr render::Rect kReturnPlate{535, 434, 91, 30};
+    constexpr double kRing = 3;
+    out.parts.push_back({.place = out.places.size(),
+                         .area = {kReturnPlate.x + state_.places.extra, kReturnPlate.y + state_.places.down,
+                                  kReturnPlate.w, kReturnPlate.h},
+                         .strong = kRing});
     out.add_button(
         {kReturnField.x + state_.places.extra, kReturnField.y + state_.places.down, kReturnField.w, kReturnField.h});
     out.first = out.areas.front().first;
