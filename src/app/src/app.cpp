@@ -1248,10 +1248,10 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
                 switches_added = true;
                 if (rules_notice[0].empty()) {
                     rules_notice = {
-                        "This game comes from Classic, and the repairs the Remake always had are now on in it: here "
-                        "you can take them away again.",
+                        "This game comes from Classic, and the bug fixes the Remake always had are now on in it: you "
+                        "can switch them off here.",
                         "Dieses Spiel kommt aus Classic, und die Korrekturen, die das Remake schon immer hatte, sind "
-                        "jetzt darin an: Hier kannst du sie wieder wegnehmen."};
+                        "jetzt darin an: Hier kannst du sie ausschalten."};
                 }
             }
             // It was played the original's way and goes on so.

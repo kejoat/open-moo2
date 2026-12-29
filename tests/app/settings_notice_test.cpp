@@ -44,7 +44,7 @@ TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]
     const std::filesystem::path file = std::filesystem::path{"somewhere"} / "openmoo2.ini";
     std::vector<ConfigMistake> m{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
     CHECK(app::settings_notice(m, file, Language::english) ==
-          "Line 12 in openmoo2.ini is not understood:\nmusic_volume = loud\nThe default counts.");
+          "Line 12 in openmoo2.ini is not understood:\nmusic_volume = loud\nThe default applies.");
     CHECK(app::settings_notice(m, file, Language::german) ==
           "Zeile 12 in openmoo2.ini wird nicht verstanden:\nmusic_volume = loud\nEs gilt der Standardwert.");
     m.front() = {.line = 4, .text = "\x1B[31m" + std::string(500, 'x')};
@@ -54,10 +54,10 @@ TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]
     CHECK(odd.ends_with("It has no effect."));
     m = {{.line = 3, .known_setting = true}, {.line = 12, .known_setting = true}};
     CHECK(app::settings_notice(m, file, Language::english) ==
-          "Lines 3 and 12 in openmoo2.ini are not understood. The defaults count for their settings.");
+          "Lines 3 and 12 in openmoo2.ini are not understood. The defaults apply to their settings.");
     m.back().known_setting = false;
     CHECK(app::settings_notice(m, file, Language::english) ==
-          "Lines 3 and 12 in openmoo2.ini are not understood. The defaults count for the settings among them, the "
+          "Lines 3 and 12 in openmoo2.ini are not understood. The defaults apply to the settings among them, the "
           "other lines have no effect.");
     CHECK(app::settings_notice(m, file, Language::german)
               .ends_with("die \xC3\xBC"
@@ -87,8 +87,8 @@ TEST_CASE("settings notice: a value behind a # in both languages (#1060)", "[app
     const ConfigMistake off{.line = 7, .text = "#music_volume = 40", .known_setting = true, .switched_off = true};
     std::vector<ConfigMistake> m{off};
     CHECK(app::settings_notice(m, file, Language::english) ==
-          "Line 7 in openmoo2.ini has a # in front, so the default counts:\n#music_volume = 40\nTake the # away if it "
-          "is to count.");
+          "Line 7 in openmoo2.ini has a # in front, so the default applies:\n#music_volume = 40\nTake the # away if it "
+          "is to apply.");
     CHECK(app::settings_notice(m, file, Language::german) ==
           "Vor Zeile 7 in openmoo2.ini steht ein #, deshalb gilt der Standardwert:\n#music_volume = 40\nNimm das # "
           "weg, wenn sie gelten soll.");
@@ -96,7 +96,7 @@ TEST_CASE("settings notice: a value behind a # in both languages (#1060)", "[app
     m.back().line = 12;
     CHECK(app::settings_notice(m, file, Language::english) ==
           "Line 9 in openmoo2.ini is not understood:\nodd line\nIt has no effect.\nLines 7 and 12 in openmoo2.ini "
-          "have a # in front, so they do not count. Take the # away if they are to count.");
+          "have a # in front, so they do not apply. Take the # away if they are to apply.");
     CHECK(app::settings_notice(m, file, Language::german)
               .ends_with("\nVor den Zeilen 7 und 12 in openmoo2.ini steht ein #, deshalb gelten sie nicht. Nimm das # "
                          "weg, wenn sie gelten sollen."));
