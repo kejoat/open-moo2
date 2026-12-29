@@ -6031,9 +6031,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
 
     // Window, audio sink (silent with --mute or headless) and the screen stack.
     // --window-shot needs the real video driver (and its graphics card), with a window that is never shown.
-    const bool shots = !options.window_shot.empty();
+    const bool shots = !options.window_shot.empty() || options.real_time;
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless && !shots});
     const DisplayStart display_start = start_display(options);
+    const auto waits_for_screen = [&options] { return options.vsync && (!options.headless || options.real_time); };
     platform::Window window({.title = "OpenMOO2",
                              .size = options.window_size,
                              .base_size = uses_wide_stage(options, comfort.widescreen) && options.canvas_width == 0
@@ -6044,7 +6045,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                              .memory = display_start.memory,
                              .on_monitor = display_start.monitor,
                              .resolution = display_start.resolution,
-                             .vsync = options.vsync && !options.headless,
+                             .vsync = waits_for_screen(),
                              .hidden = shots,
                              .unseen = options.headless || shots,
                              .monitor = comfort.monitor.values()});
@@ -6244,7 +6245,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                           return now;
                                       },
                                   .act = act_on_settings,
-                                  .act_on_program = [&] { window.set_vsync(options.vsync && !options.headless); },
+                                  .act_on_program = [&] { window.set_vsync(waits_for_screen()); },
                                   .window = [&]() -> SettingsKeeper::Undo {
                                       return [&, told = keeper.told(), before = window.display().memory()] {
                                           keeper.forget_since(told);
@@ -6628,8 +6629,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     using Clock = std::chrono::steady_clock;
     const auto tick_length = std::chrono::nanoseconds{1'000'000'000 / ui::ScreenStack::kTicksPerSecond};
     ui::TickPacer pacer{tick_length};
-    std::int64_t frame = 0;
+    std::int64_t frame = 0;  // of a run in real time: the ticks so far
     bool running = true;
+    // The game runs beside the window, which goes on showing the last picture at an even pace whatever a round takes
+    // (#2408). Without a window every tick has its picture, one after the other.
+    const bool beside = !options.headless || options.real_time;
+    const void* drawn_screen = nullptr;  // what the last picture was made of
+    render::Presentation drawn_for{};
     // The window was closed, by the player, a script or the system: the game is saved as when the player leaves through
     // the menu. When that fails and the player can answer, the window stays open and asks (#603).
     std::weak_ptr<void> leave_question;  // the question stands
@@ -6798,7 +6804,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             stack.rest_turn();
         }
     };
-    while (running && (frame_limit == 0 || frame < frame_limit)) {
+    // One round of it. A number = the program ends with this exit code.
+    const auto round = [&]() -> std::optional<int> {
         begin_rests();
         scene = {};  // its picture belongs to a screen that may close now
         note_running_game(session, stack.empty() ? std::string_view{} : stack.top()->name());
@@ -6814,6 +6821,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         window.take_text(!stack.empty() && stack.top()->takes_text());
         std::vector<platform::Event> events = std::exchange(kept_events, {});
         std::ranges::move(window.poll_events(), std::back_inserter(events));
+        const bool input = !events.empty();
         const auto look = [&] { comforts.look(script_shift || window.shift_held(), guide.locks()); };
         look();
         // What was pressed while a turn was worked out or a game was loaded was meant for the picture before (Remake,
@@ -7014,11 +7022,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         if (stack.finished()) {
-            break;
+            running = false;
+            return std::nullopt;
         }
         begin_rests();
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
-        if (options.headless) {
+        int ticks = 1;
+        if (!beside) {
             tick_screens(stack, game_audio);
             if (!guide.locks()) {
                 edge_scroll.tick(stack, comfort.comforts);
@@ -7029,7 +7039,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             test_bar.tick();
             session.undo.observe(session);
         } else {
-            for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
+            ticks = pacer.due(Clock::now(), stack.top());
+            for (int n = ticks; n > 0; --n) {
                 tick_screens(stack, game_audio);
                 if (!guide.locks()) {
                     edge_scroll.tick(stack, comfort.comforts);
@@ -7132,9 +7143,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             window.rest();
             note_picture_shown(false);  // the program runs: what fails from now on did not fail at the start
             seen = {};
-            ++frame;
-            continue;
+            frame += options.real_time ? ticks : 1;
+            return std::nullopt;
         }
+        // Between two ticks, without an input, every screen looks as it did.
+        if (beside && ticks == 0 && !input && stack.top() == drawn_screen && p == drawn_for) {
+            window.await_picture();
+            frame += options.real_time ? ticks : 1;
+            return std::nullopt;
+        }
+        drawn_screen = stack.top();
+        drawn_for = p;
+        window.set_screen_name(stack.top() == nullptr ? std::string_view{} : stack.top()->name());
         // A scene in true colours shows through where the screens leave it open (SceneStage::first_drawing).
         scene_place = wide_run() ? scene_area(p, window.output_size(), stack.picture_size()) : SceneArea{};
         scene = stack.true_scene(scene_place.frame);
@@ -7163,14 +7183,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (const auto film = stack.film()) {
             const FilmStage::Shown shown = film_stage.compose(*film, window.output_size());
             window.present_film(shown.picture, shown.place, shown.fresh);
-            note_picture_shown();
             seen = {};
             scene_stage.forget();
         } else if (scene.picture != nullptr) {
             film_stage.forget();
             const SceneStage::Shown shown = compose_scene(original_pointer);
             window.present_scene(*shown.picture, scene_place.place, shown.fresh, p);
-            note_picture_shown();
             note_seen(Seen::Kind::in_scene, shown.picture);
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
@@ -7179,7 +7197,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             const render::Rgba32Image& whole = compose(original_pointer);
             window.present(whole, p);
-            note_picture_shown();
             note_seen(Seen::Kind::whole, &whole);
         } else {
             if (canvas.size() != p.logical) {
@@ -7191,8 +7208,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                  pointer_place(options, *mouse));
             }
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
-            note_picture_shown();
             note_seen(Seen::Kind::plain, nullptr);
+        }
+        if (window.has_shown()) {
+            note_picture_shown();
         }
         for (const auto& [tick, path] : options.snap_at) {
             if (tick == frame && !snapshot(path)) {
@@ -7200,10 +7219,28 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 return 1;
             }
         }
-        ++frame;
-        if (loop_rests(options.headless, options.vsync, frame_limit)) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        frame += options.real_time ? ticks : 1;
+        return std::nullopt;
+    };
+    int exit_code = 0;
+    const auto rounds = [&] {
+        while (running && (frame_limit == 0 || frame < frame_limit)) {
+            if (const std::optional<int> ended = round()) {
+                exit_code = *ended;
+                return;
+            }
+            if (!beside) {  // nothing makes it wait, and a whole core would only draw
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
         }
+    };
+    if (beside) {
+        window.run_beside(rounds);
+    } else {
+        rounds();
+    }
+    if (exit_code != 0) {
+        return exit_code;
     }
     window.on_session_end({});  // nothing is left to save
     session.while_turn_runs = {};

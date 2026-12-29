@@ -73,9 +73,11 @@ void FileDialog::open_file(Window& parent, std::string_view filter_name, std::st
     }
     const std::string location = path_to_text(start);
     OPENMOO2_LOG_INFO("platform", "open file dialog ({}: {}) at '{}'", filter_name, patterns, location);
-    SDL_ShowOpenFileDialog(&on_dialog_done, new std::shared_ptr<State>(state_),
-                           static_cast<SDL_Window*>(parent.native_handle()), &state_->filter, 1,
-                           location.empty() ? nullptr : location.c_str(), false);
+    parent.on_window_thread([&] {
+        SDL_ShowOpenFileDialog(&on_dialog_done, new std::shared_ptr<State>(state_),
+                               static_cast<SDL_Window*>(parent.native_handle()), &state_->filter, 1,
+                               location.empty() ? nullptr : location.c_str(), false);
+    });
 }
 
 void FileDialog::open_folder(Window& parent, const std::filesystem::path& start) {
@@ -90,9 +92,11 @@ void FileDialog::open_folder(Window& parent, const std::filesystem::path& start)
     }
     const std::string location = path_to_text(start);
     OPENMOO2_LOG_INFO("platform", "open folder dialog at '{}'", location);
-    SDL_ShowOpenFolderDialog(&on_dialog_done, new std::shared_ptr<State>(state_),
-                             static_cast<SDL_Window*>(parent.native_handle()),
-                             location.empty() ? nullptr : location.c_str(), false);
+    parent.on_window_thread([&] {
+        SDL_ShowOpenFolderDialog(&on_dialog_done, new std::shared_ptr<State>(state_),
+                                 static_cast<SDL_Window*>(parent.native_handle()),
+                                 location.empty() ? nullptr : location.c_str(), false);
+    });
 }
 
 bool FileDialog::busy() const {

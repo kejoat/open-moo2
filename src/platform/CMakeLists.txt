@@ -12,11 +12,14 @@ openmoo2_add_module(platform
         src/dialogs.cpp
         src/display_control.cpp
         src/display_plan.cpp
+        src/even_pace.cpp
+        src/frame_pace.cpp
         src/frame_tries.cpp
         src/pad_keys.cpp
         src/monitor_gpu.cpp
         src/platform.cpp
         src/session_end.cpp
+        src/side_loop.cpp
         src/spatial_library.cpp
         src/spatial_mixer.cpp
         src/window.cpp
