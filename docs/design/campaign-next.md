@@ -191,7 +191,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 |---|---|---|---|
 | 0 | Measure: is the galaxy of a seed equal in every version of the data we have? | S | - |
 | 1 (built, #1778) | A story that branches (3) | S to M | - |
-| 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
+| 1b (built, #994) | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
 | 2 (built, #2103) | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
 | 3 (built, #1937) | Rooms: somebody speaks (4) | M | 1 |
 | 4 (built, #2101) | Answers, dates, playing on (new) | M | 3 |
@@ -276,7 +276,7 @@ How it came out stands in [`campaign.md`](campaign.md) section 21.
   station nobody reaches: a warning. Long texts: the box turns pages, as today.
 - **Tests:** every way of the sample by a script, both languages; each new mistake one test; the fuzz target plays accepted campaigns with random choices.
 
-### Step 1b. The start, and ways by race (#994)
+### Step 1b. The start, and ways by race (built, #994)
 
 Decided by the owner (S105, 2026-12-24): a campaign sets which races can be played, its way may depend on the race, and it starts through the usual windows of a new game. Campaigns with
 several ways through them must be possible. How it is written and shown stands in [`campaign-start.md`](campaign-start.md) and stays a proposal until that has been reviewed.
@@ -413,7 +413,7 @@ the check warns of a "not" that is true from the first turn on.
   A table, kept with the task, says for every map how far it is: set up, tried by script, played, looked at in both languages.
 - **Tests, all inside the project:**
   - By machine, for every map, every people and each of the three levels: won and lost by a script that takes given answers; every ending of every way reached; every flag set is read and the other way round; no name of the game in
-    the files (`check_game_texts.py`). A change in a shared map or a galaxy runs all ways that use it.
+    the files (`check_game_texts.py`, run by hand). A change in a shared map or a galaxy runs all ways that use it.
   - Is it winnable, and not by itself? The computer plays in the player's place, several times on each map and level; counted is how often and when the goals are reached. A map on which it never or always wins is looked at.
   - Played as a player does: the way of each people from the first map to an ending by a test agent that has not worked on it, with pictures of every scene and box in both languages.
   - 1.0 waits until the ways of all peoples are through. Nobody releases with a list of known gaps.

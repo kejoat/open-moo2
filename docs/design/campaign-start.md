@@ -68,7 +68,7 @@ shows the question mark, the tooltip its two numbers. The number is drawn from t
 ```
 
 - **`others`** (new) fills the map with nameless computer players up to the chosen number, or up to a number written there. The empires of the list are always on the map, so goals can speak of them; of the others no goal
-  can speak, because they have no id. With `others` the list may hold the player alone. Today a campaign knows eight empires and eight colours; this step lifts both to 13
+  can speak, because they have no id. With `others` the list may hold the player alone. A campaign knows up to 13 empires and colours
   ([`more-empires.md`](more-empires.md) section 4.6).
 - **`others` on a later, smaller map** takes as many as that galaxy holds.
 - **`instead`** (new): the race of this empire when the player has taken the first one himself. It must not be the race of another empire of the map; that the player could take it, too, does no harm, for he has only one. An own race takes the race of its picture off the map, as in a normal
@@ -339,9 +339,8 @@ The design was held against the code, the decisions, the tutorial and the saves 
 ## 10. Not built
 
 1. **The page of the peoples and `series`:** step 13 of [`campaign-next.md`](campaign-next.md); `series` is an unknown field until then.
-2. **`home`** (section 5): refused with "is part of the format, but this version of the game cannot play it yet". It reaches into the making of a new game and nothing at the start needs it. An earlier version of this page had a word that made the stars independent of the
+2. **`home`** (section 5, not in the schema either): refused with "is part of the format, but this version of the game cannot play it yet". It reaches into the making of a new game and nothing at the start needs it. An earlier version of this page had a word that made the stars independent of the
    races; the measurement showed that a fitting seed does the same. If later no seed can be found that fits all races and all wishes, the idea is there: draw the galaxy as if no race had any pick, then make each home planet fit.
 3. **Another number of empires on the same stars.** The simple rule stands in section 5: equally many empires. *Proposal for more, if somebody needs it:* `"empty_homes": 1` in `galaxy`: so many home stars more are drawn than there are empires, and stay good planets without a colony.
 4. **Tools:** one that tries every race on a map with fixed stars, one that finds seeds that fit (step 10).
-5. The other sentences of the reader (all that is older than this step) are still only in English.
-6. Not on this page, because nothing has asked for it: several people in one campaign; a race that is chosen anew in the middle; the galaxy page of the rules window as an option of its own (it is opened with the rules).
+5. Not on this page, because nothing has asked for it: several people in one campaign; a race that is chosen anew in the middle; the galaxy page of the rules window as an option of its own (it is opened with the rules).

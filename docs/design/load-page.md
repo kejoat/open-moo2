@@ -12,7 +12,7 @@ three buttons.
 | Page | Lines | Buttons |
 |---|---|---|
 | playthroughs | three in sight: a small map, whose game it is, what is known of it | LOAD, FOLDER, CANCEL |
-| saves | name, star date, time, one or several players; at the right which file it is ("Slot 3", "Quick", "KEPT2", a file's name) | LOAD, FOLDER, CANCEL |
+| saves | name, star date, time, one or several players; at the right which file it is ("Slot 3", "Quick", "KEPT2", "Backup", a file's name) | LOAD, FOLDER, CANCEL |
 | places | where the saves come from, see below | CANCEL |
 | folders | the folders and saves of a folder, nothing else | OPEN, UP, CANCEL |
 

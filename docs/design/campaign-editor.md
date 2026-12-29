@@ -245,7 +245,7 @@ the bottom whose words are brighter than in the drafts and can be read at every 
 
 ## 10. How it is built
 
-- **Part of the game**, opened from the campaign screen or with `openmoo2 --editor [folder]`; no program of its own:
+- **Part of the game**, opened from the campaign screen; no program of its own:
   "play from here" and the previews need the whole game, and players find it.
 - `editor` (no pictures, no SDL): document, commands with undo, checks, templates, sentence patterns, import of
   `.srt` and saved games, pack. Testable without a window. `editor_ui`: pages and widgets. The structure is that of a4's
@@ -253,8 +253,7 @@ the bottom whose words are brighter than in the drafts and can be read at every 
 - Own widgets, no ready-made interface library: Dear ImGui stays a tool for developers (ADR 0004), because its look is
   exactly what the owner does not want here. New widgets: chart, sentence field, text field for several lines with input
   of all languages (SDL text input), strip of steps, time line, table.
-- Headless: `--editor` with an input script and `--snap-at` as for the game, so agents can test every page without a
-  visible window.
+- Headless: an input script and `--snap-at` as for the game, so agents can test every page without a visible window.
 - Tests: every document command with its undo gives the same file byte for byte; each check has one campaign that
   triggers it; no text leaves its box in English and German at 1280 x 720 (as the test "every text has room"); opening
   and saving the example changes nothing.

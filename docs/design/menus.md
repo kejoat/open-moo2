@@ -12,7 +12,7 @@ keeps the original's menus pixel for pixel (`tests/ui/remake_menus_data_test.cpp
 | Button | German | What a player looks for there |
 |---|---|---|
 | Graphics | Grafik | window, films, movement, old monitor |
-| Sound | Audio | the volumes |
+| Sound | Audio | volumes, music, output |
 | Gameplay | Spiel | rules and bug fixes, battles, saving, end of the turn, helpers |
 | Controls | Steuerung | keys and mouse |
 | Interface | Anzeige | language, information on map and lists, windows, messages |
@@ -120,7 +120,7 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
   explanation below, right button). It **stands in the place of the menu**, as the original's own settings page does, and closing it brings back what
   it was opened from.
 - Headings group the rows; more than 17 lines scroll. A short page is a lower dialog around the same middle, by whole pieces of 58 rows of the side
-  pipes: Sound three pieces less, Accessibility two, Controls one.
+  pipes: today only Accessibility is two pieces less; Controls has the full height and Sound scrolls.
 - **Three buttons (S91): Accept, Default, Cancel**, in German Übernehmen, Standard, Abbrechen. Words, letters and places stand in one file,
   `ui/page_buttons.*`; Cancel is the word of the options screen. For them a page is two pieces of 79 columns of the frame's rails wider than the
   original's dialog (437 columns, at 101 to 537 of 640); at these columns the rails repeat without a visible seam.
@@ -179,8 +179,8 @@ The letters are the same in both languages.
 
 ## Every setting
 
-116 rows on six pages: 108 settings of `openmoo2.ini`, seven lines that open a window and one that shows the tips again. The player's own keys stand behind "change the keys",
-39 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
+132 rows on six pages: 123 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
+42 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
 Before: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
@@ -281,7 +281,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
-| Keys | 1 | change the keys: opens the page of the own keys (36 actions) | (opens a window) | F, K |
+| Keys | 1 | change the keys: opens the page of the own keys (37 actions) | (opens a window) | F, K |
 |  | 2 | keys for every main screen | `keys_screens` | F |
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
@@ -339,7 +339,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 37 | weapons with numbers | `battle_numbers` | F |
 |  | 38 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
-42 rows, 7 headings: these 37, `natural_names`, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
+43 rows, 7 headings: these 38, `natural_names`, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 
 ### Accessibility
 
@@ -362,6 +362,8 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `mode` | which game starts; a start parameter does the same |
 | `data_dir`, `save_dir` | folders, wrong ones lock the player out |
 | `window_size`, `fullscreen` | in a window the row "resolution" sets the first; the second is the older form of `start_as` |
+| `custom_rules`, `own_rules_1`, `own_rules_2`, `own_rules_3` | picked and stored in the rules window |
+| `mods`, `data_language_told` | the program's memory of the window Mods and of a notice shown once |
 | `voice_volume` | does nothing: the game has no voices outside its films. The row comes back when it does something |
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
