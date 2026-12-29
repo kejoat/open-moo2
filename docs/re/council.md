@@ -152,6 +152,8 @@ Every place of the program that holds its address was read (2026-12-24, 24 place
 * **The audience (0x16C4E): with 2 or 3 the empire refuses to talk** (*verified* DOSBox, [`diplomacy-audience.md`](diplomacy-audience.md) "Refusals").
   A request that was queued before the meeting is still asked afterwards, and a yes makes peace or trade in the last war: the messages are chosen in step 44, the council meets in
   step 46, and nothing between them clears the byte (*read only*). The Remake takes such requests back (`fix.diplomacy.outdated_requests`, #1715).
+* **After a refused own election (2) an enemy can still offer peace** (*verified* 2026-12-29, 1.31; the 2 was written into a save with wars of 200 turns): in the next turn one of four enemies came with
+  message 0x55 and offered a tribute, and a yes made the peace (treaty 3), while audiences stay refused. The war talk (0x4F694) asks for the length of the war only, and only 3 leaves it out. The Remake does the same (#2402).
 * Two news that are no events ([`events.md`](events.md), slots 30 and 31; oracle): the early mark "nearly half of the stars" (0x23563) and the news of slot 31 (0x2373F, after turn 50) need 0. (An earlier note here took them for
   the flux event; the flux does not ask for the council.)
 * The rest is the council itself, saving, loading and the network.
