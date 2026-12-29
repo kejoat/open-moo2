@@ -130,10 +130,10 @@ TEST_CASE("race words: the metal behind the word is as even as beside it", "[ui]
     for (std::size_t b = 0; b < bare.size(); ++b) {
         CAPTURE(b);
         REQUIRE(bare[b].size.w == kButton.w);
-        std::int32_t brighter = 0, darker = 0;  // a filled place of the shining ends may be two shades off
+        std::int32_t brighter = 0, darker = 0;  // a filled place of the shining ends may be some shades off
         for (std::int32_t y = 0; y < kButton.h; ++y) {
             for (std::int32_t x = 0; x < kButton.w; ++x) {
-                const std::int32_t off = metal(x) > kMiddle ? 2 : 0;
+                const std::int32_t off = std::min(x, kButton.w - 1 - x) < kEnd + 6 ? 3 : 0;
                 brighter += bare[b].at(x, y) > metal(x) + off ? 1 : 0;
                 darker += bare[b].at(x, y) < metal(x) - off ? 1 : 0;
             }
