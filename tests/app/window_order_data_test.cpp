@@ -16,6 +16,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -31,7 +32,22 @@ constexpr std::size_t kOffer = 0x5A1, kLeaderStatus = 0x39, kLeaderEmployer = 0x
                       kStarFind = 0x28;
 constexpr std::size_t kResearchField = 0x321, kBreakthrough = 0x30, kReportsRead = 0x31FC8;
 constexpr std::uint8_t kLeader = 10, kOffered = 4;
+constexpr std::uint8_t kNoOffer = 0xFF;
 constexpr std::uint8_t kHero = 11, kMarooned = 5, kHeroFound = 80;  // found by empire 0
+
+// The bytes of a save in which a leader offers to join empire 0 and nobody has read the reports of the turn.
+std::vector<char> with_offer(const std::string& from) {
+    std::ifstream in(content::from_utf8(from), std::ios::binary);
+    std::vector<char> bytes{std::istreambuf_iterator<char>(in), {}};
+    REQUIRE(bytes.size() > kReportsRead);
+    bytes[kPlayers + kOffer] = static_cast<char>(kLeader);
+    bytes[kLeaders + kLeader * kLeaderRecordSize + kLeaderStatus] = static_cast<char>(kOffered);
+    bytes[kLeaders + kLeader * kLeaderRecordSize + kLeaderEmployer] = 0;
+    bytes[kPlayers + kResearchField] = 1;  // no question about the next research field comes before
+    bytes[kPlayers + kBreakthrough] = 0;
+    bytes[kReportsRead] = 0;
+    return bytes;
+}
 
 }  // namespace
 
@@ -47,16 +63,8 @@ TEST_CASE("window order: an offer comes before an arrival in the original, after
     auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(loaded);
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
-    std::ifstream in(content::from_utf8(from), std::ios::binary);
-    std::vector<char> bytes{std::istreambuf_iterator<char>(in), {}};
-    REQUIRE(bytes.size() > kReportsRead);
-    bytes[kPlayers + kOffer] = static_cast<char>(kLeader);
-    bytes[kLeaders + kLeader * kLeaderRecordSize + kLeaderStatus] = static_cast<char>(kOffered);
-    bytes[kLeaders + kLeader * kLeaderRecordSize + kLeaderEmployer] = 0;
-    bytes[kPlayers + kResearchField] = 1;  // no question about the next research field comes before
-    bytes[kPlayers + kBreakthrough] = 0;
-    bytes[kReportsRead] = 0;  // nobody has read the reports of this turn yet
-    std::size_t star = 0;     // a star with a colony of empire 0, which a fleet of its reaches
+    std::vector<char> bytes = with_offer(from);
+    std::size_t star = 0;  // a star with a colony of empire 0, which a fleet of its reaches
     while (star < kStarSlots && (bytes[kStars + star * kStarRecordSize + kStarColonies] & 1) == 0) {
         ++star;
     }
@@ -90,5 +98,48 @@ TEST_CASE("window order: an offer comes before an arrival in the original, after
     CHECK(first({"fix.leaders.discovery_first"}, true) == "arrival-report");
     // An arrival without a hero takes nobody's place: it waits, for the choice of a planet may tell it (#1753).
     CHECK(first({"fix.leaders.discovery_first"}, false) == "leader-offer");
+    fs::remove_all(folder);
+}
+
+// Seen in the original (2026-12-29, #2349): from Average on REJECT and HIRE close the box at once. The Remake shows the
+// answer on every difficulty.
+TEST_CASE("window order: from Average on Classic's offer of a leader is over with the answer (#2349)",
+          "[app][turn][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string from = content::environment_variable("OPENMOO2_ORDER_SAVE");
+    if (data.empty() || from.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_ORDER_SAVE is not set");
+    }
+    const fs::path folder = unique_root("openmoo2-offer-answer");
+    fs::create_directories(folder);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const int difficulty : {1, 2}) {
+            const bool classic = mode == save::SidecarMode::classic;
+            CAPTURE(classic, difficulty);
+            std::vector<char> bytes = with_offer(from);
+            bytes[save::kDifficultyOffset] = static_cast<char>(difficulty);
+            const fs::path file = folder / "offer.GAM";
+            std::ofstream(file, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+            const auto g = open(file, data, mode, rules, folder);
+            for (int n = 0; n < 400 && g->shown() == "galaxy-map"; ++n) {
+                g->run(1);
+            }
+            INFO(g->session.data_notice);
+            REQUIRE(g->shown() == "leader-offer");
+            const auto offer = [&g] { return g->session.save->players.at(0).raw.at(kOffer); };
+            g->key(ui::Key::character, 'r');
+            const bool over = classic && difficulty == 2;
+            CHECK((g->shown() != "leader-offer") == over);
+            CHECK((offer() == kNoOffer) == over);
+            if (!over) {
+                g->key(ui::Key::enter);
+                CHECK(g->shown() != "leader-offer");
+                CHECK(offer() == kNoOffer);
+            }
+        }
+    }
     fs::remove_all(folder);
 }

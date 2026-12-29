@@ -487,7 +487,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"slow runs left out (--slow takes them): {', '.join(left_out)}", file=sys.stderr)
         if not runs:
             raise SetupError("no slow run matches" if args.slow_only else "only slow runs match; give --slow")
-        part = bool(args.only) or args.slow_only  # tests of the other runs are not expected to have run
+        part = bool(args.only)  # tests of the other runs are not expected to have run
         temp = MAIN / "local" / "tmp"  # everything of the project stays in its folder
         temp.mkdir(parents=True, exist_ok=True)
         scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
