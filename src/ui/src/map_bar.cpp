@@ -151,7 +151,7 @@ Bend oval(double wide, double from, double to) {
 }
 
 std::vector<Glyph> make_glyphs() {
-    constexpr double t = 24, h = 18;  // upright and level strokes
+    constexpr double t = 24, h = 14.5;  // upright strokes, and level ones at the top
     const auto level = [](double top, double foot, double from, double to) {
         return Beam{top, foot, from, to, from, to};
     };
@@ -159,8 +159,8 @@ std::vector<Glyph> make_glyphs() {
     return {
         {'I', 24, {stem}, {}},
         {'L', 66, {stem, level(73, 90, 0, 66)}, {}},
-        {'E', 70, {stem, level(0, h, 0, 68), level(36, 52, 0, 63), level(73, 90, 0, 70)}, {}},
-        {'F', 66, {stem, level(0, h, 0, 66), level(37, 53, 0, 58)}, {}},
+        {'E', 70, {stem, level(0, h, 0, 68), level(34, 48, 0, 63), level(73, 90, 0, 70)}, {}},
+        {'F', 66, {stem, level(0, h, 0, 66), level(35, 49, 0, 58)}, {}},
         {'T', 72, {level(0, h, 0, 72), level(0, 90, 25, 47)}, {}},
         {'N', 77, {stem, level(0, 90, 55, 77), {0, 90, 0, 25, 52, 77}}, {}},
         {'A', 86, {{0, 90, 31, 55, 0, 23}, {0, 90, 31, 55, 63, 86}, level(54, 69, 20, 66)}, {}},
@@ -227,6 +227,9 @@ bool covers(const Glyph& glyph, Spot p) {
     return false;
 }
 
+// The painter's letters begin in the middle of their first row, so that row is never at full ink; without it the words
+// look harder and blacker than the game's own (#2421).
+constexpr double kSoftTop = 4.5;
 constexpr std::int32_t kPad = 3;  // columns beside a letter for its slant
 
 // How much of each pixel the letter covers; its top stands `lean` tenths of a column right of its foot.
@@ -239,7 +242,10 @@ PixelImage drawn(const Glyph& glyph, std::int32_t lean) {
             for (int i = 0; i < kFine * kFine; ++i) {
                 const double down = (y + (i / kFine + 0.5) / kFine) * 10;
                 const double right = (x - kPad + (i % kFine + 0.5) / kFine) * 10;
-                hit += covers(glyph, {right - lean * (kHigh / 2 - down) / kHigh, down}) ? 1 : 0;
+                hit += covers(glyph, {right - lean * (kHigh / 2 - down) / kHigh,
+                                      (down - kSoftTop) * kHigh / (kHigh - kSoftTop)})
+                           ? 1
+                           : 0;
             }
             out.set(x, y, static_cast<std::int16_t>(hit * kFull / (kFine * kFine)));
         }
