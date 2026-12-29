@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -69,6 +70,7 @@ public:
     // The bar's buttons on a picture of this size, and the little one at the left that folds it.
     [[nodiscard]] static render::Rect button(std::size_t index, render::Size picture) noexcept;
     [[nodiscard]] static render::Rect tab(render::Size picture) noexcept;
+    [[nodiscard]] static std::string_view label(std::size_t index, Language language) noexcept;
     [[nodiscard]] bool open() const noexcept { return open_; }
 
 private:

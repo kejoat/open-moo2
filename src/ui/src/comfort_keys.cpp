@@ -117,7 +117,7 @@ constexpr std::array<KeyHelp, 60> kHelp{{
     {"Letters", "Buchstaben", "On the map and over its boxes", "Auf der Karte und über ihren Fenstern",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
-    {"Tab", "Tab", "Map: menu, stars, numbers, bar, turn", "Karte: Menü, Sterne, Zahlen, Leiste, Zug", nullptr,
+    {"Tab", "Tab", "Map: menu, stars, numbers, bar, turn", "Karte: Menü, Sterne, Zahlen, Knöpfe", nullptr,
      "map_areas"},  // no action, as the window's own below
     {"Arrow keys", "Pfeiltasten", "Map: from your home star on", "Karte: vom Heimatstern aus weiter", nullptr,
      "map_areas"},
