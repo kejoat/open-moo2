@@ -298,19 +298,20 @@ TEST_CASE("build screen: Escape first leaves a picked slot or a mode, then the s
 TEST_CASE("build screen: '<' and '>' commit the queue and hand over to the other colony", "[ui][build]") {
     int sent = 0;
     std::vector<std::pair<std::uint16_t, bool>> asked;
-    ui::BuildScreen screen(
-        view(), synthetic_art(),
-        [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
-            ++sent;
-            return std::nullopt;
-        },
-        nullptr,
-        [&](std::uint16_t colony, bool forward) {
-            asked.emplace_back(colony, forward);
-            return ui::Transition::pop();
-        });
-    CHECK(screen.handle(key('<')).kind == ui::Transition::Kind::pop);
-    CHECK(screen.handle(key('>')).kind == ui::Transition::Kind::pop);
+    for (const char way : {'<', '>'}) {
+        ui::BuildScreen screen(
+            view(), synthetic_art(),
+            [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+                ++sent;
+                return std::nullopt;
+            },
+            nullptr,
+            [&](std::uint16_t colony, bool forward) {
+                asked.emplace_back(colony, forward);
+                return ui::Transition::pop();
+            });
+        CHECK(screen.handle(key(way)).kind == ui::Transition::Kind::pop);
+    }
     CHECK(sent == 2);
     REQUIRE(asked.size() == 2);
     CHECK(asked[0] == std::pair<std::uint16_t, bool>{4, true});
@@ -1726,4 +1727,61 @@ TEST_CASE("build screen: CANCEL leaves the screen also when its order is refused
     (void)press(screen, 500, 455);  // CANCEL
     CHECK(sent == 1);
     CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+}
+
+// A slow machine still works on the order when the next input comes: it must not give a second one.
+TEST_CASE("build screen: after OK or CANCEL nothing is heard until the screen has closed (#2128)", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.free_ship_records = 5;
+    v.ships = {{sim::kQueueColonyShip, false}};
+    v.ships_at_click = true;
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    for (const bool ok : {true, false}) {
+        CAPTURE(ok);
+        std::vector<sim::SetBuildQueue> sent;
+        ui::BuildScreen screen(
+            v, synthetic_art(),
+            [&](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
+                sent.push_back(order);
+                return std::nullopt;
+            },
+            [](std::uint16_t) { return ui::Transition::stay(); });
+        (void)screen.handle(click(490, 21));
+        (void)press(screen, ok ? 575 : 500, 455);
+        REQUIRE(sent.size() == 1);
+        (void)screen.handle(escape);
+        (void)screen.handle(click(300, 200, ui::MouseButton::right));
+        (void)press(screen, 575, 455);
+        (void)screen.handle(key('b'));
+        CHECK(sent.size() == 1);
+        CHECK((sent[0].items[0] == sim::kQueueColonyShip) == ok);
+        CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+    }
+}
+
+// The line is only there with the technology, so the Remake names the yard; 1.31 says the technology is missing.
+TEST_CASE("build screen: without a yard the Remake says so for the largest hull class, too (#2128)", "[ui][build]") {
+    constexpr std::size_t kNoTechnology = 0x245, kNoYard = 0x237;
+    auto strings = std::make_shared<formats::StringTable>();
+    strings->strings.resize(0x250);
+    strings->strings[kNoTechnology] = "technology";
+    strings->strings[kNoYard] = "yard";
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->texts.e = strings;
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    sim::BuildScreenView v = view();
+    v.ships = {{sim::kQueueLargestHull, true}};
+    for (const bool remake : {false, true}) {
+        ui::BuildScreen screen(v, art, nullptr);
+        screen.set_remake(remake);
+        const ui::Transition t = screen.handle(click(490, 21));
+        REQUIRE(t.kind == ui::Transition::Kind::push);
+        const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(t.next.get());
+        REQUIRE(box != nullptr);
+        CHECK(box->text() == (remake ? "yard" : "technology"));
+    }
 }
