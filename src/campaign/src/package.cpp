@@ -181,6 +181,15 @@ std::string fault_of_files(const PackageFiles& files, bool german) {
                                         : fault_of_parts(files, german);
 }
 
+bool is_link(const std::filesystem::path& path) {
+    std::error_code ec;
+    const std::filesystem::file_type kind = std::filesystem::symlink_status(path, ec).type();
+    // Windows has a second kind of link for folders, for which its library has a word of its own.
+    return kind != std::filesystem::file_type::none && kind != std::filesystem::file_type::not_found &&
+           kind != std::filesystem::file_type::unknown && kind != std::filesystem::file_type::regular &&
+           kind != std::filesystem::file_type::directory;
+}
+
 Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path, bool german) {
     std::error_code ec;
     const std::filesystem::path folder = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
@@ -194,6 +203,15 @@ Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& pat
 Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder, bool german) {
     std::error_code ec;
     PackageFiles out;
+    // What is behind a link belongs to somebody else: it is not read, and the editor writes nothing there.
+    for (const std::string_view name : {kMain, kTextFolder.substr(0, kTextFolder.size() - 1)}) {
+        if (is_link(folder / name)) {
+            return Unexpected{std::format(
+                "{} {}", name,
+                german ? "ist eine Verknüpfung zu einem anderen Ort; in den Ordner der Kampagne gehört das Original"
+                       : "is a link to another place; the folder of the campaign needs the original")};
+        }
+    }
     if (auto main = openmoo2::read_file_text(folder / "campaign.json", kMaxTextFile, kPatience)) {
         out.files.emplace_back(kMain, std::move(*main));
     } else if (main.error().why != ReadError::Why::missing) {
@@ -204,7 +222,7 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
          it.increment(ec)) {
         std::error_code kind;
         const std::string name = std::string{kTextFolder} + listed_name(it->path()).value_or("");
-        if (!text_language(name) || it->is_symlink(kind) || !it->is_regular_file(kind)) {
+        if (!text_language(name) || is_link(it->path()) || !it->is_regular_file(kind)) {
             if (meant_for_texts(std::string_view{name}.substr(kTextFolder.size()))) {
                 pass_over(out, name);
             }
@@ -240,7 +258,7 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
     // The script, a file of its own beside the texts; a link is not followed, as there.
     const std::filesystem::path scripts = folder / "script";
     std::error_code kind;
-    if (!std::filesystem::is_symlink(scripts, kind) && !std::filesystem::is_symlink(scripts / "main.lua", kind) &&
+    if (!is_link(scripts) && !is_link(scripts / "main.lua") &&
         std::filesystem::is_regular_file(scripts / "main.lua", kind)) {
         auto text = read_file(scripts / "main.lua", kScriptFile, german);
         if (!text) {

@@ -7,9 +7,12 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <set>
+#include <string>
 #include <utility>
 
 #include "checks.hpp"
@@ -583,18 +586,53 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             }
         }
     }
+    // What a scene names is gathered once, for many maps may show the same long scenes; only where a map lacks one of
+    // the names its texts are looked through.
+    struct OfScene {
+        std::vector<std::string> keys{};  // the texts that name something
+        std::set<std::string, std::less<>> names{};
+    };
+    std::vector<OfScene> scenes;
+    for (const Scene& scene : campaign.scenes) {
+        OfScene& of = scenes.emplace_back();
+        for (const TextUse& use : scene_texts(scene)) {
+            const auto& names_here = read[use.key].names;
+            if (!names_here.empty()) {
+                of.keys.push_back(use.key);
+                std::ranges::copy(names_here | std::views::keys, std::inserter(of.names, of.names.end()));
+            }
+        }
+    }
     for (const Station& s : campaign.stations) {
         const auto at = known.find(s.id);
         const Known& here = at == known.end() ? nothing : at->second;
-        for (const TextUse& use : station_texts(campaign, s)) {
-            if (!room_for(problems, true)) {
+        std::set<std::string, std::less<>> told;  // a text is told once for a station
+        const auto look = [&](const std::string& key) {
+            if (!told.insert(key).second) {
                 return;
             }
-            for (const auto& [name, languages] : read[use.key].names) {
+            for (const auto& [name, languages] : read[key].names) {
                 if (!here.has(split(name))) {
-                    tell(use.key, s.id, name, languages);
+                    tell(key, s.id, name, languages);
                 }
             }
+        };
+        for (const TextUse& use : station_texts(s)) {
+            look(use.key);
+        }
+        for (const std::size_t scene : scenes_of(campaign, s)) {
+            if (std::ranges::all_of(scenes[scene].names, [&](const auto& name) { return here.has(split(name)); })) {
+                continue;
+            }
+            for (const std::string& key : scenes[scene].keys) {
+                look(key);
+                if (!room_for(problems, true)) {
+                    return;
+                }
+            }
+        }
+        if (!room_for(problems, true)) {
+            return;
         }
     }
 }

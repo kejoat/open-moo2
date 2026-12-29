@@ -7,7 +7,10 @@
 #include <charconv>
 #include <format>
 #include <iterator>
+#include <set>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -633,6 +636,27 @@ std::string check_choices(const Campaign& campaign, const Choices& choices) {
     return {};
 }
 
+namespace {
+// Whether a way from the start leads to the station. Only among those the check of the chart has looked for a circle:
+// a run that stands beside them could be told for ever.
+bool story_comes_to(const Campaign& c, std::string_view station) {
+    std::vector<std::string_view> open{c.start};
+    for (const Link& way : c.start_ways) {
+        open.push_back(way.to);
+    }
+    std::set<std::string_view> seen(open.begin(), open.end());
+    for (std::size_t i = 0; i < open.size(); ++i) {
+        const Station* const here = c.station(open[i]);
+        for (const Way& way : here != nullptr ? ways_of(*here) : std::vector<Way>{}) {
+            if (seen.insert(way.to).second) {
+                open.push_back(way.to);
+            }
+        }
+    }
+    return seen.contains(station);
+}
+}  // namespace
+
 std::string check_run(const Package& package, const Run& run) {
     if (run.sha256 != package.sha256 || run.variables.size() != package.campaign.variables.size()) {
         return "the run does not belong to the files";
@@ -644,6 +668,12 @@ std::string check_run(const Package& package, const Run& run) {
             return std::format("the campaign has no choice {} with an option {}", log::untrusted(d.station, 80),
                                log::untrusted(d.option, 80));
         }
+    }
+    if (package.campaign.station(run.station) == nullptr) {
+        return std::format("the campaign has no station {}", log::untrusted(run.station, 80));
+    }
+    if (!story_comes_to(package.campaign, run.station)) {
+        return std::format("no way of the campaign leads to the station {}", log::untrusted(run.station, 80));
     }
     if (std::string error = check_choices(package.campaign, run.choices); !error.empty()) {
         return error;
