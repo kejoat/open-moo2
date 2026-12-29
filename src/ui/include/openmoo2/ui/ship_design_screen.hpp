@@ -174,6 +174,10 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kDesignLargest; }
     [[nodiscard]] const DesignPlaces& places() const noexcept { return places_; }
     Transition handle(const InputEvent& event) override;
+    // Classic: the count buttons act at the press and repeat, the rest is let go in handle().
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {
+        return button == MouseButton::left ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override;
     // A message over the screen goes when the button is let go; the rest follows the button itself.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {

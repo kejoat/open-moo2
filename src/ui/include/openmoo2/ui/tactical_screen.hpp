@@ -348,6 +348,10 @@ public:
     }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    // Classic: held_buttons() has the left button, the right one is let go in handle().
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const override {
+        return PressUse::own;
+    }
     void press_lost() override { right_held_ = false; }
     // Every field of the original's battle acts when the mouse button is let go, where the pointer is then.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;

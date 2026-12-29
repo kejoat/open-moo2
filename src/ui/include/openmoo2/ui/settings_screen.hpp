@@ -80,6 +80,10 @@ public:
     // A popup: the screen it was opened from stays visible around it.
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // Classic: held buttons and bars are followed here.
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {
+        return button == MouseButton::left ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override {
         scroller_.let_go();
         buttons_.let_go();
