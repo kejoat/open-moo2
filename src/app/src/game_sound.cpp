@@ -799,6 +799,9 @@ void GameSound::look_after_connection() {
     }
     waits = waits || refused_;  // music that found no device
     if (!asking_ && watch_.look(system_.now(), waits, moves)) {
+        if (!dead_) {
+            no_device_ = refused_;
+        }
         dead_ = asking_ = true;
         OPENMOO2_LOG_INFO("audio", "the sound goes nowhere: asking the sound server");
     }
@@ -810,7 +813,7 @@ void GameSound::look_after_connection() {
     if (answer == platform::SoundAnswer::yes) {
         reconnect();
     } else if (answer == platform::SoundAnswer::no) {
-        watch_.no_answer();
+        watch_.no_answer(no_device_);
     }
 }
 
@@ -863,7 +866,7 @@ void GameSound::reconnect() {
     }
     if (!opened) {
         film_lost_device_ = film_waits;
-        watch_.no_answer();
+        watch_.no_answer(no_device_);
         return;
     }
     dead_ = false;
@@ -900,6 +903,7 @@ void take_sound_settings(GameSound& sound, audio::GameAudio& music, const Comfor
     music.set_volumes(volumes_of(in_use));
     music.set_all_tracks(in_use.music_choice == MusicChoice::all);
     music.set_places(in_use.sound_places);
+    music.set_stand_ins(sound.remake());
     music.set_rooms(in_use.room_sound != RoomSound::off);
     if (other_device) {
         music.device_came();
