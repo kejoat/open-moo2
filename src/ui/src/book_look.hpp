@@ -23,7 +23,8 @@ constexpr TextLook text(formats::Vga6 body, formats::Vga6 shade) {
     return {.font = 2, .shade = shade, .body = body};
 }
 
-inline constexpr TextLook kEntry = line({25, 42, 19}, {1, 14, 1});                  // a line one can click
+inline constexpr TextLook kEntry = line({25, 42, 19}, {1, 14, 1});  // a line one can click
+inline constexpr TextLook kHave = line({34, 50, 24}, {1, 14, 1});   // such a line about what the empire has
 inline constexpr TextLook kGlowing = line({46, 57, 34}, {18, 36, 14}, {0, 14, 0});  // the same under the pointer
 inline constexpr TextLook kOpen = line({46, 57, 34}, {18, 36, 14});                 // the open page and area
 inline constexpr TextLook kNotYet = line({18, 36, 14}, {0, 14, 0});   // what the empire does not have: darker, readable
