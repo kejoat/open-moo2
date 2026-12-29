@@ -106,6 +106,8 @@ public:
     // another one while the window is open (#1296).
     using BookSource = std::function<std::shared_ptr<const Book>()>;
     void set_book_source(BookSource source) { source_ = std::move(source); }
+    // What is hidden (#2418); asked at every look, the player can change it while the window is open.
+    void set_hides(std::function<BookHide()> hides);
 
     [[nodiscard]] const Book& book() const noexcept { return *book_; }
     [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
@@ -151,13 +153,15 @@ private:
     void refilter();
     void mark_open_page();
     void look_at_language();
+    void look_at_hides();
+    void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
     void choose_area(BookArea area);
     Transition back();
     Transition key(const InputEvent& event);
     Transition press_button(std::size_t button);
     Transition press_part();  // Enter
-    [[nodiscard]] std::size_t link_count() const noexcept { return page_ ? book_->pages[*page_].links.size() : 0; }
+    [[nodiscard]] std::size_t link_count() const noexcept { return links_.size(); }
     void next_part(bool back);
     bool step_part(int by);                                     // false = the arrow means something else here
     [[nodiscard]] std::optional<std::size_t> link_row() const;  // the row of the lit link, known after a draw
@@ -166,12 +170,14 @@ private:
     void layout_rows(const NativePainter& painter);
     std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
     void draw_picture(Surface& surface) const;
-    static void draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing);
+    void draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing) const;
     [[nodiscard]] bool beside() const noexcept { return layout_.side.w > 0; }
     // The links stand in the third column when there is one.
     [[nodiscard]] const std::vector<Row>& link_rows() const noexcept { return beside() ? side_ : rows_; }
     [[nodiscard]] const render::Rect& link_column() const noexcept { return beside() ? layout_.side : layout_.page; }
     [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
+    // A line of the list as it lights up: from the scroll bar, or the edge without one, to the page.
+    [[nodiscard]] render::Rect list_line(std::size_t visible) const noexcept;
     [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> link_at(render::Point at) const noexcept;
 
@@ -199,6 +205,9 @@ private:
     render::Point mouse_{-1, -1};  // where the mouse was last: a real movement leads back to the list
     std::optional<std::size_t> page_{};
     std::vector<std::size_t> history_{};
+    std::vector<BookLink> links_{};
+    std::function<BookHide()> hides_{};
+    BookHide hide_ = BookHide::nothing;  // at the last look
     std::vector<Row> rows_{};
     std::vector<Row> side_{};  // the third column
     Picture picture_{};

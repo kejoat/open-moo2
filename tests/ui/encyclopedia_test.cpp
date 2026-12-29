@@ -384,6 +384,15 @@ render::Rect glowing_place(ui::Screen& s, render::Size canvas) {
     return last.x < 0 ? render::Rect{} : render::Rect{out.x, out.y, last.x - out.x + 1, last.y - out.y + 1};
 }
 
+// A tree whose eight branches have so many lines each.
+std::vector<ui::TreeBranch> eight_lines(std::size_t lines) {
+    std::vector<ui::TreeBranch> out(8);
+    for (ui::TreeBranch& b : out) {
+        b.lines.resize(lines);
+    }
+    return out;
+}
+
 // The pointer goes to a place of the screen.
 void point_at(ui::Screen& s, render::Point at) {
     ui::InputEvent e;
@@ -439,6 +448,98 @@ TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only tha
     CHECK(lit.w <= tree.layout().column_width);
     point_at(tree, {second.x, body.y + 4});  // a field has no page
     CHECK(glowing_place(tree, kCanvas).w == 0);
+}
+
+TEST_CASE("encyclopedia: what is hidden is in no list, no search and no link, and the choice counts at once (#2418)",
+          "[ui][book]") {
+    using State = ui::BookState;
+    CHECK_FALSE(ui::book_hidden(State::future, BookHide::nothing));
+    for (const State state : {State::general, State::have}) {
+        CHECK_FALSE(ui::book_hidden(state, BookHide::unknown));
+        CHECK_FALSE(ui::book_hidden(state, BookHide::future));
+    }
+    CHECK(ui::book_hidden(State::reachable, BookHide::unknown));
+    CHECK_FALSE(ui::book_hidden(State::reachable, BookHide::future));
+    CHECK(ui::book_hidden(State::future, BookHide::future));
+
+    // Four technologies "Tech 0" to "Tech 3" in the order of the states; the first one leads to all others.
+    auto made = std::make_shared<ui::Book>();
+    for (std::size_t i = 0; i < 4; ++i) {
+        const std::string name = "Tech " + std::to_string(i);
+        ui::BookPage page;
+        page.name = name;
+        page.key = name;
+        page.state = static_cast<State>(i);
+        made->pages.push_back(page);
+        if (i > 0) {
+            made->pages[0].links.push_back({name, i});
+        }
+    }
+    BookHide hide = BookHide::nothing;
+    ui::EncyclopediaScreen s(plain_art(), made, Language::english, 3);
+    s.set_hides([&hide] { return hide; });
+    const auto look = [&s] {  // any event, then a drawing
+        point_at(s, {1, 1});
+        ui::Surface surface;
+        s.draw(surface);
+    };
+    using Pages = std::vector<std::size_t>;
+    look();
+    CHECK(s.page() == 3);
+    s.open(0);
+    s.open(3);
+    hide = BookHide::future;
+    look();
+    CHECK(s.shown() == Pages{0, 1, 2});
+    CHECK(s.page() == 0);  // the hidden page gives way to the first one
+    CHECK(s.link_rect(1));
+    CHECK_FALSE(s.link_rect(2));
+    hide = BookHide::unknown;
+    look();
+    CHECK(s.shown() == Pages{0, 1});
+    CHECK(s.link_rect(0));
+    CHECK_FALSE(s.link_rect(1));
+    for (const char c : {'t', 'e', 'c', 'h'}) {
+        s.handle(key(ui::Key::character, c));
+    }
+    CHECK(s.shown() == Pages{0, 1});
+    // A link after a hidden one leads to its own page.
+    made->pages[2].state = State::future;
+    made->pages[3].state = State::have;
+    ui::EncyclopediaScreen t(plain_art(), made, Language::english, 0);
+    t.set_hides([] { return BookHide::future; });
+    ui::Surface surface;
+    t.draw(surface);
+    REQUIRE(t.link_rect(1));
+    CHECK_FALSE(t.link_rect(2));
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {t.link_rect(1)->x + 20, t.link_rect(1)->y + 3};
+    t.handle(click);
+    CHECK(t.page() == 3);
+    // Opened at a page that is hidden: the first of the list. Everything hidden: an empty list, no page, no fault.
+    made->pages[0].state = made->pages[1].state = made->pages[3].state = State::future;
+    ui::EncyclopediaScreen none(plain_art(), made, Language::english, 0);
+    none.set_hides([] { return BookHide::future; });
+    CHECK(none.shown().empty());
+    CHECK_FALSE(none.page());
+    none.draw(surface);
+    none.handle(key(ui::Key::enter));
+    none.handle(key(ui::Key::down));
+    CHECK_FALSE(none.page());
+}
+
+TEST_CASE("technology tree: another choice of what is hidden makes the lines again (#2418)", "[ui][book]") {
+    BookHide hide = BookHide::future;
+    ui::TechTreeScreen tree(nullptr, eight_lines(3), Language::english, {});
+    tree.set_branch_source([&hide] { return eight_lines(hide == BookHide::nothing ? 9 : 3); });
+    tree.set_hides([&hide] { return hide; });
+    point_at(tree, {1, 1});
+    CHECK(tree.branches()[7].lines.size() == 3);
+    hide = BookHide::nothing;
+    point_at(tree, {1, 1});
+    CHECK(tree.branches()[7].lines.size() == 9);
 }
 
 TEST_CASE("encyclopedia: the areas stand in a row, so left and right go through them, too (#2411)",

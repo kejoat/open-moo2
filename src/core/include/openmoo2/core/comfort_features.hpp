@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "openmoo2/core/battle_panel.hpp"
+#include "openmoo2/core/book_hide.hpp"
 
 namespace openmoo2 {
 
@@ -42,6 +43,7 @@ struct ComfortFeatures {
     bool tips = true;              // a tip that comes once, for a key that is switched on (#1053)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
     bool tree_round = false;       // the tree goes round its ends and turns by one branch instead of a page (#2412)
+    BookHide book_hide = BookHide::future;  // technologies the encyclopedia leaves out (#2418)
     // They show something the player did not ask for, but help everybody: on by default (#433).
     bool turn_warning = true;    // a question before ending a turn with idle colonies or without a research project
     bool tooltips = true;        // a short explanation when the pointer rests on a picture without a text
@@ -103,6 +105,7 @@ struct ComfortFeatures {
                 .tips = false,
                 .encyclopedia = false,
                 .tree_round = false,
+                .book_hide = BookHide::nothing,
                 .turn_warning = false,
                 .tooltips = false,
                 .edge_scroll = false,

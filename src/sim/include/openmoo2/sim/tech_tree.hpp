@@ -43,4 +43,9 @@ struct TreeStep {
 [[nodiscard]] std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRules& rules,
                                                                             const ResearchState* state, int player);
 
+// How far one empire is from a technology (#2418): it has it, from wherever; or its field can be researched now or was
+// finished; or not even that. The forms of government are general knowledge, so none of them is ever out of reach.
+enum class TechReach : std::uint8_t { have, reachable, future };
+[[nodiscard]] TechReach tech_reach(const ResearchRules& rules, const ResearchState& state, int player, int app);
+
 }  // namespace openmoo2::sim
