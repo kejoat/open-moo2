@@ -612,12 +612,15 @@ TEST_CASE("mods: no mod is left out because of one that does not count either (#
                      mod("t.k", "", "", "1.0.0", R"("needs_mods": [{"id": "t.n", "version": "1.0.0"}])"),
                      mod("t.n", "", not_with("t.c")), mod("t.c")};
     CHECK(counting(needy) == Ids{"t.a", "t.c"});
-    // In a circle the upper one stays, and the one that only the other one of the circle was against counts, too.
+    // In a circle the upper one stays; in one of four, every second one.
     const Wish circle{mod("t.a", "", not_with("t.b")), mod("t.b", "", not_with("t.c")),
                       mod("t.c", "", not_with("t.a"))};
-    CHECK(counting(circle) == Ids{"t.a", "t.b"});
+    CHECK(counting(circle) == Ids{"t.a"});
+    const Wish four{mod("t.a", "", not_with("t.b")), mod("t.b", "", not_with("t.c")), mod("t.c", "", not_with("t.d")),
+                    mod("t.d", "", not_with("t.a"))};
+    CHECK(counting(four) == Ids{"t.a", "t.c"});
     // One that needs the mod it is against, through that mod, does not run for ever.
     const Wish itself{mod("t.a", "", not_with("t.k")),
                       mod("t.k", "", "", "1.0.0", R"("needs_mods": [{"id": "t.a", "version": "1.0.0"}])")};
-    CHECK(counting(itself).empty());
+    CHECK(counting(itself) == Ids{"t.a"});
 }
