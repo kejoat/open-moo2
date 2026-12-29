@@ -58,6 +58,10 @@ struct EmpireRecord {
     std::vector<WarRow> wars{};            // by `foe`, each once
     std::vector<std::uint16_t> planets{};  // those the empire held when it was noted last, rising
 
+    // False in a copy at another computer, which does not have them (is_planets_line). An empire without any colony has
+    // none, too, but knows it.
+    bool has_planets = false;
+
     [[nodiscard]] bool empty() const noexcept { return !since; }
     friend bool operator==(const EmpireRecord&, const EmpireRecord&) = default;
 };

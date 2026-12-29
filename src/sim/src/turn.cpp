@@ -177,11 +177,12 @@ struct Ctx {
         ts.effects.push_back({step, source, std::move(v)});
     }
     // Something the map of a campaign or the record of an empire counts (map_counts.hpp, empire_record.hpp).
-    void count(MapCountKind kind, int who, int whom = -1, int detail = -1) {
+    // `planet`: of a colony; `fought`: a ship was lost in a battle or after one, not caught without any.
+    void count(MapCountKind kind, int who, int whom = -1, int detail = -1, int planet = -1, bool fought = true) {
         // Battles and events run while the economy shell has the tables.
         const EmpireLayout& lay = layout_of(ts.players.count() > 0 ? ts.players : ts.economy_shell.players);
         if (ts.counts_for_campaign && (lay.empire(who) || lay.empire(whom))) {
-            effect(kMapCountEffect, {static_cast<std::int64_t>(kind), who, whom, detail});
+            effect(kMapCountEffect, {static_cast<std::int64_t>(kind), who, whom, detail, planet, fought ? 1 : 0});
         }
     }
     // A record of the turn summary for one empire, or for all.
@@ -1437,9 +1438,10 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
         case EventEffectKind::colony_dies:
             if (v(1) == -1) {  // the star explodes: the colony goes without the message the others are counted by
                 EventLendBack back(ts);
-                constexpr int kColonyOwner = 0, kColonyOutpost = 6;
+                constexpr int kColonyOwner = 0, kColonyPlanet = 2, kColonyOutpost = 6;
                 if (ts.colonies.u8(v(0), kColonyOutpost) == 0) {
-                    c.count(MapCountKind::colony_lost, ts.colonies.i8(v(0), kColonyOwner));
+                    c.count(MapCountKind::colony_lost, ts.colonies.i8(v(0), kColonyOwner), -1, -1,
+                            ts.colonies.i16(v(0), kColonyPlanet));
                 }
             }
             {
@@ -2062,11 +2064,13 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         c.effect("battles", {11, planet, cause, leader, outpost, owner});
         constexpr int kLeft = 3;  // its people have gone, nobody has taken it from them
         if (cause != kLeft && outpost == 0) {
-            c.count(MapCountKind::colony_lost, owner);
+            c.count(MapCountKind::colony_lost, owner, -1, -1, planet);
         }
         c.message(owner, make_message(MessageKind::colony_lost).w(2, planet).w(4, cause).w(6, leader).b(8, outpost));
     };
-    e.taken = [&c](int before, int after) { c.count(MapCountKind::colony_lost, before, after); };
+    e.taken = [&c](int before, int after, int planet) {
+        c.count(MapCountKind::colony_lost, before, after, -1, planet);
+    };
     e.rising = [&c, &st](int colony, int rebels, int fighters, bool won, int owner, int lost) {
         OPENMOO2_LOG_DEBUG("sim",
                            "turn {}: rising at colony {} of empire {}: {} fighters for empire {}, won={}, lost {}",
@@ -2305,12 +2309,19 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     return r;
 }
 
+// Whom a ship fought against last in this turn, and whether that was a battle: nobody fights for a place without ships
+// and defences.
+struct LastFoe {
+    int side = -1;
+    bool fought = false;
+};
+
 // A pass that sends ships home (step 25 after the battles, the recall of step 29). The move order of a withdrawing
 // group with a colony or outpost ship (kind 1 or 4) also clears their target planet (0xA1C0D; the movement port only
 // reports it), as AiFleets::set_destination does.
-// A ship without a place to go is lost: to the side in `beaten_by` (ship, side), else to nobody.
+// A ship without a place to go is lost: to the side in `beaten_by` (by ship), else to nobody.
 template <class Pass>
-void withdraw(Ctx& c, Pass pass, const std::map<int, int>& beaten_by = {}) {
+void withdraw(Ctx& c, Pass pass, const std::map<int, LastFoe>& beaten_by = {}) {
     RecordTable& ships = c.ts.ships;
     std::vector<int> there;  // the empires' ships, for the counts of a campaign
     for (int i = 0; c.ts.counts_for_campaign && i < c.ts.num_ships; ++i) {
@@ -2333,8 +2344,9 @@ void withdraw(Ctx& c, Pass pass, const std::map<int, int>& beaten_by = {}) {
     for (const int i : there) {
         if (ships.u8(i, kShModeByte) == kShipSlotFree) {
             const auto by = beaten_by.find(i);
-            c.count(MapCountKind::ship_lost, ships.i8(i, kShipOwnerField), by == beaten_by.end() ? -1 : by->second,
-                    warship_class(ships, i));
+            const LastFoe foe = by == beaten_by.end() ? LastFoe{} : by->second;
+            c.count(MapCountKind::ship_lost, ships.i8(i, kShipOwnerField), foe.side, warship_class(ships, i), -1,
+                    foe.fought);
         }
     }
     for (const auto& [i, before] : waiting) {
@@ -2350,7 +2362,7 @@ void withdraw(Ctx& c, Pass pass, const std::map<int, int>& beaten_by = {}) {
 // a battle and after its result is in the tables.
 class BattleTally {
 public:
-    BattleTally(Ctx& c, EconomyState& st, std::map<int, int>& beaten_by) : c_(c), st_(st), beaten_by_(beaten_by) {}
+    BattleTally(Ctx& c, EconomyState& st, std::map<int, LastFoe>& beaten_by) : c_(c), st_(st), beaten_by_(beaten_by) {}
 
     // Fights the battle by `fight` and gives its result back.
     int around(const BattleFight& f, const std::function<int()>& fight) {
@@ -2368,16 +2380,18 @@ public:
         guards[4] = home ? std::max(guards[4], 1) : 0;  // there is always one of this class (home_fleet)
         const bool defended = home || can_defend(f);
         const int result = fight();
+        const int won = s16(result);
+        const bool fought = won <= 0 || defended;  // nobody fought for a place without ships and defences: no battle
         for (const Ship& s : before) {
             const int owner = st_.ships.i8(s.slot, kShipOwnerField);
             const bool gone = st_.ships.u8(s.slot, kShModeByte) == kShipSlotFree;
             if (gone || owner != s.owner) {  // shot down, or taken by the other side
-                c_.count(MapCountKind::ship_lost, s.owner, other(f, s.owner), s.hull);
+                c_.count(MapCountKind::ship_lost, s.owner, other(f, s.owner), s.hull, -1, fought);
             }
             if (gone) {
                 beaten_by_.erase(s.slot);
             } else {
-                beaten_by_[s.slot] = other(f, owner);
+                beaten_by_[s.slot] = {.side = other(f, owner), .fought = fought};
             }
         }
         if (home) {
@@ -2388,10 +2402,9 @@ public:
                 }
             }
         }
-        const int won = s16(result);
         if (won < 0) {
             c_.count(MapCountKind::battle_won, f.defender, f.attacker, f.star);
-        } else if (won > 0 && defended) {  // nobody fought for a place without ships and defences: no battle
+        } else if (won > 0 && fought) {
             c_.count(MapCountKind::battle_won, f.attacker, f.defender, f.star);
         } else if (won == 0) {
             c_.count(MapCountKind::battle_drawn, f.attacker, f.defender, f.star);
@@ -2401,8 +2414,9 @@ public:
     // A ship that goes with a lost battle: unarmed and alone, or caught by a hyperspace flux.
     void goes(int ship) {
         const auto by = beaten_by_.find(ship);
-        c_.count(MapCountKind::ship_lost, st_.ships.i8(ship, kShipOwnerField), by == beaten_by_.end() ? -1 : by->second,
-                 warship_class(st_.ships, ship));
+        const LastFoe foe = by == beaten_by_.end() ? LastFoe{} : by->second;
+        c_.count(MapCountKind::ship_lost, st_.ships.i8(ship, kShipOwnerField), foe.side, warship_class(st_.ships, ship),
+                 -1, foe.fought);
     }
 
 private:
@@ -2431,7 +2445,7 @@ private:
 
     Ctx& c_;
     EconomyState& st_;
-    std::map<int, int>& beaten_by_;
+    std::map<int, LastFoe>& beaten_by_;
 };
 
 // The tables of the battle step are at home in the turn's state as long as this lives, for whoever only looks at them.
@@ -2516,7 +2530,7 @@ int eliminate_beaten(Ctx& c, bool after_events, int later = 0) {
 void battle_step(Ctx& c) {
     TurnState& ts = c.ts;
     StarPresence presence;
-    std::map<int, int> beaten_by;  // of a campaign: a ship and the side it last fought against
+    std::map<int, LastFoe> beaten_by;  // by ship
     with_ai(c, [&c, &ts, &presence, &beaten_by](Ai& ai) {
         EconomyState& st = ai.state();
         AiFleetEnv env = fleet_env(c);
