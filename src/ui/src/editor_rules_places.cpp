@@ -78,7 +78,7 @@ constexpr std::array<Bilingual, editor::kEventCards> kEventNames{
      {"War breaks out", "Krieg bricht aus"},
      {"The time is over: defeat", "Die Zeit ist um: Niederlage"}}};
 
-// Whether the row has these letters, whatever their size (ASCII).
+// Whether the row has these letters, whatever their size.
 bool has_letters(std::string_view text, std::string_view wanted) {
     // In small letters, the umlauts too: in UTF-8 a large one is 0xC3 and a byte 0x20 below that of the small one.
     const auto small = [](std::string_view words) {
