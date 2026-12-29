@@ -21,7 +21,8 @@ public:
     void device_gone();
     // What came of the new connection. Without an answer the next try follows by itself.
     void connected();
-    void no_answer();
+    // `no_device`: nothing was ever lost, there was only no device yet; then the tries stay close together.
+    void no_answer(bool no_device = false);
 
 private:
     Clock::time_point last_{};

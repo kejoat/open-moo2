@@ -444,3 +444,36 @@ TEST_CASE("game sound: rooms and music from behind are not asked of a dead conne
     CHECK(rooms == std::vector<float>{1.0F});
     CHECK(rear == 1);
 }
+
+TEST_CASE("game sound: less hiss switched while the connection is dead asks no device (#2170)", "[app][audio]") {
+    Play p;
+    p.run(1s);
+    p.server.plays = p.server.answers = false;
+    p.sound.device_gone();
+    p.run(3s);  // the server is asked for and says no
+    p.server.connected = false;
+    p.server.hangs = true;  // whoever opens a device now stands with it
+    p.sound.set_features({.clean = true});
+    CHECK_FALSE(p.server.frozen);
+}
+
+TEST_CASE("game sound: a server that starts very late is asked again within seconds (#2166)", "[app][audio]") {
+    Play p;
+    p.server.answers = false;
+    p.run(250s);
+    CHECK(p.server.connections == 0);
+    p.server.answers = true;
+    p.run(15s);
+    CHECK(p.server.connections == 1);
+    CHECK(p.music_queue() > 0);
+}
+
+TEST_CASE("game sound: a listed file that cannot be opened is no piece that can be played (#2168)", "[app][audio]") {
+    Play p;
+    constexpr std::uint16_t kNotInData = 30;
+    auto list = std::make_shared<audio::OwnSounds>();
+    list->music[kNotInData] = {.mark = "a", .open = [] { return audio::OwnSounds::Opened{}; }};
+    p.sound.set_own_sounds(list);
+    CHECK_FALSE(p.sound.has_track(kNotInData));
+    CHECK(p.sound.has_track(1));
+}

@@ -243,6 +243,8 @@ public:
     void effect(Effect e, int pitch = 0, const std::optional<EffectPlace>& place = {});
     // Remake (#1979): effects come from their place. Off, as in Classic, the backend never hears of one.
     void set_places(bool on) noexcept { places_ = on; }
+    // Remake (#2168): a piece the player's data cannot play is passed over for another one. Off, as in Classic.
+    void set_stand_ins(bool on) noexcept { stand_ins_ = on; }
     // Remake (#1880): the backend hears of the room of the screen in front. Off, as in Classic, it never does.
     void set_rooms(bool on);
     void order(const EffectOrder& o);
@@ -261,7 +263,8 @@ private:
     };
     void start(const MusicPlan& plan, MusicCue cue);
     [[nodiscard]] TrackId draw_track();  // the next of the mixed order
-    // The pieces from `first` on that can be played, but not `of`; the one after it comes first.
+    // The pieces from `first` on, but not `of`, with stand-ins only those that can be played; the one after `of` comes
+    // first.
     [[nodiscard]] std::vector<TrackId> other_pieces(TrackId first, TrackId count, TrackId of) const;
     [[nodiscard]] std::optional<MusicPlan> plan(MusicCue cue, int theme);
     void begin_again();  // the music that was last asked for, or what has followed it since
@@ -278,6 +281,7 @@ private:
     TrackId track_ = 0;
     bool all_tracks_ = false;
     bool places_ = false;
+    bool stand_ins_ = false;
     bool rooms_ = false;
     Room room_ = Room::none;
     std::optional<Room> passed_room_{};  // of the last screen passed since follow_screen
