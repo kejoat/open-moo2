@@ -20,6 +20,7 @@ struct PopupTroops {
     std::array<int, 4> counts{};  // as the ground blocks count them
     bool better_tanks = false;    // the owner fields the last class of tanks / infantry: another picture and name
     bool better_infantry = false;
+    friend bool operator==(const PopupTroops&, const PopupTroops&) = default;
 };
 
 // The data of the colony box of an attack.
@@ -41,6 +42,7 @@ struct ColonyPopupView {
     bool mind_pick = false;   // the attacker has the pick that mind control needs: the button exists
     MindControlRefusal mind_control = MindControlRefusal::no_mind_pick;
     bool converter = false;
+    friend bool operator==(const ColonyPopupView&, const ColonyPopupView&) = default;
 };
 
 // `record` = the bombing that runs (its killed troops are subtracted), null before a bombing.
