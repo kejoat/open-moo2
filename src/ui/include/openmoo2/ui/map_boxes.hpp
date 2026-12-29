@@ -108,6 +108,8 @@ public:
     [[nodiscard]] bool disables_map() const noexcept override { return true; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
+    // Classic: the slider follows the button.
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override;
     void press_lost() override {
         sliding_ = false;
         buttons_.let_go();
