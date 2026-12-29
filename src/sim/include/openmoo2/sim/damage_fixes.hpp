@@ -21,6 +21,7 @@ struct DamageFixes {
     bool captured_carrier_fighters = false;  // fighters stay with their own side when their carrier is taken
     bool fighter_aim_point = false;          // fighters aim at the middle of the target
     bool defence_range_at_moment = false;    // defensive fire uses the place where the moving ship is at that moment
+    bool strong_volleys = false;             // the computer's plans add up damage above 32,767 in full
 };
 // The switches from the enabled rule ids.
 [[nodiscard]] DamageFixes damage_fixes_from(std::span<const std::string> enabled);

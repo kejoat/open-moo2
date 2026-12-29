@@ -46,6 +46,8 @@ public:
     }
     // What the computer sees in the missiles and fighters of a side, and in what they leave of the enemy's beams.
     static std::pair<int, int> stack_strength(TacticalBattle& tb, int side) { return tb.stack_strength(side); }
+    // 1 = the computer thinks the missiles and fighters on their way to ship t destroy it.
+    static int overkill(TacticalBattle& tb, int t) { return tb.overkill(t); }
     static int retreat_blocked(TacticalBattle& tb, int side) { return tb.dissipator_present(side); }
     static void bombard(TacticalBattle& tb) { tb.bombard_planet(); }
     // The stack the computer would shoot at with ship i, -1 none.

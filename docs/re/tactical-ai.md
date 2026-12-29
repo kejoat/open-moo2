@@ -158,6 +158,9 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
    check (`tactical_ai_self_destruct` 0x28168) may blow the ship up (drive points 0, the ship removed through
    `combat_destroy_ship`).
 
+**Widths** (*verified*, oracle 2026-12-29, #2034): S and T below, and every other sum of expected damage in sections 3 to 6, are read as signed words. Above
+32767 damage a volley counts as below zero ([`original-bugs.md`](original-bugs.md) Q38); the product S x T x 3 is unsigned, so a negative one becomes a very large value.
+
 **Target value** (`tactical_ai_ship_target_value(ship, target, with_range)`): -20000 for a target in stasis; with range:
 range band r = range to the target (at least 1); per slot k the expected damage D_k of the ship's slot at the target
 (`combat_expected_slot_damage`, fighters x 2 against ships) and the expected damage E_k of the target's slot at the ship

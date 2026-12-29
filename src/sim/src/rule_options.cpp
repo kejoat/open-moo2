@@ -475,6 +475,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "und die schwächste lässt sich auf ein großes Schiff abfeuern, das ihre Wirkung nicht erreicht. Behoben: Sie "
      "lässt sich genau auf die Schiffe richten, die ihre Wirkung erreicht. Die Wirkung selbst bleibt gleich. Ändert "
      "Kämpfe."},
+    {"fix.combat.strong_volleys", F, false, true, "Very heavy volleys count in full", "Sehr starke Salven zählen voll",
+     "1.31: when a computer player weighs targets, its plan or a retreat, a volley of more than 32,767 damage counts "
+     "as "
+     "less than none: it does not flee from a ship that would destroy it at once, and AUTO chooses odd targets. Only "
+     "the "
+     "very largest late ships and fleets get there. Fix: every volley counts in full.",
+     "1.31: Wägt ein Computergegner Ziele, Vorgehen oder Rückzug ab, zählt eine Salve über 32.767 Schaden weniger als "
+     "gar keine: Er flieht nicht vor einem Schiff, das ihn sofort vernichten würde, und AUTO wählt seltsame Ziele. Nur "
+     "die allergrößten späten Schiffe und Flotten kommen dahin. Behoben: Jede Salve zählt voll."},
     {"fix.combat.system_exact_damage", F, false, true, "Devices break at their last point",
      "Geräte gehen beim letzten Punkt kaputt",
      "1.31: when a hit takes exactly the last points of a ship's device, the device goes on working and cannot be hit "

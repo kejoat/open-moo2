@@ -2,9 +2,17 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Repairs of the original's faults of damage and special weapons (docs/re/original-bugs.md 2.6): the parts that work on
 // the battle map. Each does something only with its switch.
+#include <algorithm>
+#include <cstdint>
+
 #include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::sim {
+
+namespace {
+// Far above every volley; three times as much still fits an int.
+constexpr std::int64_t kVolleyLimit = 500'000'000;
+}  // namespace
 
 // fix.combat.screen_independent_rules: the speed setting changes only the picture. Without it ships, stacks and effects
 // go in longer steps, and so point defence fires less often and fewer random numbers are used (1.31).
@@ -32,6 +40,15 @@ int TacticalBattle::single_shots(int i) const {
         left += w == 0x25 || w == 0x26 ? ships().u8(i, sf::weapon(k, sf::w_shots)) : 0;
     }
     return left;
+}
+
+// fix.combat.strong_volleys: a sum of damage in the computer's plans. 1.31 keeps the low 16 bits with a sign, so above
+// 32,767 a volley counts as less than none; with the switch it counts in full.
+int TacticalBattle::volley(std::int64_t damage) const {
+    if (!r_.fixes.strong_volleys) {
+        return static_cast<std::int16_t>(damage & 0xFFFF);
+    }
+    return static_cast<int>(std::clamp<std::int64_t>(damage, -kVolleyLimit, kVolleyLimit));
 }
 
 // The two reasons against boarding that 1.31 forgets for a human player.
