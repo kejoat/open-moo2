@@ -254,13 +254,15 @@ std::string date_words(const Session& session, const fs::path& file) {
 
 }  // namespace
 
-std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread) {
+std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread, bool patient) {
     std::vector<StoredRun> out;
+    Patience all{patient ? kPatience : std::chrono::milliseconds{0}};
     if (session.program_is_classic()) {
         return out;
     }
     for (const fs::path& file : run_files(run_folder(session))) {
-        const auto bytes = read_file_bytes(file, campaign::kMaxRunFile);
+        const auto bytes =
+            patient ? read_file_bytes(file, campaign::kMaxRunFile, all) : read_file_bytes(file, campaign::kMaxRunFile);
         auto run = bytes ? campaign::read_run_file(*bytes)
                          : Expected<campaign::RunFile, campaign::RunFileError>{
                                Unexpected<campaign::RunFileError>{{.text = bytes.error().text()}}};
@@ -566,6 +568,61 @@ std::optional<RunToContinue> run_to_continue(const Session& session, const Conti
         return RunToContinue{.run = std::move(run), .ask = ask};
     }
     return std::nullopt;
+}
+
+std::optional<UnreadRun> unread_run_after(const Session& session, const ContinueStep& step) {
+    std::vector<UnreadRun> unread;
+    std::vector<fs::path> others = saves_of(step);
+    for (const StoredRun& run : stored_runs(session, &unread, true)) {
+        others.push_back(run.path);
+    }
+    if (others.empty()) {
+        return std::nullopt;  // Continue has nothing older to open
+    }
+    for (UnreadRun& one : unread) {
+        const WrittenAt written = written_at(one.path);
+        if (std::ranges::all_of(others, [&](const fs::path& f) { return written_order(written, written_at(f)) > 0; })) {
+            return std::move(one);
+        }
+    }
+    return std::nullopt;
+}
+
+std::string unread_run_message(const Session& session, const UnreadRun& run) {
+    const std::string name = content::to_utf8(run.path.filename());
+    switch (run.why) {
+        case UnreadRun::Why::held:
+            return campaign_words(
+                session,
+                std::format("How far you are in a campaign stands in {}. This file cannot be read now, perhaps another "
+                            "program has it open. Try again in a moment, or load a save.",
+                            name),
+                std::format("Wie weit du in einer Kampagne bist, steht in {}. Die Datei lässt sich gerade nicht lesen, "
+                            "vielleicht hat ein anderes Programm sie geöffnet. Versuch es gleich noch einmal oder lade "
+                            "einen Spielstand.",
+                            name));
+        case UnreadRun::Why::newer:
+            return campaign_words(
+                session,
+                std::format("How far you are in a campaign stands in {}. A newer OpenMOO2 wrote this file, so this one "
+                            "cannot read it. It stays as it is. Go on with your last save?",
+                            name),
+                std::format("Wie weit du in einer Kampagne bist, steht in {}. Ein neueres OpenMOO2 hat die Datei "
+                            "geschrieben, dieses kann sie nicht lesen. Sie bleibt, wie sie ist. Mit dem letzten "
+                            "Spielstand weiterspielen?",
+                            name));
+        case UnreadRun::Why::damaged:
+            break;
+    }
+    return campaign_words(
+        session,
+        std::format("How far you are in a campaign stands in {}, and this file is damaged. It stays as it is. Go on "
+                    "with your last save?",
+                    name),
+        std::format(
+            "Wie weit du in einer Kampagne bist, steht in {}, und die Datei ist beschädigt. Sie bleibt, wie sie "
+            "ist. Mit dem letzten Spielstand weiterspielen?",
+            name));
 }
 
 std::string no_to_run(const StoredRun& run) {
