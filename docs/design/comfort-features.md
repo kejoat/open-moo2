@@ -201,7 +201,8 @@ In Classic there is none of them.
 - No key: no line in the battle and no tip. On the build screen the line then names Shift + click, which still works.
 - With "Larger boxes" the quiet lines have larger letters where there is room (`ui/quiet_line.cpp`). A line that has no room is left out.
 - While the guide of a campaign holds the input no button changes and no tip comes.
-- The words RUN and FILL are put together from letters of the player's own button pictures (`ui/button_words.cpp`); the metal under the old word goes evenly from the row above it to the row below (#2431).
+- The words RUN and FILL are put together from letters of the player's own button pictures (`ui/button_words.cpp`); the metal under the old word goes evenly from the row above it to the row below (#2431);
+  on the ship design screen it is the row above alone, because the old word tints the row below.
 - Whether Shift is held is asked once per picture (`platform::Window::shift_held`, `app::Comforts::look`); in an input script: `shift on`.
 
 ## The view follows the turn in a battle (#1096)

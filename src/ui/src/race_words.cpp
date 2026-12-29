@@ -256,6 +256,11 @@ PixelImage filled_up(const PixelImage& plate, const Light& light) {
                 const Known a = next({x, y}, {-step.x, -step.y});
                 const Known b = next({x, y}, step);
                 if (a.colour < 0 || b.colour < 0) {
+                    // Known on one side only: better than the old word, but a place between two goes first.
+                    if (out.at(x, y) < 0 && (a.colour >= 0 || b.colour >= 0)) {
+                        least = 1 << 30;
+                        out.set(x, y, std::max(a.colour, b.colour));
+                    }
                     continue;
                 }
                 const std::int32_t cost = std::abs(light(a.colour) - light(b.colour)) + a.far + b.far;
