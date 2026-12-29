@@ -787,7 +787,9 @@ TEST_CASE("orders seen: the others read the old turns of a ship whose officer wa
     const save::SaveFile before = *g.s.save;
     g.edit([&](sim::TurnState& t) { t.ships.w8(g.ships[1], kShipTurns, 5); });
     save::SaveFile next = *g.s.save;
-    save::hold_back_orders(next, before, {.player = 1, .order = sim::LeaderOrders{}});
+    const auto now = save::to_turn_state(next, "test");
+    REQUIRE(now.has_value());
+    save::hold_back_orders(next, before, {.player = 1, .order = sim::LeaderOrders{}}, *now, *app::play_rules(g.s));
     CHECK(int{save::shown_turns(next, ship, 0)} == 3);
     CHECK(int{save::shown_turns(next, ship, 1)} == 5);
     CHECK(int{save::as_seen_by(next, 0).ships[ship].trip_turns_left} == 3);
@@ -850,6 +852,25 @@ int real_turns(const Game& g, std::uint16_t ship) {
     return int{g.s.save->ships[ship].trip_turns_left};
 }
 
+// The first person has building 45 at home; the colony.
+std::uint16_t slows_at_home(Game& g) {
+    std::uint16_t out = 0;
+    g.edit([&](sim::TurnState& t) {
+        out = home_of(t, 0).second;
+        t.colonies.w8(out, kBuildings + 45, 1);
+        t.stars.w8(g.theirs, 0x39, t.stars.u8(g.theirs, 0x39) | 1);
+    });
+    return out;
+}
+// He sells it.
+void first_sells(Game& g, std::uint16_t home) {
+    g.s.viewer = 0;
+    const auto sold =
+        app::issue_command(g.s, {.player = 0, .order = sim::SellBuilding{.colony = home, .building = 45}});
+    INFO(sold.message);
+    REQUIRE(sold.ok());
+}
+
 }  // namespace
 
 // The same with the officer himself: he leaves the fleet in every way there is, and then its ships leave the map. At
@@ -889,25 +910,53 @@ TEST_CASE("orders seen: a pilot who leaves his fleet in flight tells the others 
 TEST_CASE("orders seen: a sale of his own does not tell the seller that a fleet has lost its pilot",
           "[app][hotseat][commands]") {
     Game g;
-    const std::uint16_t home = [&g] {
-        std::uint16_t out = 0;
-        g.edit([&](sim::TurnState& t) {
-            out = home_of(t, 0).second;
-            t.colonies.w8(out, kBuildings + 45, 1);
-            t.stars.w8(g.theirs, 0x39, t.stars.u8(g.theirs, 0x39) | 1);
-        });
-        return out;
-    }();
+    const std::uint16_t home = slows_at_home(g);
     piloted(g, g.theirs, 450, 2);
     const int slowed = real_turns(g, g.ships[0]);
     g.give(sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::dismiss, .leader = kPilot}}});
     REQUIRE(real_turns(g, g.ships[0]) > slowed);
-    g.s.viewer = 0;
-    const auto sold =
-        app::issue_command(g.s, {.player = 0, .order = sim::SellBuilding{.colony = home, .building = 45}});
-    INFO(sold.message);
-    REQUIRE(sold.ok());
+    first_sells(g, home);
     CHECK(on_the_map_of(g, 0, g.ships[0]) == slowed);  // the map names a fleet by its first ship
+    for (const std::uint16_t ship : {g.ships[0], g.ships[1]}) {
+        CHECK(int{save::shown_turns(*g.s.save, ship, 0)} == slowed);
+        CHECK(int{copied_ships(g)[ship].trip_turns_left} == slowed);
+    }
+}
+
+// Ships of a fleet that comes are scrapped before the first person sells that building. He still sees them fly, so they
+// get faster for him like the rest: he sees the same as after a sale without any other order (#2114).
+TEST_CASE("orders seen: the seller's sale counts for ships that are scrapped already", "[app][hotseat][commands]") {
+    const auto start = [](Game& g) {
+        const std::uint16_t home = slows_at_home(g);
+        piloted(g, g.theirs, 450, 2);
+        return home;
+    };
+    Game alone;
+    const std::uint16_t home = start(alone);
+    const int slowed = real_turns(alone, alone.ships[0]);
+    first_sells(alone, home);
+    const int free = int{save::shown_turns(*alone.s.save, alone.ships[0], 0)};
+    REQUIRE(free < slowed);
+    const std::string sale_alone = everything(alone);
+    const auto copy_alone = copied_ships(alone);
+    for (const bool whole : {false, true}) {
+        INFO("the whole fleet: " << whole);
+        Game g;
+        (void)start(g);
+        g.give(sim::ScrapShips{.ships = whole ? std::vector<std::uint16_t>{g.ships[0], g.ships[1]}
+                                              : std::vector<std::uint16_t>{g.ships[0]}});
+        first_sells(g, home);
+        CHECK(first_difference(sale_alone, everything(g)) == "");
+        CHECK((copied_ships(g) == copy_alone));
+        g.save_and_load();
+        CHECK(first_difference(sale_alone, everything(g)) == "");
+    }
+    // The ship with the pilot is scrapped: the other one gets slower, so the whole fleet keeps its old turns.
+    Game g;
+    (void)start(g);
+    g.give(sim::ScrapShips{.ships = {g.ships[1]}});
+    REQUIRE(real_turns(g, g.ships[0]) > slowed);
+    first_sells(g, home);
     for (const std::uint16_t ship : {g.ships[0], g.ships[1]}) {
         CHECK(int{save::shown_turns(*g.s.save, ship, 0)} == slowed);
         CHECK(int{copied_ships(g)[ship].trip_turns_left} == slowed);

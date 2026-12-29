@@ -107,6 +107,11 @@ CommandResult sell_building(TurnState& ts, EconomyState& st, const TurnRules& ru
     return {.message = std::format("colony {}: building {} sold for {} BC", c, o.building, refund), .bc = refund};
 }
 
+void count_turns_of_others(TurnState& ts, const TurnRules& rules, int owner) {
+    const EconomyLoan loan(ts);
+    fleet_etas(ts, ts.economy_shell, rules, owner);
+}
+
 void release_held_interdiction(TurnState& ts, const TurnRules& rules, int c) {
     if (c < 0 || c >= ts.num_colonies || ts.colonies.u8(c, cBuildings + kZoneBuilding) != 0) {
         return;
@@ -131,10 +136,7 @@ void release_held_interdiction(TurnState& ts, const TurnRules& rules, int c) {
     // Only the ships whose count the zone changes get a new one; all others keep theirs to the byte.
     const auto counted = [&] {
         const RecordTable as_it_was = ts.ships;
-        {
-            const EconomyLoan loan(ts);
-            fleet_etas(ts, ts.economy_shell, rules, owner);
-        }
+        count_turns_of_others(ts, rules, owner);
         std::vector<int> out;
         for (int i = 0; i < ts.num_ships; ++i) {
             out.push_back(ts.ships.u8(i, kZoneShipTurns));

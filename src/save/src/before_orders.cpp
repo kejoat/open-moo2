@@ -8,6 +8,7 @@
 #include <charconv>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <system_error>
@@ -19,6 +20,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -252,6 +254,58 @@ bool read_colony(SaveFile& save, std::string_view rest) {
     return true;
 }
 
+// Whether the owner of the fleet with this ship has changed the speed of one of its ships in this turn, flying or gone.
+bool speed_changed(const SaveFile& save, std::size_t slot) {
+    const Ship& ship = shown_ship(save, slot);
+    return std::ranges::any_of(save.before_orders.turns, [&](const HeldTurns& h) {
+        if (!h.others || h.slot >= save.ships.size()) {
+            return false;
+        }
+        const Ship& other = shown_ship(save, h.slot);
+        return other.owner == ship.owner && other.star_or_trip == ship.star_or_trip && other.x == ship.x &&
+               other.y == ship.y;
+    });
+}
+
+// What `seller` reads from now on of the turns of a ship.
+void note_for_seller(SaveFile& next, std::size_t slot, sim::PlayerId seller, std::uint8_t turns) {
+    auto& held = next.before_orders.turns;
+    std::erase_if(held, [&](const HeldTurns& h) { return h.slot == slot && !h.others && h.empire == seller; });
+    held.push_back({.slot = static_cast<std::uint16_t>(slot),
+                    .empire = static_cast<std::uint8_t>(seller),
+                    .turns = turns,
+                    .others = false});
+}
+
+// The sale of a building that slows ships: those that are gone for their owner alone still fly for the seller, so they
+// get faster like the others. The game has no such ships any more; they are put back into a copy and counted there.
+void count_gone_ships(SaveFile& next, const sim::TurnState& state, const sim::TurnRules& rules, sim::PlayerId seller) {
+    const auto flies = [&](const GoneShip& g) {
+        return g.record.owner != seller && (g.record.mode == 1 || g.record.mode == 2) && g.slot < state.ships.count() &&
+               gone_ship(next, g.slot) != nullptr;
+    };
+    if (std::ranges::none_of(next.before_orders.ships, flies)) {
+        return;
+    }
+    const auto shown = std::make_unique<sim::TurnState>(state);
+    show_gone_ships(next, shown->ships, seller);
+    for (const GoneShip& g : next.before_orders.ships) {
+        if (flies(g)) {
+            shown->num_ships = std::max(shown->num_ships, int{g.slot} + 1);
+        }
+    }
+    sim::count_turns_of_others(*shown, rules, seller);
+    for (const GoneShip& g : next.before_orders.ships) {
+        if (!flies(g)) {
+            continue;
+        }
+        const auto turns = static_cast<std::uint8_t>(shown->ships.u8(g.slot, static_cast<int>(kShipTripTurnsLeft)));
+        if (turns != g.record.trip_turns_left && !speed_changed(next, g.slot)) {
+            note_for_seller(next, g.slot, seller, turns);
+        }
+    }
+}
+
 }  // namespace
 
 void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Command& command) {
@@ -283,7 +337,8 @@ void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Comma
     }
 }
 
-void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command) {
+void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command, const sim::TurnState& state,
+                      const sim::TurnRules& rules) {
     auto& held = next.before_orders.turns;
     const std::size_t ships = std::min(next.ships.size(), before.ships.size());
     for (std::size_t i = 0; i < ships; ++i) {
@@ -333,16 +388,11 @@ void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command
             ship.trip_turns_left = before.ships[i].trip_turns_left;
             ship.raw[kShipTripTurnsLeft] = before.ships[i].raw[kShipTripTurnsLeft];
             // Its owner has changed its speed in this turn: the new count would tell the seller, so he keeps the old.
-            if (std::ranges::any_of(held, [i](const HeldTurns& h) { return h.slot == i && h.others; })) {
-                continue;
+            if (!speed_changed(next, i)) {
+                note_for_seller(next, i, command.player, now);
             }
-            std::erase_if(held,
-                          [&](const HeldTurns& h) { return h.slot == i && !h.others && h.empire == command.player; });
-            held.push_back({.slot = static_cast<std::uint16_t>(i),
-                            .empire = static_cast<std::uint8_t>(command.player),
-                            .turns = now,
-                            .others = false});
         }
+        count_gone_ships(next, state, rules, command.player);
         OPENMOO2_LOG_DEBUG("save", "colony {}: the sold building slows the others' ships until the turn runs", c.slot);
     }
 }
