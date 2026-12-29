@@ -965,9 +965,25 @@ Transition EditorScreen::press(int id) {
         case kRemoveRival: {
             editor::Plan to = plan();
             if (to.rivals.size() > 1 && place_->seat >= 1 && place_->seat <= to.rivals.size()) {
+                // A place at the home of the one that goes moves to a star where nobody starts: that is said.
+                const auto seat = static_cast<int>(place_->seat);
+                const std::vector<editor::StarFact>& stars = work().galaxy().stars;
+                const auto lives = [&](int star) {
+                    return star >= 0 && static_cast<std::size_t>(star) < stars.size() &&
+                           stars[static_cast<std::size_t>(star)].home == seat;
+                };
+                bool at_home = std::ranges::any_of(to.places, [&](const editor::Site& s) { return lives(s.star); });
+                for (const editor::Task& t : to.tasks) {
+                    at_home = at_home || (t.card == Card::settle && lives(t.star));
+                }
                 to.rivals.erase(to.rivals.begin() + static_cast<std::ptrdiff_t>(place_->seat - 1));
-                place_->seat = std::min(place_->seat, to.rivals.size());
+                const std::size_t left = to.rivals.size();
+                place_->seat = std::min(place_->seat, left);
                 change({"one opponent less", "ein Gegner weniger"}, std::move(to));
+                if (at_home && plan().rivals.size() == left) {
+                    tell(say({"A place at the home of this opponent is an ordinary star now.",
+                              "Ein Ort an der Heimat dieses Gegners ist jetzt ein gewöhnlicher Stern."}));
+                }
                 put_focus(kSeat + static_cast<int>(place_->seat));
             }
             return Transition::stay();

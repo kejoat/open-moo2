@@ -311,7 +311,6 @@ void MapRulesScreen::draw_rows(NativePainter& painter, const Places& at) {
         std::int32_t left = r.x + 6;
         if (rule != nullptr) {
             draw_mark(painter, *rule, {left, r.y + (r.h - 9) / 2}, chosen_row);
-            // Something is wrong with it: a red sign stands at its end.
             left += 15;
         } else {
             left += 8;

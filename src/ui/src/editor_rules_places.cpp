@@ -80,10 +80,20 @@ constexpr std::array<Bilingual, editor::kEventCards> kEventNames{
 
 // Whether the row has these letters, whatever their size (ASCII).
 bool has_letters(std::string_view text, std::string_view wanted) {
-    const auto small = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
-    return std::ranges::search(text, wanted, [&](char a, char b) { return small(a) == small(b); }).begin() !=
-               text.end() ||
-           wanted.empty();
+    // In small letters, the umlauts too: in UTF-8 a large one is 0xC3 and a byte 0x20 below that of the small one.
+    const auto small = [](std::string_view words) {
+        std::string out{words};
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            const auto c = static_cast<unsigned char>(out[i]);
+            const bool umlaut =
+                i > 0 && static_cast<unsigned char>(out[i - 1]) == 0xC3 && (c == 0x84 || c == 0x96 || c == 0x9C);
+            if (umlaut || (c >= 'A' && c <= 'Z')) {
+                out[i] = static_cast<char>(c + 0x20);
+            }
+        }
+        return out;
+    };
+    return wanted.empty() || small(text).find(small(wanted)) != std::string::npos;
 }
 
 }  // namespace
@@ -723,10 +733,17 @@ void MapRulesScreen::answer_spots(std::vector<Spot>& out, const Places& at) cons
     const bool extended = place_->rules.extended;
     const bool number = f.slot->kind == SlotKind::amount || f.slot->kind == SlotKind::whole;
     const bool narrow_map = at.sentences.w == 0;  // only the star and its name
+    // What the simple view cannot change has no answers there; "All the same" alone leads back to one number.
+    const bool closed = !extended && !field_is_simple(f);
+    if (closed && !(number && editor::number_in(*f.part, *f.slot).levels)) {
+        return;
+    }
     if (number) {
         const editor::RuleNumber n = editor::number_in(*f.part, *f.slot);
-        out.push_back({.id = kLess, .rect = at.less, .label = "-"});
-        out.push_back({.id = kMore, .rect = at.more, .label = "+"});
+        if (!closed) {
+            out.push_back({.id = kLess, .rect = at.less, .label = "-"});
+            out.push_back({.id = kMore, .rect = at.more, .label = "+"});
+        }
         if (f.slot->kind == SlotKind::amount && (extended || n.levels)) {
             out.push_back({.id = kByLevel,
                            .rect = at.by_level,

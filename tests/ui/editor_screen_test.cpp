@@ -131,6 +131,20 @@ TEST_CASE("editor: the name is typed with any sign, and the marked one goes with
     CHECK(d.spot(kPlay).enabled);
 }
 
+TEST_CASE("editor: a place at the home of a removed opponent is said to be an ordinary star now", "[ui][editor]") {
+    Desk d;
+    d.click(kNext);
+    REQUIRE(d.screen->page() == EditorPage::who);
+    d.press(kSeat + 2);
+    REQUIRE(d.plan().rivals.size() == 2);
+    editor::Plan to = d.plan();
+    to.places.push_back({.id = "yard", .star = editor::home_of(d.desk->work->galaxy(), 2)});
+    REQUIRE(d.desk->work->change("yard", to).empty());
+    d.press(kRemoveRival);
+    REQUIRE(d.plan().rivals.size() == 1);
+    CHECK(d.screen->status().find("ordinary star") != std::string::npos);
+}
+
 TEST_CASE("editor: who plays, with the mouse and with the keys", "[ui][editor]") {
     Desk d;
     d.click(kNext);

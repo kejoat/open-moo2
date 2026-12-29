@@ -1042,7 +1042,9 @@ void MapRulesScreen::take_star(int star) {
     if (g == nullptr || star < 0 || static_cast<std::size_t>(star) >= g->stars.size()) {
         return;
     }
-    if (!place_of_field().empty()) {  // the open field asks for a place
+    const Field open = open_field();
+    const bool closed = open.slot != nullptr && !place_->rules.extended && !field_is_simple(open);
+    if (!closed && !place_of_field().empty()) {  // the open field asks for a place
         const Path part = place_->rules.part;
         const Slot& slot = *open_field().slot;
         do_step(
@@ -1066,6 +1068,10 @@ void MapRulesScreen::take_star(int star) {
             choose(RuleRef{r.ref});
             return;
         }
+    }
+    if (closed && !place_of_field().empty()) {
+        tell(say({"This is changed in the extended view.", "Das lässt sich in der erweiterten Ansicht ändern."}));
+        return;
     }
     tell(say({"Nothing happens at this star. To choose it, click a star's name in a sentence first.",
               "An diesem Stern geschieht nichts. Um ihn zu wählen, klicke erst in einem Satz auf einen Sternnamen."}));
@@ -1441,20 +1447,33 @@ bool MapRulesScreen::list_key(const InputEvent& e) {
             return true;
         case Key::backspace:
             if (taking() && !p.find.empty()) {
-                p.find.pop_back();
+                drop_last_character(p.find);
                 p.row = p.first_row = 0;
                 walk_rows(0);
             }
             return taking();
+        case Key::other:  // the German keys of the umlauts and the sharp s, with their Latin-1 code
         case Key::space:
         case Key::character: {
             if (!taking() || e.ctrl || e.alt) {
                 return false;
             }
             constexpr std::size_t kLongest = 16;
-            const char32_t c = e.key == Key::space ? U' ' : static_cast<char32_t>(e.character);
-            if (c >= U' ' && c < 0x7F && p.find.size() < kLongest && !(c == U' ' && p.find.empty())) {
-                p.find += static_cast<char>(c);
+            auto c = static_cast<std::uint32_t>(static_cast<unsigned char>(e.character));
+            std::string letter;
+            if (e.key == Key::space) {
+                letter = p.find.empty() ? "" : " ";
+            } else if (e.key == Key::other) {
+                if (c != 0xDF && c != 0xE4 && c != 0xF6 && c != 0xFC) {
+                    return false;
+                }
+                c -= e.shift && c != 0xDF ? 0x20U : 0U;
+                letter = text_sign(c, TextSigns::own);
+            } else if (c >= ' ' && c < 0x7F) {
+                letter = std::string(1, static_cast<char>(c));
+            }
+            if (!letter.empty() && p.find.size() < kLongest) {
+                p.find += letter;
                 p.row = p.first_row = 0;
                 walk_rows(0);
             }
@@ -1559,6 +1578,13 @@ bool MapRulesScreen::field_key(const InputEvent& e) {
         return true;
     }
     if (e.key == Key::del && !number) {
+        // A word of the head ("must", "may") belongs to no condition: nothing goes with it.
+        const Flow& words = flow(places());
+        const auto n = static_cast<std::size_t>(f - kRuleField);
+        const Rule* rule = chosen();
+        if (rule == nullptr || n >= words.fields.size() || rule->lines[words.fields[n].line].kind == LineKind::head) {
+            return true;
+        }
         if (field.slot->optional && !field.slot->add.en.empty() && field.value != nullptr) {
             return press(kDropField), true;
         }
