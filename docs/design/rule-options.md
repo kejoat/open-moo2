@@ -810,6 +810,8 @@ explodes (step 28) and a rising of conquered colonists (step 38) come later, so 
   the conditions of their own step 15). A colony ship anywhere else does not save. Who then founds nothing is out after the battles of the next turn, as in 1.31.
 - With the switch the same look comes once more behind the risings, right after step 40, which says who may settle where (`eliminate_beaten` in `turn.cpp`), before contact, diplomacy and the council. If somebody falls, step 40 runs again without him. It is the original's own routine: outposts, ships, leaders, spies and treaties go as after a battle.
   An empire that gets a colony back in a rising of the same turn stays.
+- **Nothing of the beaten one is left behind** (2026-12-29): the steps 32, 34 and 35 had still counted it. Its blockades are taken back (whom a monster or another enemy blocks as well stays blockaded, `lift_blockades_of_beaten`),
+  colonies and incomes are worked out again and the free ship slots handed out again (#2213). A finished base (building 11) without a place is refunded only after the look, so one whose rival falls stays and asks where to settle (#2214). None of this draws a number.
 - **Who beat it:** nobody. The mark of the last attacker is gone after the battles, so no empire gets it as a conquest.
 - **What follows from it by itself**, because it asks for the mark of a beaten empire: victory and defeat, the goals of a campaign, the council, the offers of leaders, the seat of a person.
 - **News:** slot 29 tells it in the same turn. Fell somebody in the battles too, the slot keeps that one and the Remake's news name the other as well (#1437).

@@ -110,7 +110,7 @@ int settleable_planets(const TurnState& ts, int star, int empire) {
 
 // The controller byte pass: which empire holds a star alone for the AI's settling (step 15), by its colony ships,
 // outposts and bases there; an enemy warship or a star without settleable planets takes it away.
-void controller_pass(TurnState& ts, int base_refund, bool together) {
+void controller_pass(TurnState& ts, bool together) {
     const int stars = ts.num_stars;
     const EmpireLayout& lay = layout_of(ts.players);
     // The controller byte while no empire claimed the star in the pass: the first code that is no empire.
@@ -186,7 +186,12 @@ void controller_pass(TurnState& ts, int base_refund, bool together) {
             }
         }
     }
-    // A building-11 colony at a star its empire no longer holds, or with nothing left to settle, is refunded half.
+}
+
+}  // namespace
+
+// A building-11 colony at a star its empire no longer holds, or with nothing left to settle, is refunded half.
+void scrap_bases(TurnState& ts, int base_refund) {
     for (int c = ts.num_colonies - 1; c >= 0; --c) {
         const int owner = ts.colonies.u8(c, kCoOwner);
         if (owner == 0xFF || ts.colonies.u8(c, kCoFlags + kColonyBaseId) == 0) {
@@ -210,8 +215,6 @@ void controller_pass(TurnState& ts, int base_refund, bool together) {
         }
     }
 }
-
-}  // namespace
 
 // Per star: which empires have a ship in orbit, which monster sides are there.
 StarPresence star_presence(const TurnState& ts) {
@@ -609,8 +612,14 @@ void hand_out_ship_slots(TurnState& ts, const TurnSmallRules& rules, int viewer,
     }
 }
 
+// The refund changes nothing the holders and the slots are worked out from, so it may come last.
 void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together) {
-    controller_pass(ts, base_refund, settlers_together);
+    star_holders_pass(ts, settlers_together);
+    scrap_bases(ts, base_refund);
+}
+
+void star_holders_pass(TurnState& ts, bool settlers_together) {
+    controller_pass(ts, settlers_together);
     // Per empire the number of free planets at the stars it controls.
     PerEmpire<int> quota{};
     for (int s = ts.num_stars - 1; s >= 0; --s) {
@@ -775,6 +784,38 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
                                        turn_text(ts.stardate), o, q, star, amount);
                     relation(amount, o, q, star);
                 }
+            }
+        }
+    }
+}
+
+// The marks of a star are rebuilt in step 32 only, so a removed fleet would block until the next turn.
+void lift_blockades_of_beaten(TurnState& ts) {
+    constexpr int kEliminated = 0x24;
+    auto& st = ts.stars;
+    const EmpireLayout& lay = layout_of(ts.players);
+    int gone = 0;
+    for (int p = 0; p < ts.num_players; ++p) {
+        gone |= ts.players.u8(p, kEliminated) != 0 ? 1 << p : 0;
+    }
+    // Monsters and invaders block everybody and leave no name.
+    std::vector<bool> monster(static_cast<std::size_t>(std::max(ts.num_stars, 0)), false);
+    for (int s = 0; s < ts.num_ships; ++s) {
+        const int star = ts.ships.i16(s, kShipStar);
+        if (ts.ships.u8(s, kShipMode) == 0 && ts.ships.u8(s, kShipKind) == 0 && star >= 0 && star < ts.num_stars &&
+            lay.special(ts.ships.i8(s, kShipOwner))) {
+            monster[static_cast<std::size_t>(star)] = true;
+        }
+    }
+    for (int star = 0; star < ts.num_stars; ++star) {
+        for (int q = 0; q < ts.num_players; ++q) {
+            const int by = st.star_mask_of(star, q);
+            const int left = bit(gone, q) ? 0 : by & ~gone;
+            if (left != by) {
+                st.set_star_mask_of(star, q, left);
+            }
+            if (bit(gone, q) || (left != by && left == 0 && !monster[static_cast<std::size_t>(star)])) {
+                st.set_mask(star, kStarBlocked, st.mask(star, kStarBlocked) & ~(1 << q));
             }
         }
     }

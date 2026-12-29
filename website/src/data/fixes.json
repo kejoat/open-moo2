@@ -9947,6 +9947,24 @@
 					"event": "built",
 					"issue": 2004,
 					"commit": null
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2213,
+					"note": {
+						"en": "The blockades, the treaty income and the ship slots of the beaten empire go in the same turn.",
+						"de": "Blockaden, Vertragseinnahmen und Schiffsplätze des besiegten Reichs enden im selben Spielzug."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2214,
+					"note": {
+						"en": "A finished base (building 11) is no longer scrapped because of an empire that falls in the same turn.",
+						"de": "Eine fertige Basis (Gebäude 11) wird nicht mehr wegen eines Reichs verschrottet, das im selben Spielzug ausscheidet."
+					}
 				}
 			]
 		},
