@@ -12,9 +12,10 @@
 namespace openmoo2::ui {
 namespace {
 
-// The last word of a line names no action: the player's own keys change none of these (KeyHelp::action).
+// "editor" names no action: the player's own keys change none of these (KeyHelp::action). Only the key of this list can
+// be moved.
 constexpr std::array<KeyHelp, 12> kGuide{{
-    {"F1", "F1", "This list", "Diese Liste", nullptr, "editor"},
+    {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Page Down / Up", "Bild ab / auf", "To the next page / the one before", "Zur nächsten / vorigen Seite", nullptr,
      "editor"},
@@ -32,7 +33,7 @@ constexpr std::array<KeyHelp, 12> kGuide{{
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
 constexpr std::array<KeyHelp, 13> kConsole{{
-    {"F1", "F1", "This list", "Diese Liste", nullptr, "editor"},
+    {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Page Down / Up", "Bild ab / auf", "Map, goals, words in turn", "Karte, Ziele, Text reihum", nullptr, "editor"},
     {"Tab", "Tab", "To the next part, with Shift back", "Zum nächsten Teil, mit Umschalt zurück", nullptr, "editor"},
@@ -50,7 +51,7 @@ constexpr std::array<KeyHelp, 13> kConsole{{
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
 constexpr std::array<KeyHelp, 14> kChart{{
-    {"F1", "F1", "This list", "Diese Liste", nullptr, "editor"},
+    {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Arrows, Enter", "Pfeile, Enter", "From station to station, open it", "Von Station zu Station, öffnen", nullptr,
      "editor"},
@@ -68,7 +69,7 @@ constexpr std::array<KeyHelp, 14> kChart{{
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
 constexpr std::array<KeyHelp, 20> kRules{{
-    {"F1", "F1", "This list", "Diese Liste", nullptr, "editor"},
+    {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Up / Down", "Auf / Ab", "In the list: the goals and events", "In der Liste: Ziele, Ereignisse", nullptr,
      "editor"},
