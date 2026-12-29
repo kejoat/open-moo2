@@ -125,7 +125,8 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 - **Layout** (`tech_review_page_groups`): the groups follow each other from y 64; a group is a heading line of 16 pixels, 13 per entry and a gap of 6; a group
   that would end below y 409 starts the next page (the arrows at (410, 65) and (410, 395) turn the pages; *static*, the remake follows). Headings start at x 223,
   entries at x 233 (indent 10). **Fields** (*verified* 2026-12-28, the table read on the information screen's page, #2138): x 223 to 400, 13 rows each from two rows above the entry's text; the first
-  one of a group begins with the heading (27 rows).
+  one of a group begins with the heading (27 rows). **A heading** wider than 187 pixels is squeezed like the other lines that are too long ([`info-screen.md`](info-screen.md) "Drawing"; 0x10A3AD,
+  *verified* 2026-12-28 with French, Italian and Spanish data, #2194); an entry has 197 pixels (*static*, no text needs them).
 - **Fonts and colours** (palette indices): heading font 3, entries font 2, glyph slot colours from three tables: normal `178 185 183 182 184 185 185 186`,
   chosen `178 191 183 185 187 188 191 191` (heading of the chosen group, the chosen entry and the tree mark), and the same shape with 190 in slot 1 for an
   application the **viewing (human) empire does not know** (its state byte is not 3). Palette entry 191 pulses (the original cycles three colours over it:

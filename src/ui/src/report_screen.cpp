@@ -53,6 +53,7 @@ constexpr std::int32_t kEntryPitch = 13;
 constexpr std::int32_t kGroupGap = 6;
 constexpr std::int32_t kEntryIndent = 10;
 constexpr std::int32_t kFieldAbove = 2;
+constexpr std::int32_t kHeadingGap = 19;   // 187 pixels for a heading in the original's column (0x10A3AD)
 constexpr std::int32_t kEntryRight = 400;  // the right edge of an entry's click field
 constexpr std::size_t kHeadingFont = 3;
 constexpr std::size_t kEntryFont = 2;
@@ -499,6 +500,7 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
     const auto chosen = chosen_entry(art, state, state.tab);
     const ReportPaging paging = page_report_groups(counts_of(groups), state.places.down);
     auto& fb = surface.pixels();
+    const std::int32_t heading_width = state.places.column_x(1) - kHeadingGap;
     for (std::size_t g = 0; g < groups.size(); ++g) {
         const ReportGroupPlace& place = paging.groups[g];
         if (state.places.shown_page(place.page) != state.page[state.tab]) {
@@ -506,8 +508,8 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
         }
         const std::int32_t left = kListX + state.places.column_x(state.places.column_of(place.page));
         const bool group_chosen = chosen && chosen->first == g;
-        render::draw_text(fb, fonts, list_style(kHeadingFont, group_chosen ? kChosenColours : kNormalColours),
-                          {left, place.y}, groups[g].heading, nullptr);
+        render::draw_squeezed_text(fb, fonts, list_style(kHeadingFont, group_chosen ? kChosenColours : kNormalColours),
+                                   {left, place.y}, groups[g].heading, heading_width);
         for (std::size_t i = 0; i < groups[g].entries.size(); ++i) {
             const ReportEntry& e = groups[g].entries[i];
             const bool is_chosen = group_chosen && chosen->second == i;
