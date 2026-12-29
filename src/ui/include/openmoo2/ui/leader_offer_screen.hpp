@@ -25,7 +25,7 @@ namespace openmoo2::ui {
 // What the box offers or tells.
 enum class LeaderOfferMode : std::uint8_t {
     leaders_screen,  // a question; the answer closes the popup
-    after_turn,      // the answer shows a closing line first; without the money only that line
+    after_turn,      // the answer shows a closing line first (`set_shows_answer`); without the money only that line
     notice,          // no buttons: the notice of a new level, a leader who joins or goes (`LeaderNoticeScreen`)
 };
 
@@ -68,6 +68,13 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
 void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::string_view title,
                       std::string_view text);
 
+// Whether the box after a turn stays with the answer: always in the Remake, in Classic only on Tutor and Easy
+// (docs/re/leaders-screen.md "Hire popup", #2349).
+[[nodiscard]] constexpr bool leader_answer_stays(bool classic, int difficulty) noexcept {
+    constexpr int kAverage = 2;
+    return !classic || difficulty < kAverage;
+}
+
 // The skill lines of such a card where they are drawn.
 [[nodiscard]] std::vector<render::Rect> leader_card_skill_rects(const LeaderOfferArt& art, const sim::LeaderRow& row);
 
@@ -97,6 +104,8 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }
     void set_brings(GiftWords brings) { brings_ = std::move(brings); }
+    // After a turn: whether the box stays with the answer until a click, or closes with it.
+    void set_shows_answer(bool shows) noexcept { shows_answer_ = shows; }
     // Classic: a right click on a button of the question opens its help, a text with the leader's name and price.
     // `open` makes the box.
     using ButtonHelp = std::function<std::unique_ptr<Screen>(std::string title, std::string text)>;
@@ -118,6 +127,7 @@ private:
     GiftWords brings_{};
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
+    bool shows_answer_ = true;
     ButtonHelp button_help_{};
     SkillHelp skill_help_{};
     // HIRE and REJECT held down, in the colours of the screen below (made by draw()).

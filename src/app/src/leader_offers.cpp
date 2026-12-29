@@ -6,6 +6,7 @@
 
 #include "game_inputs.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -86,6 +87,8 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     auto screen = std::make_unique<ui::LeaderOfferScreen>(*art, view.row, view.kind, ui::LeaderOfferMode::after_turn,
                                                           view.treasury, std::move(gifts), std::move(answer));
     screen->set_skill_help(skill_help(session, ui::BoxPlace::map));
+    screen->set_shows_answer(
+        ui::leader_answer_stays(session.program_is_classic(), session.save->header.raw[save::kDifficultyOffset]));
     if (session.program_is_classic()) {
         screen->set_button_help([&session](std::string title, std::string text) -> std::unique_ptr<ui::Screen> {
             auto box = ui::load_notice_box_art(*session.assets);
