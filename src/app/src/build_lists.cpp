@@ -143,8 +143,12 @@ ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vect
     const auto stands = [&](std::int16_t code) {
         return record.raw[save::kColonyBuildingOffset + static_cast<std::size_t>(code)] != 0;
     };
-    // What a bigger building has replaced cannot be built any more: it must not wait for ever.
-    const auto built = [&](std::int16_t code) { return stands(code) || sim::building_replaced(code, stands); };
+    // What a bigger building has replaced and work on the planet that is done cannot be built any more: it must not
+    // wait for ever (#1350, #2283).
+    const auto built = [&](std::int16_t code) {
+        return stands(code) || sim::building_replaced(code, stands) ||
+               std::ranges::find(view->never_ids, code) != view->never_ids.end();
+    };
     sim::BuildPlan plan = sim::plan_build_list(*view, items, built, replace_endless);
     if (plan.added > 0) {
         const sim::CommandResult r = issue_command(

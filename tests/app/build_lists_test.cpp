@@ -11,6 +11,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <utility>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -142,6 +143,19 @@ TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[a
         }
         app::forget_waiting(session, *one);
         CHECK(app::waiting_at(session, *one) == nullptr);
+        {
+            // Work on the planet that is done is neither ordered nor waits, also when it waited already (#2283).
+            constexpr std::int16_t kSoil = 37;
+            const auto worked = std::make_shared<save::SaveFile>(*session.save);
+            worked->planets[worked->colonies[*one].planet].unk16 |= 2;
+            const auto kept = std::exchange(session.save, worked);
+            session.build_waits = {{.empire = static_cast<std::uint8_t>(viewer), .colony = *one, .items = {kSoil}}};
+            app::bring_in_waiting(session);
+            CHECK(app::waiting_at(session, *one) == nullptr);
+            const app::ListResult done = app::put_on_colony(session, *one, {kSoil});
+            CHECK(done.added + done.waiting == 0);
+            session.save = kept;
+        }
         session.build_waits = {{.empire = static_cast<std::uint8_t>(viewer), .colony = *one, .items = {kListHousing}},
                                {.empire = static_cast<std::uint8_t>(viewer + 1), .colony = *one, .items = {1}},
                                {.empire = static_cast<std::uint8_t>(viewer), .colony = 249, .items = {1}}};

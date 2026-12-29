@@ -236,6 +236,9 @@ public:
     // ---- colony building choice (6)
     // 0 no, 1 yes, 2 possible later / already underway.
     [[nodiscard]] int can_build(int c, int item) const;
+    // Building `item` leaves no building and its work on the planet is done, or the government has no use for it: the
+    // colony can never build it (again). Not part of the original; for the Remake's build lists (#2283).
+    [[nodiscard]] bool never_buildable(int c, int item) const;
     [[nodiscard]] int building_score(int c, int bid) const;
     [[nodiscard]] bool colony_is_conquered(int c) const;
     [[nodiscard]] std::array<int, 51> choice_weights(int c) const;

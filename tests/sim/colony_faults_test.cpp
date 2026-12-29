@@ -1010,3 +1010,33 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
         }
     }
 }
+
+TEST_CASE("build screen: what a colony can never build again is named for the build lists (#2283)",
+          "[sim][build-lists]") {
+    constexpr int kClimate = 0xE2, kPlanetFlags = 0x10, kGovernment = 0x89F;
+    const auto rules = rules_with({});
+    TurnState s = one_star({3, 3});
+    put_colony(s, 0, 0, kPlayer, false);
+    for (const int tech : rules->ai.building_tech) {
+        s.players.w8(kPlayer, 0x117 + tech, 3);
+    }
+    const auto never = [&](int climate, int flags) {
+        s.colonies.w8(0, kClimate, static_cast<std::uint32_t>(climate));
+        s.planets.w8(0, kPlanetFlags, static_cast<std::uint32_t>(flags));
+        const auto v = build_screen_view(s, *rules, kPlayer, 0);
+        REQUIRE(v);
+        for (const std::int16_t id : v->never_ids) {
+            CAPTURE(id);
+            CHECK(std::ranges::find(v->building_ids, id) == v->building_ids.end());
+        }
+        return v->never_ids;
+    };
+    using Ids = std::vector<std::int16_t>;
+    CHECK(never(2, 0).empty());  // barren: the soil waits for a better climate
+    CHECK(never(7, 0).empty());
+    CHECK(never(7, 2) == Ids{37});
+    CHECK(never(8, 2) == Ids{37, 44});  // 17 can be ordered now
+    CHECK(never(9, 2) == Ids{17, 37, 44});
+    s.players.w8(kPlayer, kGovernment, 6);  // no use for buildings of morale and for a new capital
+    CHECK(never(7, 0) == Ids{9, 20, 31});
+}

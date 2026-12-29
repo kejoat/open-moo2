@@ -26,7 +26,9 @@ random draw. The original's queue keeps its seven places.
   designs change and belong to one game.
 - **Put on a colony** the list goes behind what is ordered already, but before trade goods, housing and a repeated item,
   which would never end. What stands or is ordered already is left out, also a building that a bigger one has replaced
-  (`kBuildingsReplaced`, the same table as the simulation's check, #1350).
+  (`kBuildingsReplaced`, the same table as the simulation's check, #1350), and what the colony can never build (again) although nothing
+  of it stands (`Ai::never_buildable`, #2283): work on the planet that is done (17, 37, 44), and under a government without morale 9, 20 and 31.
+  48 waits: a planet of the star can still become asteroids.
 - **The list's trade goods or housing** takes the place of the other one at the end of the queue (every new colony
   starts with trade goods), and the window's note says so. Only when the list is put on or the colony is new, never when
   waiting items come in later: an order given by hand since then stays. A repeated item is never replaced.
