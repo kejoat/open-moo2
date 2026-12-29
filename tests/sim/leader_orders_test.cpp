@@ -520,6 +520,31 @@ TEST_CASE("leader orders: with numbers of its own nobody pays for a leader who h
     CHECK(shipped.leaders.u8(15, 0x39) == 0xFF);
 }
 
+TEST_CASE("leader orders: with numbers of its own hiring from a long list sends nobody away (#2117)",
+          "[leaders][commands]") {
+    TurnRules rules = classic_rules();
+    rules.leaders.stop_sums = true;
+    TurnState s = state();
+    s.leaders.w8(kGovernor, 0x39, 0xFF);
+    s.leaders.w8(kGovernor, 0x3A, 0xFF);
+    s.leaders.w8(kGovernor2, 0x39, 0xFF);
+    s.leaders.w8(kGovernor2, 0x3A, 0xFF);
+    s.stars.w8(1, 0x42, 0xFF);
+    // Six colony leaders on offer since a turn, as an older game with a mod's many start offers holds them.
+    constexpr std::array<int, 6> kListed{kOffer, 13, 14, 15, 16, 17};
+    for (const int lid : kListed) {
+        leader(s, lid, 1, 4, 0, 0xFFFF, 1);
+    }
+    const auto r = apply_command(s, rules, orders({{LeaderAction::hire, kOffer}}));
+    INFO(r.message);
+    REQUIRE(r.ok());
+    CHECK(s.leaders.u8(kOffer, 0x39) == 0);
+    for (const int lid : kListed) {
+        CAPTURE(lid);
+        CHECK(s.leaders.u8(lid, 0x3A) == 0);
+    }
+}
+
 TEST_CASE("leader rules: a computer empire with no place pays nothing and lets the leader go (#2117)", "[leaders]") {
     LeaderRules rules = classic_rules().leaders;
     rules.stop_sums = true;

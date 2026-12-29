@@ -47,6 +47,12 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     if (!*offer) {
         return std::nullopt;
     }
+    if ((*offer)->row.no_place) {  // nothing to ask: the answer frees the leader (#2117)
+        OPENMOO2_LOG_DEBUG("app", "leader {}: empire {} has no place, not asked", (*offer)->row.record, session.viewer);
+        (void)issue_command(session,
+                            sim::Command{.player = session.viewer, .order = sim::AnswerLeaderOffer{.accept = false}});
+        return std::nullopt;
+    }
     show_names(session, (*offer)->row);
     const sim::LeaderOfferView& view = **offer;
     OPENMOO2_LOG_INFO("app", "leader {} offers to join empire {} for {} BC (treasury {})", view.row.record,

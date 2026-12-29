@@ -48,13 +48,16 @@ void explore_start_range(MovementState& state, const Movement& movement, int pla
 void set_start_freighters(RecordTable& players, const NewGameRules& new_game, int player);
 
 // The leaders every empire of an advanced start may hire: (leader, empire), drawn between the wormholes and the
-// stranded leaders (GalaxySettings::leader_offers).
+// stranded leaders (GalaxySettings::leader_offers). `kinds`: the kind of every record of the leader file, by which a
+// mod's many offers stay within the places of each kind (#2117); empty = all of one kind.
 using LeaderOfferDraws = std::function<std::vector<std::pair<std::int32_t, std::int32_t>>(Rng&)>;
-[[nodiscard]] LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vector<PlayerSetup>& players);
+[[nodiscard]] LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vector<PlayerSetup>& players,
+                                                   const std::vector<std::uint8_t>& kinds = {});
 
 // make_galaxy_settings with everything the set-up of the empires adds: the home world traits and, for an advanced
 // start, the leader offers.
 [[nodiscard]] GalaxySettings new_game_galaxy_settings(const NewGameSettings& settings, const NewGameStart& start,
-                                                      const LeaderRules& leaders, std::uint32_t seed);
+                                                      const LeaderRules& leaders, std::uint32_t seed,
+                                                      const std::vector<std::uint8_t>& leader_kinds = {});
 
 }  // namespace openmoo2::sim

@@ -188,6 +188,27 @@ TEST_CASE("leaders screen view: an offer that finds no panel still lights HIRE",
     CHECK_FALSE(v.offer_waiting[0]);
 }
 
+TEST_CASE("leader offer view: a leader who waits for an answer and has no place says so (#2117)", "[save][leaders]") {
+    // Four colony leaders serve empire 0; record 5 waits for the answer (still in the pool, only the employer is set).
+    for (const int serving : {4, 3}) {
+        CAPTURE(serving);
+        std::vector<Leader> leaders{{1, 1, 0, 0}, {2, 1, 0, 0}, {3, 1, 0, 0}, {5, 1, 0xFF, 0}};
+        if (serving == 4) {
+            leaders.push_back({4, 1, 0, 0});
+        }
+        save::Bytes b = crafted_save(leaders);
+        b[player_at(0) + 0x5A1] = 5;  // the leader who waits
+        const auto file = save::parse_save(b, "crafted");
+        REQUIRE(file);
+        Rules rules = classic_rules();
+        rules.leaders.stop_sums = true;  // numbers of its own
+        const auto offer = save::to_leader_offer_view(*file, 0, rules.economy, rules.leaders, "crafted");
+        REQUIRE(offer);
+        REQUIRE(offer->has_value());
+        CHECK((*offer)->row.no_place == (serving == 4));
+    }
+}
+
 TEST_CASE("leaders screen view: the level follows the experience and the skill lines list the kind's skills first",
           "[save][leaders]") {
     // Colony leader with the common skill bit 0x100 (wealth, table row 28) and the colony skill bit 0x04 (row 12).

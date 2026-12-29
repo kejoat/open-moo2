@@ -690,7 +690,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
     }
-    sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed);
+    // The kind of every leader of the data: a mod's many start offers stay within the places of each kind (#2117).
+    const auto pool = content::load_leader_pool(*session.files, session.assets->language());
+    if (!pool) {
+        return Unexpected<std::string>{std::format("new game: {}", pool.error())};
+    }
+    std::vector<std::uint8_t> kinds;
+    for (const auto& record : *pool) {
+        kinds.push_back(record[0x23]);
+    }
+    sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed, kinds);
     gs.secret_players = secret;
     gs.options = rules->galaxy_options;
     auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
