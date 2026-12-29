@@ -5,9 +5,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <format>
 #include <optional>
+#include <span>
 #include <utility>
+#include <vector>
 
 #include "info_draw.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -181,23 +184,70 @@ IncomeLine income_line(const render::FontSet& fonts, std::int32_t income, std::s
     return line;
 }
 
+// The bars of the maintenance, the last value rightmost.
+std::array<std::optional<std::int32_t>, sim::kInfoChartValues> maintenance_bar_places(const sim::InfoChart& chart,
+                                                                                      bool remake) {
+    std::array<std::optional<std::int32_t>, sim::kInfoChartValues> out{};
+    const auto drawn = static_cast<std::int32_t>(
+        std::count_if(chart.percent.begin() + 1, chart.percent.end(), [](std::int32_t p) { return p > 0; }));
+    const std::int32_t others = remake ? drawn : chart.bars - 1;
+    if (others <= 0) {
+        return out;
+    }
+    std::int32_t x = ((others - 1) * 18 - 24) / 2 + 120;
+    for (std::size_t k = sim::kInfoChartValues - 1; k > 0; --k) {
+        if (chart.percent[k] > 0) {
+            out[k] = x;
+            x -= 18;
+        }
+    }
+    return out;
+}
+
+// Curve ends that fall on one spot: four signs side by side, then the next row above (below where there is no room).
+std::vector<render::Point> history_sign_places(std::span<const render::Point> ends, std::int32_t top,
+                                               std::int32_t bottom) {
+    constexpr std::int32_t kAcross = 4;
+    std::vector<render::Point> out;
+    const auto free = [&out](render::Point at) {
+        return std::ranges::none_of(out, [at](render::Point other) {
+            return std::abs(at.x - other.x) < kSignBox && std::abs(at.y - other.y) < kSignBox;
+        });
+    };
+    for (std::size_t k = 0; k < ends.size(); ++k) {
+        const std::int32_t own = static_cast<std::int32_t>(k) % kAcross;
+        render::Point at{ends[k].x + own * kSignBox, ends[k].y};
+        bool found = free(at);
+        for (std::int32_t n = 0; !found && n <= 2 * ((bottom - top) / kSignBox); ++n) {
+            // Rows 0, 1 above, 1 below, 2 above ...
+            const std::int32_t row = (n % 2 == 1 ? -(n + 1) / 2 : n / 2) * kSignBox;
+            const std::int32_t y = ends[k].y + row;
+            if (row != 0 && (y < top || y > bottom)) {
+                continue;
+            }
+            for (std::int32_t c = 0; !found && c < kAcross; ++c) {
+                at = {ends[k].x + (own + c) % kAcross * kSignBox, y};
+                found = free(at);
+            }
+        }
+        out.push_back(found ? at : render::Point{ends[k].x + own * kSignBox, ends[k].y});
+    }
+    return out;
+}
+
 namespace {
 
 // Income chart: one bar per value, the legends (`down` rows lower than in the original) and the net income.
-// `in_column`: the Remake's income line.
+// `in_column`: the Remake's income line and its bars, centred by those drawn.
 void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view, std::int32_t down, bool in_column) {
     const render::FontSet& fonts = *art.fonts;
     const sim::InfoChart chart = sim::info_chart(view.chart);
     info::draw(surface, art.bars[0], {30, kBarY});
-    const std::int32_t others = chart.bars - 1;
-    if (others > 0) {
-        std::int32_t x = ((others - 1) * 18 - 24) / 2 + 120;
-        for (std::size_t k = sim::kInfoChartValues - 1; k > 0; --k) {
-            if (art.bars[k]) {
-                info::draw(surface, art.bars[k], {x, kBarY});
-                draw_chart_number(surface, fonts, k, {x + 9, kBarY + 95});
-                x -= 18;
-            }
+    const auto places = maintenance_bar_places(chart, in_column);
+    for (std::size_t k = 1; k < sim::kInfoChartValues; ++k) {
+        if (const auto x = places[k]) {
+            info::draw(surface, art.bars[k], {*x, kBarY});
+            draw_chart_number(surface, fonts, k, {*x + 9, kBarY + 95});
         }
     }
     for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {

@@ -8,9 +8,11 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
@@ -371,6 +373,50 @@ TEST_CASE("information screen: the Remake's income line reads like the lines bel
     // A long word of a language: first closer letters, then thousands, then without the unit; the word stays whole.
     CHECK(checked(32767, " BC EINKOMMENSTEUER").word == "EINKOMMENSTEUER");
     CHECK(checked(32767, " BC ABCDEFGHIJKLMNOPQ").amount.starts_with("32k"));
+}
+
+// With an income of 0 the original's centring counts one bar too few; the Remake centres the bars it draws (#2297).
+TEST_CASE("information screen: with an income of 0 every maintenance bar has its place", "[ui][info][classic]") {
+    using Places = std::array<std::optional<std::int32_t>, sim::kInfoChartValues>;
+    const auto of = [](const std::array<std::int32_t, sim::kInfoChartValues>& values, bool remake) {
+        return ui::maintenance_bar_places(sim::info_chart(values), remake);
+    };
+    constexpr std::nullopt_t no = std::nullopt;
+    CHECK(of({0, 0, 0, 5, 0, 0, 0}, true) == Places{no, no, no, 108, no, no, no});
+    CHECK(of({0, 4, 0, 5, 0, 0, 0}, true) == Places{no, 99, no, 117, no, no, no});
+    CHECK(of({0, 0, 0, 0, 0, 0, 0}, true) == Places{});
+    // With an income both modes place them alike.
+    for (const bool remake : {false, true}) {
+        CHECK(of({9, 0, 0, 5, 0, 0, 0}, remake) == Places{no, no, no, 108, no, no, no});
+        CHECK(of({9, 4, 0, 5, 0, 0, 0}, remake) == Places{no, 99, no, 117, no, no, no});
+    }
+    // Classic keeps the original's centring also with an income of 0 (not watched there: a hypothesis).
+    CHECK(of({0, 0, 0, 5, 0, 0, 0}, false) == Places{});
+    CHECK(of({0, 4, 0, 5, 0, 0, 0}, false) == Places{no, 90, no, 108, no, no, no});
+}
+
+// Thirteen curves that end on one spot: every sign has a spot of its own inside the graph (#2297).
+TEST_CASE("information screen: the signs of curves that end together do not cover each other", "[ui][info]") {
+    constexpr std::int32_t kTop = 140, kBottom = 390, kX = 588;
+    for (const std::int32_t y : {kBottom, kTop, 265}) {
+        CAPTURE(y);
+        const std::vector<render::Point> ends(13, render::Point{kX, y});
+        const std::vector<render::Point> signs = ui::history_sign_places(ends, kTop, kBottom);
+        REQUIRE(signs.size() == 13);
+        for (std::size_t a = 0; a < signs.size(); ++a) {
+            CHECK((signs[a].x >= kX && signs[a].x <= kX + 3 * ui::kSignBox));
+            CHECK((signs[a].y >= kTop && signs[a].y <= kBottom));
+            CHECK(std::abs(signs[a].y - y) <= 3 * ui::kSignBox);
+            for (std::size_t b = a + 1; b < signs.size(); ++b) {
+                CHECK((std::abs(signs[a].x - signs[b].x) >= ui::kSignBox ||
+                       std::abs(signs[a].y - signs[b].y) >= ui::kSignBox));
+            }
+        }
+    }
+    // Signs that cover nothing stay where they were: side by side in fours.
+    const std::vector<render::Point> apart{{kX, 390}, {kX, 390}, {kX, 390}, {kX, 390}, {kX, 300}};
+    CHECK(ui::history_sign_places(apart, kTop, kBottom) ==
+          std::vector<render::Point>{{kX, 390}, {kX + 9, 390}, {kX + 18, 390}, {kX + 27, 390}, {kX, 300}});
 }
 
 namespace {

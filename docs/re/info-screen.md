@@ -58,6 +58,10 @@ from y 344. The net income line is red when it is negative. The first legend lin
 at x 92 of the line (letters 1 apart when wider than 126). The Remake writes the amount where the percentages stand and the word centred
 like the names (#1890); a number too long for that stands closer, then in thousands, never cut.
 
+The other bars are centred by the number of values that are not 0, less one for the income. With an income of 0 that is one too few: a single
+maintenance bar is not drawn and two stand 9 pixels further left. *Hypothesis* for the original (not watched); Classic does it so, the Remake
+centres by the bars it draws (#2302).
+
 **History graph.**
 - The curves of the switched-on graphs are **added up**: one curve per empire. With no switch on there is no curve; opening the page with none on switches all four on (*read* 2026-12-28, 0x107E95).
 - Ten smoothing passes: every value becomes the mean of its neighbours, left to right, and the result feeds the next one.

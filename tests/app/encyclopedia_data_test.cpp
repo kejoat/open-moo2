@@ -314,6 +314,39 @@ TEST_CASE("encyclopedia: technologies the running game leaves out", "[app][book]
         session.save = std::make_shared<save::SaveFile>(std::move(*parsed));
         CHECK(left_out() == expected);
     }
+
+    // A mod can cut a field off its branch: its technologies then cannot be researched and have no price (#2297).
+    constexpr std::size_t kBranch = 5;
+    auto cut = std::make_shared<content::GameRules>(*session.rules);
+    const int field = cut->research.column_chain_start[kBranch];
+    cut->research.column_chain_start[kBranch] = cut->research.field_next[static_cast<std::size_t>(field)];
+    const auto whole = session.rules;
+    session.save = nullptr;
+    for (const auto& [language, never] :
+         {std::pair{Language::english, "cannot be researched"}, std::pair{Language::german, "nicht erforschbar"}}) {
+        session.language = language;
+        const auto research = [&](const std::shared_ptr<content::GameRules>& of) {
+            session.rules = of;
+            const auto book = app::make_book(session);
+            REQUIRE(book.has_value());
+            std::vector<std::string> out;  // the research line of each technology of that field
+            for (const ui::BookPage& p : (*book)->pages) {
+                if (p.area == ui::BookArea::technologies &&
+                    std::ranges::find(whole->research.field_apps[static_cast<std::size_t>(field)],
+                                      std::int32_t{p.record}) !=
+                        whole->research.field_apps[static_cast<std::size_t>(field)].end()) {
+                    REQUIRE_FALSE(p.facts.empty());
+                    out.push_back(p.facts.back().value);
+                }
+            }
+            return out;
+        };
+        const std::vector<std::string> before = research(whole);
+        const std::vector<std::string> after = research(cut);
+        REQUIRE_FALSE(before.empty());
+        CHECK(std::ranges::find(before, never) == before.end());
+        CHECK(after == std::vector<std::string>(before.size(), never));
+    }
 }
 
 TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[app][book][data]") {

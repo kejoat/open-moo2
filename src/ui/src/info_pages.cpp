@@ -188,6 +188,14 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
     for (std::size_t k = view.graph_empires.size(); k-- > 0;) {
         order.push_back(k);
     }
+    // Where the signs at the curves' ends stand: worked out for all of them, so that a lit curve's stays where it was.
+    std::vector<render::Point> ends;
+    for (const std::vector<std::uint32_t>& curve : curves.heights) {
+        const auto last = static_cast<std::int32_t>(std::max<std::size_t>(curve.size(), 1) - 1);
+        ends.push_back(
+            {kAxisX + last * step * state.places.graph() / kGraphWidth + 1, row_of(curve.empty() ? 0U : curve.back())});
+    }
+    const std::vector<render::Point> signs = history_sign_places(ends, row_of(kGraphHeight), row_of(0));
     const auto lit = state.lit < 0 ? view.graph_empires.size() : static_cast<std::size_t>(state.lit);
     std::ranges::stable_partition(order, [lit](std::size_t k) { return k != lit; });
     for (const std::size_t k : order) {
@@ -207,14 +215,9 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
             }
             line(surface, {x, y}, {next_x, next}, colour);
         }
-        // The sign at the end of the curve; the curves' ends stand apart so that equal values stay readable.
+        // The sign at the end of the curve, each on a spot of its own.
         if (curves.heights[k].size() > 1 && !faint) {
-            const auto last = static_cast<std::int32_t>(curves.heights[k].size() - 1);
-            draw_empire_sign(surface,
-                             {kAxisX + last * step * state.places.graph() / kGraphWidth + 1 +
-                                  static_cast<std::int32_t>(k % 4) * kSignBox,
-                              row_of(curves.heights[k].back())},
-                             view.graph_empires[k].colour);
+            draw_empire_sign(surface, signs[k], view.graph_empires[k].colour);
         }
     }
 }
