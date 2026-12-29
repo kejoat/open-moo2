@@ -61,14 +61,6 @@ const sim::QueueShip* find_ship(const std::vector<sim::QueueShip>& ships, std::i
     return it == ships.end() ? nullptr : &*it;
 }
 
-// The names the records of the support ships get (entries of the technology name list), 0 for other items.
-constexpr std::size_t support_ship_name(std::int16_t code) {
-    return code == sim::kQueueColonyShip    ? 124
-           : code == sim::kQueueOutpostShip ? 192
-           : code == sim::kQueueTransport   ? 272
-                                            : 0;
-}
-
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 // The original's two colour tables (slots 0, 1, 2 of the font; the glyph bodies use slot 1).
 constexpr Colours kBright{0xB8, 0xBB, 0xBA, 0, 0, 0, 0, 0};
@@ -79,6 +71,7 @@ constexpr std::uint8_t kShadow = 0;
 constexpr std::size_t kTitleFormat = 0xD2;  // "Build List for %s"
 constexpr std::size_t kCostFormat = 0xF2;
 constexpr std::size_t kUpkeepFormat = 0x16F;
+constexpr std::size_t kLargestHullName = 547;     // technology name list: the last of the six hull classes
 constexpr std::size_t kSpecialCostFormat = 0x54;  // the cost line of a repeat marker, made of these two texts:
 constexpr std::size_t kCostToBuild = 0xF3;
 constexpr std::size_t kSpecialCost = 0x1EA;
@@ -368,12 +361,23 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, std::
 }
 
 std::string BuildScreenTexts::record_name(const sim::QueueShip& ship) const {
-    if (const std::size_t text = support_ship_name(ship.code); text != 0) {
-        return tech && text < tech->size() ? (*tech)[text] : std::string{};
+    switch (ship.code) {
+        case sim::kQueueColonyShip:
+            return support.colony;
+        case sim::kQueueOutpostShip:
+            return support.outpost;
+        case sim::kQueueTransport:
+            return support.transport;
+        default:
+            break;
     }
     std::string name;
     for (std::size_t i = 0; i < kShipNameBytes && ship.design[i] != 0; ++i) {
         name.push_back(static_cast<char>(ship.design[i]));
+    }
+    // The view makes the simple design of the largest class (fix.design.largest_class_simple) without its name.
+    if (name.empty() && ship.code == sim::kQueueLargestHull && tech && kLargestHullName < tech->size()) {
+        return (*tech)[kLargestHullName];
     }
     return name;
 }
@@ -514,6 +518,11 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
         art->texts.tech = *t;
     } else {
         fail(t.error());
+    }
+    if (auto names = assets.support_ship_names()) {
+        art->texts.support = std::move(*names);
+    } else {
+        fail(names.error());
     }
     // Descriptions of every item the screen can show: the lists and the queue.
     const auto describe = [&](std::int16_t code) {
@@ -1166,6 +1175,9 @@ Transition BuildScreen::tick() {
     if (pending_notice_ && art_ && art_->notice) {
         const std::size_t number = *pending_notice_;
         pending_notice_.reset();
+        // It belongs to no line: the panel tells about the first item, as under a box that a key opened (#2348).
+        state_.hover_code = BuildScreenState::kNoHover;
+        state_.queue_slot = -1;
         OPENMOO2_LOG_DEBUG("ui", "build screen: message box {:#x}", number);
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
     }
