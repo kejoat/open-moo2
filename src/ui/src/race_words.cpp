@@ -34,19 +34,7 @@ constexpr LetterLook kLit{
     .body = {53, 38, 0},
     .soft = LetterEdge{.colour = {32, 32, 27}, .left = 30, .right = 30, .above = 28, .below = 30, .most = 40}};
 
-// The letters and the edges at a softness (kLetterSoftness); the hard ones are those from before #1682.
-LetterStyle name_letters(std::int32_t softness) {
-    constexpr std::array<std::int32_t, kLetterTiers> kHardStem{14, 13, 12, 10, 8};
-    constexpr std::int32_t kHardGap = 1, kHardBar = 8, kHardThin = 10;
-    LetterStyle out = kNameLetters;
-    for (std::size_t tier = 0; tier < kLetterTiers; ++tier) {
-        out.stem[tier] = softened(kHardStem.at(tier), kNameLetters.stem[tier], softness);
-        out.gap[tier] = softened(kHardGap, kNameLetters.gap[tier], softness);
-    }
-    out.bar = softened(kHardBar, kNameLetters.bar, softness);
-    out.thin = softened(kHardThin, kNameLetters.thin, softness);
-    return out;
-}
+// The edges at a softness (kLetterSoftness).
 LetterLook softened_look(LetterLook look, std::int32_t softness) {
     for (std::int32_t* part :
          {&look.soft->left, &look.soft->right, &look.soft->above, &look.soft->below, &look.soft->most}) {
@@ -170,9 +158,25 @@ Expected<RaceWords, std::string> german_race_words(Assets& assets) {
     return out;
 }
 
+LetterStyle name_letters(std::int32_t softness) {
+    constexpr std::array<std::int32_t, kLetterTiers> kHardStem{14, 13, 12, 10, 8};
+    constexpr std::int32_t kHardGap = 1, kHardBar = 8, kHardThin = 10;
+    LetterStyle out = kNameLetters;
+    for (std::size_t tier = 0; tier < kLetterTiers; ++tier) {
+        out.stem[tier] = softened(kHardStem.at(tier), kNameLetters.stem[tier], softness);
+        out.gap[tier] = softened(kHardGap, kNameLetters.gap[tier], softness);
+    }
+    out.bar = softened(kHardBar, kNameLetters.bar, softness);
+    out.thin = softened(kHardThin, kNameLetters.thin, softness);
+    return out;
+}
+
 std::size_t race_name_tier(std::string_view utf8, std::int32_t softness) {
-    const LetterStyle style = name_letters(softness);
-    const std::int32_t long_room = softened(kWordRoom, kLongRoom, softness);
+    // The room on the metal is no measure of softness, and strokes a quarter pixel heavier make no name narrower: every
+    // step but the hard one has the widths of the soft letters (#2344).
+    const bool hard = softness == 0;
+    const LetterStyle style = hard ? name_letters(0) : kNameLetters;
+    const std::int32_t long_room = hard ? kWordRoom : kLongRoom;
     for (std::size_t tier = 0; tier + 1 < kLetterTiers; ++tier) {
         if (letter_word(utf8, style, tier).size.w <= (tier == 0 ? kWordRoom : long_room)) {
             return tier;
