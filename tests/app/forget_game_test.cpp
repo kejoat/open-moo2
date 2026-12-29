@@ -69,6 +69,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.command_count.total = 7;
         s.new_ships_unread.command_points = 3;
         s.new_ships_unread.leaving.emplace_back();
+        s.new_ships_unread.map = std::make_shared<sim::HeldMap>();
         s.shown_star = 7;
         *s.colony_scroll = {.below = 5, .list_sort = 2};
         s.design_memory->name_changed = true;
@@ -122,6 +123,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK(s.command_count.total == 0);
         CHECK(s.new_ships_unread.command_points == 0);
         CHECK(s.new_ships_unread.leaving.empty());
+        CHECK_FALSE(s.new_ships_unread.map);
         CHECK(s.undo.size() == 0);
         CHECK_FALSE(s.replay.recording());
         CHECK(s.shown_star == (classic ? 7 : -1));  // the original keeps the star (#571)

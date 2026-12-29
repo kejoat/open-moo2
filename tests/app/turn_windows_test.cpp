@@ -12,6 +12,7 @@
 #include <optional>
 #include <vector>
 
+#include "../../src/app/src/battle_questions.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -20,6 +21,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -321,7 +323,8 @@ TEST_CASE("app: behind the windows of a turn Classic shows owners and foreign fl
     // (step 41) and learns the best scanner (step 31), with `gain`.
     int rival_home = -1;
     int stars = 0;
-    const auto play = [&](int at, bool gain) {
+    int people = 1;
+    const auto play = [&](int at, bool gain, const std::function<void()>& in_battles = {}) {
         auto game = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
         REQUIRE(game.has_value());
         auto state = save::to_turn_state(*game, "new");
@@ -343,8 +346,17 @@ TEST_CASE("app: behind the windows of a turn Classic shows owners and foreign fl
         }
         REQUIRE(placed);
         REQUIRE_FALSE(save::apply_turn_state(*game, *state, "new"));
+        for (int p = 0; p < people; ++p) {
+            game->players[static_cast<std::size_t>(p)].raw[save::kSeatControlOffset] = save::kHumanControl;
+        }
+        save::set_game_mode(*game, people > 1 ? save::GameMode::hotseat : save::GameMode::single);
         session.save = std::make_shared<const save::SaveFile>(std::move(*game));
         sim::TurnHooks hooks;
+        hooks.after_step = [&in_battles](sim::TurnState&, const sim::StepRun& run) {
+            if (in_battles && run.step == sim::kStepTurnBattleSearch) {
+                in_battles();
+            }
+        };
         // The computer empires keep their ships where they are.
         hooks.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};
         hooks.replace[sim::kStepContactRecalc] = [gain](sim::TurnState& t) {
@@ -358,7 +370,7 @@ TEST_CASE("app: behind the windows of a turn Classic shows owners and foreign fl
         const std::string error = app::end_turn(session, hooks);
         INFO(error);
         REQUIRE(error.empty());
-        REQUIRE(app::turn_windows_wait(session));
+        REQUIRE((people > 1 || app::turn_windows_wait(session)));
     };
     // What the map screen of the program shows: the tone of the rival's home star, and whether his ship is in sight.
     struct Seen {
@@ -404,11 +416,29 @@ TEST_CASE("app: behind the windows of a turn Classic shows owners and foreign fl
     CHECK(seen.home == sim::NameTone::owner);
     CHECK(seen.ship);
 
-    // Somebody has settled behind a window: the map looks at the game again at once.
+    // release_held_map() shows the game at once. That an answer about settlers calls it: window_chain_data_test.cpp.
     play(far, true);
     const auto revision = session.revision;
     app::release_held_map(session);
     CHECK(session.revision != revision);
     CHECK(map_now(far).home == sim::NameTone::owner);
     CHECK(map_now(far).ship);
+
+    // The ground combat was the last thing shown in the battles, or two people play at this computer: nothing is held.
+    play(far, true, [&session] { session.ground_combat_last = true; });
+    CHECK_FALSE(session.new_ships_unread.map);
+    play(far, true);
+    CHECK(session.new_ships_unread.map);  // the mark does not stay for the next turn
+    people = 2;
+    play(far, true);
+    CHECK_FALSE(session.new_ships_unread.map);
+}
+
+TEST_CASE("app: which windows of the battles draw the original's map (#1780)", "[app][reports][classic]") {
+    using Kind = app::BattleQuestion::Kind;
+    for (int kind = 0; kind <= static_cast<int>(Kind::captured); ++kind) {
+        INFO("kind " << kind);
+        const bool own_screen = kind == static_cast<int>(Kind::speech) || kind == static_cast<int>(Kind::captured);
+        CHECK(app::BattleQuestion::draws_the_map(static_cast<Kind>(kind)) == !own_screen);
+    }
 }
