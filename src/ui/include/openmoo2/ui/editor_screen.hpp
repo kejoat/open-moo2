@@ -293,7 +293,8 @@ private:
     void take_star(int star);
     void set_field(const editor::Task& value, editor::FieldKind field);
     void typed_digit(int digit);
-    void change(Bilingual step, editor::Plan to);
+    // `of_places` is said instead of the general sentence about places that moved.
+    void change(Bilingual step, editor::Plan to, std::string of_places = {});
     void text_is_another();       // after undo and redo
     void tell(std::string text);  // in the line at the bottom, for a while
     [[nodiscard]] std::optional<std::pair<std::string, std::string>> help_of(int id) const;

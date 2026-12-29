@@ -499,6 +499,21 @@ TEST_CASE("rules: a place at a home follows that opponent when another one is ta
     playable(work->document());
 }
 
+TEST_CASE("rules: an ordinary place leaves a star that becomes somebody's home", "[editor][rules]") {
+    const auto work = new_work();
+    step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("reveal_star")); });
+    const Path sees{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
+    const int star = 14;  // where the second opponent of the made-up galaxy lives, once there is one
+    step(*work, [&](const RuleEdit& e) { return e.set_star(sees, *effect_form("reveal_star")->slot("place"), star); });
+    Plan to = work->plan();
+    REQUIRE(to.places.front().star == star);
+    to.rivals.push_back({.id = "rival_2", .race = 3});
+    REQUIRE(work->change("two", to).empty());
+    REQUIRE(home_of(work->galaxy(), 2) == star);
+    CHECK(work->galaxy().stars[static_cast<std::size_t>(work->plan().places.front().star)].home < 0);
+    playable(work->document());
+}
+
 TEST_CASE("rules: an attack or help on a galaxy that is not known leaves its place to the author", "[editor][rules]") {
     for (const EventCard card : {EventCard::attack, EventCard::help}) {
         const auto work = new_work();

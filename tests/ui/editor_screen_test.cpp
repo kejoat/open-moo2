@@ -145,6 +145,18 @@ TEST_CASE("editor: a place at the home of a removed opponent is said to be an or
     CHECK(d.screen->status().find("ordinary star") != std::string::npos);
 }
 
+TEST_CASE("editor: a place of an event that moves with the opponents is said", "[ui][editor]") {
+    Desk d;
+    d.click(kNext);
+    REQUIRE(d.screen->page() == EditorPage::who);
+    editor::Plan to = d.plan();
+    to.places.push_back({.id = "yard", .star = 14});  // the second opponent of the made-up galaxy lives there
+    REQUIRE(d.desk->work->change("yard", to).empty());
+    d.press(kSeat + 2);
+    REQUIRE(d.plan().rivals.size() == 2);
+    CHECK(d.screen->status().find("another star") != std::string::npos);
+}
+
 TEST_CASE("editor: who plays, with the mouse and with the keys", "[ui][editor]") {
     Desk d;
     d.click(kNext);
