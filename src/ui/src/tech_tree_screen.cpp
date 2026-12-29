@@ -271,8 +271,9 @@ MarkFields TechTreeScreen::mark_fields() const {
             const render::Rect line{layout_.body.x + static_cast<std::int32_t>(b - first_) * layout_.column_width,
                                     layout_.body.y + static_cast<std::int32_t>(i - scroll_.first()) * kTreeLine,
                                     layout_.column_width - 6, kTreeLine};
-            out.add(line, static_cast<std::int64_t>(b) * kLinesPerBranch + static_cast<std::int64_t>(i));
-            out.lit_rows.push_back(line);
+            constexpr std::int32_t kLettersUp = 2;  // they stand at the head of their lines
+            out.add_line(line, static_cast<std::int64_t>(b) * kLinesPerBranch + static_cast<std::int64_t>(i),
+                         kLettersUp);
         }
     }
     if (out.places.empty()) {  // no such line in sight: the area stays, and an arrow leads to one
