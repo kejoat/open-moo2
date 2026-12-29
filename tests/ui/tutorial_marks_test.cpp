@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 
@@ -255,6 +256,53 @@ TEST_CASE("tutorial marks: calm or with signs every place has brackets, so its s
             CHECK(drawn(mark, ui::kMarkPeriod / 2, &art).pixels().at({kPlace.x - 3, kPlace.y - 3}) != 5);
         }
     }
+}
+
+TEST_CASE("tutorial marks: a star has a steady ring of light with calm pictures only (#2463)",
+          "[ui][tutorial][access]") {
+    constexpr render::Rect kStar{300, 200, 35, 35};
+    const auto ringed = [&] {
+        ui::Surface s = screen();
+        s.pixels().fill_rect({317, 230, 1, 60}, 30);  // a letter that crosses the ring
+        const formats::Vga6Palette palette = s.palette();
+        ui::NativePainter painter(s, palette, nullptr);
+        ui::draw_star_ring(painter, kStar);
+        return s;
+    };
+    const ui::Surface without = ringed();
+    CHECK(without.pixels().at({317, 178}) == 5);
+    const Access calm(true, false);
+    const ui::Surface s = ringed();
+    const auto light = [&s](std::int32_t x, std::int32_t y) { return int{s.pixels().at({x, y})}; };
+    // Bright all round at the same distance, dark inside with the star and outside.
+    int lit = 0;
+    for (std::int32_t y = 150; y < 285; ++y) {
+        for (std::int32_t x = 250; x < 385; ++x) {
+            const double far = std::hypot(x - 317.0, y - 217.0);
+            const bool letter = x == 317 && y >= 230;
+            if (letter) {
+                CHECK(light(x, y) == 30);  // it lies before the ring
+            } else if (std::abs(x - 317) <= 2 && y >= 232 && y < 288) {
+                CHECK(light(x, y) == 5);  // and has a dark gap round it
+            } else if (far < 31 || far > 46) {
+                CHECK(light(x, y) == 5);
+            } else {
+                CHECK(light(x, y) >= 5);
+                lit += light(x, y) > 40 ? 1 : 0;
+            }
+        }
+    }
+    CHECK(lit > 300);
+    // Nothing of it hangs on the time: the ring has no tick at all, and the mark in it stands still.
+    const ui::TutorialMarkArt art = brackets();
+    const ui::TutorialMark mark{.kind = Kind::star, .place = kStar};
+    CHECK(changed(drawn(mark, 0, &art)) == changed(drawn(mark, ui::kMarkPeriod / 2, &art)));
+    // At the edge of the picture only what lies in it.
+    ui::Surface edge = screen();
+    const formats::Vga6Palette palette = edge.palette();
+    ui::NativePainter painter(edge, palette, nullptr);
+    ui::draw_star_ring(painter, {-10, 460, 35, 35});
+    CHECK(changed(edge) > 0);
 }
 
 TEST_CASE("tutorial marks: outside the picture nothing is drawn", "[ui][tutorial]") {
