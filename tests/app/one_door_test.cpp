@@ -52,6 +52,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/order_numbers.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
@@ -293,10 +294,10 @@ TEST_CASE("one door: the marks of the screens reach the game (#1722)", "[app][on
     t.same("after the summary");
 }
 
-// What his program orders by itself, and what stands beside the game, for a person at another computer.
-TEST_CASE("one door: exploring ships and waiting build items (#1722)", "[app][one-door][hotseat]") {
-    const fs::path data = test::make_galaxy_data("openmoo2-one-door-scouts");
-    TwoTables t(data, 2, {1});
+namespace {
+
+// The person at the other computer sits, sends a ship out to explore and puts more on a colony's list than fits.
+void explores_and_waits(TwoTables& t) {
     // He has been at no star but his own, so there is something to explore.
     constexpr std::size_t kExplored = 0x33, kColonies = 0x38;
     for (app::Session* s : {t.one.get(), t.host.get()}) {
@@ -329,6 +330,15 @@ TEST_CASE("one door: exploring ships and waiting build items (#1722)", "[app][on
     CHECK(app::put_on_colony(guest, place, items).waiting == here.waiting);
     CHECK(here.waiting > 0);
     t.same("after the orders");
+}
+
+}  // namespace
+
+// What his program orders by itself, and what stands beside the game, for a person at another computer.
+TEST_CASE("one door: exploring ships and waiting build items (#1722)", "[app][one-door][hotseat]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-scouts");
+    TwoTables t(data, 2, {1});
+    explores_and_waits(t);
     t.end_seat(1);
     int orders = 0;
     for (int turn = 0; turn < 8; ++turn) {
@@ -407,6 +417,44 @@ TEST_CASE("one door: a person with data of another language sees and gives the s
     REQUIRE(app::sit_down_far(guest).empty());
     CHECK(guest.names_unknown);
     CHECK_FALSE(app::names_written(guest).has_value());
+}
+
+// His program tells the host once a turn what still explores and waits. An order taken back must not bring back what
+// was so before: a save of the host, or his program after a crash, would have the ships without their task.
+TEST_CASE("one door: taking an order back keeps the exploring ships (#2376)", "[app][one-door][undo]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-scouts-undo"), 2, {1});
+    explores_and_waits(t);
+    t.end_seat(1);
+    int sent_out = 0;
+    for (int turn = 0; turn < 8; ++turn) {
+        INFO("turn " << turn);
+        t.end_turn();
+        t.sit(0);
+        t.end_seat(0);
+        const auto first = t.host->journal.size();
+        t.sit(1);
+        const bool sent =
+            std::ranges::any_of(t.host->journal.begin() + static_cast<std::ptrdiff_t>(first), t.host->journal.end(),
+                                [](const std::string& line) { return line.find(" move ") != std::string::npos; });
+        sent_out += sent ? 1 : 0;
+        app::Session& guest = t.player(1);
+        guest.undo.observe(guest);
+        const auto percent = static_cast<std::uint8_t>(t.host->save->players[1].raw[0x31] == 30 ? 40 : 30);
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok());
+        guest.undo.observe(guest);
+        REQUIRE(guest.undo.take_back(guest) == app::UndoWhat::tax);
+        CHECK(t.host->scouts == t.one->scouts);
+        CHECK(t.host->build_waits == t.one->build_waits);
+        t.same("after the undo");
+        if (sent) {  // his program ends without a word, and a new one takes its place
+            t.join(1);
+            REQUIRE(app::sit_down_far(t.player(1)).empty());
+            CHECK(t.player(1).scouts.size() == t.one->scouts.size());
+            CHECK(t.player(1).build_waits.size() == t.one->build_waits.size());
+        }
+        t.end_seat(1);
+    }
+    CHECK(sent_out > 0);
 }
 
 // The numbers go into the save of the game, and whoever comes back after loading finds the same ones.
@@ -685,6 +733,51 @@ TEST_CASE("one door: a program that stays open gets in again when the other comp
     guest->scouts = {{.empire = 1, .ship = 0, .name = 1}};
     REQUIRE(app::sit_down_far(*guest).empty());
     CHECK(guest->scouts.size() == 1);
+}
+
+TEST_CASE("one door: another game at the host's computer is a new one for the people at the others (#2380)",
+          "[app][one-door][hotseat]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-load"), 2, {1});
+    first_is_done(*t.host);
+    app::Session& guest = t.player(1);
+    REQUIRE(app::sit_down_far(guest).empty());
+    const auto older = t.host->save;
+    const auto tax = [&guest](std::uint8_t percent) {
+        return app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok();
+    };
+    for (int n = 0; n < 5; ++n) {
+        REQUIRE(tax(static_cast<std::uint8_t>(10 * (n % 2 + 1))));
+    }
+    // What a load leaves of the session: the table is the same.
+    const auto load = [&] {
+        const save::Sidecar beside = *t.host->sidecar;
+        t.host->forget_game();
+        t.host->sidecar = beside;
+        t.host->save = older;
+        REQUIRE(t.host->far_people.empty());
+    };
+    SECTION("his program sits down as for the first time") {
+        guest.scouts = {{.empire = 1, .ship = 0, .name = 1}};
+        load();
+        CHECK_FALSE(tax(30));
+        CHECK(t.host->save == older);
+        REQUIRE(app::sit_down_far(guest).empty());
+        CHECK(guest.scouts.empty());  // the older state of the game has none
+        CHECK(tax(30));
+        CHECK(t.host->save->players[1].raw[0x31] == 30);
+        CHECK(guest.undo.size() == 0);
+    }
+    SECTION("the turn knows who sits elsewhere, before he has asked for anything") {
+        load();
+        (void)t.table.hooks({});
+        CHECK(t.host->far_people == std::set<std::uint16_t>{1});
+    }
+    SECTION("also when the seat is given away again") {
+        load();
+        t.table.give_away(1);
+        CHECK(t.table.answer(1, {.number = 7, .what = app::Request::Sit{}}).code == app::Answer::Code::out_of_step);
+        CHECK(t.table.answer(1, {.number = 1, .what = app::Request::Sit{}}).first_time);
+    }
 }
 
 TEST_CASE("one door: whoever comes back in the middle of his turn does not begin it again (#1722)",
@@ -1065,6 +1158,146 @@ TEST_CASE("one door: a question of the turn brings the names its window says (#2
         hooks.noncombat_lost(turn, *tables, 1);
         CHECK(name_of(copies.back()).empty() == (message != kSaysStar));
     }
+}
+
+namespace {
+
+// The turn of a host whose person 1 sits elsewhere, answers `says` to everything, and whose questions are kept.
+struct TurnAsks {
+    explicit TurnAsks(const std::string& folder) : t(test::make_galaxy_data(folder), 2, {}) {
+        t.table.give_away(1, [this](const app::TurnQuestion& q) {
+            asked.push_back(*q.question);
+            return says;
+        });
+        first_is_done(*t.host);
+        Asker ask(t.table);
+        REQUIRE(ask(app::Request::Sit{}).code == app::Answer::Code::ok);
+        REQUIRE(ask(app::Request::Done{}).code == app::Answer::Code::ok);
+        turn = state_of(*t.host->save);
+        auto made = save::to_economy_state(*t.host->save, "one door");
+        REQUIRE(made.has_value());
+        tables = std::make_unique<sim::EconomyState>(std::move(*made));
+    }
+    [[nodiscard]] int colony_of(int empire) const {
+        int found = -1;
+        for (int c = 0; c < tables->num_colonies; ++c) {
+            found = tables->colonies.i8(c, 0) == empire ? c : found;
+        }
+        REQUIRE(found >= 0);
+        return found;
+    }
+    [[nodiscard]] int star_of(int colony) const { return tables->planets.u8(tables->colonies.i16(colony, 2), 2); }
+
+    TwoTables t;
+    std::pair<int, int> says{-1, -1};
+    std::vector<app::BattleQuestion> asked{};
+    sim::TurnState turn{};
+    std::unique_ptr<sim::EconomyState> tables{};
+};
+
+}  // namespace
+
+// The box after the film names what one empire has gained. Everybody else sees the films without a box.
+TEST_CASE("one door: what a person at another computer found is not shown at the host (#2378)", "[app][one-door]") {
+    TurnAsks a("openmoo2-one-door-film");
+    int shown = 0;
+    sim::TurnHooks here;
+    here.battle_film = [&shown](sim::TurnState&, sim::EconomyState&, const sim::BattleFilm&) { ++shown; };
+    const sim::TurnHooks hooks = a.t.table.hooks(here);
+    const auto plays = [&](int empire, std::vector<int> techs) {
+        shown = 0;
+        a.asked.clear();
+        hooks.battle_film(a.turn, *a.tables, {.empire = empire, .techs = std::move(techs)});
+        return std::pair{shown, a.asked.size()};
+    };
+    using Seen = std::pair<int, std::size_t>;
+    CHECK(plays(1, {3, 4}) == Seen{0, 1});  // for him alone
+    CHECK(a.asked.at(0).film.techs == std::vector{3, 4});
+    CHECK(plays(0, {3, 4}) == Seen{1, 0});
+    CHECK(plays(1, {}) == Seen{1, 1});
+}
+
+TEST_CASE("one door: his report of a battle knows whether the notice came before (#2381)", "[app][one-door]") {
+    TurnAsks a("openmoo2-one-door-notice");
+    const sim::TurnHooks hooks = a.t.table.hooks({});
+    const int colony = a.colony_of(1), star = a.star_of(colony);
+    sim::CombatSummary battle;
+    battle.attacker = 2;
+    battle.defender = 1;
+    battle.star = star;
+    battle.colony = colony;
+    hooks.battle_attacked(a.turn, *a.tables, 2, 1, colony, star);
+    hooks.battle_summary(a.turn, *a.tables, battle);
+    hooks.battle_summary(a.turn, *a.tables, battle);  // one that he began: no notice
+    REQUIRE(a.asked.size() == 3);
+    CHECK(a.asked[1].kind == app::BattleQuestion::Kind::report);
+    CHECK(a.asked[1].after_notice);
+    CHECK_FALSE(a.asked[2].after_notice);
+}
+
+// A program that was changed can answer what its window does not offer.
+TEST_CASE("one door: only a target and a choice that the window offers (#2379)", "[app][one-door]") {
+    TurnAsks a("openmoo2-one-door-answers");
+    const sim::TurnHooks hooks = a.t.table.hooks({});
+    sim::EconomyState& st = *a.tables;
+    constexpr int kEnemy = 2, kOther = 3, kPopulation = 0x0A, kMindPick = 0x8B8;
+    const int colony = a.colony_of(kEnemy), star = a.star_of(colony);
+    // A ship of the enemy stands at its own colony.
+    int ship = 0;
+    while (ship < st.num_ships && (st.ships.u8(ship, kShipOwner) != kEnemy || st.ships.u8(ship, kShipMode) != 0)) {
+        ++ship;
+    }
+    REQUIRE(ship < st.num_ships);
+    st.ships.w16(ship, kShipStar, star);
+    const auto target = [&](int side) {
+        a.says = {side, -1};
+        return hooks.battle_target(a.turn, st, star, 1);
+    };
+    CHECK(target(kEnemy) == app::kNoBattleAnswer);
+    for (int c = 0; c < st.num_colonies; ++c) {
+        if (st.colonies.i8(c, 0) == kEnemy && a.star_of(c) == star) {
+            st.colonies.w8(c, 0, kOther);  // now somebody else's: the fleet stands there alone
+        }
+    }
+    CHECK(target(kEnemy) == std::pair{kEnemy, -1});
+    CHECK(target(kOther) == app::kNoBattleAnswer);
+    st.colonies.w8(colony, 0, kEnemy);
+
+    // The answers that count, of all the numbers there are.
+    const auto counts = [&](const sim::ColonyChoice& choice) {
+        std::vector<int> out;
+        for (int n = 0; n <= 5; ++n) {
+            a.says = {n, -1};
+            if (hooks.colony_choice(a.turn, st, choice) == n) {
+                out.push_back(n);
+            }
+        }
+        return out;
+    };
+    st.players.w8(1, kMindPick, 0);
+    sim::ColonyChoice choice{.colony = colony, .attacker = 1};
+    CHECK(counts(choice) == std::vector{2});
+    choice.converter = true;
+    choice.troops = choice.attackers[1] = 3;
+    CHECK(counts(choice) == std::vector{1, 2, 3});
+    st.players.w8(1, kMindPick, 1);
+    choice.mind_control = sim::MindControlRefusal::none;
+    CHECK(counts(choice) == std::vector{1, 2, 3, 4});
+    choice.mind_control = sim::MindControlRefusal::officer;
+    CHECK(counts(choice) == std::vector{1, 2, 3});
+    // After the bombs his window has no button for more of them: pressed, it would have left the colony.
+    choice.stage = 2;
+    a.asked.clear();
+    CHECK(counts(choice) == std::vector{1, 3});
+    REQUIRE_FALSE(a.asked.empty());
+    CHECK(a.asked[0].choice.bombs < 0);
+    sim::ColonyChoice his = a.asked[0].choice;
+    his.colony = colony;  // by the game's number
+    const auto buttons = sim::colony_popup_buttons(sim::colony_popup_view(st, his), nullptr);
+    CHECK(std::ranges::find(buttons.list, sim::ColonyPopupButton::bomb) == buttons.list.end());
+    choice.stage = 1;
+    st.colonies.w8(colony, kPopulation, 0);
+    CHECK(counts(choice).empty());
 }
 
 // ---- the last person of a game ----

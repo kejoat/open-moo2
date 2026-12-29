@@ -108,7 +108,8 @@ private:
     std::vector<std::unique_ptr<Line>> lines_{};
     std::map<sim::PlayerId, Seat> seats_{};
     std::unique_ptr<Open> open_{};
-    std::uint32_t questions_ = 0;
+    std::uint32_t questions_ = 0;         // the number of the last question
+    std::uint32_t before_questions_ = 0;  // and the one before the first
     std::vector<Refused> refused_{};
     net::Millis now_ = 0;
     std::shared_ptr<NetHost*> self_ = std::make_shared<NetHost*>(this);  // for the table's questions
