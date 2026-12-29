@@ -15,6 +15,7 @@
 #include "key_walk.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/races_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -446,4 +447,29 @@ TEST_CASE(
         walk.choose(place_at(ui::races_lit_field(2)));
         CHECK(asked.take() == Words{"report 3"});
     }
+}
+
+TEST_CASE("races screen: the question at the pointer has the size of the pointer (#2425)", "[ui][races][pointer]") {
+    render::Sprite who{.size = {24, 24}};
+    who.coding = render::Sprite::Coding::raw;
+    who.bytes.assign(24 * 24, 77);
+    ui::RacesArt art;
+    art.who = std::make_shared<const render::Sprite>(who);
+    ui::RacesState state;
+    state.mode = ui::RacesMode::report;
+    state.pointer = {200, 200};
+    for (const int percent : {100, 200}) {
+        INFO(percent);
+        state.pointer_size = percent;
+        ui::Surface surface;
+        ui::draw_races(surface, art, with_spies(), state);
+        const std::int32_t side = 24 * percent / 100;
+        CHECK(surface.pixels().at({200, 200}) == 77);
+        CHECK(surface.pixels().at({200 + side - 1, 200 + side - 1}) == 77);
+        CHECK(surface.pixels().at({200 + side, 200 + side}) != 77);
+    }
+    // The stack tells the screen.
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::RacesScreen>(with_spies(), std::make_shared<ui::RacesArt>(art)));
+    CHECK_NOTHROW(stack.set_pointer_size(200));
 }

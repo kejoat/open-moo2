@@ -1143,10 +1143,14 @@ void Window::set_pointer_picture(const render::Rgba32Image& picture, render::Poi
 }
 
 std::int32_t Window::system_pointer_side() const {
+    const detail::PointerSide chosen = detail::chosen_pointer_side();
+    if (!chosen.scaled) {
+        return chosen.side;
+    }
     const float scale = SDL_GetWindowDisplayScale(impl_->window.get());
     const float density = SDL_GetWindowPixelDensity(impl_->window.get());
     const float times = scale > 0.0F && density > 0.0F ? scale / density : 1.0F;
-    return static_cast<std::int32_t>(std::lround(static_cast<float>(detail::chosen_pointer_side()) * times));
+    return static_cast<std::int32_t>(std::lround(static_cast<float>(chosen.side) * times));
 }
 
 DisplayControl& Window::display() noexcept {

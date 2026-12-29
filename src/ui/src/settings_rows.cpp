@@ -357,8 +357,8 @@ std::vector<SettingRow> make_rows() {
          "Tempo."},
         kAnimationChoices, &ComfortSettings::animation_speed));
     rows.push_back(choice_row("pointer_size", {"Size of the pointer", "Größe des Mauszeigers"},
-        {"How large the mouse pointer is. 100% = as your system or the original game shows it.",
-         "Wie groß der Mauszeiger ist. 100 % = so, wie dein System oder das Originalspiel ihn zeigt."},
+        {"How large the mouse pointer is. 100% = as your system or the original game shows it. The one of the system grows to 256 pixels at most.",
+         "Wie groß der Mauszeiger ist. 100 % = so, wie dein System oder das Originalspiel ihn zeigt. Der des Systems wird höchstens 256 Pixel groß."},
         kPointerSizes, &ComfortSettings::pointer_size));
     rows.push_back(switch_row("video_letterbox", {"Enlarge the films", "Filme vergrößern"},
         {"The intro and the endings are as large as the window allows. Off = the size of the original.",
