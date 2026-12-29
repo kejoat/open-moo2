@@ -84,10 +84,12 @@
 //     Without a switch, only with a mod's numbers, 1.31's tables give the same turns: a better climate counts the food
 //     of the planet's own climate also on a shielded radiated planet (#2258); a planet's food and a colony's morale
 //     stop at the ends of their byte (#2260).
+//  16 2026-12-29, orders of a Classic game: a build list tells its clicks, and new ships get their numbers in that
+//     order (#2128). An order without them, from the Remake or from before, does what it did.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 15;
+inline constexpr std::uint32_t kTurnCalculation = 16;
 
 }  // namespace openmoo2::sim
