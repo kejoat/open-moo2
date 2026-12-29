@@ -16,10 +16,12 @@
 
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
@@ -75,6 +77,14 @@ struct InFolder {
     Said not_all{};     // why something may be missing here; empty = the folder was read to its end, or there is none
     bool held = false;  // because it could not be read
 };
+// The folder of the mods cannot be opened for the length of its path (#2150).
+Said too_long_words() {
+    return kNamesAreText ? Said{"the path of the folder of the mods is too long for this Windows",
+                                "der Pfad des Ordners der Mods ist zu lang für dieses Windows"}
+                         : Said{"the path of the folder of the mods is too long for this system",
+                                "der Pfad des Ordners der Mods ist zu lang für dieses System"};
+}
+
 // Files with the ending of a mod and folders with a mod.json, by name. Links are not followed. `named`: the player has
 // named the folder, so one that is not there is on a drive that is not connected.
 InFolder files_in(const std::filesystem::path& folder, bool named) {
@@ -106,10 +116,13 @@ InFolder files_in(const std::filesystem::path& folder, bool named) {
             out.push_back(it->path());
         }
     }
-    if (ec && (named || ec != std::errc::no_such_file_or_directory)) {
+    // Windows then says that there is no such folder, also when nobody has named it.
+    const bool too_long = ec && path_too_long(folder, kShortFolderPath, ec);
+    if (ec && (too_long || named || ec != std::errc::no_such_file_or_directory)) {
         OPENMOO2_LOG_WARN("app", "the folder of the mods cannot be read: {}: {}", log::path_str(folder), ec.message());
         found.held = true;
-        found.not_all = ec == std::errc::no_such_file_or_directory
+        found.not_all = too_long ? too_long_words()
+                        : ec == std::errc::no_such_file_or_directory
                             ? Said{"the folder of the mods is not there", "der Ordner der Mods ist nicht da"}
                             : Said{"the folder of the mods cannot be read now",
                                    "der Ordner der Mods lässt sich gerade nicht lesen"};
@@ -1003,6 +1016,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& opti
         options.no_mods
             ? (is_german(session) ? std::string{"Das Programm wurde mit --no-mods gestartet: Alle Mods sind aus."}
                                   : std::string{"The program was started with --no-mods: all mods are off."})
+        : shelf->not_all.en == too_long_words().en
+            ? std::format("{}. {}",
+                          is_german(session) ? "Der Pfad des Ordners der Mods ist zu lang"
+                                             : "The path of the folder of the mods is too long",
+                          long_path_advice(session.language))
         : !shelf->not_all.en.empty()
             ? (is_german(session)
                    ? std::format("Der Ordner der Mods lässt sich gerade nicht lesen: {}",

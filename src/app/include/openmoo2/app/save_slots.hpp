@@ -128,6 +128,11 @@ struct SaveList {
 // The same for any folder of the saves that is there and does not say what is in it: the lists would be empty without a
 // word.
 [[nodiscard]] std::string unread_save_folder_text(const std::filesystem::path& folder, Language language);
+// For the start, too: the folder's path is too long for this Windows, so nothing can be saved there (#2150). Else
+// empty.
+[[nodiscard]] std::string long_save_folder_text(const std::filesystem::path& folder, Language language);
+// What the player can do about a path that is too long: one sentence, for Windows with the switch for long paths.
+[[nodiscard]] std::string long_path_advice(Language language);
 // The folders that may hold saves of the original game: the data folder when it is an installed game, else the folder
 // the data was imported from. Never written to.
 [[nodiscard]] std::vector<std::filesystem::path> original_save_folders(const std::filesystem::path& data_dir);
