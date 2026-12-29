@@ -139,6 +139,7 @@ TEST_CASE("sound library: silent in the background, the echo that still rings, t
         CAPTURE(away);
         const std::filesystem::path file = dir / (away ? "away" : "here");
         SDL_AudioSpec spec{};
+        std::size_t from = 0;  // the sample at which the sound has stopped, or at which all is silent
         {
             const test::FileDevice device(file);
             REQUIRE(device.there());
@@ -156,18 +157,40 @@ TEST_CASE("sound library: silent in the background, the echo that still rings, t
                 }
             };
             REQUIRE(out.play_effect(2, 0));
-            run(300ms);
+            REQUIRE(SDL_GetAudioDeviceFormat(0xFFFFFFFFU, &spec, nullptr));
+            // The device writes more slowly on a busy machine (#2327), so the test waits for its samples and notes the
+            // place in the file, not the time.
+            const auto samples = [&] {
+                std::error_code ec;
+                const auto bytes = std::filesystem::file_size(file, ec);
+                return ec ? std::size_t{0} : static_cast<std::size_t>(bytes) / (SDL_AUDIO_BITSIZE(spec.format) / 8U);
+            };
+            const auto tenths_more = [&](std::size_t tenths) {
+                const std::size_t until = samples() + static_cast<std::size_t>(spec.freq) *
+                                                          static_cast<std::size_t>(spec.channels) * tenths / 10;
+                return test::wait_until([&] {
+                    run(5ms);
+                    return samples() >= until;
+                });
+            };
+            REQUIRE(tenths_more(3));
+            from = samples();
             out.stop_effects();
             out.set_away(away);
-            run(700ms);
-            REQUIRE(SDL_GetAudioDeviceFormat(0xFFFFFFFFU, &spec, nullptr));
+            if (away) {
+                run(400ms);  // it is silent after a quarter of a second
+                from = samples();
+            }
+            REQUIRE(tenths_more(7));
         }
         const std::vector<float> mix = test::samples_of(file, spec.format);
         const std::size_t second = static_cast<std::size_t>(spec.freq) * static_cast<std::size_t>(spec.channels);
-        REQUIRE(mix.size() > second * 3 / 5);
+        REQUIRE(mix.size() >= from + second * 7 / 10);
         CHECK(std::ranges::max(mix) > 0.3F);
-        // The last tenth of a second, half a second after the sound has stopped.
-        const auto rest = std::span{mix}.last(second / 10);
+        // A tenth of a second, half a second after the sound has stopped; in the background everything but the pieces
+        // that were on their way.
+        const auto rest = away ? std::span{mix}.subspan(from + second * 2 / 10)
+                               : std::span{mix}.subspan(from + second * 5 / 10, second / 10);
         const float rings = std::abs(*std::ranges::max_element(rest, {}, [](float s) { return std::abs(s); }));
         INFO("still rings with " << rings);
         CHECK((rings > 0.0005F) != away);
