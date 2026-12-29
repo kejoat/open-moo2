@@ -25,6 +25,7 @@ enum class Fault : std::uint8_t {
     no_such_empire,     // empire
     no_such_place,      // place
     no_such_goal,       // goal
+    no_such_event,      // event
     no_such_variable,   // variable
     no_such_group,      // group
     no_such_design,     // design
