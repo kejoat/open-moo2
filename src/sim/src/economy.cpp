@@ -327,7 +327,8 @@ int Economy::mixed_race_penalty(int c) const {
 }
 
 void Economy::morale(int c) {
-    s_.colonies.w8(c, cMorale, morale_breakdown(c).total());
+    // One signed byte: a mod's values stop at its ends instead of turning bad morale into good (#2260).
+    s_.colonies.w8(c, cMorale, std::clamp(morale_breakdown(c).total(), -128, 127));
 }
 
 // Pop upkeep in half units: food (+0xEF, groups +0xFC..+0xFF, per race +0x104) or industry (+0xF0, groups

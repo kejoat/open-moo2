@@ -347,6 +347,33 @@ TEST_CASE("economy: a repeated building, the ids 44 and 48, a spy without room a
     CHECK(built == 3);  // 7 was chosen, finished at once, and the next one chosen
 }
 
+TEST_CASE("economy: a better climate counts the food of the planet's own one, also under a shield (#2258)",
+          "[economy]") {
+    // Item 44 and the planet's food byte; `climate` is the planet's, `effective` the colony's.
+    const auto food_after = [](const EconomyRules& rules, int climate, int effective, int food) {
+        EconomyState s = make_state(economy_cases::all().front());
+        Economy econ(s, rules);
+        econ.use_building_routines(true);
+        const int world = s.colonies.i16(0, 2);
+        s.stars.w16(s.planets.u8(world, 2), 0x4A, world);  // the inner orbit: gives climate 3
+        s.colonies.w8(0, 0xE2, effective);
+        s.planets.w8(world, 8, climate);
+        s.planets.w8(world, 0x0B, food);
+        econ.add_building(0, 44);
+        CHECK(s.planets.u8(world, 8) == 3);
+        return int{s.planets.u8(world, 0x0B)};
+    };
+    EconomyRules rules = classic_economy_rules();
+    CHECK(food_after(rules, 1, 2, 0) == 1);  // 1.31's numbers: both old climates feed nothing
+    rules.climate_food[1] = 0;
+    rules.climate_food[2] = 2;
+    rules.climate_food[3] = 1;
+    CHECK(food_after(rules, 1, 2, 0) == 1);  // it was 255
+    CHECK(food_after(rules, 2, 2, 2) == 1);
+    rules.climate_food[1] = 5;  // a byte that is not of this table: it stops at nothing
+    CHECK(food_after(rules, 1, 2, 0) == 0);
+}
+
 TEST_CASE("economy: with the building routines a finished building is present and the queue closes up", "[economy]") {
     const EconomyRules rules = classic_economy_rules();
     EconomyState s = make_state(economy_cases::all().front());

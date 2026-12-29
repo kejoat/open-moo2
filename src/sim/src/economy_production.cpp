@@ -678,7 +678,8 @@ void Economy::add_building(int c, int id) {
         case 17:  // an effective type 8 planet becomes type 9 (food per farmer follows)
             if (col.u8(c, cEffectiveType) == 8) {
                 pl.w8(planet, kPlType, 9);
-                pl.w8(planet, kPlFood, pl.u8(planet, kPlFood) + pick(r_.climate_food, 9) - pick(r_.climate_food, 8));
+                const int food = pl.u8(planet, kPlFood) + pick(r_.climate_food, 9) - pick(r_.climate_food, 8);
+                pl.w8(planet, kPlFood, std::clamp(food, 0, 0xFF));  // a mod may make the new climate poorer (#2258)
             }
             present = false;
             queue_delete_item(col, c, 44);
@@ -705,6 +706,9 @@ void Economy::add_building(int c, int id) {
             break;
         case 44: {  // terraforming by the effective type: 2 by the orbit (inner 3, outer 4, middle a draw)
             const int t = col.u8(c, cEffectiveType);
+            // The planet's food byte is of its own climate, which on a shielded radiated planet is not the effective
+            // one.
+            const int was = pl.u8(planet, kPlType);
             if (t == 2) {
                 const auto orbit = [&](int k) { return st.i16(star, kStarOrbit0 + 2 * k); };
                 if (orbit(0) == planet || orbit(1) == planet) {
@@ -722,8 +726,9 @@ void Economy::add_building(int c, int id) {
                 pl.w8(planet, kPlType, 8);
             }
             pl.w8(planet, kPlTerraformed, pl.u8(planet, kPlTerraformed) + 1);
-            pl.w8(planet, kPlFood,
-                  pl.u8(planet, kPlFood) + pick(r_.climate_food, pl.u8(planet, kPlType)) - pick(r_.climate_food, t));
+            const int food =
+                pl.u8(planet, kPlFood) + pick(r_.climate_food, pl.u8(planet, kPlType)) - pick(r_.climate_food, was);
+            pl.w8(planet, kPlFood, std::clamp(food, 0, 0xFF));  // one byte; a mod can go below nothing (#2258)
             present = false;
             break;
         }
