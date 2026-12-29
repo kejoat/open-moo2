@@ -407,7 +407,7 @@ TEST_CASE("spatial mixer: orders while the sound thread asks for samples", "[pla
     }
     std::minstd_rand random(3);
     const std::vector<float> sounds = noise(4000);
-    for (int i = 0; i < 4000; ++i) {
+    for (int i = 0; i < 4000 || calls == 0; ++i) {  // on a busy computer the thread may begin late
         SpatialMixer::Voice& voice = *voices[random() % voices.size()];
         const std::span<const float> part = std::span{sounds}.first(1 + random() % sounds.size());
         switch (random() % 4U) {
