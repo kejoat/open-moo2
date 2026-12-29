@@ -421,6 +421,9 @@ TEST_CASE("import: over an earlier import everything or nothing", "[content][imp
                 CHECK(o::archives(root / "data") == waiting);
             }
         }
+        if (!openmoo2::test::HeldFile(stage / c::kManifestName).holds()) {
+            WARN("this user may read everything: the two exchanges held up by another program were not tried");
+        }
         CHECK(fs::exists(stage / c::kManifestName));
         CHECK(c::finish_staged_import(root / "data"));
         CHECK(o::archives(root / "data") == o::expected(after));

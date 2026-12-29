@@ -122,8 +122,11 @@ jobs:
           python3 -I scripts/ci/check_switch_tests.py --verbose
       # Every fix switch has its entry in the register, and nothing that stands on main was lost (#661).
       - name: Register of all bug fixes
+        env:
+          # After a push to main, main is the pushed commit itself: then the base is what main was before.
+          BEFORE: ${{ github.ref == 'refs/heads/main' && github.event.before || '' }}
         run: |
-          git fetch --quiet --depth=1 origin main
+          git fetch --quiet --depth=1 origin "${BEFORE:-main}" || git fetch --quiet --depth=1 origin main
           python3 -I scripts/ci/check_fix_register.py --verbose --base FETCH_HEAD
 
   format:

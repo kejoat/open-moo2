@@ -19,6 +19,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -306,4 +307,17 @@ TEST_CASE("room for ships: the map of the original's Cluster galaxy can be expor
     const auto exported = save::to_original_save(remake_of(*patched), "cluster");
     INFO((exported ? std::string{} : exported.error().message));
     CHECK(exported.has_value());
+}
+
+TEST_CASE("room for ships: each size of the original goes with each of its scales (#1822)", "[limits][save]") {
+    using Size = std::pair<int, int>;
+    for (const auto& [w, h] : {Size{506, 400}, Size{759, 600}, Size{1011, 800}, Size{1012, 800},
+                               Size{sim::kOriginalWidth, sim::kOriginalHeight}}) {
+        for (const int scale : {10, 15, 20, sim::kOriginalMapScale}) {
+            CAPTURE(w, h, scale);
+            CHECK(sim::is_original_map(w, h, scale));
+        }
+        CHECK_FALSE(sim::is_original_map(w, h, 12));
+    }
+    CHECK_FALSE(sim::is_original_map(910, 720, 20));
 }

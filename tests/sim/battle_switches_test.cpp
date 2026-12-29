@@ -27,17 +27,11 @@ bool about_battles(std::string_view id) {
     return id.starts_with("fix.combat.") || id.starts_with("opt.combat.");
 }
 
-// The combat rules of a battle file with these switches. A template, because the function for the combat rules alone
-// may not exist: then a battle file knows no switches, and there is nothing to compare.
-template <class Rules>
-bool same_in_a_battle_file(const Rules& in_a_game, const std::vector<std::string>& ids) {
-    if constexpr (requires(Rules r) { apply_rule_fixes(r, ids); }) {
-        Rules alone{};
-        apply_rule_fixes(alone, ids);
-        return alone == in_a_game;
-    } else {
-        return true;
-    }
+// The combat rules of a battle file with these switches, compared with those of a game.
+bool same_in_a_battle_file(const CombatRules& in_a_game, const std::vector<std::string>& ids) {
+    CombatRules alone{};
+    apply_rule_fixes(alone, ids);
+    return alone == in_a_game;
 }
 
 }  // namespace
