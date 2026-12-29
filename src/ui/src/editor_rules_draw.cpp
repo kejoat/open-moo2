@@ -435,8 +435,7 @@ void MapRulesScreen::draw_spot(NativePainter& painter, NativePainter& metal, con
             draw_button(metal, art.button, s.rect, s.label, (held_ == s.id && inside_) || (s.on && !lit), s.enabled);
             if (s.id == kUp || s.id == kDown) {  // an arrow: the game's letters have none
                 const std::int32_t sunk = held_ == s.id && inside_ ? 1 : 0, x = s.rect.x + s.rect.w / 2 + sunk;
-                const std::uint8_t colour =
-                    metal.colour(s.enabled ? formats::Vga6{4, 4, 6} : formats::Vga6{16, 16, 18});
+                const std::uint8_t colour = metal.colour({4, 4, 6});  // on a dimmed face, too, as the words are (#2338)
                 for (std::int32_t i = 0; i < 5; ++i) {
                     const std::int32_t row = s.id == kUp ? i : 4 - i;
                     painter.surface().pixels().fill_rect({x - i, s.rect.y + 7 + row + sunk, 2 * i + 1, 1}, colour);
