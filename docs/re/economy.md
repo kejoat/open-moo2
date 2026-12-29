@@ -385,8 +385,13 @@ for the colony's planet, the colony is destroyed (effect).
   - queue heads -1 afterwards; a "repeat" marker in the second slot (+0x117 = -10) is cleared only by the special-pop
     path; **a completed building with the marker behind it** (0xE392B..0xE399C): the colony step and its owner's food shipping
     (not for an outpost), the owner's sums, then the colony is asked whether it can build the item (0xE11BC): only the answer 0
-    empties slot 0, and the closing up drops the marker, too. So "repeat" with building 11 ends with the last free planet of the
-    star; with any other building at once. *Verified* 2026-12-23 (#235): in a game with orders and in the oracle.
+    empties slot 0, and the closing up drops the marker, too. A building that stands gets the answer 0, so "repeat" ends **after one**
+    with every building that stays in the colony, **also with building 11, however many planets of the star are free**: its byte +0x141 is
+    set right before the question and is cleared only when the base is used or paid back. "Repeat" goes on with 44 while the climate can
+    get milder and with 48 while the star has asteroids or a gas giant; 17 and 37 end after one, too. *Verified (oracle)* 2026-12-29 (#2282): whole
+    turns with the real "add building" (0x13FD9) and the real 0xE11BC, four saves with 0, 1 and 2 free planets, 48 cases
+    ([`repeat_queue_ref.py`](../../original/tools/oracle/repeat_queue_ref.py)); counter-check: with the byte taken away before the question the answer is 1 and
+    building 11 stays. Not watched in the running game.
   - After building 44: when the colony cannot build it any more, every 44 leaves its queue. After 48: when no planet of the star
     has the kind 1 or 2, every 48 leaves the queues of all colonies of the star (0xE116F).
   - **A spy without room** (63 agents): 100 BC back, and every spy leaves the queue at once. The step then empties slot 0 as after
