@@ -413,3 +413,35 @@ TEST_CASE("a pressed part of the map's frame is widened like the frame", "[ui][m
         CHECK(wrong == 0);
     }
 }
+
+TEST_CASE("wide map: the ornament of the rail goes to the middle whole", "[ui][galaxy][layout]") {
+    // Its last two rows hang into the map window (#2420). All else of these rows is transparent.
+    render::Sprite frame;
+    frame.size = {640, 480};
+    frame.coding = render::Sprite::Coding::raw;
+    frame.bytes.assign(std::size_t{640} * 480, 0);
+    const auto dot = [&](std::int32_t x, std::int32_t y) -> std::uint8_t& {
+        return frame.bytes[static_cast<std::size_t>(y * 640 + x)];
+    };
+    for (std::int32_t x = 247; x < 312; ++x) {
+        for (std::int32_t y = 20; y < 24; ++y) {
+            dot(x, y) = 9;
+        }
+    }
+    dot(530, 22) = 7;  // the right panel moves by all new columns as before
+    dot(530, 24) = 7;
+    for (const render::Size canvas : {render::Size{768, 480}, {854, 480}, {1146, 480}, {1280, 720}, {1706, 480}}) {
+        const ui::MapLayout layout = ui::MapLayout::for_canvas(canvas);
+        const ui::WideFrame wide = ui::make_wide_frame(frame, layout);
+        CAPTURE(canvas.w, canvas.h);
+        const std::int32_t middle = layout.extra() / 2;
+        for (std::int32_t y = 20; y < 24; ++y) {
+            for (std::int32_t x = 0; x < 527; ++x) {
+                const bool ornament = x >= 247 + middle && x < 312 + middle;
+                REQUIRE(wide.pixels.at({x, y}) == (ornament ? 9 : 0));
+            }
+        }
+        CHECK(wide.pixels.at({530 + layout.extra(), 22}) == 7);
+        CHECK(wide.pixels.at({530 + layout.extra(), 24}) == 7);
+    }
+}
