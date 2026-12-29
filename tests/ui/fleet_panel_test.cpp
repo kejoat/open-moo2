@@ -52,6 +52,7 @@ std::shared_ptr<ui::FleetPanelArt> test_art() {
     table->strings[112] = "%d parsecs to %s";
     table->strings[113] = "hole range";
     table->strings[115] = "flux";
+    table->strings[148] = "nowhere known";
     table->strings[235] = "%d parsecs";
     art->h_strings = table;
     return art;
@@ -884,4 +885,22 @@ TEST_CASE("fleet panel with keys: the strip is asked for once, however many star
     CHECK(panel.walk_mark(ui::MarkStep::right));
     CHECK(looked == 200);
     CHECK(asked <= 4);
+}
+
+TEST_CASE("fleet panel: the Remake's line does not tell the name of an unknown star (#2221)", "[ui][fleet-panel]") {
+    const auto art = test_art();
+    const auto view = view_with(3);
+    sim::StarSight sight;
+    sight.name = "Bb";
+    const auto line = [&](bool remake) {
+        const std::vector<ui::PanelStar> stars = {{"Aa", true}, ui::panel_star(sight, remake)};
+        return ui::fleet_panel_status(*art, view, stars, false, std::nullopt, std::nullopt).text;
+    };
+    CHECK(line(true) == "nowhere known");
+    CHECK(line(false) == "at Bb");           // Classic, as the original's line
+    sight.name_tone = sim::NameTone::owner;  // the map shows the name in the owner's colour
+    CHECK(line(true) == "at Bb");
+    sight.name_tone = sim::NameTone::hidden;
+    sight.explored = true;
+    CHECK(line(true) == "at Bb");
 }
