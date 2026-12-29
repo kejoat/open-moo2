@@ -1356,7 +1356,7 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
                 CHECK(now->core.rng.seed() == old->core.rng.seed());  // not one draw more or less
                 const bool deal = what == What::trade || what == What::research;
                 const int partner = what == What::war ? 5 + 5 + 10 + 20 : what == What::pact ? 20 : (deal ? 5 : 10);
-                const int others = what == What::war ? 10 : (deal ? 5 : 0);
+                const int others = what == What::war ? 15 : what == What::pact ? 0 : 5;
                 CHECK(rep(*now, left, breaker) == -partner);
                 CHECK(rep(*now, breaker, left) == 0);
                 CHECK(rep(*now, kNeighbour, breaker) == -others);
