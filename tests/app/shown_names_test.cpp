@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/campaign_boxes.hpp"
+#include "../campaign/campaign_support.hpp"
 #include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/app.hpp"
@@ -105,6 +107,38 @@ TEST_CASE("shown names: German data and the option change what is shown, never w
     add_game(english);
     CHECK_FALSE(app::natural_names(english));
     CHECK(app::shown_race(english, *english.save, 0) == kData9);
+}
+
+TEST_CASE("shown names: the story before the first map of a campaign has the natural name of an own race (#2466)",
+          "[app][names][campaign]") {
+    std::string json = test::with(test::small_campaign(), "\"start\": \"first\"", "\"start\": \"tale\"");
+    json = test::with(std::move(json), "\"race\": 3", "\"race\": 9");
+    json = test::with(std::move(json), "\"nodes\": [", R"("nodes": [
+{ "id": "tale", "kind": "sequence", "title": "title", "steps": [{ "show": "text", "text": "tale.one" }], "links": [{ "to": "first" }] },)");
+    campaign::PackageFiles files{{{"campaign.json", std::move(json)},
+                                  {"text/en.json", test::with(test::small_texts(), "{ \"title\"",
+                                                              R"({ "tale.one": "Go, {player_race}!", "title")")}}};
+    const auto package = campaign::open_package(std::move(files), campaign::FilesFrom::author);
+    if (!package) {
+        FAIL(campaign::sentences_of(package.error()));
+    }
+    const campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 5);
+    const auto told = [&](const app::Session& session, const std::string& name) {
+        const auto part = app::sequence_story(session, **package, run, {.ruler = "R", .race_name = name});
+        REQUIRE(part.items.size() == 1);
+        REQUIRE(part.items.front().lines.size() == 1);
+        return part.items.front().lines.front().text;
+    };
+    for (const bool on : {true, false}) {
+        CAPTURE(on);
+        app::Session session;
+        open_folder(session, "ESTRGERM.LBX", on);
+        CHECK(told(session, kData9) == "Go, " + (on ? kNine : kData9) + "!");
+        CHECK(told(session, "Alte " + kData9) == "Go, Alte " + kData9 + "!");  // typed
+    }
+    app::Session english;
+    open_folder(english, "ESTRINGS.LBX", true);
+    CHECK(told(english, kData9) == "Go, " + kData9 + "!");
 }
 
 TEST_CASE("shown names: a new game writes the same bytes with and without the German names (needs MOO2_LBX_DIR)",
