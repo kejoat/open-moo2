@@ -1396,10 +1396,10 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     const sim::TacticalRefusal refusal = sim::give_order(*battle_, order);
     if (order.kind == sim::TacticalOrder::Kind::look && refusal == sim::TacticalRefusal::none) {
         camera_->look({order.a, order.b}, run_->state);
-        keep_light_in_view();
     }
-    if (order.kind != sim::TacticalOrder::Kind::look && order.kind != sim::TacticalOrder::Kind::scroll) {
-        look_at_light_ = true;  // the battle moves its view, too
+    if (order.kind != sim::TacticalOrder::Kind::look && order.kind != sim::TacticalOrder::Kind::scroll &&
+        order.kind != sim::TacticalOrder::Kind::weapon_state) {
+        look_at_light_ = true;  // the battle moves its view, too; the switch of a weapon does not
     }
     if (order.kind == sim::TacticalOrder::Kind::select && refusal == sim::TacticalRefusal::none) {
         chosen_ship_ = order.a;
@@ -1657,6 +1657,9 @@ Transition TacticalScreen::click_map(render::Point at) {
         return scan_open_ ? run_->scan(s, p.index) : Transition::stay();
     }
     if (p.what == What::move) {
+        if (light_on_field()) {
+            light_ = BattleLight{light().cell};  // the cell is chosen now, not the stack that was over it
+        }
         return order({Kind::move, p.x, p.y});
     }
     if (p.what != What::ship) {
@@ -1875,7 +1878,7 @@ Transition TacticalScreen::turn_towards(render::Point at) {
         if (aim.what != BattleAim::What::stack && aim.index == s.current) {
             return Transition::stay();  // towards itself
         }
-        cell = aim.what == BattleAim::What::stack ? aim.to : light().cell;
+        cell = light().cell;
     }
     OPENMOO2_LOG_DEBUG("ui", "battle screen: turn towards cell {},{}", cell.x, cell.y);
     return order({sim::TacticalOrder::Kind::turn, cell.x, cell.y});

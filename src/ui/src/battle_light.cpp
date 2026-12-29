@@ -10,7 +10,6 @@
 
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
-#include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::ui {
@@ -130,36 +129,48 @@ BattleAim battle_aim(const sim::TacticalState& state, const BattleLight& light, 
     return {What::nothing, -1, to, render::intersect({to.x, to.y, size, size}, kField)};
 }
 
-bool battle_light_holds(const sim::TacticalState& state, const BattleLight& light, const BattleHidden& hidden) {
+namespace {
+
+// A stack of the enemy that a press would shoot at.
+bool stack_is_target(const sim::TacticalBattle& battle, const sim::TacticalState& state, int stack) {
+    return !battle_picks_ships(state) && stack_flies(state, stack) &&
+           enemy(state, state.combat.stacks.i16(stack, mf::owner)) && battle_weapons_reach(battle, stack, true) > 0;
+}
+
+}  // namespace
+
+std::optional<BattleLight> battle_light_now(const sim::TacticalBattle& battle, const sim::TacticalState& state,
+                                            const BattleLight& light, const BattleHidden& hidden) {
+    BattleLight now = light;
     if (light.stack >= 0) {
-        return stack_flies(state, light.stack) && !battle_picks_ships(state);
+        if (battle_picks_ships(state) || !stack_flies(state, light.stack)) {
+            return std::nullopt;
+        }
+        if (stack_is_target(battle, state, light.stack)) {
+            return BattleLight{stack_cell(state, light.stack), -1, light.stack};
+        }
+        now.stack = -1;  // the cell stays, wherever the stack flies on
     }
-    if (light.ship < 0) {
-        return true;
-    }
-    const BattleAim aim = battle_aim(state, light, hidden);
-    return aim.what == What::ship && aim.index == light.ship;
+    const BattleAim aim = battle_aim(state, now, hidden);
+    const int on = aim.what == What::ship ? aim.index : -1;
+    return on == now.ship ? std::optional{now} : std::nullopt;
 }
 
 std::optional<BattleLight> battle_light_step(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                                             const sim::CombatRules& rules, const BattleLight& light, render::Point by,
-                                             const BattleHidden& hidden) {
+                                             const BattleLight& light, render::Point by, const BattleHidden& hidden) {
     if (by == render::Point{}) {
         return std::nullopt;
     }
     const BattleAim from = battle_aim(state, light, hidden);
-    const render::Point begin = from.what == What::stack ? stack_cell(state, light.stack) : light.cell;
-    for (render::Point cell{begin.x + by.x, begin.y + by.y}; kField.contains(cell);
+    for (render::Point cell{light.cell.x + by.x, light.cell.y + by.y}; kField.contains(cell);
          cell = {cell.x + by.x, cell.y + by.y}) {
         BattleLight next = battle_light_at(state, cell, hidden);
         const BattleAim aim = battle_aim(state, next, hidden);
         if (aim.what == from.what && aim.index == from.index && aim.cells == from.cells) {
             continue;  // still the same ship
         }
-        for (int k = 0; !battle_picks_ships(state) && aim.what != What::ship && k < sim::kTacticalStacks; ++k) {
-            if (stack_flies(state, k) && stack_cell(state, k) == cell &&
-                enemy(state, state.combat.stacks.i16(k, mf::owner)) &&
-                battle_weapons_reach(battle, state, rules, k, true) > 0) {
+        for (int k = 0; aim.what != What::ship && k < sim::kTacticalStacks; ++k) {
+            if (stack_flies(state, k) && stack_cell(state, k) == cell && stack_is_target(battle, state, k)) {
                 next.stack = k;
                 break;
             }
@@ -170,7 +181,7 @@ std::optional<BattleLight> battle_light_step(const sim::TacticalBattle& battle, 
 }
 
 std::vector<BattleLight> battle_light_enemies(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                                              const sim::CombatRules& rules, const BattleHidden& hidden) {
+                                              const BattleHidden& hidden) {
     if (!known(state, state.current)) {
         return {};
     }
@@ -187,13 +198,12 @@ std::vector<BattleLight> battle_light_enemies(const sim::TacticalBattle& battle,
             (hidden && hidden(i))) {
             continue;
         }
-        if (const BattleLight light = battle_light_on(state, i); battle_light_holds(state, light, hidden)) {
+        if (const BattleLight light = battle_light_on(state, i); battle_light_now(battle, state, light, hidden)) {
             found.push_back({false, squared(light.cell, own), i, light});
         }
     }
-    for (int k = 0; !battle_picks_ships(state) && k < sim::kTacticalStacks; ++k) {
-        if (stack_flies(state, k) && enemy(state, state.combat.stacks.i16(k, mf::owner)) &&
-            battle_weapons_reach(battle, state, rules, k, true) > 0) {
+    for (int k = 0; k < sim::kTacticalStacks; ++k) {
+        if (stack_is_target(battle, state, k)) {
             const render::Point at = stack_cell(state, k);
             found.push_back({true, squared(at, own), k, BattleLight{at, -1, k}});
         }
@@ -224,14 +234,10 @@ std::optional<BattleLight> battle_light_next(const std::vector<BattleLight>& ene
     return enemies[(number + (back ? enemies.size() - 1 : std::size_t{1})) % enemies.size()];
 }
 
-int battle_weapons_reach(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                         const sim::CombatRules& rules, int target, bool stack) {
+int battle_weapons_reach(const sim::TacticalBattle& battle, int target, bool stack) {
     int out = 0;
-    for (int k = 0; k < 8 && known(state, state.current); ++k) {
-        if (state.combat.ships.i16(state.current, sf::weapon(k, sf::w_id)) != 0 &&
-            tactical_slot_shots(state, rules, state.current, k) > 0 && battle.slot_bears(k, target, stack)) {
-            ++out;
-        }
+    for (int k = 0; k < 8; ++k) {
+        out += battle.slot_would_fire(k, target, stack) ? 1 : 0;
     }
     return out;
 }
@@ -240,9 +246,18 @@ int battle_weapons_reach(const sim::TacticalBattle& battle, const sim::TacticalS
 namespace {
 
 // What a volley at a record or a stack would do.
-std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                       const sim::CombatRules& rules, int target, bool stack, bool german) {
-    const int weapons = battle_weapons_reach(battle, state, rules, target, stack);
+std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalState& state, int target, bool stack,
+                       bool german) {
+    const int weapons = battle_weapons_reach(battle, target, stack);
+    // It goes off before the guns, whatever is switched on.
+    const bool energy = !stack && battle.energy_would_go(state.current, target);
+    if (energy && weapons == 0) {
+        return german ? "gespeicherte Ladung abgeben" : "release the stored energy";
+    }
+    if (energy) {
+        return german ? std::format("feuern: Ladung und {} {}", weapons, weapons == 1 ? "Waffe" : "Waffen")
+                      : std::format("fire: energy and {} {}", weapons, weapons == 1 ? "weapon" : "weapons");
+    }
     if (weapons == 0) {
         for (int k = 0; k < 8; ++k) {  // one would, but it has fired already
             if (state.combat.ships.i16(state.current, sf::weapon(k, sf::w_id)) != 0 &&
@@ -259,8 +274,7 @@ std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalSta
                   : std::format("fire: {} weapons reach", weapons);
 }
 
-std::string ship_words(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                       const sim::CombatRules& rules, int ship, bool german) {
+std::string ship_words(const sim::TacticalBattle& battle, const sim::TacticalState& state, int ship, bool german) {
     using Kind = sim::TacticalOrder::Kind;
     using Refusal = sim::TacticalRefusal;
     if (state.scan != 0) {
@@ -285,13 +299,13 @@ std::string ship_words(const sim::TacticalBattle& battle, const sim::TacticalSta
     if (refusal == Refusal::target_cloaked) {
         return german ? "getarnt: kein Schuss" : "cloaked: no shot";
     }
-    return fire_words(battle, state, rules, ship, false, german);
+    return fire_words(battle, state, ship, false, german);
 }
 
 }  // namespace
 
-std::string battle_light_words(const sim::TacticalBattle& battle, const sim::TacticalState& state,
-                               const sim::CombatRules& rules, const BattleAim& aim, Language language) {
+std::string battle_light_words(const sim::TacticalBattle& battle, const sim::TacticalState& state, const BattleAim& aim,
+                               Language language) {
     const bool german = language == Language::german;
     switch (aim.what) {
         case What::own:
@@ -309,9 +323,9 @@ std::string battle_light_words(const sim::TacticalBattle& battle, const sim::Tac
                           : std::format("fly here: {} of {}", cost, left);
         }
         case What::ship:
-            return ship_words(battle, state, rules, aim.index, german);
+            return ship_words(battle, state, aim.index, german);
         case What::stack:
-            return fire_words(battle, state, rules, aim.index, true, german);
+            return fire_words(battle, state, aim.index, true, german);
         case What::nothing:
             break;
     }

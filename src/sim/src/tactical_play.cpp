@@ -214,21 +214,26 @@ void TacticalBattle::tell_device(const DeviceUse& use) const {
 }
 
 // ---- the fire loop (0x38b5e with the effects on, 0x3b332) ----------------------------------------------------------
+// The slot of a special is the number of the ones the ship has before it.
+bool TacticalBattle::energy_would_go(int ship, int target) const {
+    if (ship < 0 || ship >= count() || target < 0 || target >= count()) {
+        return false;
+    }
+    int slot = 0;
+    for (int b = 0; b < sp::energy_store; ++b) {
+        slot += (ships().u8(ship, sf::specials + (b >> 3)) >> (b & 7)) & 1;
+    }
+    return s16(range_to_ship(ship, target)) < 8 && ships().i16(ship, sf::absorbed_energy) > 0 &&
+           ships().u8(ship, kSpecialSlotOk + slot) == 1;
+}
+
 // Special weapons that go off before the guns: the energy store gives back what it absorbed (range under 8).
 void TacticalBattle::pre_weapon_specials(int i, int t, int flag) {
     if (s16(flag) != 0) {  // at a stack the range is taken but nothing discharges
         return;
     }
-    const int rng = s16(range_to_ship(i, t));
-    int slot = 0;
-    for (int b = 0; b < 0x27; ++b) {
-        if (b == sp::energy_store && rng < 8 && ships().i16(i, sf::absorbed_energy) > 0 &&
-            ships().u8(i, kSpecialSlotOk + slot) == 1) {
-            c_.energy_discharge(i, t);
-        }
-        if (((ships().u8(i, sf::specials + (b >> 3)) >> (b & 7)) & 1) != 0) {
-            ++slot;
-        }
+    if (energy_would_go(i, t)) {
+        c_.energy_discharge(i, t);
     }
 }
 

@@ -231,10 +231,14 @@ Way A of #1970, decided by the owner on 2026-12-28: a light on the field. Remake
 
 - **It begins on the ship that has its turn,** and Enter does nothing there. So whoever presses once too often gives no order to the next ship.
 - **The words beside the light** say what Enter would do and are worked out from the same place: "fly here: 6 of 11", "fire: 3 weapons reach", "no weapon reaches", "no shot left",
-  "out of reach". A dotted line shows the way of a flight. A weapon counts when it is on, bears, reaches and still has a shot.
+  "out of reach". A dotted line shows the way of a flight. A weapon counts when it is on, bears, reaches and still has a shot. Stored energy goes off at a ship near
+  enough before the guns do, also with all of them switched off, as in the original: "release the stored energy", "fire: energy and 2 weapons" (#2156).
+- **One answer for all** (#2153): where the light is and what a press does say `TacticalScreen::light` and `light_aim`, asked anew each time (`battle_light_now`). The picture, the
+  words, the order and what keeps a press back use nothing else. When the answer changes and the player has not moved the light, Enter waits a third of a second again.
 - **What lights up** is what the press is for: the cells the ship would cover, the whole of another ship, the cell of a stack. Over a large ship or a planet an
   arrow goes in one step, for the light looks the same on all its cells.
 - **Missiles and fighters** take their cell only while a weapon reaches them; else the light is on the cell and the ship can fly there. The player's own never do.
+  The light flies along with them, and gives the cell back when the last shot at them is fired.
 - **Hidden ships** are left out of everything, as the pointer does it (`battle_hide_cloaked`).
 - **What costs something happens once.** No light while something flies or a box is open. Enter rests a third of a second as in every window. A, D, R, T, W and Z do nothing
   for as long after another ship has got its turn, for they were meant for the one before (`TacticalScreen::pressed_too_soon`; not after a ship the player has chosen himself); so does every key but Escape when the
@@ -243,15 +247,18 @@ Way A of #1970, decided by the owner on 2026-12-28: a light on the field. Remake
 - **In sight:** the view moves along three cells before the edge. When the light goes farther by itself or with Page Down, the view goes there as with a click on the small map.
   These are orders for the view, as those of the mouse at the edge; recordings and saves know them.
 - **Never at a place out of the picture:** whatever has moved the view (the mouse at the edge, the small map, another size of the window, a flight or a shot that was
-  shown), the next key brings it back to the light. A press at a light out of sight only does that (`TacticalScreen::handle`).
+  shown), Enter or an arrow brings it back to the light first and does nothing else (`TacticalScreen::handle`), and the words say so.
+  C shows the own ship and leaves the light where it is; only Shift + arrows take it along.
 - **Questions that cost something begin on NO,** also after a click: RETREAT, SELF DESTRUCT, the release of a frozen ship, and the quick load over a battle.
 - **The pointer rests:** while the keys play, a pointer left at the edge of the window does not scroll, and the box of the cell under it is not drawn.
-- **SCAN and BOARD** by a key take the light to the nearest enemy. The box of the marines begins beside the number: left and right are the number, as ever, down leads to
+- **SCAN and BOARD** by a key take the light to the nearest enemy, also as the first key after the mouse; the picture stays then until the next key (#2154). The box of the marines begins beside the number: left and right are the number, as ever, down leads to
   RAID and CAPTURE, so Enter alone sends nobody.
+- **Long lists of the wide panel** (ships still to move, special systems, #2155): the arrows go on past the last line, Page Up, Page Down, Home and End turn the list the light is
+  in; on the field they are the light's. Enter takes a ship, or says that ship initiative fixes the order; a special system is explained by Shift + Enter.
 - **The options panel** has its own places and begins on the button that closes it. SELF DESTRUCT has the light on NO.
 - **The warning of a missile** in place of the small map is a place among the buttons.
 
-**In the code:** `battle_light.hpp` has the light as pure functions on the state, without keys (`battle_aim`, `battle_light_step`, `battle_light_enemies`, `battle_light_words`).
+**In the code:** `battle_light.hpp` has the light as pure functions on the state, without keys (`battle_light_now`, `battle_aim`, `battle_light_step`, `battle_light_enemies`, `battle_light_words`).
 `tactical_light.cpp` keeps it and names the places; `light_step`, `light_to_enemy` and `light_home` are its ways, for a controller too. A press goes through
 `TacticalScreen::handle` as a click, so no rule has a second way. A held arrow: the platform tells when it is let go (`EventType::arrow_up`), `ScreenStack::hold_key` walks on where
 `Screen::walks_on` allows it. `tests/ui/battle_light_test.cpp` plays the same battle by keys and by mouse and compares orders, ships and random numbers.

@@ -694,7 +694,7 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     if (back) {
         return false;
     }
-    if (pages && fields.jumps && !fields.places.empty()) {
+    if (pages && fields.jumps && !fields.list && !fields.places.empty()) {
         by_keys_ = true;
         follow_mark();
         if (!finished() && phase_ == Phase::none && screens_.back().get() == &top) {
