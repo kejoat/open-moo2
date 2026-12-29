@@ -48,7 +48,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
                           event.y2 + event.centre2 - state.view_y * kTacticalCell};
     const render::Point a_cell{a.x - event.centre, a.y - event.centre};
     const render::Point t_cell{t.x - event.centre2, t.y - event.centre2};
-    const int step = fast(state) ? 2 : 1;
+    const auto next = [&](int k) { return next_picture(k, state, 2); };
     const auto all = whole(state);
     // Queues one frame of a scene with the waiting sounds.
     const auto add = [&](const std::shared_ptr<const TacticalScene>& scene, int wait) -> TacticalFrame& {
@@ -78,12 +78,12 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             const auto still = without(state, event.ship);
             use_colours(kEffectFieldBeam);
             pending_.push_back({.effect = Sound::device_10});
-            for (int k = 0; k < pictures(kEffectFieldBeam); k += step) {
+            for (int k = 0; k < pictures(kEffectFieldBeam); k = next(k)) {
                 add(still, 2).ops = {line(kEffectFieldBeam, k, Op::kOpaque), firing};
             }
             pending_.push_back(fade(Sound::device_10));
             pending_.push_back({.effect = Sound::device_10});
-            for (int k = 0; k < kBallFrames; k += step) {
+            for (int k = 0; k < kBallFrames; k = next(k)) {
                 add(all, 1).ops = {Op{.kind = Op::Kind::field, .at = t, .ship = event.target, .percent = k * kPercent}};
             }
             pending_.push_back(fade(Sound::device_10));
@@ -105,12 +105,12 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
                 f.ops = std::move(ops);
             };
             pending_.push_back({.effect = Sound::beam_11});
-            for (int k = 0; k < count; k += step) {
+            for (int k = 0; k < count; k = next(k)) {
                 over(1, {line(kEffectSpinBeam, k, Op::kOpaque), firing, target});
             }
             pending_.push_back(fade(Sound::beam_11));
             pending_.push_back({.effect = Sound::beam_11});
-            for (int k = 0; k < kSpinFrames; k += step) {
+            for (int k = 0; k < kSpinFrames; k = next(k)) {
                 ++target.turn;
                 over(2, {line(kEffectSpinBeam, std::max(0, count - kLastSpin + k % kLastSpin), Op::kOpaque), target,
                          firing});
@@ -157,7 +157,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             const render::Point end{t.x, t.y - height(kEffectHoleBeam) / 2};
             use_colours(kEffectHoleBeam);
             pending_.push_back({.effect = Sound::device_10});
-            for (int k = 0; k < kHoleFrames; k += step) {
+            for (int k = 0; k < kHoleFrames; k = next(k)) {
                 Op beam = line(kEffectHoleBeam, k % pictures(kEffectHoleBeam), Op::kOpaque);
                 beam.to = end;
                 add(all, 1).below = {beam};
@@ -169,7 +169,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
         case kConverter:
             use_colours(kEffectConverterBeam);
             pending_.push_back({.effect = Sound::blast_20});
-            for (int k = 0; k < pictures(kEffectConverterBeam); k += step) {
+            for (int k = 0; k < pictures(kEffectConverterBeam); k = next(k)) {
                 TacticalFrame& f = add(all, 2);
                 f.ops = {line(kEffectConverterBeam, k, Op::kOpaque)};
                 if (k >= kHitStarts) {
@@ -202,7 +202,7 @@ void TacticalPlayer::record_cloak(const sim::TacticalEvent& event, const sim::Ta
                            (S.u8(event.ship, sf::grid_y) - state.view_y) * kTacticalCell};
     const auto still = without(state, event.ship);
     pending_.push_back({.effect = Sound::device_10});
-    for (int k = 0; k < count; k += fast(state) ? 2 : 1) {
+    for (int k = 0; k < count; k = next_picture(k, state, 2)) {
         const int level = event.roll == kDark     ? k / 4
                           : event.roll == kBright ? kHalf - k / 4
                           : event.roll == kOut    ? std::min(k / 3, kGone)
@@ -228,7 +228,7 @@ void TacticalPlayer::record_teleport(const sim::TacticalEvent& event, const sim:
         return render::Point{x - state.view_x * kTacticalCell, y - state.view_y * kTacticalCell};
     };
     pending_.push_back({.effect = Sound::teleport, .pitch = (hull - kPlainHull) * kPitch});
-    for (int k = 0; k < kFrames; k += fast(state) ? 2 : 1) {
+    for (int k = 0; k < kFrames; k = next_picture(k, state, 2)) {
         TacticalFrame f = frame_of(state, 0);
         f.scene = still;
         f.panel = nullptr;
@@ -253,7 +253,6 @@ void TacticalPlayer::record_leave(const sim::TacticalEvent& event, const sim::Ta
     const sim::RecordTable& S = state.combat.ships;
     const bool attacks = S.u8(event.ship, sf::owner) == (state.combat.attacker_player & 0xFFFF);
     const int way = attacks ? kAttackerWay : kDefenderWay;
-    const int step = fast(state) ? kFastStep : 1;
     Op leaving{.kind = Op::Kind::leaving,
                .at = {event.x - state.view_x * kTacticalCell, event.y - state.view_y * kTacticalCell},
                .entry = kEffectRetreat,
@@ -263,7 +262,7 @@ void TacticalPlayer::record_leave(const sim::TacticalEvent& event, const sim::Ta
     const auto still = without(state, event.ship);
     use_colours(kEffectRetreat);
     pending_.push_back({.effect = Sound::retreat, .pitch = (S.u8(event.ship, sf::hull_class) - kPlainHull) * kPitch});
-    for (int k = 0; k < pictures(kEffectRetreat); k += step) {
+    for (int k = 0; k < pictures(kEffectRetreat);) {
         TacticalFrame f = frame_of(state, 1);
         f.scene = still;
         f.panel = lists_ ? lists_ : made_;
@@ -273,8 +272,9 @@ void TacticalPlayer::record_leave(const sim::TacticalEvent& event, const sim::Ta
         f.ops_tick = tick_;
         f.effects = std::exchange(pending_, {});
         frames_.push_back(std::move(f));
-        const int pixels = (k < kSlowFrames ? way / 3 : way / 4 + 1) * step;
+        const int pixels = (k < kSlowFrames ? way / 3 : way / 4 + 1) * (next_picture(k, state, kFastStep) - k);
         leaving.to.x += attacks ? -pixels : pixels;
+        k = next_picture(k, state, kFastStep);
     }
 }
 

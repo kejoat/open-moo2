@@ -90,6 +90,8 @@ public:
     // Off: nothing is recorded, the screen shows the result at once.
     void enable(bool on) { on_ = on; }
     [[nodiscard]] bool enabled() const noexcept { return on_; }
+    // Remake (#2427): leave out half of what the fast animations leave out (sim::shown_at_half_pace).
+    void set_half_pace(bool on) noexcept { half_pace_ = on; }
     // The screen's tick when nothing is queued; the frames count on from it.
     void set_tick(std::int32_t tick) {
         if (frames_.empty()) {
@@ -141,6 +143,16 @@ private:
     [[nodiscard]] static bool fast(const sim::TacticalState& state) {
         return state.super_fast == 1 || state.network != 0;
     }
+    // The picture after `k` where the fast animations show every `every`-th one.
+    [[nodiscard]] int next_picture(int k, const sim::TacticalState& state, int every) const {
+        if (fast(state)) {
+            return k + every;
+        }
+        do {
+            ++k;
+        } while (half_pace_ && !sim::shown_at_half_pace(k, every));
+        return k;
+    }
 
     // The stored screen's pulse and ships for the frames that follow.
     void keep_pulse();
@@ -168,6 +180,7 @@ private:
     std::array<formats::Vga6, 32> beam_colours_{};  // what the last volley left
     int beam_balls_ = 0;
     bool on_ = true;
+    bool half_pace_ = false;
     std::int32_t tick_ = 0;
     std::deque<TacticalFrame> frames_{};
     // The flight that is being recorded.

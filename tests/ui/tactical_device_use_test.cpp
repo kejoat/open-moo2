@@ -180,3 +180,39 @@ TEST_CASE("tactical devices: a ship that retreats flies towards its side's edge 
         CHECK(fast[1].ops[0].to.x == sign * 3 * first);
     }
 }
+
+TEST_CASE("battle pace: the place between leaves out half of what the fast animations do (#2427)", "[ui][tactical]") {
+    // Every second picture: 3 of 4 stay; every third: 2 of 3; the small steps of a flight: every second.
+    const auto kept = [](int every, int of) {
+        int n = 0;
+        for (int k = 0; k < of; ++k) {
+            n += sim::shown_at_half_pace(k, every) ? 1 : 0;
+        }
+        return n;
+    };
+    CHECK(kept(2, 40) == 30);
+    CHECK(kept(3, 30) == 20);
+    CHECK(kept(6, 60) == 30);
+    CHECK((sim::shown_at_half_pace(0, 2) && sim::shown_at_half_pace(0, 3)));  // the first picture always comes
+
+    const sim::TacticalState normal = battle();
+    sim::TacticalState fast = normal;
+    fast.super_fast = 1;
+    const auto count = [](const sim::TacticalEvent& event, const sim::TacticalState& s, bool half) {
+        ui::TacticalPlayer player{[](const sim::TacticalState& state) {
+            return ui::tactical_setup_from_state(state, state.combat.attacker_player);
+        }};
+        player.set_half_pace(half);
+        player.record(event, s);
+        return player.size();
+    };
+    const sim::TacticalEvent hole = device(sim::kWeaponVortex);
+    CHECK(count(hole, normal, false) == 12);
+    CHECK(count(hole, normal, true) == 9);
+    CHECK(count(hole, fast, false) == 6);
+    CHECK(count(hole, fast, true) == 6);  // the original's switch goes first
+    // What the fast animations leave as slow as ever stays so.
+    const sim::TacticalEvent towing = device(sim::kWeaponSlowing);
+    CHECK(count(towing, fast, false) == count(towing, normal, false));
+    CHECK(count(towing, normal, true) == count(towing, normal, false));
+}
