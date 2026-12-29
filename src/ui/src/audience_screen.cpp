@@ -1844,6 +1844,11 @@ void AudienceScreen::skip_entrance() {
 // Keys and clicks: skip the entrance, leave, back out of a submenu, or choose an entry.
 Transition AudienceScreen::react(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    // The original's field over everything knows the left button alone (#2406).
+    if (!remake_input() && !lines_act() && event.type == InputEvent::Type::mouse_down &&
+        event.button != MouseButton::left) {
+        return Transition::stay();
+    }
     if (view_.request.message != 0) {
         return request_event(event);
     }
@@ -1932,7 +1937,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
 
 // The lines that can be chosen sound like a button; dim ones and the room are silent (docs/re/game-audio.md, #1827).
 ClickSound AudienceScreen::click_sound(render::Point at) const {
-    const std::vector<HeldButton> lines = held_buttons();
+    const std::vector<HeldButton> lines = lines_act() ? held_buttons() : std::vector<HeldButton>{};
     const auto line = std::ranges::find_if(lines, [at](const HeldButton& b) { return b.field.contains(at); });
     return line == lines.end() ? ClickSound::none : line->field == kMapBox ? ClickSound::field : ClickSound::button;
 }
@@ -1955,10 +1960,14 @@ std::optional<std::int64_t> AudienceScreen::binding_question() const {
     return (view_.request.message != 0 ? kRequested : static_cast<std::int64_t>(state_.level)) + (kPage * other_line_);
 }
 
-// The lines of the menus and the small map wait for the release, as every field of the original.
+// The lines of the menus and the small map wait for the release, as every field of the original. Without lines Classic
+// has one field over everything, as there (the entrance, a greeting, a statement, last words; #2406).
 std::vector<HeldButton> AudienceScreen::held_buttons() const {
     std::vector<HeldButton> out;
     if (!lines_act()) {
+        if (!remake_input()) {
+            out.push_back(held_everywhere());
+        }
         return out;
     }
     const bool request = view_.request.message != 0;
@@ -1975,7 +1984,7 @@ std::vector<HeldButton> AudienceScreen::held_buttons() const {
 
 MarkFields AudienceScreen::mark_fields() const {
     MarkFields out;
-    if (held_buttons().empty()) {
+    if (!lines_act() || held_buttons().empty()) {
         return out;  // the entrance, words without a menu
     }
     out.light = MarkLight::green;

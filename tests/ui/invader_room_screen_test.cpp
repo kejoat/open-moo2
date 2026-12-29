@@ -4,8 +4,10 @@
 #include "openmoo2/ui/invader_room_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -50,4 +52,31 @@ TEST_CASE("invaders' room: a draw never moves anything, the picture follows the 
         art->loop = 3;
         return std::make_unique<ui::InvaderRoomScreen>(art);
     });
+}
+
+// Seen in the original (2026-12-29, #2406): held on the room the button does nothing until it is let go.
+TEST_CASE("invaders' room: Classic closes when the button is let go", "[ui][messages][classic]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    auto art = std::make_shared<ui::InvaderRoomArt>();
+    art->frames.resize(5);
+    art->loop = 3;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::make_unique<ui::InvaderRoomScreen>(art));
+    const auto over = [&stack] {
+        for (int n = 0; n < 90 && !stack.finished(); ++n) {
+            stack.tick();
+        }
+        return stack.finished();
+    };
+    ui::InputEvent e;
+    e.pos = {320, 240};
+    e.button = ui::MouseButton::left;
+    e.type = ui::InputEvent::Type::mouse_down;
+    stack.handle(e);
+    CHECK(over() == !original);
+    e.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(e);
+    CHECK(over());
 }

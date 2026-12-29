@@ -228,7 +228,7 @@ the remake draws from the same states.
   every two ticks of the 18.2 Hz clock; after the last one it goes on with picture 25. At the bottom stands one line of `ANTARMSG.LBX`:
   entry language x 8 + block + `rnd(4)` - 1, block 0 when the wave was launched before stardate 35000, otherwise 4. Font 4, colours
   `FA FE FF FB FC FD FE FF`, centred at x 330 in a box 550 wide, the last row of the line at the fixed height y 455, rows above it
-  when the line wraps. A click or Enter closes it, no other key (*verified* 2026-12-27, 1.31 English, headless: Space, a letter, Up, Escape, F3 do nothing).
+  when the line wraps. A click of the left button closes it when the button is let go (*verified* 2026-12-29, held for 2.5 s; the right one does nothing, #2406), or Enter, no other key (*verified* 2026-12-27, 1.31 English, headless: Space, a letter, Up, Escape, F3 do nothing).
 - **Film** (0xC65E3): the clip `ANATKFIN` (288x208) unscaled in the middle of the screen (176, 136) inside a window frame over the galaxy map
   (`MAINPUPS.LBX` 0x53 at the centre + (3, 1)); the map keeps its colours. The other event films of [`videos.md`](videos.md) go through
   the same window (*read*: the frame's routine 0xC63BB has five callers, the five films).

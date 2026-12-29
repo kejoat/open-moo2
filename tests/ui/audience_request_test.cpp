@@ -190,3 +190,81 @@ TEST_CASE("empire request: the click on the greeting answers nothing", "[ui][aud
     stack.handle(at(ui::InputEvent::Type::mouse_up, entry_y(line)));
     CHECK(s.sent.size() == 1);
 }
+
+// Seen in the original (2026-12-29, #2406): the greeting, a statement, the entrance and a last word have one field over
+// everything. The left button counts there when it is let go, the right one not at all. The Remake goes on at the
+// press.
+TEST_CASE("empire request: Classic goes on when the button is let go", "[ui][audience][diplomacy][classic]") {
+    using Type = ui::InputEvent::Type;
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    const auto send = [](ui::ScreenStack& stack, Type type, ui::MouseButton button) {
+        ui::InputEvent e = click_at(400, 300);
+        e.type = type;
+        e.button = button;
+        stack.handle(e);
+    };
+    SECTION("greeting, then the reply") {
+        Scene s(0x69, 0x25);
+        const ui::AudienceScreen& screen = *s.screen;
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::move(s.screen));
+        if (original) {
+            send(stack, Type::mouse_down, ui::MouseButton::right);
+            send(stack, Type::mouse_up, ui::MouseButton::right);
+            CHECK(screen.state().message != "give me");
+        }
+        send(stack, Type::mouse_down, ui::MouseButton::left);
+        CHECK((screen.state().message == "give me") == !original);
+        send(stack, Type::mouse_up, ui::MouseButton::left);
+        CHECK(screen.state().message == "give me");
+        ui::InputEvent no = click_at(60, entry_y(1));
+        stack.handle(no);
+        no.type = Type::mouse_up;
+        stack.handle(no);
+        REQUIRE(screen.state().message == "pity");
+        const auto over = [&stack] {
+            for (int n = 0; n < 90 && !stack.finished(); ++n) {
+                stack.tick();
+            }
+            return stack.finished();
+        };
+        send(stack, Type::mouse_down, ui::MouseButton::left);
+        CHECK(over() == !original);
+        send(stack, Type::mouse_up, ui::MouseButton::left);
+        CHECK(over());
+    }
+    SECTION("entrance and statement") {
+        sim::AudienceView v;
+        v.viewer = 0;
+        v.empire = 2;
+        v.statement = true;
+        auto made = std::make_unique<ui::AudienceScreen>(v, std::make_shared<ui::AudienceArt>());
+        const ui::AudienceScreen& screen = *made;
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::move(made));
+        const auto over = [&stack] {
+            for (int n = 0; n < 90 && !stack.finished(); ++n) {
+                stack.tick();
+            }
+            return stack.finished();
+        };
+        REQUIRE_FALSE(screen.state().cut);
+        send(stack, Type::mouse_down, ui::MouseButton::left);
+        CHECK(screen.state().cut == !original);
+        send(stack, Type::mouse_up, ui::MouseButton::left);
+        CHECK(screen.state().cut);
+        REQUIRE_FALSE(over());
+        if (original) {
+            send(stack, Type::mouse_down, ui::MouseButton::right);
+            send(stack, Type::mouse_up, ui::MouseButton::right);
+            CHECK_FALSE(over());
+        }
+        send(stack, Type::mouse_down, ui::MouseButton::left);
+        CHECK(over() == !original);
+        send(stack, Type::mouse_up, ui::MouseButton::left);
+        CHECK(over());
+    }
+}
