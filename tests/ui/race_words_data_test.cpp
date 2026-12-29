@@ -11,6 +11,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,8 +27,11 @@
 #include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/map_bar.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/race_words.hpp"
+#include "openmoo2/ui/wide_design.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 using namespace openmoo2;
 
@@ -332,16 +336,33 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
         std::string_view archive;
         std::size_t entry = 0, frame = 0;
         ui::ButtonWordKind word{};
-        bool over = false;  // the held picture lies over the one at rest
+        std::int32_t step = 0;               // the largest step in light from row to row beside the new word, of 189
+        std::int32_t off = 0;                // the farthest from an even way down between the new letters
+        bool over = false;                   // the held picture lies over the one at rest
+        std::optional<render::Rect> part{};  // the button is this part of a larger picture
+        render::Point button{};              // where it begins there
     };
-    constexpr std::array<Model, 5> kModels{{{"BUFFER0.LBX", 2, 0, ui::ButtonWordKind::map_run},
-                                            {"BUFFER0.LBX", 2, 1, ui::ButtonWordKind::map_run_held, true},
-                                            {"COLBLDG.LBX", 5, 0, ui::ButtonWordKind::build_fill},
-                                            {"COLBLDG.LBX", 5, 1, ui::ButtonWordKind::build_fill_held, true},
-                                            {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_fill_held}}};
+    // The limits lie just above what was measured (#2431). With the rows above and below repeated instead, the first
+    // four had steps of 12, 54, 42 and 103. The soft edges of the letters of build_fill count as metal here.
+    constexpr std::array<Model, 6> kModels{{
+        {"BUFFER0.LBX", 2, 0, ui::ButtonWordKind::map_run, 10, 10},
+        {"BUFFER0.LBX", 2, 1, ui::ButtonWordKind::map_run_held, 10, 11, true},
+        {"COLBLDG.LBX", 5, 0, ui::ButtonWordKind::build_fill, 7, 40},
+        {"COLBLDG.LBX", 5, 1, ui::ButtonWordKind::build_fill_held, 13, 9, true},
+        {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_fill_held, 28, 25},
+        {"DESIGN.LBX",
+         0,
+         0,
+         ui::ButtonWordKind::design_fill,
+         22,
+         22,
+         false,
+         ui::kDesignFillPart,
+         {ui::kDesignFillButton.x, ui::kDesignFillButton.y}},
+    }};
     std::size_t number = 0;
     for (const Model& m : kModels) {
-        CAPTURE(m.archive, m.frame);
+        CAPTURE(number);
         ui::Surface sheet;
         sheet.set_size({220, 50});
         sheet.set_palette(*base);
@@ -352,31 +373,94 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
         const auto top = assets.sprite(m.archive, m.entry, m.frame);
         REQUIRE(rest);
         REQUIRE(top);
-        const ui::ButtonWord word = ui::button_word(m.word);
+        ui::ButtonWord word = ui::button_word(m.word);
+        word.letters.x += m.button.x;
+        word.letters.y += m.button.y;
+        word.corner = m.button;
         const formats::Vga6Palette colours = sheet.palette();
-        const auto made = ui::respelled(*rest, m.over ? *top : nullptr, word, &colours);
+        const auto made = m.part ? ui::respelled_part(**rest, *m.part, word)
+                                 : ui::respelled(*rest, m.over ? *top : nullptr, word, &colours);
         REQUIRE(made);
-        // Beside the new word nothing of the old one is left, and no row is much lighter than the one above it.
+        const ui::PixelImage painted = m.part ? ui::cropped(ui::to_pixels(**top), *m.part) : ui::to_pixels(**top);
         const ui::PixelImage face = ui::to_pixels(*made);
-        const auto colour = [&](std::int32_t x, std::int32_t y) {
-            return colours[static_cast<std::size_t>(std::max<std::int16_t>(face.at(x, y), 0))];
-        };
-        std::int32_t ink = 0, steepest = 0;
-        for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
-            if (std::ranges::any_of(word.pieces,
-                                    [&](const ui::LetterPiece& p) { return x >= p.to.x && x < p.to.x + p.from.w; })) {
-                continue;
-            }
-            for (std::int32_t y = word.letters.y; y < word.letters.y + word.letters.h; ++y) {
-                const formats::Vga6 c = colour(x, y), up = colour(x, y - 1);
-                ink += c.r > c.b + 15 ? 1 : 0;
-                steepest = std::max(steepest, std::abs(c.r + c.g + c.b - up.r - up.g - up.b));
+        const render::Rect& box = word.letters;
+        // The colours of the letters: those in the old word's place that the metal around it does not have.
+        std::array<bool, 256> metal{}, ink{};
+        for (std::int32_t y = 0; y < painted.size.h; ++y) {
+            for (std::int32_t x = 0; x < painted.size.w; ++x) {
+                const bool in_box = x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
+                if (const std::int16_t v = painted.at(x, y); v >= 0) {
+                    (in_box ? ink : metal).at(static_cast<std::size_t>(v)) = true;
+                }
             }
         }
-        CHECK(ink == 0);
-        CHECK(steepest <= 30);  // of 189
-        sheet.draw(**rest, {2, 2});
-        sheet.draw(**top, {2, 2});
+        const auto light_of = [&](const ui::PixelImage& image, std::int32_t x, std::int32_t y) {
+            const auto& c = colours[static_cast<std::size_t>(std::max<std::int16_t>(image.at(x, y), 0))];
+            return c.r + c.g + c.b;
+        };
+        // The light at a place of the word if the metal went evenly from the row above it to the row below.
+        const auto even = [&](const ui::PixelImage& image, std::int32_t x, std::int32_t y) {
+            const std::int32_t from = light_of(image, x, box.y - 1), to = light_of(image, x, box.y + box.h);
+            return from + (to - from) * (y - box.y + 1) / (box.h + 1);
+        };
+        // Some letters have a colour that shines at the ends of the button, too: there the distance from the metal
+        // tells.
+        std::array<bool, 256> letter{};
+        for (std::size_t v = 0; v < letter.size(); ++v) {
+            letter.at(v) = ink.at(v) && !metal.at(v);
+        }
+        for (const ui::LetterPiece& p : word.pieces) {
+            constexpr std::int32_t kFar = 40;
+            for (std::int32_t y = p.from.y + m.button.y; y < p.from.y + m.button.y + p.from.h; ++y) {
+                for (std::int32_t x = p.from.x + m.button.x; x < p.from.x + m.button.x + p.from.w; ++x) {
+                    if (std::abs(light_of(painted, x, y) - even(painted, x, y)) > kFar) {
+                        letter.at(static_cast<std::size_t>(std::max<std::int16_t>(painted.at(x, y), 0))) = true;
+                    }
+                }
+            }
+        }
+        const auto index = [&](std::int32_t x, std::int32_t y) {
+            return static_cast<std::size_t>(std::max<std::int16_t>(face.at(x, y), 0));
+        };
+        const auto is_ink = [&](std::int32_t x, std::int32_t y) { return letter.at(index(x, y)); };
+        const auto near_ink = [&](std::int32_t x, std::int32_t y) {
+            for (std::int32_t v = std::max(y - 1, 0); v <= std::min(y + 1, face.size.h - 1); ++v) {
+                for (std::int32_t u = std::max(x - 1, 0); u <= std::min(x + 1, face.size.w - 1); ++u) {
+                    if (is_ink(u, v)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        const auto light = [&](std::int32_t x, std::int32_t y) { return light_of(face, x, y); };
+        // Beside the new word nothing of the old one is left, and no row is much lighter than the one above it, the
+        // first row below the word included. Between the letters the metal stays near the even way down.
+        std::int32_t left_over = 0, step = 0, off = 0;
+        for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
+            const bool beside = std::ranges::none_of(word.pieces, [&](const ui::LetterPiece& p) {
+                return x >= p.to.x + m.button.x && x < p.to.x + m.button.x + p.from.w;
+            });
+            for (std::int32_t y = box.y; y <= box.y + box.h; ++y) {
+                const bool under_word = y < box.y + box.h;
+                left_over += beside && under_word && ink.at(index(x, y)) && !metal.at(index(x, y)) ? 1 : 0;
+                if (beside) {
+                    step = std::max(step, std::abs(light(x, y) - light(x, y - 1)));
+                }
+                if (under_word && !near_ink(x, y)) {
+                    off = std::max(off, std::abs(light(x, y) - even(face, x, y)));
+                }
+            }
+        }
+        CHECK(left_over == 0);
+        CHECK(step <= m.step);
+        CHECK(off <= m.off);
+        if (m.part) {
+            sheet.draw(*ui::to_sprite(painted), {2, 2});
+        } else {
+            sheet.draw(**rest, {2, 2});
+            sheet.draw(**top, {2, 2});
+        }
         sheet.draw(*made, {110, 2});
         picture(sheet, {0, 0, 220, 50}, 1, "other-" + std::to_string(number++));
     }
