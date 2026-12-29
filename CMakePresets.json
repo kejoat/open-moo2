@@ -45,6 +45,7 @@
       "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_CXX_COMPILER": "g++", "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
     { "name": "linux-clang-sanitize", "displayName": "Linux Clang Debug + ASan/UBSan", "inherits": "linux-base",
       "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++", "CMAKE_BUILD_TYPE": "Debug",
+                          "CMAKE_C_FLAGS_DEBUG": "-gline-tables-only", "CMAKE_CXX_FLAGS_DEBUG": "-gline-tables-only",
                           "OPENMOO2_SANITIZE": "address,undefined", "OPENMOO2_BUILD_FUZZERS": "ON",
                           "CMAKE_JOB_POOLS": "link=1", "CMAKE_JOB_POOL_LINK": "link",
                           "CMAKE_CXX_LINKER_LAUNCHER": "python3;${sourceDir}/scripts/ci/measure_link.py" } },
