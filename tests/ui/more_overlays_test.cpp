@@ -236,7 +236,7 @@ TEST_CASE("score screen: the points for time are below 0 in a long game (#1312)"
     };
     CHECK(changed(*page(-50), *page(200)).w == 0);  // the blocks of the font are all alike: three signs
     CHECK(changed(*page(-50), *page(12345)).w > 0);
-    CHECK(changed(*page(60039), *page(12345)).w == 0);  // the numbers of a mod: in full (#2179)
+    CHECK(changed(*page(65486), *page(12345)).w == 0);  // a mod: in full, not -50 (#2179)
 }
 
 TEST_CASE("more overlays: distances only where an own colony exists", "[ui][overlay]") {
