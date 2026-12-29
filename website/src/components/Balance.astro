@@ -22,6 +22,7 @@ const sorted = [...rows.filter((r) => r.on), ...rows.filter((r) => !r.on)]; // t
 const t = de
 	? { what: 'Korrektur oder Änderung', you: 'Für dich', much: 'Wie viel', when: 'Ab wann, welche Stufen', from: 'Ab:', levels: 'Stufen:', on: 'empfohlen, am Anfang an', off: 'nicht empfohlen, am Anfang aus', coming: 'empfohlen, kommt mit einer der nächsten Versionen', id: 'Schalter:' }
 	: { what: 'Repair or change', you: 'For you', much: 'How much', when: 'From when, which levels', from: 'From:', levels: 'Levels:', on: 'recommended, on at first', off: 'not recommended, off at first', coming: 'recommended, comes with one of the next versions', id: 'Switch:' };
+const nb = (s: string) => s.replace(/(\d) %/g, '$1\u00a0%'); // a number stays with its percent sign
 const YOU: Record<string, string> = de ? { easier: 'leichter', harder: 'schwerer', both: 'beides' } : { easier: 'easier', harder: 'harder', both: 'both' };
 const HOW: Record<string, string> = de
 	? { games: 'In ganzen Partien gemessen:', battles: 'In Kämpfen gemessen:', test: 'In einem Test gemessen:', model: 'Berechnet:', reading: 'Nur gelesen:' }
@@ -39,15 +40,15 @@ const HOW: Record<string, string> = de
 					<td role="cell">
 						<strong>{r.entry ? <a href={`${page(lang, '/remake/bug-fixes/')}#${r.id}`}>{r.name}</a> : r.name}</strong>
 						<span class={`bal-s ${r.on ? 'bal-on' : ''}`}>{r.entry ? (r.on ? t.on : t.off) : t.coming}</span>
-						<p>{r.does[lang]}</p>
+						<p>{nb(r.does[lang])}</p>
 						<small>{t.id} <code>{r.id}</code></small>
 					</td>
 					<td role="cell" class={`bal-you bal-${r.you}`} data-label={`${t.you}:`}>{YOU[r.you]}</td>
 					<td role="cell">
-						<p>{r.effect[lang]}</p>
-						<small>{HOW[r.how]} {r.basis[lang]} {r.issues.map((n) => <a href={`${REPO}/issues/${n}`}>#{n} </a>)}</small>
+						<p>{nb(r.effect[lang])}</p>
+						<small>{HOW[r.how]} {nb(r.basis[lang])} {r.issues.map((n) => <a href={`${REPO}/issues/${n}`}>#{n} </a>)}</small>
 					</td>
-					<td role="cell"><p><b>{t.from}</b> {r.from[lang]}</p><p><b>{t.levels}</b> {r.levels[lang]}</p></td>
+					<td role="cell"><p><b>{t.from}</b> {nb(r.from[lang])}</p><p><b>{t.levels}</b> {nb(r.levels[lang])}</p></td>
 				</tr>
 			))}
 		</tbody>
