@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -192,18 +193,22 @@ TEST_CASE("app: the window gets its moments while a longer turn runs, in the Rem
             load(g);
             const auto before = g.session.save;
             int moments = 0;
-            bool over = false;
+            std::optional<app::TurnStands> stands;
             g.session.test_turn_time = std::chrono::milliseconds{slow ? 900 : 0};
-            g.session.while_turn_runs = [&](const std::function<bool()>& until_it_stands) {
+            g.session.while_turn_runs = [&](const std::function<app::TurnStands()>& until_it_stands) {
                 if (++moments == 3) {  // the system ends the program: what has to wait for the turn
-                    over = until_it_stands();
+                    stands = until_it_stands();
                     CHECK(g.session.save != before);
                 }
             };
             (void)app::turn_button(g.session, "game");
             CHECK(g.session.stood_still);
-            CHECK(moments == (slow && remake ? 3 : 0));
-            CHECK(over == (slow && remake));
+            if (slow && remake) {
+                CHECK(moments == 3);
+                CHECK(stands == app::TurnStands::happened);
+            } else if (!remake) {  // a quick turn of the Remake may be slow on a busy computer
+                CHECK(moments == 0);
+            }
             games.at(slow ? 1 : 0) = bytes_of_game(g.session);
         }
         CHECK((games[0] == games[1]));

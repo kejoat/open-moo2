@@ -213,7 +213,7 @@ stars is the same with and without it, the one with 254 stars goes another way b
 **Where the time of a late turn goes** (2026-12-28, #2096, 13 computer empires, 254 stars, kept games): most of it is the data step of the computer players,
 above all the flight times between all pairs of stars for every empire and the values of the stars made from them. Empires as fast, with the same zone or
 none at the goal, now share each count (#2120); the results are the same, byte for byte. In the worst game measured (turn 400) a turn fell from about 730
-to 340 ms; in others the difference was within the noise of the computer. From a third of a second on a small
+to 340 ms; in others the difference was within the noise of the computer. From half a second on a small
 sign says that the turn is being worked out ([`turn-moments.md`](turn-moments.md), #2121).
 
 **What holds for every wide galaxy:** it has at least 73 star slots, one more than the original's table, so it is a Remake game in every size:

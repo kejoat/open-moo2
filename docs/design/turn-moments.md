@@ -15,7 +15,7 @@ click on TURN and the free map, and what a save, a key or the closed window does
 The program takes no input while a turn is worked out. Keys and clicks of that time come **all together** with the next picture, when the new screen
 may have had a tick already.
 
-**The sign (Remake, #2121).** A turn that takes longer than a third of a second (`kBusySignAfter`) gets a small box at the upper edge, "Calculating the turn ...",
+**The sign (Remake, #2121).** A turn that takes longer than half a second (`kBusySignAfter`) gets a small box at the upper edge, "Calculating the turn ...",
 in the look of the program's other messages, or at the lower edge where a message stands already. Shorter turns look as ever.
 
 - The screen thread waits for the turn as before, only in steps: every 50 ms `Session::while_turn_runs` (set by `run()`) lets the system hear of the
@@ -24,7 +24,9 @@ in the look of the program's other messages, or at the lower edge where a messag
   (`ui::lay_message`). So the picture stands still, as do the original's pointer and the light on a button; the system's pointer moves.
 - No sign where the picture says it already (the box of a run of turns, the note between two turns), in a window nobody sees, and right after a film.
 - Presses wait in the system's queue and fall under the rule below. When Windows signs out in the middle of a turn, saving waits for the turn's thread
-  (`until_it_stands`): at a question the game is saved as with its window open, a turn that has just ended did not happen (`LastSave::take_whole`).
+  (`until_it_stands`): at a question the game is saved as with its window open. A turn that has ended meanwhile counts, and its windows open after loading. Only
+  when it failed, ended the game or several people play, the save holds the game before it (`LastSave::take_for_closing`).
+- A sign that cannot be drawn is left out with a line in the log: no error may leave the wait while the turn's thread writes.
 - **Classic has none of it:** `TurnWorker` waits in one piece, as the original stands still.
 - To see it: `--headless --test-slow-turn 900 --busy-shot sign.png` with a script that presses T (hidden test options).
 
