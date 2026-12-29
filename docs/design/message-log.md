@@ -45,7 +45,8 @@ one empire that is played (`Session::viewer`):
   after loading tells only fleets that came after. With several humans at one computer this is done for everybody who has
   looked at the turn or is done with it (`restore_seat_logs`, #1170). Who had not sat down yet when the game was saved is
   told every fleet at his colonies once more, because one of them may have come in this very turn.
-- Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it.
+- Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it. With the log
+  off the Remake still takes the fleets that stand at the colonies, so none of them is new later (#2224).
 
 ### Battles inside a turn
 
@@ -121,7 +122,7 @@ It is built from the original's own parts like the settings dialog ([`native-loo
   message.
 - It is a popup of 640x480, so on a wide canvas (up to 1280 columns) it stands in the middle as the settings dialog does.
 - The number of kept messages is limited (`log_keep`, 50 to 2000, default 500; the settings offer 100 to 2000): the oldest
-  go first. A line holds at most 240 bytes of text; a longer message (the list of rules switched in a running game) is stored as several lines, broken after a comma or at a blank, the later ones beginning with "...", so nothing is lost and a save stays readable for every program (#1843). With the log switched off, and in the Classic program, nobody has chosen a number: a save that brings more messages keeps them all (#989).
+  go first. A line holds at most 240 bytes of text; a longer message (the list of rules switched in a running game) is stored as several lines, broken after a comma or at a blank, the later ones beginning with "...", so nothing is lost and a save stays readable for every program (#1843). The explanation of a part that goes on ends in "..." (#2224). With the log switched off, and in the Classic program, nobody has chosen a number: a save that brings more messages keeps them all (#989).
 
 ### Where it is kept
 
