@@ -83,7 +83,7 @@ struct ColonyAttackEnv {
     std::function<bool(int player, int app)> may_get_tech = [](int, int) { return false; };               // 0xE412B
     std::function<void(int player, int app)> gain_tech = [](int, int) {};                                 // 0xE4204
     std::function<bool(int star, int player, int range)> range_ok = [](int, int, int) { return false; };  // 0xFF5F8
-    std::function<void(int skip_owner)> recompute_etas = [](int) {};                                      // 0x10041C
+    std::function<void(int skip_owner, bool jumps_too)> recompute_etas = [](int, bool) {};                // 0x10041C
     // The tactical bombardment (0x42781, Tactical Combat on: ten volleys of the tactical fire routine against the
     // planet; not ported): fills +2..+7 of the record.
     std::function<void(const std::vector<int>& fleet, int n, BombRecord& rec)> tactical_bombardment =

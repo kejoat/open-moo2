@@ -2751,6 +2751,62 @@
 			]
 		},
 		{
+			"id": "fix.fleets.turns_after_lost_colony",
+			"state": "switch",
+			"group": "fleets",
+			"title": {
+				"en": "Right number of turns after a colony is destroyed",
+				"de": "Richtige Zahl der Spielzüge nach der Zerstörung einer Kolonie"
+			},
+			"sees": {
+				"en": "A fleet on its way to a star shows more turns than it needs and arrives earlier than shown.",
+				"de": "Eine Flotte auf dem Weg zu einem Stern zeigt mehr Spielzüge an, als sie braucht, und kommt früher an als angezeigt."
+			},
+			"when": {
+				"en": "When a colony with the building that slows foreign ships is destroyed while other fleets are still on their way to its star.",
+				"de": "Wenn eine Kolonie mit dem Gebäude, das fremde Schiffe bremst, zerstört wird, während andere Flotten noch auf dem Weg zu ihrem Stern sind."
+			},
+			"right": {
+				"en": "The turns the fleet really needs: nothing slows it any more. The game counts them again when the building is sold or lost, or when the colony changes its owner.",
+				"de": "Die Spielzüge, die die Flotte wirklich braucht: Nichts bremst sie mehr. Wird das Gebäude verkauft oder verloren oder wechselt die Kolonie den Besitzer, zählt das Spiel sie neu."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Counts the turns of all foreign fleets under way again as soon as the colony is destroyed. The flight itself stays the same.",
+				"de": "Zählt die Spielzüge aller fremden Flotten im Flug neu, sobald die Kolonie zerstört ist. Der Flug selbst bleibt gleich."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/fleet-movement.md",
+				"ref": "R220"
+			},
+			"issue": 2263,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2263
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2263,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.fleets.captured_not_relocated",
 			"state": "switch",
 			"group": "fleets",

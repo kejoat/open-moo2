@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/game_inputs.hpp"
 #include "../new_game_input.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -233,6 +234,7 @@ std::function<void(Player&)> giving(const sim::Command& command) {
 std::uint8_t goal_of(const app::Session& s) {
     auto state = save::to_turn_state(*s.save, "many ships");
     REQUIRE(state.has_value());
+    REQUIRE(app::fill_nebulae(s, *state).empty());
     int best = -1, turns = 0;
     for (int star = 0; star < state->num_stars; ++star) {
         if (star == state->ships.u16(0, kShipStar)) {

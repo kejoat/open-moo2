@@ -248,7 +248,7 @@ so whoever makes such a state and changes the game with it fills these first:
 | Field of `TurnState` | Who needs it | Filled by |
 |---|---|---|
 | `diplomacy.flux_state` (hyperspace flux) | the trip planner, fleets and planners of the computer players | `save::to_turn_state` itself, from the events; again before every step of a turn and every move |
-| `movement_shell.nebulae` | every trip that is planned, counted or flown | `fill_nebulae`: every order (`issue_command`), the preview of a trip, exploring ships, sitting down, a turn |
+| `movement_shell.nebulae` | every trip that is planned, counted or flown | `fill_nebulae`: every order (`issue_command`), the preview of a trip, exploring ships, sitting down, a change of the rules, a turn. This list was incomplete three times, so the program looks by itself: a trip counted without them is an error in the log and fails every test case tagged `[app]` (`tests/missing_nebulae.cpp`, #2261) |
 | `economy_shell.job_memory` / `job_memory` (only without `fix.economy.job_memory`) | every calculation of a colony | `jobs_remembered`: every order, sitting down, a turn |
 | `hull_names`, names of colony ship, outpost ship, transport and scout, `monster_names`, `ship_name_format*` | new designs, new ships, monsters | `fill_ship_texts`: every order, a turn, a map of a campaign. Not when sitting down: nothing is designed or built there |
 | `ship_names`, `invader_names`, `prize_ship_name` | designs of the computer players and the invaders | `fill_ship_names`: a turn, answers and diplomacy (the only orders that give a computer player a technology), a map of a campaign |

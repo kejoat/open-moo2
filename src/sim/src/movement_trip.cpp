@@ -248,11 +248,12 @@ std::optional<int> Movement::turns_to(int ship, int dest) const {
 }
 
 // Recounts the turns left of every ship under way; false when the guard was hit.
-bool Movement::recompute_etas(int skip_owner) {
+bool Movement::recompute_etas(int skip_owner, bool jumps_too) {
     auto& sh = s_.ships;
     for (int i = s_.num_ships - 1; i >= 0; --i) {
         const int mode = sh.u8(i, kShMode);
-        if ((mode != 1 && mode != 2) || s8(sh.u8(i, kShOwner)) == s16(skip_owner)) {
+        if ((mode != 1 && mode != 2) || s8(sh.u8(i, kShOwner)) == s16(skip_owner) ||
+            (!jumps_too && sh.u8(i, kShSpeed) == 0xFF)) {
             continue;
         }
         const int dest = s16(s16(sh.u16(i, kShTrip)) - (mode == 1 ? 500 : 1000));

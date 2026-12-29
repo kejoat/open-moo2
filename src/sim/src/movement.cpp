@@ -3,12 +3,21 @@
 #include "openmoo2/sim/movement.hpp"
 
 #include <algorithm>
+#include <atomic>
 
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
+
+namespace {
+std::atomic<void (*)()> g_missing_nebulae{nullptr};  // see on_missing_nebulae
+}
+
+void on_missing_nebulae(void (*call)()) noexcept {
+    g_missing_nebulae = call;
+}
 
 // Copies the game's stars into the movement table (one record more for the extra map point) and back.
 void MovementState::take_stars(const RecordTable& game_stars, bool clear_rest) {
@@ -104,6 +113,13 @@ StepResult Movement::step_position(int owner, int x, int y, int dest, int steps,
     const std::int64_t dist = isqrt32(d2);
     const int steps16 = s16(steps);
     const int lim = (steps16 & 0xFFFF) != 0 ? steps16 : 1;
+    if (check_nebula && !s_.nebulae_asked) {
+        s_.nebulae_asked = true;  // said once
+        OPENMOO2_LOG_ERROR("sim", "movement: a trip to star {} is counted without the nebulae of the game", dest);
+        if (auto* call = g_missing_nebulae.load()) {
+            call();
+        }
+    }
     // With nothing on the way that could stop the ship only the last parsec counts (#1382: the computer players' tables
     // ask for a trip between all stars, every turn).
     const std::uint32_t held = static_cast<std::uint32_t>(s_.stars.mask(dest, kStZoneMask));

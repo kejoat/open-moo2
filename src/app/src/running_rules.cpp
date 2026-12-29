@@ -168,6 +168,10 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     if (!state) {
         return not_changed(state.error().message);
     }
+    // Fleets under way are counted again, and the nebulae are not in a save (#2261).
+    if (const std::string error = fill_nebulae(session, *state); !error.empty()) {
+        return not_changed(error);
+    }
     const auto rules = rules_of_file(session, *valid, active_rule_changes(session), session.game_is_remake());
     sim::settle_changed_rules(*state, *rules, changes);
     auto next = std::make_shared<save::SaveFile>(*session.save);

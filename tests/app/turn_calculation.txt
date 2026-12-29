@@ -103,6 +103,7 @@ recommended fix.fleets.captured_not_relocated
 recommended fix.fleets.chain_bounds
 recommended fix.fleets.consumed_ship_revive
 recommended fix.fleets.settlers_together
+recommended fix.fleets.turns_after_lost_colony
 recommended fix.galaxy.generator_quirks
 recommended fix.galaxy.home_planet_minimum
 recommended fix.galaxy.lone_wormhole
@@ -287,6 +288,7 @@ none -fix.fleets.captured_not_relocated
 none -fix.fleets.chain_bounds
 none -fix.fleets.consumed_ship_revive
 none -fix.fleets.settlers_together
+none -fix.fleets.turns_after_lost_colony
 none -fix.galaxy.generator_quirks
 none -fix.galaxy.home_planet_minimum
 none -fix.galaxy.lone_wormhole

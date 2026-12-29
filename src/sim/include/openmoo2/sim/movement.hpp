@@ -65,6 +65,9 @@ struct MovementState {
     int num_players = 0;
     int num_colonies = 0;
     std::vector<MovementNebula> nebulae{};
+    // false = made from a save, which does not hold the nebulae, and nobody has filled them in yet: a trip counted now
+    // would meet none (#1432, #1433, #2261). Movement says so once. Who reads no trips of a copy sets it, too.
+    bool nebulae_asked = true;
     int game_mode = 0;                // 2 and 3 clear the "arrived" marks of the stars at the start of each pass
     int restrict_mode = 0;            // 2, 4, 6: moves to a star need the fast-ships trait (hyperspace flux event)
     PerEmpire<std::uint8_t> moved{};  // the empire has a ship that arrived
@@ -85,6 +88,9 @@ struct StepResult {
     bool hit_nebula = false;
     bool in_zone = false;
 };
+
+// Called when a trip is counted while the nebulae are missing; the app's tests fail there. nullptr = the log alone.
+void on_missing_nebulae(void (*call)()) noexcept;
 
 // Fleet movement over a MovementState.
 class Movement {
@@ -126,7 +132,8 @@ public:
                                                                                int dest) const;
     void set_destination(const std::vector<int>& ships, int dest, const std::array<std::uint8_t, kTripSize>& trip);
     // false = the original's trip loop would not end.
-    [[nodiscard]] bool recompute_etas(int skip_owner);
+    // `jumps_too`: also ships in a wormhole or a gate, as the original, which counts them along the straight line.
+    [[nodiscard]] bool recompute_etas(int skip_owner, bool jumps_too = true);
     void follow_pilots();
     [[nodiscard]] std::optional<int> turns_to(int ship, int dest) const;
 

@@ -84,6 +84,9 @@
 //  15 2026-12-29, games of a campaign: a ship in refit that the campaign takes away leaves the build list of its yard,
 //     and an order that such a removal had left behind goes when the save is read (#2264). (13 and 14 are the numbers
 //     of batches 157 and 158.)
+//  15 2026-12-29, a campaign that gives a rival building 45 counts the turns of the fleets on their way there again
+//     (#2262); a colony destroyed with that building does, too (#2263: under the switch
+//     fix.fleets.turns_after_lost_colony, which no older recording holds). 13 and 14 belong to batches 157 and 158.
 #include <cstdint>
 
 namespace openmoo2::sim {

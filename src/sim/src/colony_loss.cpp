@@ -218,7 +218,7 @@ void ColonyLoss::remove_building(int c, int kind) {
             break;
         case 45:
             star_masks(star());
-            env_.recompute_etas(col.i8(c, kCoOwner));
+            env_.recompute_etas(col.i8(c, kCoOwner), true);
             break;
         default:
             break;
@@ -323,6 +323,7 @@ void ColonyLoss::destroy_colony(int c, int cause) {
         new_home_planet(owner, c);
     }
     clear_queue(c);
+    const bool slowed = col.u8(c, 0x163) != 0;
     s_.planets.w16(col.i16(c, kCoPlanet), kPlColony, 0xFFFF);
     for (int o = 0; o < col.record_size(); ++o) {
         col.w8(c, o, 0);
@@ -330,6 +331,10 @@ void ColonyLoss::destroy_colony(int c, int cause) {
     col.w8(c, kCoOwner, 0xFF);
     col.w16(c, kCoPlanet, 0xFFFF);
     star_masks(star);
+    // fix.fleets.turns_after_lost_colony: nothing slows the others' fleets there now. The original forgets them (R220).
+    if (slowed && r_.economy->fix_turns_after_lost_colony) {
+        env_.recompute_etas(owner, false);
+    }
 }
 
 // ---- 0xEC97C
@@ -441,7 +446,7 @@ void ColonyLoss::population_owner(int c, int owner) {
     const int star = s_.planets.u8(col_planet(c), kPlStar);
     star_masks(star);  // 0xE53CD
     if (col.u8(c, 0x163) != 0) {
-        env_.recompute_etas(-1);
+        env_.recompute_etas(-1, true);
     }
     if (pl.i16(owner, kPyHome) == -1) {
         pl.w16(owner, kPyHome, col.u16(c, kCoPlanet));

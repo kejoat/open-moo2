@@ -28,7 +28,7 @@ namespace openmoo2::app {
 // The list of ship names; the ships of the invaders and the prize ship are named from it too.
 [[nodiscard]] std::string fill_ship_names(const Session& session, sim::TurnState& state);
 // The nebulae's cells for the trip planner: whoever makes a turn state from a save and lets it plan, count or fly trips
-// calls it first.
+// calls it first. A flight of a state for which nobody did is an error in the log and fails the app's tests.
 [[nodiscard]] std::string fill_nebulae(const Session& session, sim::TurnState& state);
 // Width and frame count of the explosion pictures by kind (the player's own graphics): the explosion draws of a turn's
 // battles depend on them (docs/re/tactical-ai.md section 9).
