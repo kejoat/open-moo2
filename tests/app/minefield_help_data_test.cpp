@@ -39,3 +39,17 @@ TEST_CASE("app: the help of the minefield follows the numbers of the open game (
     game.session.sidecar.reset();  // the next game is without the mod
     CHECK(game.session.assets->own_help(record) == plain);
 }
+
+TEST_CASE("app: Classic keeps the data's help of the minefield, also with other numbers (needs MOO2_LBX_DIR)",
+          "[app][mods][data][classic]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    new_game_walk::Menu game(dir, save::SidecarMode::classic);
+    const auto record = sim::kBuildingHelpRecord[ui::kMinefieldBuilding];
+    CHECK_FALSE(game.session.assets->own_help(record).has_value());
+    game.session.sidecar = save::Sidecar{};
+    game.session.sidecar->rule_changes = RuleChangeLines{{"combat.net_chance 0 0 93"}};
+    CHECK_FALSE(game.session.assets->own_help(record).has_value());
+}
