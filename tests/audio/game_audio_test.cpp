@@ -513,6 +513,7 @@ TEST_CASE("game audio: a piece that is not there never takes the place of one th
         Recorder r;
         r.missing = {two};
         audio::GameAudio game(r, pick_second);  // the screen would choose the missing one
+        game.set_stand_ins(true);
         game.follow_screen(battle ? "tactical" : "galaxy-map");
         CHECK(r.started == std::vector<int>{three});
         for (int n = 0; n < 6; ++n) {
@@ -524,5 +525,17 @@ TEST_CASE("game audio: a piece that is not there never takes the place of one th
         game.next_track();
         CHECK(r.started.size() == 7);  // no other one: it goes on
         CHECK(game.current_track() != 0);
+    }
+}
+
+TEST_CASE("game audio: Classic keeps its choice, also when that piece is missing (#2168)", "[audio][classic]") {
+    for (const bool battle : {false, true}) {
+        CAPTURE(battle);
+        const int two = battle ? 5 : 2;
+        Recorder r;
+        r.missing = {two};
+        audio::GameAudio game(r, pick_second);
+        game.follow_screen(battle ? "tactical" : "galaxy-map");
+        CHECK(r.started == std::vector<int>{two});
     }
 }

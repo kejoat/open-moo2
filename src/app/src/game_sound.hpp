@@ -146,8 +146,14 @@ public:
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
     [[nodiscard]] bool has_track(audio::TrackId track) const override {
-        return own_entry(true, track) != nullptr || original_track(track, false).has_value();
+        if (original_track(track, false).has_value()) {
+            return true;
+        }
+        const auto* const entry = own_entry(true, track);  // a listed file may be gone since the look
+        return entry != nullptr && entry->open().sound != nullptr;
     }
+    // Whether this is the sound of the Remake, not that of Classic.
+    [[nodiscard]] bool remake() const noexcept { return system_.voices > kClassicVoices; }
     bool play_effect(std::uint8_t entry, int pitch) override { return play(entry, pitch, nullptr); }
     bool play_effect_at(std::uint8_t entry, int pitch, const audio::EffectPlace& place) override {
         return play(entry, pitch, &place);
@@ -218,6 +224,7 @@ private:
     bool asking_ = false;   // the server is being tried
     bool refused_ = false;  // Linux: music found no device, so the server is asked for
     bool own_changed_ = false;  // the files in place of the sounds changed while the connection was dead
+    bool no_device_ = false;    // the connection counts as dead only because music found no device
     std::unique_ptr<audio::VolumeSink> music_sink_;
     std::vector<std::unique_ptr<audio::VolumeSink>> effect_sinks_{};  // one for each voice
     std::size_t next_effect_ = 0;

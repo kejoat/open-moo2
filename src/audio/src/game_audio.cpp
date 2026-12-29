@@ -339,7 +339,8 @@ std::optional<MusicPlan> GameAudio::plan(MusicCue cue, int theme) {
     }
     std::optional<MusicPlan> planned = plan_music(cue, theme, pick_);
     const bool few = cue == MusicCue::background || cue == MusicCue::combat;
-    if (planned && few && !backend_.has_track(planned->track)) {  // not in this copy of the game: the next one
+    if (planned && few && stand_ins_ &&
+        !backend_.has_track(planned->track)) {  // not in this copy of the game: the next one
         const std::vector<TrackId> others = cue == MusicCue::background
                                                 ? other_pieces(kBackgroundFirst, kBackgroundCount, planned->track)
                                                 : other_pieces(kCombatFirst, kCombatCount, planned->track);
@@ -355,7 +356,7 @@ std::vector<TrackId> GameAudio::other_pieces(TrackId first, TrackId count, Track
     std::vector<TrackId> out;
     for (unsigned i = 0; i < static_cast<unsigned>(count); ++i) {
         const auto track = static_cast<TrackId>(first + (from + i) % static_cast<unsigned>(count));
-        if (track != of && backend_.has_track(track)) {
+        if (track != of && (!stand_ins_ || backend_.has_track(track))) {
             out.push_back(track);
         }
     }
@@ -386,7 +387,7 @@ void GameAudio::next_track() {
     if ((everyday && !all_tracks_) || cue_ == MusicCue::combat) {
         const TrackId first = everyday ? kBackgroundFirst : kCombatFirst;
         const TrackId count = everyday ? kBackgroundCount : kCombatCount;
-        // Only another one that can be played; without one the running piece goes on.
+        // Another one; with stand-ins only one that can be played, and without one the running piece goes on.
         const std::vector<TrackId> others = other_pieces(first, count, track_);
         next.track = others.empty() ? TrackId{0} : others[pick_(static_cast<unsigned>(others.size()))];
     } else {
