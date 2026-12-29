@@ -5,9 +5,11 @@
 // It is kept as a small text file of our own, not in the original's format.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 
@@ -17,6 +19,8 @@ struct LastRace {
     std::uint8_t picture = 0;                     // the race whose picture it has, 0..12
     std::array<std::int8_t, kPickBytes> picks{};  // as CustomRace::to_picks
     std::string name{};                           // in the letters of the game's fonts, may be empty
+    // In the file: the language of the data whose fonts these are (#2149). Nothing = an older file, or Classic.
+    std::optional<DataLanguage> letters{};
     friend bool operator==(const LastRace&, const LastRace&) = default;
 };
 

@@ -22,6 +22,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/save/person_numbers.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/audience_view.hpp"
@@ -168,6 +169,12 @@ public:
     [[nodiscard]] std::optional<bool> done(const Session& session);
     // Sits down: the answer with the copy. For sit_down_far().
     [[nodiscard]] Expected<Answer, std::string> sit();
+    // The names of the computer that decides are in the signs of `there`, his in those of `here` (#2149): what he sends
+    // from now on goes in the signs of `there`. Nothing = that computer has not said it, they go as they are.
+    void set_letters(std::optional<DataLanguage> there, DataLanguage here) noexcept {
+        there_ = there.value_or(here);
+        here_ = here;
+    }
 
     // The number of the last request that was answered.
     [[nodiscard]] std::uint32_t number() const noexcept { return number_; }
@@ -182,6 +189,7 @@ private:
     Line line_;
     sim::PlayerId person_;
     std::uint32_t number_ = 0;
+    DataLanguage there_ = DataLanguage::english, here_ = DataLanguage::english;  // set_letters
     bool lost_ = false;  // a request got no answer: nobody knows whether it was carried out, so he sits down anew
     bool away_ = false;  // the last answer to `sit`
 };
@@ -247,14 +255,19 @@ private:
     std::map<sim::PlayerId, Chair> chairs_{};
 };
 
-// A copy on its way: the game and, when he sits down, what stands beside it.
+// A copy on its way: the game and, when he sits down, what stands beside it. `letters`: the language of its names
+// (names_written).
 [[nodiscard]] Expected<std::vector<std::uint8_t>, std::string> copy_to_bytes(
-    const save::SaveFile& copy, const std::optional<save::Sidecar>& beside = std::nullopt);
+    const save::SaveFile& copy, const std::optional<save::Sidecar>& beside = std::nullopt,
+    std::optional<DataLanguage> letters = std::nullopt);
 struct ReceivedCopy {
     save::SaveFile game{};
     save::Sidecar beside{};
 };
-[[nodiscard]] Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t> bytes);
+// `letters`: the language of the open data here, into whose signs the names go; whoever shows the copy gives it.
+// `beside` still says the language they came in.
+[[nodiscard]] Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t> bytes,
+                                                                  std::optional<DataLanguage> letters = std::nullopt);
 
 // The numbers of all people at other computers, as lines of a save, and back after loading (Session::person_numbers).
 [[nodiscard]] std::vector<std::string> person_number_lines(const Session& session);

@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_changes.hpp"
 
@@ -152,6 +153,9 @@ struct Sidecar {
     // Remake save only: the number of the turn's calculation the game has run by (`turns`, sim::kTurnCalculation);
     // 0 = from before the key, or an older program has played on since.
     std::uint32_t turn_calculation = 0;
+    // Remake save only: the language of the data in whose signs the names of this game are written (`names`, #2149);
+    // nothing = the save does not say it.
+    std::optional<DataLanguage> names_language{};
     std::shared_ptr<const KeptParts> kept{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};

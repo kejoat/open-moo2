@@ -894,6 +894,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     }
     sc.moved_settings = session.game_is_remake() ? kMovedSettings : 0;
     sc.turn_calculation = session.game_is_remake() ? session.recount_owed.value_or(sim::kTurnCalculation) : 0;
+    sc.names_language = names_written(session);
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
@@ -1353,6 +1354,9 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
     session.recount_owed = save::recount_owed(*save_read);
+    // Only a save of the Remake says it, or its recording.
+    session.names_in =
+        save_read->remake && save_read->sidecar ? names_in_save(*save_read->sidecar) : std::optional<DataLanguage>{};
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
     // A game from an original save, or a Remake save of before the log, starts with an empty log (#293).
@@ -1389,13 +1393,6 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     if (!session.assets) {
         open_assets(session);
     }
-    // As the original does it, in both modes: every place that shows a leader reads the title from the game.
-    if (const auto pool = content::load_leader_pool(*session.files, session.assets->language()); !pool) {
-        OPENMOO2_LOG_WARN("app", "{}: the leaders keep the titles of the save: {}", options.load, pool.error());
-    } else if (const std::size_t n = save::set_leader_titles(*save, *pool); n != 0) {
-        OPENMOO2_LOG_INFO("app", "{}: {} leader titles taken from the data's language {}", options.load, n,
-                          session.assets->language());
-    }
     if (session.sidecar && save::game_mode(*save) == save::GameMode::hotseat) {
         save::read_before_orders(*save, session.sidecar->before_orders);
         if (!session.sidecar->before_orders.empty()) {  // a recording can begin with this game (#1993)
@@ -1404,12 +1401,22 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
             as_read = std::move(noted);
         }
     }
+    const auto names_read = session.names_in;
+    turn_loaded_game(session, *save);
+    // As the original does it, in both modes: every place that shows a leader reads the title from the game.
+    if (const auto pool = content::load_leader_pool(*session.files, session.assets->language()); !pool) {
+        OPENMOO2_LOG_WARN("app", "{}: the leaders keep the titles of the save: {}", options.load, pool.error());
+    } else if (const std::size_t n = save::set_leader_titles(*save, *pool); n != 0) {
+        OPENMOO2_LOG_INFO("app", "{}: {} leader titles taken from the data's language {}", options.load, n,
+                          session.assets->language());
+    }
     // as_read is in place only while the replay loads its recording; then the adjusted copy stays.
     session.in_game = true;
     session.save = save;
     session.save_name = options.load;
     session.viewer = state->current_player;
     session.save = as_read;
+    const auto names_now = std::exchange(session.names_in, names_read);
     session.replay.load(session, session.sidecar ? std::span<const std::uint8_t>{session.sidecar->replay}
                                                  : std::span<const std::uint8_t>{});
     if (session.sidecar) {
@@ -1418,6 +1425,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     session.save = save;
     forget_lost_waits(session, nullptr);  // a save from before #2073 may hold plans of lost colonies
     forget_lost_scouts(session);
+    session.names_in = names_now;
     if (const auto width = save::fleet_panel_width(*save)) {
         *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
     }
