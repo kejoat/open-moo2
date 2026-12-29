@@ -267,3 +267,47 @@ TEST_CASE("lost press: stations of a campaign (#1507)", "[ui][lost-press]") {
         },
         {.acts = [&acts] { return acts; }});
 }
+
+TEST_CASE("campaign list: the light and Enter are at the button of Tab or at the line, never at both (#2459)",
+          "[ui][campaign]") {
+    Started started;
+    CampaignListScreen list = make(started, 4);
+    (void)list.handle(key(Key::down));
+    (void)list.handle(key(Key::down));
+    const auto line = [&list] { return list.mark_fields().chosen; };
+    const auto on_row = line();
+    REQUIRE(on_row);
+    const render::Rect back = campaign_button_rect(1);
+    const auto to_back = [&] {
+        for (int n = 0; n < 6 && line() != back; ++n) {
+            (void)list.handle(key(Key::tab));
+        }
+        REQUIRE(line() == back);
+    };
+    to_back();
+    CHECK(list.handle(key(Key::enter)).kind == Transition::Kind::pop);
+    CHECK_FALSE(started.what);
+
+    // Whatever leaves the button gives the light back to the line, and Enter starts that campaign.
+    const auto starts = [&](std::size_t campaign) {
+        CHECK(line() != back);
+        started.what.reset();
+        (void)list.handle(key(Key::enter));
+        CHECK(started.what == std::pair<std::size_t, std::size_t>{campaign, 1});
+    };
+    (void)list.handle(key(Key::down));
+    starts(3);
+    to_back();
+    (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_row_rect(2)));
+    CHECK(line() == on_row);
+    starts(2);
+    to_back();
+    (void)list.handle(mouse(InputEvent::Type::mouse_move, campaign_level_rect(1)));
+    starts(2);
+    // A hand that rests while the picture gets another size is no movement.
+    to_back();
+    InputEvent rests = mouse(InputEvent::Type::mouse_move, campaign_level_rect(1));
+    rests.rests = true;
+    (void)list.handle(rests);
+    CHECK(line() == back);
+}
