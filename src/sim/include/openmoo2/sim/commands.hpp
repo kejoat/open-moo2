@@ -74,9 +74,10 @@ struct KeptDesign {
 // number a ship has, the number in its name and whether one is left all follow the clicks.
 struct ShipClick {
     enum class Kind : std::uint8_t {
-        made,      // the item `item` was put into the list
-        out,       // the ship of the `number`-th `made` click (from 0) was taken out again
-        refit_out  // ship `number`, refitted on this visit, was taken out and is lost
+        made,       // the item `item` was put into the list
+        out,        // the ship of the `number`-th `made` click (from 0) was taken out again
+        refit_out,  // ship `number`, refitted on this visit, was taken out and is lost
+        refit_lost  // the same ship fell out of the list behind a moved pair: 1.31 leaves it under refit in no list
     };
     Kind kind = Kind::made;
     std::int16_t item = 0;
@@ -586,7 +587,8 @@ struct MovePlan {
 // The text form of a command, one line, for logs, the sidecar journal and --order:
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>
 //     behind it, four words each: refit ..., ship-kept ..., and in Classic the clicks: ship-new <code> <place 0..7>
-//     <design or ->, ship-out <which ship-new> 0 0, refit-out <ship> 0 0 (docs/design/commands.md)
+//     <design or ->, ship-out <which ship-new> 0 0, refit-out <ship> 0 0, refit-lost <ship> 0 0
+//     (docs/design/commands.md)
 //   jobs <player> <colony> <pop> <job 0..2>     research <player> <field> <app>
 //   send <player> <colony> <pop> <target colony> <job -1..2> <count>
 //   sell <player> <colony> <building 1..48>

@@ -346,13 +346,15 @@ TEST_CASE("person numbers: every kind of order with a number is translated (#172
     queue.items = {-105, 7, -10, -50, -2, -1, -1};
     queue.clicks = {{.item = -50, .place = 3},
                     {.kind = sim::ShipClick::Kind::out, .number = 0},
-                    {.kind = sim::ShipClick::Kind::refit_out, .number = 5}};
+                    {.kind = sim::ShipClick::Kind::refit_out, .number = 5},
+                    {.kind = sim::ShipClick::Kind::refit_lost, .number = 6}};
     const auto list = std::get<sim::SetBuildQueue>(text(queue).order);
     CHECK(list.colony == 203);
     CHECK(list.items == std::array<std::int16_t, 7>{-205, 7, -10, -50, -2, -1, -1});
     CHECK(list.refits.front().ship == 105);
     CHECK(list.clicks[1].number == 0);  // counts the clicks of the order
     CHECK(list.clicks[2].number == 105);
+    CHECK(list.clicks[3].number == 106);
     const auto move = std::get<sim::MoveShips>(text(sim::MoveShips{.ships = {9, 4}, .star = 6}).order);
     CHECK(move.ships == std::vector<std::uint16_t>{104, 109});  // ascending: his numbers decide nothing
     CHECK(move.star == 6);
