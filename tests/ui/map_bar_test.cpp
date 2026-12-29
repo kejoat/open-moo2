@@ -534,6 +534,9 @@ TEST_CASE("long bar: every letter of the words is whole and stands by itself", "
                     }
                 }
             }
+            // As wide as in the game's own picture on every button; the new words are between their neighbours.
+            constexpr std::array<std::int32_t, ui::kLongBar> kWide{62, 62, 49, 49, 61, 51, 35, 53};
+            CHECK(std::abs(last - first + 1 - kWide.at(k)) <= 1);
             CHECK(first - lines[end] >= 4);
             CHECK(lines[end + 1] - last >= 4);
         }
