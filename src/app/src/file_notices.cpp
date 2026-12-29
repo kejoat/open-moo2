@@ -247,13 +247,52 @@ static std::string folder_in_a_sentence(const std::filesystem::path& folder, std
     return text;
 }
 
+// The sentence for a data folder whose path is only too long (#2150); else empty.
+static std::string long_data_folder_text(const std::filesystem::path& folder, bool named, Language language) {
+    const bool de = language == Language::german;
+    // Windows calls such a folder "not there".
+    std::error_code length;
+    (void)std::filesystem::is_directory(folder, length);
+    if (folder.empty() || !path_too_long(folder, kShortFolderPath, length)) {
+        return {};
+    }
+    const std::string_view system = kNamesAreText ? (de ? "Windows" : "this Windows") : (de ? "System" : "this system");
+    // A folder nobody has named may never have held data: nothing is said about an import not needed.
+    if (!named) {
+        return std::format("{} {}",
+                           de ? std::format("Der Pfad des Ordners für die Spieldaten ist zu lang für dieses {}, "
+                                            "dorthin lässt sich nichts importieren.",
+                                            system)
+                              : std::format("The path of the folder for the game data is too long for {}, nothing "
+                                            "can be imported there.",
+                                            system),
+                           long_path_advice(language));
+    }
+    return std::format("{} {} {}",
+                       de ? std::format("Der Pfad deiner Spieldaten ist zu lang für dieses {}.", system)
+                          : std::format("The path of your game data is too long for {}.", system),
+                       long_path_advice(language),
+                       de ? "Starte dann neu: Du brauchst keinen Import." : "Then start again: you need no import.");
+}
+
 std::optional<std::string> no_data_screen_text(const Options& options, Language language) {
     if (run_by_machine(options)) {
         return std::nullopt;
     }
     std::string folder = "?";
     try {
-        folder = folder_in_a_sentence(data_folder(options), 100);  // the hint below stays free
+        const std::filesystem::path dir = data_folder(options);
+        folder = folder_in_a_sentence(dir, 100);  // the hint below stays free
+        // Classic keeps its sentence, as on the import screen.
+        if (const std::string too_long = options.presentation != Presentation::classic
+                                             ? long_data_folder_text(dir, !options.data_dir.empty(), language)
+                                             : std::string{};
+            !too_long.empty()) {
+            return std::format(
+                "{}\n\n{}\n\n{}",
+                language == Language::german ? "Das Spiel kann nicht starten." : "The game cannot start.", too_long,
+                folder);
+        }
     } catch (const content::ImportError& e) {
         OPENMOO2_LOG_DEBUG("app", "no data folder to name: {}", e.what());
     }
@@ -275,29 +314,9 @@ std::optional<std::string> no_data_screen_text(const Options& options, Language 
 std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language,
                                     bool tells_length) {
     const bool de = language == Language::german;
-    // Windows calls a folder "not there" when its path is only too long (#2150).
-    std::error_code length;
-    (void)std::filesystem::is_directory(folder, length);
-    if (tells_length && path_too_long(folder, kShortFolderPath, length)) {
-        const std::string_view system =
-            kNamesAreText ? (de ? "Windows" : "this Windows") : (de ? "System" : "this system");
-        // A folder nobody has named may never have held data: nothing is said about an import not needed.
-        if (!named) {
-            return std::format("{} {}",
-                               de ? std::format("Der Pfad des Ordners für die Spieldaten ist zu lang für dieses {}, "
-                                                "dorthin lässt sich nichts importieren.",
-                                                system)
-                                  : std::format("The path of the folder for the game data is too long for {}, nothing "
-                                                "can be imported there.",
-                                                system),
-                               long_path_advice(language));
-        }
-        return std::format(
-            "{} {} {}",
-            de ? std::format("Der Pfad deiner Spieldaten ist zu lang für dieses {}.", system)
-               : std::format("The path of your game data is too long for {}.", system),
-            long_path_advice(language),
-            de ? "Starte dann neu: Du brauchst keinen Import." : "Then start again: you need no import.");
+    if (std::string text = tells_length ? long_data_folder_text(folder, named, language) : std::string{};
+        !text.empty()) {
+        return text;
     }
     std::error_code ec;
     const bool there = std::filesystem::status(folder, ec).type() != std::filesystem::file_type::not_found;
