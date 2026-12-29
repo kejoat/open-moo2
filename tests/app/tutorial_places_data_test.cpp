@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cstdlib>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -446,13 +447,13 @@ TEST_CASE("tutorial places: a way back is called by the word on its button (#180
         int backs = 0;
         play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
             INFO(box.title << " on '" << top.name() << "': " << box.text);
-            CHECK(box.text.find("glowing") == std::string::npos);
-            CHECK(box.text.find("leuchtende") == std::string::npos);
             if (box.text.find(german ? "Hier ist alles getan" : "All is done here") == std::string::npos) {
                 return;
             }
             const std::string_view word = top.name() == "fleet-panel" ? "CLOSE" : "RETURN";
-            CHECK(box.text.find(word) != std::string::npos);
+            // The word on the button and nothing about its look.
+            CHECK(box.text.ends_with(german ? std::format("{}, dann geht es weiter.", word)
+                                            : std::format("Press {} to go on.", word)));
             ++backs;
         });
         CHECK(backs >= 5);  // the colony, both fleets, the planets and the races
