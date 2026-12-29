@@ -755,6 +755,28 @@ TEST_CASE("keys: a key the player has chosen goes before the program's own on th
     CHECK(ui::comfort_action("galaxy-map", *fleet, ComfortFeatures{}) == ui::ComfortAction::next_fleet);
 }
 
+// #2223: F1 explains a settings page; a quick save put on it must not take it there.
+TEST_CASE("keys: F1 stays the help of a settings page when another action has the key (#2223)", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("help")] = {KeyChord{}, KeyChord{}};
+    keys.keys[action("quick_save")] = {key_f(1), KeyChord{}};
+    const auto meant = [&keys](std::string_view screen, const ui::InputEvent& pressed) {
+        const auto bound = ui::apply_key_bindings(screen, pressed, keys);
+        REQUIRE(bound);
+        return ui::comfort_action(screen, *bound, ComfortFeatures{});
+    };
+    const auto on_page = ui::apply_key_bindings("settings", f(1), keys);
+    REQUIRE(on_page);
+    CHECK(on_page->number == 1);
+    CHECK_FALSE(meant("settings", f(1)));
+    CHECK(meant("galaxy-map", f(1)) == ui::ComfortAction::quick_save);
+    // Shift + F1 is not the help key: it does what the player has put on it.
+    keys.keys[action("quick_save")] = {key_f(1, true), KeyChord{}};
+    ui::InputEvent shifted = f(1);
+    shifted.shift = true;
+    CHECK(meant("settings", shifted) == ui::ComfortAction::quick_save);
+}
+
 TEST_CASE("keys: the cell that waits for its key stays in sight", "[ui][keys]") {
     ui::KeyPageScreen page(nullptr, KeyBindings{}, Language::english, [](const KeyBindings&) {});
     const render::Rect cell = ui::key_page_cell_rect(0, 0);
