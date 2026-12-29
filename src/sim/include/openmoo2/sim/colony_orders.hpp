@@ -24,6 +24,10 @@ namespace openmoo2::sim {
 // `state.movement_shell`; without them a trip through one is counted as if it were not there.
 void release_held_interdiction(TurnState& state, const TurnRules& rules, int colony);
 
+// Counts the turns left of all ships under way anew, except those of `owner`, as the sale of building 45 does. The
+// nebulae as above.
+void count_turns_of_others(TurnState& state, const TurnRules& rules, int owner);
+
 // The choice about the conquered people of a colony: while it is open (as after the conquest, and again as long as they
 // are killed), and whether the empire's government lets the player kill them.
 [[nodiscard]] bool conquered_choice_open(const EconomyState& economy, int colony);
