@@ -191,6 +191,9 @@ constexpr std::array<FontLetter, 12> kOwnSigns{{{'#', 0xCA},
                                                 {'{', 0xD3},
                                                 {'|', 0xD4},
                                                 {'}', 0xD5}}};
+// The codes of six of them until 2026-12-29: a game of before may have one in a name. The other six are letters.
+constexpr std::array<FontLetter, 6> kOlderSigns{
+    {{'#', 0xA3}, {'$', 0xA4}, {'&', 0xA6}, {'<', 0xBC}, {'=', 0xBD}, {'>', 0xBE}}};
 // The two signs of the Spanish fonts below 0xC0 get such a code, too, in a name for other data. `sign` = what is drawn.
 struct LowSign {
     char sign;
@@ -232,6 +235,17 @@ std::uint8_t letter_of_code(std::uint8_t code) noexcept {
     return letter ? code : std::uint8_t{0};
 }
 
+// The sign that stands on this free code, else 0.
+char own_sign_of(std::uint8_t code) noexcept {
+    for (const std::span<const FontLetter> signs :
+         {std::span<const FontLetter>{kOwnSigns}, std::span<const FontLetter>{kOlderSigns}}) {
+        if (const auto own = std::ranges::find(signs, code, &FontLetter::latin1); own != signs.end()) {
+            return own->sign;
+        }
+    }
+    return '\0';
+}
+
 // What the fonts draw for a letter they do not have: the one without its accent.
 char plain_letter(std::uint8_t latin1) noexcept {
     const auto low = std::ranges::find(kLowSigns, latin1, &LowSign::latin1);
@@ -265,10 +279,13 @@ std::span<const FontLetter> font_letters(DataLanguage language) noexcept {
 
 FontSet with_own_signs(FontSet fonts, const FontSet& english) {
     for (std::size_t f = 0; f < fonts.faces.size(); ++f) {
-        for (const FontLetter& own : kOwnSigns) {
-            const auto from = static_cast<std::uint8_t>(own.sign);
-            fonts.faces[f].glyphs[own.latin1] = english.faces[f].glyphs[from];
-            fonts.faces[f].advance[own.latin1] = english.faces[f].advance[from];
+        for (const std::span<const FontLetter> signs :
+             {std::span<const FontLetter>{kOwnSigns}, std::span<const FontLetter>{kOlderSigns}}) {
+            for (const FontLetter& own : signs) {
+                const auto from = static_cast<std::uint8_t>(own.sign);
+                fonts.faces[f].glyphs[own.latin1] = english.faces[f].glyphs[from];
+                fonts.faces[f].advance[own.latin1] = english.faces[f].advance[from];
+            }
         }
     }
     return fonts;
@@ -299,8 +316,8 @@ std::string turned_name(std::string_view codes, DataLanguage from, DataLanguage 
         auto meant = static_cast<std::uint8_t>(c);
         if (const auto letter = std::ranges::find(had, c, &FontLetter::sign); letter != had.end()) {
             meant = letter->latin1;
-        } else if (const auto own = std::ranges::find(kOwnSigns, meant, &FontLetter::latin1); own != kOwnSigns.end()) {
-            meant = static_cast<std::uint8_t>(own->sign);
+        } else if (const char own = own_sign_of(meant); own != '\0') {
+            meant = static_cast<std::uint8_t>(own);
         } else if (const std::uint8_t kept = letter_of_code(meant); kept != 0) {
             meant = kept;
         }
@@ -328,10 +345,8 @@ std::string name_for_original(std::string_view codes, DataLanguage language) {
         }
         const std::uint8_t letter = letter_of_code(code);
         const auto sign = std::ranges::find(letters, letter, &FontLetter::latin1);
-        const auto own = std::ranges::find(kOwnSigns, code, &FontLetter::latin1);
-        c = own != kOwnSigns.end()  ? own->sign
-            : sign != letters.end() ? sign->sign
-                                    : plain_letter(letter != 0 ? letter : code);
+        const char own = own_sign_of(code);
+        c = own != '\0' ? own : sign != letters.end() ? sign->sign : plain_letter(letter != 0 ? letter : code);
     }
     return out;
 }
@@ -357,13 +372,13 @@ std::string font_text_to_utf8(std::string_view codes, DataLanguage language) {
             continue;
         }
         const auto letter = std::ranges::find(letters, c, &FontLetter::sign);
-        const auto own = std::ranges::find(kOwnSigns, b, &FontLetter::latin1);
+        const char own = own_sign_of(b);
         if (letter != letters.end()) {
             add_latin1(out, letter->latin1);
         } else if (const std::uint8_t kept = letter_of_code(b); kept != 0) {
             add_latin1(out, kept);  // composed (with_composed_umlauts), or of other data (turned_name)
-        } else if (own != kOwnSigns.end()) {
-            out += own->sign;
+        } else if (own != '\0') {
+            out += own;
         } else if (b < 0x20 || b == 0x7F) {
             out += ' ';
         } else {

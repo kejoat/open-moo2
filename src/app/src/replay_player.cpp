@@ -203,6 +203,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
 void ReplayPlayer::find_parts() {
     turn_ends_.clear();
     parts_.assign(1, Part{.has_start = true, .by = read_replay_program(record_.version)});
+    parts_.front().language = record_.language;
     parts_.front().foreign = foreign(parts_.front().by, record_.rules_hash, record_.language, shadow_);
     const auto rules_in = [](const std::vector<std::string>& options) {
         return sim::read_saved_options(sim::rule_option_registry(), options);
@@ -229,6 +230,7 @@ void ReplayPlayer::find_parts() {
                               .has_start = !part->start.empty(),
                               .stardate = entry.stardate,
                               .by = by,
+                              .language = part->language,
                               .foreign = foreign(by, part->rules_hash, part->language, shadow_),
                               .options = std::move(options),
                               .tables = part->tables.value_or(parts_.back().tables)});
@@ -539,6 +541,11 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             }
             bool same = start->image == replay_image(now);
             if (!same && save::mend_links(now, false) != 0) {  // put right when it was loaded (#1386)
+                same = start->image == replay_image(now);
+            }
+            if (!same && part.language != next.language && part.language < kDataLanguages &&
+                next.language < kDataLanguages) {  // its names were turned over (#2149)
+                turn_names(now, static_cast<DataLanguage>(part.language), static_cast<DataLanguage>(next.language));
                 same = start->image == replay_image(now);
             }
             if (!same) {

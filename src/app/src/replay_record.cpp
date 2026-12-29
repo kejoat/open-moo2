@@ -674,7 +674,7 @@ void ReplayRecorder::take_over(const Session& session) {
 void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
     save::SaveFile game = *session.save;
     (void)save::mend_links(game, false);  // the file as it was read may name what is not there; nobody plays that
-    if (session.names_in) {               // and has its names in the signs of other data (#2149)
+    if (session.names_in && session.program_is_remake()) {  // its names are in other signs (#2149); Classic keeps them
         turn_names(game, *session.names_in, names_language(session));
     }
     const ReplayBytes image = replay_image(game);

@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/names.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
@@ -30,20 +31,31 @@ std::string data_name(const Session& session, std::string_view codes) {
 }
 
 std::optional<DataLanguage> names_written(const Session& session) {
-    if (session.game_is_classic()) {
+    if (session.game_is_classic() || session.names_unknown) {
         return std::nullopt;
     }
     return session.names_in ? session.names_in : session.assets ? std::optional{names_language(session)} : std::nullopt;
 }
 
-std::optional<DataLanguage> names_in_save(const save::Sidecar& beside) {
-    if (beside.names_language || beside.replay.empty()) {
-        return beside.names_language;
+std::optional<DataLanguage> names_in_save(const save::Sidecar& beside, std::string_view origin) {
+    // The recording of a game that was taken over from the original says only who took it over.
+    if (beside.names_language || beside.names_unknown || beside.replay.empty() || origin != save::kOriginNewGame) {
+        return beside.names_unknown ? std::nullopt : beside.names_language;
     }
     // A save from before the mark, or one an older program has played on with.
     const auto read = parse_replay(beside.replay);
     if (!read) {
         return std::nullopt;  // the recorder says why
+    }
+    // One that was switched on later knows nothing of the time before it.
+    constexpr std::uint32_t kFirstStardate = 35000;
+    ReplayBytes image(read->record.tables.image_size, 0);
+    if (!apply_replay_patch(image, read->record.start)) {
+        return std::nullopt;
+    }
+    const auto begun = save::parse_save(image, "recording", read->record.tables.layout());
+    if (!begun || save::full_stardate(*begun) != kFirstStardate) {
+        return std::nullopt;
     }
     const std::uint32_t language = read->record.language;
     const bool one = std::ranges::all_of(read->record.entries, [language](const ReplayEntry& e) {

@@ -149,6 +149,7 @@ Expected<std::vector<std::uint8_t>, std::string> copy_to_bytes(const save::SaveF
         return Unexpected<std::string>{save.error().message};
     }
     save->names_language = letters ? letters : save->names_language;
+    save->names_unknown = !save->names_language;  // his program must not take it for its own language
     auto bytes = save::serialize_remake_save(*save, "copy");
     if (!bytes) {
         return Unexpected<std::string>{bytes.error().message};

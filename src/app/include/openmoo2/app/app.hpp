@@ -364,6 +364,9 @@ struct Session {
     // The names of `save` are in the signs of the data of this language, not in those of the open data (#2149): only
     // in Classic, and while a game is loaded. Else nothing.
     std::optional<DataLanguage> names_in{};
+    // Nobody knows in the signs of which data the names of this game are (a save of the original, an older one of the
+    // Remake whose recording does not prove it): they are never turned over, and no save of it claims to know.
+    bool names_unknown = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
     // The announcement of an invader wave, shown before the news: their room or the clip.
@@ -442,6 +445,7 @@ struct Session {
         windows_held = false;
         recount_owed.reset();
         names_in.reset();
+        names_unknown = false;
         council_winner = -1;
         pending_effects.clear();
         game_end.reset();
@@ -728,7 +732,8 @@ struct NewGameChoices {
     std::uint8_t banner = 0;
     // The 31 pick bytes of a custom race (the custom race screen's result); empty for a premade race.
     std::optional<std::array<std::int8_t, sim::kPickBytes>> custom_picks{};
-    std::string custom_name{};  // the name typed for a custom race, may be empty; counts only with custom_picks
+    std::string custom_name{};   // the name typed for a custom race, may be empty; counts only with custom_picks
+    bool names_unknown = false;  // the names come from such a game (Session::names_unknown), of a campaign's last map
 };
 
 // A new game: generates the galaxy of `settings` for the human's choices with the C++ generator and returns its galaxy

@@ -350,6 +350,7 @@ std::string sit_down_far(Session& session) {
     // older state of the game, in which his numbers mean something else.
     const bool new_here = !session.save || answer->first_time;
     const auto letters_there = copy->beside.names_language;
+    session.names_unknown = !letters_there;
     session.door->set_letters(letters_there, names_language(session));
     session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
     session.viewer = person;

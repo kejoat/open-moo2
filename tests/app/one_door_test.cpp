@@ -368,6 +368,7 @@ TEST_CASE("one door: a person with data of another language sees and gives the s
     app::Session& guest = t.player(1);
     REQUIRE(app::sit_down_far(guest).empty());
     CHECK(app::data_name(guest, guest.save->players[1].leader) == "No#1 Müll");
+    CHECK_FALSE(guest.names_unknown);
     const auto ship = std::ranges::find_if(
         guest.save->ships, [](const save::Ship& s) { return s.owner == 1 && s.mode == 0 && s.raw[kShipKind] == 0; });
     REQUIRE(ship != guest.save->ships.end());
@@ -389,6 +390,18 @@ TEST_CASE("one door: a person with data of another language sees and gives the s
     CHECK(t.host->scouts[0].name == scout_name(t.host->save->ships[of_game].name));
     guest.door->keep(guest);  // the copy's lines come back in his signs
     CHECK(guest.scouts[0].name == scout_name(guest.save->ships[his].name));
+    // A game whose language nobody knows: his program does not know it either, and nothing is turned over.
+    t.host->names_unknown = true;
+    const auto copy = app::copy_to_bytes(*t.host->save, app::make_sidecar(*t.host), app::names_written(*t.host));
+    REQUIRE(copy.has_value());
+    const auto got = app::copy_from_bytes(*copy, DataLanguage::german);
+    REQUIRE(got.has_value());
+    CHECK(got->beside.names_unknown);
+    CHECK_FALSE(got->beside.names_language.has_value());
+    CHECK(got->game.players[1].leader == t.host->save->players[1].leader);
+    REQUIRE(app::sit_down_far(guest).empty());
+    CHECK(guest.names_unknown);
+    CHECK_FALSE(app::names_written(guest).has_value());
 }
 
 // The numbers go into the save of the game, and whoever comes back after loading finds the same ones.

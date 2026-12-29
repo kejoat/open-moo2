@@ -23,7 +23,8 @@ namespace openmoo2::app {
 struct CampaignSeat {
     std::string ruler{};  // in the game's characters
     int banner = 0;
-    std::string race_name{};  // of an own race
+    std::string race_name{};     // of an own race
+    bool names_unknown = false;  // of a map before (Session::names_unknown)
 };
 
 // Called when nothing is left to ask: the campaign as it is played, the run at its first station, and who plays.
