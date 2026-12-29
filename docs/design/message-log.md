@@ -147,7 +147,8 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 
 Key **Shift + T** on the galaxy map (switch `run_turns`, off at first since S132, page Gameplay; with it off Shift + T does nothing in the Remake, and in Classic it ends the turn like T, as in the original) ends
 turns one after the other. A box in the original's help-box look (turn, how far, "press any key or click to stop") stands
-over the map between the turns; **any key or click** ends the run.
+over the map from the first turn to the last; **any key or click** ends the run. Inside, the box closes for each turn; no picture is shown then,
+so the player sees it all the time (`between_run_turns`, #2449).
 
 It **stops before anything wants the player**, with a note on the map that says why. The note waits until the map is in
 front again with no further window of the turn to come, so it never covers the council, a battle or a report (#523):
