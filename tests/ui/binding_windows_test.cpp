@@ -648,7 +648,7 @@ struct Play {
         for (const std::string& entry : *log) {
             out += entry + ";";
         }
-        if (made.more) {
+        if (made.more && alive()) {  // it may look into the window, which can be gone
             out += made.more();
         }
         return out;
