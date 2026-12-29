@@ -17,6 +17,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/load_screen.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 
 using namespace openmoo2;
 using namespace new_game_walk;
@@ -137,4 +138,60 @@ TEST_CASE("play by keys: new game, a turn, a choice of research, save and load w
     press(game.stack, Key::enter);
     enter_to_map(game.stack, met);
     CHECK(game.session.save->header.stardate_x10 == played);
+}
+
+TEST_CASE("play by keys: Enter alone declares no war on the races screen (#2335, needs MOO2_LBX_DIR)",
+          "[app][newgame][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Menu game(dir, save::SidecarMode::modern);
+    game.options.headless = true;
+    press(game.stack, Key::character, 'n');
+    REQUIRE(game.stack.top()->name() == "new-game-options");
+    mark(game.stack, 9);  // ACCEPT, the options as shown
+    press(game.stack, Key::enter);
+    REQUIRE(game.stack.top()->name() == "rules");
+    press(game.stack, Key::enter);
+    REQUIRE(game.stack.top()->name() == "race-select");
+    mark(game.stack, 3);
+    press(game.stack, Key::enter);
+    press(game.stack, Key::enter);  // the ruler's name as shown
+    REQUIRE(game.stack.top()->name() == "banner-select");
+    mark(game.stack, 2);
+    press(game.stack, Key::enter);
+    std::vector<std::string> met;
+    enter_to_map(game.stack, met);
+    REQUIRE(game.session.save != nullptr);
+    // The viewer and another empire have met.
+    constexpr std::size_t kMet = 0x584;
+    auto edited = std::make_shared<save::SaveFile>(*game.session.save);
+    const std::size_t me = game.session.viewer;
+    const std::size_t other = me == 0 ? 1 : 0;
+    edited->players[me].raw[kMet + other] = 1;
+    edited->players[other].raw[kMet + me] = 1;
+    game.session.save = std::move(edited);
+    ++game.session.revision;
+    auto races = app::open_diplomacy_screen(game.session);
+    REQUIRE(races.has_value());
+    game.stack.request(ui::Transition::push(std::move(*races)));
+    settle(game.stack);
+    REQUIRE(game.stack.top()->name() == "races");
+    const auto record = [&] { return game.session.save->players[me].raw; };
+    const auto before = record();
+    const auto centre = [](const render::Rect& r) { return render::Point{r.x + r.w / 2, r.y + r.h / 2}; };
+    const auto ask = [&] {
+        click(game.stack, centre(ui::kRacesButtons[2]));  // DECLARE WAR
+        click(game.stack, centre(ui::races_lit_field(0)));
+        REQUIRE(game.stack.top()->name() == "confirm-box");
+    };
+    ask();
+    press(game.stack, Key::enter);  // the mark begins on NO
+    CHECK(game.stack.top()->name() == "races");
+    CHECK(record() == before);
+    ask();
+    press(game.stack, Key::character, 'y');
+    CHECK(game.stack.top()->name() == "races");
+    CHECK_FALSE(record() == before);
 }
