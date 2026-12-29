@@ -7,8 +7,10 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -339,17 +341,19 @@ TEST_CASE("long bar: put together from the painted parts without a hole", "[ui][
 
 namespace {
 
-// The long bar of an even frame whose pixels `colour` gives, with the same picture for every button held down.
-std::shared_ptr<const ui::BarParts> parts_of(auto&& colour) {
+// The long bar of a frame whose pixels `colour` gives; `down` gives those of the buttons held down.
+std::shared_ptr<const ui::BarParts> parts_of(auto&& colour, auto&& down) {
     std::array<std::shared_ptr<const render::Sprite>, ui::kPaintedBar> pressed;
     std::array<render::Point, ui::kPaintedBar> at;
     for (std::size_t k = 0; k < pressed.size(); ++k) {
         at.at(k) = {k < 3 ? 0 : 306, 425};
-        pressed.at(k) = filled({k < 3 ? 239 : 237, 52}, [&, k](std::int32_t x, std::int32_t y) {
-            return colour(x + at.at(k).x, y + at.at(k).y);
-        });
+        pressed.at(k) = filled({k < 3 ? 239 : 237, 52},
+                               [&, k](std::int32_t x, std::int32_t y) { return down(x + at.at(k).x, y + at.at(k).y); });
     }
     return ui::BarParts::from(filled({640, 480}, colour).get(), pressed, at);
+}
+std::shared_ptr<const ui::BarParts> parts_of(auto&& colour) {
+    return parts_of(colour, colour);
 }
 
 // The rows from the first to the last of every dark figure in `area`, figures joined over corners.
@@ -388,33 +392,116 @@ std::vector<std::int32_t> heights_of_figures(const ui::PixelImage& bar, render::
 }  // namespace
 
 TEST_CASE("long bar: the ribs run evenly from joint to joint, whatever the painted ones do", "[ui][galaxy][map_bar]") {
-    // Ribs about as far apart as the painted ones, dark on every fifth column, and in each button one that is far too
-    // bright and one too wide.
-    const auto ribs = [](std::int32_t x, std::int32_t) {
-        const std::int32_t in_button = (x < 300 ? x - 4 : x - 308) % 76;
-        return in_button == 40 ? 28 : in_button >= 50 && in_button < 53 ? 4 : 12 + 3 * (x % 5 != 0);
+    // Each button has ribs as far apart as the painted ones, and one column that is far too bright.
+    struct Ribs {
+        std::int32_t left;
+        double step, first;
+    };
+    constexpr std::array<Ribs, ui::kPaintedBar> kPaintedRibs{{{4, 4.64, 16.0},
+                                                              {82, 4.70, 95.92},
+                                                              {158, 4.67, 171.31},
+                                                              {308, 4.75, 321.55},
+                                                              {384, 4.78, 396.78},
+                                                              {460, 4.62, 473.08}}};
+    const auto ribs = [&](std::int32_t x, std::int32_t) {
+        std::size_t k = 0;
+        while (k + 1 < kPaintedRibs.size() && x >= kPaintedRibs.at(k + 1).left) {
+            ++k;
+        }
+        const Ribs& r = kPaintedRibs.at(k);
+        const double turn = 2 * std::numbers::pi * (x - r.first) / r.step;
+        return x - r.left == 40 ? 28 : static_cast<int>(std::lround(15 - 5 * std::cos(turn)));
     };
     const auto parts = parts_of(ribs);
     REQUIRE(parts);
     const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
-    CAPTURE(width);
     const ui::PixelImage bar = parts->bar(width);
     const ui::LongBar places{width};
     for (std::size_t k = 0; k < ui::kLongBar; ++k) {
         for (const std::int32_t row : {456, 462, 470}) {
-            CAPTURE(k, row);
+            CAPTURE(width, k, row);
+            const auto at = [&](std::int32_t x) { return bar.at(x, row - ui::kBarRow); };
+            std::vector<std::int32_t> dark;
             for (std::int32_t x = places.left(k) + 14; x < places.right(k) - 12; ++x) {
-                CAPTURE(x);
-                const std::int32_t v = bar.at(x, row - ui::kBarRow);
-                CHECK(v >= 9);
-                CHECK(v <= 18);
+                REQUIRE(at(x) <= 22);  // the bright column is nowhere
+                if (at(x) <= 12 && at(x) < at(x - 1) && at(x) <= at(x + 1)) {
+                    dark.push_back(x);
+                }
+            }
+            // One rib after the other without a gap or a double one, each as deep as painted.
+            REQUIRE(dark.size() >= 8);
+            CHECK(dark.front() - places.left(k) <= 20);
+            CHECK(places.right(k) - dark.back() <= 20);
+            for (std::size_t i = 0; i + 1 < dark.size(); ++i) {
+                const std::int32_t step = dark[i + 1] - dark[i];
+                CAPTURE(dark[i], step);
+                CHECK(step >= 4);
+                CHECK(step <= 5);
+                std::int32_t bright = 0;
+                for (std::int32_t x = dark[i]; x < dark[i + 1]; ++x) {
+                    bright = std::max<std::int32_t>(bright, at(x));
+                }
+                CHECK(bright - std::max(at(dark[i]), at(dark[i + 1])) >= 6);
+            }
+        }
+    }
+}
+
+TEST_CASE("long bar: the lamps of a button held down keep their shape and even distances", "[ui][galaxy][map_bar]") {
+    // Three lamps in each painted button, eleven columns wide, on a ground that is no grey.
+    constexpr std::array<std::array<std::int32_t, 2>, ui::kPaintedBar> kEnds{
+        {{32, 71}, {106, 145}, {180, 217}, {325, 364}, {399, 438}, {472, 511}}};
+    constexpr std::int32_t kReach = 5, kGround = 100, kLit = 200;
+    const auto metal = [](std::int32_t, std::int32_t) { return 14; };
+    const auto lit = [&](std::int32_t x, std::int32_t y) {
+        std::int32_t near = 640;
+        for (const auto& e : kEnds) {
+            near = std::min({near, std::abs(x - e[0]), std::abs(x - (e[0] + e[1]) / 2), std::abs(x - e[1])});
+        }
+        return y < 444 || y >= 448 ? 14 : near <= kReach ? kLit - near : kGround;
+    };
+    const auto parts = parts_of(metal, lit);
+    REQUIRE(parts);
+    const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
+    const ui::LongBar places{width};
+    for (std::size_t k = 0; k < ui::kLongBar; ++k) {
+        const ui::PixelImage bar = parts->bar(width, k);
+        for (std::int32_t row = 444; row < 448; ++row) {
+            CAPTURE(width, k, row);
+            const auto at = [&](std::int32_t x) { return bar.at(x, row - ui::kBarRow); };
+            std::vector<std::int32_t> lamps;
+            for (std::int32_t x = places.left(k); x < places.right(k); ++x) {
+                if (at(x) == kLit) {
+                    lamps.push_back(x);
+                }
+            }
+            REQUIRE(lamps.size() >= 3);
+            for (std::size_t i = 0; i < lamps.size(); ++i) {
+                for (std::int32_t d = 1; d <= kReach; ++d) {
+                    CHECK(at(lamps[i] - d) == kLit - d);
+                    CHECK(at(lamps[i] + d) == kLit - d);
+                }
+                if (i + 1 < lamps.size()) {
+                    const std::int32_t step = lamps[i + 1] - lamps[i];
+                    CHECK(step >= 18);
+                    CHECK(step <= 26);
+                    CHECK(std::abs(step - (lamps[1] - lamps[0])) <= 1);
+                    for (std::int32_t x = lamps[i] + kReach + 1; x < lamps[i + 1] - kReach; ++x) {
+                        CHECK(at(x) == kGround);
+                    }
+                }
             }
         }
     }
 }
 
 TEST_CASE("long bar: every letter of the words is whole and stands by itself", "[ui][galaxy][map_bar]") {
-    const auto parts = parts_of([](std::int32_t, std::int32_t) { return 24; });
+    // Lines at both ends of every plate, where the joints, the pillars of ZOOM and the ends of the bar are.
+    constexpr std::array<std::int32_t, 8> kPlateEnds{13, 85, 161, 234, 309, 383, 458, 530};
+    constexpr std::int32_t kLine = 40;
+    const auto parts = parts_of([&](std::int32_t x, std::int32_t y) {
+        return y > 440 && std::ranges::find(kPlateEnds, x) != kPlateEnds.end() ? kLine : 24;
+    });
     REQUIRE(parts);
     const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
     constexpr std::array<std::size_t, ui::kLongBar> kLetters{8, 7, 6, 6, 7, 5, 4, 5};
@@ -422,12 +509,33 @@ TEST_CASE("long bar: every letter of the words is whole and stands by itself", "
     for (std::size_t held = 0; held <= ui::kLongBar; ++held) {
         const bool any = held < ui::kLongBar;
         const ui::PixelImage bar = parts->bar(width, any ? std::optional(held) : std::nullopt);
+        std::vector<std::int32_t> lines;
+        for (std::int32_t x = 0; x < width; ++x) {
+            if (bar.at(x, 446 - ui::kBarRow) == kLine) {
+                lines.push_back(x);
+            }
+        }
+        REQUIRE(lines.size() == ui::kLongBar + 2);
         for (std::size_t k = 0; k < ui::kLongBar; ++k) {
             CAPTURE(width, held, k);
             const std::int32_t top = 441 - ui::kBarRow + (held == k ? 7 : 0);
             const std::vector<std::int32_t> found =
                 heights_of_figures(bar, {places.left(k), top, places.right(k) - places.left(k), 11});
             CHECK(found == std::vector<std::int32_t>(kLetters.at(k), 9));
+            // The word keeps clear of both ends of its plate.
+            const std::size_t end = k < ui::kBarSide ? k : k + 1;
+            std::int32_t first = width;
+            std::int32_t last = 0;
+            for (std::int32_t y = top; y < top + 11; ++y) {
+                for (std::int32_t x = lines[end]; x < lines[end + 1]; ++x) {
+                    if (bar.at(x, y) <= 12) {
+                        first = std::min(first, x);
+                        last = std::max(last, x);
+                    }
+                }
+            }
+            CHECK(first - lines[end] >= 4);
+            CHECK(lines[end + 1] - last >= 4);
         }
     }
 }
@@ -464,16 +572,21 @@ TEST_CASE("the Z of ZOOM is whole in the Remake, and nothing else of the frame c
     // On the map: the Remake has it at the original's size, too; Classic draws the picture as it is.
     auto art = std::make_shared<ui::GalaxyMapArt>();
     art->frame = frame;
-    const auto dot = [&](bool remake) {
+    const auto dot = [&](bool remake, bool new_art = false) {
         ui::GalaxyMapScreen map{galaxy(), ui::MapViewport::whole_galaxy(30, 3), art};
         if (remake) {
             map.set_bar_buttons({.shown = [] { return true; }});
+        }
+        if (new_art) {
+            map.set_art(art);  // a turn brings icons that were not loaded yet
         }
         ui::Surface surface;
         map.draw(surface);
         return surface.pixels().at({z.x, 451});
     };
     CHECK(dot(true) == 3);
+    CHECK(dot(true, true) == 3);
     CHECK(dot(false) == 14);
+    CHECK(dot(false, true) == 14);
     CHECK(art->frame == frame);
 }
