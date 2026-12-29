@@ -243,7 +243,7 @@ void MapRulesScreen::draw_time(NativePainter& painter, const Places& at) {
                 const int turn = dragging_ && drag_turn_ ? *drag_turn_ : m.limit ? r.until : r.turn;
                 pixels.fill_rect({m.rect.x + 4, m.rect.y + 9, 1, std::max(line - m.rect.y - 9, 0)},
                                  painter.colour(kMarkLit));
-                const std::string words = std::format("{} {}", say({"turn", "Zug"}), turn);
+                const std::string words = std::format("{} {}", say({"turn", "Spielzug"}), turn);
                 const std::int32_t width = painter.width(kLabelLook, words);
                 const bool right = m.rect.x + 14 + width < at.time.x + at.time.w;
                 painter.text(kLabelLook, {right ? m.rect.x + 13 : m.rect.x - 4 - width, m.rect.y}, words);
