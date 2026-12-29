@@ -110,14 +110,25 @@ TEST_CASE("campaign rooms: scenes and the steps with a room, a clip or a scene a
     CHECK(shown_now(c, offer.talk, {1, 5}, Level::normal).size() == 2);
 }
 
+TEST_CASE("campaign rooms: only a scene that waits stands in the save", "[campaign]") {
+    const Campaign c = read(rooms());
+    sim::MissionState state = sim::start_mission(make_mission(c, c.station("first")->map, Level::normal), {0, 5});
+    const auto scene_lines = [&state] {
+        return std::ranges::count_if(mission_lines(state),
+                                     [](const std::string& line) { return line.starts_with("scene "); });
+    };
+    CHECK(scene_lines() == 0);
+    state.scenes = {{.scene = 1, .turn = 3}};
+    CHECK(scene_lines() == 1);
+    state.scenes.clear();  // as after it was shown
+    CHECK(scene_lines() == 0);
+}
+
 TEST_CASE("campaign rooms: a campaign without them is the one of before", "[campaign]") {
     const Campaign c = read(small_campaign());
     CHECK(c.scenes.empty());
     const sim::Mission mission = make_mission(c, c.station("first")->map, Level::normal);
     CHECK(mission.scenes == 0);
-    for (const std::string& line : mission_lines(sim::start_mission(mission, {0, 5}))) {
-        CHECK_FALSE(line.starts_with("scene"));
-    }
 }
 
 TEST_CASE("campaign rooms: each mistake is a sentence with its line and value, in both languages",
