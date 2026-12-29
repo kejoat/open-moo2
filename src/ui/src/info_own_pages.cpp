@@ -10,6 +10,7 @@
 #include <format>
 #include <initializer_list>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -17,7 +18,6 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/info_screen.hpp"
-#include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
@@ -35,19 +35,20 @@ constexpr std::int32_t kRightEdge = 8;       // free beside the last point
 constexpr std::int32_t kStripTop = 427;      // the line below the plates, at 480 rows
 constexpr std::int32_t kStripWidth = 306;    // left of RETURN at 640 columns
 constexpr std::int32_t kAgo = 10;            // the older value beside the one of now
-constexpr std::uint8_t kCurveInk = 188;      // brighter than all lines of the page
+constexpr std::uint8_t kCurveInk = 190;      // brighter than all lines of the page
 constexpr std::uint8_t kMarkInk = 191;       // of the turn that is looked at
 constexpr std::uint8_t kFaintLine = 181;
 
 struct CurveName {
     Bilingual words;
+    Bilingual brief{};
 };
-constexpr std::array<CurveName, kOwnCurves> kNames{{{{"Income", "Einkommen"}},
-                                                    {{"Production", "Produktion"}},
-                                                    {{"Research", "Forschung"}},
-                                                    {{"Food left over", "Nahrung übrig"}},
-                                                    {{"Population", "Bevölkerung"}},
-                                                    {{"Command points", "Kommandopunkte"}}}};
+constexpr std::array<CurveName, kOwnCurves> kNames{{{{"Income", "Einkommen"}, {}},
+                                                    {{"Production", "Produktion"}, {}},
+                                                    {{"Research", "Forschung"}, {}},
+                                                    {{"Food left over", "Nahrung übrig"}, {}},
+                                                    {{"Population", "Bevölkerung"}, {}},
+                                                    {{"Command points", "Kommandopunkte"}, {"Command", "Kommando"}}}};
 
 std::string own(bool german, std::string_view en, std::string_view de) {
     return render::utf8_to_font_text(std::string{german ? de : en});
@@ -76,6 +77,14 @@ std::int32_t round_above(std::int32_t value) noexcept {
         }
         ten *= 10;
     }
+}
+
+// A window with room for larger letters.
+bool roomy(const InfoPlaces& places) noexcept {
+    return places.extra() >= 300;
+}
+std::int32_t head_rows(const InfoPlaces& places) noexcept {
+    return kHeadRows + (roomy(places) ? 7 : 0);
 }
 
 std::int32_t columns_of(const InfoPlaces& places) noexcept {
@@ -139,10 +148,17 @@ void draw_curve(Surface& surface, const InfoArt& art, const InfoState& state, st
     const sim::TurnNumbers& shown = looks_back ? turns.at(*state.looked_turn) : now;
 
     const std::int32_t right = plate.x + plate.w - 7;
-    info::print(surface, fonts, info::style(3, info::kNormal), {plate.x + 7, plate.y + 5},
-                own(art.german, kNames.at(k).words.en, kNames.at(k).words.de));
-    print_right(surface, fonts, info::style(3, info::kChosen), right, plate.y + 5,
-                value_text(shown, curve, art.german));
+    const bool large = roomy(state.places);
+    const std::size_t head = large ? 4 : 3;
+    const std::string value = value_text(shown, curve, art.german);
+    // The name, or its short form where the value needs the room.
+    const std::int32_t room = plate.w - 22 - render::text_width(fonts, info::style(head, info::kChosen), value);
+    std::string name = own(art.german, kNames.at(k).words.en, kNames.at(k).words.de);
+    if (!kNames.at(k).brief.en.empty() && render::text_width(fonts, info::style(head, info::kNormal), name) > room) {
+        name = own(art.german, kNames.at(k).brief.en, kNames.at(k).brief.de);
+    }
+    info::print(surface, fonts, info::style(head, info::kNormal), {plate.x + 7, plate.y + 5}, name);
+    print_right(surface, fonts, info::style(head, info::kChosen), right, plate.y + 5, value);
     std::string older;
     if (looks_back) {
         older = own(art.german, "now: ", "jetzt: ") + value_text(now, curve, art.german);
@@ -151,16 +167,20 @@ void draw_curve(Surface& surface, const InfoArt& art, const InfoState& state, st
         older = own(art.german, std::format("{} turns ago: ", kAgo), std::format("vor {} Spielzügen: ", kAgo)) +
                 value_text(*ago, curve, art.german);
     }
-    print_right(surface, fonts, info::style(fitting(fonts, older, plate.w - 14, {2, 1}), info::kNormal), right,
-                plate.y + 19, older);
+    print_right(surface, fonts, info::style(large ? 3 : fitting(fonts, older, plate.w - 14, {2, 1}), info::kNormal),
+                right, plate.y + (large ? 23 : 19), older);
 
     // Axes: the foot, the line of 0 where it is not the foot, and the numbers at the left.
     const CurveScale scale = curve_scale(turns, curve);
     const render::TextStyle small = info::style(1, info::kNormal);
+    const std::int32_t zero = place_of(turns, field, scale, turns.front().turn, 0).y;
     const auto level = [&](std::int32_t value, std::uint8_t ink) {
         const std::int32_t y = place_of(turns, field, scale, turns.front().turn, value).y;
         info::line(surface, {field.x - 3, y}, {field.x + field.w - 1, y}, ink);
-        print_right(surface, fonts, small, field.x - 5, y - 3, std::format("{}", value));
+        constexpr std::int32_t kApart = 9;
+        if (value == 0 || std::abs(y - zero) >= kApart) {
+            print_right(surface, fonts, small, field.x - 5, y - 3, std::format("{}", value));
+        }
     };
     level(scale.highest, kFaintLine);
     level(0, info::kGreenLine);
@@ -194,37 +214,40 @@ void draw_curve(Surface& surface, const InfoArt& art, const InfoState& state, st
     }
 }
 
+constexpr std::int32_t kSmallHead = 24, kLargeHead = 29;  // from a box's top to its first line
+
 // A box with a heading and lines.
 void draw_facts(Surface& surface, const InfoArt& art, const render::Rect& box, std::string_view heading,
-                const std::vector<OwnFact>& facts, std::int32_t pitch) {
+                const std::vector<OwnFact>& facts, std::int32_t pitch, bool large) {
     const render::FontSet& fonts = *art.fonts;
     info::draw_plates(surface, std::array{info::Plate{box.x, box.y, box.x + box.w - 1, box.y + box.h - 1}});
-    info::print(surface, fonts, info::style(3, info::kChosen), {box.x + 7, box.y + 5}, heading);
-    std::int32_t y = box.y + 24;
+    info::print(surface, fonts, info::style(large ? 4 : 3, info::kChosen), {box.x + 7, box.y + 5}, heading);
+    std::int32_t y = box.y + (large ? kLargeHead : kSmallHead);
     for (const OwnFact& fact : facts) {
-        const render::TextStyle label = info::style(2, info::kNormal);
+        const render::TextStyle label = info::style(large ? 3 : 2, info::kNormal);
         const std::int32_t room = box.w - 14 - render::text_width(fonts, label, fact.label) - 8;
         info::print(surface, fonts, label, {box.x + 7, y}, fact.label);
-        print_right(surface, fonts, info::style(fitting(fonts, fact.value, room, {2, 1}), info::kChosen),
+        print_right(surface, fonts, info::style(fitting(fonts, fact.value, room, {label.font, 2, 1}), info::kChosen),
                     box.x + box.w - 7, y, fact.value);
         y += pitch;
     }
 }
 
 // The table of the wars: the names at the left, a column for each number, the sum at the foot.
-void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, const render::Rect& box) {
+void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, const render::Rect& box, bool large) {
     const render::FontSet& fonts = *art.fonts;
     info::draw_plates(surface, std::array{info::Plate{box.x, box.y, box.x + box.w - 1, box.y + box.h - 1}});
-    info::print(surface, fonts, info::style(3, info::kChosen), {box.x + 7, box.y + 5},
+    info::print(surface, fonts, info::style(large ? 4 : 3, info::kChosen), {box.x + 7, box.y + 5},
                 own(art.german, "Your wars", "Deine Kriege"));
-    const render::TextStyle plain = info::style(2, info::kNormal);
+    const std::size_t normal = large ? 3 : 2;
     if (pages.since > 1) {  // a game that was running before there were these pages
-        print_right(surface, fonts, plain, box.x + box.w - 7, box.y + 6,
+        print_right(surface, fonts, info::style(normal, info::kNormal), box.x + box.w - 7, box.y + 6,
                     own(art.german, std::format("counted since turn {}", pages.since),
                         std::format("gezählt seit Spielzug {}", pages.since)));
     }
+    const std::int32_t head = box.y + (large ? kLargeHead : kSmallHead);
     if (pages.wars.empty()) {
-        info::print(surface, fonts, plain, {box.x + 7, box.y + 26},
+        info::print(surface, fonts, info::style(normal, info::kNormal), {box.x + 7, head},
                     own(art.german, "No battles yet.", "Noch keine Kämpfe."));
         return;
     }
@@ -239,44 +262,52 @@ void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, cons
     }
     columns.push_back({{"Destroyed", "Zerstört"}, &OwnWar::destroyed});
     columns.push_back({{"Lost", "Verloren"}, &OwnWar::ships_lost});
-    const std::int32_t names = std::max(box.w * 28 / 100, 104);
+    // On a wide window the columns stay near the names, so that the eye finds its line.
+    constexpr std::int32_t kWidestNames = 200, kWidestColumn = 110;
+    const std::int32_t names = std::clamp((box.w - 14) * 28 / 100, 100, kWidestNames);
     const auto count = static_cast<std::int32_t>(columns.size());
-    const std::int32_t step = (box.w - 14 - names) / count;
-    const auto edge = [&](std::int32_t c) { return box.x + 7 + names + step * (c + 1); };
-    // Two groups: the battles, and the ships.
+    const std::int32_t step = std::min((box.w - 14 - names) / count, kWidestColumn);
+    const std::int32_t left = box.x + 7;
+    const auto edge = [&](std::int32_t c) { return left + names + step * (c + 1); };
+    // Two groups, each with a line over its columns: the battles, and the ships.
+    const std::int32_t line_height = fonts.faces[normal].height + 4;
     const std::int32_t battles = count - 2;
-    const std::int32_t head = box.y + 23;
-    const render::TextStyle bright = info::style(2, info::kChosen);
-    info::print_centred(surface, fonts, bright, (edge(-1) + edge(battles - 1)) / 2 + step / 4, head,
-                        own(art.german, "Battles", "Kämpfe"));
-    info::print_centred(surface, fonts, bright, (edge(battles - 1) + edge(count - 1)) / 2 + step / 4, head,
-                        own(art.german, "Ships", "Schiffe"));
+    const auto group = [&](std::int32_t from, std::int32_t to, std::string_view name) {
+        const std::int32_t begin = edge(from - 1) + 12;
+        info::print_centred(surface, fonts, info::style(normal, info::kChosen), (begin + edge(to - 1)) / 2, head, name);
+        info::line(surface, {begin, head + line_height - 2}, {edge(to - 1), head + line_height - 2}, kFaintLine);
+    };
+    group(0, battles, own(art.german, "Battles", "Kämpfe"));
+    group(battles, count, own(art.german, "Ships", "Schiffe"));
+    const std::int32_t words_top = head + line_height + 1;
     for (std::int32_t c = 0; c < count; ++c) {
         const Bilingual& words = columns.at(static_cast<std::size_t>(c)).head;
         const std::string text = own(art.german, words.en, words.de);
-        print_right(surface, fonts, info::style(fitting(fonts, text, step - 4, {2, 1}), info::kNormal), edge(c),
-                    head + 12, text);
+        print_right(surface, fonts, info::style(fitting(fonts, text, step - 8, {normal, 2, 1}), info::kNormal), edge(c),
+                    words_top, text);
     }
-    info::line(surface, {box.x + 7, head + 24}, {box.x + box.w - 8, head + 24}, kFaintLine);
+    const std::int32_t first = words_top + line_height + 3;
+    info::line(surface, {left, first - 4}, {edge(count - 1), first - 4}, info::kGreenLine);
     const auto rows = static_cast<std::int32_t>(pages.wars.size()) + 1;
-    const std::int32_t first = head + 28;
-    const std::int32_t pitch = std::clamp((box.y + box.h - 6 - first) / rows, 9, 16);
+    const std::int32_t pitch = std::clamp((box.y + box.h - 6 - first) / rows, 9, large ? 20 : 16);
+    const std::size_t font = pitch < line_height ? std::size_t{2} : normal;  // 16 rows still fit
     std::int32_t y = first;
-    OwnWar all{.name = own(art.german, "Together", "Zusammen")};
     const auto row = [&](const OwnWar& war, const info::Colours& ink) {
-        const std::int32_t sign = kSignBox + 2;
-        const render::TextStyle name = info::style(fitting(fonts, war.name, names - sign - 2, {2, 1}),
+        const std::int32_t sign = kSignBox + 3;
+        const render::TextStyle name = info::style(fitting(fonts, war.name, names - sign, {font, 2, 1}),
                                                    war.colour ? info::empire_text(surface, *war.colour) : ink);
-        info::print(surface, fonts, name, {box.x + 7 + sign, y}, war.name);
+        info::print(surface, fonts, name, {left + sign, y}, war.name);
         if (war.colour) {
-            draw_empire_sign(surface, {box.x + 7 + kSignBox / 2, y + 4}, *war.colour);
+            draw_empire_sign(surface, {left + kSignBox / 2, y + fonts.faces[font].height / 2}, *war.colour);
         }
         for (std::int32_t c = 0; c < count; ++c) {
-            print_right(surface, fonts, info::style(2, ink), edge(c), y,
-                        std::format("{}", war.*columns.at(static_cast<std::size_t>(c)).value));
+            const std::int32_t value = war.*columns.at(static_cast<std::size_t>(c)).value;
+            print_right(surface, fonts, info::style(font, value != 0 ? info::kChosen : info::kNormal), edge(c), y,
+                        std::format("{}", value));
         }
         y += pitch;
     };
+    OwnWar all{.name = own(art.german, "Together", "Zusammen")};
     for (const OwnWar& war : pages.wars) {
         row(war, info::kNormal);
         for (const auto value :
@@ -284,43 +315,45 @@ void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, cons
             all.*value += war.*value;
         }
     }
-    info::line(surface, {box.x + 7, y - 2}, {box.x + box.w - 8, y - 2}, kFaintLine);
+    info::line(surface, {left, y - 2}, {edge(count - 1), y - 2}, info::kGreenLine);
+    y += 1;
     row(all, info::kChosen);
 }
 
 // ---- the two buttons of the menu ----
 
-// The letters of the painted buttons beside them.
-constexpr LetterStyle kMenuLetters{.height = 10,
-                                   .width = 9,
-                                   .stem = {13, 12, 11, 10, 9},
-                                   .shrink = {0, 0, 1, 2, 3},
-                                   .gap = {1, 1, 1, 1, 1},
-                                   .bar = 8,
-                                   .thin = 9,
-                                   .round = 3,
-                                   .space = 6,
-                                   .small_top = 2,
-                                   .descent = 2};
-constexpr std::int32_t kWordRow = 6;                    // of a capital's top on the button
-constexpr std::int32_t kWipeTop = 5, kWipeRows = 14;    // the rows a painted word touches
-constexpr std::int32_t kPlainFrom = 25, kPlainTo = 31;  // columns left of the word: the button's own ground
-constexpr std::int32_t kWordRoom = 120;
+// A letter of a painted word: the page whose button has it, and its columns with the dark ring beside them.
+struct PaintedLetter {
+    InfoPage button = InfoPage::history;
+    std::int32_t from = 0;
+    std::int32_t to = 0;  // not in it; 0 = a space
+};
+using enum InfoPage;
+constexpr std::array<PaintedLetter, 6> kGrowth{{{history, 95, 107},
+                                                {history, 107, 115},
+                                                {history, 59, 71},
+                                                {technology, 129, 145},
+                                                {races, 95, 104},
+                                                {technology, 59, 71}}};
+constexpr std::array<PaintedLetter, 9> kThisGame{{{summary, 22, 33},
+                                                  {technology, 59, 71},
+                                                  {history, 34, 40},
+                                                  {history, 40, 51},
+                                                  {},
+                                                  {history, 95, 107},
+                                                  {history, 115, 127},
+                                                  {summary, 88, 105},
+                                                  {reference, 118, 130}}};
+constexpr std::array<std::int32_t, sim::kInfoPages> kCapitalRow{8, 6, 7, 7, 7};  // the top of the capitals
+constexpr std::int32_t kLetterRows = 13;                                         // of a letter, from the row above it
+constexpr std::int32_t kSpace = 5;
+// The rows a word can touch, and the columns that are plain beside the shortest word, on that word's button.
+constexpr std::int32_t kWordTop = 5, kWordBottom = 19, kWordFrom = 25, kWordTo = 151;
+constexpr std::int32_t kPlainRow = 12, kShortWordEnd = 130;
 
-// The painted button without its word: beside the letters every row has one colour. The glow at the right end is that
-// of the left end, turned round.
-PixelImage wiped(const PixelImage& button) {
-    PixelImage out = button;
-    for (std::int32_t y = kWipeTop; y < kWipeTop + kWipeRows; ++y) {
-        const std::int16_t ground = button.at(kPlainFrom, y);
-        for (std::int32_t x = kPlainFrom; x < out.size.w - kPlainFrom; ++x) {
-            out.set(x, y, ground);
-        }
-        for (std::int32_t x = out.size.w - kPlainTo; x < out.size.w - kPlainFrom + 8; ++x) {
-            out.set(x, y, button.at(out.size.w - 1 - x, y));
-        }
-    }
-    return out;
+// Letters are grey and their ring black; the button's own ground is blue.
+bool is_ink(const formats::Vga6& c) noexcept {
+    return c.b <= c.r + 3;
 }
 
 }  // namespace
@@ -364,8 +397,8 @@ render::Rect curve_plate(const InfoPlaces& places, std::size_t curve) noexcept {
 
 render::Rect curve_field(const InfoPlaces& places, std::size_t curve) noexcept {
     const render::Rect plate = curve_plate(places, curve);
-    return {plate.x + kScaleColumns, plate.y + kHeadRows, plate.w - kScaleColumns - kRightEdge,
-            plate.h - kHeadRows - kFootRows};
+    return {plate.x + kScaleColumns, plate.y + head_rows(places), plate.w - kScaleColumns - kRightEdge,
+            plate.h - head_rows(places) - kFootRows};
 }
 
 std::optional<std::size_t> turn_at(const std::vector<sim::TurnNumbers>& turns, const InfoPlaces& places,
@@ -435,7 +468,8 @@ void draw_over_time_page(Surface& surface, const InfoArt& art, const InfoState& 
                    "Zeiger oder Pfeiltasten: Werte eines Spielzugs");
     }
     const render::Rect strip = turn_strip(state.places);
-    print_centred(surface, *art.fonts, style(fitting(*art.fonts, text, strip.w - 6, {2, 1}), kNormal),
+    print_centred(surface, *art.fonts,
+                  style(fitting(*art.fonts, text, strip.w - 6, {roomy(state.places) ? 3U : 2U, 2, 1}), kNormal),
                   strip.x + strip.w / 2, strip.y + 4, text);
 }
 
@@ -446,16 +480,17 @@ void draw_game_page(Surface& surface, const InfoArt& art, const InfoState& state
     const OwnPages& pages = *state.own;
     const std::int32_t width = kWidth + state.places.extra();
     const std::int32_t height = kHeight + state.places.down();
-    const std::int32_t pitch = state.places.down() >= 60 ? 16 : 14;
+    const bool large = roomy(state.places);
+    const std::int32_t pitch = large ? 18 : (state.places.down() >= 60 ? 16 : 14);
     const auto lines = static_cast<std::int32_t>(std::max(pages.game.size(), pages.counts.size()));
-    const std::int32_t upper = 24 + lines * pitch + 5;
+    const std::int32_t upper = (large ? kLargeHead : kSmallHead) + lines * pitch + 5;
     // The left box has the longer values.
     const std::int32_t left = (width - kGap) * 56 / 100;
     draw_facts(surface, art, {kLeft, kTop, left, upper}, own(art.german, "This game", "Dieses Spiel"), pages.game,
-               pitch);
+               pitch, large);
     draw_facts(surface, art, {kLeft + left + kGap, kTop, width - kGap - left, upper},
-               own(art.german, "Colonies and ships", "Kolonien und Schiffe"), pages.counts, pitch);
-    draw_wars(surface, art, pages, {kLeft, kTop + upper + kGap, width, height - upper - kGap});
+               own(art.german, "Colonies and ships", "Kolonien und Schiffe"), pages.counts, pitch, large);
+    draw_wars(surface, art, pages, {kLeft, kTop + upper + kGap, width, height - upper - kGap}, large);
 }
 
 std::string own_page_title(InfoPage page, bool german) {
@@ -467,33 +502,58 @@ std::size_t title_font(const InfoArt& art, const InfoPlaces& places, std::string
     return fitting(*art.fonts, title, 384 + places.extra(), {5, 4, 3});
 }
 
-std::array<InfoSprite, 2> own_menu_button(const std::array<InfoSprite, 2>& painted, std::string_view word,
-                                          const formats::Vga6Palette& palette) {
-    // Grey and white with a dark ring, as the words beside them.
-    constexpr std::array<LetterLook, 2> kLooks{{{.body = {39, 39, 39}, .ring = formats::Vga6{2, 2, 2}},
-                                                {.body = {59, 59, 59}, .ring = formats::Vga6{2, 2, 2}}}};
+std::array<InfoSprite, 2> own_menu_button(const InfoArt& art, InfoPage page, const formats::Vga6Palette& palette) {
+    const std::span<const PaintedLetter> word = page == InfoPage::over_time ? std::span<const PaintedLetter>{kGrowth}
+                                                                            : std::span<const PaintedLetter>{kThisGame};
+    const std::size_t place = info_place(page);
     std::array<InfoSprite, 2> out;
     for (std::size_t f = 0; f < out.size(); ++f) {
-        if (!painted[f] || painted[f]->size.w < kWordRoom || painted[f]->size.h < kWipeTop + kWipeRows) {
-            continue;
+        std::array<PixelImage, sim::kInfoPages> painted;
+        for (std::size_t p = 0; p < painted.size(); ++p) {
+            if (!art.page_buttons.at(p)[f]) {
+                return {};
+            }
+            painted.at(p) = to_pixels(*art.page_buttons.at(p)[f]);
+            if (painted.at(p).size.w <= kWordTo || painted.at(p).size.h <= kWordBottom) {
+                return {};
+            }
         }
-        const PixelImage ground = wiped(to_pixels(*painted[f]));
-        // Drawn on both colours a hole can have, so that the holes stay holes.
-        const auto on = [&](std::uint8_t hole) {
-            Surface surface;
-            surface.set_palette(palette);
-            surface.fill(hole);
-            NativePainter painter(surface, palette, nullptr);
-            painter.image(ground, {0, 0});
-            const LetterWord letters = fitted_word(word, kMenuLetters, kWordRoom);
-            draw_word(painter, letters, kLooks[f], {(ground.size.w - letters.size.w) / 2 + 1, kWordRow});
-            render::Framebuffer8 part(ground.size, hole);
-            for (std::int32_t y = 0; y < ground.size.h; ++y) {
-                for (std::int32_t x = 0; x < ground.size.w; ++x) {
-                    part.put({x, y}, surface.pixels().at({x, y}));
+        // The button without its word: every row there is the plain row of the one with the shortest word.
+        PixelImage button = painted.at(place);
+        const PixelImage& plain = painted.at(static_cast<std::size_t>(InfoPage::reference));
+        for (std::int32_t y = kWordTop; y < kWordBottom; ++y) {
+            for (std::int32_t x = kWordFrom; x < kWordTo; ++x) {
+                button.set(x, y, plain.at(x < kShortWordEnd ? kWordFrom : x, kPlainRow));
+            }
+        }
+        // The letters side by side; two neighbours share a column of their rings.
+        std::int32_t width = 1;
+        for (const PaintedLetter& l : word) {
+            width += l.to == 0 ? kSpace : l.to - l.from - 1;
+        }
+        std::int32_t left = (button.size.w - width) / 2 + 1;
+        for (const PaintedLetter& l : word) {
+            const auto from = static_cast<std::size_t>(l.button);
+            for (std::int32_t y = 0; y < kLetterRows; ++y) {
+                for (std::int32_t x = l.from; x < l.to; ++x) {
+                    const std::int16_t c = painted.at(from).at(x, kCapitalRow.at(from) - 1 + y);
+                    if (c >= 0 && is_ink(palette[static_cast<std::size_t>(c)])) {
+                        button.set(left + x - l.from, kCapitalRow.at(place) - 1 + y, c);
+                    }
                 }
             }
-            return part;
+            left += l.to == 0 ? kSpace : l.to - l.from - 1;
+        }
+        const auto on = [&button](std::uint8_t hole) {
+            render::Framebuffer8 picture(button.size, hole);
+            for (std::int32_t y = 0; y < button.size.h; ++y) {
+                for (std::int32_t x = 0; x < button.size.w; ++x) {
+                    if (const std::int16_t c = button.at(x, y); c >= 0) {
+                        picture.put({x, y}, static_cast<std::uint8_t>(c));
+                    }
+                }
+            }
+            return picture;
         };
         out[f] = std::make_shared<const render::Sprite>(make_holed_sprite(on(0), on(1)));
     }
