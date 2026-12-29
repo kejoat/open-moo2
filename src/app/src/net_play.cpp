@@ -42,7 +42,10 @@ std::string unfit(const TurnQuestion& asked) {
                       within(q.colony, game.colonies.size()) && within(q.summary.colony, game.colonies.size()) &&
                       within(q.choice.colony, game.colonies.size()) && within(q.replay.planet, game.planets.size()) &&
                       within(q.summary.planet, game.planets.size()) && within(q.human, game.player_count) &&
-                      within(q.film.empire, game.player_count);
+                      within(q.film.empire, game.player_count) &&
+                      std::ranges::all_of(q.council.candidate, [&](int e) { return within(e, game.player_count); }) &&
+                      std::ranges::all_of(q.council.voters,
+                                          [&](const auto& voter) { return within(voter.empire, game.player_count); });
     return good ? std::string{} : "a question about something its copy does not have";
 }
 

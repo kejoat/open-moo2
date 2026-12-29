@@ -46,6 +46,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
@@ -54,6 +55,8 @@
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/order_numbers.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -1167,6 +1170,9 @@ struct TurnAsks {
     explicit TurnAsks(const std::string& folder) : t(test::make_galaxy_data(folder), 2, {}) {
         t.table.give_away(1, [this](const app::TurnQuestion& q) {
             asked.push_back(*q.question);
+            auto copy = app::copy_from_bytes(q.copy);
+            REQUIRE(copy.has_value());
+            copies.push_back(std::move(copy->game));
             return says;
         });
         first_is_done(*t.host);
@@ -1191,6 +1197,7 @@ struct TurnAsks {
     TwoTables t;
     std::pair<int, int> says{-1, -1};
     std::vector<app::BattleQuestion> asked{};
+    std::vector<save::SaveFile> copies{};  // that came with them
     sim::TurnState turn{};
     std::unique_ptr<sim::EconomyState> tables{};
 };
@@ -1298,6 +1305,208 @@ TEST_CASE("one door: only a target and a choice that the window offers (#2379)",
     choice.stage = 1;
     st.colonies.w8(colony, kPopulation, 0);
     CHECK(counts(choice).empty());
+}
+
+// ---- what a window shows and a copy does not hold ----
+
+TEST_CASE("one door: the box over an enemy colony counts its buildings and names none (#2386)", "[app][one-door]") {
+    TurnAsks a("openmoo2-one-door-buildings");
+    const sim::TurnHooks hooks = a.t.table.hooks({});
+    sim::EconomyState& st = *a.tables;
+    constexpr int kEnemy = 2, kBuildings = 0x136, kPeople = 0x0C, kBestTanks = 0x12F, kBestInfantry = 0x1A7, kKnown = 3;
+    const int colony = a.colony_of(kEnemy), star = a.star_of(colony);
+    const std::vector<int> stand{3, 5, 9, 12, 0x17, 26, 33};  // a shield and one that every visitor sees are among them
+    for (int b = 1; b <= 48; ++b) {
+        st.colonies.w8(colony, kBuildings + b, std::ranges::count(stand, b));
+    }
+    st.colonies.w32(colony, kPeople, (st.colonies.u32(colony, kPeople) & ~0x180U) | (2U << 7U));  // the third work
+    st.players.w8(kEnemy, kBestTanks, kKnown);
+    st.players.w8(kEnemy, kBestInfantry, kKnown);
+    for (int s = 0; s < st.num_ships; ++s) {  // his fleet is there, and has been before
+        if (st.ships.u8(s, kShipOwner) == 1 && st.ships.u8(s, kShipMode) == 0) {
+            st.ships.w16(s, kShipStar, star);
+        }
+    }
+    st.stars.w8(star, 0x33, st.stars.u8(star, 0x33) | 2);
+    const sim::ColonyChoice choice{.colony = colony, .attacker = 1, .bombs = 4, .troops = 2, .attackers = {0, 2, 0, 0}};
+    (void)hooks.colony_choice(a.turn, st, choice);
+    REQUIRE(a.asked.size() == 1);
+    const app::BattleQuestion& q = a.asked[0];
+    auto copy = save::to_economy_state(a.copies[0], "copy");
+    REQUIRE(copy.has_value());
+    REQUIRE(q.choice.colony >= 0);
+    // The same box as at one computer, but for the numbers of the records.
+    sim::ColonyPopupView here = sim::colony_popup_view(st, choice);
+    const sim::ColonyPopupView there = app::shown_colony(*copy, q.choice, nullptr, q.colony_told);
+    CHECK(here.buildings == static_cast<int>(stand.size()));
+    CHECK(here.shield == 0x17);
+    CHECK(here.colonist_job == 2);
+    here.colony = there.colony;
+    here.planet = there.planet;
+    CHECK(there == here);
+    // Which ones they are, he does not learn: his copy has only what the star's box names.
+    for (const int b : stand) {
+        CAPTURE(b);
+        CHECK(copy->colonies.u8(q.choice.colony, kBuildings + b) == (b == 26 ? 1 : 0));
+    }
+}
+
+TEST_CASE("one door: a ground battle names the officers of both sides (#2387)", "[app][one-door]") {
+    TurnAsks a("openmoo2-one-door-officer");
+    const sim::TurnHooks hooks = a.t.table.hooks({});
+    sim::EconomyState& st = *a.tables;
+    constexpr int kEnemy = 2, kOfficer = 7, kKind = 0x23, kEmployer = 0x3A, kBestTanks = 0x12F, kKnown = 3;
+    const std::string name = "Captain Test";
+    for (int n = 0; n < 15; ++n) {
+        st.leaders.w8(kOfficer, n, n < static_cast<int>(name.size()) ? name[static_cast<std::size_t>(n)] : 0);
+    }
+    st.leaders.w8(kOfficer, kKind, 0);
+    st.leaders.w8(kOfficer, kEmployer, kEnemy);
+    st.players.w8(kEnemy, kBestTanks, kKnown);
+    st.players.w8(1, kBestTanks, 0);
+    for (const std::size_t at : {std::size_t{0x584}, std::size_t{0x58D}}) {  // he has not met them
+        st.players.w8(1, static_cast<int>(at) + kEnemy, 0);
+    }
+    sim::InvasionResult fight{.seed = 77, .planet = 0};
+    fight.attacker[0] = kEnemy;
+    fight.attacker[0x34] = 5;  // what the officer gives
+    fight.attacker[0x36] = kOfficer;
+    fight.defender[0] = 1;
+    fight.defender[0x36] = 0xFF;
+    const int colony = a.colony_of(1);
+    hooks.invasion_shown(a.turn, st, colony, kEnemy, false, fight);
+    REQUIRE(a.asked.size() == 1);
+    REQUIRE(a.asked[0].ground_told.has_value());
+    const auto& [attacker, defender] = *a.asked[0].ground_told;
+    CHECK(attacker.officer == name);
+    CHECK(attacker.ship_officer);
+    CHECK(attacker.better_tanks);
+    CHECK(defender == app::GroundTold{.better_infantry = defender.better_infantry});
+    const app::BattleQuestion here{.kind = app::BattleQuestion::Kind::invasion, .tables = &st, .replay = fight};
+    CHECK(*a.asked[0].ground_told == app::ground_told(*a.t.host, here));
+    // Nothing of it is in his copy: only this window tells it.
+    const auto copy = save::to_economy_state(a.copies[0], "copy");
+    REQUIRE(copy.has_value());
+    CHECK(app::leader_name(copy->leaders, kOfficer).empty());
+    CHECK(copy->players.u8(kEnemy, kBestTanks) == 0);
+}
+
+namespace {
+
+// A game that has come down to one person, who sits elsewhere, and a council in it: how many people each has.
+struct LastPerson {
+    LastPerson(const std::string& folder, const std::array<int, 5>& people) {
+        save::SaveFile game = game_of(2);
+        constexpr std::size_t kEliminated = 0x24;
+        game.players[0].raw[kEliminated] = 1;
+        save::set_game_mode(game, save::GameMode::single);
+        host = program(test::make_galaxy_data(folder), std::move(game));
+        host->viewer = 1;
+        rules = app::play_rules(*host)->council;
+        sim::TurnState state = state_of(*host->save);
+        for (int e = 0; e < 5; ++e) {
+            state.players.w16(e, 0xA6, people.at(static_cast<std::size_t>(e)));
+        }
+        meeting = state.council;
+        meeting.players = state.players;
+        meeting.num_players = state.num_players;
+        meeting.current = 1;
+        meeting.stardate = 35500;
+        meeting.rng.set_seed(0x5EC2E7);
+        sim::Council(meeting, rules).open();
+    }
+    // The hook of the turn with him at another computer, who says this.
+    sim::CouncilPlan ask(std::pair<int, int> says, const sim::TurnHooks& here = {}) {
+        app::HostTable table(*host);
+        table.give_away(1, [&](const app::TurnQuestion& q) {
+            question = *q.question;
+            auto read = app::copy_from_bytes(q.copy);
+            REQUIRE(read.has_value());
+            copy = std::move(read->game);
+            ++asked;
+            return says;
+        });
+        const sim::TurnHooks hooks = table.hooks(here);
+        REQUIRE(hooks.council_vote);
+        const sim::CouncilPlan plan = hooks.council_vote(meeting, rules);
+        table.take_back(1);
+        return plan;
+    }
+    std::unique_ptr<app::Session> host{};
+    sim::CouncilRules rules{};
+    sim::CouncilState meeting{};
+    app::BattleQuestion question{};
+    save::SaveFile copy{};
+    int asked = 0;
+};
+
+}  // namespace
+
+TEST_CASE("one door: the council asks the last person at another computer (#2388)", "[app][one-door][council]") {
+    using People = std::array<int, 5>;
+    // He votes for others; he is a candidate and can win; he is one and cannot.
+    for (const People& people : {People{0, 12, 40, 35, 9}, People{0, 90, 9, 10, 8}, People{0, 40, 60, 8, 21}}) {
+        CAPTURE(people);
+        LastPerson last("openmoo2-one-door-council", people);
+        const sim::CouncilPlan plan = last.ask({1, 0});
+        CHECK(plan.vote == 1);
+        CHECK(plan.answer == 0);
+        REQUIRE(last.asked == 1);
+        CHECK(last.question.kind == app::BattleQuestion::Kind::council);
+        const auto his = app::council_meeting(last.copy, last.question.council, last.question.human, last.rules);
+        INFO((his ? std::string{} : his.error()));
+        REQUIRE(his.has_value());
+        // The chamber is the one of one computer: who stands, who has voted how, with how many votes, and the names.
+        const sim::CouncilView here = sim::council_view(last.meeting, last.rules);
+        CHECK(sim::council_view(*his, last.rules) == here);
+        CHECK(here.human == 1);
+        CHECK_FALSE(here.candidate_leader[0].empty());
+        for (int vote = 0; vote < 3; ++vote) {
+            CAPTURE(vote);
+            const sim::CouncilOutcome a = sim::council_outcome(last.meeting, last.rules, vote);
+            const sim::CouncilOutcome b = sim::council_outcome(*his, last.rules, vote);
+            CHECK(a.winner == b.winner);
+            CHECK(a.tally == b.tally);
+            CHECK(a.human_wins == b.human_wins);
+            CHECK(a.ceremony.size() == b.ceremony.size());
+        }
+        // Not the luck of the game, nor what somebody thinks of the candidates.
+        CHECK(his->rng.seed() == save::luck_for_show(save::full_stardate(*last.host->save), 1));
+        CHECK(his->rng.seed() != last.meeting.rng.seed());
+        constexpr int kOpinion = 0x7EE;
+        for (int e = 2; e < 5; ++e) {
+            CHECK(his->players.u16_of(e, kOpinion, 1) == 0);
+        }
+    }
+}
+
+TEST_CASE("one door: a vote that nobody has counts as none (#2388)", "[app][one-door][council]") {
+    LastPerson last("openmoo2-one-door-no-vote", {0, 12, 40, 35, 9});
+    const auto nobody = [](const sim::CouncilPlan& plan) {
+        return plan.vote == sim::kCouncilNobody.vote && plan.answer == sim::kCouncilNobody.answer;
+    };
+    for (const auto& says : std::vector<std::pair<int, int>>{{-1, -1}, {3, 0}, {0, 2}, {1, -1}, {-1, 0}, {249, 249}}) {
+        CAPTURE(says.first, says.second);
+        CHECK(nobody(last.ask(says)));
+    }
+    CHECK(last.asked == 6);
+    CHECK(last.ask({2, 0}).answer == 0);  // he abstains and accepts what comes
+    // Whoever has lost everything in this turn is not asked.
+    last.meeting.players.w8(1, 0x24, 1);
+    CHECK(nobody(last.ask({1, 0})));
+    CHECK(last.asked == 7);
+    // A person at this computer is asked here, and without anybody at another one nothing changes.
+    last.meeting.current = 2;
+    sim::TurnHooks here;
+    here.council_vote = [](const sim::CouncilState&, const sim::CouncilRules&) {
+        return sim::CouncilPlan{.vote = 1, .answer = 1};
+    };
+    CHECK(last.ask({0, 0}, here).vote == 1);
+    CHECK(last.asked == 7);
+    app::HostTable table(*last.host);
+    CHECK_FALSE(table.hooks({}).council_vote);
+    table.give_away(0);  // his empire is gone
+    CHECK_FALSE(table.hooks({}).council_vote);
 }
 
 // ---- the last person of a game ----

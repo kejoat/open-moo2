@@ -13,12 +13,17 @@
 #include <variant>
 #include <vector>
 
+#include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/door_seat.hpp"
 #include "openmoo2/app/door.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/council_screen.hpp"
 #include "same_view.hpp"
 #include "seat_table.hpp"
 #include "secrets.hpp"
@@ -260,6 +265,177 @@ TEST_CASE("one door: a present of money is named at the other computer as it is 
     });
     CHECK(Visit::ambassador(*v.one).facts.at(kMoneyFact) == "500 BC");
     CHECK(Visit::ambassador(v.guest).facts.at(kMoneyFact) == "500 BC");
+}
+
+namespace {
+
+// The questions of a turn: what the person sees at one computer, and at another one with the copy that came along.
+struct Questions {
+    explicit Questions(const Given& given) : v(given, [](sim::TurnState&) {}), turn(state_of(*v.one->session.save)) {
+        v.table->give_away(static_cast<sim::PlayerId>(kGuest), [this](const app::TurnQuestion& q) {
+            asked = q;
+            return std::pair{-1, -1};
+        });
+        hooks = v.table->hooks({});
+        auto made = save::to_economy_state(*v.one->session.save, "one door");
+        REQUIRE(made.has_value());
+        tables = std::make_unique<sim::EconomyState>(std::move(*made));
+    }
+    static sim::TurnState state_of(const save::SaveFile& game) {
+        auto state = save::to_turn_state(game, "one door");
+        REQUIRE(state.has_value());
+        return std::move(*state);
+    }
+    // Opens the window of a question over nothing else.
+    static void open(Table& t, const app::BattleQuestion& q, std::shared_ptr<const save::SaveFile> game) {
+        show(t, app::battle_question_screen(t.session, q, std::move(game), std::make_shared<app::ConfirmedAttacks>(),
+                                            [](app::BattleAnswer) {}));
+    }
+    // The window at one computer; its question is about the tables of the turn.
+    void open_here(app::BattleQuestion q) {
+        q.turn = &turn;
+        q.tables = tables.get();
+        const auto game = app::battle_snapshot(v.one->session, q, kGuest);
+        INFO((game ? std::string{} : game.error()));
+        REQUIRE(game.has_value());
+        open(*v.one, q, *game);
+    }
+    // The window at the other one, made of the last question and its copy as they come over the line.
+    void open_there() {
+        REQUIRE(asked.question);
+        auto read = app::copy_from_bytes(asked.copy);
+        INFO((read ? std::string{} : read.error()));
+        REQUIRE(read.has_value());
+        const auto copy = std::make_shared<const save::SaveFile>(std::move(read->game));
+        his_turn = state_of(*copy);
+        auto made = save::to_economy_state(*copy, "copy");
+        REQUIRE(made.has_value());
+        his_tables = std::make_unique<sim::EconomyState>(std::move(*made));
+        app::BattleQuestion q = *asked.question;
+        q.turn = &his_turn;
+        q.tables = his_tables.get();
+        open(v.guest, q, copy);
+    }
+    [[nodiscard]] int colony_of(int empire) const {
+        int found = -1;
+        for (int c = 0; c < tables->num_colonies; ++c) {
+            const bool his = tables->colonies.i8(c, 0) == empire && tables->colonies.u8(c, 0x0A) > 0;
+            found = his && (found < 0 || tables->colonies.u8(c, 0x0A) > tables->colonies.u8(found, 0x0A)) ? c : found;
+        }
+        REQUIRE(found >= 0);
+        return found;
+    }
+
+    Visit v;
+    app::TurnQuestion asked{};
+    sim::TurnHooks hooks{};
+    sim::TurnState turn, his_turn{};
+    std::unique_ptr<sim::EconomyState> tables{}, his_tables{};
+};
+
+constexpr int kFoe = 2;
+
+}  // namespace
+
+// Of an enemy colony, of the other side in a ground battle and of the council a copy holds less than the window shows;
+// what is missing comes with the question. So the pictures are the same.
+TEST_CASE("one door: the windows of a turn's questions show the same at the other computer (#2386, #2387, #2388)",
+          "[app][one-door][hotseat][data]") {
+    const Given given;
+    Questions a(given);
+    sim::EconomyState& st = *a.tables;
+    constexpr int kKnown = 3, kBestTanks = 0x12F, kBestInfantry = 0x1A7;
+    st.players.w8(kFoe, kBestTanks, kKnown);
+    st.players.w8(kFoe, kBestInfantry, kKnown);
+    const auto same_pictures = [&a](const char* what) {
+        INFO(what);
+        for (int n = 0; n < 4; ++n) {
+            CHECK(same_view::look(*a.v.one, {0, 0}) == same_view::look(a.v.guest, {0, 0}));
+            same_view::wait(*a.v.one);
+            same_view::wait(a.v.guest);
+        }
+    };
+    SECTION("the box over an enemy colony") {
+        const int colony = a.colony_of(kFoe);
+        const int star = st.planets.u8(st.colonies.i16(colony, 2), 2);
+        for (const int b : {3, 5, 9, 12, 0x17, 33}) {
+            st.colonies.w8(colony, 0x136 + b, 1);
+        }
+        st.colonies.w32(colony, 0x0C, (st.colonies.u32(colony, 0x0C) & ~0x180U) | (2U << 7U));
+        int ship = 0;
+        while (ship < st.num_ships && (st.ships.u8(ship, 0x63) != kGuest || st.ships.u8(ship, 0x64) != 0)) {
+            ++ship;
+        }
+        REQUIRE(ship < st.num_ships);
+        st.ships.w16(ship, 0x65, star);
+        st.stars.w8(star, 0x33, st.stars.u8(star, 0x33) | (1 << kGuest));
+        const sim::ColonyChoice choice{.colony = colony,
+                                       .attacker = kGuest,
+                                       .bombs = 4,
+                                       .troops = 2,
+                                       .attackers = {0, 2, 0, 0},
+                                       .defenders = {3, 4, 0, 0}};
+        (void)a.hooks.colony_choice(a.turn, st, choice);
+        a.open_here({.kind = app::BattleQuestion::Kind::choice, .choice = choice});
+        a.open_there();
+        CHECK(a.v.guest.shown() == "colony-popup");
+        same_pictures("colony");
+    }
+    SECTION("a ground battle on his own colony") {
+        const int colony = a.colony_of(kGuest);
+        int officer = 1;
+        while (officer < st.leaders.count() &&
+               (st.leaders.u8(officer, 0) == 0 || st.leaders.i8(officer, 0x3A) == kGuest)) {
+            ++officer;
+        }
+        REQUIRE(officer < st.leaders.count());
+        st.leaders.w8(officer, 0x3A, kFoe);
+        // Buildings everywhere: the houses between them take their looks from the colony's number, and he has his own.
+        for (int b = 1; b <= 48; ++b) {
+            st.colonies.w8(colony, 0x136 + b, 1);
+        }
+        // Without the state of the luck, which another computer never gets: its fight is not that of the turn yet.
+        sim::InvasionResult fight{.planet = st.colonies.i16(colony, 2)};
+        for (auto* side : {&fight.attacker, &fight.defender}) {
+            (*side)[0x0C] = 3;   // infantry
+            (*side)[0x04] = 10;  // its strength
+            (*side)[0x13] = 1;   // its hits
+            (*side)[0x36] = 0xFF;
+        }
+        fight.attacker[0] = kFoe;
+        fight.defender[0] = kGuest;
+        fight.attacker[0x34] = 5;
+        fight.attacker[0x36] = static_cast<std::uint8_t>(officer);
+        a.hooks.invasion_shown(a.turn, st, colony, kFoe, false, fight);
+        a.open_here({.kind = app::BattleQuestion::Kind::invasion, .colony = colony, .attacker = kFoe, .replay = fight});
+        a.open_there();
+        CHECK(a.v.guest.shown() == "ground-combat");
+        same_pictures("ground battle");
+    }
+    SECTION("the council") {
+        sim::CouncilState meeting = a.turn.council;
+        meeting.players = a.turn.players;
+        meeting.num_players = a.turn.num_players;
+        meeting.players.w8(0, 0x24, 1);  // he is the last person
+        meeting.current = kGuest;
+        meeting.stardate = a.turn.stardate;
+        const sim::CouncilRules rules = app::play_rules(a.v.host->session)->council;
+        sim::Council(meeting, rules).open();
+        (void)a.hooks.council_vote(meeting, rules);
+        show(*a.v.one, app::open_council_screen(a.v.one->session, meeting, rules, [](sim::CouncilPlan) {}));
+        a.open_there();
+        CHECK(a.v.guest.shown() == "council");
+        // Through the opening, the votes of the others and his own menu.
+        for (int n = 0; n < 12; ++n) {
+            same_pictures("council");
+            for (Table* t : {a.v.one.get(), &a.v.guest}) {
+                const auto* chamber = dynamic_cast<const ui::CouncilScreen*>(t->stack.top());
+                if (chamber != nullptr && chamber->state().stage < ui::CouncilStage::vote_cast) {
+                    t->click({320, 300});
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("one door: an empire that asks for an exchange offers the same at the other computer (#2292)",

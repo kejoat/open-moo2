@@ -58,6 +58,8 @@ The same happens when the deciding computer loads or begins another game in the 
 - **The box after a film** (what the guardian left behind) opens only where the winner sits (#2378). The other windows that are for everybody at one computer still open at the deciding computer, too; whether they should is to be decided with step 5.
 - **A question of a turn has only what its window shows.** It is put together field by field, so a new field stays at home until somebody adds it here. The defender does not hear which technologies the attacker has captured, and nobody how many hits a bombing fleet had.
 - **The names in such a window** come with its copy (`save::ToldNow`, #2292), also of an empire he has not met: name, race and colour of the sides it names, and what the words of a leader who speaks before an attack can name; the name of a star only with the eight messages that say it. Only what he reads; that they have met is not in it, nor what the empire wants.
+- **What a window shows and a copy must not hold** comes with the question. Over an enemy colony: how many buildings stand there, its best shield, the work of the first colonist and whether its troops have the better weapons (`ColonyTold`, #2386); which buildings they are is not told. In a ground battle: name, rank and kind of both officers, and the better weapons of both sides (`GroundTold`, #2387).
+- **The council** meets when one person is left. If they sit at another computer, the question goes there (`CouncilTold`, #2388): who stands, who has voted how and with how many votes, never why. His program makes the chamber from it and from the names in the copy. Two numbers come back, his vote and his answer to a ruling; without an answer he abstains and refuses, as if nobody sat at the computer. The words of a ceremony are picked with a number for show.
 - **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.
 - **No answer has the state of the luck in it.** Where the original's scenes pick a wording with it, a number for show stands instead.
 
@@ -108,7 +110,7 @@ The same holds for the box about spies who left in a debt (#2216): a program fro
 | the film of a ground battle: it fights the battle again from the state of the luck, which is not sent. The question comes with the result only | step 5 |
 | stopping the bombs one by one: all fall, then he is asked what comes next | step 9 |
 | windows of the questions in the running program at the other side, and the console while he waits | step 5 |
-| two of these windows read what his copy hides: the box over an enemy colony counts all its buildings and draws the work of its people; the ground battle names the officer of the other side and its better weapons | step 5 |
+| the land behind a ground battle draws the buildings of the colony; of a colony that is not his, his copy has seven kinds only | step 5 |
 | the computer that decides crashes while he sits at his turn: after loading he has the game, but the news of that turn do not come again | step 5 |
 | the last person of a game sits elsewhere. TURN ends his seat, no turn runs on his copy, but the deciding computer does not yet collect the news for him | step 5 |
 | campaigns: their marks and boxes do not go through the door | step 13 |
