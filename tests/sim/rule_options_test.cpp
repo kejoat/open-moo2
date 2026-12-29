@@ -388,6 +388,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Settlement bases on repeat (#2282): Remake only, on in new games; Classic builds one, as the original.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.colony.repeat_settlement_base"}));
     CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.colony.repeat_settlement_base"}).empty());
+    // Small technologies count less in diplomacy (S181): Remake only, off, in no preset.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.diplomacy.small_technologies_less"}));
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.diplomacy.small_technologies_less"}));
+    CHECK_FALSE(find_rule_option(reg, "opt.diplomacy.small_technologies_less")->recommended);
+    CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.diplomacy.small_technologies_less"}).empty());
     // The council in galaxies with more stars (S160): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.council.as_early_as_usual"}));
     // Planets that computer players destroy (S161): Remake only, off.
