@@ -58,6 +58,9 @@ inline constexpr int kExchangeRequest = 0x65;  // the empire wants a technology 
                                                                         int empire);
 // The computer that decides did not say it: the player reads so, and the windows wait for TURN.
 void tell_no_answer(Session& session);
+
+// Gives the scene of an empire the date its words may name: an audience, too, when it agrees to peace.
+void add_message_date(const Session& session, std::int64_t stardate, sim::AudienceView& view);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 
