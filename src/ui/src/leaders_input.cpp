@@ -616,6 +616,14 @@ void LeadersScreen::scroll(std::int32_t rows) noexcept {
     state_.first_row = state_.bar.first;
 }
 
+PressUse LeadersScreen::press_use(render::Point at, MouseButton button) const {
+    render::Rect bar = kLeaderBarField;
+    bar.x += layout_.right();
+    bar.h += layout_.upper();
+    const bool on_bar = button == MouseButton::left && bar.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 // Dragging the bar of the ship grid or of the posts; true when the event was taken.
 bool LeadersScreen::hold_bar(const InputEvent& event) {
     render::Rect field = kLeaderBarField;

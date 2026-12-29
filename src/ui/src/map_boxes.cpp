@@ -257,6 +257,11 @@ void FreighterBoxScreen::slide_to(std::int32_t x) noexcept {
     set_value(static_cast<int>(along * (options_.most + 1) / kFreighterSlider.w));
 }
 
+PressUse FreighterBoxScreen::press_use(render::Point at, MouseButton button) const {
+    const bool on_bar = button == MouseButton::left && kFreighterSlider.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 std::vector<HeldButton> FreighterBoxScreen::held_buttons() const {
     if (!art_) {
         return {};
