@@ -729,13 +729,15 @@ namespace {
 
 // A new game in which empire 0 has warships over a colony of empire 1 that nothing defends; the two are at war and
 // battles are calculated. The save is of a turn that has asked empire 0 whom to attack: the colony is beaten next.
-fs::path siege_game(const fs::path& dir) {
+// `biological`: the ships carry such weapons, too, and the colony has one colonist and three buildings. Only the
+// bombing of tactical combat knows these weapons, so the record says that the battle itself was calculated.
+fs::path siege_game(const fs::path& dir, bool biological = false) {
     sim::NewGameSettings settings;
     settings.players = 2;
     settings.galaxy_size = 0;
     settings.tech_level = 1;
     settings.difficulty = 0;
-    settings.tactical_combat = false;
+    settings.tactical_combat = biological;
     const std::vector<sim::HumanSetup> people{{.race = 5, .banner = 0}};
     auto game = save::build_new_game_save(make_input(settings, 4711, plain_picks(), std::span{people}), "siege");
     REQUIRE(game.has_value());
@@ -755,6 +757,15 @@ fs::path siege_game(const fs::path& dir) {
     m.designs[0].shield = 3;
     m.designs[0].drive = 3;
     m.designs[0].weapons[0] = {.weapon = 9, .count = 10, .arc = 16};
+    if (biological) {
+        constexpr int kBiological = 0x80, kWeapons = 40;
+        int weapon = 1;
+        while (weapon < kWeapons && (rules->combat.weapon(weapon).flags & kBiological) == 0) {
+            ++weapon;
+        }
+        REQUIRE(weapon < kWeapons);
+        m.designs[0].weapons[1] = {.weapon = static_cast<std::uint8_t>(weapon), .count = 5, .arc = 16};
+    }
     sim::MissionState mission = sim::start_mission(m, {});
     const auto order = [&](const sim::CampaignOrder& o) {
         return sim::apply_campaign_order(*state, m, mission, o, nullptr, &*rules);
@@ -767,11 +778,16 @@ fs::path siege_game(const fs::path& dir) {
         for (int i = 0; i < state->num_ships; ++i) {
             empty = empty && !(state->ships.u8(i, 0x64) == 0 && state->ships.i16(i, 0x65) == k);
         }
-        if (empty && order({.kind = Order::create_colony, .who = 1, .star = k, .amount = 6}).empty()) {
+        if (empty && order({.kind = Order::create_colony, .who = 1, .star = k, .amount = biological ? 1 : 6}).empty()) {
             star = k;
         }
     }
     REQUIRE(star >= 0);
+    int buildings = 0;
+    for (int kind = 10; biological && kind < 23 && buildings < 3; ++kind) {  // none that shields, shoots or trains
+        buildings += order({.kind = Order::give_building, .who = 1, .star = star, .number = kind}).empty() ? 1 : 0;
+    }
+    REQUIRE(buildings == (biological ? 3 : 0));
     REQUIRE(order({.kind = Order::create_ships, .who = 0, .star = star, .index = 0, .number = 0, .amount = 6}).empty());
     int colony = -1;
     for (int c = 0; c < state->colonies.count(); ++c) {
@@ -786,6 +802,9 @@ fs::path siege_game(const fs::path& dir) {
     sidecar.ruleset = test::rules().ruleset;
     sidecar.rules_hash = test::rules().rules_hash;
     sidecar.turn = {"answer 0 -1 " + std::to_string(colony)};
+    if (biological) {
+        sidecar.turn.insert(sidecar.turn.end(), {"battle", "given-up"});
+    }
     REQUIRE(save::write_remake_game(path, *game, sidecar, save::kOriginNewGame, "").empty());
     return path;
 }
@@ -897,6 +916,31 @@ TEST_CASE("bombing: a loaded game drops no bomb before the player says so (#2188
     const fs::path file = folder / "FINISHED.omsave";
     REQUIRE(app::write_quick_save(g->session, file) == "");
     CHECK((bombed_to_end(*open_siege(file, data)) == through));
+}
+
+TEST_CASE("bombing: saved after the last colonist has died it goes on over the buildings (#2188)",
+          "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-siege-empty");
+    const fs::path folder = save_folder("openmoo2-siege-empty");
+    const fs::path start = siege_game(folder, true);
+    const After through = bombed_to_end(*to_bombing(start, data));
+    auto g = to_bombing(start, data);
+    // Without people only the button that leaves is there; the last field is the whole screen.
+    for (int n = 0; n < 6000 && popup_of(*g).held_buttons().size() > 2; ++n) {
+        g->run(1);
+    }
+    REQUIRE(popup_of(*g).held_buttons().size() == 2);
+    REQUIRE(popup_of(*g).bombing() == sim::BombingState::falling);  // bombs are left, and buildings to hit
+    const std::size_t fallen = bombs_fallen(*g);
+    const fs::path file = folder / "EMPTY.omsave";
+    REQUIRE(app::write_quick_save(g->session, file) == "");
+    g = open_siege(file, data);
+    CHECK(popup_of(*g).bombing() == sim::BombingState::falling);
+    for (int n = 0; n < 6000 && popup_of(*g).bombing() != sim::BombingState::finished; ++n) {
+        g->run(1);
+    }
+    CHECK(bombs_fallen(*g) > fallen);
+    CHECK((bombed_to_end(*g) == through));
 }
 
 TEST_CASE("bombing: left before the first bomb falls it leaves no line in the message log (#2189)",

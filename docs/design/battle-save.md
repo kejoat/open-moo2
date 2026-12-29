@@ -27,7 +27,8 @@ notices) recolour their own pictures, as before. The menu opens over the map and
 the same way when the window is closed there or F5 is pressed (#1133): the game opens with the same question.
 
 **A bombing** opens halted (#2188), whether the bombs were falling or not when it was saved: the bombs that have fallen count, and the next one
-falls only after BOMBARD (or DROP ALL). So the save need not say whether the player had pressed HALT, saves of older programs open the same way, and
+falls only after BOMBARD (or DROP ALL). One exception: when no colonist is left and only buildings stand, the window has no button to halt the bombs or to
+go on, so the rest falls by itself, as without a save. So the save need not say whether the player had pressed HALT, saves of older programs open the same way, and
 older programs read ours. Of all these windows it is the only one in which the clock alone changes the game; the others wait for an answer or show what
 is decided already. A space battle is as it was: with AUTO on it plays on, as it did before it was saved.
 
