@@ -441,7 +441,8 @@ struct CommandResult {
     std::int32_t production = 0;                 // BUY: production points bought
     // Diplomacy: `answer` 1 when the other empire accepted (a treaty proposal), else 0; `reply` the number of its reply
     // message (an index into the player's own diplomacy texts, 0 = no new message); a counter-offer shows in
-    // `offer_kind` (1 BC the player pays, 2 a system, 3 a tribute, 4 a technology) with the values it carries.
+    // `offer_kind` (1 BC the player pays, 2 a system, 3 a tribute, 4 a technology) with the values it carries. Without
+    // an offer `offer_star` is the star that a refusal names (0x92, 0x97), -1 when there is none.
     std::int32_t answer = 0;
     std::int32_t reply = 0;
     std::int32_t offer_kind = 0;
@@ -449,7 +450,6 @@ struct CommandResult {
     std::int32_t offer_tech = 0;
     std::int32_t offer_star = 0;
     std::int32_t offer_tribute = 0;
-    std::int32_t reply_star = -1;  // the star the reply names, -1 = none
     // Scrapping: the applications drawn, with the foreign-built ship each came from. 0 = an empty part of the ship:
     // nothing was learned; the same one can come twice (docs/re/original-bugs.md V190).
     struct Learned {

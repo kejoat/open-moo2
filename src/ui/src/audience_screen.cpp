@@ -1029,7 +1029,7 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
     } else if (number == 0 || number == shown_message_) {
         number = kReplyRefusal;  // no new message, or the one on screen again
     }
-    show_message(number, result.reply_wording, nullptr, result.reply_star);
+    show_message(number, result.reply_wording, nullptr, result.offer_kind == 0 ? result.offer_star : -1);
 }
 
 // Shows a message of the empire in the wording the generator picks; `offer` fills the item of a counter-offer, `star`

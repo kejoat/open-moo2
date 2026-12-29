@@ -258,7 +258,6 @@ void result_fields(Wire& w, Ref<Wire, sim::CommandResult> r) {
     w.whole(r.offer_tech, kNone, kMostWord, "technology of the offer");
     w.whole(r.offer_star, kNone, kMostWord, "star of the offer");
     any_int(w, r.offer_tribute, "tribute of the offer");
-    w.whole(r.reply_star, kNone, kMostWord, "star of the reply");
     w.list(r.technologies, kMostTechs, "learned", [](Wire& in, Ref<Wire, sim::CommandResult::Learned> l) {
         in.whole(l.ship, "ship");
         in.whole(l.app, 0, kMostTech, "technology");

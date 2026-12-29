@@ -146,7 +146,7 @@ code 0x86 for the race name. Some messages take their text from
 another entry: "Text entries" below.
 
 **In an audience** the answers go through the same decoder (*verified* 2026-12-29, 1.31): the refusal 0x92 names the star of +0x67F, one wording of the agreement to peace (0x87) the stardate. The star is the one
-the word holds at that moment, and any event since the quarrel may have written over it (R251). In the remake the answer carries the star (`CommandResult::reply_star`, #2401), so a person at another computer
+the word holds at that moment, and any event since the quarrel may have written over it (R251). In the remake the answer carries the star (`CommandResult::offer_star`, #2401), so a person at another computer
 learns it with the answer only.
 
 ## Before an attack planned in secret (#870, *verified* 2026-12-24 in the running original, 1.31 English)
