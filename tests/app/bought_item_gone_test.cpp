@@ -218,15 +218,17 @@ TEST_CASE("bought item gone: a building bought cheaper than it costs now says it
             colony.raw[kBuildings + kOlder] = 0;
             s.save = changed;
             const int told = rule ? sim::turns_to_build(cost, stored, industry) : 1;
+            // The Remake keeps a mark of its own for "never" in the views (#2205).
+            const auto shown = [](int turns) { return turns == sim::kStalledTurns ? int{sim::kNoTurns} : turns; };
             const auto options = app::session_view_options(s);
             const auto list = save::to_colonies_list_view(*s.save, 0, rules->economy, "stuck.gam", options);
             REQUIRE(list.has_value());
             REQUIRE(list->rows.size() == 1);
-            CHECK(list->rows[0].turns == told);
+            CHECK(shown(list->rows[0].turns) == told);
             CHECK(list->rows[0].bought);
             const auto panel = save::to_colony_panel_view(*s.save, rules->economy, 0, 0, "stuck.gam", options);
             REQUIRE(panel.has_value());
-            CHECK(panel->head.turns == told);
+            CHECK(shown(panel->head.turns) == told);
             CHECK(panel->head.bought);
             CHECK_FALSE(panel->buyable);
             CHECK((panel->head.progress >= panel->head.cost) == !rule);  // what the bar shows
