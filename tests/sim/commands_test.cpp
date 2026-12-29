@@ -664,6 +664,15 @@ TEST_CASE("commands: with the clicks of the visit new ships get the numbers of t
             CHECK(s.ships.u8(ship, kModeAt) == 5);
         }
     }
+    SECTION("a damaged save: the list names a ship whose record is free, and a new ship gets just that one") {
+        s.colonies.w16(kColony, 0x115, static_cast<std::uint16_t>(-102));
+        REQUIRE(s.ships.u8(2, kModeAt) == 5);
+        REQUIRE(apply_command(s, rules, order({kArk, -1, -1, -1, -1, -1, -1}, {made(kArk, 0)})).ok());
+        CHECK(queue_of(s)[0] == -102);
+        CHECK(s.ships.u8(2, kModeAt) == 6);  // not free again: the next new ship gets another one
+        REQUIRE(apply_command(s, rules, order({-102, kArk, -1, -1, -1, -1, -1}, {made(kArk, 1)})).ok());
+        CHECK(queue_of(s)[1] == -103);
+    }
     SECTION("a ship lost behind a moved pair keeps its record") {
         REQUIRE(apply_command(s, rules,
                               order({kArk, kQueueRepeat, kArk, -1, -1, -1, -1},
@@ -701,6 +710,52 @@ TEST_CASE("commands: with the clicks of the visit new ships get the numbers of t
         for (const char* bad : {"ship-new -12 8 -", "ship-new -12 0 46", "ship-new x 0 -", "ship-out 0 1 0",
                                 "ship-out -1 0 0", "refit-out 2000 0 0", "ship-new -12 0"}) {
             CHECK_FALSE(parse_command(head + bad).has_value());
+        }
+    }
+}
+
+// fix.design.largest_class_simple writes the warship into the sixth slot before it builds one, so what stands there
+// before says nothing about the colony: the screen and the order look at the warship.
+TEST_CASE("commands: with the simple largest class the yard counts, not what stands in the slot (#2128)",
+          "[commands]") {
+    TurnRules rules = classic_rules();
+    rules.design.fix_largest_class_simple = true;
+    constexpr int kSlot = 0x326 + 5 * 99, kYard = 0x15E, kColonyShip = 1, kTransport = 2;
+    for (const bool yard : {true, false}) {
+        for (const int kind : {0, kColonyShip, kTransport}) {
+            for (const bool clicks : {false, true}) {
+                CAPTURE(yard, kind, clicks);
+                TurnState s = small_state();
+                s.options.tactical_combat_off = 1;
+                s.players.w16(kPlayer, 0x324, 1);
+                s.players.w8(kPlayer, 0x5A0, 1);
+                s.players.w8(kPlayer, 0x14E, 3);
+                s.players.w8(kPlayer, 0x140, 3);
+                s.players.w8(kPlayer, 0x1D4, 3);
+                s.players.w8(kPlayer, kSlot + 0x10, kind == 0 ? 5 : 0);
+                s.players.w8(kPlayer, kSlot + 0x11, kind);
+                s.colonies.w8(kColony, kYard, yard ? 1 : 0);
+                s.ships.w8(2, 0x63, kPlayer);
+                const auto view = build_screen_view(s, rules, kPlayer, kColony);
+                REQUIRE(view.has_value());
+                const auto line = std::ranges::find(view->ships, kQueueLargestHull, &BuildListEntry::code);
+                REQUIRE(line != view->ships.end());
+                CHECK(line->dim == !yard);
+                SetBuildQueue order{.colony = kColony, .items = {kQueueLargestHull, -1, -1, -1, -1, -1, -1}};
+                if (clicks) {
+                    order.clicks = {{.item = kQueueLargestHull, .place = 0}};
+                }
+                const TurnState before = s;
+                const CommandResult r = apply_command(s, rules, {.player = kPlayer, .order = order});
+                INFO(r.message);
+                CHECK(r.refusal == (yard ? CommandRefusal::none : CommandRefusal::item_not_available));
+                if (yard) {
+                    CHECK(s.ships.u8(2, 0x10) == 5);
+                    CHECK(s.ships.u8(2, 0x11) == 0);
+                } else {
+                    CHECK(same_tables(s, before));
+                }
+            }
         }
     }
 }
