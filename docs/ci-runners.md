@@ -90,7 +90,7 @@ locally before such a push); `changes` (docs-only change sets inside a dispatche
 game files, the owner's original media folders, `local/`, AI/workflow files, provenance words and, in every commit up to the pushed one, files whose names say passwords or keys (the first part of `.gitignore`);
 `scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check
 `scripts/ci/check_layers.py` and the other rule checks in `scripts/ci`), `format` (clang-format 21), `linux` (build + ctest of `linux-gcc-debug`, `linux-gcc-release` (the build of the packages) and the ASan/UBSan preset
-`linux-clang-sanitize`; the longest first, because two runners share the three jobs), `windows` (`windows-debug`, then
+`linux-clang-sanitize`; [which job runs where](#which-job-runs-where)), `windows` (`windows-debug`, then
 `openmoo2_reader_tests` alone from `windows-checked`: core, the readers of files and pictures with the optimiser on,
 #1401), and the single required check **`gate (required jobs)`**: it
 passes only if every other job succeeded or was skipped on purpose. Triggers: push to `main` and manual runs only.
@@ -102,7 +102,10 @@ wait behind a C++ build, #60) (image with toolchain, cmake, ninja, sccache); `US
 self-hosted runners sccache and the vcpkg caches stay on the runner's disk: the jobs point `local/cache` (Linux, a
 symlink) or `OPENMOO2_LOCAL_DIR` (Windows) at the kit's per-repository cache volume or folder (`OPENA4_LOCAL_DIR`;
 before 2026-12-15 the Linux job missed it and built every port from source); on hosted runners sccache uses the Actions
-cache and the vcpkg binary cache is restored/saved with `actions/cache`.
+cache, and the finished libraries of vcpkg come from the cache that `build-branch.yml` saves after a push to `main`: one for each
+system, because its presets use the same libraries, about 0.8 GB together. CI and the builds of branches only read it, under the same name
+and in the same folder: what the run of a batch saves, no other branch can see (#2384). The name has the image of the machine in
+it, because another compiler makes vcpkg build everything anew. `package.yml` keeps caches of its own.
 
 ## Building a branch on GitHub
 
@@ -114,7 +117,12 @@ of CI, holds nothing up and does not replace the run of an integration batch.
 - **What is built is what is pushed.** The programs of `windows-checked` are kept for one day. That preset is built in a folder with
   a long name, so that the path of the sources inside the programs can be replaced by that of a worktree.
 - **Compiler cache:** after a push to `main` that changes code the same workflow builds all presets of `main` without tests and
-  fills the cache; branches only read it. GitHub keeps 10 GB for the whole repository.
+  fills the cache; branches only read it. GitHub keeps 10 GB for the whole repository. A branch whose headers are those of `main`
+  compiles about 50 of 1400 files, one that changes a header of the rules (`sim/economy_rules.hpp` stands in 790 of them) more than 1100.
+- **Branches that stand on a joined branch** (`join-*`, several branches put together before a batch) all have such changed headers.
+  (#2396) Build the joined branch once, started on itself (`--ref join-NAME -f branch=join-NAME`); it keeps its results for `windows-checked` and
+  `linux-gcc-debug`. Start the others on it, too (`--ref join-NAME -f branch=OTHER`), and they read them. GitHub shows them to no
+  other branch, so neither `main` nor a package can ever get them.
 - **Costs:** standard runners are
   [free of charge in public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (read
   2026-12-27); larger ones are billed, never use them. The jobs are skipped in forks and when the repository is private.
