@@ -116,7 +116,9 @@ bool BuildQueueEditor::ship_record_left() const noexcept {
     if (at_click_) {
         // 1.31: a ship that was in the list when the screen opened has its record until OK (0xB1E77).
         const auto made = std::ranges::count(clicks_, sim::ShipClick::Kind::made, &Click::kind);
-        const auto freed = static_cast<std::ptrdiff_t>(clicks_.size()) - made;
+        const auto freed = std::ranges::count_if(clicks_, [](const Click& c) {
+            return c.kind == sim::ShipClick::Kind::out || c.kind == sim::ShipClick::Kind::refit_out;
+        });
         return made < free_ship_records_ + freed;
     }
     // Remake: the free ones, plus the ones of dropped ships, minus the new items.
@@ -330,7 +332,12 @@ void BuildQueueEditor::move_as_original(int from, int to) {
     if (marker) {
         const int behind = to <= from ? 1 : 0;
         if (from + behind < sim::kQueueSlots) {
-            squish(from + behind);  // a new ship lost here keeps its record: nothing gives it back
+            // A ship lost here keeps its record: nothing gives it back. A refit has to say so, its order is known.
+            if (const std::int16_t lost = at(from + behind); at_click_ && !refit_kept_ && refit_waits(lost)) {
+                clicks_.push_back({.kind = sim::ShipClick::Kind::refit_lost,
+                                   .number = static_cast<std::uint16_t>(-(static_cast<int>(lost) + 100))});
+            }
+            squish(from + behind);
         }
         insert(to + behind, sim::kQueueRepeat, -1);
     }
