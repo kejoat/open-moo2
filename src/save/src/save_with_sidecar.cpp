@@ -491,7 +491,8 @@ std::optional<std::uint32_t> recount_owed(const LoadedSave& loaded) {
 
 // See the header.
 int recount_invaders_home(LoadedSave& loaded) {
-    constexpr int kShipHull = 0x10, kShipOwner = 0x63, kShipMode = 0x64, kFree = 5;
+    // The builder, not the owner: a captured ship stays counted as sent out, as in the original.
+    constexpr int kShipHull = 0x10, kShipBuilder = 0x5D, kShipMode = 0x64, kFree = 5;
     if (!counts_from_before(loaded) || recount_owed(loaded)) {
         return 0;
     }
@@ -504,7 +505,7 @@ int recount_invaders_home(LoadedSave& loaded) {
     for (std::size_t size = 0; size < state->invaders.deployed.size(); ++size) {
         int out = 0;
         for (int i = 0; i < state->num_ships; ++i) {
-            if (layout.is(sim::SpecialOwner::invaders, state->ships.i8(i, kShipOwner)) &&
+            if (layout.is(sim::SpecialOwner::invaders, state->ships.i8(i, kShipBuilder)) &&
                 static_cast<std::size_t>(state->ships.u8(i, kShipHull)) == size &&
                 state->ships.u8(i, kShipMode) != kFree) {
                 ++out;
@@ -522,6 +523,23 @@ int recount_invaders_home(LoadedSave& loaded) {
             return 0;
         }
     }
+    return back;
+}
+
+// See the header.
+int recount_invaders_for_export(const RemakeSave& game, SaveFile& exported) {
+    if (game.meta.origin == kOriginOriginal131) {
+        const auto bytes = serialize_original_save(exported, "export");
+        if (game.meta.rules_hash.empty() || (bytes && save_digest(*bytes) == game.meta.origin_sha256)) {
+            return 0;  // nobody has played it here: it goes back as it came
+        }
+    }
+    LoadedSave counted;
+    counted.save = std::move(exported);
+    counted.remake = game.meta;
+    counted.sidecar = remake_settings_sidecar(game);
+    const int back = recount_invaders_home(counted);
+    exported = std::move(counted.save);
     return back;
 }
 
