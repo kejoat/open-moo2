@@ -131,6 +131,12 @@ TEST_CASE("last custom race: the file's text and what is refused (#844)", "[sim]
     CHECK(refused("picks 2", "picks 3").find("line 3") != std::string::npos);
     CHECK(refused("name", "Name").find("line 4") != std::string::npos);
     CHECK_FALSE(parse_last_race("").has_value());
+    // The language of the name's letters stands behind it, only when it is known (#2149).
+    CHECK(to_text(race).find("letters") == std::string::npos);
+    race.name = "M#ll";
+    race.letters = openmoo2::DataLanguage::german;
+    CHECK(to_text(race).ends_with("\nletters de\n"));
+    CHECK(parse_last_race(to_text(race)) == race);
 }
 
 TEST_CASE("race description: amounts print with a sign and without a trailing .0", "[sim][race]") {

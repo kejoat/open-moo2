@@ -22,13 +22,14 @@ std::string to_text(const LastRace& race) {
     for (const std::int8_t p : race.picks) {
         out += std::format(" {}", static_cast<int>(p));
     }
-    return out + "\nname " + race.name + "\n";
+    out += "\nname " + race.name + "\n";
+    return race.letters ? out + std::format("letters {}\n", data_language_word(*race.letters).code) : out;
 }
 
 Expected<LastRace, std::string> parse_last_race(std::string_view text) {
     const auto no = [](std::string message) { return Unexpected<std::string>{std::format("last race: {}", message)}; };
     std::istringstream in{std::string{text}};
-    std::array<std::string, 4> lines;
+    std::array<std::string, 5> lines;  // the last one is not in every file
     for (std::string& line : lines) {
         std::getline(in, line);
         if (line.ends_with('\r')) {
@@ -65,6 +66,10 @@ Expected<LastRace, std::string> parse_last_race(std::string_view text) {
         if (static_cast<unsigned char>(c) < ' ') {
             return no("line 4 holds a letter no name can have");
         }
+    }
+    constexpr std::string_view kLetters = "letters ";
+    if (lines[4].starts_with(kLetters)) {
+        race.letters = data_language_of(std::string_view{lines[4]}.substr(kLetters.size()));
     }
     return race;
 }

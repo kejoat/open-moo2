@@ -755,8 +755,8 @@ private:
         if (auto e = lines(s, pairs)) {
             return e;
         }
-        bool stardate = false, slot = false, description = false, invaders = false, turns = false;
-        std::optional<std::uint32_t> turns_at;  // the stardate beside `turns`
+        bool stardate = false, slot = false, description = false, invaders = false, turns = false, names = false;
+        std::optional<std::uint32_t> turns_at, names_at;  // the stardate beside `turns` and `names`
         for (const auto& [key, value] : pairs) {
             std::optional<RemakeError> e;
             if (key == "stardate") {
@@ -789,6 +789,16 @@ private:
                     e = bad_key(s, key, value, "not two numbers 0..4294967295");
                 }
                 out_.turn_calculation = number;
+            } else if (key == "names") {
+                e = twice(s, key, names);
+                // The language and the stardate it was written at, as above. A language this program does not know
+                // says nothing.
+                const auto gap = value.find(' ');
+                if (!e && (gap == std::string::npos ||
+                           !parse_number(std::string_view{value}.substr(gap + 1), names_at.emplace()))) {
+                    e = bad_key(s, key, value, "not a language and a number 0..4294967295");
+                }
+                out_.names_language = data_language_of(std::string_view{value}.substr(0, gap));
             } else {
                 out_.game_unknown.emplace_back(key, value);
             }
@@ -802,6 +812,9 @@ private:
         if (turns_at != out_.stardate_x10) {
             // A program that does not know the key wrote it back as it was, after turns of its own (#1766).
             out_.turn_calculation = 0;
+        }
+        if (names_at != out_.stardate_x10 || out_.names_language == DataLanguage::automatic) {
+            out_.names_language.reset();  // the same, and it may have played with data of another language (#2149)
         }
         return std::nullopt;
     }
@@ -1619,8 +1632,12 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (save.turn_calculation != 0) {
         (void)w.text_line(game, "GAME", "turns", std::format("{} {}", save.turn_calculation, save.stardate_x10));
     }
+    if (save.names_language && *save.names_language != DataLanguage::automatic) {
+        (void)w.text_line(game, "GAME", "names",
+                          std::format("{} {}", data_language_word(*save.names_language).code, save.stardate_x10));
+    }
     if (auto pe = pairs(game, "GAME", save.game_unknown,
-                        {"stardate", "save-slot", "description", "invader-prices", "turns"})) {
+                        {"stardate", "save-slot", "description", "invader-prices", "turns", "names"})) {
         return Unexpected{*pe};
     }
     // RAND
@@ -1921,6 +1938,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
         out.turn_calculation = settings->turn_calculation;
+        out.names_language = settings->names_language;
         out.meta.own_rules = settings->own_rules;
         if (settings->kept) {  // of a newer program: back into the file as it came
             if (out.meta.mods.empty()) {
@@ -2207,6 +2225,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
     sc.turn_calculation = save.turn_calculation;
+    sc.names_language = save.names_language;
     sc.own_rules = save.meta.own_rules;
     KeptParts kept{.mods = numbers ? std::vector<RemakeMod>{} : save.meta.mods,
                    .meta = save.meta.unknown,

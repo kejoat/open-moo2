@@ -87,7 +87,7 @@ bool name_home_star(Session& session, const std::string& name) {
     constexpr std::uint32_t kFirstStardate = 35000;
     const auto star = capital_star(session);
     const bool text = !name.empty() && name.size() <= kStarNameMax &&
-                      std::ranges::all_of(name, [](char c) { return c >= ' ' && c <= '~'; });
+                      std::ranges::all_of(name, [](unsigned char c) { return c >= ' ' && c != 0x7F; });
     if (!star || !text || save::full_stardate(*session.save) != kFirstStardate) {
         return false;
     }

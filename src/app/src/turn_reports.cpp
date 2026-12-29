@@ -645,7 +645,7 @@ bool is_lost_planet_box(std::string_view report) noexcept {
         return true;
     }
     // "<mark><0..2>|<digit>|" and two names with a sign between them: `_`, a bar in older saves.
-    constexpr std::size_t kNames = 5;
+    constexpr std::size_t kNames = kLostPlanetHead;
     return report.size() > kNames && report[0] == kLostPlanetMark && report[1] >= '0' && report[1] <= '2' &&
            report[2] == '|' && report[3] >= '0' && report[3] <= '9' && report[4] == '|' &&
            report.find_first_of("_|", kNames) != std::string_view::npos;

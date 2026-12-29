@@ -71,6 +71,7 @@ struct RunningGame {
           settlers_wait(s.settlers_wait),
           windows_held(s.windows_held),
           recount_owed(s.recount_owed),
+          names_in(s.names_in),
           shown_star(s.shown_star),
           colony_scroll(s.colony_scroll),
           design_memory(s.design_memory),
@@ -134,6 +135,7 @@ struct RunningGame {
         s.settlers_wait = std::move(settlers_wait);
         s.windows_held = windows_held;
         s.recount_owed = recount_owed;
+        s.names_in = names_in;
         s.shown_star = shown_star;
         s.colony_scroll = std::move(colony_scroll);
         s.design_memory = std::move(design_memory);
@@ -198,6 +200,7 @@ struct RunningGame {
     decltype(Session::settlers_wait) settlers_wait;
     bool windows_held;
     std::optional<std::uint32_t> recount_owed;
+    std::optional<DataLanguage> names_in;
     decltype(Session::shown_star) shown_star;
     decltype(Session::colony_scroll) colony_scroll;
     decltype(Session::design_memory) design_memory;

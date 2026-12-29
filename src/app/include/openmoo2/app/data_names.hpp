@@ -3,10 +3,16 @@
 #pragma once
 // Names, dates and units of the game for the Remake's own windows (#298, #873); names are UTF-8 there.
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/data_language.hpp"
+#include "openmoo2/core/scouts.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/sidecar.hpp"
 
 namespace openmoo2::app {
 
@@ -16,6 +22,28 @@ struct Session;
 [[nodiscard]] DataLanguage names_language(const Session& session);
 // `codes` as the map draws them (the fonts of the session's data) as UTF-8, see render::font_text_to_utf8.
 [[nodiscard]] std::string data_name(const Session& session, std::string_view codes);
+
+// ---- a game that goes on with data of another language (#2149, docs/design/data-language.md "Names in a game") ----
+
+// The language a save of this game says its names are in; nothing for a Classic game and before data are open.
+[[nodiscard]] std::optional<DataLanguage> names_written(const Session& session);
+// The language in whose signs the names of a loaded game are: what the save says, else the language of its recording
+// when all of that was made with one. Nothing = nobody knows, and then nothing is turned over.
+[[nodiscard]] std::optional<DataLanguage> names_in_save(const save::Sidecar& beside);
+// Every name of the game from the signs of `from` into those of `to`; no letter is lost (render::turned_name).
+void turn_names(save::SaveFile& game, DataLanguage from, DataLanguage to);
+// The marks of the exploring ships hold a number made of the ship's name. `game`: before its names are turned over.
+void turn_scouts(std::span<Scout> scouts, const save::SaveFile& game, DataLanguage from, DataLanguage to);
+// A box that waits (WaitingWindows::reports), also the line of numbers and names of a lost planet.
+[[nodiscard]] std::string turned_report(const std::string& report, DataLanguage from, DataLanguage to);
+// The loaded `game` of the session, whose names are in the signs of Session::names_in, and what the session holds of it
+// beside: into the signs of the open data. Names are never touched in Classic; names_in then stays.
+void turn_loaded_game(Session& session, save::SaveFile& game);
+// A name out of a save that is only looked at, for a list or a question. `shown`: names_shown(), the language of the
+// open data; nothing in Classic and before data are open, and then the name stays as it is.
+[[nodiscard]] std::string shown_name(std::string name, const std::optional<save::Sidecar>& beside,
+                                     std::optional<DataLanguage> shown);
+[[nodiscard]] std::optional<DataLanguage> names_shown(const Session& session);
 
 // The language whose units and dates our own texts use: the data's, as on the map; before data are open the program's.
 [[nodiscard]] unsigned unit_language(const Session& session);
