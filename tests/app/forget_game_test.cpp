@@ -32,6 +32,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.last_destination = std::uint16_t{9};
         s.build_waits = {{.empire = 0, .colony = 2, .items = {5}}};
         s.scouts = {{.empire = 0, .ship = 4, .name = 5}};
+        s.records = std::make_shared<const sim::EmpireRecords>();
         s.seats = std::make_shared<app::SeatMemory>();
         s.door = std::make_shared<app::Door>(app::Line{}, sim::PlayerId{1});
         s.far_people = {1};
@@ -84,6 +85,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK_FALSE(s.last_destination.has_value());
         CHECK(s.build_waits.empty());
         CHECK(s.scouts.empty());
+        CHECK_FALSE(s.records);
         CHECK(s.seats == nullptr);
         CHECK(s.door == nullptr);
         CHECK(s.far_people.empty());

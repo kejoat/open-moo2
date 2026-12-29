@@ -504,7 +504,7 @@ void ColonyLoss::change_owner(int c, int owner, InvasionResult* info) {
     auto& pl = s_.players;
     const int old = col.i8(c, kCoOwner);
     add_grievance(pl, old, owner, 10);
-    env_.taken(old, owner);
+    env_.taken(old, owner, col.i16(c, kCoPlanet));
     population_owner(c, owner);
     if (col.u8(c, kCoBuildings + 2) != 0) {
         remove_building(c, 2);

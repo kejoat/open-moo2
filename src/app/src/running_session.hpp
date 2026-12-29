@@ -56,6 +56,7 @@ struct RunningGame {
           last_destination(s.last_destination),
           build_waits(s.build_waits),
           scouts(s.scouts),
+          records(s.records),
           log(s.log),
           notes(s.notes),
           news_events(s.news_events),
@@ -119,6 +120,7 @@ struct RunningGame {
         s.last_destination = last_destination;
         s.build_waits = std::move(build_waits);
         s.scouts = std::move(scouts);
+        s.records = std::move(records);
         s.log = std::move(log);
         s.notes = std::move(notes);
         s.news_events = std::move(news_events);
@@ -183,6 +185,7 @@ struct RunningGame {
     decltype(Session::last_destination) last_destination;
     decltype(Session::build_waits) build_waits;
     decltype(Session::scouts) scouts;
+    decltype(Session::records) records;
     decltype(Session::log) log;
     decltype(Session::notes) notes;
     decltype(Session::news_events) news_events;
