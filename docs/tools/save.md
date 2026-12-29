@@ -62,7 +62,7 @@ openmoo2-tool --json save dump SAVE1.GAM --all
   does not, also a map that is not of one of the original's four sizes and scales, #1822), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
   (mode `modern`, rule set, options, changed numbers, journal) so the remake loads it as the same game; without a recorded rules hash
   (an import the program has not saved yet) no sidecar is written. What the original's save has no place for (message log, notes, waiting build
-  items, orders to explore, unread news, what the other people at one computer shall not see yet, the recording) stays behind; `warnings` names it. IN is never changed; OUT and, when one is written,
+  items, orders to explore, unread news, what the other people at one computer shall not see yet, the recording) stays behind; `warnings` names it. A letter in a name that the original's fonts do not have (a game that went on with data of another language, #2149) becomes the plain one. IN is never changed; OUT and, when one is written,
   `OUT.openmoo2` must not exist unless `--overwrite` is given (`exists`), and IN and OUT must differ (`same-file`).
 
 ```

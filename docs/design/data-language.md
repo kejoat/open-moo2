@@ -57,10 +57,23 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
 - **Typing:** a letter the fonts have is taken as the sign that shows it (`é` with French data is `#`); that sign itself is not taken, because it would show the letter (`&` with
   French data shows `à`). Another letter with an accent becomes the plain one. Not taken are the sharp s when the fonts lack it, and umlauts with English data. Spanish data also refuse `&`: their fonts draw an i there. `ui::name_signs(data)` is the one place that decides it, for keys, pasting and copying.
 - **Classic** takes what the original takes: 0x20 to 0x7E without `_`, so `&` shows `à` there.
-- **A save** holds these bytes unchanged, so the original can read an exported game. It does not say yet in which language they were written.
-- **Open:** a game that goes on with data of another language shows the same bytes with other letters: a star named `Müll` with German data is `M#ll` with English ones, on the map and
-  in the search; the same for a person at another computer with other data. The save has to say its language, and loading has to turn the names over once, in memory; the
-  recording, the comparison of two games by their rulers and the marks of exploring ships look at the same bytes and have to follow. The plan is in #2149.
+- **A save of the Remake says in which language's signs its names are** (#2149): the line `names <language> <stardate>` in `GAME` ([`remake-save.md`](remake-save.md)). Loading turns every
+  name into the signs of the open data once, in memory: title, stars, rulers, races, designs, ships (also those of the section `gone`), leaders. So `Müll` stays `Müll` on the map, in the
+  search and in the lists of saves. Only shown there, a save is not changed; it says the new language when the game is saved the next time.
+- **No letter is lost.** One byte stays one byte (`render::turned_name`). A letter the fonts lack stands on its Latin-1 code, and every font set of ours draws the plain letter there
+  (`with_plain_letters`: `é` is drawn as e with English data); copying and searching still give the letter, and back with the first data the name is byte for byte the old one. A sign that
+  shows a letter in the new fonts goes to a free code (`with_own_signs`): a `#` typed with English data stays a `#` on the map with German data. In a list or box of our own it is drawn
+  as the umlaut there, as every such sign in a German text of ours.
+- **A save without that line** (older versions, or one of them has played on since: then the date beside it is another one) is asked by its recording: when all its parts were made with one
+  language, that one counts. Parts in several languages, or no recording: nobody knows, and nothing is turned over.
+- **Beside the game** the marks of the exploring ships (made of the ship's name), the windows that wait and the recording follow: it begins a new part, whose picture of the game has the
+  turned names. Two saves are the same game whatever languages they are in: the comparison takes every sign that is a letter somewhere for the same one (`kept_games.cpp`).
+- **A person at another computer** gets the copy with the language of the host's names, turns it over, and sends his orders, his star's name and the marks of his ships back in the host's signs
+  (`door_far.cpp`). The journal is ASCII: a star's name with another letter is the order `name-star-signs` ([`commands.md`](commands.md)).
+- **The last own race** (`last-race.txt`) has a fifth line `letters <language>`, which older versions do not read.
+- **Classic** and every save in the original's format keep each byte; a Remake game that Classic opens keeps its signs and says so in its next save. `save convert` gives the original no code
+  above 0x7E: the sign of the letter in the language of the names, else the plain letter. A save of the original does not say its language, so nothing is turned over when the Remake takes it over.
+- **Not turned over:** the hall of fame, whose file is the original's; the message log and the notes are UTF-8 already.
 
 ## Letters
 
@@ -70,4 +83,4 @@ The fonts of each language show its letters in the place of ASCII signs ([`../re
 those while such data are open. A letter with an accent typed into a text of our own windows (note, search, build list) becomes its plain letter; searching finds it either way.
 In a text of ours, `utf8_to_font_text()` writes a letter of the open data's fonts as the sign that shows it (`render::use_data_letters()`, set by `ui::Assets`) and any other accented letter as the plain one (#1839).
 
-Tests: `tests/content/data_language_test.cpp`, `tests/app/import_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/render/text_test.cpp`.
+Tests: `tests/content/data_language_test.cpp`, `tests/app/import_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/render/text_test.cpp`, `tests/app/name_letters_test.cpp`.
