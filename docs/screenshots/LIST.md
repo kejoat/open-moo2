@@ -48,3 +48,4 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | decisions/q140-10.webp | The list from near: B: Sand, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
 | decisions/q140-11.webp | The list from near: C: Steel blue, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
 | decisions/q140-12.webp | The list from near: D: Soft green, for question Q140 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q141-1.webp | The 13 sets: All sets, for question Q141 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
