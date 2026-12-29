@@ -8,6 +8,7 @@ its row and every row its switch with that mark; a switch built from 2026-12-31 
 Run: py -3 -I scripts/ci/check_balance.py [--verbose]. Exit code 1 lists every fault.
 """
 import argparse
+import fnmatch
 import json
 import logging
 import sys
@@ -57,11 +58,17 @@ def check(rows: list[dict], register: dict, registry: dict[str, dict]) -> tuple[
                 bad.append(f"{name}: a coming switch needs its 'title' in English and German")
             continue
         if row.get("coming"):
-            notes.append(f"{name}: is in the program now; 'coming' and 'title' can go")
+            notes.append(f"{name}: is in the program now; 'coming' can go, 'title' too when the register has an entry")
         code = registry[name]
         if default_of(name, code["recommended"])["classic"] == "on":
             bad.append(f"{name}: shifts the difficulty, so it must not be recommended in Classic")
-        if entry is None:
+        if entry is None and any(fnmatch.fnmatchcase(name, p) for p in register.get("no_repair", [])):
+            # a choice without an entry in the register: its row says name and default itself
+            if row.get("title") != {"en": code["en"], "de": code["de"]}:
+                bad.append(f"{name}: has no entry in the register, so its row needs the 'title' '{code['en']}' / '{code['de']}'")
+            if row.get("recommended") is not code["recommended"]:
+                bad.append(f"{name}: has no entry in the register, so its row needs \"recommended\": {str(code['recommended']).lower()}")
+        elif entry is None:
             bad.append(f"{name}: needs an entry in {REGISTER} with the mark \"difficulty\": \"shifts\"")
         elif entry.get("difficulty") != "shifts":
             # the row of a coming switch is older than its entry, so only a note
