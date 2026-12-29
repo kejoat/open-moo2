@@ -101,6 +101,9 @@ TEST_CASE("player view: a held map keeps the noted owners and foreign fleets", "
     v = sim::galaxy_view(g, 0, options);
     CHECK(v.stars[1].name_tone == NameTone::plain);
     CHECK(v.stars[1].foreign_unexplored);
+    CHECK(v.stars[0].name_tone == NameTone::plain);  // the colour of one empire waits ...
+    CHECK(v.stars[0].shares.empty());
+    CHECK(v.stars[3].shares.size() == 2);  // ... those of several do not (seen in the original)
 
     // Ships of others: only those noted, by their slot; the viewer's own always.
     const auto ship = [](std::uint8_t owner, std::uint16_t at, std::uint16_t slot) {
