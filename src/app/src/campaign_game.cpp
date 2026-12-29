@@ -666,7 +666,7 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         now = std::move(*at_once->next);
         answered = at_once->answered;
     }
-    // Only a test of the editor can begin in such a circle; check_run() refuses a run that stands in one.
+    // A guard: the reader and check_run() let no such circle through.
     return Unexpected<std::string>{
         campaign_words(session, std::format("The story goes round in a circle at the station {}.", now.station),
                        std::format("Die Geschichte geht bei der Station {} im Kreis.", now.station))};
