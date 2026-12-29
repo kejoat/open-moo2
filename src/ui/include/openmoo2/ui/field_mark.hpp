@@ -94,6 +94,9 @@ struct MarkFields {
     [[nodiscard]] static std::int64_t button_name(const render::Rect& place) noexcept {
         return -1 - (std::int64_t{place.y} * 65536 + place.x);
     }
+    // A line of a list. Where its letters do not stand in the middle of the field that takes the click, the light lies
+    // `up` rows higher than the field and begins `left` columns before it (#2432).
+    void add_line(const render::Rect& field, std::int64_t name, std::int32_t up = 0, std::int32_t left = 0);
     void add_step(const render::Rect& place);  // such a button that is one of `steps`
     [[nodiscard]] bool in_list(std::size_t place) const noexcept;
     // The line of `lit_rows` in which the place lies, else the place itself.

@@ -830,9 +830,10 @@ MarkFields ShipDesignScreen::box_mark_fields() const {
             const bool row = f.hit.kind == BoxKind::row;
             const Rect place{f.rect.x + places_.middle(), f.rect.y + places_.down() / 2, f.rect.w, f.rect.h};
             out.add(place, name_of(f.hit.kind, row ? part_of(f.hit.index) : f.hit.index));
-            if (row) {  // from the edge of the list to the other one, or to its scroll bar
+            if (row) {  // from the edge of the list to the other one, or to its scroll bar; the names stand high
+                constexpr std::int32_t kLettersUp = 2;
                 const std::int32_t right = open_list_scrolls() ? kLitScrolled : kLitRight;
-                out.lit_rows.push_back({kLitLeft + places_.middle(), place.y, right - kLitLeft, place.h});
+                out.lit_rows.push_back({kLitLeft + places_.middle(), place.y - kLettersUp, right - kLitLeft, place.h});
             }
         }
     };
