@@ -511,10 +511,10 @@ bool all_reached(const Mission& mission, const MissionState& state) {
     return any;
 }
 
-// The map is won by its goals; with another one open the player may stay.
+// The map is won by its goals; with another one open the player may stay, when the author allows it.
 void win(const Mission& mission, MissionState& state) {
     state.result = kMissionWon;
-    state.play_on = optional_goal_open(mission, state) ? PlayOn::offered : PlayOn::none;
+    state.play_on = mission.may_play_on && optional_goal_open(mission, state) ? PlayOn::offered : PlayOn::none;
 }
 
 // Scenes that ask something and in which somebody speaks who is not in the game any more: nobody waits for an answer.
@@ -920,6 +920,10 @@ bool optional_goal_open(const Mission& mission, const MissionState& state) noexc
         }
     }
     return false;
+}
+
+bool asks_to_play_on(const Mission& mission, const MissionState& state) noexcept {
+    return state.play_on == PlayOn::offered && mission.may_play_on && optional_goal_open(mission, state);
 }
 
 bool play_on(MissionState& state, std::int64_t turn) {

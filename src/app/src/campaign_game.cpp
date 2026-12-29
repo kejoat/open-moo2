@@ -680,8 +680,7 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
 // Whether the player is asked to stay on the map he has won. A guide to the end goes on by itself: it has said what was
 // done. An answer may have closed the last open goal.
 bool offers_to_play_on(const CampaignGame& game) {
-    return game.state.play_on == sim::PlayOn::offered && !guide_speaks(game) &&
-           sim::optional_goal_open(game.mission, game.state);
+    return !guide_speaks(game) && sim::asks_to_play_on(game.mission, game.state);
 }
 
 // The result of the map, then the next station; after a defeat without one the player may try again.
