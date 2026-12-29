@@ -1328,7 +1328,8 @@ TEST_CASE("one door: the box over an enemy colony counts its buildings and names
         }
     }
     st.stars.w8(star, 0x33, st.stars.u8(star, 0x33) | 2);
-    const sim::ColonyChoice choice{.colony = colony, .attacker = 1, .bombs = 4, .troops = 2, .attackers = {0, 2, 0, 0}};
+    sim::ColonyChoice choice{
+        .colony = colony, .attacker = 1, .bombs = 4, .troops = 2, .attackers = {0, 2, 0, 0}, .defenders = {1, 3, 2, 0}};
     (void)hooks.colony_choice(a.turn, st, choice);
     REQUIRE(a.asked.size() == 1);
     const app::BattleQuestion& q = a.asked[0];
@@ -1349,13 +1350,32 @@ TEST_CASE("one door: the box over an enemy colony counts its buildings and names
         CAPTURE(b);
         CHECK(copy->colonies.u8(q.choice.colony, kBuildings + b) == (b == 26 ? 1 : 0));
     }
+    // Of troops and people that are not there the box shows nothing, so nothing is told of them.
+    CHECK(q.colony_told->better_tanks);
+    CHECK(q.colony_told->better_infantry);
+    choice.defenders = {0, 3, 2, 0};
+    (void)hooks.colony_choice(a.turn, st, choice);
+    choice.defenders = {1, 0, 2, 0};
+    (void)hooks.colony_choice(a.turn, st, choice);
+    constexpr int kPopulation = 0x0A;
+    st.colonies.w8(colony, kPopulation, 0);
+    (void)hooks.colony_choice(a.turn, st, choice);
+    REQUIRE(a.asked.size() == 4);
+    CHECK_FALSE(a.asked[1].colony_told->better_tanks);
+    CHECK(a.asked[1].colony_told->better_infantry);
+    CHECK(a.asked[1].colony_told->job == 2);
+    CHECK(a.asked[2].colony_told->better_tanks);
+    CHECK_FALSE(a.asked[2].colony_told->better_infantry);
+    CHECK(a.asked[3].colony_told->job == 0);
 }
 
 TEST_CASE("one door: a ground battle names the officers of both sides (#2387)", "[app][one-door]") {
     TurnAsks a("openmoo2-one-door-officer");
     const sim::TurnHooks hooks = a.t.table.hooks({});
     sim::EconomyState& st = *a.tables;
-    constexpr int kEnemy = 2, kOfficer = 7, kKind = 0x23, kEmployer = 0x3A, kBestTanks = 0x12F, kKnown = 3;
+    constexpr int kEnemy = 2, kOfficer = 7, kKind = 0x23, kEmployer = 0x3A, kBestTanks = 0x12F, kBestInfantry = 0x1A7,
+                  kKnown = 3;
+    constexpr std::size_t kTanksThere = 0xA, kInfantryThere = 0xC;
     const std::string name = "Captain Test";
     for (int n = 0; n < 15; ++n) {
         st.leaders.w8(kOfficer, n, n < static_cast<int>(name.size()) ? name[static_cast<std::size_t>(n)] : 0);
@@ -1363,7 +1383,9 @@ TEST_CASE("one door: a ground battle names the officers of both sides (#2387)", 
     st.leaders.w8(kOfficer, kKind, 0);
     st.leaders.w8(kOfficer, kEmployer, kEnemy);
     st.players.w8(kEnemy, kBestTanks, kKnown);
+    st.players.w8(kEnemy, kBestInfantry, kKnown);
     st.players.w8(1, kBestTanks, 0);
+    st.players.w8(1, kBestInfantry, kKnown);
     for (const std::size_t at : {std::size_t{0x584}, std::size_t{0x58D}}) {  // he has not met them
         st.players.w8(1, static_cast<int>(at) + kEnemy, 0);
     }
@@ -1371,17 +1393,22 @@ TEST_CASE("one door: a ground battle names the officers of both sides (#2387)", 
     fight.attacker[0] = kEnemy;
     fight.attacker[0x34] = 5;  // what the officer gives
     fight.attacker[0x36] = kOfficer;
+    fight.attacker[kTanksThere] = 2;
+    fight.attacker[kInfantryThere] = 4;
     fight.defender[0] = 1;
     fight.defender[0x36] = 0xFF;
+    fight.defender[kInfantryThere] = 3;
     const int colony = a.colony_of(1);
     hooks.invasion_shown(a.turn, st, colony, kEnemy, false, fight);
     REQUIRE(a.asked.size() == 1);
     REQUIRE(a.asked[0].ground_told.has_value());
-    const auto& [attacker, defender] = *a.asked[0].ground_told;
+    const auto told = *a.asked[0].ground_told;
+    const app::GroundTold &attacker = told[0], &defender = told[1];
     CHECK(attacker.officer == name);
     CHECK(attacker.ship_officer);
     CHECK(attacker.better_tanks);
-    CHECK(defender == app::GroundTold{.better_infantry = defender.better_infantry});
+    CHECK(attacker.better_infantry);
+    CHECK(defender == app::GroundTold{.better_infantry = true});
     const app::BattleQuestion here{.kind = app::BattleQuestion::Kind::invasion, .tables = &st, .replay = fight};
     CHECK(*a.asked[0].ground_told == app::ground_told(*a.t.host, here));
     // Nothing of it is in his copy: only this window tells it.
@@ -1389,31 +1416,33 @@ TEST_CASE("one door: a ground battle names the officers of both sides (#2387)", 
     REQUIRE(copy.has_value());
     CHECK(app::leader_name(copy->leaders, kOfficer).empty());
     CHECK(copy->players.u8(kEnemy, kBestTanks) == 0);
+    // Nothing of weapons whose troops are not there.
+    fight.attacker[kTanksThere] = fight.attacker[kInfantryThere] = fight.defender[kInfantryThere] = 0;
+    hooks.invasion_shown(a.turn, st, colony, kEnemy, false, fight);
+    REQUIRE(a.asked.size() == 2);
+    REQUIRE(a.asked[1].ground_told.has_value());
+    CHECK((*a.asked[1].ground_told)[0] ==
+          app::GroundTold{.officer = name, .ship_officer = true, .level = attacker.level});
+    CHECK((*a.asked[1].ground_told)[1] == app::GroundTold{});
+    // But for the defender's tanks: they set the pace of all troops in the window, also when none is there.
+    std::swap(fight.attacker, fight.defender);
+    hooks.invasion_shown(a.turn, st, colony, 1, false, fight);
+    REQUIRE(a.asked.size() == 3);
+    REQUIRE(a.asked[2].ground_told.has_value());
+    CHECK((*a.asked[2].ground_told)[1].better_tanks);
+    CHECK_FALSE((*a.asked[2].ground_told)[1].better_infantry);
 }
 
 namespace {
 
 // A game that has come down to one person, who sits elsewhere, and a council in it: how many people each has.
 struct LastPerson {
-    LastPerson(const std::string& folder, const std::array<int, 5>& people) {
-        save::SaveFile game = game_of(2);
-        constexpr std::size_t kEliminated = 0x24;
-        game.players[0].raw[kEliminated] = 1;
-        save::set_game_mode(game, save::GameMode::single);
-        host = program(test::make_galaxy_data(folder), std::move(game));
+    LastPerson(const std::string& folder, const std::vector<int>& people) {
+        host = program(test::make_galaxy_data(folder),
+                       with_one_person(people.size() > 8 ? wide_game_of_two() : game_of(2)));
         host->viewer = 1;
         rules = app::play_rules(*host)->council;
-        sim::TurnState state = state_of(*host->save);
-        for (int e = 0; e < 5; ++e) {
-            state.players.w16(e, 0xA6, people.at(static_cast<std::size_t>(e)));
-        }
-        meeting = state.council;
-        meeting.players = state.players;
-        meeting.num_players = state.num_players;
-        meeting.current = 1;
-        meeting.stardate = 35500;
-        meeting.rng.set_seed(0x5EC2E7);
-        sim::Council(meeting, rules).open();
+        meeting = council_in(*host->save, rules, people);
     }
     // The hook of the turn with him at another computer, who says this.
     sim::CouncilPlan ask(std::pair<int, int> says, const sim::TurnHooks& here = {}) {
@@ -1443,9 +1472,11 @@ struct LastPerson {
 }  // namespace
 
 TEST_CASE("one door: the council asks the last person at another computer (#2388)", "[app][one-door][council]") {
-    using People = std::array<int, 5>;
-    // He votes for others; he is a candidate and can win; he is one and cannot.
-    for (const People& people : {People{0, 12, 40, 35, 9}, People{0, 90, 9, 10, 8}, People{0, 40, 60, 8, 21}}) {
+    using People = std::vector<int>;
+    // He votes for others; he is a candidate and can win; he is one and cannot. And with thirteen empires: more voters
+    // than the chamber has seats, he is one in the middle of them.
+    for (const People& people : {People{0, 12, 40, 35, 9}, People{0, 90, 9, 10, 8}, People{0, 40, 60, 8, 21},
+                                 People{0, 20, 60, 55, 48, 44, 36, 32, 16, 12, 8, 7, 4}}) {
         CAPTURE(people);
         LastPerson last("openmoo2-one-door-council", people);
         const sim::CouncilPlan plan = last.ask({1, 0});
@@ -1461,6 +1492,13 @@ TEST_CASE("one door: the council asks the last person at another computer (#2388
         CHECK(sim::council_view(*his, last.rules) == here);
         CHECK(here.human == 1);
         CHECK_FALSE(here.candidate_leader[0].empty());
+        CHECK(std::ranges::none_of(here.voters, [](const sim::CouncilVoterView& v) { return v.leader.empty(); }));
+        if (people.size() > 8) {
+            REQUIRE(here.voters.size() == 10);
+            CHECK(here.voters.back().empire == 1);  // the chamber seats him last, whatever his place in the order
+            CHECK(here.voters.back().place > 2);
+            CHECK(here.voters.back().place < 7);
+        }
         for (int vote = 0; vote < 3; ++vote) {
             CAPTURE(vote);
             const sim::CouncilOutcome a = sim::council_outcome(last.meeting, last.rules, vote);
