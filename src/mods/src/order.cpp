@@ -168,22 +168,26 @@ private:
         if (!first) {
             return false;
         }
-        // Each one waits for another: walk until one comes again, and in that circle the uppermost one stays.
+        leave_one_of_circle(*first);
+        return true;
+    }
+    // Each one waits for another: walk until one comes again. In that circle the uppermost one stays, and the one it is
+    // against is left out; the others are then looked at as before.
+    void leave_one_of_circle(std::size_t at) {
         std::vector<std::size_t> way;
-        std::size_t at = *first;
         while (std::ranges::find(way, at) == way.end()) {
             way.push_back(at);
             at = open_beneath(*gives_way_to(at)).value_or(at);
         }
-        std::size_t loser = at, kept = *gives_way_to(at);
-        for (auto it = std::ranges::find(way, at); it != way.end(); ++it) {
-            if (const std::size_t k = *gives_way_to(*it); k < kept) {
-                loser = *it;
-                kept = k;
-            }
+        way.erase(way.begin(), std::ranges::find(way, at));
+        std::string names;
+        for (const std::size_t i : way) {
+            names += wish_[i]->head.id + " > ";
         }
-        leave_beside(loser, kept);
-        return true;
+        names += wish_[way.front()]->head.id;
+        const std::size_t loser = *gives_way_to(*std::ranges::min_element(way));
+        leave(loser, std::format("these mods do not go together in a circle: {}", names),
+              std::format("diese Mods vertragen sich im Kreis nicht: {}", names));
     }
     // Leaves mod i out, which does not want to be beside mod k.
     void leave_beside(std::size_t i, std::size_t k) {
