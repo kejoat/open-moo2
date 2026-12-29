@@ -265,9 +265,15 @@ std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalSta
                 return german ? "kein Schuss mehr übrig" : "no shot left";
             }
         }
-        int off = 0;  // those that would reach, but are not switched on
+        int off = 0;   // those that would reach, but are switched off
+        int held = 0;  // or held for one volley
         for (int k = 0; k < 8; ++k) {
-            off += battle.slot_reaches(state.current, k, target, stack) && !battle.slot_bears(k, target, stack) ? 1 : 0;
+            if (battle.slot_reaches(state.current, k, target, stack)) {
+                ++(state.combat.ships.i8(state.current, sf::weapon(k, sf::w_state)) == 0 ? held : off);
+            }
+        }
+        if (held > 0) {
+            return german ? "setzt eine Salve aus" : "held for one volley";
         }
         if (off == 1) {
             return german ? "Waffe ausgeschaltet" : "weapon switched off";
