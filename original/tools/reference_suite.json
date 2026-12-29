@@ -343,6 +343,18 @@
    }
   },
   {
+   "id": "flashes",
+   "why": "no screen that moves flashes: menu, map, audience, a turn, a battle, news, invaders (#2408)",
+   "tests": [
+    "flashes: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SPEECH_SAVE": "refs:battle-save/planned-attack.GAM",
+    "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles"
+   }
+  },
+  {
    "id": "own-scenes",
    "why": "every way of the program into an audience, the news and the invaders' room shows the player's own picture when there is one (#1021)",
    "tests": [
