@@ -37,9 +37,10 @@ public:
     // Puts the last whole state into the session and saves it. For the end of the program only: what the round has done
     // since is gone. Never throws, an error is logged.
     void save_now() noexcept;
-    // Only puts it into the session, for a program that ends in the middle of a round and saves then (#2121: the
-    // Windows session ends while a turn is being worked out). Without a game that was open before, nothing happens.
-    void take_whole();
+    // The Windows session ends while a turn is being worked out (#2121): makes the session ready for the save of the
+    // closed window. A turn that has happened counts, unless it ended the game or several people play (the next one
+    // has not sat down yet); then, and after a failed one, the game is the one before the turn.
+    void take_for_closing(TurnStands turn);
     // The loop is over and has saved what there was to save.
     void loop_ended() noexcept { ended_ = true; }
 

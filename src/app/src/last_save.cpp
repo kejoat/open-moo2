@@ -151,9 +151,18 @@ void LastSave::save_whole() {
     }
 }
 
-void LastSave::take_whole() {
+void LastSave::take_for_closing(TurnStands turn) {
+    if (turn == TurnStands::paused) {
+        return;  // saved as with the window of the question open
+    }
+    if (turn == TurnStands::happened && !session_.game_end && !hotseat_game(session_) && session_.far_people.empty()) {
+        session_.turn.reset();  // over: its record belongs into no save; the thread of the turn has its own pointer
+        return;
+    }
     if (whole_.save && whole_.own_files == session_.own_files) {
         (void)put_back();
+        session_.game_end.reset();  // of the turn that did not happen: no score for it
+        session_.end_scores.clear();
     }
 }
 
