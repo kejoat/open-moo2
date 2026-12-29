@@ -177,11 +177,14 @@ TEST_CASE("pointer size: a tooltip begins under a larger pointer (#2425)", "[ui]
     const render::Size text{90, 11}, screen{640, 480};
     const render::Point at{300, 200};
     const render::Rect usual = ui::hint_rect(text, at, screen);
-    CHECK(ui::hint_rect(text, at, screen, 100) == usual);
-    CHECK(ui::hint_rect(text, at, screen, 75) == usual);
-    CHECK(ui::hint_rect(text, at, screen, 300).y == at.y + 62);
+    CHECK(ui::pointer_gap(100, 0) == ui::kPointerGap);
+    CHECK(ui::pointer_gap(75, 0) == ui::kPointerGap);
+    CHECK(ui::pointer_gap(300, 0) == 62);
+    CHECK(ui::pointer_gap(200, 63) == 63);  // our own arrow, for a system pointer that is large already
+    CHECK(ui::hint_rect(text, at, screen, ui::pointer_gap(100, 0)) == usual);
+    CHECK(ui::hint_rect(text, at, screen, ui::pointer_gap(300, 0)).y == at.y + 62);
     for (const int pointer : {100, 200, 400}) {
-        const ui::HintPlace p = ui::tooltip_place(text, at, {}, screen, 2, pointer);
+        const ui::HintPlace p = ui::tooltip_place(text, at, {}, screen, 2, ui::pointer_gap(pointer, 0));
         CHECK(p.factor == 2);
         CHECK_FALSE(p.box.contains(at));
         CHECK((p.box.y >= at.y + 14 + 24 * (pointer - 100) / 100 || p.box.y + p.box.h <= at.y));

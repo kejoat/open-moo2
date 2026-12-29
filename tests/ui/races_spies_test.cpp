@@ -470,6 +470,14 @@ TEST_CASE("races screen: the question at the pointer has the size of the pointer
     }
     // The stack tells the screen.
     ui::ScreenStack stack;
-    stack.push(std::make_unique<ui::RacesScreen>(with_spies(), std::make_shared<ui::RacesArt>(art)));
-    CHECK_NOTHROW(stack.set_pointer_size(200));
+    auto made = std::make_unique<ui::RacesScreen>(with_spies(), std::make_shared<ui::RacesArt>(art));
+    ui::RacesScreen& races = *made;
+    stack.push(std::move(made));
+    stack.set_pointer_size(200);
+    ui::Surface drawn;
+    races.draw(drawn);
+    CHECK(races.state().pointer_size == 200);
+    stack.set_pointer_size(300);
+    races.draw_over_held(drawn);
+    CHECK(races.state().pointer_size == 300);
 }

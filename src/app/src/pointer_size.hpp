@@ -32,6 +32,14 @@ public:
         return std::exchange(side_, side) == side ? std::nullopt : std::optional{side};
     }
 
+    // How many dots high the arrow shown now is, where a dot takes `pixels` / `dots` pixels of the window; 0 = it is
+    // the system's own.
+    [[nodiscard]] std::int32_t rows(std::int32_t dots, std::int32_t pixels) const noexcept {
+        constexpr std::int32_t kHigh = 21, kOf = 32;  // of its square (ui::plain_arrow), rounded up
+        const std::int64_t below = std::int64_t{kOf} * std::max(pixels, 1);
+        return static_cast<std::int32_t>((std::int64_t{side_} * kHigh * dots + below - 1) / below);
+    }
+
 private:
     std::int32_t side_ = 0;  // of the arrow shown now, 0 = the system's
 };
