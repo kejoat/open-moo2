@@ -90,6 +90,8 @@ struct TalkPlace {
                                                            std::function<ui::Transition(std::size_t answer)> choose);
 // Whether O on the map shows the goals: the player may have given the key to something else.
 [[nodiscard]] bool goals_key_free(const KeyBindings& keys);
+// Which key asks again while he plays on, behind an empty line; empty when the key does something else now.
+[[nodiscard]] std::string play_on_key_note(const Session& session);
 // The goals the player can still reach after the victory, for the question whether he plays on.
 [[nodiscard]] std::string open_goals_text(const Session& session, const CampaignGame& game);
 // It is a choice: the box with its options (ui/choice_box.hpp). Without the pictures of the box the first option that
