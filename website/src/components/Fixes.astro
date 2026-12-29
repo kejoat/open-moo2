@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /* Page "Bug fixes" (#661): the register of all repairs (src/data/fixes.json), in the groups of the rules window. Each entry shows
-   its name, state and what the player sees; the rest opens. Nothing here is written by hand; rules: docs/design/fix-register.md. */
+   its name, state and what the player sees; the rest opens. Nothing here is written by hand; rules: docs/design/fix-register.md. An entry that shifts the difficulty
+   links to its row on the page play/difficulty (#2405). */
 import data from '../data/fixes.json';
 import { langOf, REPO } from '../data/site';
 import { page } from '../lib/paths';
@@ -11,7 +12,7 @@ interface Text { en: string; de: string }
 interface Line { date: string; event: string; issue: number; decision?: string; commit?: string; note?: Text }
 interface Entry {
 	id: string; state: string; group: string; former?: string[]; title: Text; sees: Text; when: Text; right: Text; basis: string | null;
-	repair?: Text; reason?: Text | null; play: string; default?: { remake: string; classic: string };
+	repair?: Text; reason?: Text | null; play: string; difficulty?: string; default?: { remake: string; classic: string };
 	evidence: { mark: string; how: string[]; date: string | null; doc: string; note?: Text };
 	issue: number; commit?: string | null; built?: string; gaps?: string[]; history: Line[];
 }
@@ -30,12 +31,12 @@ const groups = data.groups.map((g) => ({ ...g, items: fixes.filter((f) => f.grou
 const stateName = (s: string) => STATES.find((x) => x[0] === s)?.[1] ?? s;
 const t = de
 	? {
-			when: 'Wann', right: 'Was richtig ist', repair: 'Was die Korrektur tut', reason: 'Warum kein Schalter', play: 'Ändert es das Spiel?', first: 'Am Anfang', checked: 'Geprüft', history: 'Verlauf',
+			when: 'Wann', right: 'Was richtig ist', repair: 'Was die Korrektur tut', reason: 'Warum kein Schalter', play: 'Ändert es das Spiel?', difficulty: 'Schwierigkeit', shifts: 'Sie verschiebt die Schwierigkeit.', shiftsMore: 'Wie sehr', first: 'Am Anfang', checked: 'Geprüft', history: 'Verlauf',
 			source: 'Fundstellen', built: 'eingebaut am', former: 'früher', research: 'Untersuchung', decision: 'Entscheidung', unknown: 'nicht bekannt', noReason: 'Nicht bekannt: Der Grund ist nicht festgehalten.', noHistory: 'Nicht bekannt.',
 			gone: 'Warum es den Schalter nicht mehr gibt', refuted: 'Warum es kein Fehler ist', jump: 'Zu den Gruppen', noDate: 'Der Tag ist nicht festgehalten.', noEvidence: 'Nicht bekannt: Es ist nicht festgehalten, wie das geprüft wurde.',
 		}
 	: {
-			when: 'When', right: 'What is right', repair: 'What the repair does', reason: 'Why no switch', play: 'Does it change the game?', first: 'At first', checked: 'Checked', history: 'History',
+			when: 'When', right: 'What is right', repair: 'What the repair does', reason: 'Why no switch', play: 'Does it change the game?', difficulty: 'Difficulty', shifts: 'It shifts the difficulty.', shiftsMore: 'By how much', first: 'At first', checked: 'Checked', history: 'History',
 			source: 'Sources', built: 'built on', former: 'formerly', research: 'research', decision: 'decision', unknown: 'not known', noReason: 'Not known: the reason was not written down.', noHistory: 'Not known.',
 			gone: 'Why the switch is gone', refuted: 'Why it is no fault', jump: 'Go to a group', noDate: 'The day was not written down.', noEvidence: 'Not known: how this was checked was not written down.',
 		};
@@ -92,7 +93,7 @@ function evidence(f: Entry): string {
 						<dt>{t.right}</dt><dd>{f.right[lang]} <small>{f.basis && BASIS[f.basis]}</small></dd>
 						{f.repair && <><dt>{t.repair}</dt><dd>{f.repair[lang]}</dd></>}
 						{f.state !== 'switch' && <><dt>{headOf(f)}</dt><dd>{f.reason?.[lang] ?? t.noReason}</dd></>}
-						{f.default && <><dt>{t.play}</dt><dd>{PLAY[f.play]}</dd><dt>{t.first}</dt><dd>{remake(f.default.remake)}, {classic(f.default.classic)}.</dd></>}
+						{f.default && <><dt>{t.play}</dt><dd>{PLAY[f.play]}</dd>{f.difficulty === 'shifts' && <><dt>{t.difficulty}</dt><dd>{t.shifts} <a href={`${page(lang, '/play/difficulty/')}#${f.id}`}>{t.shiftsMore}</a></dd></>}<dt>{t.first}</dt><dd>{remake(f.default.remake)}, {classic(f.default.classic)}.</dd></>}
 						<dt>{t.checked}</dt><dd>{evidence(f)} {f.evidence.note?.[lang]}</dd>
 						<dt>{t.history}</dt>
 						<dd>
