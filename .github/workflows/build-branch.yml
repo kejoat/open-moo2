@@ -5,6 +5,8 @@
 #   CI (ci.yml): it holds nothing up, and a green run here does not replace the run of an integration batch.
 # - After a push to main that changes code: builds main without tests, only to fill the caches that all others read: the results of
 #   the compiler and the finished libraries of vcpkg.
+# - Started ON a branch join-* for that same branch (--ref join-NAME -f branch=join-NAME): keeps what it compiles for all runs
+#   started on that branch, and only for those (--ref join-NAME -f branch=OTHER). GitHub shows it neither to main nor to a release.
 # Costs: `ubuntu-24.04` and `windows-latest` are standard runners, free of charge in public repositories. Never take a larger
 # runner here (labels with more cores): those are billed for public repositories, too. The programs are kept for one day.
 name: Build a branch
@@ -47,8 +49,6 @@ concurrency:
 env:
   VCPKG_DISABLE_METRICS: "1"
   SCCACHE_GHA_ENABLED: "true"
-  # Only main fills the cache (10 GB for the whole repository); a branch reads it.
-  SCCACHE_GHA_RW_MODE: ${{ github.event_name == 'push' && 'READ_WRITE' || 'READ_ONLY' }}
   SCCACHE_IDLE_TIMEOUT: "0"
   CMAKE_C_COMPILER_LAUNCHER: sccache
   CMAKE_CXX_COMPILER_LAUNCHER: sccache
@@ -86,6 +86,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      # Only main fills the cache for all (10 GB for the whole repository); a branch reads it. A joined branch keeps its own results of
+      # the two presets that are built most, for the branches that stand on it: it differs from main in headers that most files include.
+      SCCACHE_GHA_RW_MODE: ${{ (github.event_name == 'push' || (startsWith(github.ref, 'refs/heads/join-') && github.ref == format('refs/heads/{0}', inputs.branch)
+        && contains(fromJSON('["windows-checked", "linux-gcc-debug"]'), matrix.preset))) && 'READ_WRITE' || 'READ_ONLY' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

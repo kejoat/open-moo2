@@ -50,6 +50,16 @@ class WorkflowCachesTest(unittest.TestCase):
         # and main is the only branch whose push starts that workflow
         self.assertIn("\n  push:\n    branches: [main]\n", (WORKFLOWS / "build-branch.yml").read_text(encoding="utf-8"))
 
+    def test_only_main_and_a_joined_branch_for_itself_keep_compiled_files(self):
+        # A run writes under the branch it was started on; GitHub shows that to runs of the same branch only, main's to all.
+        modes = {file.name: [line.strip() for line in file.read_text(encoding="utf-8").splitlines() if "READ_WRITE" in line]
+                 for file in WORKFLOWS.glob("*.yml")}
+        self.assertEqual([name for name, lines in modes.items() if lines], ["build-branch.yml"])
+        text = " ".join((WORKFLOWS / "build-branch.yml").read_text(encoding="utf-8").split())
+        self.assertEqual(text.count("READ_WRITE"), 1)
+        self.assertIn("SCCACHE_GHA_RW_MODE: ${{ (github.event_name == 'push' || (startsWith(github.ref, 'refs/heads/join-') && "
+                      "github.ref == format('refs/heads/{0}', inputs.branch) && ", text)
+
     def test_keys_of_the_library_caches_know_our_recipes(self):
         keys = [(file.name, line.strip()) for file in sorted(WORKFLOWS.glob("*.yml"))
                 for line in file.read_text(encoding="utf-8").splitlines() if re.match(r"\s*key: vcpkg-", line)]
