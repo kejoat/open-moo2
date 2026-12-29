@@ -483,10 +483,12 @@ void MapScript::battle_fought(const sim::TurnState& game, const sim::BattleFight
 sim::MissionStep MapScript::end_turn(sim::TurnState& game, sim::UsualEnd usual, const sim::TurnRules* rules) {
     Parts& p = *p_;
     const bool goes_on = p.state.result.empty();
-    const std::vector<sim::GoalProgress> before = p.state.goals;
+    std::vector<sim::GoalProgress> before = p.state.goals;
     sim::MissionStep step =
-        sim::evaluate_mission(game, p.map.mission, p.state, usual, rules,
-                              [&](sim::MissionStep& first) { p.carry_out_kept(game, first, rules); });
+        sim::evaluate_mission(game, p.map.mission, p.state, usual, rules, [&](sim::MissionStep& first) {
+            p.carry_out_kept(game, first, rules);
+            before = p.state.goals;  // a goal the script's own order of a battle ended is not told back (#2336)
+        });
     p.tell_stop(step);
     if (!goes_on) {
         return step;
