@@ -475,6 +475,33 @@ TEST_CASE("campaign ships: a ship in refit that the campaign takes away leaves t
     }
 }
 
+TEST_CASE("campaign ships: a yard whose only order was the ship that is gone makes trade goods (#2264)",
+          "[save][campaign][yard]") {
+    constexpr int kTradeGoods = -2;
+    const sim::Mission m = map_with_ships();
+    for (const bool left_behind : {false, true}) {  // taken away now, or left in the list by an older program
+        for (const int who : {0, 1}) {              // a person, a computer player who plans for himself
+            INFO("left behind " << left_behind << ", empire " << who);
+            auto game = new_game(80, 2);
+            sim::TurnState& s = *game;
+            sim::MissionState state = sim::start_mission(m, {});
+            const int c = colony_of(s, who);
+            must(sim::apply_campaign_order(s, m, state, ships(who, home_star(s, who), 6, 0, false), nullptr,
+                                           &all_rules()));
+            const int ship = group_of(s, 0).front();
+            put_in_yard(s, c, ship, left_behind ? kGone : kInRefit);
+            set_queue(s, c, {code_of(ship), kRepeat});
+            if (left_behind) {
+                CHECK(sim::tidy_ship_orders(s) == 1);
+            } else {
+                must(sim::apply_campaign_order(s, m, state, {.kind = Order::remove_group, .index = 0}, nullptr,
+                                               &all_rules()));
+            }
+            CHECK(queue_of(s, c) == (who == 0 ? std::vector<int>{kTradeGoods} : std::vector<int>{}));
+        }
+    }
+}
+
 TEST_CASE("campaign ships: an order whose ship is not in the yard goes, one whose ship is there stays (#2264)",
           "[save][campaign][yard]") {
     const sim::Mission m = map_with_ships();
