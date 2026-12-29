@@ -53,6 +53,34 @@ class SetupScriptTest(unittest.TestCase):
         for folder in (ROOT / "data/rules").iterdir():
             self.assertIn(f'Type: files; Name: "{{app}}\\data\\rules\\{folder.name}\\*.rules"', ISS)
 
+    def test_update_clears_every_campaign(self):
+        for folder in (ROOT / "data/campaigns").iterdir():
+            self.assertIn(f'Type: filesandordirs; Name: "{{app}}\\data\\campaigns\\{folder.name}"', ISS)
+
+
+class GuideTest(unittest.TestCase):
+    """docs/building.md against what the server really does."""
+
+    def test_linux_packages_of_the_server_stand_in_the_guide(self):
+        guide = (ROOT / "docs/building.md").read_text(encoding="utf-8")
+        row = next(line for line in guide.splitlines() if line.startswith("| Linux |"))
+        named = set(re.findall(r"[a-z0-9][a-z0-9+.-]+", row.lower()))
+        for workflow in ("ci.yml", "build-branch.yml", "package.yml"):
+            text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8").replace("\\\n", " ")
+            wanted = {word for line in re.findall(r"apt-get install -y --no-install-recommends (.+)", text) for word in line.split()}
+            # ninja-build is Ninja; the last two only check and pack the AppImage
+            wanted -= {"ninja-build", "file", "desktop-file-utils"}
+            self.assertGreater(len(wanted), 20, workflow)
+            self.assertLessEqual(wanted, named, workflow)
+
+    def test_tests_for_windows_run_in_the_windows_build(self):
+        # The Python job of CI runs on Linux and skips them; tests/CMakeLists.txt has to name their files.
+        cmake = (ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
+        for file in sorted((ROOT / "scripts/ci").glob("test_*.py")):
+            text = file.read_text(encoding="utf-8")
+            if re.search(r"^@unittest\.skipUnless\((os\.name|sys\.platform)|os\.name == \"nt\":", text, re.M):
+                self.assertIn(f"-p {file.name}", cmake)
+
 
 class LicenceTest(unittest.TestCase):
     def test_own_licence_copies_are_in_the_notices(self):
