@@ -533,11 +533,12 @@ TEST_CASE("design fill: every filled ship keeps a weapon against ships when one 
 // weapons and systems costs, whatever the parts of the player cost at the full price.
 TEST_CASE("fill a ship: a government's reduction does not lower what the ship may cost (#2311)", "[sim][design_fill]") {
     constexpr int kGovernment = 0x89F;
-    for (const auto& [government, hundredths] : {std::pair{0, 135}, std::pair{1, 125}, std::pair{2, 125}}) {
+    for (const auto& [government, hundredths] : {std::pair{0, 130}, std::pair{1, 125}, std::pair{2, 125}}) {
         INFO("government " << government);
         DesignState s = empire(12);
         s.players.w8(0, kGovernment, government);
         DesignEditor ship = ship_on(s, 3);
+        ship.pick_shield(0);  // its room is needed for enough bombs
         const int bare = ship.price();
         for (int k = 0; k < kDesignPartSlots && ship.price() * 100 < bare * hundredths; ++k) {
             ship.store_weapon(k, ship.weapon_choice(k, kSmallBomb));

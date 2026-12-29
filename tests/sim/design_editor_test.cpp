@@ -375,7 +375,8 @@ TEST_CASE("ship design editor: a pair of systems listed on one side only is rule
           "[sim][ship_design]") {
     Yard e;
     auto& special = e.rules.design.special;
-    for (std::size_t a = 1; a < special.size(); ++a) {
+    // The last row is no system a design can have; it names system 3 instead of itself.
+    for (std::size_t a = 1; a + 1 < special.size(); ++a) {
         for (std::size_t c = 13; c < 19; ++c) {
             const auto b = static_cast<std::size_t>(std::max(0, static_cast<int>(special[a][c])));
             if (b > 0 && b < special.size()) {
