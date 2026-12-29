@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "field_stack.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -264,4 +265,25 @@ TEST_CASE("landing scene: marking letters of the star's name ends when another w
     f.lose_release(left, {left.x + 24, left.y});
     f.type("x");
     CHECK(prompt->state().name == "xSol");
+}
+
+// Read in the original's code, not looked at (docs/re/input-fields.md, #2437).
+TEST_CASE("landing scene: Classic ends it when the button is let go", "[ui][landing][classic][clicks]") {
+    for (const auto button : {MouseButton::left, MouseButton::right}) {
+        for (const bool classic : {true, false}) {
+            CAPTURE(static_cast<int>(button), classic);
+            ScreenStack stack;
+            stack.set_original_keys([classic] { return classic; });
+            int done = 0;
+            stack.push(std::make_unique<LandingScreen>(art_with_frames(73), LandingTexts{}, [&done] {
+                ++done;
+                return Transition::replace(std::make_unique<Closing>());
+            }));
+            test::mouse_part(stack, test::MouseType::mouse_down, {320, 240}, button);
+            CHECK(done == (classic || button == MouseButton::left ? 0 : 1));  // the left one waits in both modes
+            test::mouse_part(stack, test::MouseType::mouse_up, {320, 240}, button);
+            CHECK(done == 1);
+            CHECK(stack.top()->name() == "closing");
+        }
+    }
 }
