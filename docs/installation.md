@@ -47,8 +47,11 @@ nothing is published yet.
   ([ADR 0010](decisions/0010-platforms-and-packaging.md), [`ci-runners.md`](ci-runners.md)).
 
 **What the system needs.** Windows 10 version 1903 or later, or Windows 11, 64 bit; the Visual C++ runtime is inside
-the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and a C library at
-least as new as the one of the system the package was built on (the CI builds on Ubuntu 24.04). On GNOME
+the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and the
+system's libraries glibc 2.38 or later and libstdc++ of GCC 13.2 or later: Ubuntu 24.04 (the package is built there), Debian 13,
+Fedora 39 and newer ones. On an older system, such as Ubuntu 22.04 or Debian 12, nothing opens; started in a terminal the program says
+that a `GLIBC` version was not found (#2390; measured on the programs of a release build, and `packaging/linux/check-needs.sh` checks
+it for every package). On GNOME
 the title bar of the window comes from the library libdecor of the system (Debian and Ubuntu: `libdecor-0-0` with
 `libdecor-0-plugin-1-gtk`). Without it the game runs, but its window is
 bare: full screen (F11) works, or start it with `SDL_VIDEO_DRIVER=x11` (#1578). The package's own
