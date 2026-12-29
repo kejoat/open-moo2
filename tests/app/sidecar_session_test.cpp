@@ -16,6 +16,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -558,6 +559,24 @@ TEST_CASE("app: Classic refuses a save whose map is none of the original's four 
     const auto map = app::open_galaxy_map(f.options, remake);
     INFO((map ? std::string{} : map.error()));
     CHECK(map);
+}
+
+TEST_CASE("app: Classic refuses a save with the numbers of mods (#2328)", "[app][sidecar][classic]") {
+    const Fixture f = make_fixture("openmoo2-app-classic-mods");
+    REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+    app::Session remake = session_with_rules(save::SidecarMode::modern);
+    REQUIRE(app::open_galaxy_map(f.options, remake));
+    REQUIRE(remake.sidecar);
+    remake.sidecar->rule_changes = RuleChangeLines{{"council.interval 0 0 30"}};
+    const fs::path target = app::game_save_path(remake, f.save_path.parent_path(), "SAVE1");
+    REQUIRE(app::write_game_save(remake, *remake.save, target).empty());
+    app::Options again = f.options;
+    again.load = target.string();
+    app::Session classic = session_with_rules(save::SidecarMode::classic);
+    classic.program_mode = save::SidecarMode::classic;
+    const auto refused = app::open_galaxy_map(again, classic);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().find("Classic has no mods") != std::string::npos);
 }
 
 TEST_CASE("app: an original save of another size is refused with a clear message, in Classic too (#203, #993)",
