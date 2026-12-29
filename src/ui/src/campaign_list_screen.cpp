@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/ui/tutorial_marks.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -149,9 +148,7 @@ void CampaignListScreen::choose(std::size_t row) {
     chosen_ = row;
     scroller_.show(row);
     enable_buttons();
-    if (tab_button_ && !buttons_.enabled(*tab_button_)) {
-        tab_button_.reset();
-    }
+    tab_button_.reset();  // the light is on the line again, and Enter starts it
     // A level this campaign does not have gives way to the next one it has.
     for (std::size_t n = 0; n < kCampaignLevels && !level_open(level_); ++n) {
         level_ = (level_ + 1) % kCampaignLevels;
@@ -202,11 +199,6 @@ Transition CampaignListScreen::press(std::size_t button) const {
         default:
             return Transition::pop();
     }
-}
-
-Transition CampaignListScreen::tick() {
-    ++ticks_;
-    return Transition::stay();
 }
 
 std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const noexcept {
@@ -276,6 +268,9 @@ Transition CampaignListScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
+    if (!e.rests) {  // the mouse takes the light away: Enter never presses what is not lit
+        tab_button_.reset();
+    }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
         return press(*clicked);
@@ -324,11 +319,13 @@ ClickSound CampaignListScreen::click_sound(render::Point at) const {
     return field ? ClickSound::field : ClickSound::none;
 }
 
-// The line the keys stand on, for the mark's light.
+// The line or the button the keys stand on, for the mark's light.
 MarkFields CampaignListScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::orange;
-    if (chosen_ && *chosen_ >= scroller_.first() && *chosen_ - scroller_.first() < scroller_.visible()) {
+    if (tab_button_) {
+        out.chosen = buttons_.rect(*tab_button_);
+    } else if (chosen_ && *chosen_ >= scroller_.first() && *chosen_ - scroller_.first() < scroller_.visible()) {
         out.chosen = metal_line(kCampaignPanel, campaign_row_rect(*chosen_ - scroller_.first()), &scroller_);
     }
     return out;
@@ -441,9 +438,6 @@ void CampaignListScreen::draw(Surface& surface) {
         draw_socket(painter, art, buttons_.rect(i));
         draw_button(painter, art.button, buttons_.rect(i), kButtons[i].in(language_), buttons_.held() == i,
                     buttons_.enabled(i));
-        if (tab_button_ == i) {  // Tab is here: the button gets brighter and darker
-            draw_tutorial_mark(painter, nullptr, {.kind = TutorialMarkKind::button, .place = buttons_.rect(i)}, ticks_);
-        }
     }
 }
 
