@@ -14,8 +14,8 @@ using namespace openmoo2::save;
 
 namespace {
 
-// A Remake save with the given notes.
-RemakeSave game(std::vector<std::string> notes) {
+// A synthetic save of the original that can be turned into a Remake save.
+SaveFile original() {
     auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = kFormatVersion;
@@ -25,12 +25,17 @@ RemakeSave game(std::vector<std::string> notes) {
     }
     parsed->header.colony_slot_high_water = 10;
     parsed->header.description = "Synthetic, test";
+    return std::move(*parsed);
+}
+
+// A Remake save with the given notes.
+RemakeSave game(std::vector<std::string> notes) {
     Sidecar settings;
     settings.mode = SidecarMode::modern;
     settings.remake_version = "0.4.2";
     settings.rules_hash = std::string(64, 'a');
     settings.map_notes = std::move(notes);
-    auto r = from_original_save(*parsed, settings, kOriginNewGame, "", "s.gam");
+    auto r = from_original_save(original(), settings, kOriginNewGame, "", "s.gam");
     REQUIRE(r.has_value());
     return *r;
 }
@@ -104,11 +109,10 @@ TEST_CASE("remake save: the fullest notes of 13 people never stop a save", "[sav
 
 // Only a damaged or edited original has such a name; the Remake must be able to save the game all the same (#2144).
 TEST_CASE("remake save: a line break in the name of an original save does not stop the save", "[save]") {
-    auto original = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
-    REQUIRE(original.has_value());
-    original->header.header_u32_0 = kFormatVersion;
-    original->header.description = "two\r\nlines";
-    const auto taken = from_original_save(*original, std::nullopt, kOriginOriginal131, "", "s.gam");
+    SaveFile damaged = original();
+    damaged.header.description = "two\r\nlines";
+    const auto taken = from_original_save(damaged, std::nullopt, kOriginOriginal131, "", "s.gam");
+    INFO((taken ? std::string{} : taken.error().message));
     REQUIRE(taken.has_value());
     CHECK(taken->description == "two  lines");
     const auto bytes = serialize_remake_save(*taken, "s.omsave");
