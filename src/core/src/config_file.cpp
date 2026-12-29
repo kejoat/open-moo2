@@ -1004,6 +1004,10 @@ void add_remake_keys(std::vector<Key>& t) {
             };
         }
     }
+    std::array<std::string_view, kBookHides.size()> book_hides{};
+    std::ranges::transform(kBookHides, book_hides.begin(), &BookHideChoice::word);
+    t.push_back(choice_key("encyclopedia_hides", kBookHideHelpEnglish, book_hides, "nothing",
+                           [](auto& c) -> auto& { return c.comfort.comforts.book_hide; }));
     add_battle_panel_keys(t);
     t.push_back(number_key("log_keep", "How many messages the message log keeps.", kLogKeepMin, kLogKeepMax, 1000,
                            [](auto& c) -> auto& { return c.comfort.comforts.log_keep; }));

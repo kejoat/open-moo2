@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/core/book_hide.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -71,6 +72,11 @@ public:
     // Makes the lines again in the language of now (#1296).
     using BranchSource = std::function<std::vector<TreeBranch>()>;
     void set_branch_source(BranchSource source) { source_ = std::move(source); }
+    // What the source leaves out (#2418): the lines are made again when the player chooses otherwise in the open tree.
+    void set_hides(std::function<BookHide()> hides) {
+        hides_ = std::move(hides);
+        hide_ = hides_ ? hides_() : BookHide::nothing;
+    }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "tech-tree"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
@@ -117,6 +123,8 @@ private:
     LiveLanguage language_;
     Language shown_language_;  // the lines'
     BranchSource source_{};
+    std::function<BookHide()> hides_{};
+    BookHide hide_ = BookHide::nothing;  // at the last look
     std::function<Transition(std::size_t)> open_page_;
     std::shared_ptr<bool> closing_;
     std::function<bool()> goes_round_;
