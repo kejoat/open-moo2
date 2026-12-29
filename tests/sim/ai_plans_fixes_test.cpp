@@ -641,11 +641,16 @@ struct SpyTarget {
     int foreign = 0;  // spies of others there
 };
 
-// How many of 200 groups of `group` spies go to each of two empires with the same technologies.
-std::array<int, 2> groups_sent(bool fix, const std::array<SpyTarget, 2>& targets, int techs, int group) {
+// How many of 200 groups of `group` spies go to each of two empires with the same technologies, `dearer` times as
+// expensive as in the rules.
+std::array<int, 2> groups_sent(bool fix, const std::array<SpyTarget, 2>& targets, int techs, int group,
+                               int dearer = 1) {
     constexpr int kSpyMost = 63, kEmpires = 8;
     const Rules rules(fix, "fix.ai.spy_targets");
-    const DipRules dip = classic_diplomacy_rules();
+    DipRules dip = classic_diplomacy_rules();
+    for (auto& cost : dip.research.field_cost) {
+        cost *= dearer;
+    }
     std::array<int, 2> sent{};
     for (std::uint32_t seed = 1; seed <= 200; ++seed) {
         EspionageState s;
@@ -712,8 +717,8 @@ TEST_CASE("computer plans: the weight of an empire full of spies does not begin 
     const std::array<SpyTarget, 2> targets{SpyTarget{1, 2, 210}, SpyTarget{1, 2, 0}};
     CHECK(groups_sent(false, targets, 204, 1)[0] == 0);  // as its own routine
     CHECK(groups_sent(true, targets, 204, 1)[0] > 180);
-    // Larger sums than the draw takes keep their share.
-    const auto even = groups_sent(true, {SpyTarget{0, 1, 250}, SpyTarget{0, 1, 250}}, 204, 63);
+    // Larger weights than the draw takes keep their share: here each is about 1.3 times 32 bits.
+    const auto even = groups_sent(true, {SpyTarget{0, 1, 250}, SpyTarget{0, 1, 250}}, 204, 63, 30);
     CHECK(even[0] > 60);
     CHECK(even[1] > 60);
 }

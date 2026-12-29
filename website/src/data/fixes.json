@@ -15381,17 +15381,17 @@
 				"de": "Deine Spionageabwehr ist die beste der Galaxie, und fast alle Spione der Computergegner kommen zu dir, während leicht zu bestehlende Reiche verschont bleiben."
 			},
 			"when": {
-				"en": "When an empire's spy defence is above 100: with the best race for it, all five technologies, a strict government and a good leader. Or when very many foreign spies are at one empire.",
-				"de": "Wenn die Spionageabwehr eines Reichs über 100 liegt: mit dem besten Volk dafür, allen fünf Technologien, einer strengen Regierung und einem guten Anführer. Oder wenn sehr viele fremde Spione bei einem Reich sind."
+				"en": "When an empire has at least one spy at home and its spy defence is above 100: with the best race for it, all five technologies, a strict government and a good leader. Or when very many foreign spies are at one empire.",
+				"de": "Wenn ein Reich mindestens einen Spion zu Hause hat und seine Spionageabwehr über 100 liegt: mit dem besten Volk dafür, allen fünf Technologien, einer strengen Regierung und einem guten Anführer. Oder wenn sehr viele fremde Spione bei einem Reich sind."
 			},
 			"right": {
-				"en": "Up to 100 the program sends fewer spies the better the defence is, and none to speak of at 100.",
-				"de": "Bis 100 schickt das Programm umso weniger Spione, je besser die Abwehr ist, und bei 100 so gut wie keine."
+				"en": "Up to 100 the program sends fewer spies the better the defence of an empire with spies at home is, and none to speak of at 100.",
+				"de": "Bis 100 schickt das Programm umso weniger Spione, je besser die Abwehr eines Reichs mit Spionen zu Hause ist, und bei 100 so gut wie keine."
 			},
 			"basis": "program",
 			"repair": {
-				"en": "A defence above 100 counts as 100, and the numbers no longer begin again at 0. If everybody else is protected as well, the spies are still sent out.",
-				"de": "Eine Abwehr über 100 zählt wie 100, und die Zahlen beginnen nicht mehr bei 0. Sind alle anderen ebenso gut geschützt, werden die Spione trotzdem losgeschickt."
+				"en": "A defence above 100 counts as 100, and the numbers no longer begin again at 0. As before, the defence only counts with at least one spy at home. If everybody else is protected as well, the spies are still sent out.",
+				"de": "Eine Abwehr über 100 zählt wie 100, und die Zahlen beginnen nicht mehr bei 0. Wie bisher zählt die Abwehr nur mit mindestens einem Spion zu Hause. Sind alle anderen ebenso gut geschützt, werden die Spione trotzdem losgeschickt."
 			},
 			"play": "only_then",
 			"default": {
