@@ -41,7 +41,7 @@ A renamed id goes into `former`. A switch that is taken out of the program gets 
 | `basis` | where "right" comes from: `help`, `manual`, `program` (the original's own code shows what was meant), `patch140` (version 1.40 does it), `judgement` (ours) |
 | `repair` / `reason` | what the repair does / without a switch: why there is none |
 | `play` | changes results of play: `no`, `only_then` (only where the fault would strike), `yes` (every game) |
-| `difficulty` | what the switch does to the difficulty: `shifts` (needs its row in `balance.json`, [`balance.md`](balance.md)), `same` (measured or shown: no change), `unknown` (nobody has measured it). Asked of every switch built from 2026-12-31 on; older ones have it only where it is known |
+| `difficulty` | what the switch does to the difficulty: `shifts` (needs its row in `balance.json`, [`balance.md`](balance.md)), `same` (measured or shown: no change), `unknown` (nobody has measured it). Asked of every switch built from 2026-12-29 on; older ones have it only where it is known |
 | `default` | `remake` and `classic` ("Recommended"): `on`, `off`, `none` (not offered) |
 | `evidence` | `mark` `verified` (running original or its own routines), `static` (only read) or `unknown`; `how` `played`, `routine`, `reading`, `patch`; `date`; `doc`; `ref` = row in `original-bugs.md`; `note` |
 | `issue`, `commit`, `built` | the issue, the commit and the day of the repair: `built` is the day the commit itself carries (author date, in its own time zone), not the day the work began; an old line of the `history` keeps its day |

@@ -121,6 +121,39 @@
 			}
 		},
 		{
+			"id": "opt.council.as_early_as_usual",
+			"you": "both",
+			"how": "games",
+			"issues": [
+				1430
+			],
+			"recommended": true,
+			"title": {
+				"en": "The council meets as early as usual",
+				"de": "Der Rat tagt so früh wie sonst"
+			},
+			"does": {
+				"en": "In a galaxy with more stars than the original's the council needs no more settled stars than there. So somebody can win by votes much earlier, you or a computer player.",
+				"de": "In einer Galaxie mit mehr Sternen als im Original braucht der Rat nicht mehr besiedelte Sterne als dort. So kann jemand viel früher durch Stimmen gewinnen, du oder ein Computergegner."
+			},
+			"effect": {
+				"en": "In the widest huge galaxy the first council came between turns 121 and 262 instead of 376 and 392 on the fourth level. On the second it came in 4 of 6 games within 400 turns instead of never. With the original's number of stars nothing changes.",
+				"de": "In der breitesten riesigen Galaxie kam der erste Rat auf der vierten Stufe zwischen Spielzug 121 und 262 statt zwischen 376 und 392. Auf der zweiten kam er in 4 von 6 Partien innerhalb von 400 Spielzügen statt nie. Mit der Sternenzahl des Originals ändert sich nichts."
+			},
+			"from": {
+				"en": "the first council",
+				"de": "der erste Rat"
+			},
+			"levels": {
+				"en": "All; only the second and fourth were measured.",
+				"de": "Alle; gemessen wurden nur die zweite und die vierte."
+			},
+			"basis": {
+				"en": "6 games of computer players alone on each of the two levels, with and without it.",
+				"de": "Je 6 Partien nur mit Computergegnern auf den zwei Stufen, mit und ohne sie."
+			}
+		},
+		{
 			"id": "fix.ai.secret_attacks",
 			"you": "harder",
 			"how": "games",
@@ -140,8 +173,8 @@
 				"de": "der zweite geheime Plan eines Computergegners; der Spielzug wurde nicht gemessen"
 			},
 			"levels": {
-				"en": "Measured on the third to fifth level.",
-				"de": "Gemessen auf der dritten bis fünften Stufe."
+				"en": "The third to fifth, measured there. On the two easiest nobody plans such attacks.",
+				"de": "Die dritte bis fünfte, dort gemessen. Auf den zwei leichtesten plant niemand solche Angriffe."
 			},
 			"basis": {
 				"en": "480 games of up to 300 turns with and without it, the people played by the program.",
@@ -254,8 +287,8 @@
 				"de": "Die allerstärksten Schiffe, auch deine auf AUTO, zerstören erst einen Gegner, bevor sie auf den nächsten schießen."
 			},
 			"effect": {
-				"en": "Only for fleets of the largest ships full of the best missiles, which computer players practically never build: 6 against 6 such ships won 60 of 100 battles instead of 50 (±1), 12 against 12 won 84 (±1). The computer empires stay as strong as before.",
-				"de": "Nur für Flotten der größten Schiffe voller bester Raketen, die Computergegner praktisch nie bauen: 6 gegen 6 solcher Schiffe gewannen 60 von 100 Kämpfen statt 50 (±1), 12 gegen 12 gewannen 84 (±1). Die Computerreiche bleiben so stark wie zuvor."
+				"en": "Only for fleets of the largest ships full of the best missiles, which computer players practically never build: 6 against 6 such ships won 60 of 100 battles instead of 50 (±2), 12 against 12 won 84 (±2). The computer empires stay as strong as before.",
+				"de": "Nur für Flotten der größten Schiffe voller bester Raketen, die Computergegner praktisch nie bauen: 6 gegen 6 solcher Schiffe gewannen 60 von 100 Kämpfen statt 50 (±2), 12 gegen 12 gewannen 84 (±2). Die Computerreiche bleiben so stark wie zuvor."
 			},
 			"from": {
 				"en": "when somebody has all technologies for such ships",
@@ -272,7 +305,7 @@
 		},
 		{
 			"id": "fix.ai.ships_on_order",
-			"you": "easier",
+			"you": "both",
 			"how": "games",
 			"issues": [
 				1737
@@ -282,8 +315,8 @@
 				"de": "Computergegner zählen die schon bestellten Kriegsschiffe mit und bestellen darum weniger."
 			},
 			"effect": {
-				"en": "Computer empires at turn 300: 31 % fewer warships (chance alone gives 6 %), 15 % more technologies.",
-				"de": "Computerreiche im Spielzug 300: 31 % weniger Kriegsschiffe (Zufall allein ergibt 6 %), 15 % mehr Technologien."
+				"en": "Computer empires at turn 300: 31 % fewer warships (±12), but 15 % more technologies (±6) and 8 % more colonies (±4). So they are weaker in war and larger otherwise.",
+				"de": "Computerreiche im Spielzug 300: 31 % weniger Kriegsschiffe (±12), aber 15 % mehr Technologien (±6) und 8 % mehr Kolonien (±4). Sie sind also im Krieg schwächer und sonst größer."
 			},
 			"from": {
 				"en": "not measured, only the end at turn 300",
@@ -296,34 +329,6 @@
 			"basis": {
 				"en": "71 games of computer players alone with and without it, simple battles.",
 				"de": "71 Partien nur mit Computergegnern, mit und ohne sie, einfache Kämpfe."
-			}
-		},
-		{
-			"id": "fix.colony.garrison_limit",
-			"you": "easier",
-			"how": "games",
-			"issues": [
-				773
-			],
-			"does": {
-				"en": "Colonies with many people keep the troops they train.",
-				"de": "Kolonien mit vielen Einwohnern behalten die Truppen, die sie ausbilden."
-			},
-			"effect": {
-				"en": "Computer empires ended with 25.8 colonies instead of 28.9, all of them together (±1.7). Almost all of it came from one of three starting positions, so it is not certain.",
-				"de": "Die Computerreiche hatten am Ende zusammen 25,8 Kolonien statt 28,9 (±1,7). Fast alles davon kam aus einer von drei Ausgangslagen, es ist also nicht sicher."
-			},
-			"from": {
-				"en": "not measured, only the end at turn 300",
-				"de": "nicht gemessen, nur das Ende im Spielzug 300"
-			},
-			"levels": {
-				"en": "Not compared.",
-				"de": "Nicht verglichen."
-			},
-			"basis": {
-				"en": "24 games with and without it.",
-				"de": "24 Partien mit und ohne sie."
 			}
 		},
 		{
@@ -410,5 +415,25 @@
 				"de": "in den Regeln, nicht gemessen."
 			}
 		}
+	],
+	"looked_at": [
+		"opt.combat.auto_may_retreat",
+		"opt.combat.distance_counts_less",
+		"opt.combat.distance_counts_much_less",
+		"opt.combat.distance_counts_much_more",
+		"opt.combat.ship_initiative",
+		"opt.galaxy.*",
+		"opt.newgame.post_warp_start",
+		"opt.newgame.race_picks_0",
+		"opt.newgame.race_picks_15",
+		"opt.newgame.race_picks_20",
+		"opt.newgame.race_picks_25",
+		"opt.newgame.race_picks_30",
+		"opt.newgame.race_picks_5",
+		"opt.newgame.room_for_ships",
+		"opt.research.dearer_late_fields",
+		"opt.research.keep_surplus",
+		"opt.research.repeat_each_tech",
+		"opt.research.repeat_each_tech_half"
 	]
 }

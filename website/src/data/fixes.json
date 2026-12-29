@@ -1694,7 +1694,7 @@
 				"de": "Löst Einheiten nur auf, wenn auch die Bevölkerung sie nicht erlaubt. Vorerst in beiden Modi aus: Die Computergegner hatten am Ende weniger Kolonien."
 			},
 			"play": "yes",
-			"difficulty": "shifts",
+			"difficulty": "unknown",
 			"default": {
 				"remake": "off",
 				"classic": "off"
