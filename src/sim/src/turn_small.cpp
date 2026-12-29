@@ -500,8 +500,8 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
             }
         }
     }
-    // The recount: pop entries of every colony (own citizens: kind below 8; captured ones: kind 8 with the bit 0x100
-    // and not 0x80 set).
+    // The recount: pop entries of every colony (own citizens: kind below 8; for research also androids, kind 8, whose
+    // job in the bits 7 and 8 is 2, scientist).
     for (int p = 0; p < ts.num_players; ++p) {
         ts.players.w16(p, kCitizens, 0);
         ts.players.w16(p, kCitizensAll, 0);
