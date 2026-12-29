@@ -9,7 +9,7 @@ No game data is needed to build or to run the tests.
 | Platform | Needed |
 |---|---|
 | Windows | Visual Studio Build Tools (or Visual Studio) with the **C++ x64 workload**, CMake >= 3.28, Ninja, Git, Python 3 (`py -3`) |
-| Linux | GCC >= 13 or Clang >= 17, CMake >= 3.28, Ninja, Git, curl, zip, unzip, tar, pkg-config, Python 3, and the system packages vcpkg's SDL3 build needs (Debian/Ubuntu: `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev libltdl-dev libtool-bin autoconf automake libtool autoconf-archive gettext autopoint gperf bison flex`). `libdecor-0-dev` is not needed: `cmake/vcpkg-ports/wayland` brings its header (#1578) |
+| Linux | GCC >= 13 or Clang >= 17, CMake >= 3.28, Ninja, Git, curl, zip, unzip, tar, pkg-config, Python 3, and the system packages vcpkg's SDL3 build needs (Debian/Ubuntu: `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev libltdl-dev libtool-bin autoconf automake libtool autoconf-archive gettext autopoint gperf bison flex python3-venv`). `libdecor-0-dev` is not needed: `cmake/vcpkg-ports/wayland` brings its header (#1578) |
 
 vcpkg is cloned and bootstrapped by the build scripts into `local/tools/vcpkg` (Windows) and `local/tools/vcpkg-linux`
 (Linux/WSL); its downloads and binary caches stay in `local/cache/`. Everything under `local/` is git-ignored. In a git
@@ -77,7 +77,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 [ADR 0005](decisions/0005-architecture-and-determinism.md); the namespace is `openmoo2::<layer>`, headers are
 `openmoo2/<layer>/...`:
 
-`core` (0) < `formats` (1) < `sim`, `package` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `audio` (4) <
+`core` (0) < `formats` (1) < `sim`, `package`, `scripting` (2) < `content`, `save`, `campaign`, `mods` (3) < `editor`, `render`, `audio` (4) <
 `ui`, `platform`, `net` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
 `platform` (#61; the screen structure: [`design/ui-screens.md`](design/ui-screens.md)). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
@@ -145,8 +145,8 @@ Files, sizes and bug reports: [`logging.md`](logging.md); which level for what: 
 ## The number of the build
 
 Two builds between two releases have the same version. So every build also has a number (#943): the first ten digits of a SHA-256 over the
-program's sources (`src`) and rule tables (`data/rules`), without carriage returns, so the same sources have the same number on every
-system. `cmake/BuildNumber.cmake` makes it at every build, without git, and writes its file only when the number changed. The log, the
+program's sources (`src`), its rule tables (`data/rules`) and what its libraries are made of (`vcpkg.json`, `cmake/vcpkg-ports`), without
+carriage returns, so the same sources have the same number on every system. `cmake/BuildNumber.cmake` makes it at every build, without git, and writes its file only when the number changed. The log, the
 crash report, `openmoo2 --version` and recordings show it (`full_version()`); saves, the setup and `openmoo2-tool` show the version alone.
 
 ## Release packages
@@ -194,8 +194,8 @@ Nothing is published, no tag, no release: releases happen only on the owner's wo
 commands above). Jobs: `changes`, `guard` (no game data), `tests (python)` (incl. the layer check), `format` (clang-format 21), `linux`
 (`linux-clang-sanitize`, `linux-gcc-release`, `linux-gcc-debug`), `windows` (`windows-debug`, and the small program
 `openmoo2_reader_tests` from `windows-checked`), and the required `gate`. `macos.yml` tries once a week whether it
-compiles on macOS. Linux jobs run on the
-shared self-hosted runners when the repository variable `USE_SELF_HOSTED` is `true`, else on `ubuntu-24.04`
+compiles on macOS. Of the Linux jobs only `linux-clang-sanitize` runs on the
+shared self-hosted runners, when the repository variable `USE_SELF_HOSTED` is `true`; the others on `ubuntu-24.04`
 ([`ci-runners.md`](ci-runners.md)); Windows on the self-hosted
 one while `USE_SELF_HOSTED_WINDOWS` is `true`, else on `windows-latest`. sccache and the vcpkg binary cache are used on
 hosted runners. Docs-only pushes skip the build jobs.

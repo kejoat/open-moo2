@@ -141,10 +141,11 @@ jobs:
           clang-format --version
           mapfile -d '' files < <(git ls-files -z -- 'src/*.cpp' 'src/*.hpp' 'tests/*.cpp' 'tests/*.hpp')
           echo "checking ${#files[@]} files"
-          if [ "${#files[@]}" -gt 0 ]; then clang-format --dry-run --Werror "${files[@]}"; fi
+          [ "${#files[@]}" -gt 0 ] || { echo "::error::no source files found, so nothing was checked"; exit 1; }
+          clang-format --dry-run --Werror "${files[@]}"
 
-  # C++ build + test. Linux: the shared self-hosted runners when USE_SELF_HOSTED is true (their image has the
-  # toolchain, cmake, ninja and sccache), otherwise ubuntu-latest. Docs-only pushes and duplicates of a green integration-batch run skip these jobs (needs.changes).
+  # C++ build + test. Linux: linux-clang-sanitize on the shared self-hosted runners when USE_SELF_HOSTED is true (their image has the
+  # toolchain, cmake, ninja and sccache), everything else on ubuntu-24.04. Docs-only pushes and duplicates of a green integration-batch run skip these jobs (needs.changes).
   linux:
     name: linux (${{ matrix.preset }})
     needs: changes
