@@ -12,6 +12,7 @@
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -644,4 +645,18 @@ TEST_CASE("turn events: fleets that stay while the log is off are not new later 
     place(s, 0, kHome);
     app::record_turn_events(s);
     CHECK(s.log.seen_fleets.empty());
+}
+
+TEST_CASE("turn events: a loaded hot seat with the log off knows the fleets of who is done (#2234)", "[app][log]") {
+    app::Session s = game();
+    s.comforts.message_log = false;
+    place(s, 0, kHome);
+    auto seats = std::make_shared<save::SaveFile>(*s.save);
+    save::set_game_mode(*seats, save::GameMode::hotseat);
+    save::set_turn_done(*seats, 0, true);
+    s.save = std::move(seats);
+    s.sidecar.emplace();
+    app::restore_seat_logs(s);
+    REQUIRE(s.seats != nullptr);
+    CHECK(s.seats->views[0].log.seen_fleets.size() == 1);
 }
