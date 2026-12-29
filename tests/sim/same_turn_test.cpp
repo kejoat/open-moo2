@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Two things that happen to one empire or colony in the same turn (#1994): the last colony lost after the battles
 // (#2004), an event at a colony whose star explodes (#2005), and what is counted and warned of when the money is booked
-// first (#2006, #2007). A breakthrough and a lucky event (#2003): leader_event_fixes_test.cpp. Hand-made states.
+// first (#2006, #2007), and what a beaten empire leaves behind (#2213, #2214). A breakthrough and a lucky event
+// (#2003): leader_event_fixes_test.cpp. Hand-made states.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -15,10 +16,13 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/sim/turn_small.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -294,6 +298,229 @@ TEST_CASE("same turn: a colony ship that can settle keeps its empire in the game
                 REQUIRE(none->colonies.i8(0, 0) != kPlayer);
                 CHECK(is_out(*none, kPlayer));
             }
+        }
+    }
+}
+
+namespace {
+
+constexpr int kBlockaded = 0x2A, kHasColony = 0x38, kTreaty = 0x627, kTrade = 0x62F, kTradeValue = 0x5A4;
+constexpr int kIncome = 0xB2, kThirdColony = 2, kAtWar = 5;
+
+// A warship in orbit.
+void add_warship(TurnState& s, int owner, int star) {
+    const int ship = s.num_ships++;
+    s.ships.w8(ship, kShipOwner, owner);
+    s.ships.w8(ship, kShipMode, 0);
+    s.ships.w16(ship, kShipStar, star);
+}
+
+void set_treaty(TurnState& s, int a, int b, int treaty) {
+    s.players.w8_of(a, kTreaty, b, treaty);
+    s.players.w8_of(b, kTreaty, a, treaty);
+}
+
+// two_stars() with a colony of the third empire at star 2. The other empire is at war with the player, blockades the
+// player's colony, trades with the third one and is about to lose its only colony, with its star or in a rising of
+// people of the player.
+std::unique_ptr<TurnState> blockader_falls(bool rising, std::uint32_t seed) {
+    constexpr int kTradeIncome = 50;
+    auto out = two_stars();
+    TurnState& s = *out;
+    s.rng.set_seed(seed * 2654435761U);
+    s.num_stars = s.num_planets = s.num_colonies = 3;
+    for (int k = 0; k < s.planets.record_size(); ++k) {  // planet and colony as those of the other empire
+        s.planets.w8(2, k, s.planets.u8(1, k));
+    }
+    for (int k = 0; k < s.colonies.record_size(); ++k) {
+        s.colonies.w8(kThirdColony, k, s.colonies.u8(1, k));
+    }
+    s.stars.w16(2, 0x4A, 2);
+    s.planets.w16(2, 0, kThirdColony);
+    s.planets.w8(2, 2, 2);
+    s.colonies.w8(kThirdColony, 0, kThird);
+    s.colonies.w16(kThirdColony, 2, 2);
+    for (int pop = 0; pop < 8; ++pop) {
+        s.colonies.w32(0, 0x0C + 4 * pop, 0x280 | kPlayer);  // workers: a blockade costs a part of their output
+        s.colonies.w32(1, 0x0C + 4 * pop, rising ? 0x400 | kPlayer : 0x200 | kOther);
+        s.colonies.w32(kThirdColony, 0x0C + 4 * pop, 0x200 | kThird);
+    }
+    for (int k = 0; k < 3; ++k) {
+        s.stars.set_mask(k, kHasColony, 1 << k);
+    }
+    set_treaty(s, kPlayer, kOther, kAtWar);
+    s.players.w8_of(kThird, kTrade, kOther, 1);
+    s.players.w8_of(kOther, kTrade, kThird, 1);
+    s.players.w16_of(kThird, kTradeValue, kOther, kTradeIncome);
+    s.players.w16_of(kOther, kTradeValue, kThird, kTradeIncome);
+    add_warship(s, kOther, 0);
+    if (!rising) {
+        explode(s, 1);
+    }
+    return out;
+}
+
+// The free ship slots an empire may build into.
+int free_slots_of(const TurnState& s, int empire) {
+    int n = 0;
+    for (int ship = 0; ship < s.ships.count(); ++ship) {
+        const bool is_free = ship >= s.num_ships || s.ships.i8(ship, kShipMode) == kFreeShip;
+        n += is_free && s.ships.i8(ship, kShipOwner) == empire ? 1 : 0;
+    }
+    return n;
+}
+
+// The colonies and the incomes are those that a new calculation gives.
+void check_sums_are_new(const TurnState& s, const TurnRules& rules) {
+    const auto again = std::make_unique<TurnState>(s);
+    REQUIRE(run_turn(*again, rules, only({kStepEconColonyPassSecond})).ok);
+    for (int p = 0; p < s.num_players; ++p) {
+        CAPTURE(p);
+        CHECK(s.players.i16(p, kIncome) == again->players.i16(p, kIncome));
+    }
+    int differ = 0;
+    for (int c = 0; c < s.num_colonies; ++c) {
+        for (int k = 0; k < s.colonies.record_size(); ++k) {
+            differ += s.colonies.u8(c, k) != again->colonies.u8(c, k) ? 1 : 0;
+        }
+    }
+    CHECK(differ == 0);
+}
+
+}  // namespace
+
+TEST_CASE("same turn: the blockade and the treaties of a beaten empire end with it (#2213)", "[sim][turn][fixes]") {
+    const TurnHooks hooks = only({kStepEventTurnEffects, kStepStarBlockadePass, kStepEconColonyPassSecond,
+                                  kStepShipSlotsReserve, kStepColonyGroundPass, kStepStarControllerPass});
+    const auto original = rules_with({});
+    const auto at_once = rules_with({"opt.turn.beaten_at_once"});
+    // Who else is at the player's star: nobody, a monster, the third empire at war with the player.
+    enum class Guest : std::uint8_t { none, monster, enemy };
+    for (const bool rising : {false, true}) {
+        for (const Guest guest : {Guest::none, Guest::monster, Guest::enemy}) {
+            CAPTURE(rising, static_cast<int>(guest));
+            const auto start = [rising, guest](std::uint32_t seed) {
+                auto s = blockader_falls(rising, seed);
+                if (guest == Guest::monster) {
+                    add_warship(*s, 10, 0);
+                } else if (guest == Guest::enemy) {
+                    set_treaty(*s, kPlayer, kThird, kAtWar);
+                    add_warship(*s, kThird, 0);
+                }
+                add_warship(*s, kThird, 1);  // blockades the one that falls
+                set_treaty(*s, kThird, kOther, kAtWar);
+                return s;
+            };
+            // Without the rule the empire is still there, and so is everything of it. A rising wins with some seeds.
+            std::uint32_t seed = 0;
+            std::unique_ptr<TurnState> before;
+            do {
+                before = start(++seed);
+                REQUIRE(run_turn(*before, *original, hooks).ok);
+            } while (before->colonies.i8(1, 0) == kOther && seed < 400);
+            REQUIRE(before->colonies.i8(1, 0) != kOther);
+            CHECK_FALSE(is_out(*before, kOther));
+            CHECK(before->stars.mask_has(0, kBlockaded, kPlayer));
+            CHECK(((before->stars.star_mask_of(0, kPlayer) >> kOther) & 1) == 1);
+            CHECK(free_slots_of(*before, kOther) > 0);
+
+            const auto now = start(seed);
+            REQUIRE(run_turn(*now, *at_once, hooks).ok);
+            REQUIRE(is_out(*now, kOther));
+            CHECK(now->stars.mask_has(0, kBlockaded, kPlayer) == (guest != Guest::none));
+            CHECK(now->stars.star_mask_of(0, kPlayer) == (guest == Guest::enemy ? 1 << kThird : 0));
+            CHECK_FALSE(now->stars.mask_has(1, kBlockaded, kOther));
+            CHECK(now->stars.star_mask_of(1, kOther) == 0);
+            CHECK(free_slots_of(*now, kOther) == 0);
+            CHECK(now->players.i16(kThird, kIncome) < before->players.i16(kThird, kIncome));  // the trade is over
+            check_sums_are_new(*now, *at_once);
+            CHECK(now->rng.seed() == before->rng.seed());
+        }
+    }
+}
+
+TEST_CASE("same turn: the blockades of beaten empires are lifted among 13 empires (#2213)",
+          "[sim][turn][fixes][empires]") {
+    constexpr int kFallen = 12, kFallenToo = 9, kLocked = 10, kLiving = 11, kLockedToo = 2;
+    const auto s = std::make_unique<TurnState>();
+    s->players = RecordTable(wide::kPlayer, 13);
+    s->stars = RecordTable(wide::kStar, 4);
+    s->num_players = 13;
+    s->num_stars = 4;
+    s->num_ships = 0;
+    s->players.w8(kFallen, kEliminated, 1);
+    s->players.w8(kFallenToo, kEliminated, 1);
+    const auto lock = [&s](int star, int who, int by) {
+        s->stars.add_to_mask(star, kBlockaded, 1 << who);
+        s->stars.set_star_mask_of(star, who, by);
+    };
+    lock(0, kLocked, (1 << kFallen) | (1 << kFallenToo));
+    lock(1, kLocked, (1 << kFallen) | (1 << kLiving));
+    lock(1, kLockedToo, 1 << kLiving);
+    lock(2, kLocked, 1 << kFallen);
+    add_warship(*s, layout_of(s->players).code(SpecialOwner::monster_1), 2);
+    lock(3, kFallen, 1 << kLiving);
+    lift_blockades_of_beaten(*s);
+    CHECK(s->stars.mask(0, kBlockaded) == 0);
+    CHECK(s->stars.star_mask_of(0, kLocked) == 0);
+    CHECK(s->stars.mask(1, kBlockaded) == ((1 << kLocked) | (1 << kLockedToo)));
+    CHECK(s->stars.star_mask_of(1, kLocked) == 1 << kLiving);
+    CHECK(s->stars.star_mask_of(1, kLockedToo) == 1 << kLiving);
+    CHECK(s->stars.mask(2, kBlockaded) == 1 << kLocked);  // the monster is still there
+    CHECK(s->stars.star_mask_of(2, kLocked) == 0);
+    CHECK(s->stars.mask(3, kBlockaded) == 0);
+    CHECK(s->stars.star_mask_of(3, kFallen) == 0);
+}
+
+TEST_CASE("same turn: a finished base stays when its rival at the star falls (#2214)", "[sim][turn][fixes]") {
+    constexpr int kKind = 0x11, kOutpostShip = 4, kBase = 0x136 + 11, kNewPlanet = 3, kMoney = 500;
+    // The player's finished base at star 0 with a free planet, where a ship of the other empire stands.
+    const auto play = [](const TurnRules& rules, bool warship, bool second_colony) {
+        auto s = blockader_falls(false, 1);
+        s->num_planets = 4;
+        s->stars.w16(0, 0x4A + 2, kNewPlanet);
+        for (int k = 0; k < s->planets.record_size(); ++k) {
+            s->planets.w8(kNewPlanet, k, s->planets.u8(0, k));
+        }
+        s->planets.w16(kNewPlanet, 0, 0xFFFF);
+        s->colonies.w8(0, kBase, 1);
+        s->players.w32(kPlayer, kTreasury, kMoney);
+        if (!warship) {
+            s->ships.w8(0, kKind, kOutpostShip);
+        }
+        if (second_colony) {
+            s->colonies.w8(kThirdColony, 0, kOther);
+        }
+        REQUIRE(run_turn(*s, rules, only({kStepEventTurnEffects, kStepStarControllerPass})).ok);
+        return s;
+    };
+    const auto original = rules_with({});
+    const auto at_once = rules_with({"opt.turn.beaten_at_once"});
+    const int refund = at_once->economy.base_refund();
+    REQUIRE(refund > 0);
+    const auto scrapped = [](const TurnState& s) {
+        return std::ranges::count_if(s.effects,
+                                     [](const TurnEffect& e) { return e.source == "turn" && e.v.front() == 1; });
+    };
+    for (const bool warship : {false, true}) {
+        CAPTURE(warship);
+        const auto stays = play(*at_once, warship, false);
+        REQUIRE(is_out(*stays, kOther));
+        CHECK(stays->colonies.u8(0, kBase) == 1);
+        CHECK(static_cast<int>(stays->players.u32(kPlayer, kTreasury)) == kMoney);
+        CHECK(scrapped(*stays) == 0);
+        const auto question = next_colonise_question(*stays, kPlayer);
+        REQUIRE(question.has_value());
+        CHECK(question->star == 0);
+        // The rival has another colony, or the rule is off: gone once and paid once.
+        for (const bool rule : {true, false}) {
+            CAPTURE(rule);
+            const auto gone = play(rule ? *at_once : *original, warship, rule);
+            CHECK_FALSE(is_out(*gone, kOther));
+            CHECK(gone->colonies.u8(0, kBase) == 0);
+            CHECK(static_cast<int>(gone->players.u32(kPlayer, kTreasury)) == kMoney + refund);
+            CHECK(scrapped(*gone) == 1);
+            CHECK_FALSE(next_colonise_question(*gone, kPlayer).has_value());
         }
     }
 }
