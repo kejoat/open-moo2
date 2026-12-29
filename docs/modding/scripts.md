@@ -77,6 +77,8 @@ Your function gets a table, here called `event`. A field that has no value is mi
 - **During a battle** only flags and counters change at once. Every other order waits for the end of the turn and is carried out before the goals are
   looked at. A script cannot change how a battle goes.
 - What your own order causes is not told to you: a goal that you end with `act.end_goal` brings no `goal_reached`.
+- Two more are not told: a goal that an answer in a talk has ended brings no `goal_reached`, and the first turn after the player
+  chose to play on after the victory brings no `turn_start`.
 - When the battles of a turn have used half of what a script may do in a turn, no more of them are told. So enough is left for the end of the turn.
 
 ## What a script can ask

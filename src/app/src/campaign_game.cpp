@@ -631,6 +631,8 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
 
 // The result of the map, then the next station; after a defeat without one the player may try again.
 ui::Transition map_result(Session& session) {
+    session.pending_invaders.reset();  // of the winning turn: who plays on still sees them
+    session.pending_summary = false;
     const std::shared_ptr<const CampaignGame> game = session.campaign;
     const MapEnd end = after_running_map(session);
     const campaign::MapResult& result = end.result;
@@ -663,7 +665,7 @@ ui::Transition map_result(Session& session) {
 
 // The map is won and a goal the player need not reach is still open: he goes on with the story or plays on. Playing on
 // can be ended at any time (key O), so leaving the question does that.
-ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map) {
+ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::GalaxyMapScreen* under = nullptr) {
     const CampaignGame& game = *session.campaign;
     const bool again = game.state.play_on == sim::PlayOn::chosen;
     auto art = ui::load_notice_box_art(*session.assets);
@@ -695,7 +697,7 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map) {
         }
         return ui::Transition::pop();
     };
-    const auto choose = [&session, stay](std::size_t option) {
+    const auto choose = [&session, stay, end_on = map != nullptr ? map : under](std::size_t option) {
         if (option != 0) {
             return stay();
         }
@@ -704,7 +706,12 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map) {
                 note_campaign(session, "campaign_go_on");
             }
         });
-        return map_result(session);
+        ask_again(session);  // a question that was put off comes before the map is left
+        if (end_on == nullptr) {
+            return map_result(session);
+        }
+        arm_campaign_end(session, *end_on);  // the talks and reports that wait, then the result
+        return ui::Transition::pop();
     };
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
         *art, *fonts,
@@ -723,8 +730,6 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
     note_ended_map(session);      // first of all: from here on no end of the program takes the victory (#2017)
     session.open_window.reset();  // the one before is closed: read
     map.set_turn_picture(false);
-    session.pending_invaders.reset();
-    session.pending_summary = false;
     if (session.assets && (!session.pending_news.empty() || !session.pending_reports.empty())) {
         // As every window after a turn that only tells: a save made while it is open lets it come again.
         OpenWindow before = before_window(session);
@@ -739,7 +744,9 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
             return ui::Transition::stay();
         }
         // A guide to the end goes on by itself: it has said what was done.
-        const bool asks = session.campaign->state.play_on == sim::PlayOn::offered && !guide_speaks(*session.campaign);
+        const CampaignGame& now = *session.campaign;  // an answer may have closed the last open goal
+        const bool asks = now.state.play_on == sim::PlayOn::offered && !guide_speaks(now) &&
+                          sim::optional_goal_open(now.mission, now.state);
         return asks ? ask_to_play_on(session, &map) : map_result(session);
     });
 }
@@ -1569,7 +1576,7 @@ void arm_campaign_end(Session& session, ui::Screen& map) {
     }
 }
 
-ui::Transition open_campaign_goals(Session& session) {
+ui::Transition open_campaign_goals(Session& session, ui::Screen* map) {
     if (!session.campaign) {
         return ui::Transition::stay();
     }
@@ -1578,7 +1585,8 @@ ui::Transition open_campaign_goals(Session& session) {
                       static_cast<int>(session.viewer) == session.campaign->mission.human;
     std::function<ui::Transition()> then;
     if (asks) {
-        then = [&session] { return ask_to_play_on(session, nullptr); };
+        auto* const under = dynamic_cast<ui::GalaxyMapScreen*>(map);
+        then = [&session, under] { return ask_to_play_on(session, nullptr, under); };
     }
     return show_campaign_boxes(session, goal_boxes(session, *session.campaign), std::move(then));
 }

@@ -2251,7 +2251,13 @@ private:
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
         }
-        fill_answer_effects(out);
+        for (const std::size_t n : fill_answer_effects(out)) {
+            station_ = out.stations[n].id;
+            both(out.stations[n].line,
+                 std::format("the answers of this map have more than {} effects together", kMaxAnswerEffects),
+                 std::format("Die Antworten dieser Karte haben zusammen mehr als {} Wirkungen", kMaxAnswerEffects));
+        }
+        station_.clear();
         out.unsettled = unsettled_;
     }
 
