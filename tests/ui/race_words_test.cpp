@@ -175,18 +175,29 @@ TEST_CASE("race words: the strokes are full and end in one pixel of half-tone", 
 
 // A lit word is wider to the right; the inside of its closed letters is not (#2344).
 TEST_CASE("race words: the holes of the letters are as large lit as dark", "[ui][race_words]") {
-    for (const std::string letter : {"A", "Ä", "B", "P", "R", "a", "e", "o"}) {
-        const ui::LetterWord dark = ui::letter_word(letter, ui::kNameLetters, 0);
-        const ui::LetterWord lit = ui::heavier_word(dark, 67);
+    const ui::LetterStyle style = ui::name_letters();
+    const std::int32_t percent = ui::softened(0, 100, ui::kLetterSoftness);  // how full the pixel more is
+    struct Row {
+        std::string letter;
+        std::int32_t least;  // pixels of plain metal inside the letter
+    };
+    const std::array<Row, 8> rows{{{"A", 14}, {"Ä", 14}, {"B", 5}, {"P", 5}, {"R", 5}, {"a", 4}, {"e", 4}, {"o", 5}}};
+    for (const Row& row : rows) {
+        const ui::LetterWord dark = ui::letter_word(row.letter, style, 0);
+        const ui::LetterWord lit = ui::heavier_word(dark, percent);
         const auto open = [](const ui::LetterWord& w) {
             return letter_holes::free_pixels(w.size.w, w.size.h,
                                              [&](std::int32_t x, std::int32_t y) { return w.at(x, y); });
         };
-        INFO(letter << ": dark " << open(dark) << ", lit " << open(lit));
-        CHECK(open(dark) >= 5);
+        INFO(row.letter << ": dark " << open(dark) << ", lit " << open(lit));
+        CHECK(open(dark) >= row.least);
         CHECK(open(lit) == open(dark));
         CHECK(lit.size.w == dark.size.w + 1);
     }
+    // The pixel more is two thirds full: 10 of 16. The stroke has three full pixels, the pixel more is the next one.
+    const ui::LetterWord stroke = ui::letter_word("I", style, 0);
+    CHECK(stroke.at(2, 10) == ui::kLetterFull);
+    CHECK(ui::heavier_word(stroke, percent).at(3, 10) == 10);
 }
 
 TEST_CASE("race words: what cannot be written keeps its painted picture", "[ui][race_words]") {
@@ -216,8 +227,12 @@ TEST_CASE("race words: names of ten letters fit without squeezed letters", "[ui]
     for (const std::string word : {"Tristanier", "Kolonisten"}) {
         CAPTURE(word);
         CHECK(ui::race_name_tier(word) <= ui::kNarrowestName);
-        CHECK(ui::letter_word(word, ui::kNameLetters, ui::race_name_tier(word)).size.w <= 92);
+        CHECK(ui::letter_word(word, ui::name_letters(), ui::race_name_tier(word)).size.w <= 92);
     }
+    // As wide as the soft letters were (#2344): a word that just fits keeps its letters.
+    CHECK(ui::race_name_tier("Filterung") == 0);
+    CHECK(ui::race_name_tier("Blockaden") == 1);
+    CHECK(ui::letter_word("Blockaden", ui::name_letters(), 1).size.w == 92);
     CHECK(ui::race_name_tier("Eigenes") == 0);
     CHECK(ui::race_name_tier("Letztes") == 0);
     CHECK(ui::race_name_tier("Eigenes Volk") > ui::kNarrowestName);  // too long (#1682)

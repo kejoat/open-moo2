@@ -207,6 +207,7 @@ TEST_CASE("letters on painted buttons: four steps from hard to soft (needs MOO2_
     const auto art = ui::load_race_select_art(assets, rules->race);
     REQUIRE(art);
     const auto english = assets.english_e_strings();
+    (void)assets.set_natural_names(true);  // the names a player sees
     const auto german = ui::german_race_words(assets);
     REQUIRE(english);
     REQUIRE(german);
