@@ -238,3 +238,9 @@ TEST_CASE("invaders: losses and returns change the counters, never below 0", "[s
     invader_ship_home(s, 1);
     CHECK(s.deployed[1] == 2);
 }
+
+// What the monsters page of the website says (#2329).
+TEST_CASE("rules pages: how much a person counts for the invaders on each level", "[sim][invaders]") {
+    CHECK(ir().human_weight_pct == std::array<std::int32_t, 5>{10, 20, 100, 150, 300});
+    CHECK(ir().lucky_divisor == 3);
+}

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The colony step of the economy (docs/re/economy.md "Colony step") against the model: generated cases, plus
 // readable hand-made checks.
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 
 #include "economy_support.hpp"
@@ -606,4 +607,112 @@ TEST_CASE("economy: a colony calculated twice in a row keeps its remembered job 
     s.job_memory = JobMemory{};
     s.colonies.w8(0, kResearchPerScientist, s.colonies.u8(0, kResearchPerScientist) - 5);
     CHECK(econ.race_base(0, kResearch, 0) == value);
+}
+
+namespace {
+// Colony 0 of the basic case with `pops` colonists of race 0, its planet of size 4, no leader and no building.
+EconomyState rules_page_colony(int pops) {
+    EconomyState s = make_state(economy_cases::all().front());
+    for (int b = 0; b < 49; ++b) {
+        s.colonies.w8(0, 0x136 + b, 0);
+    }
+    s.colonies.w8(0, 0x0A, pops);
+    for (int k = 0; k < pops; ++k) {
+        s.colonies.w32(0, 0x0C + 4 * k, 0);
+    }
+    s.planets.w8(s.colonies.i16(0, 2), 5, 4);
+    s.colonies.w16(0, 0x130, 0);
+    s.colonies.w16(0, 0x132, 0);
+    s.colonies.w8(0, 0x134, 0);
+    s.colonies.w8(0, 0x135, 0);
+    for (int k = 0; k < 7; ++k) {
+        s.colonies.w16(0, 0x115 + 2 * k, 0xFFFF);
+    }
+    return s;
+}
+}  // namespace
+
+// What the rules pages of the website say (#2329).
+TEST_CASE("rules pages: turns until a conquered colonist is a citizen", "[economy]") {
+    constexpr std::uint32_t kConquered = 0x400 | 1;  // race 1, not yet a citizen
+    const EconomyRules rules = classic_economy_rules();
+    const auto turns = [&rules](int government, int pick, bool building) {
+        EconomyState s = rules_page_colony(4);
+        const int owner = s.colonies.i8(0, 0);
+        s.players.w8(owner, 0x89F, government);
+        if (pick != 0) {
+            s.players.w8(owner, pick, 1);
+        }
+        s.colonies.w8(0, 0x136 + 1, building ? 1 : 0);
+        s.colonies.w32(0, 0x0C, kConquered);
+        s.colonies.w8(0, 0x12E, 0);
+        s.colonies.w8(0, 0x12F, 3);
+        Economy econ(s, rules);
+        for (int turn = 1; turn <= 60; ++turn) {
+            econ.apply_colony_changes(0, false);
+            if ((s.colonies.u32(0, 0x0C) & 0x400) == 0) {
+                return turn;
+            }
+        }
+        return 0;
+    };
+    constexpr int kCharm = 0x8B3, kDisliked = 0x8B2;
+    const std::array<int, 8> plain{8, 4, 8, 4, 4, 2, 20, 15};
+    const std::array<int, 8> fast{4, 2, 4, 2, 2, 1, 10, 8};
+    const std::array<int, 8> slow{16, 8, 16, 8, 8, 4, 40, 30};
+    for (int gov = 0; gov < 8; ++gov) {
+        CAPTURE(gov);
+        const auto g = static_cast<std::size_t>(gov);
+        CHECK(turns(gov, 0, false) == plain[g]);
+        CHECK(turns(gov, kCharm, false) == fast[g]);
+        CHECK(turns(gov, kDisliked, false) == slow[g]);
+        CHECK(turns(gov, 0, true) == 2);
+        CHECK(turns(gov, kCharm, true) == 1);
+        CHECK(turns(gov, kDisliked, true) == 4);
+    }
+}
+
+TEST_CASE("rules pages: a warlord race keeps twice as many troops", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    for (const bool warlord : {false, true}) {
+        CAPTURE(warlord);
+        EconomyState s = rules_page_colony(12);
+        s.players.w8(s.colonies.i8(0, 0), 0x8BD, warlord ? 1 : 0);
+        s.colonies.w8(0, 0x136 + 22, 1);
+        s.colonies.w8(0, 0x136 + 2, 1);
+        Economy econ(s, rules);
+        for (int turn = 0; turn < 80; ++turn) {
+            econ.apply_colony_changes(0, false);
+        }
+        CHECK(s.colonies.i16(0, 0x130) == (warlord ? 12 : 6));
+        CHECK(s.colonies.i16(0, 0x132) == (warlord ? 6 : 3));
+    }
+}
+
+TEST_CASE("rules pages: what raises the money of the colonists and of gold and gems", "[economy]") {
+    constexpr int kGems = 5, kTechnology = 0x117 + 0x4B, kAndroid = 8;
+    const EconomyRules rules = classic_economy_rules();
+    const auto money = [&rules](int government, int building, bool technology) {
+        EconomyState s = rules_page_colony(8);
+        const int owner = s.colonies.i8(0, 0);
+        s.players.w8(owner, 0x28, 100);
+        s.players.w8(owner, 0x89F, government);
+        s.players.w8(owner, kTechnology, technology ? 3 : 0);
+        s.planets.w8(s.colonies.i16(0, 2), 0x0F, kGems);
+        if (building != 0) {
+            s.colonies.w8(0, 0x136 + building, 1);
+        }
+        s.colonies.w32(0, 0x0C, kAndroid);
+        s.colonies.w32(0, 0x10, kAndroid + 1);  // a native
+        return Economy(s, rules).money_breakdown(0);
+    };
+    const auto base = money(2, 0, false);
+    CHECK(base.tax == 6);  // six of the eight pay: androids and natives do not
+    CHECK(base.special == 10);
+    CHECK(base.government == 0);
+    CHECK(money(4, 0, false).government == 8);   // +50 % of 16
+    CHECK(money(5, 0, false).government == 12);  // +75 %
+    CHECK(money(2, 29, false).building29 == 16);
+    CHECK(money(2, 39, false).building39 == 8);
+    CHECK(money(2, 0, true).tech == 8);
 }
