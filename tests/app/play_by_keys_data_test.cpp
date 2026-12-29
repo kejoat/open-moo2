@@ -187,7 +187,10 @@ TEST_CASE("play by keys: Enter alone declares no war on the races screen (#2335,
         REQUIRE(game.stack.top()->name() == "confirm-box");
     };
     ask();
-    press(game.stack, Key::enter);  // the mark begins on NO
+    press(game.stack, Key::enter);  // the mouse was used last: the first one only lights the mark
+    REQUIRE(game.stack.top()->name() == "confirm-box");
+    CHECK(record() == before);
+    press(game.stack, Key::enter);  // and the mark begins on NO
     CHECK(game.stack.top()->name() == "races");
     CHECK(record() == before);
     ask();
