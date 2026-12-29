@@ -685,6 +685,22 @@ Sidecar with_other_numbers(Sidecar beside, const PersonNumbers& numbers, const S
             const bool colony = event.place == EventPlace::colony, fleet = event.place == EventPlace::fleet;
             if ((colony || fleet) && event.number >= 0 && event.number < kNoRecord) {
                 const auto number = (colony ? map.colony : map.ship)(static_cast<std::uint16_t>(event.number));
+                if (!number && event.anchor >= 0 && event.anchor < kNoRecord) {
+                    // The colony or fleet is gone: as at one computer, the line still leads to its star (#2224).
+                    int star = event.anchor;
+                    if (colony) {
+                        const auto planet = back ? map.planet(static_cast<std::uint16_t>(event.anchor))
+                                                 : std::optional{static_cast<std::uint16_t>(event.anchor)};
+                        star = planet && *planet < game.planets.size() ? int{game.planets[*planet].star} : -1;
+                    }
+                    if (star >= 0 && star < game.star_count) {
+                        event.place = EventPlace::star;
+                        event.number = star;
+                        event.anchor = event.owner = -1;
+                        changed.add(std::move(event));
+                        continue;
+                    }
+                }
                 event.place = number ? event.place : EventPlace::none;
                 event.number = number.value_or(0);
                 if (colony && event.anchor >= 0 && event.anchor < kNoRecord) {
