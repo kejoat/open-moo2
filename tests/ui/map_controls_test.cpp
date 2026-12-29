@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
@@ -1616,5 +1617,89 @@ TEST_CASE("galaxy map: F9 with a star box open measures on a map that goes on (#
         CHECK(stack.top()->name() == (with_box ? "star-system-popup" : "galaxy-map"));
         stack.draw(surface);
         CHECK_FALSE(m.viewport().measuring);
+    }
+}
+
+// Seen in the original on 2026-12-29 (#2437): stars, targets, F9 and the right click.
+TEST_CASE("galaxy map: Classic's clicks count when the button is let go", "[ui][galaxy][classic][clicks]") {
+    using ui::MouseButton;
+    constexpr render::Point kStar{221, 121}, kGround{400, 300};
+    const auto with_map = [](ui::ScreenStack& stack, const std::shared_ptr<std::string>& log) -> ui::GalaxyMapScreen& {
+        auto map = screen();
+        ui::GalaxyMapScreen& m = *map;
+        m.set_star_handler([log](std::size_t star, render::Point) {
+            *log += "star" + std::to_string(star) + " ";
+            return ui::Transition::stay();
+        });
+        stack.push(std::move(map));
+        return m;
+    };
+    test::counts_at_release(
+        "star",
+        [&](ui::ScreenStack& stack) {
+            const auto log = std::make_shared<std::string>();
+            with_map(stack, log);
+            return [log] { return *log; };
+        },
+        kStar, kGround);
+    test::counts_at_release(
+        "right click of the zoomed map",
+        [&](ui::ScreenStack& stack) {
+            const auto zoom = std::make_shared<ui::MapZoomView>(ui::MapZoomView{.scale = 20, .corner = {504, 399}});
+            with_map(stack, std::make_shared<std::string>()).set_zoom(zoom.get());
+            return [zoom] { return std::to_string(zoom->corner.x) + "," + std::to_string(zoom->corner.y); };
+        },
+        {100, 100}, {620, 20}, MouseButton::right);
+    test::counts_at_release(
+        "first star of F9",
+        [&](ui::ScreenStack& stack) {
+            ui::GalaxyMapScreen& m = with_map(stack, std::make_shared<std::string>());
+            auto made =
+                std::make_unique<ui::MapDistanceScreen>(m, [](std::size_t, std::size_t) { return ui::StarDistance{}; });
+            const ui::MapDistanceScreen& distance = *made;
+            stack.push(std::move(made));
+            return [&distance] { return std::to_string(distance.pointer_cursor({121, 121})); };
+        },
+        kStar, kGround);
+}
+
+// A press marks the ship at once; let go on a star, the ships still marked go there (seen in the original, #2437).
+TEST_CASE("fleet panel: Classic orders at the release, also when the button comes from a ship",
+          "[ui][galaxy][fleet-panel][classic][clicks]") {
+    const auto art = std::make_shared<ui::FleetPanelArt>();
+    const auto open = [&](ui::ScreenStack& stack) {
+        const auto log = std::make_shared<std::string>();
+        auto map = screen();
+        ui::GalaxyMapScreen& m = *map;
+        stack.push(std::move(map));
+        ui::FleetPanelHooks h;
+        h.star_at = [&m](render::Point at) { return m.star_at(at); };
+        h.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); };
+        h.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
+        h.order = [log](const std::vector<std::uint16_t>& ships, std::size_t star, const std::vector<std::uint16_t>&,
+                        std::optional<std::size_t>) {
+            *log += std::to_string(ships.size()) + " to " + std::to_string(star) + " ";
+            return std::optional<sim::FleetPanelView>{};
+        };
+        sim::FleetPanelView fleet;
+        fleet.ships.resize(2);
+        fleet.takes_orders = true;
+        stack.push(std::make_unique<ui::FleetPanel>(fleet, art, render::Point{121, 121}, h));
+        return [log] { return *log; };
+    };
+    test::counts_at_release("target star", open, {321, 121}, {400, 300});
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        const auto log = open(stack);
+        const auto& panel = dynamic_cast<const ui::FleetPanel&>(*stack.top());
+        const render::Point cell = panel.layout().cell(0);
+        test::mouse_part(stack, test::MouseType::mouse_down, {cell.x + 5, cell.y + 5});
+        CHECK_FALSE(panel.state().marked[0]);
+        CHECK(panel.state().marked[1]);
+        test::mouse_part(stack, test::MouseType::mouse_move, {321, 121});
+        test::mouse_part(stack, test::MouseType::mouse_up, {321, 121});
+        CHECK(log() == (classic ? "1 to 2 " : ""));
     }
 }
