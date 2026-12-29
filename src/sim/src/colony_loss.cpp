@@ -424,8 +424,10 @@ void ColonyLoss::population_owner(int c, int owner) {
     const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     auto& pl = s_.players;
-    (void)leader_at_lost_colony(c);
     const int old = col.i8(c, kCoOwner);
+    if (const int leader = leader_at_lost_colony(c); leader != -1) {
+        env_.leader_lost(leader, old, col_planet(c));
+    }
     OPENMOO2_LOG_DEBUG("sim", "colony {} passes from empire {} to empire {} ({} colonists)", c, old, owner,
                        col.u8(c, kCoPopulation));
     add_grievance(pl, old, owner, col.u8(c, kCoPopulation));

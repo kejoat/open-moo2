@@ -459,6 +459,9 @@ TEST_CASE("network messages: a box of the turn is numbers and names, never a sen
     CHECK(
         writes("\x01"
                "1|2|Espa|a_Race"));
+    CHECK(
+        writes("\x01"
+               "2|2|Star_Leader"));
     for (const std::string& box : {std::string{"Read this."}, std::string{"\x01Read this."},
                                    std::string{"\x01"
                                                "1|2|Star"},

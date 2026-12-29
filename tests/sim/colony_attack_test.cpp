@@ -242,6 +242,41 @@ TEST_CASE("colony attack: a colony taken by mind control is reported with both e
     }
 }
 
+// #2192: the leader of a star dies when its owner's last colony there goes to another empire; the original says
+// nothing.
+TEST_CASE("colony loss: the leader who dies when a colony changes hands is reported", "[sim][colony]") {
+    constexpr int kLeader = 7, kGovernor = 0x42, kTimer = 0x37, kSecond = 1;
+    enum class Case : std::uint8_t { dies, on_his_way, second_colony, nobody };
+    for (const Case what : {Case::dies, Case::on_his_way, Case::second_colony, Case::nobody}) {
+        INFO("case " << static_cast<int>(what));
+        EconomyState s = world(2);
+        if (what != Case::nobody) {
+            s.stars.w8(kStar, kGovernor + 1, kLeader);
+        }
+        s.leaders.w8(kLeader, kTimer, what == Case::on_his_way ? 3 : 0);
+        if (what == Case::second_colony) {
+            s.stars.w16(kStar, 0x4C, kPlanet + 1);
+            s.planets.w16(kPlanet + 1, 0, kSecond);
+            s.planets.w8(kPlanet + 1, 2, kStar);
+            s.colonies.w8(kSecond, 0, 1);
+            s.colonies.w16(kSecond, 2, kPlanet + 1);
+        }
+        ColonyAttackEnv env;
+        std::vector<int> told, removed, pool;
+        env.leader_lost = [&told](int leader, int owner, int planet) {
+            told.insert(told.end(), {leader, owner, planet});
+        };
+        env.officer_remove = [&removed](int leader) { removed.push_back(leader); };
+        env.officer_pool = [&pool](int leader) { pool.push_back(leader); };
+        ColonyLoss loss(s, attack_rules(), env);
+        loss.change_owner(kColony, 0, nullptr);  // the way of an invasion, of mind control and of a rising
+        CHECK(s.colonies.i8(kColony, 0) == 0);
+        CHECK(told == (what == Case::dies ? std::vector<int>{kLeader, 1, kPlanet} : std::vector<int>{}));
+        CHECK(removed.size() == (what == Case::dies ? 1U : 0U));
+        CHECK(pool.size() == (what == Case::on_his_way ? 1U : 0U));
+    }
+}
+
 TEST_CASE("colony popup: the hits fall one by one, with the draws of the explosions", "[sim][colony]") {
     EconomyState s = world(3);
     ColonyAttackEnv env;
