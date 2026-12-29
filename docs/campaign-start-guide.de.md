@@ -262,7 +262,7 @@ In den Räumen des Spiels: auf einer Karte mit einem Ereignis, zwischen zwei Kar
 | Du willst | Du schreibst |
 |---|---|
 | ein Gespräch mitten auf einer Karte | `{ "do": "scene", "scene": "offer" }` in `then` eines Ereignisses oder Ziels, oder in `at_start` |
-| eines vor der Einleitung einer Karte | `"briefing": { "scene": "offer", "pages": [...] }`; `pages` darf dann fehlen. Die Seiten können davon abhängen, was geantwortet wurde |
+| eines vor der Einleitung einer Karte | `"briefing": { "scene": "offer", "pages": [...] }`; `pages` darf dann fehlen. Die Seiten können davon abhängen, was geantwortet wurde; was die Karte später ändert, ändert sie nicht |
 | eines zwischen zwei Karten | einen Schritt `{ "show": "scene", "scene": "offer" }` einer Folge |
 | eine Zeile in einem Raum zwischen zwei Karten | einen Schritt `{ "show": "game_scene", "scene": "news", "by": { "name": "speaker.name" }, "text": "evening.news" }`, mit `race` oder `leader` wie in `room`. Schritte hintereinander im selben Raum sind ein Gespräch |
 | einen Film des Spiels | einen Schritt `{ "show": "game_video", "clip": "defeat", "text": "after.it" }`; `text` kommt danach in einem Fenster und darf fehlen |
@@ -322,8 +322,11 @@ nach einer Karte ist es das ihres Endes, und vor der ersten Karte gibt es keines
 
 ### Weiterspielen
 
-Dafür musst du nichts schreiben. Ist das letzte nötige Ziel erreicht und ein freiwilliges, das der Spieler sieht, noch offen, fragt das Spiel, ob er mit der Geschichte weitermacht oder auf dieser Karte weiterspielt. Der Sieg ist dann sicher: Keine Niederlage nimmt ihn weg, und für Silber und die Punkte für einen schnellen
+Um es zu erlauben, musst du nichts schreiben. Ist das letzte nötige Ziel erreicht und ein freiwilliges, das der Spieler sieht, noch offen, fragt das Spiel, ob er mit der Geschichte weitermacht oder auf dieser Karte weiterspielt. Der Sieg ist dann sicher: Keine Niederlage nimmt ihn weg, und für Silber und die Punkte für einen schnellen
 Sieg zählt der Spielzug des Sieges. Mit der Taste O macht er mit der Geschichte weiter, oder wenn nichts mehr zu erreichen ist. Eine Karte, deren Anleitung bis zum Ende geht, fragt nicht.
+
+**Du entscheidest, ob er das darf.** `"play_on": false` oben in der Datei (neben `start`) nimmt die Frage auf jeder Karte weg: Nach dem Sieg geht die Geschichte gleich weiter. Dieselbe Zeile in einer Karte gilt nur für diese, was auch immer oben steht; `"play_on": true` erlaubt es also auf einer einzelnen. Ohne die Zeile ist es erlaubt.
+Im Kampagnen-Editor ist es die Lampe **Bleiben nach dem Sieg**, auf der Seite der Kampagne und auf der jeder Karte.
 
 ## 11. Felder der übrigen Bedingungen und Wirkungen
 
