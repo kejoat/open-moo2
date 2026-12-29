@@ -355,6 +355,18 @@
    }
   },
   {
+   "id": "beside-run",
+   "why": "the whole program beside its window: no flash at a turn, after a council in the player's own picture and when the window changes its size (#2408)",
+   "tests": [
+    "beside run: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SPEECH_SAVE": "refs:battle-save/planned-attack.GAM",
+    "OPENMOO2_COUNCIL_SAVE": "refs:council-turn/G2-o036.GAM"
+   }
+  },
+  {
    "id": "own-scenes",
    "why": "every way of the program into an audience, the news and the invaders' room shows the player's own picture when there is one (#1021)",
    "tests": [

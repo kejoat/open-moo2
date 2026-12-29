@@ -110,6 +110,13 @@ TEST_CASE("flashes: made-up ones are found, and what is none is not", "[app][fla
     CHECK(seldom.worst() == 0);
     CHECK(seldom.blink() > 0.2);
     CHECK(made_up(640, 480, [](int n) { return n == 60 ? 80 : 40; }).blink() > kBlink);  // faint, once
+    // A gap of some pictures, dark or light, up to a tenth of a second; a longer one is another screen.
+    for (const int gap : {1, 2, 3, 6}) {
+        CAPTURE(gap);
+        CHECK(made_up(640, 480, [&](int n) { return n >= 60 && n < 60 + gap ? 0 : 120; }).blink() > 0.1);
+        CHECK(made_up(640, 480, [&](int n) { return n >= 60 && n < 60 + gap ? 200 : 60; }).blink() > 0.1);
+    }
+    CHECK(made_up(640, 480, [](int n) { return n >= 60 && n < 75 ? 0 : 120; }).blink() < kBlink);
     // Longer light and dark, ten times in the two seconds.
     CHECK(made_up(640, 480, [](int n) { return n % 12 < 6 ? 160 : 40; }).worst() == 1);
     // A small lamp may blink; a larger one in the corner of the eye not.
