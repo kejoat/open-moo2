@@ -297,7 +297,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
 }
 
 // Expected damage of `units` missiles, torpedoes or fighters of weapon w on ship t.
-// Sums of damage run in 16 bits with a sign in 1.31: from 32,768 on they are below zero (fix.combat.strong_volleys).
+// Sums of damage run in 16 bits with a sign in 1.31: from 32,768 to 65,535 they are below zero (volley()).
 int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int owner) {
     const RecordTable& S = ships();
     t = s16(t);
@@ -530,9 +530,9 @@ int TacticalBattle::target_value(int a, int t, int with_range) {
     const auto den = static_cast<std::uint32_t>(hv);
     if (den == 0) {
         ++faults_;  // the original faults with a divide error
-    } else if (r_.fixes.strong_volleys) {
+    } else if (r_.fixes.strong_volleys && product >= 0) {
         v = product / den;
-    } else {
+    } else {  // also with the switch below zero: weapon 38 keeps the planet with the strongest shield as target (Q15)
         v = s32(static_cast<std::uint32_t>(product) / den);
     }
     if (s16(with_range) != 0 && t != 0 && S.i16(t, sf::shield_hp) > 0) {
@@ -766,7 +766,7 @@ std::pair<int, int> TacticalBattle::stack_strength(int side) {
                     }
                 }
                 if (w_kind(w) == 0) {
-                    out = volley(out + static_cast<std::int64_t>(s16(left)) * w_dmax(w));
+                    out = s16(out + s16(left) * w_dmax(w));
                 }
             }
         }
@@ -936,10 +936,10 @@ int TacticalBattle::side_mode(int side) {
     OPENMOO2_LOG_DEBUG("sim", "side mode: side {}: stacks {}/{}, long beams {}/{}, beams {}/{}, mode before {}", side,
                        ms_own, ms_enemy, lr_own, lr_enemy, beam_own, beam_enemy, prev);
     if (s16(lr_enemy) + volley(ms_enemy) < volley(ms_own) + s16(lr_own) && prev != 0 && prev != 1) {
-        if (volley(other) <= s16(beam_enemy) * 3 / 4) {
+        if (s16(other) <= s16(beam_enemy) * 3 / 4) {
             return 3;
         }
-        if (side == s_.combat.attacker_player && volley(other) > 50) {
+        if (side == s_.combat.attacker_player && s16(other) > 50) {
             return 0;
         }
         return 2;
