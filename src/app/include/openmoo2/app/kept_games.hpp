@@ -155,6 +155,10 @@ struct NewerStates {
 [[nodiscard]] std::string no_to(const std::filesystem::path& file, const std::filesystem::path& chosen);
 // The same for a damaged file the player was told about.
 [[nodiscard]] std::string seen_damaged(const std::filesystem::path& file);
+// An answer about any other file, as long as its time stays: `what` names the question, one word without a colon.
+[[nodiscard]] std::string answer_about(std::string_view what, const std::filesystem::path& file);
+[[nodiscard]] bool answered_about(const Session& session, std::string_view answers, std::string_view what,
+                                  const std::filesystem::path& file);
 // What is settled once `file` was named or opened by Continue: that state, and what is surely older than it or lies on
 // the way to it. Not a further state of its game: that stays a question of its own. Without `named` only the files that
 // cannot be read and are surely older: the next question names `file`.

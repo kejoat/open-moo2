@@ -474,7 +474,8 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     session.campaign_start.reset();
     session.story_names.reset();
     note_orders(session, kStartStardate, first);
-    note_station(session, *package, run, seat, {.behind = behind});  // before the save: that one is the newer state
+    note_station(session, *package, run, seat,
+                 {.begins = true, .behind = behind});  // before the save: that one is the newer state
     save_start_of_map(session);
     arm_briefing(session, **map, std::move(first.news));
     return ui::Transition::restart(std::move(*map)).fading(true, true);
@@ -598,8 +599,8 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
     return show_campaign_boxes(
         session, ending_boxes(session, *package, run, seat),
-        [&session] {
-            note_finished(session);
+        [&session, run] {
+            note_finished(session, run);
             return leave_campaign(session);
         },
         story_place(session, run));
@@ -1069,7 +1070,7 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
         const auto package = campaign_of_run(run.file);
         rows.push_back(
             {.title = package ? campaign_title(session, **package) : id,
-             .about = campaign_words(session, "its folder is not there any more", "ihr Ordner ist nicht mehr da"),
+             .about = campaign_words(session, "cannot be started now", "lässt sich gerade nicht starten"),
              .summary = campaign_words(session,
                                        "This campaign cannot be started anew, but what you have begun can be played to "
                                        "its end.",

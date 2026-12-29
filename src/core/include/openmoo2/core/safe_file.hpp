@@ -110,6 +110,21 @@ private:
     std::function<bool()> next_;
 };
 
+// For tests only: as long as one lives, `then` is called each time a file has got its new content, with its name. So a
+// test can end the program between any two writes.
+class AfterEachWrite {
+public:
+    explicit AfterEachWrite(std::function<void(const std::filesystem::path&)> then);
+    ~AfterEachWrite();
+    AfterEachWrite(const AfterEachWrite&) = delete;
+    AfterEachWrite& operator=(const AfterEachWrite&) = delete;
+    AfterEachWrite(AfterEachWrite&&) = delete;
+    AfterEachWrite& operator=(AfterEachWrite&&) = delete;
+
+private:
+    std::function<void(const std::filesystem::path&)> then_;
+};
+
 // The bytes of a text.
 [[nodiscard]] std::span<const std::uint8_t> bytes_of(std::string_view text) noexcept;
 

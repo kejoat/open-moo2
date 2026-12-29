@@ -837,7 +837,7 @@ static ui::Transition show_step(const Options& options, Session& session, const 
             return ui::Transition::stay();
         }
         // The map in it has ended and the story went on behind it: nothing of that is told or asked twice (#2103).
-        if (const auto run = run_behind(session, step.opens.file)) {
+        if (const auto run = run_behind(session, step.opens.file, step.answers)) {
             return go_on_with(options, session, *run);
         }
         ui::Transition game = into_game(load_slot(options, session, step.opens, step.opens.file == step.own));
@@ -882,20 +882,32 @@ static ui::Transition show_step(const Options& options, Session& session, const 
     return ui::Transition::stay();
 }
 
+// A story between two maps may be the last thing he has played (#2103). After a wrong clock nobody knows, and he is
+// asked; after a NO the next one that may be it comes, then the saves.
+static ui::Transition go_on_from(const Options& options, Session& session, ContinueStep first) {
+    const auto found = run_to_continue(session, first);
+    if (!found) {
+        return show_step(options, session, first);
+    }
+    if (!found->ask) {
+        return go_on_with(options, session, found->run);
+    }
+    const auto yes = [&options, &session, run = found->run, first] {
+        yes_to_run(session, run, first);
+        return go_on_with(options, session, run);
+    };
+    const auto no = [&options, &session, run = found->run, first] {
+        ContinueStep next = first;
+        next.answers = add_answers(next.answers, no_to_run(run));
+        return go_on_from(options, session, std::move(next));
+    };
+    auto box = question_box(session, render::utf8_to_font_text(run_question(session, found->run)), yes, no);
+    return box ? ui::Transition::push(std::move(box)) : go_on_with(options, session, found->run);
+}
+
 // The main menu's "continue". In the Remake nothing that may be newer is passed over without a word (#1179, #1853).
 ui::Transition continue_game(const Options& options, Session& session) {
-    const ContinueStep first = first_step(session);
-    if (const auto found =
-            run_to_continue(session, first)) {  // a story between two maps is the last thing he has played
-        const auto go_on = [&options, &session, run = found->run] { return go_on_with(options, session, run); };
-        if (!found->ask) {
-            return go_on();
-        }
-        auto box = question_box(session, render::utf8_to_font_text(run_question(session, found->run)), go_on,
-                                [&options, &session, first] { return show_step(options, session, first); });
-        return box ? ui::Transition::push(std::move(box)) : go_on();
-    }
-    return show_step(options, session, first);
+    return go_on_from(options, session, first_step(session));
 }
 
 }  // namespace openmoo2::app
