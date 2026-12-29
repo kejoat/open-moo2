@@ -1615,3 +1615,42 @@ TEST_CASE("refit popup 2: a right click explains the place and never leaves (#20
         }
     }
 }
+
+// Seen in the original (2026-12-29): a ship's name gets its number at the click, and a ship taken out has used one.
+TEST_CASE("build screen: in Classic the number in a new ship's name counts the clicks, in the Remake the list (#2128)",
+          "[ui][build]") {
+    constexpr std::size_t kNameFormat = 0x2A;
+    auto strings = std::make_shared<formats::StringTable>();
+    strings->strings.resize(0x50);
+    strings->strings[kNameFormat] = "%s %d";
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->texts.e = strings;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        sim::BuildScreenView v = view();
+        v.queue.fill(sim::kQueueEmpty);
+        v.free_ship_records = 9;
+        v.ships = {{-50, false}};
+        v.new_ships = {{.code = -50}};
+        v.new_ships[0].design[0] = 'A';
+        v.numbered_ships = true;
+        v.ship_numbers[0] = 4;
+        v.ships_at_click = classic;
+        ui::BuildScreen screen(v, art, nullptr);
+        const auto name = [&](std::size_t slot) {
+            const ui::BuildQueueEditor& e = screen.editor();
+            return screen.art().texts.queue_name(screen.view(), e.queue(), slot, e.made_before(static_cast<int>(slot)));
+        };
+        const render::Point entry = screen.layout().ships(1).at(0);
+        const auto add = [&] { (void)screen.handle(click(entry.x + 5, entry.y + 5)); };
+        add();
+        add();
+        CHECK(name(0) == "A 4");
+        CHECK(name(1) == "A 5");
+        (void)screen.handle(click(300, 340));  // the first one out
+        (void)screen.handle(click(300, 340));
+        add();
+        CHECK(name(0) == (classic ? "A 5" : "A 4"));
+        CHECK(name(1) == (classic ? "A 6" : "A 5"));
+    }
+}
