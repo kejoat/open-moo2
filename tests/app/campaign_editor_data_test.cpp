@@ -26,6 +26,8 @@
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/lettering.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
 using namespace openmoo2;
@@ -172,6 +174,33 @@ TEST_CASE("campaign editor: Classic has no way in (needs MOO2_LBX_DIR)", "[app][
     CHECK_FALSE(app::open_campaign_editor(p.options, p.session).has_value());
     CHECK_FALSE(app::open_campaign_list(p.options, p.session).has_value());
     CHECK_FALSE(fs::exists(root));
+}
+
+TEST_CASE("campaign editor: the words on the bar of a test fit their buttons (#2462, needs MOO2_LBX_DIR)",
+          "[app][editor][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto metal = ui::load_metal_art(assets);
+    REQUIRE(metal);
+    const ui::ButtonArt& art = (*metal)->button;
+    for (const render::Size picture : {render::Size{640, 480}, {1280, 720}}) {
+        for (std::size_t i = 0; i < app::EditorTestBar::kButtons; ++i) {
+            const render::Rect r = app::EditorTestBar::button(i, picture);
+            for (const Language language : {Language::english, Language::german}) {
+                const std::string words = ui::upper_utf8(app::EditorTestBar::label(i, language));
+                CAPTURE(words);
+                const std::int32_t room = r.w - 2 * art.margin;
+                CHECK(ui::fitted_word(words, art.letters, room).size.w <= room);
+            }
+        }
+        // The last one ends on the map, left of the panel.
+        const render::Rect last = app::EditorTestBar::button(app::EditorTestBar::kButtons - 1, picture);
+        CHECK(last.x + last.w <= picture.w - 112);
+    }
 }
 
 TEST_CASE("campaign editor: Classic is refused before anything is opened", "[app][editor][classic]") {
