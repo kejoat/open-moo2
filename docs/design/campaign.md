@@ -415,13 +415,13 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | Limit | Value |
 |---|---|
 | Package | 512 MiB, 2000 files, compression ratio at most 100 for files over 64 KiB. Proposed now that films are put off: 64 MiB, 500 files ([`campaign-next.md`](campaign-next.md) section 6) |
-| Paths | fixed folders and endings, lower case, no `..`, no absolute paths, no links, no names that differ only in case |
+| Paths | fixed folders and endings, lower case, no `..`, no absolute paths, no links (also not `campaign.json` or the folder `text` of an unpacked campaign: it is refused, #2357), no names that differ only in case |
 | `campaign.json`, each text file, each galaxy | 1 MiB |
 | The script | 64 KiB, one file |
 | Stations, variables, links per station | 200, 256, 16 |
 | Goals, failures, events, places per map | 12, 12, 200, 64 |
 | Conditions | 4 levels, 16 per group, 1000 per map |
-| Effects | 64 per event, 256 per evaluation, then the rest is dropped and logged |
+| Effects | 64 per event, 256 per evaluation, then the rest is dropped and logged; of all answers 2000 for one map and 50000 for all maps together, where a scene counts for every map that shows it (#2356) |
 | PNG | 1920 x 1080, 8 bit, checked at the header |
 | Sound | WAV 16 bit, at most 48 kHz stereo, 10 minutes |
 | Video | 1920 x 1080, 30 pictures per second, 15 minutes |
@@ -890,6 +890,9 @@ another game than the first run, so neither takes a place of the other. A progra
 
 **The list** has two buttons for the chosen campaign, "Go on" and "Stations" (`ui/campaign_stations_screen`), with keys W and S. A run whose campaign is not in the folder gets a line of its own; so does a file that is damaged, held or of a newer program,
 with the reason. **Twenty** runs (`kMostRuns`): a finished one goes first, then one without a map or a choice behind it, then the one not played for the longest time. The one that makes room goes only when the new file stands. A file that cannot be read is never removed.
+
+**A run of somebody else.** `check_run` refuses a run, also the one in a save, that stands at a station no way from the start leads to (#2354): only along those ways the reader has made sure that there is no circle, so only
+from there the story surely ends. Stations and scenes that show nothing are passed one after the other (`enter_station`, `show_scenes`), never one inside the other, for 200 of them would need too much of the stack.
 
 **Not built:** beginning again with the new version of a campaign that was changed; the chart of the run with its unseen stations.
 
