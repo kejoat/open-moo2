@@ -173,6 +173,7 @@ the campaign does not have, more empires than the first galaxy holds, an own rac
 | empires on a map | 13; the smallest galaxy holds 8 unless its rules give it more stars |
 | options of a choice, steps of a sequence | 6, 100 |
 | scenes, lines of one, answers of one, lines of a reply | 200, 40, 6, 40 |
+| effects of all answers that one map can show, together | 2000 |
 | conditions inside conditions | 4 levels |
 
 A flag or a counter cannot be asked for in `start` and `only_if` yet: these are decided when the campaign begins. A goal can ask for one in its `when`.
@@ -295,7 +296,7 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 - **The last line of the talk is the question:** it stands above the answers.
 - **On a map** `needs` may ask for everything that a goal can ask for. **Between two maps** only for `flag`, `counter`, `difficulty`, `chosen`, `race_pick`, and `then` has only `set_flag` and `add`; what is told behind it may hang on them.
 - **The turn does not end before the player has answered.** With Escape or CLOSE he can look at the map first; TURN asks again. Before the briefing, and when the map is over, he has to answer; between two maps Escape asks whether he wants to leave the campaign.
-- **A goal that an answer makes true** counts at the end of the turn, as always. `end_map` ends the map behind the talk.
+- **A goal that an answer makes true** counts at the end of the turn, as always. `end_map` ends the map behind the talk. On a map that is won already it does nothing; set a flag and let the links ask for it.
 - **Without a player** (`--turns`), the first answer counts that can be given and has no `again`.
 
 ### Later, and when he asks himself
