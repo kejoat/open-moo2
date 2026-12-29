@@ -969,7 +969,7 @@ TEST_CASE("relations: small technologies count less in diplomacy, a wanted one c
     CHECK(t->players.i16_of(1, kMemory, 0) == 4);
 }
 
-TEST_CASE("relations: a small technology is one below a quarter of the best an empire could research (#2433)",
+TEST_CASE("relations: a small technology is one below a quarter of the middle one an empire could research (#2433)",
           "[diplomacy][options]") {
     const auto off = with({}), on = with({kSmallLess});
     constexpr int kApp = 71, kFieldState = 0xC4;
@@ -985,6 +985,23 @@ TEST_CASE("relations: a small technology is one below a quarter of the best an e
     CHECK_FALSE(dip.small_technology(1, (best + 3) / 4));
     CHECK_FALSE(dip.small_technology(1, best));
     CHECK_FALSE(without.small_technology(1, 0));  // without the option
+    // With three to choose from the middle one is the measure, however far the best stands above it.
+    constexpr std::array<int, 3> kChoice{20, kApp, 101};
+    std::vector<std::int64_t> worth;
+    for (const int app : kChoice) {
+        s->core.players.w8(1, dip::kAppState + app, 1);
+        s->core.players.w8(1, kFieldState + on->research.app_field[static_cast<std::size_t>(app)], 2);
+    }
+    REQUIRE(research.selectable_apps(1).size() == kChoice.size());
+    for (const int app : kChoice) {
+        worth.push_back(static_cast<std::int64_t>(research.tech_value(1, app, research.rival_tiers(1))));
+    }
+    std::ranges::sort(worth);
+    REQUIRE(worth[0] > 0);
+    REQUIRE(worth[1] >= 8);
+    REQUIRE(worth[2] > worth[1]);
+    CHECK(dip.small_technology(1, (worth[1] - 1) / 4));
+    CHECK_FALSE(dip.small_technology(1, (worth[1] + 3) / 4));  // also when that is little beside the best
     s->core.players.w8(0, dip::kAppState + kApp, 1);
     s->core.players.w8(0, kFieldState + on->research.app_field[kApp], 2);
     CHECK_FALSE(dip.small_technology(0, 0));  // a person judges for themselves
