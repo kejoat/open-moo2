@@ -74,7 +74,7 @@ struct CombatRules {
     bool fix_captured_on_the_way = false;  // fix.leaders.captured_on_the_way (#816)
     bool fix_monster_news = false;   // fix.events.monster_news: every end, and only a real one (#825, #2113, #2115)
     bool fix_waste_for_all = false;  // fix.events.waste_for_all (#826)
-    bool whole_numbers = false;      // use_whole_numbers: the biological hits stop at 32,767
+    bool whole_numbers = false;  // use_whole_numbers: the biological hits stop at 32,767, the captured people at 65,535
     DistanceWeight distance = DistanceWeight::as_original;  // opt.combat.distance_counts_* (#731, #1699)
     BlackHoleTie black_hole_tie{};                          // opt.combat.black_holes_* (#756)
     bool computer_destroys_planets = false;                 // opt.combat.computer_destroys_planets (#1499)

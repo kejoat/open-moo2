@@ -97,9 +97,11 @@ int Endgame::race_modifier(int e) const {
             left -= cost(costFlagsAt + i);
         }
     }
-    left = s16(left);
+    // In full it stays below 64,000, and times the most a table may give for a point below 32 bits.
+    const auto kept = [this](int points) { return r_.whole_numbers ? points : s16(points); };
+    left = kept(left);
     if (pl.u8(e, pTechFlag) == 3) {
-        left = s16(left + r_.pick_bonus);
+        left = kept(left + r_.pick_bonus);
     }
     if (left > 0) {
         return r_.pick_unit * left + r_.pick_flat;
@@ -112,7 +114,8 @@ int Endgame::colony_population(int e) const {
     int t = 0;
     for (int c = 0; c < s_.num_colonies; ++c) {
         if (s_.colonies.i8(c, colOwner) == s16(e)) {
-            t = u16(t + s_.colonies.u8(c, colPop));
+            t += s_.colonies.u8(c, colPop);
+            t = r_.whole_numbers ? t : u16(t);
         }
     }
     return t;
@@ -143,35 +146,36 @@ std::array<int, 2> Endgame::tech_counts(int e) const {
 // The final score of an empire, part by part.
 FinalScore Endgame::final_score(int e) const {
     auto& pl = s_.players;
+    const bool whole = r_.whole_numbers;
+    const auto word = [whole](std::int64_t v) { return whole ? static_cast<int>(v) : u16(v); };
     FinalScore f;
-    f.conquest = u16(conquest_points(e));
+    f.conquest = word(conquest_points(e));
     const auto [a, b] = tech_counts(e);
-    f.tech = u16(r_.area_points * a + r_.flag_points * b);
+    f.tech = word(r_.area_points * a + r_.flag_points * b);
     f.antares = pl.u8(e, pAntares) != 0 ? r_.antares_points : 0;
     f.orion = !r_.no_orion && pl.u8(e, pOrion) != 0 ? r_.orion_points : 0;
     f.council = pl.u8(e, pCouncil) != 0 ? r_.council_points : 0;
     const int cap = pl.u16(e, pCaptured);
-    f.captured = u16(td(cap * 2, (s_.galaxy_size & 0xFF) + 1));
+    f.captured = word(td(cap * 2, (s_.galaxy_size & 0xFF) + 1));
     const int pop = colony_population(e);
     f.people = pop;
     std::int64_t t = static_cast<std::int64_t>((s_.galaxy_size & 0xFF) + 1) * r_.time_per_size + r_.time_base;
-    t = t * s_.num_players - s16(s_.stardate - r_.start_stardate);
-    f.time = pop == 0 ? 0 : u16(t);
+    const std::int64_t turns = s_.stardate - r_.start_stardate;
+    t = t * s_.num_players - (whole ? turns : s16(turns));
+    f.time = pop == 0 ? 0 : word(t);
     int total = 0;
     for (const int part : {f.orion, f.time, f.conquest, f.tech, f.antares, f.council, f.captured, f.people}) {
-        total = u16(total + part);
-    }
-    f.percent = race_modifier(e);
-    int score = td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100);
-    // With the longer tables the people alone can leave 16 bits: the sum and the score stop at the end (#1764).
-    if (econ::longer_table(s_.ships)) {
-        const int sum = s16(f.time) + f.orion + f.conquest + f.tech + f.antares + f.council + f.captured + f.people;
-        total = u16(std::clamp(sum, -0x8000, 0x7FFF));
-        score = std::clamp(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100), -0x8000,
-                           0x7FFF);
+        total = word(std::int64_t{total} + part);
     }
     f.total = total;
-    f.score = u16(score);
+    f.percent = race_modifier(e);
+    if (whole) {
+        // The people of the longer tables (#1764) and the numbers of a mod can leave 16 bits.
+        const std::int64_t score = (std::int64_t{total} * f.percent + r_.score_round) / 100;
+        f.score = static_cast<int>(std::clamp<std::int64_t>(score, -0x8000, 0x7FFF));
+    } else {
+        f.score = u16(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100));
+    }
     OPENMOO2_LOG_TRACE("sim", "endgame: score of empire {}: total {}, percent {}, final {}", e, f.total, f.percent,
                        f.score);
     return f;

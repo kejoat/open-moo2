@@ -126,6 +126,7 @@ public:
     [[nodiscard]] int next_meeting(int turn_now) const;
     [[nodiscard]] int votes_of(int player) const;
     [[nodiscard]] int ceil_votes(int population) const;
+    [[nodiscard]] int votes_needed() const;  // of `total`, to be elected
 
     // True when a council convenes this turn (and next_turn moves ahead).
     // The steps of a meeting, in order, then the end-of-game check.
@@ -166,6 +167,8 @@ private:
         }
     }
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }
+    // A sum of votes or of opinions: the original keeps 16 bits of it, the Remake all.
+    [[nodiscard]] int kept(std::int64_t sum) const;
     // Entry `o` of an array per empire.
     [[nodiscard]] int u8(int p, int off, int o) const { return s_.players.u8_of(p, off, o); }
 

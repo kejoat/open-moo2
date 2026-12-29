@@ -4,6 +4,7 @@
 #include "openmoo2/sim/council.hpp"
 
 #include <algorithm>
+#include <limits>
 
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
@@ -29,6 +30,18 @@ int council_stars_needed(int stars, int galaxy_size, bool as_early_as_usual) noe
         stars = std::min(stars, kUsualStars[static_cast<std::size_t>(row)]);
     }
     return td(s16(stars), 2);
+}
+
+int Council::kept(std::int64_t sum) const {
+    // No number of the rule tables brings a sum of votes or opinions near the end of 32 bits.
+    return r_.whole_numbers ? static_cast<int>(sum) : s16(sum);
+}
+
+// Two thirds of all votes (by the rule values).
+int Council::votes_needed() const {
+    const std::int64_t need = econ::tdiv(std::int64_t{kept(s_.total)} * r_.need_mul + r_.need_add, r_.need_div);
+    constexpr std::int64_t kMost = std::numeric_limits<int>::max();
+    return static_cast<int>(std::clamp(need, -kMost, kMost));
 }
 
 // Living empires and living humans; votes: one per started `vote_divisor` of population.
@@ -114,7 +127,7 @@ int Council::leaning_score(int cand, int voter, int other) const {
     }
     int s = pl.i8_of(voter, oAttitude, cand) + pl.i8_of(voter, oReputation, cand) +
             r_.opinion_weight * pl.i8_of(voter, oOpinion, cand);
-    s -= (pl.i16_of(voter, oWordTable, cand) * r_.word_weight) & 0xFFFF;
+    s -= pl.i16_of(voter, oWordTable, cand) * r_.word_weight;
     if (s8(u8(voter, oTreaty, other)) >= 4) {
         s += r_.war_with_other_bonus;
     }
@@ -143,10 +156,10 @@ int Council::leaning_score(int cand, int voter, int other) const {
         s += r_.research_bonus;
     }
     if (u8(cand, oControl) == 100 && s_.difficulty > r_.scale_above_difficulty) {
-        s = td(s16(s) * r_.scale_mul, s_.difficulty + r_.scale_mul);
+        s = kept(td(std::int64_t{kept(s)} * r_.scale_mul, s_.difficulty + r_.scale_mul));
     }
-    OPENMOO2_LOG_TRACE("sim", "council: empire {} leans to candidate {} with score {}", voter, cand, s16(s));
-    return s16(s);
+    OPENMOO2_LOG_TRACE("sim", "council: empire {} leans to candidate {} with score {}", voter, cand, kept(s));
+    return kept(s);
 }
 
 // A draw against the score.
@@ -170,14 +183,14 @@ void Council::cast_vote(int vote, int voter) {
         s_.players.w8(voter, oLastVote, 0xFF);
     } else if (vote == 1) {
         s_.state = cs_vote;
-        s_.tally[0] = s16(s_.tally[0] + s_.weight);
+        s_.tally[0] = kept(std::int64_t{s_.tally[0]} + s_.weight);
         s_.side = 0;
         event(r_.like_plus, a, r_.event_for);
         event(r_.dislike_minus, b, r_.event_against);
         s_.players.w8(voter, oLastVote, a);
     } else if (vote == 2) {
         s_.state = vote;
-        s_.tally[1] = s16(s_.tally[1] + s_.weight);
+        s_.tally[1] = kept(std::int64_t{s_.tally[1]} + s_.weight);
         s_.side = 1;
         event(r_.like_plus, b, r_.event_for);
         event(r_.dislike_minus, a, r_.event_against);
@@ -218,7 +231,7 @@ void Council::setup() {
     }
     s_.total = 0;
     for (const int w : s_.votes) {
-        s_.total = s16(s_.total + w);
+        s_.total = kept(std::int64_t{s_.total} + w);
     }
     const std::size_t nv = s_.voters.size();
     for (std::size_t round = 0; round < nv; ++round) {
@@ -231,8 +244,8 @@ void Council::setup() {
     }
     s_.cand_votes = {s16(ceil_votes(s_.players.i16(s_.cand[0], oPop))),
                      s16(ceil_votes(s_.players.i16(s_.cand[1], oPop)))};
-    s_.total = s16(s_.total + s_.cand_votes[0]);
-    s_.total = s16(s_.total + s_.cand_votes[1]);
+    s_.total = kept(std::int64_t{s_.total} + s_.cand_votes[0]);
+    s_.total = kept(std::int64_t{s_.total} + s_.cand_votes[1]);
     OPENMOO2_LOG_TRACE("sim", "council: candidates {} and {}, {} voters, {} votes in all", s_.cand[0], s_.cand[1], nv,
                        s_.total);
 }
@@ -289,12 +302,12 @@ void Council::human_vote(int choice) {
 
 // A candidate with two thirds (by the rule values) is elected.
 void Council::count_votes() {
-    const int need = td(s16(s_.total) * r_.need_mul + r_.need_add, r_.need_div);
+    const int need = votes_needed();
     int winner = 0;
-    if (s16(s_.tally[0]) >= need) {
+    if (kept(s_.tally[0]) >= need) {
         s_.side = 0;
         winner = s_.cand[0];
-    } else if (s16(s_.tally[1]) >= need) {
+    } else if (kept(s_.tally[1]) >= need) {
         s_.side = 1;
         winner = s_.cand[1];
     } else {

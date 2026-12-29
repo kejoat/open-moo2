@@ -511,7 +511,8 @@ void ColonyLoss::change_owner(int c, int owner, InvasionResult* info) {
     col.w8(c, 0x135, 0);
     col.w16(c, kCoInfantry, 0);
     col.w16(c, kCoTanks, 0);
-    pl.w16(owner, kPyConquered, pl.u16(owner, kPyConquered) + col.u8(c, kCoPopulation));
+    const int captured = pl.u16(owner, kPyConquered) + col.u8(c, kCoPopulation);
+    pl.w16(owner, kPyConquered, r_.combat->whole_numbers ? std::min(captured, 0xFFFF) : captured);
     if (info == nullptr) {
         return;
     }

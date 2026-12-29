@@ -72,6 +72,8 @@
 //     #2132); in a very large game the votes of the council and what a voter thinks of a candidate count in full
 //     (#2176) and the captured colonists stop at 65,535 (#2183); a replaced building takes its own price off that of
 //     its successor, no longer the shipped one, so one bought in the turn of the update may not be finished (#2157).
+//  13 2026-12-29, only with the numbers of a mod in a very large game: the votes of the council and what a voter thinks
+//     of a candidate count in full (#2176), and the captured colonists stop at 65,535 (#2183)
 #include <cstdint>
 
 namespace openmoo2::sim {
