@@ -174,12 +174,12 @@ void draw_curve(Surface& surface, const InfoArt& art, const InfoState& state, st
     const CurveScale scale = curve_scale(turns, curve);
     const render::TextStyle small = info::style(1, info::kNormal);
     const std::int32_t zero = place_of(turns, field, scale, turns.front().turn, 0).y;
-    const auto level = [&](std::int32_t value, std::uint8_t ink) {
-        const std::int32_t y = place_of(turns, field, scale, turns.front().turn, value).y;
+    const auto level = [&](std::int32_t number, std::uint8_t ink) {
+        const std::int32_t y = place_of(turns, field, scale, turns.front().turn, number).y;
         info::line(surface, {field.x - 3, y}, {field.x + field.w - 1, y}, ink);
         constexpr std::int32_t kApart = 9;
-        if (value == 0 || std::abs(y - zero) >= kApart) {
-            print_right(surface, fonts, small, field.x - 5, y - 3, std::format("{}", value));
+        if (number == 0 || std::abs(y - zero) >= kApart) {
+            print_right(surface, fonts, small, field.x - 5, y - 3, std::format("{}", number));
         }
     };
     level(scale.highest, kFaintLine);
