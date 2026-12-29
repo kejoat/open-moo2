@@ -214,6 +214,14 @@ TEST_CASE("audience with keys: only what a click can choose, and war begins on t
     Talk t(menu());
     REQUIRE(t.walk->stack.marked_place());              // a key has ended the entrance: it is there with the menu
     CHECK(t.screen->mark_fields().places.size() == 6);  // two entries are off
+    // The light has the letters in its middle, the field that takes the click begins a row above them (#2432).
+    for (const ui::MarkFields talk = t.screen->mark_fields(); const render::Rect& place : talk.places) {
+        constexpr std::int32_t kCapitals = 12;
+        const render::Rect lit = talk.row_of(place);
+        const std::int32_t above = place.y + 1 - lit.y;
+        CAPTURE(place.y, lit.y, lit.h);
+        CHECK(std::abs(above - (lit.h - above - kCapitals)) <= 1);
+    }
     CHECK(openmoo2::test::arrows_reach_all(t.screen->mark_fields()));
     // Down and round once, past what is off.
     std::vector<std::int32_t> way;
