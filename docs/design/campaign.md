@@ -607,7 +607,7 @@ player's own race, banner and ruler stand in `player`.
 | `remove_ships` | `who` | the same for all ships of an empire that belong to no group: the ones a new game gives (#532) |
 | `order` | `group`, `order`: `stay` or `free` | see below |
 | `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |
-| `give_building` | `who`, `place`, `orbit`, `number` | a building that stays (not 11, 17, 37, 44, 48, which are used up); without `orbit` in the largest colony there |
+| `give_building` | `who`, `place`, `orbit`, `number` | a building that stays (not 11, 17, 37, 44, 48, which are used up); without `orbit` in the largest colony there. Number 45 slows foreign ships near the star: fleets on their way there show the new number of turns at once (#2262) |
 | `give_technology` | `who`, `number` | with everything that hangs on it: designs, range, marks |
 | `set_treaty` | `who`, `whom`, `treaty`: `none`, `non_aggression`, `alliance`, `trade`, `research` | the two know each other from then on; a war between them ends |
 | `declare_war` | `who`, `whom` | `who` is the one who declares it |

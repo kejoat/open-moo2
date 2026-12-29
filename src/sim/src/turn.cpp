@@ -1999,9 +1999,9 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         with_movement_tables(c, st, [&](Movement& m) { ok = m.range_ok(star, player, range); });
         return ok;
     };
-    e.recompute_etas = [&c, &st](int skip) {
-        with_movement_tables(c, st, [&c, skip](Movement& m) {
-            if (!m.recompute_etas(skip)) {
+    e.recompute_etas = [&c, &st](int skip, bool jumps_too) {
+        with_movement_tables(c, st, [&c, skip, jumps_too](Movement& m) {
+            if (!m.recompute_etas(skip, jumps_too)) {
                 c.fail("movement", "a trip loop the original would not leave");
             }
         });
@@ -2743,7 +2743,7 @@ void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
         // colony's environment, the pops above the race limits, the queue, the colony step and food shipping and the
         // new owner's empire sums.
         if (st.colonies.u8(colony, 0x163) != 0) {
-            cae.recompute_etas(-1);
+            cae.recompute_etas(-1, true);
         }
         ai.economy().environment(colony);
         loss.population_limits(colony);

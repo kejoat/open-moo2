@@ -602,6 +602,7 @@ CollectedTurn collect_turn_events(Session& session) {
     // Each loop ends at the length of its table: a guard against a read that does nothing.
     const log::Mark mark{"[read for the message log, on a copy] "};
     sim::TurnState ts = *state;
+    ts.movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
     const auto read = [&](sim::ReadReport::Kind kind, int number, std::uint8_t wordings = 0) {
         return sim::apply_command(ts, *rules,
                                   sim::Command{.player = session.viewer,

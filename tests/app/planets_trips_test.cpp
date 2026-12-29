@@ -305,6 +305,7 @@ TEST_CASE("planets list: the trips of a ship to all stars at once are those to e
     save::SaveFile game = large_game();
     auto state = save::to_turn_state(game, "planets");
     REQUIRE(state.has_value());
+    state->movement_shell.nebulae_asked = true;  // both ways count without them
     std::vector<std::uint16_t> settlers;
     for (std::size_t s = 0; s < game.ship_count; ++s) {
         if (game.ships[s].owner == 0 && game.ships[s].raw[kShipKind] == 1) {

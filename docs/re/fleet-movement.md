@@ -190,6 +190,7 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
 ## Recomputed eta (0x10041c)
 
 Called (four callers, all read 2026-12-24) when building 45 is finished or lost and when a colony changes its owner, by surrender or conquest.
+**Not** when a colony with it is destroyed: the numbers stay too high ([`original-bugs.md`](original-bugs.md) R220, `fix.fleets.turns_after_lost_colony`, #2263).
 With an empire number it refreshes the others: for every ship of another empire in mode 1 or 2
 (last to first) `trip_left` = the number of one-turn steps from its present position with its own `trip_speed` and nebula flag.
 So the arrival turns shown for fleets follow a speed or building change at once. A ship in a wormhole or a gate (`trip_speed` 0xFF) is counted the same way, so

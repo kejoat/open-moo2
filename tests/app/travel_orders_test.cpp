@@ -14,9 +14,11 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "../../src/app/src/fleet_handlers.hpp"
+#include "../../src/app/src/game_inputs.hpp"
 #include "../../src/app/src/job_memory.hpp"
 #include "../new_game_input.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -32,6 +34,8 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/movement.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "through_the_windows.hpp"
 
 using namespace openmoo2;
@@ -415,6 +419,96 @@ TEST_CASE("travel: the switch for the navigator, turned on in a running game, co
     CHECK(p->of(p->second, kSpeed) == fast);
     const int shown = p->of(p->second, kLeft);
     CHECK(p->fly(p->second) == shown);
+}
+
+TEST_CASE("travel: the switch for the navigator, turned on after he has left, counts the nebula (#2261)",
+          "[app][travel][fixes]") {
+    const auto p = trip(Way::nebula, 1, save::SidecarMode::modern);
+    pilot(*p, 0);
+    p->order(sim::MoveShips{.ships = {p->first, p->second}, .star = static_cast<std::uint8_t>(p->goal)});
+    const int with_him = p->of(p->second, kLeft);
+    p->order(sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::dismiss, .leader = kPilot}}});
+    REQUIRE(p->of(p->second, kFree) != 0);  // without the switch the ships fly on as with him
+    const auto alone = trip(Way::nebula, 1, save::SidecarMode::modern);
+    const auto slow = app::plan_ships(alone->s, {alone->second}, alone->goal);
+    REQUIRE(slow.has_value());
+    openmoo2::test::through_the_windows(p->s);
+    p->s.save_dir = test::unique_root("travel-left") / "saves";
+    const std::string why = app::change_running_rules(p->s, {"fix.leaders.navigator_at_once"});
+    INFO(why);
+    REQUIRE(why.empty());
+    CHECK(p->of(p->second, kFree) == 0);
+    const int shown = p->of(p->second, kLeft);
+    CHECK(shown > with_him);
+    CHECK(shown == slow->eta);
+    CHECK(p->fly(p->second) == shown);
+}
+
+TEST_CASE("travel: a trip counted without the nebulae of the game is noticed, once (#2261)", "[app][travel]") {
+    static int calls;
+    calls = 0;
+    sim::on_missing_nebulae([] { ++calls; });
+    const auto p = trip(Way::nebula, 1, save::SidecarMode::modern);
+    sim::TurnState bare = p->state();
+    const sim::Command go{.player = 0,
+                          .order = sim::MoveShips{.ships = {p->first}, .star = static_cast<std::uint8_t>(p->goal)}};
+    REQUIRE(sim::apply_command(bare, *app::play_rules(p->s), go).ok());
+    CHECK(calls == 1);
+    p->order(std::get<sim::MoveShips>(go.order));  // the player's way fills them in
+    CHECK(calls == 1);
+}
+
+TEST_CASE("travel: after the colony that slows them is destroyed foreign fleets show the turns they need (#2263)",
+          "[app][travel][fixes]") {
+    constexpr const char* kSwitch = "fix.fleets.turns_after_lost_colony";
+    for (const auto mode : kModes) {
+        for (const bool fixed : {false, true}) {
+            for (const Way way : {Way::free, Way::nebula}) {
+                INFO("classic " << (mode == save::SidecarMode::classic) << ", switch " << fixed << ", nebula "
+                                << (way == Way::nebula));
+                const auto p =
+                    trip(way, 1, mode, fixed ? std::vector<std::string>{kSwitch} : std::vector<std::string>{});
+                constexpr int kOrbits = 0x4A, kSlowMask = 0x39;
+                int theirs = -1;
+                p->edit([&p, &theirs](sim::TurnState& t) {
+                    // The home of empire 1 lies at the goal and slows the others. Three ships are on their way there:
+                    // an own one, one of empire 1 and one that jumps through a wormhole.
+                    for (int c = 0; c < t.num_colonies; ++c) {
+                        theirs = t.colonies.i8(c, 0) == 1 ? c : theirs;
+                    }
+                    REQUIRE(theirs >= 0);
+                    const int planet = t.colonies.i16(theirs, 2);
+                    const int from = t.planets.u8(planet, 2);
+                    for (int k = 0; k < 5; ++k) {
+                        if (t.stars.i16(from, kOrbits + 2 * k) == planet) {
+                            t.stars.w16(from, kOrbits + 2 * k, 0xFFFF);
+                        }
+                    }
+                    t.stars.w16(p->goal, kOrbits, planet);
+                    t.planets.w8(planet, 2, p->goal);
+                    t.colonies.w8(theirs, kBuildings + kSlowsForeigners, 1);
+                    t.stars.set_mask(p->goal, kSlowMask, 2);
+                    under_way(t, p->first, p->goal, 50);
+                    under_way(t, p->foreign, p->goal, 40);
+                    under_way(t, p->second, p->goal, 1);
+                    t.ships.w8(p->second, kSpeed, 0xFF);
+                });
+                p->edit([&p, theirs](sim::TurnState& t) {
+                    REQUIRE(app::fill_nebulae(p->s, t).empty());
+                    sim::apply_colony_destruction(t, *app::play_rules(p->s), theirs);
+                    CHECK(t.colonies.i8(theirs, 0) == -1);
+                    CHECK(t.stars.mask(p->goal, kSlowMask) == 0);
+                });
+                const int shown = p->of(p->first, kLeft);
+                CHECK((shown < 50) == fixed);
+                CHECK(p->of(p->foreign, kLeft) == 40);  // his own building never slowed him
+                CHECK(p->of(p->second, kLeft) == 1);    // a jump takes one turn, whatever lies on the line
+                if (fixed) {
+                    CHECK(p->fly(p->first) == shown);
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("travel: a recording with such trips is played to its end (#1432, #1433, #1434)", "[app][travel][replay]") {

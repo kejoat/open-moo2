@@ -62,10 +62,13 @@
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
+//  15 2026-12-29, a campaign that gives a rival building 45 counts the turns of the fleets on their way there again
+//     (#2262); a colony destroyed with that building does, too (#2263: under the switch
+//     fix.fleets.turns_after_lost_colony, which no older recording holds). 13 and 14 belong to batches 157 and 158.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 12;
+inline constexpr std::uint32_t kTurnCalculation = 15;
 
 }  // namespace openmoo2::sim

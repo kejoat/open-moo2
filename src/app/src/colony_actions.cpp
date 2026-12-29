@@ -392,6 +392,7 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
     }
     // Asked on a copy: the box comes only when the building can be sold.
     const log::Mark mark{"[preview, nothing is changed] "};
+    state->movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
     const sim::CommandResult r = sim::apply_command(
         *state, *rules,
         sim::Command{.player = v.session.viewer, .order = sim::SellBuilding{.colony = v.colony, .building = building}});

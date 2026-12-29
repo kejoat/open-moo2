@@ -51,6 +51,9 @@ struct EconomyRules {
     // fix.leaders.gone_stays_gone (set per game, not read from files): the officer of a scrapped ship who serves nobody
     // any more does not come back into service (#1386).
     bool fix_gone_stays_gone = false;
+    // fix.fleets.turns_after_lost_colony (set per game, not read from files): fleets on their way to a star whose
+    // slowing building is destroyed with its colony are counted again (#2263).
+    bool fix_turns_after_lost_colony = false;
     // fix.leaders.only_serving (set per game, not read from files): a debt lets only leaders in service go (#1423).
     bool fix_only_serving = false;
     // fix.economy.food_from_production (set per game, not read from files): building 16 stops when the production is

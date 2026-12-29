@@ -170,6 +170,7 @@ std::string fill_ship_names(const Session& session, sim::TurnState& state) {
 }
 
 std::string fill_nebulae(const Session& session, sim::TurnState& state) {
+    state.movement_shell.nebulae_asked = true;
     if (!session.files || !session.save) {
         return {};
     }

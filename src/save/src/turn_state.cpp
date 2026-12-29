@@ -44,6 +44,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     }
     // Tables and counts from the economy state, then settings from the header and the tail.
     sim::TurnState t;
+    t.movement_shell.nebulae_asked = false;  // a save has only their places
     t.players = std::move(eco->players);
     t.colonies = std::move(eco->colonies);
     t.planets = std::move(eco->planets);

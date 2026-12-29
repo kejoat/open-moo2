@@ -123,6 +123,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.fleets.chain_bounds", M::no_effect},
     {"fix.fleets.consumed_ship_revive", M::no_effect},
     {"fix.fleets.settlers_together", M::open},
+    {"fix.fleets.turns_after_lost_colony", M::open},
     {"fix.galaxy.generator_quirks", M::game_made},
     {"fix.galaxy.home_planet_minimum", M::game_made},
     {"fix.galaxy.lone_wormhole", M::game_made},

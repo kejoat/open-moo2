@@ -340,6 +340,16 @@ private:
             ai.economy().add_building(colony, o.number);
             ai.colony_calculation(colony);
         });
+        // The turns of the others' fleets are counted again, as when a colony finishes it (#2262).
+        constexpr int kSlowsForeigners = 45;
+        if (error.empty() && o.number == kSlowsForeigners) {
+            bool counted = true;
+            error = run_movement_routine(g_, r_,
+                                         [&](Movement& movement) { counted = movement.recompute_etas(o.who, false); });
+            if (!counted) {
+                error = std::format("the travel turns to star {} cannot be counted", o.star);
+            }
+        }
         return error;
     }
 

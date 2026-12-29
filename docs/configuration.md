@@ -464,6 +464,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.fleets.chain_bounds: No crash of the list of fleets
 ##  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
 ##  * fix.fleets.settlers_together: Colony and outpost ships do not block each other
+##    fix.fleets.turns_after_lost_colony: Right number of turns after a colony is destroyed
 ##    fix.galaxy.generator_quirks: Faults of the galaxy generator
 ##    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
 ##    fix.galaxy.lone_wormhole: No wormhole without a partner

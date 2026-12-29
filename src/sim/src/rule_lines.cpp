@@ -222,6 +222,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Ein Fehler des Originals, den es hier nicht gibt: ändert nichts."},
     {"fix.fleets.settlers_together", "A colony ship and an outpost ship at one star no longer block each other.",
      "Kolonie- und Außenpostenschiff beim selben Stern blockieren sich nicht mehr."},
+    {"fix.fleets.turns_after_lost_colony", "Fleets show the right turns when a colony that slowed them is destroyed.",
+     "Flotten zeigen die richtigen Spielzüge, wenn eine Kolonie, die sie bremste, zerstört ist."},
     {"fix.galaxy.generator_quirks", "Three faults in making a galaxy are gone, so new galaxies become different.",
      "Drei Fehler beim Erzeugen der Galaxie sind behoben, neue Galaxien werden anders."},
     {"fix.galaxy.home_planet_minimum", "Every home system gets at least two planets.",

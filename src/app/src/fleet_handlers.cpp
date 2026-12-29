@@ -145,6 +145,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
     const auto rules = play_rules(session);
     const log::Mark mark{"[preview, nothing is changed] "};
     if (!steps.empty()) {
+        state->movement_shell.nebulae_asked = true;  // the window shows no trip
         (void)sim::apply_command(*state, *rules,
                                  sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
     }
