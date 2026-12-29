@@ -63,7 +63,8 @@
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
 //  13 2026-12-29, with changed prices of buildings (a mod, an own table): what a replaced building takes off the price
-//     of its successor is its own price, no longer the shipped one (#2157).
+//     of its successor is its own price, no longer the shipped one (#2157). A building bought at such a price in the
+//     turn of the update can cost more now and then is not finished; the paid production stays.
 #include <cstdint>
 
 namespace openmoo2::sim {

@@ -363,6 +363,12 @@ TEST_CASE("network messages: a list has nothing that could look like something e
     CHECK(refused([](app::GameList& l) { l.data_number = "12"; }));
     CHECK(refused([](app::GameList& l) { l.rules_hash[3] = 'G'; }));
     CHECK(refused([](app::GameList& l) { l.mods.resize(201); }));
+    // As many as the window lists are taken (#2157).
+    app::GameList full = some_list();
+    full.mods.resize(200, full.mods.front());
+    const auto taken = app::write_list(full);
+    REQUIRE(taken.has_value());
+    CHECK(app::read_list(*taken).has_value());
     // The reader refuses the same: a sign in the version changed on its way.
     Bytes bytes = made(app::write_list(some_list()));
     REQUIRE(app::read_list(bytes).has_value());

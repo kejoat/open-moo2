@@ -192,7 +192,8 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 
 1. Only mods that are switched on, fit this version of the game and are without a mistake.
 2. What a mod needs must be there and on, in at least the version it names (same first number); with `sha256` exactly that file. Otherwise it is left out, and what needs it too.
-3. `not_with`: the mod that says so is left out, the other one stays. When both say so, the upper one in the player's list stays.
+3. `not_with`: the mod that says so is left out, the other one stays. When both say so, the upper one in the player's list stays. A mod is never left out because of
+   one that does not count itself: with A not with B and B not with C, only B is left out. In a circle of such mods the upper one stays.
 4. Order: first what others need, then `after`, then the player's order, then the id. The same files and the same order always give the same result.
 5. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
 

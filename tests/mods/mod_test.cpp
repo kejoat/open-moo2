@@ -623,4 +623,7 @@ TEST_CASE("mods: no mod is left out because of one that does not count either (#
     const Wish itself{mod("t.a", "", not_with("t.k")),
                       mod("t.k", "", "", "1.0.0", R"("needs_mods": [{"id": "t.a", "version": "1.0.0"}])")};
     CHECK(counting(itself) == Ids{"t.a"});
+    const auto told = mods::load_order(itself);  // the one that is left out is named in the circle
+    REQUIRE(told.left_out.size() == 1);
+    CHECK(says(told.left_out[0].why.en, "in a circle: t.a > t.k > t.a"));
 }

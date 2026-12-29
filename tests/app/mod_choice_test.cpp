@@ -1054,7 +1054,10 @@ TEST_CASE("mod choice: a list too long for the settings gives up what is off, ne
     p.add("z.ommod", mod_files("test.z", R"("council.interval": 20)"));
     const std::string z = p.entry("z.ommod");
     p.session.mods = {z};
-    for (int i = 0; i < 200; ++i) {  // all of them listed before the one that is on
+    // 200 files, all of them listed, and one more that is on and no longer there: 201 entries to remember.
+    const std::string away = "test.away:12345678";
+    p.session.mods.push_back(away);
+    for (int i = 0; i < 199; ++i) {
         p.add(std::format("m{:03}.ommod", i), mod_files(std::format("test.m{:03}", i), ""));
     }
     const auto click = [&p](std::size_t row) {
@@ -1067,18 +1070,19 @@ TEST_CASE("mod choice: a list too long for the settings gives up what is off, ne
         config.comfort.mods = p.session.mods;
         return parse_config(format_config(config)).config.comfort.mods;
     };
-    click(1);  // the first of the folder's, behind the one that was not found
+    click(1);  // the first after the one that is on
     CHECK(p.session.mods.size() == 200);
     CHECK(holds(z));
+    CHECK(holds(away));
     CHECK(std::ranges::count_if(p.session.mods, [](const std::string& m) { return m.starts_with("test.m000:"); }) == 1);
     CHECK(read_back() == p.session.mods);
 
-    // Exactly 200 files, and the one that is on has another file now.
-    fs::remove(p.root / "m199.ommod");
+    // The one that is on has another file now.
     p.add("z.ommod", mod_files("test.z", R"("council.interval": 30)", {}, "1.1.0"));
     click(5);
     CHECK(p.session.mods.size() == 200);
     CHECK(holds(z));
+    CHECK(holds(away));
     CHECK(app::take_mods(p.options, p.session).find("The mod test.z has changed") != std::string::npos);
 }
 

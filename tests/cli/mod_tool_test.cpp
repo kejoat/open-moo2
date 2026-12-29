@@ -255,5 +255,26 @@ TEST_CASE("mod tool: own rule tables beyond a limit are taken as the game takes 
     const Run beyond = with_own({"mod", "check", folder});
     CHECK(beyond.code == 1);
     CHECK(has(beyond.err, "leaders.max_per_kind"));
+    // A mod that puts a research branch there twice is told just that.
+    const std::string doubled =
+        made_folder(root / "twice", "research.json", R"({"set": {"research.column_order.1": 4}})").string();
+    const Run twice = with_own({"mod", "check", doubled});
+    CHECK(twice.code == 1);
+    CHECK(has(twice.err, "branch 4 stands twice"));
+    CHECK_FALSE(has(twice.err, "whole number from"));
+    // A branch that stands twice in the player's own tables is said, as the game says it.
+    for (const auto& entry : fs::recursive_directory_iterator(root / "rules")) {
+        if (entry.is_regular_file() && entry.path().filename() == "research.rules") {
+            std::string text = bytes(entry.path());
+            const std::string row = "4 2 6 8 7 1 3 5";
+            const std::size_t at = text.find(row);
+            REQUIRE(at != std::string::npos);
+            text.replace(at, row.size(), "4 4 6 8 7 1 3 5");
+            std::ofstream(entry.path(), std::ios::binary) << text;
+        }
+    }
+    const Run own_twice = with_own({"mod", "check", kExample});
+    CHECK(own_twice.code == 0);
+    CHECK(has(own_twice.out, "branch 4 stands twice, the game shows branch"));
     fs::remove_all(root);
 }

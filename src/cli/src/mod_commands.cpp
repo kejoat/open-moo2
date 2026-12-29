@@ -105,15 +105,17 @@ Expected<Checked, CommandResult> check(const Args& args) {
         }
     }
     for (const sim::KeptNumber& n : limited) {
-        if (!n.twice) {  // a research branch that stands twice is beyond no limit
-            package::tell(out.read.problems,
-                          {.warning = true,
-                           .text = {std::format("your rule tables: {}: {} is outside {}..{}, the game takes {}",
-                                                n.where, n.value, n.lowest, n.highest, n.used),
-                                    std::format("deine Regeltabellen: {}: {} liegt außerhalb von {} bis {}, das Spiel "
-                                                "nimmt {}",
-                                                n.where, n.value, n.lowest, n.highest, n.used)}});
+        package::Said text{std::format("your rule tables: {}: {} is outside {}..{}, the game takes {}", n.where,
+                                       n.value, n.lowest, n.highest, n.used),
+                           std::format("deine Regeltabellen: {}: {} liegt außerhalb von {} bis {}, das Spiel nimmt {}",
+                                       n.where, n.value, n.lowest, n.highest, n.used)};
+        if (n.twice) {  // beyond no limit: a research branch that stands twice
+            text = {std::format("your rule tables: {}: branch {} stands twice, the game shows branch {} there", n.where,
+                                n.value, n.used),
+                    std::format("deine Regeltabellen: {}: Zweig {} steht doppelt, das Spiel zeigt dort Zweig {}",
+                                n.where, n.value, n.used)};
         }
+        package::tell(out.read.problems, {.warning = true, .text = std::move(text)});
     }
     return out;
 }

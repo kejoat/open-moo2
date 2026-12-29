@@ -183,6 +183,9 @@ private:
         std::string names;
         for (const std::size_t i : way) {
             names += wish_[i]->head.id + " > ";
+            if (const std::size_t k = *gives_way_to(i); !gives_way_to(k)) {
+                names += wish_[k]->head.id + " > ";  // it is in the way through what it needs
+            }
         }
         names += wish_[way.front()]->head.id;
         const std::size_t loser = *gives_way_to(*std::ranges::min_element(way));
@@ -293,8 +296,18 @@ bool is_named(std::string_view place, std::string_view named) {
     }
 }
 
-// The sentence for a fault of the readers. One number outside its limits is told as such, in both languages (#1983).
+// The sentence for a fault of the readers. One number outside its limits is told as such, in both languages (#1983),
+// and so is a research branch that stands twice (#2157).
 package::Said said(std::string_view why) {
+    constexpr std::string_view kBranch = "': branch ", kTwice = " stands twice";
+    const std::size_t branch = why.find(kBranch), twice = why.find(kTwice);
+    if (why.starts_with('\'') && branch != std::string_view::npos && twice != std::string_view::npos &&
+        branch < twice) {
+        const std::string_view place = why.substr(1, branch - 1);
+        const std::string_view value = why.substr(branch + kBranch.size(), twice - branch - kBranch.size());
+        return {std::format("\"{}\": branch {} stands twice, each is allowed once", place, value),
+                std::format("\"{}\": Zweig {} steht doppelt, jeder ist nur einmal erlaubt", place, value)};
+    }
     constexpr std::string_view kIs = "': ", kOutside = " is outside ", kRange = "..";
     const std::size_t name = why.find(kIs), outside = why.find(kOutside), range = why.find(kRange);
     if (why.starts_with('\'') && name != std::string_view::npos && outside != std::string_view::npos &&

@@ -153,6 +153,9 @@ std::string new_numbers_fault(const RuleFile& base, RuleFile numbers) {
         const bool owns = std::ranges::any_of(
             own_beyond, [&n](const sim::KeptNumber& o) { return o.where == n.where && o.value == n.value; });
         if (!owns) {
+            if (n.twice) {
+                return std::format("{}: branch {} stands twice, each is allowed once", n.where, n.value);
+            }
             return std::format("{}: {} is outside {}..{}", n.where, n.value, n.lowest, n.highest);
         }
     }
