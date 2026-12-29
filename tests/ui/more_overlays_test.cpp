@@ -203,7 +203,7 @@ TEST_CASE("more overlays: the figures at a star are whole up to every edge of th
         const render::Point middle{(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
         for (const int scale : {10, 15, 20, 30}) {
             // Explored, unknown, and named by its owner but unexplored (#2221).
-            for (const auto [named, explored] :
+            for (const auto& [named, explored] :
                  {std::pair{true, true}, std::pair{false, false}, std::pair{true, false}}) {
                 const auto of = static_cast<std::uint16_t>(scale);
                 const Drawn free = drawn(canvas, of, middle, named, explored);
