@@ -6,13 +6,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -290,8 +294,8 @@ TEST_CASE("freighter box: letting the slider go over ACCEPT scraps nothing in th
     CHECK(shown.value() > 0);
 }
 
-// Classic keeps what it did before: any release ends the slide, and a window that opens tells nobody.
-TEST_CASE("freighter box: Classic's slider is as it was", "[ui][map-boxes]") {
+// The right button takes no slide away in either mode (#2437); in Classic a window that opens tells nobody.
+TEST_CASE("freighter box: what ends a slide", "[ui][map-boxes]") {
     const bool original = GENERATE(false, true);
     const bool covered = GENERATE(false, true);
     CAPTURE(original, covered);
@@ -314,6 +318,44 @@ TEST_CASE("freighter box: Classic's slider is as it was", "[ui][map-boxes]") {
         stack.handle(mouse(kUp, {300, 290}, ui::MouseButton::right));
     }
     stack.handle(mouse(kMove, {400, 290}));
-    const bool slides = covered ? original : !original;
+    const bool slides = !covered || original;
     CHECK((shown.value() != pressed) == slides);
+}
+
+// Seen in the original on 2026-12-29 (#2437): the slider follows a button that went down beside it, and every box
+// closes with the right button, too, when that is let go. The middle button does nothing.
+TEST_CASE("map boxes: Classic's slider and right button", "[ui][map-boxes][classic][clicks]") {
+    using ui::MouseButton;
+    using Made = std::unique_ptr<ui::Screen>;
+    const std::vector<std::function<Made()>> boxes{
+        [] { return Made{std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, "?")}; },
+        [] { return Made{std::make_unique<ui::SummaryBoxScreen>(nullptr, nullptr, "", "")}; },
+        [] { return Made{std::make_unique<ui::HelpWindow>(nullptr, ui::HelpLook{})}; }};
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::FreighterBoxScreen::Options options;
+        options.most = 40;
+        auto box =
+            std::make_unique<ui::FreighterBoxScreen>(nullptr, options, [](int) { return ui::Transition::stay(); });
+        const ui::FreighterBoxScreen& shown = *box;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::move(box));
+        const int before = shown.value();
+        stack.handle(mouse(kDown, {320, 240}));
+        stack.handle(mouse(kMove, {330, 292}));
+        CHECK((shown.value() != before) == classic);
+        stack.handle(mouse(kUp, {330, 292}));
+        CHECK(stack.size() == 1);
+        for (std::size_t which = 0; classic && which < boxes.size(); ++which) {
+            CAPTURE(which);
+            stack.push(boxes[which]());
+            stack.handle(mouse(kDown, {320, 240}, MouseButton::middle));
+            stack.handle(mouse(kUp, {320, 240}, MouseButton::middle));
+            stack.handle(mouse(kDown, {320, 240}, MouseButton::right));
+            CHECK(stack.size() == 2);
+            stack.handle(mouse(kUp, {320, 240}, MouseButton::right));
+            CHECK(stack.size() == 1);
+        }
+    }
 }
