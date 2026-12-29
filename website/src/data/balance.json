@@ -104,8 +104,8 @@
 				"de": "Computergegner, die sich ein Ja oder ein Geschenk von dir merken, stimmen öfter für dich. Im Original tun sie es seltener."
 			},
 			"effect": {
-				"en": "A person who gives gifts to everybody was elected in 42 of 600 games instead of 4, and got 22 % of all votes in the council instead of 3 % (±3). A person who only said yes got 13 % instead of 9 % (±3) and was never elected. The size of all empires stays the same.",
-				"de": "Ein Spieler, der allen Geschenke macht, wurde in 42 von 600 Partien gewählt statt in 4 und bekam im Rat 22 % aller Stimmen statt 3 % (±3). Ein Spieler, der nur Ja sagte, bekam 13 % statt 9 % (±3) und wurde nie gewählt. Die Größe aller Reiche bleibt gleich."
+				"en": "A person who gives every empire a small technology now and then was elected in 42 of 600 games instead of 4, and got 22 % of all votes in the council instead of 3 % (±3). A person who only said yes got 13 % instead of 9 % (±3) and was never elected. The size of all empires stays the same.",
+				"de": "Ein Spieler, der jedem Reich ab und zu eine kleine Technologie schenkt, wurde in 42 von 600 Partien gewählt statt in 4 und bekam im Rat 22 % aller Stimmen statt 3 % (±3). Ein Spieler, der nur Ja sagte, bekam 13 % statt 9 % (±3) und wurde nie gewählt. Die Größe aller Reiche bleibt gleich."
 			},
 			"from": {
 				"en": "the first council",
@@ -116,8 +116,8 @@
 				"de": "Alle; schwächer auf den zwei schwersten (gewählt in 12 von 240 Partien statt in 1, auf den anderen in 30 von 360 statt in 3)."
 			},
 			"basis": {
-				"en": "600 games of 300 turns with about 23 gifts each, with and without it; 400 games with a person who only says yes.",
-				"de": "600 Partien über 300 Spielzüge mit je etwa 23 Geschenken, mit und ohne sie; 400 Partien mit einem Spieler, der nur Ja sagt."
+				"en": "600 games of 300 turns with and without it, a gift about every ten turns; 400 games with a person who only says yes.",
+				"de": "600 Partien über 300 Spielzüge mit und ohne sie, etwa alle zehn Spielzüge ein Geschenk; 400 Partien mit einem Spieler, der nur Ja sagt."
 			}
 		},
 		{
