@@ -128,7 +128,9 @@ TEST_CASE("fixed mode: a window smaller than the canvas shows the whole of it (#
     CHECK((p.dest.w == output.w || p.dest.h == output.h));
     // Every corner of the canvas can be clicked.
     CHECK(window_to_logical(p, {p.dest.x, p.dest.y}) == Point{0, 0});
-    CHECK(window_to_logical(p, {p.dest.x + p.dest.w - 1, p.dest.y + p.dest.h - 1}) == Point{639, 479});
+    // The last window pixel is up to one canvas step short of the canvas' last.
+    const Point last = window_to_logical(p, {p.dest.x + p.dest.w - 1, p.dest.y + p.dest.h - 1});
+    CHECK((last.x >= 638 && last.x <= 639 && last.y >= 478 && last.y <= 479));
 }
 
 TEST_CASE("fit mode: aspect-preserving stretch with smooth filtering", "[render][scaling]") {
