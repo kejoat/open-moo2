@@ -909,19 +909,30 @@ TEST_CASE(
     REQUIRE(p.top() == "choice-box");
     CHECK(p.session.pending_summary);
     CHECK(p.session.pending_invaders.has_value());
-    // A question that was put off cannot stay away once the map is over, also not on the way of the key O.
-    Program q{dir, saves, Language::english};
+}
+
+TEST_CASE(
+    "campaign talks: a question that was put off comes before the map is left by the key O "
+    "(needs MOO2_LBX_DIR)",
+    "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program q{dir, test::unique_root("campaign-talks-on-asked") / "saves", Language::english};
     q.start();
     q.listen();
     q.turn();
     q.listen();
-    REQUIRE(q.top() == "galaxy-map");
-    change(q, [](app::CampaignGame& g) {
-        g.state.play_on = sim::PlayOn::chosen;
-        g.state.scenes = {{.scene = 1}};
-        g.answer_later = true;
-    });
+    auto game = std::make_shared<app::CampaignGame>(*q.session.campaign);
+    game->state.play_on = sim::PlayOn::chosen;
+    game->state.scenes = {{.scene = 1}};
+    game->answer_later = true;
+    q.session.campaign = game;
     CHECK_FALSE(app::scene_waits(q.session));
+    auto map = app::build_galaxy_map(q.session, "test");  // without the windows of the turn
+    REQUIRE(map.has_value());
+    q.stack.reset(std::move(*map));
     q.stack.request(app::open_campaign_goals(q.session, q.stack.top()));
     q.listen("choice-box");  // the victory
     REQUIRE(q.top() == "choice-box");
