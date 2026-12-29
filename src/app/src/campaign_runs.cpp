@@ -622,6 +622,17 @@ bool can_go_on(const StoredRun& run) noexcept {
     return !run.file.finished;
 }
 
+const StoredRun* run_to_go_on(const std::vector<StoredRun>& runs) {
+    const StoredRun* first = nullptr;
+    for (const StoredRun& run : runs) {
+        if (can_go_on(run) && campaign_of_run(run.file)) {
+            return &run;
+        }
+        first = first == nullptr && can_go_on(run) ? &run : first;
+    }
+    return first;
+}
+
 std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run, bool patient) {
     std::vector<SaveOfRun> found;
     for (const auto& [file, saved] : saved_files(session, patient)) {
