@@ -285,15 +285,22 @@ std::span<const FontLetter> font_letters(DataLanguage language) noexcept {
     return {};
 }
 
-FontSet with_own_signs(FontSet fonts, const FontSet& english) {
+FontSet with_own_signs(FontSet fonts, const FontSet& english, bool only_free) {
     for (std::size_t f = 0; f < fonts.faces.size(); ++f) {
-        for (const std::span<const FontLetter> signs :
-             {std::span<const FontLetter>{kOwnSigns}, std::span<const FontLetter>{kOlderSigns}}) {
+        FontFace& face = fonts.faces[f];
+        const auto take = [&](std::span<const FontLetter> signs) {
             for (const FontLetter& own : signs) {
+                if (only_free && (face.advance[own.latin1] != 0 || !face.glyphs[own.latin1].empty())) {
+                    continue;
+                }
                 const auto from = static_cast<std::uint8_t>(own.sign);
-                fonts.faces[f].glyphs[own.latin1] = english.faces[f].glyphs[from];
-                fonts.faces[f].advance[own.latin1] = english.faces[f].advance[from];
+                face.glyphs[own.latin1] = english.faces[f].glyphs[from];
+                face.advance[own.latin1] = english.faces[f].advance[from];
             }
+        };
+        take(kOwnSigns);
+        if (!only_free) {
+            take(kOlderSigns);
         }
     }
     return fonts;

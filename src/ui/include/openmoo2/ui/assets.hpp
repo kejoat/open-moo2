@@ -36,7 +36,8 @@ inline constexpr std::string_view kTechNameArchive = "TECHNAME.LBX";
 // Loads and keeps the pictures, palettes, fonts and texts of the imported data.
 class Assets {
 public:
-    explicit Assets(content::DataFiles& files);
+    // `classic`: every picture of the original's fonts stays as it is (render::with_own_signs).
+    explicit Assets(content::DataFiles& files, bool classic = false);
 
     // The data files the assets are read from (for loaders that need entries of their own, e.g. race tables).
     [[nodiscard]] content::DataFiles& files() const noexcept { return *files_; }
@@ -135,6 +136,7 @@ private:
     [[nodiscard]] std::shared_ptr<const formats::StringTable> shown_table(
         const std::shared_ptr<const formats::StringTable>& table);
     content::DataFiles* files_;
+    bool classic_ = false;
     OwnHelp own_help_{};
     bool natural_names_ = false;
     std::map<const formats::StringTable*, std::shared_ptr<const formats::StringTable>> shown_tables_;

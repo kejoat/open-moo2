@@ -63,7 +63,7 @@ static bool lacks_signs(DataLanguage language) {
     return language == DataLanguage::french || language == DataLanguage::spanish || language == DataLanguage::italian;
 }
 
-Assets::Assets(content::DataFiles& files) : files_(&files) {
+Assets::Assets(content::DataFiles& files, bool classic) : files_(&files), classic_(classic) {
     render::use_own_signs(lacks_signs(files.language()));
     render::use_data_letters(files.language());
 }
@@ -149,16 +149,18 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (!set) {
         return Unexpected<std::string>{set.error().message};
     }
-    if (archive != kFontArchive) {  // also German ones: a name may come from a game with other data (#2149)
+    // Also German ones in the Remake: a name may come from a game with other data (#2149).
+    if (archive != kFontArchive && (!classic_ || lacks_signs(files_->language()))) {
         const auto english = files_->entry(kFontArchive, 0);
         const auto plain = english ? formats::parse_font_file(*english, std::string{kFontArchive})
                                    : Expected<formats::FontFile, formats::GfxError>{file};
         if (const auto signs = plain ? render::make_font_set(*plain, kFontArchive) : set; signs) {
-            set = render::with_own_signs(std::move(*set), *signs);
+            set = render::with_own_signs(std::move(*set), *signs, classic_);
         }
     }
-    fonts_ = std::make_shared<const render::FontSet>(
-        render::with_plain_letters(render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX")));
+    render::FontSet all = render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX");
+    fonts_ =
+        std::make_shared<const render::FontSet>(classic_ ? std::move(all) : render::with_plain_letters(std::move(all)));
     return fonts_;
 }
 

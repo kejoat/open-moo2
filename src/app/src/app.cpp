@@ -3523,7 +3523,7 @@ std::unique_ptr<content::DataFiles> open_data_files(const Session& session, cons
 // The ui assets of the open data folder; the language follows the data unless --lang chose one.
 void open_assets(Session& session) {
     constexpr unsigned kGermanData = 1;
-    session.assets = std::make_unique<ui::Assets>(*session.files);
+    session.assets = std::make_unique<ui::Assets>(*session.files, session.program_is_classic());
     if (!session.language_chosen) {
         session.language = session.assets->language() == kGermanData ? Language::german : Language::english;
     }
