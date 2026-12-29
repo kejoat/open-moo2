@@ -1,3 +1,5 @@
 # What the thread sanitizer reports in libraries that are not ours (preset linux-clang-thread).
 # The message bus of the system, reached through SDL: two locks of its own in both orders, all on one thread.
 deadlock:libdbus-1.so
+# The library that gives sounds a place: how its own threads hand over memory cannot be seen from outside.
+race:libopenal.so
