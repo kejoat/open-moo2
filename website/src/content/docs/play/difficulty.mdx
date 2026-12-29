@@ -1,0 +1,67 @@
+---
+title: "Difficulty: Remake and original"
+description: "Which repairs and changes of OpenMOO2 make the game easier or harder than the original, by how much, from which turn on and on which levels, with how it was measured."
+sidebar:
+  order: 11
+---
+
+import Balance from '../../../components/Balance.astro';
+import PageNotes from '../../../components/PageNotes.astro';
+
+**With the recommended rules the Remake is about as hard as the original up to turn 150. In longer games it gets a little easier: at turn 300 the
+computer empires have about 11 % fewer people and 17 % less production. Classic is the original and has none of this at first.**
+
+Some faults of the original helped the computer players or worked against you. Whoever repairs them shifts the difficulty. This page lists every repair
+and change we know to do so. All of them are switches: you can change them in the [rules window](/open-moo2/remake/modes/#the-rules-window).
+
+## Each repair and change
+
+"±" is the range chance leaves: in 19 of 20 cases the true number lies in it. "No clear difference" means: smaller than chance could explain.
+
+<Balance />
+
+The settings you choose for yourself are not in the table: the [galaxy](/open-moo2/play/galaxy/) with its number of monsters, more or fewer points for your
+own race, and rule changes that are off at first. Their details in the window say what they do.
+
+## All of them together
+
+All recommended rules against the original's rules, computer empires, 1,200 games each way:
+
+| Turn | People | Production | Research | Money |
+| --- | --- | --- | --- | --- |
+| 100 | no clear difference | no clear difference | no clear difference | -9 % (±3) |
+| 150 | -1 % (±1) | no clear difference | no clear difference | -12 % (±3) |
+| 200 | -2 % (±1) | no clear difference | -4 % (±3) | -17 % (±3) |
+| 250 | -6 % (±2) | -9 % (±3) | -11 % (±4) | -24 % (±4) |
+| 300 | -11 % (±2) | -17 % (±4) | -20 % (±4) | -31 % (±3) |
+
+By level, at turn 300:
+
+| Level | People of the computer empires | Their production | Your people |
+| --- | --- | --- | --- |
+| the two easiest | -11 % (±4) | -14 % (±6) | +40 % (±13) |
+| third | -5 % (±4) | no clear difference | no clear difference |
+| fourth | -10 % (±5) | -12 % (±6) | -21 % (±19) |
+| hardest | -15 % (±4) | -23 % (±6) | no clear difference |
+
+**What causes it:** the first three repairs of the table. Without them we find no difference at turn 300 any more: people +0.4 % (±2.3), production +3 % (±6). One rest is
+not explained: on the two easiest levels your own empire still had 13 % more people (±10). Why it was smaller on the fourth level is not known either; with
+such a wide range it may be chance.
+
+## How it was measured
+
+A program plays the same game twice, once with a repair and once without it, and compares the results. The numbers for all rules together come from batch 156 of
+our work (2026-12-29): 2 to 13 empires, all levels, four sizes of galaxy, 300 turns. In half of the games a simple program plays your side. It plays like a computer
+empire, not like a good player.
+
+**What we cannot tell:** whether you are attacked 1 or 2 % more or less often, because that swings too much from game to game. Battles played by hand and good
+players were not measured. The three changes of the table that come with one of the next versions are not in the numbers for all rules together. By their own tests they move the computer
+empires in 300 turns by less than half a percent.
+
+Whoever adds or changes a rule that shifts the difficulty has to add it here; a check of our project asks for it. Before version 1.0 it is
+decided whether a rule of its own brings the balance back to the original's.
+
+See also: [how the computer players behave](/open-moo2/play/computer-players/), [all bug fixes](/open-moo2/remake/bug-fixes/) and the
+[details of the measuring](https://github.com/kejoat/open-moo2/blob/main/docs/design/balance.md) for developers.
+
+<PageNotes checked="measured with our own program (2026-12-25 to 2026-12-29), not in the running original; what is only calculated or read says so." words="balance, balancing, difficulty, easier, harder, level, AI strength, handicap, compare, original, Classic, recommended rules" />
