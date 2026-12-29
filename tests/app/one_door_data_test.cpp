@@ -296,7 +296,7 @@ TEST_CASE("one door: an empire that asks for an exchange offers the same at the 
     CHECK_FALSE(v.guest.session.data_notice.empty());
     v.guest.session.data_notice.clear();  // the main loop has shown it
     v.no_talk = false;
-    show(v.guest, app::take_far_seat(v.guest.session, "one door"));
+    v.guest.click(kTurn);  // it sits him down anew
     const sim::AudienceView& there = Visit::ambassador(v.guest);
     CHECK(there.request.techs == list);
     CHECK(there.facts == Visit::ambassador(*v.one).facts);
