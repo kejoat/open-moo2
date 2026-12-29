@@ -275,6 +275,14 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
     if (kind == 10) {
         notify_allies(other, subj, x1);
     }
+    // The star an event is about. A refusal still names that of the last quarrel turns later, but in the original every
+    // other event writes over it: a trade agreement that goes well puts star 0 there (#2399).
+    const auto note_star = [&] {
+        constexpr I kSettled = 5, kAttacked = 10;  // the kinds whose messages name a star
+        if (!r_.fix_right_names || kind == kSettled || kind == kAttacked) {
+            set16(subj, kEvX1, other, x1);
+        }
+    };
     if (amount == -10000) {
         if (!human(other) || kind < 1) {
             return;
@@ -282,7 +290,7 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
         set16(subj, kEvAmt, other, 10000);
         set8(subj, kEvKind, other, kind);
         set16(subj, kEvX2, other, x2);
-        set16(subj, kEvX1, other, x1);
+        note_star();
         return;
     }
     const I att = i8(subj, kAtt, other);
@@ -365,7 +373,7 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
                 set16(subj, kEvAmt, other, amt);
                 set8(subj, kEvKind, other, kind);
                 set16(subj, kEvX2, other, x2);
-                set16(subj, kEvX1, other, x1);
+                note_star();
             }
         }
         if (u8(subj, kTreaty, other) != 2 && i8(subj, kAtt, other) > 65) {
@@ -1040,11 +1048,16 @@ void Diplomacy::turn_start(int viewer) {
 // Attitudes move: events from agreements and from colonies near by, then toward their targets.
 void Diplomacy::attitude_drift() {
     const int cnt = n();
-    for (int i = 0; i < cnt; ++i) {
-        for (int j = i + 1; j < cnt; ++j) {
-            if (human(i) && human(j)) {
+    for (int low = 0; low < cnt; ++low) {
+        for (int high = low + 1; high < cnt; ++high) {
+            if (human(low) && human(high)) {
                 continue;
             }
+            // The mood that changes is that of `j`. The original always takes the higher number, and nothing happens
+            // when a person has it (#2400).
+            const bool swapped = r_.fix_person_anywhere && human(high);
+            const int i = swapped ? high : low;
+            const int j = swapped ? low : high;
             if (rnd(2) == 1 && i8(i, kAtt, j) < -50 && i8(i, kBond, j) > 0) {
                 relation_event(1, i, j, 0, 0, 0);
             }
