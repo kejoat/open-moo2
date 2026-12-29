@@ -209,6 +209,46 @@ TEST_CASE("chart review: without the station between them a victory leads into n
     CHECK(hand->chart().find("map")->ways.front().to == "end");
 }
 
+TEST_CASE("chart review: a way with a condition stays open where only a defeat is left beside it (#2074)",
+          "[editor][chart][review]") {
+    const auto base = new_work();
+    const std::string scene = added(*base, StationKind::scene, "map");
+    const std::string sad = added(*base, StationKind::ending, "map");  // behind the defeat of the map
+    REQUIRE_FALSE(base->chart().find(sad)->victory);
+    const std::string hard = R"("when": { "is": "difficulty", "level": "hard" })";
+    const auto links = [&](const std::string& text) {
+        return by_hand(*base, {set_value(node_at(*base, scene, {std::string{"links"}}), json(text))});
+    };
+    const auto without_end = [](Work& work) {
+        REQUIRE(work.change_chart("r", [](const ChartEdit& e) { return e.remove("end"); }).fault.en.empty());
+    };
+    const auto work = links("[{ " + hard + R"(, "to": "end" }, { "to": ")" + sad + "\" }]");
+    REQUIRE(good(work->points()));
+    without_end(*work);
+    const ChartStation* s = work->chart().find(scene);
+    REQUIRE(s->ways.size() == 2);
+    CHECK(s->ways[0].open());
+    CHECK_FALSE(s->ways[0].only_if.en.empty());
+    CHECK(s->ways[1].to == sad);
+    CHECK_FALSE(good(work->points()));
+    CHECK_FALSE(plays(work->document()));
+    // One press gives it an ending again, and the condition is still there.
+    const Point p = work->points().front();
+    REQUIRE(p.repair == Point::Repair::ending);
+    REQUIRE(work->repair("r", p).fault.en.empty());
+    CHECK(good(work->points()));
+    CHECK(plays(work->document()));
+    const ChartWay now = work->chart().find(scene)->ways[0];
+    CHECK_FALSE(now.only_if.en.empty());
+    CHECK(work->chart().find(now.to)->victory);
+    // Where another victory is left beside it, the way goes as before.
+    const auto other = links("[{ " + hard + R"(, "to": "end" }, { "to": ")" + sad + "\" }]");
+    const std::string second = added(*other, StationKind::map, sad);
+    without_end(*other);
+    REQUIRE(other->chart().find(second) != nullptr);
+    CHECK(other->chart().find(scene)->ways.size() == 1);
+}
+
 TEST_CASE("chart review: ways that cover every people need no other one", "[editor][chart][review]") {
     const auto base = new_work();
     const std::string other = added(*base, StationKind::ending, "map");
@@ -709,11 +749,7 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
                     break;
                 }
                 case 2:
-                    // A scene with several ways of its own (conditions by hand) keeps the others when one goes.
-                    joins = std::ranges::none_of(ways_to(now.chart, id), [&](const WayRef& w) {
-                        const ChartStation* from = now.chart.find(w.station);
-                        return from != nullptr && from->kind == StationKind::scene && from->ways.size() > 1;
-                    });
+                    joins = true;  // also behind a scene with several ways of its own (#2074)
                     carry_out(edit.remove(id));
                     break;
                 case 3:
