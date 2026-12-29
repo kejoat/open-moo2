@@ -877,11 +877,29 @@ TEST_CASE("one door: TURN goes on after the line broke at a request of an empire
     CHECK_FALSE(guest.door->lost());
     sim::TurnState copy = state_of(*guest.save);
     CHECK_FALSE(app::techs_to_choose(guest, copy, kAsks).value_or(std::vector<std::uint16_t>{}).empty());
-    // The other computer was loaded meanwhile, and somebody else has the turn: the console, not the same box for ever.
-    broken = true;
-    CHECK_FALSE(app::message_window(guest).has_value());
-    broken = false;
-    t.table.take_back(1);
+    SECTION("the other computer was loaded while the line was broken, and somebody else has the turn") {
+        broken = true;
+        CHECK_FALSE(app::message_window(guest).has_value());
+        broken = false;
+        t.table.take_back(1);
+        CHECK(guest.windows_held);
+    }
+    SECTION("his chair was taken back while the line is whole: the answer is that it is not his turn") {
+        t.table.take_back(1);
+        CHECK_FALSE(app::message_window(guest).has_value());
+        CHECK(guest.windows_held);
+        CHECK(guest.door->lost());
+    }
+    SECTION("the other computer hears no more in this turn: nothing is held, and the turn can end") {
+        constexpr int kMoreThanTaken = 10001;
+        for (int n = 0; n < kMoreThanTaken; ++n) {
+            (void)guest.door->back(guest, 0);
+        }
+        CHECK_FALSE(app::message_window(guest).has_value());
+        CHECK_FALSE(guest.windows_held);
+        CHECK_FALSE(guest.door->lost());
+    }
+    // The console, not the same box for ever.
     ui::Transition over = turn(*again.next);
     REQUIRE(over.kind == ui::Transition::Kind::replace);
     REQUIRE(over.next);
