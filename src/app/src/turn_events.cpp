@@ -819,6 +819,15 @@ void record_collected(Session& session) {
         session.run.pending.push_back({e.cause, std::move(e.event.text)});
     }
 }
+
+// A turn nobody records. The Remake still takes the fleets that stand there now (#2224): else a later run of turns,
+// or the log switched on again, tells them as new.
+void forget_turn(Session& session) {
+    session.news_events.clear();
+    if (session.program_is_remake()) {
+        note_known_fleets(session);
+    }
+}
 }  // namespace
 
 // The automatic save at the start of a turn went to the second place (kClosedSaveName): nothing is lost, so one line in
@@ -860,8 +869,12 @@ void record_turn_events(Session& session) {
     // Several humans: the turn's end is for all of them, so each one's log is filled when he sits down. The game still
     // is one for several when the turn has left one of them: the session's log is that of whoever ended the turn
     // (#598).
-    if (hotseat_game(session) || human_empires(session) > 1 || (!session.comforts.message_log && !session.run.active)) {
+    if (hotseat_game(session) || human_empires(session) > 1) {
         session.news_events.clear();
+        return;  // each one's own log hears of it when they sit down
+    }
+    if (!session.comforts.message_log && !session.run.active) {
+        forget_turn(session);
         return;  // nobody asks for it
     }
     record_collected(session);
@@ -871,7 +884,7 @@ void record_turn_events(Session& session) {
 void record_seat_events(Session& session) {
     session.run.pending.clear();
     if (!session.comforts.message_log) {
-        session.news_events.clear();
+        forget_turn(session);
         return;
     }
     record_collected(session);
