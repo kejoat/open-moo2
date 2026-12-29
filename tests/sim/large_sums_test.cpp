@@ -40,6 +40,7 @@
 #include "../../src/sim/src/diplomacy_galaxy.hpp"
 #include "ai_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_small.hpp"
