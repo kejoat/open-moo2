@@ -87,9 +87,16 @@ PixelImage even_face(const PixelImage& image, render::Rect letters, const format
     PixelImage out = image;
     const std::int32_t way = letters.h + 1;
     for (std::int32_t x = letters.x; x < letters.x + letters.w; ++x) {
-        const std::int16_t above = image.at(x, letters.y - 1);
-        const std::int16_t below = image.at(x, letters.y + letters.h);
-        if (above < 0 || below < 0) {
+        // A changed picture may be see-through above or below the word: then the other row counts, or the place is
+        // open.
+        std::int16_t above = image.at(x, letters.y - 1);
+        std::int16_t below = image.at(x, letters.y + letters.h);
+        above = above < 0 ? below : above;
+        below = below < 0 ? above : below;
+        if (above < 0) {
+            for (std::int32_t y = letters.y; y < letters.y + letters.h; ++y) {
+                out.set(x, y, PixelImage::kClear);
+            }
             continue;
         }
         const formats::Vga6& a = palette[static_cast<std::size_t>(above)];
