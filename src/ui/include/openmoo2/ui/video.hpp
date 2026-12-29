@@ -167,6 +167,10 @@ public:
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(finished_); }
     [[nodiscard]] bool reads_on() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    // Classic: a film looks at the buttons itself (docs/re/videos.md).
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const override {
+        return PressUse::own;
+    }
     Transition tick() override;
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     [[nodiscard]] bool black_surround() const noexcept override { return true; }

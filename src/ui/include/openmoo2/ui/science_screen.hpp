@@ -83,6 +83,10 @@ public:
     // The original's field has no sound (docs/re/game-audio.md).
     [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     Transition handle(const InputEvent& event) override;
+    // Classic: it goes on at the press (docs/re/breakthrough-scene.md, #2406).
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const override {
+        return PressUse::own;
+    }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return one_field_key(key, true); }
     void draw(Surface& surface) override;
