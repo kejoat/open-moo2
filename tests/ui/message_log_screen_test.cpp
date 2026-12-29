@@ -382,3 +382,26 @@ TEST_CASE("message log window: a part that goes on does not end in a comma and a
     const TurnEvent e{.place = EventPlace::star, .text = "Technologies captured: A, B,"};
     CHECK(ui::log_message_help(e, Language::english) == "Technologies captured: A, B, ... Click: go to the star.");
 }
+
+TEST_CASE("message log window: a part without a comma does not look finished either (#2224)", "[ui][log]") {
+    std::string text;
+    while (text.size() < 2 * kEventTextMax) {
+        text += "words and more words ";
+    }
+    text += "END.";
+    MessageLog log;
+    log.add({.turn = 2, .place = EventPlace::star, .number = 1, .text = "an older one"});
+    log.add({.turn = 3, .place = EventPlace::star, .number = 4, .text = text});
+    const std::vector<TurnEvent> shown = log.newest_first();
+    REQUIRE(shown.size() > 3);
+    const std::size_t last = shown.size() - 2;  // the last part of the long one, above the older message
+    for (const Language language : {Language::english, Language::german}) {
+        for (std::size_t row = 0; row < shown.size(); ++row) {
+            INFO(row << ": " << shown[row].text);
+            CHECK(ui::log_part_goes_on(shown, row) == (row < last));
+            const std::string help = ui::log_message_help(shown[row], language, ui::log_part_goes_on(shown, row));
+            CHECK((help.find(" ... ") != std::string::npos) == (row < last));
+        }
+    }
+    CHECK(ui::log_message_help({.text = "Half a"}, Language::english, true) == "Half a ...");  // no place to go to
+}

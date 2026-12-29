@@ -77,20 +77,27 @@ constexpr Bilingual kPlaceHint[]{{"", ""},
 }  // namespace
 
 // The whole message and what a click does; many texts of the data have no full stop at their end (#1445).
-std::string log_message_help(const TurnEvent& event, Language language) {
+std::string log_message_help(const TurnEvent& event, Language language, bool goes_on) {
     std::string text = event.text;
     const std::string_view hint = kPlaceHint[static_cast<std::size_t>(event.place)].in(language);
+    text.erase(text.find_last_not_of(' ') + 1);
+    if (goes_on || text.ends_with(',')) {
+        text += " ...";  // a part of a long message: it goes on in the next line (#1843, #2224)
+    }
     if (hint.empty()) {
         return text;
-    }
-    text.erase(text.find_last_not_of(' ') + 1);
-    if (text.ends_with(',')) {
-        text += " ...";  // a part of a long message: it goes on in the next line
     }
     if (!text.empty()) {
         text += std::string_view{".!?:"}.find(text.back()) == std::string_view::npos ? ". " : " ";
     }
     return text.append(hint);
+}
+
+// The parts of a long message stand below each other; each but the first begins with the dots (message_parts).
+bool log_part_goes_on(std::span<const TurnEvent> shown, std::size_t row) noexcept {
+    const std::size_t next = row + 1;
+    return next < shown.size() && shown[next].turn == shown[row].turn && shown[next].kind == shown[row].kind &&
+           shown[next].text.starts_with("... ");
 }
 
 LogHelp log_help(const NativePainter& painter, std::string_view text, std::string_view message) {
@@ -502,14 +509,17 @@ void MessageLogScreen::draw(Surface& surface) {
     // Below: what is pointed at, or how the log works.
     {
         std::string text;
-        std::string_view message;
+        std::string message;  // the message alone, for a text too long to stand with the click hint
         if (chip_focus_) {
             const auto kind = static_cast<EventKind>(*chip_focus_);
             text = std::format("{}. {}", event_kind_name(kind, german),
                                german ? "Klick schaltet diese Art ein oder aus." : "A click shows or hides this kind.");
         } else if (focus_ && *focus_ < shown_.size()) {
-            text = log_message_help(shown_[*focus_], language_);
-            message = shown_[*focus_].text;
+            const bool goes_on = log_part_goes_on(shown_, *focus_);
+            text = log_message_help(shown_[*focus_], language_, goes_on);
+            TurnEvent alone = shown_[*focus_];
+            alone.place = EventPlace::none;
+            message = log_message_help(alone, language_, goes_on);
         } else {
             constexpr Bilingual kHint{
                 "Point at a message to read all of it. The keys 1 to 7 and the switches show or hide a kind.",
