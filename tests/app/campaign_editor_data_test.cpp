@@ -17,12 +17,15 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
 using namespace openmoo2;
@@ -245,4 +248,28 @@ TEST_CASE("campaign editor: a script that came with the files is asked for once 
     REQUIRE(p.stack.top()->name() == "galaxy-map");
     REQUIRE(p.session.campaign);
     CHECK(p.session.campaign->script.runs());
+}
+
+TEST_CASE("campaign editor: F1 in the program opens the list of its own keys (#2446, needs MOO2_LBX_DIR)",
+          "[app][editor][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, test::unique_root("campaign-editor-keys"), save::SidecarMode::modern, Language::german);
+    p.open_list();
+    p.press(ui::Key::tab);
+    p.press(ui::Key::enter);
+    REQUIRE(p.stack.top()->name() == "campaign-editor");
+    const ComfortSettings settings;
+    app::Comforts comforts(p.options, p.session, p.stack, settings);
+    ui::InputEvent f1;
+    f1.key = ui::Key::function;
+    f1.number = 1;
+    REQUIRE(comforts.key(f1));
+    const auto* list = dynamic_cast<const ui::KeyHelpScreen*>(p.stack.top());
+    REQUIRE(list != nullptr);
+    const auto own = ui::editor_key_help(ui::EditorKeys::guide);
+    REQUIRE(list->lines().size() == own.size());
+    CHECK(list->lines()[2].german == own[2].german);
 }
