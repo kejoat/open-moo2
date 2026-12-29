@@ -1558,7 +1558,7 @@ bool Window::show_next(bool full) {
         keep_screen_awake(false);
         impl_->pace.pause();
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
-        return true;
+        return full;
     }
     if (const auto until = impl_->even.not_before(); until > EvenPace::Clock::now()) {
         const auto wait = std::chrono::duration_cast<std::chrono::nanoseconds>(until - EvenPace::Clock::now());
