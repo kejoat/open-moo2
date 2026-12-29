@@ -1104,7 +1104,8 @@ For a player:
 - *verified* The council may choose another ruler early in a tiny galaxy (first meeting at stardate 3502.5). Accepting ends the game; refusing goes on.
 - *verified* New ships count for the fleet and leave to their relocation star after the last message of the turn.
 - *verified* AUTO BUILD fills an empty queue by itself at the end of the turn with a building the computer would choose; housing and trade goods are replaced, too.
-- *verified* "Repeat" behind a building has no effect except for the entry that settles another planet of the star; that one goes on while there is a free planet.
+- *verified* "Repeat" behind a building builds it once, also the entry that settles another planet of the star, however many planets are free (a recorded game and the oracle, 2026-12-29, #2282). It goes on
+  only behind the two that change planets: the milder climate (44) and the planet out of asteroids or a gas giant (48), until nothing is left to change.
 - *verified (oracle)* With 63 spies at home a finished spy (100 production) gives 101 BC back, all spies leave the queue, and the next item is lost: do not queue anything behind spies then.
 - *verified* Androids with "repeat" stop when the planet is full, and the last one replaces a colonist. The game then opens that colony; RETURN is enough, the next item goes on.
 - *verified* The game warns of missing room for a special colonist and you say NO with REPEAT BUILD on: delete the single "Repeat" before OK, else the colony screen stands still.
