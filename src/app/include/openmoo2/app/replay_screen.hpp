@@ -4,10 +4,12 @@
 // Watching a recorded game (#300, docs/design/replay.md): the galaxy map of the replay with a bar of its own over the
 // map's buttons. Nothing of the map below can be clicked. Remake only.
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -21,6 +23,10 @@ enum class ReplayButton : std::uint8_t { play, back_ten, back, forward, forward_
 inline constexpr std::size_t kReplayButtons = 8;
 inline constexpr int kReplaySpeeds = 3;
 inline constexpr int kReplayViewAll = -1;
+
+// What a key press does in the replay; nullopt = nothing. The key that opened it on the map (it arrives here as V, also
+// the player's own one) leaves while the game runs and changes the view after its end, once for each press (#2428).
+[[nodiscard]] std::optional<ReplayButton> replay_key(const ui::InputEvent& event, bool game_over) noexcept;
 
 // The replay screen over the running game, or a box that says why the game cannot be watched.
 [[nodiscard]] ui::Transition open_replay(Session& session);
@@ -51,6 +57,8 @@ public:
     [[nodiscard]] std::string status() const;
     [[nodiscard]] render::Rect button(ReplayButton b) const;
     [[nodiscard]] std::string label(ReplayButton b) const;
+    // What the pointer reads on the view and on Leave, with the player's own key; empty elsewhere.
+    [[nodiscard]] std::string tooltip(render::Point at, const KeyBindings& keys) const;
     // The map below the bar, null when it could not be built.
     [[nodiscard]] ui::Screen* map() const noexcept { return map_.get(); }
     void press(ReplayButton b);
