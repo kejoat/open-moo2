@@ -274,6 +274,7 @@ std::shared_ptr<const ui::OwnPages> own_info_pages(const Session& session, const
     sim::note_turn(record, now, viewer, scrapped_by_order(session, now.stardate, viewer));
 
     auto out = std::make_shared<ui::OwnPages>();
+    out->book = session.comforts.encyclopedia;
     out->turns = record.turns;
     out->since = ui::shown_turn(record.since.value_or(0));
     out->game = game_facts(session, now);
