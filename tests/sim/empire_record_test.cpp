@@ -14,6 +14,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 using namespace openmoo2::sim;
 using Count = MapCountKind;
@@ -46,8 +47,15 @@ std::unique_ptr<TurnState> game_at(int turn) {
     s->players.w16(kMe, 0x3A, 8);
     return s;
 }
-void report(TurnState& s, Count kind, int who, int whom) {
-    s.effects.push_back({25, kMapCountEffect, {static_cast<std::int64_t>(kind), who, whom, -1}});
+// What a turn reports at the moment it happens (Ctx::count in turn.cpp).
+void report(TurnState& s, Count kind, int who, int whom, int planet = -1, bool fought = true) {
+    s.effects.push_back(
+        {25, kMapCountEffect, {static_cast<std::int64_t>(kind), who, whom, -1, planet, fought ? 1 : 0}});
+}
+// The message about a finished item: ships have the codes below -99.
+void finished(TurnState& s, int empire, int item, bool refit = false) {
+    const Message m = colony_message(ColonyNote::produced, 4).w(4, item);
+    push_message(s, empire, refit ? refit_message(m) : m);
 }
 
 }  // namespace
@@ -91,11 +99,11 @@ TEST_CASE("empire record: colonies founded, conquered and lost, ships built and 
     s->colonies.w16(3, 2, 12);
     s->colonies.w8(4, 0, kMe);
     s->colonies.w16(4, 2, 13);
-    report(*s, Count::colony_lost, kKnown, kMe);
-    report(*s, Count::colony_lost, kMe, kKnown);
-    const auto built = static_cast<std::int64_t>(EffectKind::ship_completion);
-    s->effects.push_back({31, "economy", {built, 0, 0}});
-    s->effects.push_back({31, "economy", {built, 1, 0}});  // of the other empire
+    report(*s, Count::colony_lost, kKnown, kMe, 11);
+    report(*s, Count::colony_lost, kMe, kKnown, 9);
+    finished(*s, kMe, -100);
+    finished(*s, kMe, 7);        // a building
+    finished(*s, kKnown, -101);  // of the other empire
     note_turn(r, *s, kMe, 3);
     CHECK(r.founded == 2);
     CHECK(r.conquered == 1);
@@ -105,6 +113,7 @@ TEST_CASE("empire record: colonies founded, conquered and lost, ships built and 
     CHECK(r.planets == std::vector<std::uint16_t>{4, 11, 12, 13});
     // Without the planets (a copy at another computer) nothing is taken for new.
     r.planets.clear();
+    r.has_planets = false;
     s->effects.clear();
     note_turn(r, *s, kMe, 0);
     CHECK(r.founded == 2);
@@ -132,10 +141,136 @@ TEST_CASE("empire record: the wars, and nobody is named whom the empire has not 
     CHECK(r.wars[3] == WarRow{.foe = kFoeUnknown, .lost = 1, .ships_lost = 1});
     // Unarmed ships that were caught without a battle: the window of the turn names no attacker.
     auto later = game_at(2);
-    report(*later, Count::ship_lost, kMe, kKnown);
+    report(*later, Count::ship_lost, kMe, kKnown, -1, false);
     note_turn(r, *later, kMe, 0);
     CHECK(r.wars[0].ships_lost == 1);
     CHECK(r.wars[3].ships_lost == 2);
+}
+
+TEST_CASE("empire record: the last battles against an empire are booked to it, though the contact ends (#2416)",
+          "[sim][record]") {
+    constexpr int kContact = 0x584, kEverMet = 0x60F;
+    EmpireRecord r;
+    begin_record(r, *game_at(0), kMe);
+    auto s = game_at(1);
+    s->players.w8(kMe, kEverMet + kKnown, 1);
+    s->players.w8(kMe, kContact + kKnown, 0);  // its last colony fell in this turn: the turn end breaks the contact
+    report(*s, Count::battle_won, kMe, kKnown);
+    report(*s, Count::ship_lost, kKnown, kMe);
+    report(*s, Count::battle_won, kMe, kStranger);
+    note_turn(r, *s, kMe, 0);
+    REQUIRE(r.wars.size() == 2);
+    CHECK(r.wars[0] == WarRow{.foe = kKnown, .won = 1, .destroyed = 1});
+    CHECK(r.wars[1] == WarRow{.foe = kFoeUnknown, .won = 1});
+}
+
+TEST_CASE("empire record: a refit is no new ship, and the builder has built it, whoever holds the colony now (#2416)",
+          "[sim][record]") {
+    EmpireRecord r;
+    begin_record(r, *game_at(0), kMe);
+    auto s = game_at(1);
+    // The economy reports every finished ship, refits, too, by the colony alone. Colony 1 falls to the other empire
+    // later in the turn, colony 2 to this one.
+    const auto done = static_cast<std::int64_t>(EffectKind::ship_completion);
+    for (const int colony : {0, 1, 1, 2}) {
+        s->effects.push_back({22, "economy", {done, colony, 0}});
+    }
+    s->colonies.w8(1, 0, kKnown);
+    s->colonies.w8(2, 0, kMe);
+    finished(*s, kMe, -103, true);
+    finished(*s, kMe, -104);
+    finished(*s, kMe, -105);
+    finished(*s, kKnown, -106);
+    note_turn(r, *s, kMe, 0);
+    CHECK(r.ships_built == 2);
+    // The colony that is held no more is lost, too, and nothing else is.
+    CHECK(r.colonies_lost == 1);
+}
+
+TEST_CASE("empire record: a planet that changes hands twice in a turn is counted right (#2416)", "[sim][record]") {
+    const auto after = [](auto change) {
+        EmpireRecord r;
+        begin_record(r, *game_at(0), kMe);  // holds the planets 4 and 9
+        auto s = game_at(1);
+        change(*s);
+        note_turn(r, *s, kMe, 0);
+        return r;
+    };
+    const auto new_colony = [](TurnState& s) {
+        s.num_colonies = 4;
+        s.colonies.w8(3, 0, kMe);
+        s.colonies.w16(3, 2, 20);
+    };
+    SECTION("conquered and lost again, and another one founded") {
+        const EmpireRecord r = after([&](TurnState& s) {
+            report(s, Count::colony_lost, kKnown, kMe, 11);
+            report(s, Count::colony_lost, kMe, kKnown, 11);
+            new_colony(s);
+        });
+        CHECK(r.founded == 1);
+        CHECK(r.conquered == 1);
+        CHECK(r.colonies_lost == 1);
+    }
+    SECTION("lost and taken back, and another one founded") {
+        const EmpireRecord r = after([&](TurnState& s) {
+            report(s, Count::colony_lost, kMe, kKnown, 9);
+            report(s, Count::colony_lost, kKnown, kMe, 9);
+            new_colony(s);
+        });
+        CHECK(r.founded == 1);
+        CHECK(r.conquered == 1);
+        CHECK(r.colonies_lost == 1);
+    }
+    SECTION("the last colonies are lost once, not again in every later turn") {
+        EmpireRecord r;
+        begin_record(r, *game_at(0), kMe);
+        for (int turn = 1; turn <= 3; ++turn) {
+            auto s = game_at(turn);
+            s->colonies.w8(0, 0, kKnown);
+            s->colonies.w8(1, 0, kKnown);
+            note_turn(r, *s, kMe, 0);
+            CHECK(r.colonies_lost == 2);
+        }
+        EmpireRecords all;
+        all[0] = r;
+        CHECK(records_from_lines(record_lines(all)) == all);  // a save keeps that it has none
+    }
+    SECTION("founded and destroyed in one turn, and an outpost gone without a report") {
+        const EmpireRecord r = after([](TurnState& s) {
+            report(s, Count::colony_lost, kMe, -1, 20);
+            s.colonies.w8(1, 0, 0xFF);
+        });
+        CHECK(r.founded == 1);
+        CHECK(r.conquered == 0);
+        CHECK(r.colonies_lost == 2);
+        CHECK(r.planets == std::vector<std::uint16_t>{4});
+    }
+}
+
+TEST_CASE("empire record: ships sold for a debt count as scrapped (#2416)", "[sim][record]") {
+    EmpireRecord r;
+    begin_record(r, *game_at(0), kMe);
+    auto s = game_at(1);
+    s->effects.push_back({31, "deficit", {kMe, 6, 3, 25, 14}});
+    s->effects.push_back({31, "deficit", {kMe, 6, 3, 25, 15}});
+    s->effects.push_back({31, "deficit", {kMe, 1, 4, 10, 7}});      // a building
+    s->effects.push_back({31, "deficit", {kKnown, 6, 3, 25, 16}});  // of the other empire
+    note_turn(r, *s, kMe, 1);
+    CHECK(r.ships_scrapped == 3);
+}
+
+TEST_CASE("empire record: a ship caught without a battle names nobody, also with a battle elsewhere (#2416)",
+          "[sim][record]") {
+    EmpireRecord r;
+    begin_record(r, *game_at(0), kMe);
+    auto s = game_at(1);
+    report(*s, Count::battle_won, kMe, kKnown);            // at one star
+    report(*s, Count::ship_lost, kMe, kKnown);             // in it
+    report(*s, Count::ship_lost, kMe, kKnown, -1, false);  // at another one
+    note_turn(r, *s, kMe, 0);
+    REQUIRE(r.wars.size() == 2);
+    CHECK(r.wars[0] == WarRow{.foe = kKnown, .won = 1, .ships_lost = 1});
+    CHECK(r.wars[1] == WarRow{.foe = kFoeUnknown, .ships_lost = 1});
 }
 
 TEST_CASE("empire record: its lines come back as they were", "[sim][record][save]") {

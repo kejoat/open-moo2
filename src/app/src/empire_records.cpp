@@ -29,6 +29,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -198,7 +199,7 @@ ui::OwnWar war_of(const Session& session, const sim::TurnState& now, const sim::
     } else if (row.foe == sim::kFoeInvaders) {
         out.name = words(session, "Invaders", "Invasoren");
     } else if (const auto k = static_cast<std::size_t>(row.foe); k < session.save->players.size()) {
-        out.name = data_name(session, session.save->players[k].race);
+        out.name = shown_race(session, session.save->players[k]);  // as on the other pages, in the codes of the fonts
         out.colour = sim::empire_colour(now.players.u8(row.foe, kPlayerColour));
     } else {
         out.name = words(session, "Others", "Sonstige");
