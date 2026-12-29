@@ -57,5 +57,14 @@ void set_new_game_switches(const std::vector<std::string>& chosen, save::NewGame
 [[nodiscard]] bool trip_report_fixed(const Session& session);
 // fix.events.monster_end_told: the news tell the end of every monster.
 [[nodiscard]] bool every_monster_end_told(const Session& session);
+// fix.leaders.discovery_first: after a turn a hero found at a star joins before the offer of a leader is asked.
+[[nodiscard]] bool heroes_join_first(const Session& session);
+// fix.ui.race_selection_custom_button, chosen for a new game: the custom button of the race selection keeps its label.
+[[nodiscard]] bool custom_button_keeps_label(const Session& session);
+// fix.ui.right_button_after_load: whether the right button turns a ship in a battle of the turn (in Classic only after
+// a map was opened, or with the repair).
+[[nodiscard]] bool turn_battle_right_button(const Session& session);
+// opt.research.keep_surplus: what the encyclopedia says a breakthrough takes of the collected points.
+[[nodiscard]] bool surplus_kept(const Session& session);
 
 }  // namespace openmoo2::app
