@@ -368,3 +368,61 @@ TEST_CASE("ship design order: a modification that is not offered stays on its we
     INFO(r.message);
     CHECK(r.ok());
 }
+
+// A mod may list a pair of systems that rule each other out on one side only; BUILD refuses such a ship from both
+// sides, so the box has to as well. The shipped table names every pair on both sides, so nothing changes without a mod.
+TEST_CASE("ship design editor: a pair of systems listed on one side only is ruled out in both orders (#2314)",
+          "[sim][ship_design]") {
+    Yard e;
+    auto& special = e.rules.design.special;
+    for (std::size_t a = 1; a < special.size(); ++a) {
+        for (std::size_t c = 13; c < 19; ++c) {
+            const auto b = static_cast<std::size_t>(std::max(0, static_cast<int>(special[a][c])));
+            if (b > 0 && b < special.size()) {
+                INFO("system " << a << " lists " << b);
+                CHECK(std::find(special[b].begin() + 13, special[b].begin() + 19, static_cast<int>(a)) !=
+                      special[b].begin() + 19);
+            }
+        }
+    }
+    for (std::size_t c = 13; c < 19; ++c) {
+        special[1][c] = 0;
+        special[2][c] = 0;
+    }
+    special[1][13] = 2;
+    e.learn(special[2][0]);
+    for (const auto& [first, second] : {std::pair{1, 2}, std::pair{2, 1}}) {
+        INFO("system " << first << " first");
+        DesignEditor d = e.editor(1);
+        REQUIRE(d.set_hull(kDesignLargestHull));
+        REQUIRE(d.pick_special(0, first) == DesignPick::done);
+        const auto options = d.special_options(1);
+        const auto option = std::ranges::find(options, second, &DesignSpecialOption::special);
+        REQUIRE(option != options.end());
+        CHECK(option->excluded_by == first);
+        CHECK(d.pick_special(1, second) == DesignPick::excluded);
+        CHECK(d.special_at(1) == 0);
+    }
+}
+
+// The default name comes from the player's ship name list and may end in a blank; the original drops it at BUILD.
+TEST_CASE("ship design order: a default name with a blank at its end is built without it (#2315)",
+          "[sim][ship_design][commands]") {
+    Yard e;
+    const std::vector<std::string> names(std::size_t{48} * 14, "Qtail ");
+    DesignState ds = e.design_state();
+    ds.ship_names = &names;
+    DesignEditor d(e.rules.design, e.rules.combat, ds, 0, 1);
+    REQUIRE(d.set_hull(2));
+    REQUIRE(d.name() == "Qtail ");
+    d.store_weapon(0, d.weapon_choice(0, e.beam));
+    const CommandResult r = e.store(1, d.spec());
+    INFO(r.message);
+    REQUIRE(r.ok());
+    const int at = kDesigns + kRecord;
+    CHECK(e.state.players.u8(0, at + 4) == 'l');
+    CHECK(e.state.players.u8(0, at + 5) == 0);
+    DesignSpec blank = d.spec();
+    blank.name = "   ";
+    CHECK_FALSE(e.store(1, blank).ok());
+}

@@ -18,7 +18,7 @@ ship design screen; the one for all designs is `key_fill_designs`.
 - **What:** the plan of the same routine as below for this hull. A ship without a weapon gets its first one, any that fits when none of
   the plan does, so that no system takes its room; then the special systems of the plan, which take at most half of the free space and half of the free money; then the plan's weapons, one at a time, always of the kind
   that is furthest behind the plan. Where nothing of the plan fits, the best weapon that does. A system that rules the ship's shield out
-  is never added.
+  is never added, and a ship without a shield gets none that only works with one (systems 13, 20 and 30).
 - **Cost:** the whole ship costs at most what the player's **best colony makes in 20 turns** (its production today). A hull that takes most of
   that alone may still cost half as much again as it does without weapons and systems, so that no ship stays unarmed. When this
   limit leaves space free, the message says so, with the number.
