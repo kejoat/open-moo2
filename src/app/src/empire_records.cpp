@@ -15,6 +15,7 @@
 
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"

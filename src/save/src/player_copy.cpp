@@ -29,6 +29,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/empire_record.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "player_copy_rules.hpp"
 #include "tail_values.hpp"
