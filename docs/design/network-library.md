@@ -1,0 +1,111 @@
+# The library for the connection: check and trial (issue #2457, network play step 4)
+
+Status 2026-12-29: **part A, read; part B, the trial, is running.** The library is no part of the game, and `vcpkg.json` does not name it. What was decided: GameNetworkingSockets behind an interface of our own,
+tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial.
+
+## 1. In short
+
+- The library is alive, small enough and freely licensed. It has no known open hole.
+- **Its open version cannot prove who is at the other end** (section 4). It encrypts, but somebody in the middle could read along. A second, small layer of ours has to close that, with the standard functions of the
+  encryption library.
+- For that layer we need functions that libsodium has and OpenSSL and Windows' own BCrypt lack. That decides the choice: **libsodium**.
+- Without its part for routers (`ice` off) it sends nothing by itself.
+
+## 2. The version that was looked at
+
+| | |
+|---|---|
+| Version | 1.6.1 of 2026-10-03, tag `v1.6.1`, commit `d534c19aa760df3fb75fd20db13ba1932b8a5463`. The tag is not signed |
+| Archive | SHA-256 `4091ddcb5285134d5d0e97385ae4792b828e5b103c8ae2c79652dc7d177366d9`; its SHA-512 is the one in vcpkg's recipe (compared) |
+| Recipe | vcpkg at our baseline `bfef7b78`, `ports/gamenetworkingsockets`: builds with OpenSSL only, `ice` on by default |
+| Brings along there | OpenSSL 3.5.10, protobuf 7.36.2, abseil 20260107.1; libsodium would be 1.0.22 |
+
+**Who looks after it:** Valve; in practice one person, who wrote 296 of 346 commits of the last twelve months. Nothing was released between June 2022 and April 2026, then four versions in 2026. The same code runs inside Steam, so
+holes in the common part concern Valve, too. 49 open issues and proposals. The main branch has about 20 repairs since 1.6.1; one concerns a direct connection: 1.6.1 tells a guest whose host has restarted
+nothing he understands, so he waits for his own time limit (`99d725bf6`). Our 15 seconds without a sign of life cover that.
+
+## 3. Holes
+
+| Library | Known | Concerns us |
+|---|---|---|
+| GameNetworkingSockets | CVE-2020-6016, -6017, -6018, -6019 (up to 9.8), all closed in 1.2.0. NVD, the project's page and a web search have nothing newer. 1.5.0 says "security fixes"; in the list of changes these are a check of Valve's data centres that always said yes, limits for hostile senders and several checks of lengths | no open one known. **CVE-2020-6018 was only in the variant with libsodium**, so that variant had been looked at less; today the project tests it in every run |
+| OpenSSL 3.5 | 76 published in 2026 that touch 3.5 (3 high, 9 moderate, 64 low); 6 of them, of December, wait for 3.5.11. By their titles all are in TLS, DTLS, QUIC, certificates, CMS and rare ciphers | by title none is in what this library calls (AES-256-GCM, X25519, Ed25519, SHA-256). Each still has to be read. Support for 3.5 until 2030-04-08 |
+| libsodium | one: CVE-2025-69277 (check of a point on a curve), closed in 1.0.21 | our 1.0.22 has the repair |
+| protobuf | for C++ two: CVE-2022-1941, CVE-2024-2410 (reader of JSON) | closed long ago; JSON is not used |
+| abseil | one: CVE-2025-0838, closed in 2025 | no |
+
+**What a stranger can reach:** our open port gives his packets to the reader of the handshake, which is protobuf's, before he has proved anything. The library makes him answer from his address first. It has no limit for the number of packets
+(their issue 17, open since 2018); ours in `Channel` and `NetHost` come behind it.
+
+## 4. Who is at the other end
+
+**What the library offers (read):**
+
+- Both sides make fresh keys (X25519), sign them (Ed25519) and derive AES-256-GCM keys from them. That is sound against somebody who only listens.
+- The signing key is meant to come with a certificate from an authority. The open version trusts one authority only, Valve's, and that key is fixed in the source. A function to add one exists inside but nobody can call it, and
+  the number of the game that a certificate has to match is always 0. A proposal to repair this (their number 427) has waited since August.
+- So by default it accepts everybody (`IP_AllowWithoutAuth` = 2), and refusing the others means that nobody can connect.
+- Its header names "a shared secret" as a way out. There is **no** function that takes one, and none that gives a number of the connection that both sides could compare.
+
+So the code word cannot be proved "with means of the library", as [`network-steps.md`](network-steps.md) had hoped. Sending the word through the connection does not help: whoever is in the middle passes it on.
+
+**What closes the gap:** both sides turn the short code word into a strong common key, without sending the word or anything it could be guessed from, and encrypt every packet with that key once more. The method has a name and a public
+description: a password-authenticated key exchange, here [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/) (draft 21 of the research group of the internet's standards body, waiting to be published as an RFC; it comes with test numbers).
+Whoever is in the middle has one guess for each connection, and nothing to try out at home later. With eight letters of 24 that is one in 110 billion, and five wrong tries end it for ten minutes.
+Only standard functions are put together: libsodium's ristretto255, SHA-512 and XChaCha20-Poly1305. It is still our own code in a delicate place: small, tested with the published numbers, and to be checked by somebody who has not written it.
+
+## 5. Which encryption library
+
+| | libsodium | OpenSSL | BCrypt (part of Windows) |
+|---|---|---|---|
+| Windows and Linux | both | both | Windows only; Linux would need a second one, and both ends would run different code |
+| Functions for the code word (section 4) | **yes** | no public ones | no |
+| Published holes in 2026 | 0 | 76 | repaired by Windows itself; the curves would come from old code inside the network library |
+| Versions in 2026 | 3 | 6 of the 3.5 row | none for us |
+| Support by the network library | yes, tested in every run; not in vcpkg's recipe, so we need one of our own (we have six) | the preset one | yes, newer and less used |
+| Needs | a processor with AES, PCLMUL and AVX (Intel since 2011, AMD since 2011); else no connection is possible | any | any |
+| Looked after by | one person, very well known | a foundation | Microsoft |
+
+**Recommendation: libsodium.** With OpenSSL we would need libsodium as well, or cryptography of our own.
+
+## 6. Licences
+
+| Library | Licence | Beside AGPL-3.0-only and our commercial licence |
+|---|---|---|
+| GameNetworkingSockets | BSD-3-Clause | yes; copyright and text go into the packages |
+| libsodium | ISC | yes, the same |
+| protobuf | BSD-3-Clause | yes, the same |
+| abseil | Apache-2.0 | yes (it fits version 3 of the GPL family); its text goes along, too |
+| (OpenSSL 3) | Apache-2.0 | yes |
+
+One trap: with libsodium the network library also compiles a SHA-1 of the project wpa_supplicant (BSD, Jouni Malinen). vcpkg copies only the main licence, so our recipe has to add that line. This is read from the
+texts, no legal advice.
+
+## 7. What it sends by itself
+
+Read in the source of 1.6.1, without `ice`: it opens no port before somebody listens or connects, asks no name server, knows no address of Steam or Valve, writes no file and sends no statistics but to the other end of the connection (how good
+the line is). On Windows it offers its events to the system's own event log for developers, which stays on the computer.
+
+With `ice` (the way through routers, step 10) it asks the servers for addresses **we** name; its own list is empty. That part stays off until step 10.
+
+## 8. What an update costs us
+
+- GameNetworkingSockets: a new number and hash in our recipe, the tests of the net group on both systems. About four times a year at the pace of 2026.
+- protobuf and abseil come with vcpkg's baseline and must fit each other exactly; the network library is compiled anew with them. protobuf has a new main version every year and drops the old one a year later. That is the part
+  most likely to break a build.
+- libsodium: a new number, few changes.
+- A hole in the network library or protobuf that strangers can reach means a release of ours within days. That is new for this project: until now nothing in the game listened to the internet.
+
+## 9. If it fails: the other ways
+
+Looked up on 2026-12-29.
+
+| | Good | Missing |
+|---|---|---|
+| **Our own UDP line and libsodium** | the smallest: no protobuf, no abseil. `Channel` already repeats, sorts and joins packets, and the layer of section 4 already encrypts | the brake for a full line; the way through routers (then libjuice: MPL-2.0, C, needs nothing else, 1.7.6 of 2026-11-29) |
+| libdatachannel 0.25.0, MPL-2.0 | compares fingerprints of both ends, so the gap is smaller; goes through routers | the largest of all, with OpenSSL or GnuTLS |
+| yojimbo 1.17.1, BSD-3 | made for games, uses libsodium | wants a server that hands out tickets; no way through routers; one security notice |
+| ENet, MIT | tiny, old | no encryption at all |
+| msquic 2.6.5, MIT | encryption as in browsers | large, 16 security notices, no way through routers |
+
+The first row is a real choice, not only a way out: section 4 makes the library's own encryption the second one, and `Channel` does half of the rest. What is left for the library is the brake, the way through routers and years of use.

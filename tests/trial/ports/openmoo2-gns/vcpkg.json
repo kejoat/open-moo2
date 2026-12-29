@@ -1,0 +1,16 @@
+{
+  "name": "openmoo2-gns",
+  "version": "1.6.1",
+  "description": "GameNetworkingSockets for the trial of #2457: without its way through routers, with libsodium or OpenSSL",
+  "homepage": "https://github.com/ValveSoftware/GameNetworkingSockets",
+  "license": "BSD-3-Clause",
+  "dependencies": [
+    "protobuf",
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ],
+  "features": {
+    "sodium": { "description": "Encryption by libsodium", "dependencies": ["libsodium"] },
+    "openssl": { "description": "Encryption by OpenSSL", "dependencies": ["openssl"] }
+  }
+}
