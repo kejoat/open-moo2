@@ -307,14 +307,10 @@ bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables, st
         return false;
     }
     shadow_.viewer = state->current_player;
-    {
-        // Only the lines of this very turn are taken. In a picture from before an order its ship is still on the map,
-        // so the line has nothing to do there: no warning about it.
-        const log::Quiet quiet;
-        hidden.insert(hidden.end(), before_orders_.begin(),
-                      before_orders_.end());  // of two about one thing the first counts
-        save::read_before_orders(*parsed, hidden);
-    }
+    // Only the lines of this very turn are taken, of two about one thing the first. In a picture from before an order
+    // its ship is still on the map, so the line has nothing to do there: no warning about it (#2220).
+    hidden.insert(hidden.end(), before_orders_.begin(), before_orders_.end());
+    save::read_before_orders(*parsed, hidden, false);
     shadow_.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     ++shadow_.revision;
     return true;
@@ -545,10 +541,7 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
         case ReplayEntry::Kind::hidden: {
             const auto before = shadow_.save;
             auto game = std::make_shared<save::SaveFile>(*before);
-            {
-                const log::Quiet quiet;  // as in load()
-                save::read_before_orders(*game, hidden_lines(entry));
-            }
+            save::read_before_orders(*game, hidden_lines(entry), false);  // as in load()
             shadow_.save = std::move(game);
             keep_jobs(shadow_, before);
             ++shadow_.revision;
