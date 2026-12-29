@@ -895,7 +895,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.moved_settings = session.game_is_remake() ? kMovedSettings : 0;
     sc.turn_calculation = session.game_is_remake() ? session.recount_owed.value_or(sim::kTurnCalculation) : 0;
     sc.names_language = names_written(session);
-    sc.names_unknown = session.names_unknown;  // only a save of the Remake holds it
+    sc.names_unknown = session.names_unknown;           // only a save of the Remake holds it
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
