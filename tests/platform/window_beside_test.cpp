@@ -88,6 +88,40 @@ TEST_CASE("the window shows what the loop beside it hands over", "[platform][sid
     }
 }
 
+TEST_CASE("a large picture goes to the graphics card in parts and is shown whole", "[platform][side_loop]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    const render::Size large{2560, 1440};
+    platform::Window window({.title = "test", .size = large, .vsync = false, .unseen = true});
+    const render::Rect place{0, 0, large.w, large.h};
+    const render::Presentation on{.logical = kSize, .dest = place, .scale = 3};
+    Found found;
+    window.run_beside([&] {
+        for (const std::uint8_t shade : {std::uint8_t{10}, std::uint8_t{20}, std::uint8_t{30}}) {
+            window.present_scene(picture_of(shade, large), place, true, on);
+            // The next one waits until it has been taken, so this one is shown by then.
+            window.present_scene(picture_of(shade, large), place, false, on);
+            found.shades.push_back(next_shade(window));
+        }
+        // A screen of the same size between them, and hidden in the middle of the parts.
+        window.present(picture_of(90, large), {.logical = large, .dest = place, .scale = 1});
+        found.shades.push_back(next_shade(window));
+        window.present_scene(picture_of(40, large), place, true, on);
+        window.minimise_unseen(true);
+        window.await_picture();
+        window.minimise_unseen(false);
+        for (int n = 0; n < 2; ++n) {
+            window.present_scene(picture_of(41, large), place, n == 0, on);
+        }
+        found.shades.push_back(next_shade(window));
+        window.fail_uploads_unseen(1);
+        for (int n = 0; n < 2; ++n) {
+            window.present_scene(picture_of(42, large), place, n == 0, on);
+        }
+        found.shades.push_back(next_shade(window));
+    });
+    CHECK(found.shades == std::vector<int>{10, 20, 30, 90, 41, 42});
+}
+
 TEST_CASE("pictures go on while the loop works", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = kSize, .vsync = true, .unseen = true});
