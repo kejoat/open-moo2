@@ -588,6 +588,42 @@ TEST_CASE("editor, goals and events: a mark is pulled to another turn, in one st
     playable(d);
 }
 
+TEST_CASE("editor, goals and events: a turn above 9999 is shown as it is, its mark at the end of the line (#2202)",
+          "[ui][editor][rules]") {
+    RulesDesk d({1280, 720});
+    auto& work = *d.desk->work;
+    const auto change = [&](const auto& make) { REQUIRE(work.change_rules("s", "map", make).fault.en.empty()); };
+    const editor::Slot& turn = *editor::condition_form("turn_reached")->slot("turn");
+    const editor::Slot& until = *editor::goal_form().slot("until_turn");
+    for (std::size_t n = 0; n < 2; ++n) {
+        change([](const editor::RuleEdit& e) { return e.add_event(editor::EventCard::message); });
+    }
+    const auto when = [](std::size_t n) { return editor::Path{std::string{"triggers"}, n, std::string{"when"}}; };
+    const editor::Path goal{std::string{"goals"}, std::size_t{0}};
+    change([&](const editor::RuleEdit& e) { return e.set_number(when(0), turn, {}, 12345); });
+    change([&](const editor::RuleEdit& e) { return e.set_number(when(1), turn, {}, turn.most); });
+    change([&](const editor::RuleEdit& e) { return e.add_field(goal, until); });
+    change([&](const editor::RuleEdit& e) { return e.set_number(goal, until, {}, 20000); });
+    REQUIRE(d.rules().size() == 3);
+    CHECK(d.rules()[0].until == 20000);
+    CHECK(d.rules()[1].turn == 12345);
+    CHECK(d.rules()[2].turn == turn.most);
+    CHECK(d.short_of(1).starts_with("Turn 12345:"));
+    CHECK(d.short_of(2).starts_with("Turn 1000000000:"));
+    const render::Rect line = d.at(kTimeLine).rect;
+    for (const RuleRef& ref : {RuleRef{RuleKind::goal, 0}, RuleRef{RuleKind::event, 0}, RuleRef{RuleKind::event, 1}}) {
+        const auto mark = d.page->mark_rect(ref);
+        REQUIRE(mark.has_value());
+        CHECK(line.contains(middle(*mark)));
+    }
+    // With the keys the event moves on from its own turn.
+    d.take(d.short_of(1));
+    d.to(kTimeLine);
+    d.fields.key(Key::right, true);
+    CHECK(d.rules()[1].turn == 12346);
+    playable(d);
+}
+
 TEST_CASE("editor, goals and events: whatever is held when the window loses the focus is forgotten (#1507)",
           "[ui][editor][rules][lost-press]") {
     RulesDesk d({1280, 720});

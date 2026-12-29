@@ -275,6 +275,7 @@ on every map, also on one made by hand.
 
 - **The parts of the page:** the star map with a mark at each star something speaks of (round = goal, diamond = event, cross = defeat, square = the start); below it the **time line** with a mark for every event that waits for a turn and a flag
   for the last turn of a goal; the **list** of all of them; and the chosen one in **sentences**, below them the open field and how it is answered. Below 960 columns three tabs show one thing at a time, from 1600 on list and sentences stand side by side.
+  A turn above 9999, which no game reaches, stands with its real number, and its mark at the end of the line.
 - **A field** is changed by a list (technologies, buildings, leaders, empires ... with the names of the player's data; letters that are typed look for a row), by a number, by typing, or by a click on a star. A star that is chosen
   gets a place in the file; it keeps its own name until the author types one. A place with a name of the author's that nothing else speaks of moves with its name.
 - **Simple and extended** are the same data, and changing the view changes nothing. The simple view has eight ready-made goals, eight ready-made events, "and" and "or"; what it cannot change it shows in full and says so. The extended view has every
