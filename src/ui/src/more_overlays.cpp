@@ -101,9 +101,13 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         const std::int32_t below = c.y + half - star.size;  // where the star's name starts
         const FigureStar place{
             .centre = c, .half = half, .name = map_name_box(surface.pixels().size(), art, view, viewport, i)};
-        if (on.unexplored && star.name_tone == sim::NameTone::hidden && star.spectral != sim::StarClass::black_hole) {
+        // Every unexplored star (#2221); a name in brackets says it already. A star known by its owner shows its name,
+        // so the mark stands under that.
+        if (on.unexplored && !star.explored && !star.foreign_unexplored &&
+            star.spectral != sim::StarClass::black_hole) {
             const std::int32_t wide = width("?");
-            text(places.at_star(place, {wide, text_height}, {c.x + 1 - wide / 2, below + 1}), "?", grey);
+            const std::int32_t down = star.name_tone == sim::NameTone::hidden ? 1 : map_name_height(art, viewport) + 2;
+            text(places.at_star(place, {wide, text_height}, {c.x + 1 - wide / 2, below + down}), "?", grey);
         }
         if (i >= colonies.size() || colonies[i].colonies == 0) {
             continue;

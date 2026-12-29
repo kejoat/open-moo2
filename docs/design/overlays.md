@@ -41,7 +41,7 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 | M4 | Arrival turns | At every destination star of an own fleet in transit: the game's "eta" text with the turns until the first fleet arrives | The original puts the eta only beside the moving icon; many fleets make the destinations hard to read | `FleetSight::line_to`, `eta` (`sim::own_arrivals`) | **now** (`overlay_arrivals`) |
 | M5 | Turns of ordered fleets | The game's "eta" text also beside an own fleet that has its order but has not left yet. The line to the destination is already there: the original draws it for moving and for ordered own fleets | Shows what an order will do before the turn ends | `FleetSight::order_eta` (the planned turns in the ship record) | **now** (`overlay_order_turns`) |
 | M6 | Colony growth markers | At the left of every own star: a green arrow up = a colony grows, a red arrow down = one shrinks (this wins), two yellow lines = all are full | Find trouble without opening every colony | `ColoniesListRow::growth`, `population`, `max_population` (`sim::star_colonies`) | **now** (`overlay_colony_state`) |
-| M7 | Unexplored star marker | A "?" at every star the viewer has not explored | Plan scouting | `NameTone::hidden` | **now** (`overlay_unexplored`) |
+| M7 | Unexplored star marker | A "?" at every star the viewer has not explored | Plan scouting | `StarSight::explored` | **now** (`overlay_unexplored`) |
 | M8 | Production summary | Under the name of every own star: a pickaxe with the turns until the first item is done, and a red "!" when a colony builds nothing | Spot idle colonies | `ColoniesListRow` queue data (`sim::star_colonies`) | **now** (`overlay_production`) |
 | M9 | Range of the ships | One dotted outline around everything the own ships can reach from the colonies and outposts of the empire and its allies; while the panel of an own fleet is open, the range of that fleet | Plan outposts and attacks without trying each star | `MapOverlayView::supply`, `ship_range`, `FleetSight::range` | **now** (`overlay_ship_range`) |
 | M10 | Areas of the empires (#698) | The area every empire controls in its colour, in one of five styles ([`map-areas.md`](map-areas.md)) | See at a glance who lives where and where two empires meet | `NameTone::owner`, `owner_colour` (`sim::held_stars`) | **now** (`overlay_areas`) |
@@ -76,7 +76,8 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 - **M6, M8** are our own 7 x 7 drawings (the game has no pictures this small) in the closest colours of the screen's
   palette. The figures are worked out again when the game changed while the map was covered (`Comforts::tick`). Goods and
   housing never finish, so they show no number and no "!"; a colony with automatic build is never "idle".
-- **M7** stands where the star's name will be; black holes get none.
+- **M7** stands where the star's name will be; under the name when the map shows one of a star that is not explored (a colony of
+  a known empire, #2221). No mark at a name in brackets (it says the same) and none at a black hole.
 - **L2** stands in the lower right corner of each job column: output minus upkeep, food with its sign, red when negative.
   Shipped-in food is not counted: the number says what the colony itself makes.
 - **L3** is the third line of the size column, e.g. "4 pc", counted as the trips of the fleets are (rounded up). Outposts
