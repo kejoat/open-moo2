@@ -18,7 +18,7 @@ namespace openmoo2::save {
 // progress of the first item; else the item counts as bought, as in 1.31. A bought item's progress holds what was paid
 // as well (with `left_over_counts`; else at least its cost), and its turns are counted from that (#2027).
 [[nodiscard]] sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony,
-                                        const sim::ViewOptions& options = {});
+                                        const sim::ViewOptions& options);
 
 // Name and look of `item`, a queue code or the last completed item of `colony`; no cost and no time.
 [[nodiscard]] sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16_t item);
