@@ -42,8 +42,8 @@ struct OwnHalls {
 
 // A window may be this much wider than a picture (percent): the picture then loses a little above and below.
 inline constexpr std::int32_t kHallWider = 5;
-// Fewer windows than the original's hall: the picture is not used.
-inline constexpr std::size_t kFewestHallSeats = 6;
+// Fewer windows that are seen in the player's window: the picture is not used.
+inline constexpr std::size_t kFewestHallSeats = render::kFewestHallSeats;
 
 // The picture for a window of this shape: the narrowest one that covers it, else the widest. None without pictures.
 // `not_these` = pictures that turned out to be of no use when read: the next best one is chosen.
