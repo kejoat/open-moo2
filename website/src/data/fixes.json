@@ -6165,8 +6165,8 @@
 				"de": "Je öfter du einem Computergegner Ja sagst oder etwas schenkst, desto seltener stimmt er im Rat für dich. Ablehnungen bringen Stimmen."
 			},
 			"when": {
-				"en": "In every council in which you are a candidate; not for allies and enemies, whose vote is certain.",
-				"de": "In jedem Rat, in dem du Kandidat bist; nicht bei Verbündeten und Feinden, deren Stimme feststeht."
+				"en": "In every council in which you are a candidate; not for allies and enemies, for whom this number does not count.",
+				"de": "In jedem Rat, in dem du Kandidat bist; nicht bei Verbündeten und Feinden, bei ihnen zählt diese Zahl nicht."
 			},
 			"right": {
 				"en": "When you exchange technologies, the same number counts for you.",
