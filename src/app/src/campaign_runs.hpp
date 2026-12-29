@@ -29,7 +29,7 @@ struct CampaignWay {
     std::shared_ptr<const OwnFiles> game{};  // of which its file was written after a turn: once for each game loaded
 };
 
-// A file of the folder.
+// A file of the folder, its names in the signs of the open data where it says their language.
 struct StoredRun {
     std::filesystem::path path{};
     campaign::RunFile file{};

@@ -92,6 +92,8 @@ std::vector<std::string_view> parts(std::string_view text, char between) {
     return out;
 }
 
+constexpr std::string_view kNobodyKnows = "unknown";  // in the line `letters`, in the place of a language
+
 using Wrong = std::optional<RunFileError>;
 RunFileError bad_line(std::string_view section, std::string_view line) {
     return {.text = std::format("{}: the line \"{}\" is not valid", section, log::untrusted(line, 80))};
@@ -168,7 +170,41 @@ Wrong read_stations(std::string_view text, std::vector<Entrance>& out) {
     return close();
 }
 
-Wrong read_player(std::string_view text, RunFile& out) {
+// The line about the letters of the names: the player's two, then those behind each station, in their order. Two words,
+// because a program from before it passes over such a line. Empty when nobody knows any of them.
+std::string letters_line(const RunFile& file) {
+    const auto word = [](std::optional<DataLanguage> letters) {
+        const bool known = letters && *letters != DataLanguage::automatic;
+        return known ? data_language_word(*letters).code : kNobodyKnows;
+    };
+    std::string out{word(file.letters)};
+    bool known = out != kNobodyKnows;
+    for (const Entrance& e : file.entrances) {
+        const std::string_view one = word(e.behind.letters);
+        known = known || one != kNobodyKnows;
+        out += std::format(",{}", one);
+    }
+    return known ? std::format("letters {}\n", out) : std::string{};
+}
+
+// A line that does not fit the stations says nothing, nor does a language this program does not know.
+void read_letters(std::string_view text, RunFile& out) {
+    const std::vector<std::string_view> words = parts(text, ',');
+    if (words.size() != out.entrances.size() + 1) {
+        return;
+    }
+    const auto letters = [](std::string_view word) {
+        const auto language = data_language_of(word);
+        return language == DataLanguage::automatic ? std::nullopt : language;
+    };
+    out.letters = letters(words.front());
+    for (std::size_t n = 0; n < out.entrances.size(); ++n) {
+        out.entrances[n].behind.letters = letters(words[n + 1]);
+    }
+}
+
+// `letters`: what the line about them says; it is read when the stations are known.
+Wrong read_player(std::string_view text, RunFile& out, std::string& letters) {
     for (const std::string_view line : parts(text, '\n')) {
         const auto w = parts(line, ' ');
         bool ok = w.size() == 2;
@@ -184,6 +220,8 @@ Wrong read_player(std::string_view text, RunFile& out) {
             ok = yes_or_no(w[1], out.result_unread);
         } else if (ok && w[0] == "played") {
             ok = yes_or_no(w[1], out.played);
+        } else if (ok && w[0] == "letters") {
+            letters = w[1];
         } else if (int at = 0; ok && w[0] == "current") {
             ok = to_int(w[1], static_cast<int>(kMostEntrances), at);
             out.current = static_cast<std::size_t>(at);
@@ -212,7 +250,8 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
         out, kMeta,
         text_bytes(std::format("ruler {}\nbanner {}\nrace {}\nfinished {}\nunread {}\nplayed {}\ncurrent {}\n",
                                hex_of(file.ruler), std::clamp(file.banner, 0, kHighestBanner), hex_of(file.race_name),
-                               word(file.finished), word(file.result_unread), word(file.played), file.current)));
+                               word(file.finished), word(file.result_unread), word(file.played), file.current) +
+                   letters_line(file)));
     append_section(out, kCamp, text_bytes(stations_text(file.entrances)));
     append_section(out, kFiles, file.files);
     for (const auto& [tag, bytes] : file.unknown) {
@@ -236,6 +275,7 @@ Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> byte
     }
     const bool newer = number_at(bytes, kRunMagic.size() + 2, 2) > kRunFormatMinor;
     RunFile out;
+    std::string letters;
     std::vector<Tag> seen;
     std::size_t at = kHead;
     bool whole = false;
@@ -271,7 +311,7 @@ Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> byte
         if (tag == kSums) {
             whole = size == std::tuple_size_v<Sha256Digest>;
         } else if (tag == kMeta) {
-            fault = read_player(text, out);
+            fault = read_player(text, out, letters);
         } else if (tag == kCamp) {
             fault = read_stations(text, out.entrances);
         } else if (tag == kFiles) {
@@ -295,6 +335,7 @@ Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> byte
                              [&](const Entrance& e) { return same_run(e.run, out.entrances.front().run); })) {
         return damaged("its stations are not of one run");
     }
+    read_letters(letters, out);
     return out;
 }
 
@@ -345,7 +386,11 @@ std::size_t take_entrance(RunFile& file, Entrance entrance) {
 }
 
 RunFile begin_again(const RunFile& file, std::size_t at, std::uint32_t again) {
-    RunFile out{.ruler = file.ruler, .banner = file.banner, .race_name = file.race_name, .files = file.files};
+    RunFile out{.ruler = file.ruler,
+                .banner = file.banner,
+                .race_name = file.race_name,
+                .letters = file.letters,
+                .files = file.files};
     const Entrance& target = file.entrances.at(at);
     for (std::size_t i = 0; i <= at; ++i) {
         const Entrance& e = file.entrances[i];
