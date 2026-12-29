@@ -1,0 +1,67 @@
+---
+title: "Schwierigkeit: Remake und Original"
+description: "Welche Korrekturen und Änderungen von OpenMOO2 das Spiel leichter oder schwerer machen als das Original, wie sehr, ab welchem Spielzug und auf welchen Stufen, und wie das gemessen wurde."
+sidebar:
+  order: 11
+---
+
+import Balance from '../../../../components/Balance.astro';
+import PageNotes from '../../../../components/PageNotes.astro';
+
+**Mit den empfohlenen Regeln ist das Remake bis Spielzug 150 etwa so schwer wie das Original. In längeren Partien wird es etwas leichter: Im Spielzug 300 haben die
+Computerreiche etwa 11 % weniger Einwohner und 17 % weniger Produktion. Classic ist das Original und hat am Anfang nichts davon.**
+
+Manche Fehler des Originals halfen den Computergegnern oder arbeiteten gegen dich. Wer sie behebt, verschiebt die Schwierigkeit. Diese Seite nennt jede Korrektur
+und Änderung, von der wir das wissen. Alle sind Schalter: Du kannst sie im [Fenster der Regeln](/open-moo2/de/remake/modes/#das-fenster-der-regeln) ändern.
+
+## Jede Korrektur und Änderung
+
+"±" ist der Bereich, den der Zufall offen lässt: In 19 von 20 Fällen liegt die wahre Zahl darin. "Kein klarer Unterschied" heißt: kleiner, als Zufall es erklären könnte.
+
+<Balance />
+
+Was du selbst einstellst, steht nicht in der Tabelle: die [Galaxie](/open-moo2/de/play/galaxy/) mit der Zahl ihrer Monster, mehr oder weniger Punkte für dein eigenes
+Volk und Regeländerungen, die am Anfang aus sind. Was sie tun, sagt ihre Erklärung im Fenster.
+
+## Alle zusammen
+
+Alle empfohlenen Regeln gegen die Regeln des Originals, Computerreiche, je 1.200 Partien:
+
+| Spielzug | Einwohner | Produktion | Forschung | Geld |
+| --- | --- | --- | --- | --- |
+| 100 | kein klarer Unterschied | kein klarer Unterschied | kein klarer Unterschied | -9 % (±3) |
+| 150 | -1 % (±1) | kein klarer Unterschied | kein klarer Unterschied | -12 % (±3) |
+| 200 | -2 % (±1) | kein klarer Unterschied | -4 % (±3) | -17 % (±3) |
+| 250 | -6 % (±2) | -9 % (±3) | -11 % (±4) | -24 % (±4) |
+| 300 | -11 % (±2) | -17 % (±4) | -20 % (±4) | -31 % (±3) |
+
+Nach Stufen, im Spielzug 300:
+
+| Stufe | Einwohner der Computerreiche | Ihre Produktion | Deine Einwohner |
+| --- | --- | --- | --- |
+| die zwei leichtesten | -11 % (±4) | -14 % (±6) | +40 % (±13) |
+| dritte | -5 % (±4) | kein klarer Unterschied | kein klarer Unterschied |
+| vierte | -10 % (±5) | -12 % (±6) | -21 % (±19) |
+| schwerste | -15 % (±4) | -23 % (±6) | kein klarer Unterschied |
+
+**Woher es kommt:** von den ersten drei Korrekturen der Tabelle. Ohne sie finden wir im Spielzug 300 keinen Unterschied mehr: Einwohner +0,4 % (±2,3), Produktion +3 % (±6). Ein Rest
+ist nicht erklärt: Auf den zwei leichtesten Stufen hatte dein eigenes Reich noch immer 13 % mehr Einwohner (±10). Warum es auf der vierten Stufe kleiner war, ist auch
+nicht bekannt; bei einem so breiten Bereich kann es Zufall sein.
+
+## Wie gemessen wurde
+
+Ein Programm spielt dieselbe Partie zweimal, einmal mit einer Korrektur und einmal ohne sie, und vergleicht die Ergebnisse. Die Zahlen für alle Regeln zusammen stammen aus
+Paket 156 unserer Arbeit (2026-12-29): 2 bis 13 Reiche, alle Stufen, vier Größen der Galaxie, 300 Spielzüge. In der Hälfte der Partien spielt ein einfaches Programm deine Seite.
+Es spielt wie ein Computerreich, nicht wie ein guter Spieler.
+
+**Was wir nicht sagen können:** ob du 1 oder 2 % öfter oder seltener angegriffen wirst, denn das schwankt von Partie zu Partie zu stark. Von Hand gespielte Kämpfe und gute
+Spieler wurden nicht gemessen. Die drei Änderungen der Tabelle, die mit einer der nächsten Versionen kommen, stecken nicht in den Zahlen für alle Regeln zusammen. Nach ihren eigenen Tests bewegen sie die
+Computerreiche in 300 Spielzügen um weniger als ein halbes Prozent.
+
+Wer eine Regel einbaut oder ändert, die die Schwierigkeit verschiebt, muss sie hier eintragen; eine Prüfung unseres Projekts verlangt es. Vor Version 1.0 wird
+entschieden, ob eine eigene Regel das Gleichgewicht des Originals wiederherstellt.
+
+Siehe auch: [wie sich die Computergegner verhalten](/open-moo2/de/play/computer-players/), [alle Fehlerkorrekturen](/open-moo2/de/remake/bug-fixes/) und die
+[Einzelheiten der Messung](https://github.com/kejoat/open-moo2/blob/main/docs/design/balance.md) für Entwickler (Englisch).
+
+<PageNotes checked="mit unserem eigenen Programm gemessen (2026-12-25 bis 2026-12-29), nicht im laufenden Original; was nur berechnet oder gelesen ist, sagt es." words="Balance, Gleichgewicht, Schwierigkeitsgrad, leichter, schwerer, Stufe, Stärke der KI, Handicap, Vergleich, Original, Classic, empfohlene Regeln" />

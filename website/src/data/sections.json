@@ -17,7 +17,7 @@
       "slot": "pl", "ring": 1,
       "en": { "title": "Player wiki", "blurb": "Screens, keys, saving, planets, monsters, events, the computer players, tips and questions." },
       "de": { "title": "Spieler-Wiki", "blurb": "Bildschirme, Tasten, Speichern, Planeten, Monster, Ereignisse, Computergegner, Tipps und Fragen." },
-      "pages": ["play/screens", "play/comforts", "play/saving", "play/galaxy", "play/planets", "play/hotseat", "play/campaigns", "play/taking-colonies", "play/monsters", "play/events", "play/computer-players", "play/tips", "play/mods", "play/questions"]
+      "pages": ["play/screens", "play/comforts", "play/saving", "play/galaxy", "play/planets", "play/hotseat", "play/campaigns", "play/taking-colonies", "play/monsters", "play/events", "play/computer-players", "play/difficulty", "play/tips", "play/mods", "play/questions"]
     },
     {
       "slot": "gm", "ring": 1,
