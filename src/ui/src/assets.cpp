@@ -149,7 +149,7 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (!set) {
         return Unexpected<std::string>{set.error().message};
     }
-    if (lacks_signs(files_->language()) && archive != kFontArchive) {
+    if (archive != kFontArchive) {  // also German ones: a name may come from a game with other data (#2149)
         const auto english = files_->entry(kFontArchive, 0);
         const auto plain = english ? formats::parse_font_file(*english, std::string{kFontArchive})
                                    : Expected<formats::FontFile, formats::GfxError>{file};
@@ -158,7 +158,7 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
         }
     }
     fonts_ = std::make_shared<const render::FontSet>(
-        render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX"));
+        render::with_plain_letters(render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX")));
     return fonts_;
 }
 
