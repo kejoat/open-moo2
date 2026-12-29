@@ -635,6 +635,22 @@ TEST_CASE("build queue editor: in Classic the order tells when each new ship was
         REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
         CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);
     }
+    SECTION("a refit lost there says so, and its record is not free") {
+        twice(e, 3);
+        twice(e, 2);
+        e.start_repeat();
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        REQUIRE(e.add_refit({.ship = 6, .design_slot = 2}) == ui::BuildNotice::none);
+        REQUIRE(e.queue() == Queue{-120, 7, kArk, kRep, -106, kE, kE});
+        (void)e.click_slot(2);
+        (void)e.click_slot(0);
+        REQUIRE(e.queue() == Queue{kArk, kRep, -120, 7, kE, kE, kE});
+        CHECK(e.command().clicks.back() == sim::ShipClick{.kind = Kind::refit_lost, .number = 6});
+        CHECK(e.command().refits.size() == 1);
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
+        CHECK(e.click_ship(kArk) == ui::BuildNotice::no_free_ship);  // three free records, three ships
+    }
     SECTION("out by the marker of its repeat") {
         e.start_repeat();
         REQUIRE(e.click_ship(kArk) == ui::BuildNotice::none);
