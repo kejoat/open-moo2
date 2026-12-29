@@ -196,7 +196,7 @@ std::optional<SavedRun> run_in_save(const fs::path& file, bool patient = false) 
     auto run = campaign::parse_run(save->sidecar->campaign_run);
     const auto map = campaign::parse_mission(save->sidecar->campaign_map);
     return run && map ? std::optional{SavedRun{
-                            .run = std::move(*run), .result = map->result, .stardate = save->save.header.stardate_x10}}
+                            .run = std::move(*run), .result = map->result, .stardate = save::full_stardate(save->save)}}
                       : std::nullopt;
 }
 
@@ -286,7 +286,7 @@ bool goes_before(const Session& session, const StoredRun& run, const fs::path& o
 
 // Runs whose clock was wrong stand where the player has put them: behind one he has played since.
 void order_by_answers(const Session& session, std::vector<StoredRun>& runs) {
-    if (std::ranges::all_of(runs, [](const StoredRun& r) { return r.written.clock == WrittenAt::Clock::right; })) {
+    if (session.options.declined_states.empty()) {
         return;
     }
     std::vector<StoredRun> out;
@@ -571,11 +571,15 @@ std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunF
                 {.file = file, .written = written_at(file), .attempt = saved.run.attempts, .stardate = saved.stardate});
         }
     }
-    // What is surely older than another one goes; more than one stays only when a clock was wrong.
+    // What is surely older than another one goes, but not one that is further on the same way: its clock was wrong by
+    // some hours. More than one stays only when a clock was wrong.
     std::vector<SaveOfRun> out;
     std::ranges::copy_if(found, std::back_inserter(out), [&](const SaveOfRun& one) {
-        return std::ranges::none_of(
-            found, [&](const SaveOfRun& other) { return written_order(one.written, other.written) < 0; });
+        return std::ranges::none_of(found, [&](const SaveOfRun& other) {
+            return written_order(one.written, other.written) < 0 &&
+                   !(one.attempt == other.attempt && one.stardate > other.stardate &&
+                     on_the_way_to(other.file, one.file));
+        });
     });
     std::ranges::sort(out, std::ranges::greater{},
                       [](const SaveOfRun& s) { return std::tuple{s.attempt, s.stardate, latest(s.written), s.file}; });
@@ -679,9 +683,12 @@ std::optional<RunToContinue> run_to_continue(const Session& session, const Conti
     if (runs.empty()) {
         return std::nullopt;
     }
-    const std::vector<SavedFile> files = saved_files(session);
+    std::optional<std::vector<SavedFile>> files;  // read when somebody asks: most runs do not stand at a map
     const auto has_save = [&](const StoredRun& run) {
-        return std::ranges::any_of(files, [&](const SavedFile& f) { return is_save_of(f.saved, run.file.last()); });
+        if (!files) {
+            files = saved_files(session);
+        }
+        return std::ranges::any_of(*files, [&](const SavedFile& f) { return is_save_of(f.saved, run.file.last()); });
     };
     // The first map without a save would only begin again: that is no going on, and an older game comes first. So would
     // a played map without its save: only when there is nothing else, and then he is asked. What is passed over hides
@@ -711,7 +718,9 @@ std::optional<RunToContinue> run_to_continue(const Session& session, const Conti
         for (const StoredRun& other : runs) {
             const std::partial_ordering order = written_order(run.written, other.written);
             // A YES to the other one said that it is newer than this state, one to this run the opposite.
-            older = older || order < 0 || goes_before(session, other, run.path);
+            // It beats the time: a wrong one does not look wrong any more once it has passed.
+            older =
+                older || goes_before(session, other, run.path) || (order < 0 && !goes_before(session, run, other.path));
             ask = ask || (other.path != run.path && order == std::partial_ordering::unordered &&
                           !goes_before(session, run, other.path));
         }

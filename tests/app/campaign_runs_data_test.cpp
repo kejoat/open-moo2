@@ -759,6 +759,13 @@ TEST_CASE("campaign runs: a NO counts when Continue ends in another run (needs M
     REQUIRE(run_files(folder.saves()).size() == 2);
     test::make_older(files.front(), std::chrono::minutes{-60 * 24 * 365});  // the clock was a year ahead
     test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{2});
+    const std::string no = [&] {
+        const StoryProgram p{dir, folder.saves()};
+        const auto runs = app::stored_runs(p.session);
+        const auto asked = std::ranges::find_if(runs, [](const app::StoredRun& r) { return r.file.last().again == 0; });
+        REQUIRE(asked != runs.end());
+        return app::no_to_run(*asked);
+    }();
     for (const bool first : {true, false}) {
         CAPTURE(first);
         StoryProgram p{dir, folder.saves()};
@@ -768,6 +775,7 @@ TEST_CASE("campaign runs: a NO counts when Continue ends in another run (needs M
             p.press(ui::Key::escape);
         }
         CHECK(p.top() == "choice-box");
+        CHECK(p.session.options.declined_states.find(no) != std::string::npos);
         REQUIRE(p.session.campaign_way);
         CHECK(p.session.campaign_way->file.last().again == 1);
     }

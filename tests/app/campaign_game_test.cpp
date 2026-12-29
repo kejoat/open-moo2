@@ -1647,6 +1647,52 @@ TEST_CASE("campaign runs: a run he plays now stands before one of a wrong clock 
     }
 }
 
+TEST_CASE("campaign runs: a run he plays now stays before one whose wrong time has passed (#2103)",
+          "[app][campaign][runs]") {
+    // The clock was three hours ahead, then it was set right; now that time is over, and no file looks wrong any more.
+    Game g = with_slot("campaign-run-passed");
+    note(g, at_ending(g, 1));
+    move_time(run_of_seed(g, 1).path, std::chrono::hours{3});
+    note(g, at_ending(g, 2), {.turn = true});
+    move_time(run_of_seed(g, 1).path, std::chrono::hours{-4});
+    // The mark is about the time the file has, and here time cannot pass: say it again for the time of now.
+    app::yes_to_run(g.session, run_of_seed(g, 2), {});
+    move_time(run_of_seed(g, 2).path, std::chrono::hours{-2});
+    move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-5});
+    CHECK(app::stored_runs(g.session).front().file.last().seed == 2);
+    const auto found = app::run_to_continue(g.session, slot_step(g));
+    REQUIRE(found.has_value());
+    CHECK(found->run.file.last().seed == 2);
+    CHECK_FALSE(found->ask);
+}
+
+TEST_CASE("campaign runs: a clock wrong by hours does not hide the save that is further (#2103)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-hours");
+    put_campaign(g.session, patient());
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::save_to_slot(g.session, 3, "mine").empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::write_auto_save(g.session).empty());
+    move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-2});  // the clock had fallen back
+    const auto saves = app::saves_of_run(g.session, app::stored_runs(g.session).front().file);
+    REQUIRE(saves.size() == 1);
+    CHECK(saves.front().stardate == g.session.save->header.stardate_x10);
+}
+
+TEST_CASE("campaign runs: the date of a save is whole after a very long map (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-long");
+    auto late = std::make_shared<save::SaveFile>(*g.session.save);
+    constexpr std::uint32_t kLate = 70000;  // more than the 16 bits of the header hold
+    save::set_full_stardate(*late, kLate);
+    g.session.save = late;
+    REQUIRE(app::save_to_slot(g.session, 3, "late").empty());
+    note(g, g.session.campaign->run, {.turn = true});
+    const auto saves = app::saves_of_run(g.session, app::stored_runs(g.session).front().file);
+    REQUIRE_FALSE(saves.empty());
+    CHECK(saves.front().stardate == kLate);
+}
+
 TEST_CASE("campaign runs: after a wrong clock the save that is further on the same way counts (#2103)",
           "[app][campaign][runs]") {
     for (const std::chrono::hours by : {kYear, -26 * kYear}) {
@@ -1685,6 +1731,20 @@ TEST_CASE("campaign runs: played on from a save of his own, with another game in
     // With this run in slot 10 the save goes on as ever.
     REQUIRE(app::write_auto_save(g.session).empty());
     move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-1});
+    CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
+}
+
+TEST_CASE("campaign runs: a run he has left for another one is not asked about (#2103)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-left");
+    note(g, at_ending(g, 1));
+    move_time(run_of_seed(g, 1).path, -26 * kYear);  // an empty battery
+    // Since then he plays another run, whose map is in slot 10; the clock was wrong once more.
+    auto second = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    second->run = at_second(g, 7);
+    g.session.campaign = second;
+    REQUIRE(app::write_auto_save(g.session).empty());
+    note(g, second->run, {.turn = true});
+    move_time(run_of_seed(g, 7).path, kYear);
     CHECK_FALSE(app::run_to_continue(g.session, slot_step(g)).has_value());
 }
 
