@@ -219,6 +219,8 @@ public:
     // The settings' switch (GameOptions::drop_endless_items): OK deletes endless orders that stand before another item
     // without asking.
     void set_drop_endless(bool drop) noexcept { drop_endless_ = drop; }
+    // The program runs as the Remake: the refusal of the largest hull class names the yard that is missing (#2128).
+    void set_remake(bool remake) noexcept { remake_ = remake; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
     [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
@@ -340,6 +342,7 @@ private:
     std::string fill_line_{};
     bool on_design_ = false;  // the pointer is on DESIGN
     bool drop_endless_ = false;
+    bool remake_ = false;
     BuildQueueEditor editor_;
 
     bool covered_ = false;  // a window opened over this screen

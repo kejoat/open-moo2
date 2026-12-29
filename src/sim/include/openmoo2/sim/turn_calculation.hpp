@@ -85,7 +85,9 @@
 //     of the planet's own climate also on a shielded radiated planet (#2258); a planet's food and a colony's morale
 //     stop at the ends of their byte (#2260).
 //  16 2026-12-29, orders of a Classic game: a build list tells its clicks, and new ships get their numbers in that
-//     order (#2128). An order without them, from the Remake or from before, does what it did.
+//     order (#2128). An order without them, from the Remake or from before, does what it did. Under a switch which
+//     older recordings may hold (fix.design.largest_class_simple): the largest hull class needs a yard whatever stands
+//     in the sixth design slot, and only that.
 #include <cstdint>
 
 namespace openmoo2::sim {
