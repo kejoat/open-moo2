@@ -23,7 +23,7 @@ namespace openmoo2::app {
 // Where saves can come from.
 enum class SavePlace : std::uint8_t {
     current,   // the player's own folder: slots, quick and automatic saves
-    backups,   // there, too: what the program has kept (kept_games.hpp), then the .backup files
+    backups,   // there, too: what the program has kept (kept_games.hpp), and the .backup files
     original,  // the slots of the original game
     folder,    // any folder the player has chosen
 };

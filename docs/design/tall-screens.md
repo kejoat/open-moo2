@@ -33,7 +33,7 @@ The stage is at most 8192 long (`kLongestStage`): a window more than about seven
 | 3440x1440 | 3 | 1148x480 | 0 | 1720x720 |
 | 3840x1600 | 3 | 1280x534 | 54 | 1920x800 |
 | 3840x2160 | 4 | 960x540 | 60 | 1280x720 |
-| 5120x2160 | 4 | 1280x540 | 60 | 1706x720 |
+| 5120x2160 | 4 | 1280x540 | 60 | 1708x720 |
 | 1280x720 | 1.5, softened | 854x480 | 0 | 1280x720 (240 more) |
 | 1366x768 | 1.6, softened | 854x480 | 0 | 1366x768 (288 more) |
 | 1600x900 | 1.87, softened | 854x480 | 0 | 1600x900 (420 more) |
@@ -108,7 +108,7 @@ No taller pictures were made of the encyclopedia, tree, replay and popups before
 | Colony, landing, ground combat, build | 240 | 1280; the continued picture has 1520 | the same |
 | Leaders, hall of fame, score | 120 (at 240 the spaces are larger than what they part) | 1280 | the same |
 | Race relations | 60 good, 120 airy, 240 falls apart | 1280 | the same |
-| Audience, council, news, invaders | none: enlarged | 240 at each side | black |
+| Audience, council, news, invaders | none: enlarged | 240 at each side | a frame, then the star field |
 | Popups | keep their size | keep their size | - |
 
 A layout says its limit itself: `Screen::largest_canvas()` returns columns and rows (without an own answer 1280x480); the stack gives the screen the smaller of canvas and limit.
@@ -190,7 +190,7 @@ again, multi-player set-up, human players, next player, hand-over. They take any
 | `kNamePlateRows` | custom race, race picks chosen again, galaxy settings | 0-45 stay at the top, 440-479 at the bottom, the others in the middle |
 | `all` | Rules, next player | the screen draws every row itself (Rules in the Remake also every column) |
 
-- **Rules:** 18 lines at 480 rows, one more per 16 rows (20, 21, 25 at 525, 540, 600); the bar, paging and End follow. Explanation and buttons stay at the bottom.
+- **Rules:** one more line per 16 rows; at 480, 525, 540 and 600 rows Classic has 18, 20, 21 and 25 lines, the Remake 22, 25, 26 and 30. The bar, paging and End follow. Explanation and buttons stay at the bottom.
 - **Next player:** the box is centred in all rows, so more humans than fit into 480 rows have a place.
 - **Background:** the stack tells `FrameSides` the size (`fit`), the screen draws on the part of the larger background behind it
   (`paint`), then its rows go to their places (`put_around`). Before, pixels equal to the bare 640x480 background were replaced afterwards;
@@ -376,7 +376,7 @@ automatic size down to the chosen step, one step after the other, as long as the
 | Score, hall of fame, replay | no | automatic | ten lines; the replay always shows the whole galaxy |
 | Main menu, new game (options, race, own race, ruler, banner, rules, galaxy, race picks chosen again), multi-player set-up, next player, hand-over | no | automatic | fixed pages in a frame |
 | Council, audience, answer to another player, news, new technology, the invaders' room, films, import | no | automatic, or the full height as before | painted scenes in their frame, also with a picture of the player's own ([`own-pictures.md`](own-pictures.md)) |
-| Every box over another screen (star, fleet, tax, freighters, research, game menu, settings, messages, help, questions, find, notes, windows of a battle, note between two turns) | no | that of today, see "Boxes" | the message log has 16 lines at every size. Only the line and the number of a measured distance (F9) belong to the map, as the names of the stars do |
+| Every box over another screen (star, fleet, tax, freighters, research, game menu, settings, messages, help, questions, find, notes, windows of a battle, note between two turns) | no | that of today, see "Boxes" | the message log has 17 lines at every size. Only the line and the number of a measured distance (F9) belong to the map, as the names of the stars do |
 
 **Lists.** A list goes one step smaller only if it has more entries than lines, and enough to fill at least three quarters of the new lines. So with a few colonies the list stays as
 it is, with many it shows more of them at once. The number of entries counts that the list had when it was opened: a restriction, another fleet or a scrapped ship never changes the size

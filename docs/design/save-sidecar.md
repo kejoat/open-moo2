@@ -52,7 +52,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   before anybody saves there, makes the backup of another game's save or moves the automatic saves on; a move (`move_save_with_sidecar`) keeps the same order. When it cannot be put back, the slot is not saved to, so it is never written over.
 - **Two programs** that write the same place in the same fraction of a second use the same temporary name (`<file>.tmp`). One of them may then read that its save failed. It is left so: a name for each program would leave files behind after every crash.
 - **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings
-  are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
+  are added as new keys later (each needs a higher format version: in a version the program knows, an unknown key is an error; only those of a newer one are kept).
 - **Tests:** `tests/save/sidecar_test.cpp` and the libFuzzer target `fuzz_sidecar` (seeds from
   `tests/fuzz/make_sidecar_seeds.py`): whatever the parser accepts can be written and reads back to the same values.
 

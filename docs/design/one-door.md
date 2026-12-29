@@ -65,7 +65,7 @@ exploring ships then come from its save, because the game may be an older one, i
 |---|---|---|
 | orders of one person in a turn; what a build screen orders by itself counts as a request only | 2000 | refused |
 | requests of one person in a turn, orders included | 10,000 | refused; sitting down and the end of the turn always work |
-| states he can go back to | 200, twice as many as his own program keeps | the oldest goes. A mark of a screen and what it orders by itself make no new state |
+| states he can go back to | 400, twice as many as his own program keeps | the oldest goes. A mark of a screen and what it orders by itself make no new state |
 | lines of each kind in `keep` and `done` | 8192 | nothing of it is taken |
 | what is kept of them | the last waiting list of each of his colonies, the last entry of each of his ships, notes at stars there are, 2000 messages | left out |
 

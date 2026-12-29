@@ -10,7 +10,8 @@ busy-yards.ommod
 ├── music/battle-1.wav           music in place of the game's, WAV, FLAC or OGG (sounds.md lists the names)
 ├── sounds/click.wav             sounds in place of the game's
 ├── readme.txt, licence.txt      for people; the game does not read them
-├── names/ pictures/             for later versions of the game: left out with a note
+├── names/en.json                for later versions of the game: left out with a note
+├── pictures/any/name.png        the same; PNG only, each in a folder of its own below pictures/, never directly in it
 └── scripts/                     for later: a mod with it is refused
 ```
 
@@ -53,8 +54,9 @@ and DETAILS in the window name them.
 | files in it; a file of words or numbers; a sound; music or a picture | 500; 1 MiB; 4 MiB; 32 MiB |
 | mods in the folder `mods` | 200 |
 | growth when unpacked | at most 100 times (files above 64 KiB) |
-| names | small letters, digits, `_`, `-`, one ending; only the folders above |
-| texts | no signs that cannot be seen or turn the direction of the text |
+| names | small letters, digits, `_`, `-`, one ending, at most 100 characters with the folders; only the folders above |
+| texts | no signs that cannot be seen or turn the direction of the text; 5000 in one language, 4000 characters each |
+| one number | in one file only: the same number in two files of `rules/` is a mistake |
 
 ## Check number
 
