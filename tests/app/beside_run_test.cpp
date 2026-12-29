@@ -22,6 +22,7 @@
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/render/picture_windows.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -127,6 +128,8 @@ TEST_CASE("beside run: after a council in the player's own picture no picture is
     const auto png = formats::encode_png_rgb(hall.width, hall.height, hall.rgb);
     std::ofstream(pictures / "4x3.png", std::ios::binary)
         .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+    std::ofstream(pictures / "4x3.txt", std::ios::binary)
+        << render::write_hall_places(size, {.windows = test::hall_windows(size)});
     o.data_dir = data;
     o.load = save;
     o.canvas_from_window = true;  // 640x480: the surface keeps its size over the council
