@@ -708,7 +708,7 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
   closer until the star stands large in the middle, the star blinks three times, and the map goes back to exactly where it was, about three seconds in
   all; the eye follows the star to its place. `ui::MapVisit` has the clock and the way; the views and sizes are those of the seamless zoom, also when that
   setting is off. A click or a key ends it at once and does nothing else. With "Calm pictures" nothing moves or blinks: the step marks
-  the star with its still brackets at once. A star outside the window: it ends with the whole galaxy. Never in Classic (it has no campaigns, and its map refuses it).
+  the star at once with its still brackets, and a steady ring of light round them says where it is (#2463). A star outside the window: it ends with the whole galaxy. Never in Classic (it has no campaigns, and its map refuses it).
 - **SKIP STEP does the step** (S80): the program clicks the marked places one after the other, slowly enough to follow, until the step is done. So
   every step that can be skipped can also be done, and a test plays the whole guide that way (`--guide-play`, `--guide-choice`).
 - **A map without the screens before it** (a second attempt after a defeat, a loaded game): the steps that speak only of the screens of a new game, or of the question for the
