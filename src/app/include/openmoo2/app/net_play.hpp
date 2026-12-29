@@ -37,6 +37,7 @@ struct NetPatience {
     net::Millis answer = 10'000;     // a request
     net::Millis join = 15'000;       // from the connection to the seat
     net::Millis question = 120'000;  // a question of the turn: then it counts as "nothing" (S97 comes with step 7)
+    net::Millis council = 900'000;   // that of the council: statements and up to 12 votes are read before he votes
 };
 
 // The computer that decides.

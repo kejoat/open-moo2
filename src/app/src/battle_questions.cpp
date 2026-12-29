@@ -738,9 +738,9 @@ ColonyTold colony_told(const sim::EconomyState& tables, const sim::ColonyChoice&
     const sim::ColonyPopupView view = sim::colony_popup_view(tables, choice);
     return {.buildings = view.buildings,
             .shield = view.shield,
-            .job = view.colonist_job,
-            .better_tanks = view.defender.better_tanks,
-            .better_infantry = view.defender.better_infantry};
+            .job = view.population > 0 ? view.colonist_job : 0,
+            .better_tanks = view.defender.counts[0] > 0 && view.defender.better_tanks,
+            .better_infantry = view.defender.counts[1] > 0 && view.defender.better_infantry};
 }
 
 sim::ColonyPopupView shown_colony(const sim::EconomyState& tables, const sim::ColonyChoice& choice,
@@ -759,12 +759,17 @@ sim::ColonyPopupView shown_colony(const sim::EconomyState& tables, const sim::Co
 std::array<GroundTold, 2> ground_told(const Session& session, const BattleQuestion& q) {
     const sim::EconomyState& st = *q.tables;
     const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
-    const auto side = [&](const sim::ground::Block& block) {
+    const auto side = [&](const sim::ground::Block& block, bool defends) {
+        constexpr int kTanks = 0xA, kInfantry = 0xC;  // how many
         GroundTold told;
         const int empire = sim::ground::word(block, 0);
         if (sim::layout_of(st.players).empire(empire)) {
-            told.better_tanks = st.players.u8(empire, static_cast<int>(kPlayerAltArmour)) == 3;
-            told.better_infantry = st.players.u8(empire, static_cast<int>(kPlayerAltInfantry)) == 3;
+            // Of troops that are not there the window shows nothing. But all troops walk slower when the defender has
+            // the better tanks, also without a single one there (GroundModel::step, as in the original).
+            told.better_tanks = (defends || sim::ground::word(block, kTanks) > 0) &&
+                                st.players.u8(empire, static_cast<int>(kPlayerAltArmour)) == 3;
+            told.better_infantry = sim::ground::word(block, kInfantry) > 0 &&
+                                   st.players.u8(empire, static_cast<int>(kPlayerAltInfantry)) == 3;
         }
         const int record = ui::ground_officer(block, whole);
         if (record >= 0 && record < st.leaders.count()) {
@@ -775,7 +780,7 @@ std::array<GroundTold, 2> ground_told(const Session& session, const BattleQuesti
         }
         return told;
     };
-    return {side(q.replay.attacker), side(q.replay.defender)};
+    return {side(q.replay.attacker, false), side(q.replay.defender, true)};
 }
 
 namespace {
@@ -848,8 +853,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> council_question(Session& ses
     if (!meeting) {
         return Unexpected<std::string>{meeting.error()};
     }
-    return open_council_screen(session, *meeting, rules,
-                               [reply = std::move(reply)](sim::CouncilPlan plan) { reply({plan.vote, plan.answer}); });
+    // The computer that decides waits for it, so it does not wait for the ceremony.
+    return open_council_screen(
+        session, *meeting, rules,
+        [reply = std::move(reply)](sim::CouncilPlan plan) { reply({plan.vote, plan.answer}); }, true);
 }
 
 }  // namespace
