@@ -474,8 +474,15 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     art->refit_pressed = load(kBuildArchive, kRefitEntry, 1);
     art->design = load(kBuildArchive, kDesignEntry);
     art->design_pressed = load(kBuildArchive, kDesignEntry, 1);
-    art->fill = respelled(art->design, nullptr, button_word(ButtonWordKind::build_fill));
-    art->fill_pressed = respelled(art->design, art->design_pressed, button_word(ButtonWordKind::build_fill_held));
+    Surface shown;  // for its colours
+    shown.set_palette((*colony)->base_palette);
+    if (art->frame_palette) {
+        shown.apply(*art->frame_palette);
+    }
+    const formats::Vga6Palette colours = shown.palette();
+    art->fill = respelled(art->design, nullptr, button_word(ButtonWordKind::build_fill), &colours);
+    art->fill_pressed =
+        respelled(art->design, art->design_pressed, button_word(ButtonWordKind::build_fill_held), &colours);
     art->repeat = load(kBuildArchive, kRepeatEntry, 0);
     art->repeat_on = load(kBuildArchive, kRepeatEntry, 1);
     art->trade_goods_picture = load("COLONY2.LBX", 7);
