@@ -132,7 +132,7 @@ void mark_star(SaveFile& save, std::size_t colony, std::size_t offset) {
         return;
     }
     auto& raw = save.stars[save.planets[planet].star].raw;
-    sim::set_empire_mask(raw, offset, sim::empire_mask(raw, offset) | (1U << save.colonies[colony].owner));
+    sim::set_empire_mask(raw, offset, sim::empire_mask(raw, offset) | (1 << save.colonies[colony].owner));
 }
 
 // The next number of a line and the blank behind it; nothing when there is none.
