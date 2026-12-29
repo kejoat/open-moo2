@@ -79,7 +79,7 @@ deiner übrigen Auswahl ab" statt "Von der Kampagne festgelegt".
 }
 ```
 
-`picks` ist, wie viele Punkte es kosten darf, `give_back`, wie viele seine Schwächen zurückgeben dürfen (ohne Angabe je 10, höchstens 50). Beides gilt für das ganze Volk, auch für das, was das Volk des Bildes mitbringt. Lass Platz für eine Regierung: Passt kein Volk, bleibt der Knopf für ein eigenes dunkel, und eine Kampagne, die sonst nichts anbietet, beginnt nicht. `closed` sperrt Eigenschaften:
+`picks` ist, wie viele Picks es kosten darf, `give_back`, wie viele seine Schwächen zurückgeben dürfen (ohne Angabe je 10, höchstens 50). Beides gilt für das ganze Volk, auch für das, was das Volk des Bildes mitbringt. Lass Platz für eine Regierung: Passt kein Volk, bleibt der Knopf für ein eigenes dunkel, und eine Kampagne, die sonst nichts anbietet, beginnt nicht. `closed` sperrt Eigenschaften:
 
 | `pick` | Was es ist | `options` |
 |---|---|---|
@@ -301,7 +301,7 @@ In den Räumen des Spiels: auf einer Karte mit einem Ereignis, zwischen zwei Kar
 - **Eine Antwort darf weder `needs` noch `again` haben,** damit der Spieler immer ein Ende findet. Die Prüfung sagt es, wenn es keine gibt.
 - **Die letzte Zeile des Gesprächs ist die Frage:** Sie steht über den Antworten.
 - **Auf einer Karte** kann `needs` nach allem fragen, wonach ein Ziel fragen kann. **Zwischen zwei Karten** nur nach `flag`, `counter`, `difficulty`, `chosen`, `race_pick`, und `then` hat nur `set_flag` und `add`; was danach erzählt wird, kann davon abhängen.
-- **Der Spielzug endet erst, wenn der Spieler geantwortet hat.** Mit Escape oder der Taste unten im Fenster kann er sich vorher die Karte ansehen; beendet er den Spielzug, kommt die Frage wieder. Vor der Einleitung, und wenn die Karte zu Ende ist, muss er antworten; zwischen zwei Karten fragt Escape, ob er die Kampagne verlassen will.
+- **Der Spielzug endet erst, wenn der Spieler geantwortet hat.** Mit Escape oder dem Knopf unten im Fenster kann er sich vorher die Karte ansehen; beendet er den Spielzug, kommt die Frage wieder. Vor der Einleitung, und wenn die Karte zu Ende ist, muss er antworten; zwischen zwei Karten fragt Escape, ob er die Kampagne verlassen will.
 - **Ein Ziel, das eine Antwort erfüllt,** zählt wie immer am Ende des Spielzugs. `end_map` beendet die Karte nach dem Gespräch. Auf einer Karte, die schon gewonnen ist, tut es nichts; setz einen Schalter und lass die Wege danach fragen.
 - **Ohne einen Spieler** (`--turns`) zählt die erste Antwort, die möglich ist und kein `again` hat.
 
