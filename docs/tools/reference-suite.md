@@ -24,7 +24,7 @@ py -3 -I original/tools/reference_suite.py --write-counts                       
 The first two with `--jobs 16`, the last with 8, on a busy PC. Since 2026-12-27 the group `same-view` (2 minutes with `windows-checked`) sets the time of the whole suite.
 
 **Slow runs** (`"slow": true` in the table) are left out, with a line that says so, unless `--slow` is given: once a day, not before every merge. Today these are recorded games
-(`recorded-game-*`, #1827, #1934; seven games, two of them not slow, take 4 minutes together with two jobs, the four long ones of `parity-player` about 25; the two of `player-rest-G`, the prepared events and finds come on top) and the three `same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen.
+(`recorded-game-*`, #1827, #1934, #2102; seven games, two of them not slow, take 4 minutes together with two jobs, the four long ones of `parity-player` about 25; the two of `player-rest-G`, the prepared events, finds and orders come on top) and the three `same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen.
 Those three take 6 minutes with `windows-checked` and three jobs:
 
 ```
