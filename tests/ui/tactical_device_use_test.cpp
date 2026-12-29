@@ -3,6 +3,8 @@
 // The frames of special devices at work, of the cloak and of the teleporter, without any game data.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "../sim/tactical_cases.inc"
@@ -215,4 +217,39 @@ TEST_CASE("battle pace: the place between leaves out half of what the fast anima
     const sim::TacticalEvent towing = device(sim::kWeaponSlowing);
     CHECK(count(towing, fast, false) == count(towing, normal, false));
     CHECK(count(towing, normal, true) == count(towing, normal, false));
+}
+
+TEST_CASE("battle pace: every picture story has a length between at the place between (#2427)", "[ui][tactical]") {
+    const sim::TacticalState normal = battle();
+    sim::TacticalState fast = normal;
+    fast.super_fast = 1;
+    const auto count = [](const sim::TacticalEvent& event, const sim::TacticalState& s, bool half) {
+        ui::TacticalPlayer player{[](const sim::TacticalState& state) {
+            return ui::tactical_setup_from_state(state, state.combat.attacker_player);
+        }};
+        player.set_half_pace(half);
+        player.record(event, s);
+        return player.size();
+    };
+    const std::vector<std::pair<std::string, sim::TacticalEvent>> stories{
+        {"cloak", {.kind = Kind::cloak, .ship = kShip, .target = -1, .roll = 1}},
+        {"teleport", {.kind = Kind::teleport, .ship = kShip, .x = 100, .y = 100, .x2 = 340, .y2 = 100}},
+        {"retreat", {.kind = Kind::leave, .ship = kShip, .x = 100, .y = 100, .centre = 10}},
+        {"break-up", {.kind = Kind::break_up, .ship = kShip, .x = 100, .y = 100}},
+        {"bombs",
+         {.kind = Kind::bombs,
+          .ship = kShip,
+          .target = 0,
+          .x = 400,
+          .y = 300,
+          .x2 = 160,
+          .y2 = 300,
+          .centre2 = 40,
+          .weapon = 21}}};
+    for (const auto& [name, event] : stories) {
+        const std::size_t slow = count(event, normal, false), half = count(event, normal, true);
+        INFO(name << ": " << slow << ", " << half << ", " << count(event, fast, false));
+        CHECK(half < slow);
+        CHECK(count(event, fast, false) < half);
+    }
 }

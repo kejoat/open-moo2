@@ -92,6 +92,7 @@ public:
     [[nodiscard]] bool enabled() const noexcept { return on_; }
     // Remake (#2427): leave out half of what the fast animations leave out (sim::shown_at_half_pace).
     void set_half_pace(bool on) noexcept { half_pace_ = on; }
+    [[nodiscard]] bool half_pace() const noexcept { return half_pace_; }
     // The screen's tick when nothing is queued; the frames count on from it.
     void set_tick(std::int32_t tick) {
         if (frames_.empty()) {
