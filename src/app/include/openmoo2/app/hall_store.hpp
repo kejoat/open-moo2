@@ -9,10 +9,12 @@
 // file beside it. The Remake's begins once as a copy of the HOF.M2 that is there then, or empty when there is none.
 // That is done by whoever comes first: the Remake when it reads its table, Classic before it writes its own. The
 // Remake's file says that it is done; when it could not be made, the next one tries again.
+//
+// Whoever changes a table holds its folder meanwhile (core/folder_lock.hpp) and enters the score in the table that is
+// there then, so of two games that end at the same time both scores stay (#2174).
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <span>
 #include <string_view>
 #include <vector>
 
@@ -53,8 +55,42 @@ void write_first_hall(const std::filesystem::path& file, const sim::HallOfFame& 
 // the Remake is made (above).
 [[nodiscard]] LoadedHall load_hall(const std::filesystem::path& file,
                                    const std::optional<sim::HallOfFame>& when_missing = std::nullopt);
-// Writes the table, which has the scores already; when it could not be read before, it is read again and the scores are
-// entered then. False = not saved, and the file is as it was; the log says why.
-[[nodiscard]] bool save_hall(const std::filesystem::path& file, LoadedHall loaded, std::span<const HallScore> scores);
+
+// The hall of fame while a game ends: each score goes into the file at the moment its page asks for it, not before.
+// Without a file the table lives as long as this object.
+class HallAtTheEnd {
+public:
+    explicit HallAtTheEnd(std::filesystem::path file, std::optional<sim::HallOfFame> when_missing = std::nullopt);
+
+    // A score page opens. Without a file the original writes its made-up table at that moment (`when_missing`,
+    // Classic).
+    void page_opens();
+    // Enters the score in the table as it is in the file now, and writes it. When that cannot be done the pages show
+    // the score all the same, and it is tried again with the next one.
+    sim::HallOfFame::Outcome enter(const HallScore& score);
+    // The two halves of it, as Classic does it: the score gets its place, and the file has it only after save().
+    sim::HallOfFame::Outcome place(const HallScore& score);
+    sim::HallOfFame::Outcome save();
+    // Tries once more what could not be written. False = not saved, and the file is as it was; the log says why.
+    [[nodiscard]] bool finish();
+
+    [[nodiscard]] const sim::HallOfFame& hall() const noexcept { return hall_; }  // for the page of the table
+    [[nodiscard]] const std::filesystem::path& damaged() const noexcept { return damaged_; }  // that was no table
+    // The file a score could not get into: the Remake's first score waits for the HOF.M2 it is copied from.
+    [[nodiscard]] const std::filesystem::path& in_the_way() const noexcept { return in_the_way_; }
+
+private:
+    void enter_waiting(bool write);
+
+    std::filesystem::path file_;
+    std::optional<sim::HallOfFame> when_missing_;
+    bool made_here_ = false;  // the file holds the made-up table, written by page_opens
+    sim::HallOfFame hall_{};
+    sim::HallOfFame::Outcome last_{};   // of the score entered last
+    std::vector<HallScore> waiting_{};  // not in the file yet
+    std::size_t shown_ = 0;             // so many of them stand in hall_
+    std::filesystem::path damaged_{};
+    std::filesystem::path in_the_way_{};
+};
 
 }  // namespace openmoo2::app

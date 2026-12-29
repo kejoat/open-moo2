@@ -159,8 +159,13 @@ void older_settings_row(const fs::path& dir) {
 void hall_row(const fs::path& dir) {
     const app::HallScore score{.entry = {.leader = "One", .score = 100, .race_name = "Made up"}};
     const fs::path own = dir / app::kRemakeHallName, shared = dir / app::kClassicHallName;
+    const auto finish = [&] {
+        app::HallAtTheEnd end(own);
+        (void)end.enter(score);
+        return end.finish();
+    };
     CHECK(app::load_hall(own).damaged.empty());  // missing: made empty
-    REQUIRE(app::save_hall(own, app::load_hall(own), std::vector{score}));
+    REQUIRE(finish());
     CHECK(app::load_hall(own).damaged.empty());
     {
         const test::HeldFile held(own);
@@ -171,7 +176,7 @@ void hall_row(const fs::path& dir) {
     const std::string whole = read(own);
     put(own, whole.substr(0, whole.size() / 2));
     CHECK(app::load_hall(own).damaged == own);
-    REQUIRE(app::save_hall(own, app::load_hall(own), std::vector{score}));
+    REQUIRE(finish());
     CHECK(app::load_hall(own).damaged.empty());
     CHECK(read(dir / "HOF-REMAKE-old.M2") == whole.substr(0, whole.size() / 2));
     put_large(own, std::uint64_t{2} * kSmallFile);

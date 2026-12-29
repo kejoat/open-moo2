@@ -6,6 +6,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -39,6 +40,13 @@ LoadedHall read_hall(const std::filesystem::path& file) {
     return out;
 }
 
+// The folder of the table, made when it is not there: nobody can hold one that is missing.
+std::filesystem::path ready_folder(const std::filesystem::path& file) {
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    return file.parent_path();
+}
+
 bool is_missing(const std::filesystem::path& file) {
     std::error_code ec;
     return std::filesystem::status(file, ec).type() == std::filesystem::file_type::not_found;
@@ -57,8 +65,7 @@ LoadedHall make_remake_hall(const std::filesystem::path& file) {
     const std::vector<std::uint8_t> bytes = out.known ? *out.known : out.hall.serialize();
     const bool copied = out.known.has_value();
     out.known.reset();  // nothing stands in the Remake's file yet
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
+    (void)ready_folder(file);
     if (const auto problem = create_file(file, bytes)) {
         OPENMOO2_LOG_WARN("app", "hall of fame: '{}' could not be made: {}", log::path_str(file),
                           file_problem_text(*problem, bytes.size()));
@@ -102,6 +109,10 @@ void write_first_hall(const std::filesystem::path& file, const sim::HallOfFame& 
     if (!wants_first_hall(file)) {
         return;
     }
+    const FolderLock lock(ready_folder(file));  // no other program enters a score between the look and the write
+    if (!wants_first_hall(file)) {
+        return;
+    }
     if (!remake_has_its_own(file)) {
         OPENMOO2_LOG_WARN("app", "hall of fame: '{}' is not written yet, the Remake has no table of its own",
                           log::path_str(file));
@@ -133,35 +144,104 @@ LoadedHall load_hall(const std::filesystem::path& file, const std::optional<sim:
     return read_hall(file);
 }
 
-bool save_hall(const std::filesystem::path& file, LoadedHall loaded, std::span<const HallScore> scores) {
-    if (file.empty()) {
-        return true;
+HallAtTheEnd::HallAtTheEnd(std::filesystem::path file, std::optional<sim::HallOfFame> when_missing)
+    : file_(std::move(file)), when_missing_(std::move(when_missing)) {
+    if (file_.empty() && when_missing_) {
+        hall_ = *when_missing_;
     }
-    if (loaded.unread) {  // the screens had to do without it: once more
-        loaded = load_hall(file);
-        if (loaded.unread) {
-            OPENMOO2_LOG_WARN("app", "hall of fame: '{}' cannot be read, the scores are not entered",
-                              log::path_str(file));
-            return false;
-        }
-        for (const HallScore& score : scores) {
-            (void)loaded.hall.insert(score.entry, score.cheated);
-        }
+}
+
+void HallAtTheEnd::page_opens() {
+    if (file_.empty() || !when_missing_ || !is_missing(file_)) {
+        return;
     }
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
-    if (file.filename() == kClassicHallName) {
+    write_first_hall(file_, *when_missing_);
+    made_here_ = !is_missing(file_);
+}
+
+sim::HallOfFame::Outcome HallAtTheEnd::enter(const HallScore& score) {
+    waiting_.push_back(score);
+    return save();
+}
+
+sim::HallOfFame::Outcome HallAtTheEnd::place(const HallScore& score) {
+    waiting_.push_back(score);
+    enter_waiting(false);
+    return last_;
+}
+
+sim::HallOfFame::Outcome HallAtTheEnd::save() {
+    if (!waiting_.empty()) {
+        enter_waiting(true);
+    }
+    return last_;
+}
+
+bool HallAtTheEnd::finish() {
+    (void)save();
+    return waiting_.empty();
+}
+
+// Reads the table and enters every score that waits; `write`: also in the file, while no other program does the same.
+void HallAtTheEnd::enter_waiting(bool write) {
+    // Those the page does not show yet, in the table as far as it is known here.
+    const auto show_waiting = [this] {
+        for (; shown_ < waiting_.size(); ++shown_) {
+            last_ = hall_.insert(waiting_[shown_].entry, waiting_[shown_].cheated);
+        }
+    };
+    const auto all_done = [this] {
+        waiting_.clear();
+        shown_ = 0;
+    };
+    if (file_.empty()) {
+        show_waiting();
+        all_done();
+        return;
+    }
+    const FolderLock lock(ready_folder(file_));
+    LoadedHall loaded = load_hall(file_, when_missing_);
+    if (!loaded.damaged.empty()) {
+        damaged_ = loaded.damaged;
+    }
+    if (loaded.unread) {
+        OPENMOO2_LOG_WARN("app", "hall of fame: '{}' cannot be read, the score is not entered",
+                          log::path_str(loaded.held));
+        in_the_way_ = std::move(loaded.held);
+        show_waiting();
+        return;
+    }
+    // Only a load sorts the original's table, so the first score drops the entry that was made first, the best one.
+    if (made_here_ && loaded.known == when_missing_->serialize()) {
+        loaded.hall = *when_missing_;
+    }
+    hall_ = std::move(loaded.hall);
+    bool changed = !loaded.known;  // a table is made where none is
+    for (const HallScore& score : waiting_) {
+        last_ = hall_.insert(score.entry, score.cheated);
+        changed = changed || last_.inserted;
+    }
+    shown_ = waiting_.size();
+    if (!write) {
+        return;
+    }
+    if (!changed) {
+        all_done();
+        return;
+    }
+    if (file_.filename() == kClassicHallName) {
         // When it fails the score is written all the same: it is better in both tables later than lost.
-        (void)remake_has_its_own(file);
+        (void)remake_has_its_own(file_);
     }
-    OPENMOO2_LOG_DEBUG("app", "writing the hall of fame to {}", log::path_str(file));
-    const std::vector<std::uint8_t> bytes = loaded.hall.serialize();
-    if (const auto problem = replace_known_file(file, loaded.known, bytes, kPatience)) {
-        OPENMOO2_LOG_WARN("app", "hall of fame: '{}': {}", log::path_str(file),
+    OPENMOO2_LOG_DEBUG("app", "writing the hall of fame to {}", log::path_str(file_));
+    const std::vector<std::uint8_t> bytes = hall_.serialize();
+    if (const auto problem = replace_known_file(file_, loaded.known, bytes, kPatience)) {
+        OPENMOO2_LOG_WARN("app", "hall of fame: '{}': {}", log::path_str(file_),
                           file_problem_text(*problem, bytes.size()));
-        return false;
+        in_the_way_ = file_;
+        return;
     }
-    return true;
+    all_done();
 }
 
 }  // namespace openmoo2::app

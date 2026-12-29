@@ -569,6 +569,9 @@ Transition ScoreScreen::handle(const InputEvent& event) {
     if (!goes_on(event, keys_, message_open_)) {
         return Transition::stay();
     }
+    if (enter_) {
+        message_ = std::exchange(enter_, {})();
+    }
     if (!message_.empty() && !message_open_) {
         OPENMOO2_LOG_DEBUG("ui", "score screen: message box opened");
         message_open_ = true;

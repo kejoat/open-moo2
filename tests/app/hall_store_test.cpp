@@ -4,11 +4,16 @@
 #include "openmoo2/app/hall_store.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <barrier>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../held_file.hpp"
@@ -25,10 +30,11 @@ app::HallScore score(const std::string& leader, std::int16_t points) {
 }
 
 // The table after a game with this score, as the end of a game does it.
-bool finish_game(const fs::path& file, const app::HallScore& s) {
-    app::LoadedHall loaded = app::load_hall(file);
-    (void)loaded.hall.insert(s.entry, s.cheated);
-    return app::save_hall(file, std::move(loaded), std::vector{s});
+bool finish_game(const fs::path& file, const app::HallScore& s,
+                 const std::optional<sim::HallOfFame>& when_missing = std::nullopt) {
+    app::HallAtTheEnd end(file, when_missing);
+    (void)end.enter(s);
+    return end.finish();
 }
 
 bool has(const fs::path& file, const std::string& leader) {
@@ -52,18 +58,20 @@ TEST_CASE("hall of fame: a table another program holds keeps its entries (#1113)
     const fs::path file = app::hall_file_in(dir, false);
     REQUIRE(finish_game(file, score("First", 100)));
     const std::string before = read(file);
-    app::LoadedHall at_the_end;
+    app::HallAtTheEnd at_the_end(file, sim::HallOfFame{});
     {
         test::HeldFile held(file);
         if (!held.holds()) {
             SKIP("this user may read everything");
         }
-        at_the_end = app::load_hall(file, sim::HallOfFame{});
-        CHECK(at_the_end.unread);
-        CHECK_FALSE(at_the_end.known);
-        // Held to the end: not saved, and nothing is lost.
-        (void)at_the_end.hall.insert(score("Second", 200).entry);
-        CHECK_FALSE(app::save_hall(file, at_the_end, std::vector{score("Second", 200)}));
+        CHECK(app::load_hall(file).unread);
+        // Held to the end: not saved, nothing is lost, and the page shows the score all the same.
+        CHECK(at_the_end.enter(score("Second", 200)).inserted);
+        CHECK(at_the_end.hall().best_score() == 200);
+        CHECK(at_the_end.save().inserted);
+        CHECK(std::ranges::count(at_the_end.hall().entries, std::string{"Second"}, &sim::HallEntry::leader) == 1);
+        CHECK_FALSE(at_the_end.finish());
+        CHECK(at_the_end.in_the_way() == file);
     }
     CHECK(read(file) == before);
     CHECK(files_in(dir) == 1);
@@ -71,7 +79,7 @@ TEST_CASE("hall of fame: a table another program holds keeps its entries (#1113)
     {
         test::HeldFile held(file);
         const test::LetGoAtFirstWait let_go(held);
-        CHECK(app::save_hall(file, at_the_end, std::vector{score("Second", 200)}));
+        CHECK(at_the_end.finish());
         CHECK(let_go.waits() >= 1);
     }
     CHECK(has(file, "First"));
@@ -96,19 +104,105 @@ TEST_CASE("hall of fame: a damaged table is kept beside the new one, a full disk
         CHECK(read(file) == before);
         CHECK(files_in(dir) == 2);
     }
-    // A second program has entered a score since this one read the table: that table is kept, too.
-    app::LoadedHall first = app::load_hall(file);
+    // A second program has entered a score since the game here ended: both stay (#2174).
+    app::HallAtTheEnd here(file);
     REQUIRE(finish_game(file, score("Other", 300)));
-    const std::string others = read(file);
-    (void)first.hall.insert(score("Second", 200).entry);
-    CHECK(app::save_hall(file, std::move(first), std::vector{score("Second", 200)}));
-    CHECK(read(dir / "HOF-REMAKE-old-2.M2") == others);
+    CHECK(here.enter(score("Second", 200)).message == sim::HallMessage::good);  // the other one is the best
+    CHECK(here.finish());
+    CHECK(has(file, "First"));
+    CHECK(has(file, "Other"));
+    CHECK(has(file, "Second"));
+    CHECK(files_in(dir) == 2);  // nothing had to be put aside
     // Missing: Classic's filled table counts, or none.
     sim::HallOfFame filled;
     (void)filled.insert(score("Filled", 5).entry);
     CHECK(app::load_hall(dir / "none.M2", filled).hall.entries == filled.entries);
     CHECK_FALSE(app::load_hall(dir / "none.M2").unread);
-    CHECK(app::save_hall({}, {}, {}));
+}
+
+TEST_CASE("hall of fame: every score stays when several programs end a game at the same time (#2174)",
+          "[app][hall][threads]") {
+    const fs::path dir = test::unique_root("hall-together");
+    fs::create_directories(dir);
+    const fs::path file = app::hall_file_in(dir, false);
+    constexpr int kPrograms = 5, kGames = 2;  // ten places
+    std::barrier start(kPrograms);
+    std::atomic<int> saved{0};
+    std::vector<std::thread> programs;
+    for (int p = 0; p < kPrograms; ++p) {
+        programs.emplace_back([&, p] {
+            app::HallAtTheEnd end(file);
+            start.arrive_and_wait();  // all of them know the same table
+            for (int g = 0; g < kGames; ++g) {
+                (void)end.enter(score(std::format("P{}G{}", p, g), static_cast<std::int16_t>(100 + 10 * p + g)));
+                saved += end.finish() ? 1 : 0;
+            }
+        });
+    }
+    std::ranges::for_each(programs, &std::thread::join);
+    CHECK(saved == kPrograms * kGames);
+    for (int p = 0; p < kPrograms; ++p) {
+        for (int g = 0; g < kGames; ++g) {
+            INFO("program " << p << ", game " << g);
+            CHECK(has(file, std::format("P{}G{}", p, g)));
+        }
+    }
+    CHECK(files_in(dir) == 1);
+}
+
+TEST_CASE("hall of fame: the end of a game reaches the file with the score, not before (#2180)", "[app][hall]") {
+    const fs::path dir = test::unique_root("hall-when");
+    fs::create_directories(dir);
+    const fs::path file = app::hall_file_in(dir, false);
+    app::HallAtTheEnd end(file);
+    CHECK(files_in(dir) == 0);
+    CHECK(end.enter(score("First", 300)).message == sim::HallMessage::best);
+    CHECK(has(file, "First"));
+    CHECK_FALSE(has(file, "Second"));
+    CHECK(end.enter(score("Second", 200)).message == sim::HallMessage::good);
+    CHECK(has(file, "Second"));
+    // In two steps, as Classic: the place first, the file with the second.
+    CHECK(end.place(score("Third", 250)).message == sim::HallMessage::good);
+    CHECK(end.hall().entries[8].leader == "Third");
+    CHECK_FALSE(has(file, "Third"));
+    CHECK(end.save().place == 8);
+    CHECK(has(file, "Third"));
+    CHECK(std::ranges::count(end.hall().entries, std::string{"Third"}, &sim::HallEntry::leader) == 1);
+    // After a cheat code, and with a score below them all, the file stays as it is.
+    const std::string before = read(file);
+    const app::HallScore cheat{.entry = score("Cheat", 900).entry, .cheated = true};
+    CHECK(end.enter(cheat).message == sim::HallMessage::cheated);
+    CHECK(end.enter(score("Low", -5)).message == sim::HallMessage::none);
+    CHECK(read(file) == before);
+    CHECK(end.finish());
+    // Classic without a file (seen in the original 2026-12-29): the made-up table is written when the page opens, and
+    // the first score takes the place of its best entry. One that was there before loses its lowest.
+    sim::HallOfFame made_up;
+    for (std::size_t i = 0; i < sim::kHallEntries; ++i) {
+        made_up.entries.at(i) = score(std::format("Made {}", i), static_cast<std::int16_t>(1000 - 50 * i)).entry;
+    }
+    const fs::path classic = app::hall_file_in(dir, true);
+    for (const bool there : {false, true}) {
+        INFO("the table is there before the game ends: " << there);
+        fs::remove(classic);
+        if (there) {
+            app::write_first_hall(classic, made_up);
+        }
+        app::HallAtTheEnd game(classic, made_up);
+        CHECK(fs::exists(classic) == there);
+        game.page_opens();
+        CHECK(read(classic).size() == sim::kHallFileBytes);
+        CHECK(has(classic, "Made 0"));
+        CHECK(game.enter(score("Classic", 700)).inserted);
+        CHECK(has(classic, "Classic"));
+        CHECK(has(classic, "Made 0") == there);
+        CHECK(has(classic, "Made 9") != there);
+    }
+    // Without a file the table lives as long as the end of the game.
+    app::HallAtTheEnd memory({});
+    CHECK(memory.enter(score("First", 300)).message == sim::HallMessage::best);
+    CHECK(memory.enter(score("Second", 200)).message == sim::HallMessage::good);
+    CHECK(memory.finish());
 }
 
 TEST_CASE("hall of fame: the table both modes shared is copied once to the Remake, then each has its own (#1313)",
@@ -167,10 +261,7 @@ TEST_CASE("hall of fame: the made-up entries of Classic never come into the Rema
         CHECK(read(classic) == first);
     }
     SECTION("a game of Classic") {
-        app::LoadedHall loaded = app::load_hall(classic, made_up);
-        const app::HallScore s = score("In Classic", 300);
-        (void)loaded.hall.insert(s.entry);
-        REQUIRE(app::save_hall(classic, std::move(loaded), std::vector{s}));
+        REQUIRE(finish_game(classic, score("In Classic", 300), made_up));
         CHECK(has(classic, "Made up"));
     }
     CHECK(read(remake).size() == 452);
@@ -202,33 +293,33 @@ TEST_CASE("hall of fame: a copy that fails loses nothing and is tried again (#13
         CHECK(fs::exists(remake));
     }
     SECTION("the first score of the Remake is written with the whole copy") {
-        app::LoadedHall loaded;
+        app::HallAtTheEnd end(remake);
         {
             const DiskFullAfter disk(10);
-            loaded = app::load_hall(remake);
+            CHECK(end.enter(score("In the Remake", 200)).inserted);
+            CHECK_FALSE(fs::exists(remake));
         }
-        const app::HallScore s = score("In the Remake", 200);
-        (void)loaded.hall.insert(s.entry);
-        REQUIRE(app::save_hall(remake, std::move(loaded), std::vector{s}));
+        REQUIRE(end.finish());
         CHECK(has(remake, "Shared"));
         CHECK(has(remake, "In the Remake"));
         CHECK(files_in(dir) == 2);
     }
     SECTION("another program holds the table") {
-        app::LoadedHall loaded;
-        const app::HallScore s = score("In the Remake", 200);
+        app::HallAtTheEnd end(remake);
         {
             test::HeldFile held(classic);
             if (!held.holds()) {
                 SKIP("this user may read everything");
             }
-            loaded = app::load_hall(remake);
+            const app::LoadedHall loaded = app::load_hall(remake);
             CHECK(loaded.unread);
             CHECK(loaded.held == classic);  // the file the player is told of
+            CHECK(end.enter(score("In the Remake", 200)).inserted);
+            CHECK_FALSE(end.finish());
+            CHECK(end.in_the_way() == classic);
             CHECK_FALSE(fs::exists(remake));
-            CHECK_FALSE(app::save_hall(remake, loaded, std::vector{s}));
         }
-        REQUIRE(app::save_hall(remake, std::move(loaded), std::vector{s}));
+        REQUIRE(end.finish());
         CHECK(has(remake, "Shared"));
         CHECK(has(remake, "In the Remake"));
     }
