@@ -561,6 +561,11 @@ const std::string& Window::renderer_name() const noexcept {
     return impl_->renderer_name;
 }
 
+// SDL keeps the events in its queue.
+void Window::answer_system() {
+    SDL_PumpEvents();
+}
+
 // SDL's events as the program's own.
 std::vector<Event> Window::poll_events() {
     std::vector<Event> events;

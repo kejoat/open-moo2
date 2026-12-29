@@ -4,8 +4,11 @@
 // game stays as it was, and the next try works when the file is back. Made-up data; the [data] test takes files away
 // from a copy of the player's own (MOO2_LBX_DIR), below local/tmp of this checkout.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -174,6 +177,36 @@ TEST_CASE("app: a turn does not run without a file it reads, and runs when it is
             CHECK(again.empty());
             CHECK((bytes_of_game(g.session) == expected));
         }
+    }
+}
+
+TEST_CASE("app: the window gets its moments while a longer turn runs, in the Remake only (#2121)", "[app][turn]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool remake = mode == save::SidecarMode::modern;
+        INFO((remake ? "remake" : "classic"));
+        std::array<save::Bytes, 2> games;
+        for (const bool slow : {false, true}) {
+            Game g;
+            setup(g, "openmoo2-busy-turn");
+            g.session.program_mode = g.session.game_mode = mode;
+            load(g);
+            const auto before = g.session.save;
+            int moments = 0;
+            bool over = false;
+            g.session.test_turn_time = std::chrono::milliseconds{slow ? 900 : 0};
+            g.session.while_turn_runs = [&](const std::function<bool()>& until_it_stands) {
+                if (++moments == 3) {  // the system ends the program: what has to wait for the turn
+                    over = until_it_stands();
+                    CHECK(g.session.save != before);
+                }
+            };
+            (void)app::turn_button(g.session, "game");
+            CHECK(g.session.stood_still);
+            CHECK(moments == (slow && remake ? 3 : 0));
+            CHECK(over == (slow && remake));
+            games.at(slow ? 1 : 0) = bytes_of_game(g.session);
+        }
+        CHECK((games[0] == games[1]));
     }
 }
 

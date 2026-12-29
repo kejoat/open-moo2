@@ -166,6 +166,10 @@ public:
     // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
     [[nodiscard]] std::vector<Event> poll_events();
 
+    // While the program works on something longer: tells the system that it lives. What the player does meanwhile waits
+    // for the next poll_events(); only the end of the Windows session is told at once (on_session_end).
+    void answer_system();
+
     // Whether a Shift key is held down now, while this window gets the keys.
     [[nodiscard]] bool shift_held() const noexcept;
 

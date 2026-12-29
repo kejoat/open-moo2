@@ -5,6 +5,7 @@
 #include "turn_run.hpp"
 
 #include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -96,6 +97,9 @@ public:
 
     // The turn starts with the first wait(). A loaded game brings the record of the turn it was saved in.
     explicit TurnWorker(Session& session) : session_(session) {
+        if (session.program_is_remake()) {
+            meanwhile_ = session.while_turn_runs;
+        }
         if (session.turn && session.turn->again) {
             record_ = session.turn;
         } else {
@@ -146,7 +150,7 @@ public:
             cv_.notify_all();
         }
         session_.stood_still = session_.stood_still || state_ == State::running;
-        cv_.wait(lock, [this] { return state_ != State::running; });
+        wait_for_turn(lock);
         if (state_ == State::done) {
             forget_record();
         }
@@ -229,6 +233,26 @@ public:
     [[nodiscard]] std::shared_ptr<TurnRecord> kept() const { return kept_; }
 
 private:
+    // Blocks while the turn's thread works. In the Remake the window gets its moments in between: the lock is open
+    // then, and what runs there touches nothing of the session.
+    void wait_for_turn(std::unique_lock<std::mutex>& lock) {
+        const auto stands = [this] { return state_ != State::running; };
+        if (!meanwhile_) {
+            cv_.wait(lock, stands);
+            return;
+        }
+        const std::function<bool()> until_it_stands = [this, &stands] {
+            std::unique_lock own(m_);
+            cv_.wait(own, stands);
+            return state_ == State::done;
+        };
+        for (std::chrono::milliseconds step = kBusySignAfter; !cv_.wait_for(lock, step, stands); step = kBusyStep) {
+            lock.unlock();
+            meanwhile_(until_it_stands);
+            lock.lock();
+        }
+    }
+
     // The rules and switches the whole turn runs with, its battles too. Not before it starts: over a loaded game of
     // the original the player chooses the rules while this object waits already.
     void take_rules() {
@@ -320,6 +344,9 @@ private:
         try {
             if (record_->broken) {
                 throw TurnLeft{.lost = "the record of the turn is not readable"};
+            }
+            if (session_.test_turn_time.count() > 0) {
+                std::this_thread::sleep_for(session_.test_turn_time);
             }
             err = end_turn(session_, hooks);
             if (record_->missed) {

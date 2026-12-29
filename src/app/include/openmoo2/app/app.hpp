@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -183,6 +184,11 @@ struct Session {
     bool stood_still = false;
     // The same, and the player waits for what comes: the first window rests for a moment (ScreenStack::rest_window).
     bool window_rests = false;
+    // While the turn's thread works longer than a moment: called by the screen thread again and again (#2121). It reads
+    // nothing of the session, which the turn may be writing. `until_it_stands` waits for the next pause or the end of
+    // the turn and says whether it is over. Set by run() in the Remake; without it the wait is one long one.
+    std::function<void(const std::function<bool()>& until_it_stands)> while_turn_runs{};
+    std::chrono::milliseconds test_turn_time{};  // --test-slow-turn: so much longer takes every turn
     bool turn_rests = false;  // a new turn: its map takes no TURN for as long (ScreenStack::rest_turn)
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
@@ -832,6 +838,8 @@ void begin_start() noexcept;
 void note_picture_shown(bool worked_out = true) noexcept;
 // How many pictures the main loop has worked out since begin_start() (#1852).
 [[nodiscard]] std::int64_t pictures_worked_out() noexcept;
+// How often the sign that a turn is being worked out has come since then (#2121).
+[[nodiscard]] std::int64_t busy_signs_shown() noexcept;
 void note_start_failure(const std::string& text, bool by_options = false);
 
 // Entry point used by main(): parse, handle --help/--version, set up logging and crash handling, run. Exit codes: 0
