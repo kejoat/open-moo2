@@ -10,7 +10,8 @@ FLAC is the same sound in about half the size, OGG (Vorbis) about a tenth of it 
 | in a mod: `music/battle-1.wav`, `sounds/click.flac` | to pass on. Every file name stands in the lists below; each may end in `.flac` or `.ogg` instead of `.wav` |
 | in the folder `own-sounds` beside the folder of your saves: `own-sounds/music/battle-1.wav`, `own-sounds/sounds/click.wav` (Windows `%APPDATA%\OpenMOO2\own-sounds`, Linux `~/.local/share/OpenMOO2/own-sounds`, a portable copy `userdata/own-sounds`; if you chose a folder for the saves, beside that one) | for yourself, without a mod. Make the folders yourself |
 
-- Your own file wins over every mod; of two mods the lower one in the window Mods wins.
+- Your own file wins over every mod; of two mods the lower one in the window Mods wins, unless it
+  has to come first: a mod that another one needs, or names in `after`, counts before that one.
 - A sound for which there is no file stays that of the game. You need not replace all of them.
 - One file for each sound: `click.wav` and `click.flac` together are a mistake in a mod; in your own folders FLAC goes before OGG, and OGG before WAV.
 - **When it counts:** at once when you close the window Mods, also in a running game; sounds are never part of a save. A new file in your own
@@ -38,9 +39,11 @@ openmoo2-tool mod sounds            all names
 openmoo2-tool mod check my-mod      which files count, how long they are, and what is wrong
 ```
 
-In a mod a damaged file, or one of another kind, is a mistake, and nothing of the mod counts until it is repaired. A file with an unknown name is
-only left out with a note. In your own folders each file stands for itself: one that cannot be played is left out, the game says so once, and you hear
-the game's own sound.
+In a mod a file whose beginning is damaged, or one of another kind, is a mistake, and nothing of the mod counts until it is repaired. Damage further
+inside is found by `mod check`, which reads the whole file; the game notices it only when it plays the file, then you hear the game's own sound and the
+rest of the mod counts. A file with an unknown name is only left out with a note. In your own folders each file stands for itself: one that cannot be
+played is left out, the game says so once, and you hear the game's own sound. That holds too for a file of yours that turns out to be damaged while it is
+played: no other file of yours or of a mod takes its place until it is repaired or removed.
 
 Make the file of the mod with `mod pack`: it leaves the sounds as they are. Another zip program packs them, and then a long piece begins a second or two later.
 
