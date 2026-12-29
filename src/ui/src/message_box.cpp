@@ -361,10 +361,10 @@ NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
     OPENMOO2_LOG_DEBUG("ui", "message box opens ({} characters of the game's text)", text_.size());
 }
 
-// Any key or left click closes.
+// Any key or left click closes; in Classic the right button as well (seen in the original on both kinds, #2437).
 Transition NoticeBoxScreen::handle(const InputEvent& event) {
-    if (event.type == InputEvent::Type::key_down ||
-        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+    const bool button = event.button == MouseButton::left || (event.button == MouseButton::right && !remake_input());
+    if (event.type == InputEvent::Type::key_down || (event.type == InputEvent::Type::mouse_down && button)) {
         OPENMOO2_LOG_DEBUG("ui", "notice box: closed");
         if (const auto on_close = std::exchange(on_close_, nullptr)) {
             on_close();
