@@ -77,7 +77,9 @@ recommended fix.diplomacy.human_exchange_list
 recommended fix.diplomacy.joint_war_price
 recommended fix.diplomacy.only_own_goods
 recommended fix.diplomacy.outdated_requests
+recommended fix.diplomacy.person_after_computer
 recommended fix.diplomacy.relation_overflow
+recommended fix.diplomacy.right_names
 recommended fix.diplomacy.spy_truce_pair
 recommended fix.diplomacy.surrender_technologies
 recommended fix.diplomacy.treaty_end_penalty
@@ -255,7 +257,9 @@ none -fix.diplomacy.human_exchange_list
 none -fix.diplomacy.joint_war_price
 none -fix.diplomacy.only_own_goods
 none -fix.diplomacy.outdated_requests
+none -fix.diplomacy.person_after_computer
 none -fix.diplomacy.relation_overflow
+none -fix.diplomacy.right_names
 none -fix.diplomacy.spy_truce_pair
 none -fix.diplomacy.surrender_technologies
 none -fix.diplomacy.treaty_end_penalty

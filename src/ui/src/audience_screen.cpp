@@ -41,11 +41,13 @@ constexpr std::size_t kMsgExchangeHeading = 3, kMsgExchangeQuestion = 5, kMsgExc
 constexpr std::size_t kMsgSystemDemand = 63, kMsgSystemGift = 55, kMsgMapHeading = 2;  // JIMTEXT2
 constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading = 8;  // JIMTEXT2: 8
 constexpr unsigned char kOfferMarker = 0x90;  // the counter-offer's item in a reply template
+constexpr unsigned char kStarMarker = 0x93;   // the star a refusal names, filled when the empire answers (#2401)
 constexpr std::size_t kFirstAppName = 83;     // TECHNAME: application a is string 83 + a
 constexpr std::size_t kPickPage = 11;
 constexpr std::size_t kRequestPage = 8;  // the list of an empire that offers an exchange (#2041)
 constexpr std::size_t kMsgWarAsk = 60, kMsgWarYes = 59, kMsgSurrenderAsk = 7, kMsgSurrenderYes = 6;
-constexpr int kReplyEnds = 0x82;     // "the empire has to leave": the relations are at the bottom
+constexpr int kReplyEnds = 0x82;  // "the empire has to leave": the relations are at the bottom
+constexpr int kShipsNearUs = 0x92, kColonyAttacked = 0x97;  // the refusals that name a star
 constexpr int kReplyRefusal = 0x8A;  // the plain refusal, also when the same message would be shown twice
 constexpr std::array<std::uint8_t, 5> kTreatyKinds{7, 8, 3, 1, 2};  // the treaty submenu's order
 constexpr std::array<std::uint8_t, 5> kBreakKinds{7, 8, 9, 1, 2};   // the break submenu's order
@@ -199,6 +201,9 @@ std::string fill_audience_text(std::string_view text, const sim::AudienceView& v
             case 0x90:
             case 0x95:
                 out += static_cast<char>(kOfferMarker);  // the counter-offer's item: filled when the offer is known
+                break;
+            case kStarMarker:
+                out += c;
                 break;
             default:
                 break;  // the other codes need facts the read-only scene does not have
@@ -550,7 +555,10 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             art->friendly[static_cast<int>(n)] = parsed->flag != 0;
         }
         for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
-            art->replies[static_cast<int>(n)].push_back(said(parsed->slots[k], view));
+            // In what an empire says 0x86 is a star, too; only in the header it is the race.
+            std::string text = parsed->slots[k];
+            std::ranges::replace(text, static_cast<char>(0x86), static_cast<char>(kStarMarker));
+            art->replies[static_cast<int>(n)].push_back(said(text, view));
         }
     }
     if (view.request.message != 0) {
@@ -1021,11 +1029,12 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
     } else if (number == 0 || number == shown_message_) {
         number = kReplyRefusal;  // no new message, or the one on screen again
     }
-    show_message(number, result.reply_wording);
+    show_message(number, result.reply_wording, nullptr, result.reply_star);
 }
 
-// Shows a message of the empire in the wording the generator picks; `offer` fills the item of a counter-offer.
-void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::CommandResult* offer) {
+// Shows a message of the empire in the wording the generator picks; `offer` fills the item of a counter-offer, `star`
+// the star a refusal is about.
+void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::CommandResult* offer, int star) {
     const auto it = art_->replies.find(number);
     if (it == art_->replies.end() || it->second.empty()) {
         OPENMOO2_LOG_WARN("ui", "audience: no wording for message {}, the one on screen stays", number);
@@ -1033,7 +1042,8 @@ void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::
     }
     sim::Rng rng(wording);
     const std::string& text = it->second[rng.rnd(static_cast<std::uint32_t>(it->second.size())) - 1];
-    state_.message = offer != nullptr ? with_offer(text, *offer) : text;
+    const bool about_star = number == kShipsNearUs || number == kColonyAttacked;
+    state_.message = offer != nullptr ? with_offer(text, *offer) : about_star ? with_star(text, star) : text;
     shown_message_ = number;
     note_mood(number);
     OPENMOO2_LOG_DEBUG("ui", "audience: the empire says message {} ({})", number, audience_words(number));
@@ -1183,6 +1193,20 @@ std::string AudienceScreen::with_offer(const std::string& text, const sim::Comma
             out += offer_item(offer);
         } else {
             out += c;
+        }
+    }
+    return out;
+}
+
+// Puts the star's name where the message has the star marker; nothing for no star.
+std::string AudienceScreen::with_star(const std::string& text, int star) const {
+    const auto at = static_cast<std::size_t>(star);
+    std::string out;
+    for (const char c : text) {
+        if (static_cast<unsigned char>(c) != kStarMarker) {
+            out += c;
+        } else if (star >= 0 && at < view_.star_names.size()) {
+            out += view_.star_names[at];
         }
     }
     return out;

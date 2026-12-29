@@ -444,7 +444,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.diplomacy.joint_war_price: Price for a joint war
 ##    fix.diplomacy.only_own_goods: Demands only for what you have
 ##    fix.diplomacy.outdated_requests: Requests that are out of date are dropped
+##    fix.diplomacy.person_after_computer: Treaties count whoever is listed first
 ##    fix.diplomacy.relation_overflow: Relations stop at their limits
+##    fix.diplomacy.right_names: Ambassadors name the right empire and system
 ##  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to the one who asked
 ##    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
 ##    fix.diplomacy.treaty_end_penalty: Breaking agreements costs reputation

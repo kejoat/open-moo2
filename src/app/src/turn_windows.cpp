@@ -208,6 +208,16 @@ std::string goods_text(Session& session, const sim::TurnState& state, int empire
                : std::string{};
 }
 
+}  // namespace
+
+// The date an empire names: that of the running game, with a point or, in the other languages, a comma.
+void add_message_date(const Session& session, std::int64_t stardate, sim::AudienceView& view) {
+    const std::int64_t date = stardate + date_shift(session);
+    view.facts[0x8E] = std::format("{}{}{}", date / 10, session.assets->language() == 0 ? '.' : ',', date % 10);
+}
+
+namespace {
+
 // The texts for the placeholder codes of a statement (docs/re/formats/lbx-text.md "Diplomacy decoder").
 void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView& view, int number) {
     const int empire = view.empire, viewer = view.viewer;
@@ -258,8 +268,7 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
         const std::size_t n = kFirstApplicationName + static_cast<std::size_t>(byte(0x7AF));
         view.facts[0x89] = n < (*names)->size() ? (**names)[n] : std::string{};
     }
-    const std::int64_t date = state.stardate + date_shift(session);
-    view.facts[0x8E] = std::format("{}{}{}", date / 10, session.assets->language() == 0 ? '.' : ',', date % 10);
+    add_message_date(session, state.stardate, view);
     view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
 }
 

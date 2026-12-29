@@ -94,6 +94,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
          [](const TurnRules& r) { return r.leaders.fix_traveller_survives && r.events.fix_traveller_survives; }},
         {"fix.leaders.captured_on_the_way", [](const TurnRules& r) { return r.combat.fix_captured_on_the_way; }},
         {"fix.diplomacy.outdated_requests", [](const TurnRules& r) { return r.diplomacy.fix_outdated_requests; }},
+        {"fix.diplomacy.person_after_computer", [](const TurnRules& r) { return r.diplomacy.fix_person_anywhere; }},
+        {"fix.diplomacy.right_names", [](const TurnRules& r) { return r.diplomacy.fix_right_names; }},
         {"fix.diplomacy.only_own_goods", [](const TurnRules& r) { return r.diplomacy.fix_only_own_goods; }},
         {"fix.diplomacy.growth_after_350", [](const TurnRules& r) { return r.diplomacy.fix_growth_after_350; }},
         {"fix.diplomacy.counter_overflow", [](const TurnRules& r) { return r.diplomacy.fix_counter_overflow; }},

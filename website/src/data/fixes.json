@@ -14621,6 +14621,137 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.right_names",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Ambassadors name the right empire and system",
+				"de": "Botschafter nennen das richtige Reich und System"
+			},
+			"sees": {
+				"en": "An empire at peace with you joins its ally's war against you. Its ambassador tells you that it goes to war with a third empire. Another one refuses a treaty because of your ships in a system where you have none.",
+				"de": "Ein Reich, mit dem du Frieden hast, zieht für seinen Verbündeten gegen dich in den Krieg. Sein Botschafter erzählt dir, es ziehe gegen ein drittes Reich in den Krieg. Ein anderes lehnt einen Vertrag ab, weil deine Schiffe in einem System stünden, in dem du gar keine hast."
+			},
+			"when": {
+				"en": "The empire: when the one that joins has named somebody else to you before. The system: after the first turn in which something else happened between the two of you, trade for example.",
+				"de": "Das Reich: wenn dir der neue Gegner früher schon einmal jemand anderen genannt hat. Das System: nach dem ersten Spielzug, in dem zwischen euch etwas anderes geschah, etwa Handel."
+			},
+			"right": {
+				"en": "The war is declared on you, and the system you quarrelled about was noted. The program writes the first into the wrong place and the second over.",
+				"de": "Der Krieg wird dir erklärt, und das System, um das es Streit gab, war vermerkt. Das eine schreibt das Programm an die falsche Stelle, das andere überschreibt es."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Notes your empire for the message, and keeps the system until there is a quarrel about another one. Only the words change.",
+				"de": "Vermerkt für die Nachricht dein Reich und behält das System, bis es um ein anderes Streit gibt. Nur die Worte ändern sich."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R250"
+			},
+			"issue": 2398,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2398
+				},
+				{
+					"date": "2026-12-29",
+					"event": "checked",
+					"issue": 2398,
+					"note": {
+						"en": "Played with a prepared save: the war came, and the ambassador named an empire that was at peace.",
+						"de": "Mit einem vorbereiteten Spielstand gespielt: Der Krieg kam, und der Botschafter nannte ein Reich, mit dem Frieden herrschte."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "checked",
+					"issue": 2399,
+					"note": {
+						"en": "Played with a prepared save: one turn with a trade agreement, and the refusal named the first system of the map.",
+						"de": "Mit einem vorbereiteten Spielstand gespielt: ein Spielzug mit einem Handelsvertrag, und die Absage nannte das erste System der Karte."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2398,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.diplomacy.person_after_computer",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Treaties count whoever is listed first",
+				"de": "Verträge zählen in jeder Reihenfolge"
+			},
+			"sees": {
+				"en": "You trade with an empire for many turns, or are even its ally, and it does not come to like you. One turn your alliance with it is over, and nobody has said a word.",
+				"de": "Du treibst viele Spielzüge lang Handel mit einem Reich oder bist sogar sein Verbündeter, und es mag dich trotzdem nicht lieber. Eines Spielzugs ist das Bündnis zu Ende, und niemand hat ein Wort gesagt."
+			},
+			"when": {
+				"en": "Only when a computer empire stands before you in the list of empires: in a game that goes on after somebody left and the computer plays the empire left behind. In a new game people always come first.",
+				"de": "Nur wenn ein Computerreich in der Liste der Reiche vor dir steht: in einem Spiel, das weitergeht, nachdem jemand gegangen ist und der Computer dessen Reich spielt. In einem neuen Spiel stehen echte Spieler immer vorn."
+			},
+			"right": {
+				"en": "With an empire further down the list the same treaties do improve its mood, and its alliance with you never ends that way.",
+				"de": "Bei einem Reich weiter unten in der Liste verbessern dieselben Verträge die Stimmung, und sein Bündnis mit dir endet nie auf diese Weise."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The mood of the computer empire changes wherever it stands. An empire allied with you and with your enemy keeps both alliances.",
+				"de": "Die Stimmung des Computerreichs ändert sich, wo immer es steht. Ein Reich, das mit dir und mit deinem Feind verbündet ist, behält beide Bündnisse."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R252"
+			},
+			"issue": 2400,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2400
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2400,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ai.character_picks",
 			"state": "switch",
 			"group": "ai",

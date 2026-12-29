@@ -45,6 +45,8 @@ struct ArrivalFind {
 // the viewer as they will be paid (#2135). Only what he is shown: the game itself stays as it is, and so does its
 // recording. A message that nothing is left of is read, as the window at one computer does.
 [[nodiscard]] std::shared_ptr<const save::SaveFile> with_settled_terms(Session& session);
+// Gives the scene of an empire the date its words may name: an audience, too, when it agrees to peace.
+void add_message_date(const Session& session, std::int64_t stardate, sim::AudienceView& view);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 

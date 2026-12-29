@@ -361,13 +361,14 @@ private:
     // The words of a counter-offer's item, and a message with it filled in.
     [[nodiscard]] std::string offer_item(const sim::CommandResult& offer) const;
     [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
+    [[nodiscard]] std::string with_star(const std::string& text, int star) const;
     // Sends an order and shows the reply; `ends`: the audience is over afterwards.
     void send_and_show(const sim::Command& command, bool ends);
     bool ask_human(const sim::Command& command, std::function<void(const sim::Command&)> then);
     bool ask_human_entry(const sim::Command& command, const std::vector<std::uint16_t>& choices,
                          std::function<void(int)> then);
     void show_reply(const sim::CommandResult& result);
-    void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
+    void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr, int star = -1);
     // Keys and clicks of the scene.
     Transition react(const InputEvent& event);
     // The scene of an empire that asks something (audience_request.cpp).

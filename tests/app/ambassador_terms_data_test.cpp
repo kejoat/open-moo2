@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // An ambassador names what changes hands (#2040): a saved demand or present older than the treasury is settled before
 // the audience is shown. Classic names and takes the saved sum, as the original does.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -136,5 +137,52 @@ TEST_CASE("ambassador terms: the sum named is the sum that changes hands (#2040,
         }
         CHECK(money(session, 0) == (c.message == kPresent ? mine + 80 : classic ? 0 : mine - 80));
         CHECK_FALSE(app::issue_command(session, answer).ok());  // never twice
+    }
+}
+
+TEST_CASE(
+    "ambassador terms: the answers of an audience name the year and leave room for a system (#2401, needs "
+    "MOO2_LBX_DIR)",
+    "[app][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto read = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(read.has_value());
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*read));
+    const fs::path folder = test::unique_root("ambassador-year", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(folder);
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        for (const Language language : {Language::english, Language::german}) {
+            CAPTURE(mode == save::SidecarMode::classic, language == Language::german);
+            app::Options options;
+            options.data_dir = dir;
+            options.load = content::to_utf8(made(folder, 0, 100));
+            app::Session session;
+            session.rules = rules;
+            session.game_mode = mode;
+            session.program_mode = mode;
+            session.language = language;
+            session.language_chosen = true;
+            auto map = app::open_galaxy_map(options, session);
+            INFO((map ? std::string{} : map.error()));
+            REQUIRE(map.has_value());
+            auto scene = app::open_audience_screen(session, 1);
+            INFO((scene ? std::string{} : scene.error()));
+            REQUIRE(scene.has_value());
+            const auto* audience = dynamic_cast<const ui::AudienceScreen*>(scene->get());
+            REQUIRE(audience != nullptr);
+            // The date is written as the data's language does it, whatever the program speaks.
+            const std::string year = session.assets->language() == 0 ? "3506.0" : "3506,0";
+            constexpr int kPeace = 0x87, kShipsNearUs = 0x92;
+            const auto count = [&](int message, const std::string& what) {
+                return std::ranges::count_if(audience->art().replies.at(message), [&](const std::string& words) {
+                    return words.find(what) != std::string::npos;
+                });
+            };
+            CHECK(count(kPeace, year) == 1);
+            CHECK(count(kShipsNearUs, "\x93") > 5);  // the mark the scene fills with the system of the answer
+        }
     }
 }

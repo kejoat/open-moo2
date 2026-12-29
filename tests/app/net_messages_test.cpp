@@ -70,6 +70,7 @@ app::Answer full_answer() {
     r.offer_tech = 17;
     r.offer_star = 9;
     r.offer_tribute = 10;
+    r.reply_star = 7;
     r.technologies = {{.ship = 0xFFFF, .app = 0}, {.ship = 12, .app = 44}};
     r.offer_heading = 1;
     r.reply_wording = 0xDEADBEEF;
@@ -145,6 +146,7 @@ void same_answer(const app::Answer& a, const app::Answer& b) {
     CHECK(r.offer_tech == s.offer_tech);
     CHECK(r.offer_star == s.offer_star);
     CHECK(r.offer_tribute == s.offer_tribute);
+    CHECK(r.reply_star == s.reply_star);
     CHECK(r.technologies == s.technologies);
     CHECK(r.offer_heading == s.offer_heading);
     CHECK(r.reply_wording == s.reply_wording);

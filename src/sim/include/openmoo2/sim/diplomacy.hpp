@@ -82,7 +82,7 @@ struct DipEffect {
 // The player records and the values the diplomacy code needs besides them.
 struct DiplomacyState {
     ResearchState core{};  // the player table, the player count, difficulty / stardate options, the generator
-    int mode = 0;          // 3 = every pair at total war, 1 = (ask rule, hypothesis)
+    int mode = 0;          // the council's: 3 = every pair at total war, 2 = a refused own election
     int galaxy_size = 0;   // 0 small .. 4 huge
     int flux_state = 0;    // state of the hyperspace flux event (2, 4, 6 = running)
     DiplomacyHooks hooks{};
