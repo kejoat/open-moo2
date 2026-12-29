@@ -544,6 +544,30 @@ TEST_CASE("relations: a truce the campaign keeps lasts as long as the lock (#172
     }
 }
 
+TEST_CASE("relations: the total war after a refused ruling waits for a treaty the campaign keeps (#2308)",
+          "[diplomacy][campaign]") {
+    const auto rules = with({});
+    for (const int kept : {0, 2, 4}) {  // nothing, an alliance, a war
+        CAPTURE(kept);
+        auto s = talks(3, {0});
+        RecordTable& p = s->core.players;
+        s->mode = 3;  // somebody else was elected and refused
+        treaty(p, 0, 1, kept);
+        lock_treaty(p, 0, 1, 35060 + 3);
+        Diplomacy d(*s, rules->diplomacy, rules->research);
+        for (int turn = 0; turn <= 4; ++turn) {
+            CAPTURE(turn);
+            s->core.options.stardate_x10 = 35060 + turn;
+            d.attitude_drift();
+            const bool locked = turn < 3;
+            CHECK(p.u8_of(0, dip::kTreaty, 1) == (locked ? kept : 6));
+            CHECK(p.u8_of(1, dip::kTreaty, 0) == (locked ? kept : 6));
+            CHECK(p.u8_of(0, dip::kTreaty, 2) == 6);  // nobody keeps these
+            CHECK(p.u8_of(2, dip::kTreaty, 1) == 6);
+        }
+    }
+}
+
 TEST_CASE("relations: the lasting mood stays at its limit through several wars (#1832)", "[diplomacy][fixes]") {
     for (const bool repaired : {false, true}) {
         CAPTURE(repaired);
