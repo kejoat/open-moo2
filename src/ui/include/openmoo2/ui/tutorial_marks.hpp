@@ -58,6 +58,11 @@ inline constexpr std::uint32_t kMarkPeriod = 156;  // screen ticks from bright t
 // How strong a mark is `tick` ticks after it appeared: it begins lit. Always lit with "calm pictures".
 [[nodiscard]] std::int32_t mark_level(std::uint32_t tick) noexcept;
 
+// With "calm pictures" the map does not move to a star and the star does not blink (#1010): a steady ring of light
+// round the mark at `place` says where it is (#2463). It lies behind the stars and the names. Nothing without that
+// switch.
+void draw_star_ring(NativePainter& painter, const render::Rect& place);
+
 // Draws the mark over the finished picture. `art` null: without brackets.
 void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, const TutorialMark& mark,
                         std::uint32_t tick);
