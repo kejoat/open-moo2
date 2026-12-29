@@ -18,7 +18,7 @@ usage: openmoo2-tool [--json] mod sounds
   repeatable field (75 to 82), or the check refuses the mod.
 - **`mod sounds`** lists the names of the music and the sounds that a WAV, FLAC or OGG file can take the place of ([`sounds.md`](../modding/sounds.md)). `mod check` names for each such file of a
   mod what it replaces, its length and its form; it goes through a FLAC or OGG file to its end.
-- `--rules DIR`: other rule tables than those beside the program.
+- `--rules DIR`: other rule tables than those beside the program (the folder that holds `classic-1.31`).
 
 ```
 openmoo2-tool mod check examples/mods/busy-yards

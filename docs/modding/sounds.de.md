@@ -10,7 +10,8 @@ FLAC ist derselbe Ton in etwa der halben Größe, OGG (Vorbis) braucht mit klein
 | in einem Mod: `music/battle-1.wav`, `sounds/click.flac` | zum Weitergeben. Alle Dateinamen stehen in den Listen auf der [englischen Seite](sounds.md#music), mit deutscher Erklärung; jeder darf statt auf `.wav` auf `.flac` oder `.ogg` enden |
 | im Ordner `own-sounds` neben dem Ordner deiner Spielstände: `own-sounds/music/battle-1.wav`, `own-sounds/sounds/click.wav` (Windows `%APPDATA%\OpenMOO2\own-sounds`, Linux `~/.local/share/OpenMOO2/own-sounds`, portable Version `userdata/own-sounds`; hast du selbst einen Ordner für Spielstände gewählt, neben diesem) | für dich selbst, ohne Mod. Lege die Ordner selbst an |
 
-- Deine eigene Datei gewinnt gegen jeden Mod; von zwei Mods gewinnt der untere im Fenster Mods.
+- Deine eigene Datei gewinnt gegen jeden Mod; von zwei Mods gewinnt der untere im Fenster Mods, außer er
+  muss zuerst kommen: Ein Mod, den ein anderer braucht oder in `after` nennt, gilt vor diesem.
 - Ein Ton, für den es keine Datei gibt, bleibt der des Spiels. Du musst nicht alle ersetzen.
 - Eine Datei für jeden Ton: `click.wav` und `click.flac` zusammen sind in einem Mod ein Fehler; in deinen eigenen Ordnern geht FLAC vor OGG und OGG vor WAV.
 - **Ab wann es zählt:** sofort, wenn du das Fenster Mods schließt, auch im laufenden Spiel; Töne sind nie Teil eines Spielstands. Eine neue Datei in
@@ -39,9 +40,11 @@ openmoo2-tool mod sounds            alle Namen
 openmoo2-tool mod check my-mod      welche Dateien zählen, wie lang sie sind und was falsch ist
 ```
 
-In einem Mod ist eine beschädigte Datei oder eine von anderer Art ein Fehler, und nichts an dem Mod zählt, bis er behoben ist. Eine Datei mit einem
-unbekannten Namen bleibt nur mit einem Hinweis weg. In deinen eigenen Ordnern steht jede Datei für sich: Eine, die sich nicht abspielen lässt, bleibt
-weg, das Spiel sagt es einmal, und du hörst den Ton des Spiels.
+In einem Mod ist eine Datei mit beschädigtem Anfang oder eine von anderer Art ein Fehler, und nichts an dem Mod zählt, bis er behoben ist. Schäden
+weiter hinten findet `mod check`, das die ganze Datei liest; das Spiel merkt sie erst beim Abspielen, dann hörst du den Ton des Spiels, und der Rest
+des Mods gilt. Eine Datei mit einem unbekannten Namen bleibt nur mit einem Hinweis weg. In deinen eigenen Ordnern steht jede Datei für sich: Eine, die
+sich nicht abspielen lässt, bleibt weg, das Spiel sagt es einmal, und du hörst den Ton des Spiels. Das gilt auch für eine eigene Datei, die sich erst
+beim Abspielen als beschädigt erweist: Keine andere von dir oder aus einem Mod springt ein, bis sie repariert oder entfernt ist.
 
 Baue die Datei des Mods mit `mod pack`: Es lässt die Töne, wie sie sind. Ein anderes Zip-Programm packt sie, und dann beginnt ein langes Stück ein, zwei Sekunden später.
 
