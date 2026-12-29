@@ -1626,6 +1626,9 @@ TEST_CASE("refit popup 2: a right click explains the place and never leaves (#20
             ui::InputEvent e = click(at.x, at.y);
             e.button = ui::MouseButton::right;
             stack.handle(e);
+            CHECK(stack.size() == (classic ? 1U : 2U));  // Classic: at the release (#2437)
+            e.type = ui::InputEvent::Type::mouse_up;
+            stack.handle(e);
             REQUIRE(stack.size() == 2);
             CHECK(stack.top()->name() == "titled-box");
             ui::InputEvent escape;

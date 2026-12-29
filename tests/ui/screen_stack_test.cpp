@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "openmoo2/ui/garrison_box.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
@@ -797,8 +798,10 @@ TEST_CASE("screen stack: a screen that a press on free ground opens is not press
         stack.push(std::make_unique<Opener>(log, true));
         stack.handle(mouse_at(ui::InputEvent::Type::mouse_down, {200, 150}));
         stack.handle(mouse_at(ui::InputEvent::Type::mouse_up, {200, 150}));
-        // Its button under the pointer is not clicked either: it only hears that the mouse button was let go.
-        CHECK(log.lines == std::vector<std::string>{"opener pressed", "opened released"});
+        // Its button under the pointer is not clicked either: in the Remake it only hears that the mouse button was let
+        // go; in Classic it opens with the release and hears nothing (#2437).
+        CHECK(log.lines == (original ? std::vector<std::string>{"opener pressed"}
+                                     : std::vector<std::string>{"opener pressed", "opened released"}));
     }
 }
 
@@ -1301,7 +1304,7 @@ TEST_CASE("screen stack: another button pressed while one is held takes no click
     stack.handle(series(Type::mouse_up, {105, 55}, 1, other));
     const std::size_t before = s.clicks.size();
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
-    CHECK(before == (original ? 1U : 0U));  // Classic is as it was: the first release clicks, whatever button it is
+    CHECK(before == 0);  // seen in the original with the right button, over GAME and a star (2026-12-29, #2437)
     CHECK(s.clicks.size() == 1);
 }
 
@@ -1324,12 +1327,10 @@ TEST_CASE("screen stack: a right click for help while a button is held keeps its
     stack.handle(series(Type::mouse_down, {105, 55}, 1, ui::MouseButton::right));
     stack.handle(series(Type::mouse_up, {105, 55}, 1, ui::MouseButton::right));
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
-    CHECK(opened == (original ? 1 : 0));
-    if (!original) {
-        CHECK(screen.clicks.size() == 1);
-        stack.handle(series(Type::mouse_down, {105, 55}, 1, ui::MouseButton::right));  // alone it explains
-        CHECK(opened == 1);
-    }
+    CHECK(opened == 0);
+    CHECK(screen.clicks.size() == 1);
+    stack.handle(series(Type::mouse_down, {105, 55}, 1, ui::MouseButton::right));  // alone it explains, at the press
+    CHECK(opened == 1);
 }
 
 TEST_CASE("screen stack: quick clicks count on a question that was there at the first", "[ui][screens]") {
@@ -1368,6 +1369,9 @@ public:
         return ui::Transition::stay();
     }
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return held; }
+    [[nodiscard]] ui::PressUse press_use(render::Point /*at*/, ui::MouseButton button) const override {
+        return button == ui::MouseButton::left ? ui::PressUse::own : ui::PressUse::waits;
+    }
     void draw(ui::Surface& s) override { s.fill(0); }
     bool held = false;
     int others = 0;
@@ -1386,12 +1390,12 @@ TEST_CASE("screen stack: another button during a drag does not reach the screen"
     stack.handle(series(Type::mouse_down, {50, 50}, 1));
     stack.handle(series(Type::mouse_down, {60, 60}, 1, ui::MouseButton::right));
     stack.handle(series(Type::mouse_up, {60, 60}, 1, ui::MouseButton::right));
-    CHECK(screen.others == (original ? 2 : 0));
+    CHECK(screen.others == 0);
     stack.handle(series(Type::mouse_up, {60, 60}, 1));
     // Without a drag it is the screen's again.
     stack.handle(series(Type::mouse_down, {60, 60}, 1, ui::MouseButton::right));
     stack.handle(series(Type::mouse_up, {60, 60}, 1, ui::MouseButton::right));
-    CHECK(screen.others == (original ? 4 : 2));
+    CHECK(screen.others == 2);
 }
 
 namespace {
@@ -1438,10 +1442,10 @@ TEST_CASE("screen stack: a held button that a key has changed clicks nothing", "
     key.key = ui::Key::escape;
     stack.handle(key);
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
-    CHECK(screen.clicks == (original && !gone ? 1 : 0));
+    CHECK(screen.clicks == (original ? 1 : 0));  // Classic: whatever lies there at the release
     stack.handle(series(Type::mouse_down, {105, 55}, 1));
     stack.handle(series(Type::mouse_up, {105, 55}, 1));
-    CHECK(screen.clicks == (original && !gone ? 2 : 1));
+    CHECK(screen.clicks == (original ? 2 : 1));
 }
 
 TEST_CASE("screen stack: a button held while the picture changes its size clicks nothing in the Remake (#1920)",
@@ -1458,12 +1462,12 @@ TEST_CASE("screen stack: a button held while the picture changes its size clicks
     stack.handle(mouse_at(Type::mouse_down, {125, 55}));
     stack.set_canvas({960, 540}, {});
     stack.handle(mouse_at(Type::mouse_up, {300, 200}));
-    CHECK(s.clicks.size() == (original ? 1U : 0U));
+    CHECK(s.clicks.size() == (original ? 2U : 0U));  // Classic: the one of the group, then the place itself (#2437)
     // the next press is one of the new picture
     stack.handle(mouse_at(Type::mouse_down, {105, 55}));
     stack.set_canvas({960, 540}, {});  // the same size again: nothing is forgotten
     stack.handle(mouse_at(Type::mouse_up, {105, 55}));
-    CHECK(s.clicks.size() == (original ? 2U : 1U));
+    CHECK(s.clicks.size() == (original ? 3U : 1U));
 }
 
 namespace {
@@ -1497,4 +1501,80 @@ TEST_CASE("screen stack: the right and the middle button are forgotten when the 
     stack.set_canvas({960, 540}, {});
     CHECK(screen.lost == (original ? 0 : 1));
     CHECK(stack.moves() == before + (original ? 0 : 1));
+}
+
+namespace {
+// Writes down what reaches it; its left part follows the button itself, its right part is a bar.
+class Parts final : public ui::Screen {
+public:
+    explicit Parts(std::string& log) : log_(&log) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "parts"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type != ui::InputEvent::Type::mouse_move) {
+            const char* const what = e.type == ui::InputEvent::Type::mouse_down ? "down" : "up";
+            const char button = e.button == ui::MouseButton::left    ? 'L'
+                                : e.button == ui::MouseButton::right ? 'R'
+                                                                     : 'M';
+            *log_ += what + std::string(1, button) + std::to_string(e.pos.x) + " ";
+        }
+        return ui::Transition::stay();
+    }
+    [[nodiscard]] ui::PressUse press_use(render::Point at, ui::MouseButton button) const override {
+        if (button != ui::MouseButton::left) {
+            return ui::PressUse::waits;
+        }
+        return at.x < 100 ? ui::PressUse::own : at.x > 500 ? ui::PressUse::follows : ui::PressUse::waits;
+    }
+    void draw(ui::Surface& s) override { s.fill(0); }
+
+private:
+    std::string* log_;
+};
+}  // namespace
+
+// Seen in the original on 2026-12-29 (docs/re/input-fields.md "How a click works", #2437).
+TEST_CASE("screen stack: every place of Classic waits for the release, but for what follows the button",
+          "[ui][screens][classic][clicks]") {
+    using Type = ui::InputEvent::Type;
+    using ui::MouseButton;
+    struct Step {
+        Type type;
+        std::int32_t x;
+        MouseButton button = MouseButton::left;
+    };
+    constexpr auto kDown = Type::mouse_down, kUp = Type::mouse_up, kMove = Type::mouse_move;
+    const auto played = [](bool classic, const std::vector<Step>& steps) {
+        std::string log;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<Parts>(log));
+        for (const Step& s : steps) {
+            test::mouse_part(stack, s.type, {s.x, 50}, s.button);
+        }
+        return log;
+    };
+    // Pressed and let go at another place: the click is one of that place.
+    const std::vector<Step> slid{{kDown, 200}, {kMove, 300}, {kUp, 300}};
+    CHECK(played(true, slid) == "downL300 upL300 ");
+    CHECK(played(false, slid) == "downL200 upL300 ");
+    CHECK(played(true, {{kDown, 200}}).empty());
+    // The same with the right button; the middle one is not known there.
+    const std::vector<Step> by_right{{kDown, 200, MouseButton::right}, {kMove, 300}, {kUp, 300, MouseButton::right}};
+    CHECK(played(true, by_right) == "downR300 upR300 ");
+    CHECK(played(false, by_right) == "downR200 upR300 ");
+    const std::vector<Step> by_middle{{kDown, 200, MouseButton::middle}, {kUp, 200, MouseButton::middle}};
+    CHECK(played(true, by_middle).empty());
+    CHECK(played(false, by_middle) == "downM200 upM200 ");
+    // The right button does not take the held left click away and does nothing itself.
+    CHECK(played(true, {{kDown, 200}, {kDown, 200, MouseButton::right}, {kUp, 200, MouseButton::right}, {kUp, 200}}) ==
+          "downL200 upL200 ");
+    // A ship of a fleet: marked at the press; let go elsewhere, that place is clicked, too.
+    CHECK(played(true, {{kDown, 50}}) == "downL50 ");
+    CHECK(played(true, {{kDown, 50}, {kUp, 50}}) == "downL50 upL50 ");
+    CHECK(played(true, {{kDown, 50}, {kMove, 300}, {kUp, 300}}) == "downL50 upL300 downL300 upL300 ");
+    // A bar takes the button wherever it went down, once.
+    CHECK(played(true, {{kDown, 200}, {kMove, 550}, {kMove, 560}, {kUp, 560}}) == "downL550 upL560 ");
+    CHECK(played(true, {{kDown, 50}, {kMove, 550}, {kMove, 560}, {kUp, 560}}) == "downL50 downL550 upL560 ");
+    CHECK(played(true, {{kDown, 550}, {kMove, 560}, {kUp, 560}}) == "downL550 upL560 ");
+    CHECK(played(false, {{kDown, 200}, {kMove, 550}, {kUp, 550}}) == "downL200 upL550 ");
 }

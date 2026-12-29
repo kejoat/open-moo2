@@ -331,6 +331,9 @@ TEST_CASE("classic keys: at the offer of a leader the right button opens the hel
         right.button = ui::MouseButton::right;
         right.pos = {ui::kLeaderOfferRejectField.x + 5, ui::kLeaderOfferRejectField.y + 5};
         walk.stack.handle(right);
+        CHECK(told.empty());  // Classic: at the release (#2437)
+        right.type = ui::InputEvent::Type::mouse_up;
+        walk.stack.handle(right);
         CHECK(told == (classic ? "Title: Tell Rank Name no for 30BC." : ""));
         CHECK(walk.stack.size() == (classic ? 2U : 1U));
         if (classic) {
