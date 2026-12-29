@@ -77,6 +77,33 @@ std::array<Joint, 9> joints(const LongBar& bar) {
              {kCut[5], kScreenSize.w, extra, 0, 5, none, 7, none}}};
 }
 
+// ---- the shape of the buttons ----
+
+// The dark line of each painted joint at some rows, from the left end of the bar to its right end; ZOOM stands between
+// the fourth and the fifth.
+constexpr std::array<std::int32_t, 6> kLineRows{427, 436, 445, 454, 463, 473};
+constexpr std::array<std::array<std::int32_t, kLineRows.size()>, kPaintedBar + 2> kLines{
+    {{21, 16, 12, 9, 6, 6},
+     {93, 91, 86, 84, 82, 82},
+     {166, 164, 161, 159, 158, 158},
+     {236, 236, 235, 234, 234, 233},
+     {309, 309, 308, 308, 308, 308},
+     {381, 381, 383, 383, 383, 384},
+     {454, 454, 457, 459, 460, 460},
+     {527, 528, 530, 532, 535, 535}}};
+
+// The column of a line in a row, between the measured rows on the straight way.
+std::int32_t line_at(std::size_t line, std::int32_t row) noexcept {
+    const auto& at = kLines.at(line);
+    std::size_t n = 0;
+    while (n + 2 < kLineRows.size() && row > kLineRows.at(n + 1)) {
+        ++n;
+    }
+    const std::int32_t from = kLineRows.at(n), to = kLineRows.at(n + 1);
+    const std::int32_t here = std::clamp(row, from, to);
+    return (at.at(n) * (to - here) + at.at(n + 1) * (here - from) + (to - from) / 2) / (to - from);
+}
+
 // ---- the letters ----
 
 // Where one letter ends and the next begins in a painted word, at its top and at its foot, in columns of `words_`.
@@ -297,6 +324,21 @@ std::int32_t LongBar::shift(std::int32_t x) const noexcept {
     const PaintedButton& b = kPainted.at(k);
     const std::size_t now = long_bar_place(k);
     return x < (b.left + b.right) / 2 ? left(now) - b.left : right(now) - b.right;
+}
+
+BarSpan painted_span(std::size_t painted, std::int32_t row) noexcept {
+    const std::size_t line = painted < 3 ? painted : painted + 1;
+    return {line_at(line, row) + 1, line_at(line + 1, row)};
+}
+
+BarSpan LongBar::span(std::size_t k, std::int32_t row) const noexcept {
+    // The painted line each joint of the long bar shows; ZOOM's joint has one at each side.
+    constexpr std::array<std::size_t, kLongBar + 1> kShows{0, 1, 2, 2, 3, 5, 6, 6, 7};
+    constexpr std::size_t kZoom = kBarSide;
+    const std::array<Joint, kLongBar + 1> parts = joints(*this);
+    const std::size_t left = k == kZoom ? kShows[kZoom] + 1 : kShows.at(k);
+    return {line_at(left, row) + parts.at(k).shift_at(row) + 1,
+            line_at(kShows.at(k + 1), row) + parts.at(k + 1).shift_at(row)};
 }
 
 render::Rect LongBar::field(BarButton button) const noexcept {

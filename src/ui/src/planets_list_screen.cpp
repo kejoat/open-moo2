@@ -1270,16 +1270,19 @@ std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
 }
 
 render::Rect PlanetsListScreen::planet_place(std::size_t row) const {
-    constexpr std::int32_t kHigh = 20, kLeast = 20, kBeside = 9;  // from the middle: up and down, sideways
+    constexpr std::int32_t kRoom = 4, kLeast = 20, kBeside = 9;  // above and below; from the middle sideways
     const std::int32_t cell = kNameWidth + layout_.growth[0];
-    const render::Point middle{kPlanetFieldLeft + cell / 2, kPlanetRowTop + layout_.content_delta(row) + 18};
+    const std::int32_t middle = kPlanetFieldLeft + cell / 2;
+    // The dark field between the rails of the line: as much of it above the frame as below (#2434).
+    const std::int32_t top = kPlanetFieldTop + layout_.row_delta(row);
+    const std::int32_t high = kPlanetFieldBottom - kPlanetFieldTop + layout_.row_growth(row);
     std::int32_t half = kLeast;
     if (const std::size_t at = state_.first + row; art_->fonts && at < state_.list.order.size()) {
         const std::string& name = view_.planets.at(state_.list.order[at]).name;
         const render::TextStyle style = fitted_style(*art_->fonts, {}, name, 2, 2, cell, 1);
         half = std::clamp(render::text_width(*art_->fonts, style, name) / 2 + kBeside, kLeast, cell / 2);
     }
-    return {middle.x - half, middle.y - kHigh, 2 * half + 1, 2 * kHigh + 1};
+    return {middle - half, top + kRoom, 2 * half + 1, high - 2 * kRoom};
 }
 
 namespace {

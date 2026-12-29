@@ -46,6 +46,16 @@ inline constexpr std::int32_t kBarRow = 422, kBarRows = 58;
     return button == BarButton::design ? 3 : 7;
 }
 
+// The rows of the buttons as they are painted, up to the rail below them.
+inline constexpr std::int32_t kBarButtonTop = 427, kBarButtonRows = 47;
+
+// Columns of a button in one row of the 640x480 picture, `to` behind the last one.
+struct BarSpan {
+    std::int32_t from = 0, to = 0;
+};
+// The painted columns of the original's button `painted` (0..5): its joints lean and are not part of it.
+[[nodiscard]] BarSpan painted_span(std::size_t painted, std::int32_t row) noexcept;
+
 // Where the long bar of a map `width` columns wide has its parts; rows are those of the 640x480 picture.
 struct LongBar {
     std::int32_t width = 640;
@@ -57,6 +67,8 @@ struct LongBar {
     // The joints left and right of button `k` (0..7) at the foot of the bar.
     [[nodiscard]] std::int32_t left(std::size_t k) const noexcept;
     [[nodiscard]] std::int32_t right(std::size_t k) const noexcept;
+    // The columns of button `k` (0..7) in a row, between its leaning joints.
+    [[nodiscard]] BarSpan span(std::size_t k, std::int32_t row) const noexcept;
 };
 
 // The painted bar taken apart: the plates without their words, and the words.

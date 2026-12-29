@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "keep_picture.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
@@ -118,8 +119,9 @@ constexpr std::array<Size, 3> kSizes{
 
 }  // namespace
 
-TEST_CASE("tutorial places: every frame stands exactly round what it marks (#1805, #1806, #1807, needs MOO2_LBX_DIR)",
-          "[app][campaign][tutorial][data]") {
+TEST_CASE(
+    "tutorial places: every frame stands exactly round what it marks (#1805, #1806, #1807, #2434, needs MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
     if (data_dir().empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
@@ -128,7 +130,7 @@ TEST_CASE("tutorial places: every frame stands exactly round what it marks (#180
         Play play(data_dir(), folder("tutorial-frames"), 0, 60);
         play.session.language = size.german ? Language::german : Language::english;
         play.stack.set_canvas(size.canvas);
-        int stars = 0, planets = 0, exact = 0, words = 0;
+        int stars = 0, planets = 0, exact = 0, words = 0, fields = 0;
         play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
             if (!box.mark) {
                 return;
@@ -147,6 +149,34 @@ TEST_CASE("tutorial places: every frame stands exactly round what it marks (#180
                 }
                 CHECK(nearest == 0.0);  // before #1805 it stood some pixels too high
                 ++stars;
+            } else if (top.name() == "planets-list" && box.mark->kind == Kind::planet) {
+                // The dark field round the planet: as much of it above the frame as below, at the left as at the right.
+                play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {1, 1}));
+                const ui::Surface s = plain(play);
+                const auto room = [&](render::Point at, render::Point by) {
+                    const std::uint8_t ground = s.pixels().at(at);
+                    std::int32_t n = 0;
+                    while (in_picture(s, {at.x + by.x, at.y + by.y}) &&
+                           s.pixels().at({at.x + by.x, at.y + by.y}) == ground) {
+                        at = {at.x + by.x, at.y + by.y};
+                        ++n;
+                    }
+                    return n;
+                };
+                const render::Point last{frame.x + frame.w - 1, frame.y + frame.h - 1};
+                const std::int32_t above = room({frame.x, frame.y}, {0, -1}), below = room(last, {0, 1});
+                const std::int32_t left = room({frame.x, frame.y}, {-1, 0}), right = room(last, {1, 0});
+                CAPTURE(frame.x, frame.y, frame.w, frame.h, above, below, left, right);
+                CHECK(above > 0);
+                CHECK(above == below);  // before #2434 it stood four rows too high
+                CHECK(std::abs(left - right) <= 1);
+                ++fields;
+                if (const std::string to = content::environment_variable("OPENMOO2_MARK_PICTURES"); !to.empty()) {
+                    ui::Surface whole = plain(play);
+                    play.guide->draw(whole);
+                    test::keep_picture(content::from_utf8(to) / ("tutorial-" + std::string{size.name} + ".ppm"),
+                                       whole.pixels(), whole.palette());
+                }
             } else if (top.name() == "battle-target" || top.name() == "audience") {
                 // The game lights the same thing when the pointer is on it: its brackets, or the words of the menu.
                 play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {1, 1}));
@@ -178,6 +208,7 @@ TEST_CASE("tutorial places: every frame stands exactly round what it marks (#180
         CHECK(planets == 1);
         CHECK((exact == 1 || data_dir().ends_with("-de")));
         CHECK(words == 1);
+        CHECK(fields == 1);
     }
 }
 

@@ -98,6 +98,10 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 
 - **In a list the whole line is lit,** from the left to the right edge of its list, up to the scroll bar when there is one, never over a rail
   or the next line. Is the place only a part of the line (the building of a colony, BUY, one of two keys), that part is lit once more, half as strong.
+- **The letters stand in its middle** (#2432). The original's fields often begin at the head of the letters; a click still counts there, the light lies some rows
+  higher (`MarkFields::add_line`, the build screen by the height of its font). A line goes from rail to rail, in the queue of the build screen between its two rails.
+- **A button is lit as it is painted,** not as wide as its field: the slanted plates of the map's bar from joint to joint (`MapLayout::bar_shape`, the lines of the
+  joints are measured on the painted bar and move with it), the dark plate round GAME, the plates of the report, the fleet panel and the offer of a leader (`MarkFields::parts`).
 - **In a talk** the light is as wide as the longest line of the menu, so that it covers little of the ambassador (`audience_mark_width`).
 - **Seen on every ground:** dark ground gets brighter by 8 of 63 or more, black too, pictures (a face, a planet) by three quarters of their
   own brightness, a place as small as a star twice as much. When the palette has
@@ -169,8 +173,9 @@ On the fleets screen Enter presses the mark now; it closed the screen before, as
 **Tests** for every window: from the first key to the choice with keys alone; every place can be reached; Classic does nothing and draws the
 same picture. `tests/ui/field_mark_test.cpp` has the common way, and all that may follow a press with a second one 0 to 500 ms later.
 `tests/app/press_twice_data_test.cpp` walks through the windows of the running program and does the same in each (needs the game's data);
-its "mark light" goes through a list of all windows with a list: the whole line is lit, nothing beside it, and the ground of the list does not
-go on beside the light. A new window with a list gets its line there.
+its "mark light" goes through a list of all windows with a list: the whole line is lit, nothing beside it, the letters stand in the middle of it, and the ground of the
+list does not go on beside the light. A second one walks through the windows in three sizes and compares each light with the button that a press changes in the picture; with
+`OPENMOO2_MARK_PICTURES` it also writes the pictures and all places into a folder. A new window with a list gets its line there.
 
 ## Steps, one batch each
 

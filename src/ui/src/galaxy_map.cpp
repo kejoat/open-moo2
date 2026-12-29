@@ -1945,6 +1945,17 @@ bool GalaxyMapScreen::walk_mark(MarkStep step) {
     return true;
 }
 
+const MapLayout::BarShape& GalaxyMapScreen::bar_shape(std::size_t k) const {
+    if (bar_shapes_.empty() || shapes_of_ != map_layout_) {
+        bar_shapes_.clear();
+        shapes_of_ = map_layout_;
+        for (std::size_t n = 0; n < (map_layout_.long_bar ? kLongBar : kPaintedBar); ++n) {
+            bar_shapes_.push_back(map_layout_.bar_shape(n));
+        }
+    }
+    return bar_shapes_.at(k);
+}
+
 MarkFields GalaxyMapScreen::mark_fields() const {
     MarkFields out;
     const auto button = [&](const render::Rect& field, bool works) {
@@ -1954,6 +1965,7 @@ MarkFields GalaxyMapScreen::mark_fields() const {
     };
     if (game_handler_) {
         out.begin_area();
+        out.parts.push_back({.place = out.places.size(), .area = map_layout_.place(kGamePlate)});
         button(kGameButton, true);
     }
     // The stars and fleets in sight; the others are reached with the arrows, which move the map along.
@@ -2005,17 +2017,32 @@ MarkFields GalaxyMapScreen::mark_fields() const {
             out.areas.back().up = map_layout_.place(kZoomInButton);
             out.areas.back().down = map_layout_.place(kZoomOutButton);
         }
-        button(kColoniesButton, static_cast<bool>(colonies_handler_));
-        button(kPlanetsButton, static_cast<bool>(planets_handler_));
-        button(kFleetsButton, static_cast<bool>(fleets_handler_));
+        // A click counts in an upright field inside each button, the light covers the slanted plate (#2432).
+        const auto plate = [&](const render::Rect& field, std::size_t k) {
+            const MapLayout::BarShape& shape = bar_shape(k);
+            out.parts.push_back({.place = out.places.size(),
+                                 .area = shape.area,
+                                 .keeps = shape.plate,
+                                 .keeps_at = {shape.area.x, shape.area.y},
+                                 .only = true});
+            out.add_button(field);
+        };
+        const auto painted = [&](const render::Rect& field, std::size_t k, bool works) {
+            if (works) {
+                plate(map_layout_.place(field), map_layout_.long_bar ? long_bar_place(k) : k);
+            }
+        };
+        painted(kColoniesButton, 0, static_cast<bool>(colonies_handler_));
+        painted(kPlanetsButton, 1, static_cast<bool>(planets_handler_));
+        painted(kFleetsButton, 2, static_cast<bool>(fleets_handler_));
         if (map_layout_.long_bar) {
-            out.add_button(map_layout_.bar_button(BarButton::design));
+            plate(map_layout_.bar_button(BarButton::design), long_bar_place(BarButton::design));
         }
-        button(kLeadersButton, static_cast<bool>(leaders_handler_));
-        button(kRacesButton, static_cast<bool>(diplomacy_handler_));
-        button(kInfoButton, static_cast<bool>(info_handler_));
+        painted(kLeadersButton, 3, static_cast<bool>(leaders_handler_));
+        painted(kRacesButton, 4, static_cast<bool>(diplomacy_handler_));
+        painted(kInfoButton, 5, static_cast<bool>(info_handler_));
         if (map_layout_.long_bar) {
-            out.add_button(map_layout_.bar_button(BarButton::codex));
+            plate(map_layout_.bar_button(BarButton::codex), long_bar_place(BarButton::codex));
         }
     }
     if (turn_handler_) {

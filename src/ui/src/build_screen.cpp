@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstring>
 #include <format>
+#include <span>
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
@@ -620,19 +621,38 @@ bool design_blink(std::uint32_t frame) {
     return !access_look().calm && std::uint64_t{frame} * 910 / 3000 / 30 % 2 != 0;
 }
 
+// The style of a list's lines. In the original's size its own rules choose the font.
+render::TextStyle list_style(const BuildScreenArt& art, const BuildLayout& layout, const BuildListPlace& place,
+                             std::span<const std::string> names) {
+    return build_list_style(*art.fonts, make_style(*art.fonts, 4, kBright), place, names, !layout.original());
+}
+std::vector<std::string> building_names(const BuildScreenArt& art, const sim::BuildScreenView& view,
+                                        std::span<const std::int16_t> buildings) {
+    std::vector<std::string> names;
+    for (const std::int16_t code : buildings) {
+        names.push_back(art.texts.item_name(view, code));
+    }
+    return names;
+}
+std::vector<std::string> ship_names(const BuildScreenArt& art, const sim::BuildScreenView& view,
+                                    std::span<const sim::BuildListEntry> ships) {
+    std::vector<std::string> names;
+    for (const sim::BuildListEntry& entry : ships) {
+        if (entry.code != sim::kQueueGap) {
+            names.push_back(art.texts.item_name(view, entry.code));
+        }
+    }
+    return names;
+}
+
 // The two lists: buildings at the left, ships at the right.
 void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                 const BuildScreenState& state, const BuildQueueEditor& editor, const BuildLayout& layout) {
-    const bool larger = !layout.original();
     const render::FontSet& fonts = *art.fonts;
     const auto buildings = build_building_list(art.texts, view);
     {
         const BuildListPlace place = layout.buildings(buildings.size());
-        std::vector<std::string> names;
-        for (const std::int16_t code : buildings) {
-            names.push_back(art.texts.item_name(view, code));
-        }
-        const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, names, larger);
+        const render::TextStyle fitted = list_style(art, layout, place, building_names(art, view, buildings));
         for (std::size_t i = 0; i < buildings.size(); ++i) {
             const std::int16_t code = buildings[i];
             // Items in the queue use the bright set, the others the dim one.
@@ -643,13 +663,7 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
     }
     const auto ships = build_ship_list(view, editor);
     const BuildListPlace place = layout.ships(ships.size());
-    std::vector<std::string> ship_names;
-    for (const auto& entry : ships) {
-        if (entry.code != sim::kQueueGap) {
-            ship_names.push_back(art.texts.item_name(view, entry.code));
-        }
-    }
-    const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, ship_names, larger);
+    const render::TextStyle fitted = list_style(art, layout, place, ship_names(art, view, ships));
     for (std::size_t i = 0; i < ships.size(); ++i) {
         if (ships[i].code == sim::kQueueGap) {
             continue;
@@ -1712,30 +1726,46 @@ MarkFields BuildScreen::mark_fields() const {
         return out;
     }
     out.light = MarkLight::orange;
-    const auto line = [&out](const render::Rect& field, std::int64_t name) {
+    const auto line = [&out](const render::Rect& field, std::int64_t name, const render::Rect& lit) {
         out.add(field, name);
-        out.lit_rows.push_back(field);
+        out.lit_rows.push_back(lit);
+    };
+    // A click counts from the head of the letters on; the light has them in its middle and goes from rail to rail
+    // (#2432).
+    const auto round = [&](const render::Rect& field, const render::TextStyle& style, std::int32_t left,
+                           std::int32_t right) {
+        const std::int32_t up = (field.h - art_->fonts->faces[style.font].height) / 2;
+        return render::Rect{field.x - left, field.y - up, field.w + left + right, field.h};
     };
     const auto buildings = build_building_list(art_->texts, view_);
     const auto building_list = layout_.buildings(buildings.size());
+    const render::TextStyle building_style =
+        list_style(*art_, layout_, building_list, building_names(*art_, view_, buildings));
     for (std::size_t i = 0; i < buildings.size() && !state_.design_mode; ++i) {
-        line(building_list.field(i), kBuildingName + buildings[i]);
+        const render::Rect field = building_list.field(i);
+        line(field, kBuildingName + buildings[i], round(field, building_style, kBuildLeftX - kBuildLeftEdge, 0));
     }
     const auto ships = build_ship_list(view_, editor_);
     const auto ship_list = layout_.ships(ships.size());
+    const render::TextStyle ship_style = list_style(*art_, layout_, ship_list, ship_names(*art_, view_, ships));
     for (std::size_t i = 0; i < ships.size(); ++i) {
         const std::int16_t code = ships[i].code;
         const bool design = code <= kDesignSlotFirst && code > kDesignSlotFirst - 50;
         if (code != sim::kQueueGap && (design || !state_.design_mode)) {
-            line(ship_list.field(i), kShipName + code);
+            const render::Rect field = ship_list.field(i);
+            line(field, kShipName + code,
+                 round(field, ship_style, kBuildRightX - kBuildRightEdge,
+                       kBuildRightEnd - kBuildRightX - kBuildRightWidth - kBuildFieldMore));
         }
     }
     for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
         if (editor_.queue()[i] != sim::kQueueEmpty || editor_.picked() >= 0) {
-            line({kBuildQueueSlotX + layout_.panel_x(),
-                  kBuildQueueSlotTop + layout_.bottom_y() + static_cast<std::int32_t>(i) * kBuildQueueSlotPitch,
+            const std::int32_t down = layout_.bottom_y() + static_cast<std::int32_t>(i) * kBuildQueueSlotPitch;
+            line({kBuildQueueSlotX + layout_.panel_x(), kBuildQueueSlotTop + down,
                   kBuildQueueSlotWidth + layout_.middle, kBuildQueueSlotPitch},
-                 kSlotName + static_cast<std::int64_t>(i));
+                 kSlotName + static_cast<std::int64_t>(i),
+                 {kBuildQueueGround.x + layout_.panel_x(), kBuildQueueGround.y + down,
+                  kBuildQueueGround.w + layout_.middle, kBuildQueueGround.h});
         }
     }
     const auto button = [&](const std::shared_ptr<const render::Sprite>& picture, render::Point at) {

@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "openmoo2/ui/screen.hpp"
 
@@ -165,6 +167,37 @@ render::Rect MapLayout::bar_button(BarButton button) const noexcept {
     render::Rect out = LongBar{width}.field(button);
     out.y += extra_rows();  // the bar moves down as a whole
     return out;
+}
+
+MapLayout::BarShape MapLayout::bar_shape(std::size_t k) const {
+    if (k >= (long_bar ? kLongBar : kPaintedBar)) {
+        return {};
+    }
+    // The columns of each row, on a widened bar of the original's buttons moved with their joints.
+    std::array<BarSpan, static_cast<std::size_t>(kBarButtonRows)> rows{};
+    std::int32_t from = width;
+    std::int32_t to = 0;
+    for (std::size_t y = 0; y < rows.size(); ++y) {
+        const std::int32_t row = kBarButtonTop + static_cast<std::int32_t>(y);
+        BarSpan& s = rows.at(y);
+        if (long_bar) {
+            s = LongBar{width}.span(k, row);
+        } else {
+            s = painted_span(k, row);
+            s = {s.from + shift({s.from, row}), s.to + shift({s.to - 1, row})};
+        }
+        from = std::min(from, s.from);
+        to = std::max(to, s.to);
+    }
+    auto plate = std::make_shared<render::Sprite>();
+    plate->size = {to - from, kBarButtonRows};
+    plate->coding = render::Sprite::Coding::raw;
+    for (const BarSpan& s : rows) {
+        for (std::int32_t x = from; x < to; ++x) {
+            plate->bytes.push_back(x >= s.from && x < s.to ? 1 : 0);
+        }
+    }
+    return {{from, kBarButtonTop + extra_rows(), to - from, kBarButtonRows}, std::move(plate)};
 }
 
 std::vector<PictureZone> MapLayout::zones() const {

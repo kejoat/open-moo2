@@ -42,11 +42,16 @@ inline constexpr std::int32_t kBuildLeftX = 13;
 inline constexpr std::int32_t kBuildLeftWidth = 171;
 inline constexpr std::int32_t kBuildRightX = 485;
 inline constexpr std::int32_t kBuildRightWidth = 138;
+// The ground of the lists between their rails: its first column, and the one behind its last.
+inline constexpr std::int32_t kBuildLeftEdge = 9;
+inline constexpr std::int32_t kBuildRightEdge = 482;
+inline constexpr std::int32_t kBuildRightEnd = 630;
 inline constexpr std::int32_t kBuildFieldMore = 1;  // a row's field is that much wider than its text may be (#1651)
 inline constexpr std::int32_t kBuildQueueSlotX = 207;
 inline constexpr std::int32_t kBuildQueueSlotWidth = 252;
 inline constexpr std::int32_t kBuildQueueSlotTop = 329;  // mouse field of slot 0: 22 high, 20 apart
 inline constexpr std::int32_t kBuildQueueSlotPitch = 20;
+inline constexpr render::Rect kBuildQueueGround{206, 331, 254, 17};  // of slot 0, between its rails
 inline constexpr std::int32_t kBuildQueueTextTop = 335;
 inline constexpr std::int32_t kBuildQueueCentreX = 332;
 inline constexpr std::int32_t kBuildQueueTextWidth = 251;
